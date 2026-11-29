@@ -114,6 +114,10 @@ type CostState = {
   measuring: boolean;
   measured: EarnedValueResult | null;
   measureError: string | null;
+  cashFlowInput: CashFlowInput;
+  cashFlow: CashFlowResult | null;
+  cashFlowError: string | null;
+  cashFlowBusy: boolean;
   periodDraft: FinancialPeriodInput;
   periodMode: "browse" | "create";
   captureMode: "browse" | "create";
@@ -520,6 +524,201 @@ export async function measureEarnedValue(
   }
 }
 
+export const CASH_FLOW_API_VERSION = "p6-cash-flow-read-model.v1";
+export const CASH_FLOW_GRANULARITIES = ["MONTH"] as const;
+export const CASH_FLOW_GROUP_BYS = ["NONE", "WBS", "ACTIVITY"] as const;
+export type CashFlowGroupBy = (typeof CASH_FLOW_GROUP_BYS)[number];
+
+export type CashFlowPeriod = { periodStart: string; periodEnd: string };
+
+export type CashFlowBucket = CashFlowPeriod & { planned: string; actual: string };
+
+export type CashFlowRow = {
+  groupKey: string | null;
+  currency: string;
+  expenseCount: number;
+  plannedTotal: string;
+  actualTotal: string;
+  buckets: readonly CashFlowBucket[];
+};
+
+export type CashFlowResult = {
+  fromDate: string;
+  toDate: string;
+  currency: string;
+  granularity: string;
+  groupBy: CashFlowGroupBy;
+  periods: readonly CashFlowPeriod[];
+  rows: readonly CashFlowRow[];
+  plannedTotal: string;
+  actualTotal: string;
+  expenseCount: number;
+  unattributedExpenseCount: number;
+  unattributedPlanned: string;
+  unattributedActual: string;
+  outOfRangeExpenseCount: number;
+  otherCurrencyExpenseCount: number;
+};
+
+export type CashFlowInput = {
+  fromDate: string;
+  toDate: string;
+  currency: string;
+  granularity: string;
+  groupBy: string;
+};
+
+function requiredCount(value: unknown, code: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(code);
+  }
+  return value;
+}
+
+function parseCashFlowPeriod(value: unknown): CashFlowPeriod {
+  if (!isRecord(value)) throw new Error("INVALID_CASH_FLOW_PERIOD");
+  return {
+    periodStart: baselineIsoDate(value.period_start, "INVALID_CASH_FLOW_PERIOD"),
+    periodEnd: baselineIsoDate(value.period_end, "INVALID_CASH_FLOW_PERIOD"),
+  };
+}
+
+function parseCashFlowRow(value: unknown, periodCount: number): CashFlowRow {
+  if (!isRecord(value) || !Array.isArray(value.buckets)) {
+    throw new Error("INVALID_CASH_FLOW_ROW");
+  }
+  if (value.buckets.length !== periodCount) {
+    throw new Error("INVALID_CASH_FLOW_ROW");
+  }
+  const buckets = value.buckets.map((bucket): CashFlowBucket => {
+    if (!isRecord(bucket)) throw new Error("INVALID_CASH_FLOW_ROW");
+    return {
+      periodStart: baselineIsoDate(bucket.period_start, "INVALID_CASH_FLOW_ROW"),
+      periodEnd: baselineIsoDate(bucket.period_end, "INVALID_CASH_FLOW_ROW"),
+      planned: requiredDecimalText(bucket.planned, "INVALID_CASH_FLOW_ROW"),
+      actual: requiredDecimalText(bucket.actual, "INVALID_CASH_FLOW_ROW"),
+    };
+  });
+  const groupKey = value.group_key;
+  if (groupKey !== null && (typeof groupKey !== "string" || !groupKey.trim())) {
+    throw new Error("INVALID_CASH_FLOW_ROW");
+  }
+  return {
+    groupKey: groupKey as string | null,
+    currency: requiredText(value.currency, "INVALID_CASH_FLOW_ROW"),
+    expenseCount: requiredCount(value.expense_count, "INVALID_CASH_FLOW_ROW"),
+    plannedTotal: requiredDecimalText(value.planned_total, "INVALID_CASH_FLOW_ROW"),
+    actualTotal: requiredDecimalText(value.actual_total, "INVALID_CASH_FLOW_ROW"),
+    buckets,
+  };
+}
+
+/** Parses the server-computed cash-flow projection. It never sums or converts. */
+export function parseCashFlow(value: unknown): CashFlowResult {
+  if (!isRecord(value)) throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  if (value.contract_version !== CASH_FLOW_API_VERSION) {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  if (value.kind !== "p6_cash_flow_read_model") {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  const query = value.query;
+  if (!isRecord(query) || !Array.isArray(value.periods) || !Array.isArray(value.rows)) {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  const granularity = requiredText(query.granularity, "INVALID_CASH_FLOW_RESPONSE");
+  if (granularity !== "MONTH") throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  const groupBy = requiredText(query.group_by, "INVALID_CASH_FLOW_RESPONSE");
+  if (!(CASH_FLOW_GROUP_BYS as readonly string[]).includes(groupBy)) {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  const periods = value.periods.map((period) => parseCashFlowPeriod(period));
+  return {
+    fromDate: baselineIsoDate(query.from_date, "INVALID_CASH_FLOW_RESPONSE"),
+    toDate: baselineIsoDate(query.to_date, "INVALID_CASH_FLOW_RESPONSE"),
+    currency: requiredText(query.currency, "INVALID_CASH_FLOW_RESPONSE"),
+    granularity,
+    groupBy: groupBy as CashFlowGroupBy,
+    periods,
+    rows: value.rows.map((row) => parseCashFlowRow(row, periods.length)),
+    plannedTotal: requiredDecimalText(value.planned_total, "INVALID_CASH_FLOW_RESPONSE"),
+    actualTotal: requiredDecimalText(value.actual_total, "INVALID_CASH_FLOW_RESPONSE"),
+    expenseCount: requiredCount(value.expense_count, "INVALID_CASH_FLOW_RESPONSE"),
+    unattributedExpenseCount: requiredCount(
+      value.unattributed_expense_count,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    unattributedPlanned: requiredDecimalText(
+      value.unattributed_planned,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    unattributedActual: requiredDecimalText(
+      value.unattributed_actual,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    outOfRangeExpenseCount: requiredCount(
+      value.out_of_range_expense_count,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    otherCurrencyExpenseCount: requiredCount(
+      value.other_currency_expense_count,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+  };
+}
+
+/** Builds only the report window; every amount stays server-computed. */
+export function buildCashFlowQuery(input: CashFlowInput): string {
+  const fromDate = input.fromDate.trim();
+  const toDate = input.toDate.trim();
+  const currency = input.currency.trim();
+  if (!isIsoDate(fromDate)) throw new Error("INVALID_CASH_FLOW_FROM");
+  if (!isIsoDate(toDate)) throw new Error("INVALID_CASH_FLOW_TO");
+  if (toDate < fromDate) throw new Error("CASH_FLOW_RANGE_INVALID");
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error("INVALID_CASH_FLOW_CURRENCY");
+  if (!(CASH_FLOW_GRANULARITIES as readonly string[]).includes(input.granularity)) {
+    throw new Error("INVALID_CASH_FLOW_GRANULARITY");
+  }
+  if (!(CASH_FLOW_GROUP_BYS as readonly string[]).includes(input.groupBy)) {
+    throw new Error("INVALID_CASH_FLOW_GROUP_BY");
+  }
+  const params = new URLSearchParams({
+    from_date: fromDate,
+    to_date: toDate,
+    currency,
+    granularity: input.granularity,
+    group_by: input.groupBy,
+  });
+  return params.toString();
+}
+
+export async function loadCashFlow(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: CashFlowInput,
+): Promise<ApiResult<CashFlowResult>> {
+  let query: string;
+  try {
+    query = buildCashFlowQuery(input);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CASH_FLOW_REQUEST");
+  }
+  const result = await transport.get<unknown>(
+    projectPath(context, `/cost/cash-flow?${query}`),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCashFlow(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CASH_FLOW_RESPONSE");
+  }
+}
+
+function emptyCashFlowInput(): CashFlowInput {
+  return { fromDate: "", toDate: "", currency: "", granularity: "MONTH", groupBy: "NONE" };
+}
+
 function emptyPeriodDraft(): FinancialPeriodInput {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
 }
@@ -612,6 +811,10 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     measuring: false,
     measured: null,
     measureError: null,
+    cashFlowInput: emptyCashFlowInput(),
+    cashFlow: null,
+    cashFlowError: null,
+    cashFlowBusy: false,
     periodDraft: emptyPeriodDraft(),
     periodMode: "browse",
     captureMode: "browse",
@@ -749,6 +952,44 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     ${result}`;
   }
 
+  function renderCashFlow(): string {
+    const draft = state.cashFlowInput;
+    const form = `<form data-cost-cash-flow-form class="cp-expense-fields">
+      <label>${escapeHtml(t("From", "از"))}<input name="cash-flow-from" type="date" value="${escapeHtml(draft.fromDate)}" required></label>
+      <label>${escapeHtml(t("To", "تا"))}<input name="cash-flow-to" type="date" value="${escapeHtml(draft.toDate)}" required></label>
+      <label>${escapeHtml(t("Currency", "ارز"))}<input name="cash-flow-currency" value="${escapeHtml(draft.currency)}" list="cp-cost-currencies" required></label>
+      <label>${escapeHtml(t("Group by", "گروه‌بندی بر اساس"))}<select name="cash-flow-group-by">${CASH_FLOW_GROUP_BYS.map((value) => `<option value="${value}" ${draft.groupBy === value ? "selected" : ""}>${escapeHtml(value)}</option>`).join("")}</select></label>
+      <div class="cp-calendar-panel-actions"><button type="submit" ${state.cashFlowBusy ? "disabled" : ""}>${escapeHtml(t("Load cash flow", "نمایش جریان نقدی"))}</button></div>
+    </form>`;
+    if (state.cashFlowError) {
+      return `${form}<div class="cp-calendar-notice" data-cost-cash-flow-notice data-state="error" role="alert">${escapeHtml(t("Cash flow could not be read", "خواندن جریان نقدی ناموفق بود"))} (${escapeHtml(state.cashFlowError)})</div>`;
+    }
+    const result = state.cashFlow;
+    if (!result) return form;
+    const rows: string[] = [];
+    for (const row of result.rows) {
+      row.buckets.forEach((bucket) => {
+        rows.push(`<tr><td>${escapeHtml(bucket.periodStart)}</td><td>${escapeHtml(bucket.periodEnd)}</td><td>${escapeHtml(row.groupKey ?? t("All", "همه"))}</td><td>${escapeHtml(bucket.planned)}</td><td>${escapeHtml(bucket.actual)}</td></tr>`);
+      });
+      if (!row.buckets.length) {
+        rows.push(`<tr><td>—</td><td>—</td><td>${escapeHtml(row.groupKey ?? t("All", "همه"))}</td><td>${escapeHtml(row.plannedTotal)}</td><td>${escapeHtml(row.actualTotal)}</td></tr>`);
+      }
+    }
+    const table = rows.length
+      ? `<div class="cp-register-table-wrap"><table data-cost-cash-flow-result><thead><tr><th>${escapeHtml(t("Period Start", "شروع دوره"))}</th><th>${escapeHtml(t("Period End", "پایان دوره"))}</th><th>${escapeHtml(t("Group", "گروه"))}</th><th>${escapeHtml(t("Planned", "برنامه‌ای"))}</th><th>${escapeHtml(t("Actual", "واقعی"))}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+      : `<div class="cp-calendar-empty">${escapeHtml(t("No expenses fall in this window and currency.", "هیچ هزینه‌ای در این بازه و ارز قرار نمی‌گیرد."))}</div>`;
+    const totals = `<div class="cp-expense-fields" data-cost-cash-flow-totals>
+      <label>${escapeHtml(t("Planned Total", "جمع برنامه‌ای"))}<input readonly value="${escapeHtml(result.plannedTotal)}"></label>
+      <label>${escapeHtml(t("Actual Total", "جمع واقعی"))}<input readonly value="${escapeHtml(result.actualTotal)}"></label>
+      <label>${escapeHtml(t("Expenses in Window", "هزینه‌های در بازه"))}<input readonly value="${escapeHtml(String(result.expenseCount))}"></label>
+      <label>${escapeHtml(t("Undated Planned", "برنامه‌ای بدون تاریخ"))}<input readonly value="${escapeHtml(result.unattributedPlanned)}"></label>
+      <label>${escapeHtml(t("Undated Actual", "واقعی بدون تاریخ"))}<input readonly value="${escapeHtml(result.unattributedActual)}"></label>
+      <label>${escapeHtml(t("Other-currency Expenses", "هزینه‌های ارز دیگر"))}<input readonly value="${escapeHtml(String(result.otherCurrencyExpenseCount))}"></label>
+      <label>${escapeHtml(t("Out-of-window Expenses", "هزینه‌های خارج از بازه"))}<input readonly value="${escapeHtml(String(result.outOfRangeExpenseCount))}"></label>
+    </div>`;
+    return `${form}${table}${totals}`;
+  }
+
   function render(): void {
     const baseline = selectedBaseline();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(t("Cost Overview", "نمای کلی هزینه"))}</strong><div><button type="button" data-cost-action="refresh" ${state.busy ? "disabled" : ""}>${escapeHtml(t("Refresh", "به‌روزرسانی"))}</button><button type="button" data-cost-action="expenses">${escapeHtml(t("Expenses register", "فهرست هزینه‌ها"))}</button><button type="button" data-cost-action="schedule">${escapeHtml(t("Schedule", "زمان‌بندی"))}</button></div></div>
@@ -756,6 +997,10 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       <section id="cp-cost-overview" class="cp-cost-panel" data-cost-section="earned-value">
         <div class="cp-register-toolbar"><strong>${escapeHtml(t("Earned Value", "ارزش کسب‌شده"))}</strong><span>${escapeHtml(baseline ? `${baseline.baselineId} — ${baseline.name}` : t("No baseline", "بدون مبنا"))}</span></div>
         ${renderEarnedValue()}
+      </section>
+      <section id="cp-cost-cash-flow" class="cp-cost-panel" data-cost-section="cash-flow">
+        <div class="cp-register-toolbar"><strong>${escapeHtml(t("Cash Flow", "جریان نقدی"))}</strong><span>${escapeHtml(state.cashFlow ? `${state.cashFlow.fromDate} — ${state.cashFlow.toDate}` : t("Expense timing by month", "زمان‌بندی هزینه به تفکیک ماه"))}</span></div>
+        ${renderCashFlow()}
       </section>
       <section id="cp-cost-registers" class="cp-cost-panel" data-cost-section="expenses">
         <div class="cp-register-toolbar"><strong>${escapeHtml(t("Stored Expenses", "هزینه‌های ذخیره‌شده"))}</strong><span>${escapeHtml(String(state.expenses.length))}</span></div>
@@ -821,6 +1066,17 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     };
   }
 
+  function readCashFlowInput(form: HTMLFormElement): CashFlowInput {
+    const data = new FormData(form);
+    return {
+      fromDate: String(data.get("cash-flow-from") ?? ""),
+      toDate: String(data.get("cash-flow-to") ?? ""),
+      currency: String(data.get("cash-flow-currency") ?? ""),
+      granularity: "MONTH",
+      groupBy: String(data.get("cash-flow-group-by") ?? "NONE"),
+    };
+  }
+
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     state.periodsStatus = "loading";
@@ -865,6 +1121,16 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     if (!state.currency) {
       const currencies = currencyOptions();
       if (currencies.length === 1) state.currency = currencies[0];
+    }
+    if (!state.cashFlowInput.fromDate && state.periods.length) {
+      const starts = state.periods.map((item) => item.startDate).sort();
+      const ends = state.periods.map((item) => item.endDate).sort();
+      state.cashFlowInput.fromDate = starts[0];
+      state.cashFlowInput.toDate = ends[ends.length - 1];
+    }
+    if (!state.cashFlowInput.currency) {
+      const currencies = currencyOptions();
+      if (currencies.length === 1) state.cashFlowInput.currency = currencies[0];
     }
     render();
   }
@@ -935,6 +1201,27 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
 
   host.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
+    if (form.matches("[data-cost-cash-flow-form]")) {
+      event.preventDefault();
+      if (state.cashFlowBusy) return;
+      const input = readCashFlowInput(form);
+      state.cashFlowInput = input;
+      void (async () => {
+        state.cashFlowBusy = true;
+        state.cashFlowError = null;
+        render();
+        const result = await loadCashFlow(transport, context, input);
+        state.cashFlowBusy = false;
+        if (!result.ok) {
+          state.cashFlowError = result.error.code;
+          state.cashFlow = null;
+        } else {
+          state.cashFlow = result.data;
+        }
+        render();
+      })();
+      return;
+    }
     if (form.matches("[data-cost-period-form]")) {
       event.preventDefault();
       if (state.busy) return;

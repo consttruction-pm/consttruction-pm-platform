@@ -4,17 +4,20 @@ import test from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   buildBaselineCapturePayload,
+  buildCashFlowQuery,
   buildEarnedValuePayload,
   buildFinancialPeriodPayload,
   captureBaseline,
   createFinancialPeriod,
   loadBaselineActivityDates,
   loadBaselines,
+  loadCashFlow,
   loadFinancialPeriods,
   loadScheduleDataDate,
   measureEarnedValue,
   parseBaselineActivities,
   parseBaseline,
+  parseCashFlow,
   parseEarnedValue,
   parseFinancialPeriod,
   parseScheduleDataDate,
@@ -575,4 +578,140 @@ test("a baseline window with an invalid or inverted date is rejected, not repair
     () => parseBaselineActivities({ contract_version: "p6-baseline-api.v1", kind: "p6_baseline_activity_list", activities: [] }),
     /INVALID_BASELINE_ACTIVITY_RESPONSE/,
   );
+});
+
+
+function cashFlowEnvelope(overrides: Record<string, unknown> = {}) {
+  return {
+    contract_version: "p6-cash-flow-read-model.v1",
+    kind: "p6_cash_flow_read_model",
+    scope: { tenant_id: "t1", project_id: "project-1", project_revision: 7 },
+    query: {
+      from_date: "2026-11-01",
+      to_date: "2026-12-31",
+      currency: "USD",
+      granularity: "MONTH",
+      group_by: "WBS",
+    },
+    periods: [
+      { period_start: "2026-11-01", period_end: "2026-11-30" },
+      { period_start: "2026-12-01", period_end: "2026-12-31" },
+    ],
+    rows: [
+      {
+        group_key: "WBS-1",
+        currency: "USD",
+        expense_count: 1,
+        planned_total: "1000.00",
+        actual_total: "600.00",
+        buckets: [
+          { period_start: "2026-11-01", period_end: "2026-11-30", planned: "1000.00", actual: "600.00" },
+          { period_start: "2026-12-01", period_end: "2026-12-31", planned: "0.00", actual: "0.00" },
+        ],
+      },
+    ],
+    planned_total: "1000.00",
+    actual_total: "600.00",
+    expense_count: 1,
+    unattributed_expense_count: 1,
+    unattributed_planned: "70.00",
+    unattributed_actual: "0.00",
+    out_of_range_expense_count: 0,
+    other_currency_expense_count: 2,
+    ...overrides,
+  };
+}
+
+test("cash flow parses server buckets without summing or converting", () => {
+  const parsed = parseCashFlow(cashFlowEnvelope());
+  assert.equal(parsed.groupBy, "WBS");
+  assert.deepEqual(parsed.periods, [
+    { periodStart: "2026-11-01", periodEnd: "2026-11-30" },
+    { periodStart: "2026-12-01", periodEnd: "2026-12-31" },
+  ]);
+  assert.equal(parsed.rows[0].buckets[0].planned, "1000.00");
+  assert.equal(parsed.rows[0].buckets[1].actual, "0.00");
+  assert.equal(parsed.plannedTotal, "1000.00");
+  assert.equal(parsed.unattributedPlanned, "70.00");
+  assert.equal(parsed.otherCurrencyExpenseCount, 2);
+});
+
+test("cash flow fails closed on contract, granularity, grouping and bucket drift", () => {
+  assert.throws(() => parseCashFlow({ ...cashFlowEnvelope(), contract_version: "v0" }), /INVALID_CASH_FLOW_RESPONSE/);
+  assert.throws(() => parseCashFlow({ ...cashFlowEnvelope(), kind: "p6_baseline" }), /INVALID_CASH_FLOW_RESPONSE/);
+  assert.throws(
+    () => parseCashFlow(cashFlowEnvelope({ query: { ...cashFlowEnvelope().query, granularity: "WEEK" } })),
+    /INVALID_CASH_FLOW_RESPONSE/,
+  );
+  assert.throws(
+    () => parseCashFlow(cashFlowEnvelope({ query: { ...cashFlowEnvelope().query, group_by: "COST_ACCOUNT" } })),
+    /INVALID_CASH_FLOW_RESPONSE/,
+  );
+  const shortBuckets = cashFlowEnvelope() as Record<string, unknown>;
+  shortBuckets.rows = [{ ...(cashFlowEnvelope().rows[0] as object), buckets: [(cashFlowEnvelope().rows[0] as { buckets: unknown[] }).buckets[0]] }];
+  assert.throws(() => parseCashFlow(shortBuckets), /INVALID_CASH_FLOW_ROW/);
+  const badAmount = cashFlowEnvelope() as Record<string, unknown>;
+  badAmount.planned_total = "1,000";
+  assert.throws(() => parseCashFlow(badAmount), /INVALID_CASH_FLOW_RESPONSE/);
+});
+
+test("cash flow query validation mirrors the server window rules", () => {
+  assert.equal(
+    buildCashFlowQuery({
+      fromDate: " 2026-11-01 ",
+      toDate: "2026-12-31",
+      currency: "USD",
+      granularity: "MONTH",
+      groupBy: "ACTIVITY",
+    }),
+    "from_date=2026-11-01&to_date=2026-12-31&currency=USD&granularity=MONTH&group_by=ACTIVITY",
+  );
+  assert.throws(
+    () => buildCashFlowQuery({ fromDate: "2026-12-31", toDate: "2026-11-01", currency: "USD", granularity: "MONTH", groupBy: "NONE" }),
+    /CASH_FLOW_RANGE_INVALID/,
+  );
+  assert.throws(
+    () => buildCashFlowQuery({ fromDate: "2026-11-01", toDate: "2026-11-30", currency: "usd", granularity: "MONTH", groupBy: "NONE" }),
+    /INVALID_CASH_FLOW_CURRENCY/,
+  );
+  assert.throws(
+    () => buildCashFlowQuery({ fromDate: "2026-11-01", toDate: "2026-11-30", currency: "USD", granularity: "MONTH", groupBy: "COST_ACCOUNT" }),
+    /INVALID_CASH_FLOW_GROUP_BY/,
+  );
+});
+
+test("loadCashFlow reads the cost endpoint and preserves an error result", async () => {
+  const calls = { gets: [] as { path: string }[], posts: [] as { path: string; request: unknown }[] };
+  const ok = await loadCashFlow(
+    transportWith(
+      {
+        "GET /api/projects/project-1/cost/cash-flow?from_date=2026-11-01&to_date=2026-12-31&currency=USD&granularity=MONTH&group_by=WBS":
+          { ok: true, data: cashFlowEnvelope() },
+      },
+      calls,
+    ),
+    CONTEXT,
+    { fromDate: "2026-11-01", toDate: "2026-12-31", currency: "USD", granularity: "MONTH", groupBy: "WBS" },
+  );
+  assert.ok(ok.ok);
+  assert.equal(ok.data.actualTotal, "600.00");
+  assert.deepEqual(calls.gets, [
+    {
+      path: "/api/projects/project-1/cost/cash-flow?from_date=2026-11-01&to_date=2026-12-31&currency=USD&granularity=MONTH&group_by=WBS",
+    },
+  ]);
+
+  const denied = await loadCashFlow(
+    transportWith(
+      {
+        "GET /api/projects/project-1/cost/cash-flow?from_date=2026-11-01&to_date=2026-11-30&currency=USD&granularity=MONTH&group_by=NONE":
+          { ok: false, error: { code: "AUTHORIZATION_DENIED", retryable: false, message_key: "error.authorization.denied", available_actions: [] } },
+      },
+      { gets: [], posts: [] },
+    ),
+    CONTEXT,
+    { fromDate: "2026-11-01", toDate: "2026-11-30", currency: "USD", granularity: "MONTH", groupBy: "NONE" },
+  );
+  assert.equal(denied.ok, false);
+  assert.equal(denied.ok ? "" : denied.error.code, "AUTHORIZATION_DENIED");
 });
