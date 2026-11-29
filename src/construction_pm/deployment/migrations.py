@@ -402,6 +402,23 @@ def _initialize_activity_operations(connection: Any) -> None:
     )
 
 
+def _initialize_cost_expense_register(connection: Any) -> None:
+    """Make the P6 expense register the one editable cost register.
+
+    The table already exists in production (created by the repository on first
+    use), but it was never in the versioned registry. This step records it and
+    adds only the columns the editable Cost API and its audit need. Existing
+    rows keep their P6 payload: the new columns are nullable/defaulted.
+    """
+
+    from ..cost_expense_store import initialize_cost_expense_schema
+    from ..p6_expense_repository import PostgresP6ExpenseRepository
+
+    PostgresP6ExpenseRepository(connection).initialize()
+    initialize_cost_expense_schema(connection, dialect="postgres")
+    _harden_tables(connection, ("p6_expense", "p6_expense_audit"))
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -578,6 +595,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(21, "report-register-and-schedules", 1, _initialize_reports),
     MigrationStep(22, "project-closeout", 1, _initialize_project_closeout),
     MigrationStep(23, "activity-operations", 1, _initialize_activity_operations),
+    MigrationStep(24, "cost-expense-register", 1, _initialize_cost_expense_register),
 )
 
 

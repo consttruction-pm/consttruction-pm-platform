@@ -166,7 +166,8 @@ from construction_pm.budget_application import BudgetApplicationService
 from construction_pm.budget_persistence import SQLiteBudgetStore
 from construction_pm.cost_api import CostAPI
 from construction_pm.cost_application import CostApplicationService
-from construction_pm.cost_persistence import SQLiteCostStore
+from construction_pm.cost_expense_store import P6ExpenseCostStore
+from construction_pm.cost_persistence import CostStore, SQLiteCostStore
 from construction_pm.risk_api import RiskAPI
 from construction_pm.risk_application import RiskApplicationService
 from construction_pm.risk_persistence import SQLiteRiskStore
@@ -484,7 +485,7 @@ class PreviewRepositories:
     document_ocr: SQLiteDocumentOcrRepository
     document_retention: SQLiteDocumentRetentionStore
     budget: SQLiteBudgetStore
-    cost: SQLiteCostStore
+    cost: CostStore
     thresholds: SQLiteThresholdStore
     risks: SQLiteRiskStore
     reports: SQLiteReportStore
@@ -584,7 +585,44 @@ class PreviewRepositories:
         document_retention.initialize()
         budget = SQLiteBudgetStore(connection)
         budget.initialize()
-        cost = SQLiteCostStore(connection)
+        # One expense register. The editable Cost API, cash flow and Earned
+        # Value all read/write ``p6_expense``; ``project_cost_account`` still
+        # owns the account hierarchy. Stamping the project revision keeps the
+        # P6-native readers' snapshot filter valid.
+        def _cost_project_revision(tenant_id: str, project_id: str) -> int:
+            row = connection.execute(
+                "SELECT project_revision FROM preview_project "
+                "WHERE tenant_id=? AND project_id=?",
+                (tenant_id, project_id),
+            ).fetchone()
+            return int(row[0]) if row is not None else 0
+
+        def _cost_activity_exists(
+            tenant_id: str, project_id: str, activity_id: str
+        ) -> bool:
+            scope = BackendScope(
+                tenant_id,
+                project_id,
+                _cost_project_revision(tenant_id, project_id),
+            )
+            return activities.get(scope, activity_id) is not None
+
+        def _cost_wbs_exists(tenant_id: str, project_id: str, wbs_id: str) -> bool:
+            scope = BackendScope(
+                tenant_id,
+                project_id,
+                _cost_project_revision(tenant_id, project_id),
+            )
+            return wbs.get(scope, wbs_id) is not None
+
+        cost = P6ExpenseCostStore(
+            SQLiteCostStore(connection),
+            connection,
+            dialect="sqlite",
+            revision_resolver=_cost_project_revision,
+            activity_exists=_cost_activity_exists,
+            wbs_exists=_cost_wbs_exists,
+        )
         cost.initialize()
         thresholds = SQLiteThresholdStore(connection)
         thresholds.initialize()
@@ -1578,6 +1616,10 @@ def open_preview_runtime(
 
     repositories = PreviewRepositories.create(connection)
     store = PreviewStore(connection)
+    # Copy any pre-existing ``project_expense`` rows into the authoritative
+    # register. Non-destructive: the legacy table is left untouched, so this is
+    # safe to re-run and safe to roll back by reverting the composition.
+    repositories.cost.migrate_legacy_expenses()
     # Cut/Copy/Paste/Delete journal. Idempotent DDL so a preview database that
     # predates this feature gains the tables on open, exactly like the
     # PostgreSQL migration registry does for production.
