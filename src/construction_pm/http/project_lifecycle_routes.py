@@ -118,6 +118,11 @@ from ..p6_earned_value_read_model import (
     P6EarnedValueSettings,
 )
 from ..p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from ..p6_cash_flow_read_model import (
+    P6_CASH_FLOW_READ_MODEL_VERSION,
+    P6CashFlowReadModelError,
+)
+from ..p6_cash_flow_api import P6CashFlowAPI
 from ..p6_activity_period_actual_repository import (
     P6ActivityPeriodActualPersistenceError,
 )
@@ -358,6 +363,7 @@ class ProjectLifecycleHttpRoutes:
         p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
         p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
         p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
+        p6_cash_flow_api: P6CashFlowAPI | None = None,
         change_claim_api: ChangeClaimAPI | None = None,
         p6_financial_period_api: P6FinancialPeriodAPI | None = None,
         p6_expense_api: P6ExpenseAPI | None = None,
@@ -425,6 +431,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_baseline_conversion_api = p6_baseline_conversion_api
         self._p6_baseline_capture_api = p6_baseline_capture_api
         self._p6_earned_value_read_api = p6_earned_value_read_api
+        self._p6_cash_flow_api = p6_cash_flow_api
         self._change_claim_api = change_claim_api
         self._p6_financial_period_api = p6_financial_period_api
         self._p6_expense_api = p6_expense_api
@@ -529,6 +536,11 @@ class ProjectLifecycleHttpRoutes:
             )
             if earned_value_response is not None:
                 return earned_value_response
+            cash_flow_response = self._handle_cash_flow_route(
+                method, path, session_id=session_id, now=now
+            )
+            if cash_flow_response is not None:
+                return cash_flow_response
             if method == "GET" and path == "/api/v1/schedule/code-reference":
                 # The catalogue contains no project records, but a valid active session is required.
                 self._api.get_session(session_id, now=now)
@@ -7566,6 +7578,72 @@ class ProjectLifecycleHttpRoutes:
                 return self._error(409, code, "error.p6.evm.conflict")
             return self._error(400, code, "error.p6.evm.invalid")
         return self._json(200, result)
+
+    def _handle_cash_flow_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Route one read-only project cash-flow projection over shared facts.
+
+        The request only selects the reporting window, currency and grouping.
+        Planned and actual amounts are always summed from persisted expenses by
+        the shared read model; the boundary never accepts client-computed
+        buckets.
+        """
+        if method != "GET" or not path.startswith("/api/projects/"):
+            return None
+        split = urlsplit(path)
+        marker = "/cost/cash-flow"
+        if not split.path.endswith(marker):
+            return None
+        project_id = split.path[len("/api/projects/"):-len(marker)]
+        if not project_id or "/" in project_id:
+            return self._error(
+                400, "CASH_FLOW_REQUEST_INVALID", "error.request.invalid"
+            )
+        if self._p6_cash_flow_api is None:
+            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+        try:
+            context = self._api.open_project(
+                session_id, project_id, now=now
+            ).context
+        except ProjectLifecycleError as exc:
+            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+            raise
+        session = self._api.get_session(session_id, now=now)
+        auth = context.authorization_context(session.roles)
+        scope = BackendScope(
+            context.tenant_id, context.project_id, context.revision
+        )
+        query = {
+            key: values[-1]
+            for key, values in parse_qs(
+                split.query, keep_blank_values=True
+            ).items()
+        }
+        try:
+            payload = self._p6_cash_flow_api.read(
+                scope,
+                from_date=query.get("from_date"),
+                to_date=query.get("to_date"),
+                currency=query.get("currency"),
+                granularity=query.get("granularity") or "MONTH",
+                group_by=query.get("group_by") or "NONE",
+                auth_context=auth,
+                contract_version=query.get(
+                    "contract_version", P6_CASH_FLOW_READ_MODEL_VERSION
+                ),
+            )
+        except AuthorizationError as exc:
+            return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+        except P6CashFlowReadModelError as exc:
+            return self._error(400, str(exc), "error.request.invalid")
+        return self._json(200, payload)
 
     @staticmethod
     def _reject_unknown_keys(

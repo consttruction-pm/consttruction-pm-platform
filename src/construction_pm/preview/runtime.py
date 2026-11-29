@@ -108,6 +108,8 @@ from construction_pm.p6_earned_value_read_model import (
     P6EarnedValueReadModelService,
 )
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from construction_pm.p6_cash_flow_api import P6CashFlowAPI
+from construction_pm.p6_cash_flow_read_model import P6CashFlowService
 from construction_pm.p6_activity_period_actual_api import P6ActivityPeriodActualAPI
 from construction_pm.p6_activity_period_actual_repository import (
     P6ActivityPeriodActualApplicationService,
@@ -1794,6 +1796,14 @@ def open_preview_runtime(
         policy,
     )
 
+    # Cash flow is a projection over the editable cost authority, so the same
+    # repositories.cost store that backs /cost/expenses also backs the
+    # read-only cash-flow endpoint. Amounts are summed server-side only.
+    cash_flow_api = P6CashFlowAPI(
+        P6CashFlowService(repositories.cost),
+        policy,
+    )
+
     ai_assistant_enabled = os.environ.get("CUBI_AI_ENABLED", "").strip().lower() in {
         "1", "true", "yes",
     }
@@ -2058,6 +2068,7 @@ def open_preview_runtime(
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
         p6_earned_value_read_api=earned_value_read_api,
+        p6_cash_flow_api=cash_flow_api,
         p6_activity_period_actual_api=P6ActivityPeriodActualAPI(
             P6ActivityPeriodActualApplicationService(
                 SQLiteP6ActivityPeriodActualRepository(connection),
