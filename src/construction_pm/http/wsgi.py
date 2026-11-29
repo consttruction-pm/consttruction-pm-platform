@@ -61,6 +61,7 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and path.endswith("/budget/funding"))
             or (path.startswith("/api/projects/") and path.endswith("/cost/accounts"))
             or (path.startswith("/api/projects/") and path.endswith("/cost/expenses"))
+            or (path.startswith("/api/projects/") and path.endswith("/cost/cash-flow"))
             or (path.startswith("/api/projects/") and "/cost/accounts/" in path)
             or (path.startswith("/api/projects/") and "/cost/expenses/" in path)
             or (path.startswith("/api/projects/") and "/thresholds" in path)
