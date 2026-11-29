@@ -389,7 +389,7 @@ async function main() {
       return { child, parent };
     });
 
-    await scenario("06", "ایجاد هزینه از فرم با حساب هزینه، تاریخ تعهد و مبالغ دو رقم اعشار", async () => {
+    await scenario("06", "ایجاد هزینه از فرم با حساب هزینه، نوع تعهد و مبالغ دو رقم اعشار", async () => {
       await page.click('[data-expense-action="new"]');
       await page.waitForSelector("[data-expense-form]", "expense form");
       await page.setInput('[data-expense-form] input[name="expense-id"]', expenseId);
@@ -397,7 +397,7 @@ async function main() {
       await page.setInput('[data-expense-form] select[name="expense-category"]', "equipment");
       await page.setSelect('[data-expense-form] select[name="cost-account-id"]', childAccountId);
       await page.setInput('[data-expense-form] input[name="expense-date"]', "2026-10-05");
-      await page.setInput('[data-expense-form] input[name="accrual-date"]', "2026-10-01");
+      await page.setSelect('[data-expense-form] select[name="accrual-type"]', "START");
       await page.setInput('[data-expense-form] input[name="planned-cost"]', "1250.50");
       await page.setInput('[data-expense-form] input[name="actual-cost"]', "500.00");
       await page.setInput('[data-expense-form] input[name="remaining-cost"]', "750.50");
@@ -415,7 +415,7 @@ async function main() {
       assert(row.planned === "1250.50" && row.actual === "500.00" && row.remaining === "750.50" && row.currency === "USD", `expense amounts ${JSON.stringify(row)}`);
       const stored = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(expenseId)}`));
       assert(stored.status === 200 && stored.body.revision === 1, `stored expense ${JSON.stringify(stored.body)}`);
-      assert(stored.body.cost_account_id === childAccountId && stored.body.accrual_date === "2026-10-01", `stored expense refs ${JSON.stringify(stored.body)}`);
+      assert(stored.body.cost_account_id === childAccountId && stored.body.accrual_type === "START", `stored expense refs ${JSON.stringify(stored.body)}`);
       await capture(page, "06-created-expense");
       return { row, stored: stored.body };
     });

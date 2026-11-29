@@ -3688,7 +3688,7 @@ class ProjectLifecycleHttpRoutes:
                                 wbs_id=payload.get("wbs_id") or None,
                                 cost_account_id=payload.get("cost_account_id") or None,
                                 expense_date=payload.get("expense_date") or None,
-                                accrual_date=payload.get("accrual_date") or None,
+                                accrual_type=payload.get("accrual_type") or None,
                                 planned_amount=optional_amount("planned_amount"),
                                 actual_amount=optional_amount("actual_amount"),
                                 remaining_amount=optional_amount("remaining_amount"),

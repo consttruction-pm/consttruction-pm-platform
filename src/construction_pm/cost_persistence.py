@@ -12,6 +12,12 @@ from .backend_p0.models import MAX_SAFE_REVISION
 
 EXPENSE_CATEGORIES = ("labor", "material", "equipment", "subcontract", "overhead", "other")
 
+# P6 Accrual Type: when an expense's cost is recognised across the activity it
+# is linked to. The P6 Help documents the field as a category (Start of
+# Activity / End of Activity / Uniform over Activity), never as a free date, so
+# CUBI stores the category and not an invented accrual date.
+ACCRUAL_TYPES = ("START", "END", "UNIFORM")
+
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 
 
@@ -122,7 +128,7 @@ class Expense:
     wbs_id: str | None = None
     cost_account_id: str | None = None
     expense_date: str | None = None
-    accrual_date: str | None = None
+    accrual_type: str | None = None
     planned_amount: Decimal | None = None
     actual_amount: Decimal | None = None
     remaining_amount: Decimal | None = None
@@ -149,9 +155,10 @@ class Expense:
         ):
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise CostPersistenceError(code)
-        for value in (self.expense_date, self.accrual_date):
-            if value is not None:
-                parse_cost_date(value, code="INVALID_EXPENSE_DATE")
+        if self.expense_date is not None:
+            parse_cost_date(self.expense_date, code="INVALID_EXPENSE_DATE")
+        if self.accrual_type is not None and self.accrual_type not in ACCRUAL_TYPES:
+            raise CostPersistenceError("INVALID_EXPENSE_ACCRUAL_TYPE")
         for value in (self.planned_amount, self.actual_amount, self.remaining_amount):
             if value is not None:
                 if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
@@ -171,7 +178,7 @@ class Expense:
             "wbs_id": self.wbs_id,
             "cost_account_id": self.cost_account_id,
             "expense_date": self.expense_date,
-            "accrual_date": self.accrual_date,
+            "accrual_type": self.accrual_type,
             "planned_amount": None
             if self.planned_amount is None
             else money_text(self.planned_amount),
@@ -882,7 +889,7 @@ class SQLiteCostStore:
             wbs_id=data.get("wbs_id"),
             cost_account_id=data.get("cost_account_id"),
             expense_date=data.get("expense_date"),
-            accrual_date=data.get("accrual_date"),
+            accrual_type=data.get("accrual_type"),
             planned_amount=amount("planned_amount"),
             actual_amount=amount("actual_amount"),
             remaining_amount=amount("remaining_amount"),

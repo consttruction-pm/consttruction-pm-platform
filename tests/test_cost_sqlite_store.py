@@ -48,7 +48,7 @@ def expense(**changes: object) -> Expense:
         "wbs_id": "WBS-1",
         "cost_account_id": None,
         "expense_date": "2026-11-01",
-        "accrual_date": "2026-11-02",
+        "accrual_type": "START",
         "planned_amount": Decimal("12000.00"),
         "actual_amount": Decimal("11800.00"),
         "remaining_amount": Decimal("200.00"),
@@ -283,6 +283,7 @@ def test_invalid_expense_documents_are_rejected_before_insert(store) -> None:
         expense(category="travel"),
         expense(currency="usd"),
         expense(expense_date="2026-02-30"),
+        expense(accrual_type="MIDDLE"),
         expense(planned_amount=Decimal("1.005")),
         expense(cost_account_id="CA-404"),
         expense(name="   "),
@@ -305,3 +306,44 @@ def test_invalid_expense_documents_are_rejected_before_insert(store) -> None:
         "other",
     }
     assert store.list_expenses("T-1", "P-1") == ()
+
+
+def test_accrual_type_is_an_editable_category_field(store) -> None:
+    store.create_expense(
+        expense(accrual_type="START"), idempotency_key="e-1", actor_id="u-1", occurred_at=NOW
+    )
+    stored = store.get_expense("T-1", "P-1", "EX-1")
+    assert stored.expense.accrual_type == "START"
+    updated = store.update_expense(
+        expense(accrual_type="UNIFORM"),
+        expected_revision=1,
+        actor_id="u-2",
+        occurred_at=NOW,
+    )
+    assert updated.revision == 2
+    assert updated.expense.accrual_type == "UNIFORM"
+    assert [event.event_type for event in store.expense_history("T-1", "P-1", "EX-1")] == [
+        "created",
+        "updated",
+    ]
+
+
+def test_legacy_expense_json_with_invented_accrual_date_reads_without_a_category(store) -> None:
+    import json
+
+    # A row written before accrual was modelled as the P6 category stored an
+    # invented accrual_date and no accrual_type. Reading it must not invent a
+    # category; the field comes back as None while the rest of the record survives.
+    payload = expense().as_dict()
+    payload.pop("accrual_type")
+    payload["accrual_date"] = "2026-11-02"
+    store.connection.execute(
+        "INSERT INTO project_expense "
+        "(tenant_id,project_id,expense_id,idempotency_key,fingerprint,revision,expense_json) "
+        "VALUES (?,?,?,?,?,?,?)",
+        ("T-1", "P-1", "EX-1", "legacy", "x", 1, json.dumps(payload)),
+    )
+    stored = store.get_expense("T-1", "P-1", "EX-1")
+    assert stored.expense.accrual_type is None
+    assert stored.expense.name == "Concrete delivery"
+    assert stored.expense.actual_amount == Decimal("11800.00")
