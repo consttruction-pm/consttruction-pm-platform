@@ -56,7 +56,7 @@ def _expense(**overrides):
         "wbs_id": "WBS-1",
         "cost_account_id": "CA-PREVIEW-1",
         "expense_date": "2026-11-01",
-        "accrual_date": "2026-11-02",
+        "accrual_type": "START",
         "planned_amount": "1000.00",
         "actual_amount": "900.00",
         "remaining_amount": "100.00",

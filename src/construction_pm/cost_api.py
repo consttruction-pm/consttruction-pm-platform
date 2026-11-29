@@ -414,7 +414,7 @@ def _expense(stored: StoredExpense) -> dict[str, Any]:
         "wbs_id": expense.wbs_id,
         "cost_account_id": expense.cost_account_id,
         "expense_date": expense.expense_date,
-        "accrual_date": expense.accrual_date,
+        "accrual_type": expense.accrual_type,
         "planned_amount": None
         if expense.planned_amount is None
         else money_text(expense.planned_amount),

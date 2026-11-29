@@ -4,6 +4,9 @@ import { bindRegisterContextMenus } from "./workspace-register-context-menu.js";
 export const COST_API_VERSION = "p6-cost-api.v1";
 export const EXPENSE_CATEGORIES = ["labor", "material", "equipment", "subcontract", "overhead", "other"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+/** P6 Accrual Type: a category, not a date. */
+export const EXPENSE_ACCRUAL_TYPES = ["START", "END", "UNIFORM"] as const;
+export type ExpenseAccrualType = (typeof EXPENSE_ACCRUAL_TYPES)[number];
 
 export type ExpenseRecord = {
   expenseId: string;
@@ -13,7 +16,7 @@ export type ExpenseRecord = {
   wbsId: string | null;
   costAccountId: string | null;
   expenseDate: string | null;
-  accrualDate: string | null;
+  accrualType: ExpenseAccrualType | null;
   plannedCost: string | null;
   actualCost: string | null;
   remainingCost: string | null;
@@ -39,7 +42,7 @@ export type ExpenseInput = {
   wbsId: string | null;
   costAccountId: string | null;
   expenseDate: string | null;
-  accrualDate: string | null;
+  accrualType: ExpenseAccrualType | null;
   plannedCost: string | null;
   actualCost: string | null;
   remainingCost: string | null;
@@ -107,6 +110,23 @@ function optionalText(value: unknown, code: string): string | null {
   return trimmed ? trimmed : null;
 }
 
+function optionalAccrualType(value: unknown): ExpenseAccrualType | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string" || !EXPENSE_ACCRUAL_TYPES.includes(value as ExpenseAccrualType)) {
+    throw new Error("INVALID_EXPENSE_RECORD");
+  }
+  return value as ExpenseAccrualType;
+}
+
+function normalizedAccrualType(value: ExpenseAccrualType | null): string | null {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return null;
+  if (!EXPENSE_ACCRUAL_TYPES.includes(trimmed as ExpenseAccrualType)) {
+    throw new Error("INVALID_EXPENSE_ACCRUAL_TYPE");
+  }
+  return trimmed;
+}
+
 function decimalText(value: unknown, code: string): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") throw new Error(code);
@@ -152,7 +172,7 @@ export function parseExpense(value: unknown): ExpenseRecord {
     wbsId: optionalText(value.wbs_id, "INVALID_EXPENSE_RECORD"),
     costAccountId: optionalText(value.cost_account_id, "INVALID_EXPENSE_RECORD"),
     expenseDate: optionalText(value.expense_date, "INVALID_EXPENSE_RECORD"),
-    accrualDate: optionalText(value.accrual_date, "INVALID_EXPENSE_RECORD"),
+    accrualType: optionalAccrualType(value.accrual_type),
     plannedCost: decimalText(value.planned_amount, "INVALID_EXPENSE_RECORD"),
     actualCost: decimalText(value.actual_amount, "INVALID_EXPENSE_RECORD"),
     remainingCost: decimalText(value.remaining_amount, "INVALID_EXPENSE_RECORD"),
@@ -255,7 +275,7 @@ export function buildExpensePayload(input: ExpenseInput): Record<string, unknown
     wbs_id: trimmedOrNull(input.wbsId),
     cost_account_id: trimmedOrNull(input.costAccountId),
     expense_date: trimmedOrNull(input.expenseDate),
-    accrual_date: trimmedOrNull(input.accrualDate),
+    accrual_type: normalizedAccrualType(input.accrualType),
     planned_amount: normalizedDecimal(input.plannedCost, "INVALID_EXPENSE_NUMBER"),
     actual_amount: normalizedDecimal(input.actualCost, "INVALID_EXPENSE_NUMBER"),
     remaining_amount: normalizedDecimal(input.remainingCost, "INVALID_EXPENSE_NUMBER"),
@@ -455,7 +475,7 @@ function emptyExpenseDraft(): ExpenseInput {
     wbsId: null,
     costAccountId: null,
     expenseDate: null,
-    accrualDate: null,
+    accrualType: null,
     plannedCost: null,
     actualCost: null,
     remainingCost: null,
@@ -483,7 +503,7 @@ function draftFromExpense(item: ExpenseRecord): ExpenseInput {
     wbsId: item.wbsId,
     costAccountId: item.costAccountId,
     expenseDate: item.expenseDate,
-    accrualDate: item.accrualDate,
+    accrualType: item.accrualType,
     plannedCost: item.plannedCost,
     actualCost: item.actualCost,
     remainingCost: item.remainingCost,
@@ -589,7 +609,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       <label>${escapeHtml(say("WBS", "ساختار شکست"))}<select name="wbs-id">${selectOptions(draft.wbsId ?? "", wbsNodes.map((item) => ({ id: item.id, label: `${item.code} ${item.name}` })), say("No WBS reference", "بدون ارجاع ساختار شکست"))}</select></label>
       <label>${escapeHtml(say("Cost Account", "حساب هزینه"))}<select name="cost-account-id">${selectOptions(draft.costAccountId ?? "", state.accounts.map((item) => ({ id: item.accountId, label: `${item.accountId} ${item.name}` })), say("No cost account", "بدون حساب هزینه"))}</select></label>
       <label>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}<input name="expense-date" type="date" value="${escapeHtml(draft.expenseDate ?? "")}"></label>
-      <label>${escapeHtml(say("Accrual Date", "تاریخ تعهد"))}<input name="accrual-date" type="date" value="${escapeHtml(draft.accrualDate ?? "")}"></label>
+      <label>${escapeHtml(say("Accrual Type", "نوع تعهد"))}<select name="accrual-type"><option value=""${draft.accrualType === null ? " selected" : ""}>${escapeHtml(say("Not set", "تعیین‌نشده"))}</option>${EXPENSE_ACCRUAL_TYPES.map((type) => `<option value="${type}"${draft.accrualType === type ? " selected" : ""}>${escapeHtml(say(type === "START" ? "Start of Activity" : type === "END" ? "End of Activity" : "Uniform over Activity", type === "START" ? "شروع فعالیت" : type === "END" ? "پایان فعالیت" : "یکنواخت در فعالیت"))}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}<input name="planned-cost" inputmode="decimal" value="${escapeHtml(draft.plannedCost ?? "")}"></label>
       <label>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}<input name="actual-cost" inputmode="decimal" value="${escapeHtml(draft.actualCost ?? "")}"></label>
       <label>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}<input name="remaining-cost" inputmode="decimal" value="${escapeHtml(draft.remainingCost ?? "")}"></label>
@@ -615,7 +635,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       ${row(say("WBS", "ساختار شکست"), item.wbsId ? wbsLabel(item.wbsId) : null)}
       ${row(say("Cost Account", "حساب هزینه"), item.costAccountId ? accountLabel(item.costAccountId) : null)}
       ${row(say("Expense Date", "تاریخ هزینه"), item.expenseDate)}
-      ${row(say("Accrual Date", "تاریخ تعهد"), item.accrualDate)}
+      ${row(say("Accrual Type", "نوع تعهد"), item.accrualType)}
       ${row(say("Planned Cost", "هزینه برنامه‌ای"), item.plannedCost)}
       ${row(say("Actual Cost", "هزینه واقعی"), item.actualCost)}
       ${row(say("Remaining Cost", "هزینه باقی‌مانده"), item.remainingCost)}
@@ -955,7 +975,6 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       case "expense-name": state.expenseDraft.name = target.value; break;
       case "expense-category": state.expenseDraft.category = target.value; break;
       case "expense-date": state.expenseDraft.expenseDate = target.value; break;
-      case "accrual-date": state.expenseDraft.accrualDate = target.value; break;
       case "planned-cost": state.expenseDraft.plannedCost = target.value; break;
       case "actual-cost": state.expenseDraft.actualCost = target.value; break;
       case "remaining-cost": state.expenseDraft.remainingCost = target.value; break;
@@ -974,6 +993,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     if (target.name === "activity-id") state.expenseDraft.activityId = target.value || null;
     if (target.name === "wbs-id") state.expenseDraft.wbsId = target.value || null;
     if (target.name === "cost-account-id") state.expenseDraft.costAccountId = target.value || null;
+    if (target.name === "accrual-type") state.expenseDraft.accrualType = (target.value || null) as ExpenseAccrualType | null;
     if (target.name === "parent-account-id") state.accountDraft.parentAccountId = target.value || null;
   });
 
