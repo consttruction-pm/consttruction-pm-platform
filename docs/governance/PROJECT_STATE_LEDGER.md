@@ -2061,3 +2061,27 @@ Acceptance requires exact Help crosswalk, Professional/EPPM overlap matrix, sour
 - **Docs:** `WEB_SURFACE_TRACEABILITY_MATRIX.md` `cost` row and `GAP-COST-01` note the endpoint as composed, keep the surface `partial`, and explicitly record that it has **no Web panel yet** and that forecast/change-claim/variance remain open.
 - **P6 V26 Help alignment:** the official *Working with Budgets* topic (https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-project/26/p6-help/workingwithbudgets-48100a.html) defines cash-flow tracking as a **monthly/quarterly/yearly spending plan of budgeted funds**, with current and undistributed variance. This increment is narrower and explicitly different: it buckets **stored expenses by expense date** (expense timing). The repository has no distributed budget spending-plan model yet, so no spending-plan cash flow is claimed.
 - **Honest limits:** monthly granularity only; no resource- or baseline-attributed cost buckets yet (expenses carry `wbs_id`/`activity_id`, not a resource/baseline link); no Web control renders the endpoint; Cost Forecast and Variance to Baseline are not started. The `/cost/*` authority (and therefore this endpoint) is composed by the **preview** runtime only; production EVM continues to read the P6-native expense store, and reconciling these two expense stores is a contract decision that is not made here. Preview ≠ Production.
+
+## 2026-11-29 — Cost Intelligence step 5, increment 2: Cash Flow Web panel
+
+**Branch / base:** `feat/eng-cost-cash-flow-web` off `main` `762cf49f` (cash-flow read model and endpoint from PR #2193). No force-push.
+
+- **What changed:** `apps/web/src/workspace-cost.ts` gains `parseCashFlow`, `buildCashFlowQuery` and `loadCashFlow`, plus a **Cash Flow** section on the Cost page. The panel sends only `from_date`, `to_date`, `currency`, `granularity=MONTH` and `group_by`, then renders the server's period buckets, per-row totals and the unattributed/out-of-range/foreign-currency counters. No amount is summed, converted, spread or forecast in the browser; every displayed value is a server string.
+- **Defaults:** the window defaults to the earliest start and latest end of the stored financial periods (date selection only) and the currency defaults only when the register holds exactly one currency. Missing or contradictory input fails closed with `INVALID_CASH_FLOW_FROM/TO/CURRENCY/GROUP_BY` or `CASH_FLOW_RANGE_INVALID` before any request.
+- **Proof:** `workspace-cost.test.ts` adds parse/validation/query/transport cases (contract, kind, MONTH-only granularity, grouping enum, bucket-count drift, malformed amount, request path and error passthrough). Full Web suite on this head: **1,399 unit + 16 preview-server passed, 0 failed**; `tsc --noEmit` clean.
+- **Docs:** the `cost` row now lists the cash-flow panel as a wired action and drops the "no Web panel" caveat; the endpoint remains `partial` because forecast, change/claim and variance-to-baseline are still absent.
+- **Honest limits:** the panel is a read surface over the preview `/cost/*` authority; it is not the P6 budget spending plan; no browser or production browser E2E was run for this panel, and the endpoint stays composed by the preview runtime only.
+
+### Step 5 open contract decision — Cost Forecast and Variance to Baseline
+
+The remaining Step 5 views are **not implemented**, because their contract cannot be derived from the current model without inventing one:
+
+1. **Cost Forecast.** P6 26 Help (*Working with Budgets*) defines cash-flow tracking as a monthly/quarterly/yearly **spending plan of budgeted funds**, with current and undistributed variance. The repository has budget lines with an optional `period_id` but no distributed spending-plan rows, so a P6-shaped forecast cannot be read; it would have to be invented. The EVM core already produces ETC/EAC/VAC from baseline, progress and actuals, but re-exposing those values under a new \"forecast\" endpoint would duplicate an existing Core capability, which the mission forbids.
+2. **Variance to Baseline.** The EVM core already reports project-level `variance_at_completion` and per-WBS `budget_at_completion`/`actual_cost`. A per-WBS variance would require either a new derived field in the EVM contract (a contract change, not a new engine) or a separate subtraction surface (which risks a parallel calculation path).
+
+**Decision requested:** choose the authoritative contract for Step 5 completion.
+- **(A)** Forecast = the shared EVM EAC/ETC/VAC (no new endpoint; expose it in the Cost page as dedicated Forecast and Variance sections). Lowest risk, no model change, but no time-phased forecast.
+- **(B)** Add a **budget spending-plan model** (monthly distributed budget rows, current/undistributed variance) per P6 26 Help, then build Cash Flow/Forecast on it. Highest P6 fidelity; needs schema, migration, revision/audit and tests.
+- **(C)** Time-phase **remaining expense cost** by a documented spreading rule (e.g. assignment/resource spread core). Needs a cost↔resource/baseline link that expenses do not carry today, and risks a parallel spreading engine unless it reuses the existing spread core.
+
+Recommendation: **(A)** for this slice, delivered as a presentation over the existing EVM contract, then **(B)** as its own budget slice. No choice is made here and no forecast/variance numbers are fabricated.
