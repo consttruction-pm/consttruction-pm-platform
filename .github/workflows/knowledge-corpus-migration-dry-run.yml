@@ -58,7 +58,7 @@ jobs:
           PY
 
       - name: Upload inventory report
-        uses: actions/upload-artifact@ea8e5e7ab3d7e8b6f5c7e4f6e8f4b9f4f0e8a9b # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: knowledge-corpus-dry-run
           path: knowledge-corpus-dry-run.json
