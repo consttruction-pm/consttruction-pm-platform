@@ -169,3 +169,19 @@ access from adapters.
 - Capability contract JSON is immutable per (capability_id, version); the
   publication enabled/disabled state is stored separately and can be changed
   without rewriting the versioned contract.
+
+
+## Declared scope enforcement
+
+- Capability scope is a canonical ordered path made from `tenant`,
+  `organization`, `workspace`, `project`, `object` and `revision`.
+- Discovery hides a capability when any scope component declared by its
+  contract is absent from the trusted server-derived principal.
+- Invocation rejects the same missing context with
+  `GATEWAY_REQUIRED_SCOPE_MISSING` before authorization or executor dispatch.
+  In particular, an Enterprise capability declaring `organization` cannot be
+  discovered or invoked without an active organization identifier resolved by
+  the authenticated application layer.
+- This is a scope-presence guard, not a substitute for authorization: the
+  authorizer must still verify active membership, effective role, delegation
+  and exact project/object grants on every call.
