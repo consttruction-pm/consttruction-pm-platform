@@ -8,6 +8,8 @@ from construction_pm.ai_gateway import (
     CapabilityRegistry,
     GatewayPrincipal,
     GatewayOrganizationMembership,
+    EntitlementScopedGatewayAuthorizer,
+    GatewayEntitlement,
     OrganizationScopedGatewayAuthorizer,
     UniversalCapabilityGateway,
 )
@@ -354,6 +356,7 @@ class RolePolicy:
 
 def test_organization_authorizer_requires_active_membership_project_scope_and_role_grant():
     org_principal = principal(
+        active_context="organization",
         organization_id="org-1",
         roles=("global_admin",),  # model/client role claims do not grant org access
     )
@@ -411,3 +414,62 @@ def test_organization_authorizer_requires_active_membership_project_scope_and_ro
         personal_authorizer=Authorizer(True),
     )
     assert denied_role.allowed(org_principal, definition) is False
+
+
+class EntitlementResolver:
+    def __init__(self, entitlement):
+        self.entitlement = entitlement
+        self.calls = 0
+
+    def resolve(self, principal):
+        self.calls += 1
+        return self.entitlement
+
+
+@pytest.mark.parametrize("plan,context", [("free", "personal"), ("pro_monthly", "personal")])
+def test_entitlement_authorizer_allows_only_server_granted_capabilities(plan, context):
+    caller = principal(active_context=context)
+    grant = GatewayEntitlement(
+        subject_id="user-1", tenant_id="tenant-1", context=context,
+        plan=plan, status="active", capability_ids=("project.activity.read",),
+    )
+    resolver = EntitlementResolver(grant)
+    wrapper = EntitlementScopedGatewayAuthorizer(resolver, Authorizer(True))
+    assert wrapper.allowed(caller, contract()) is True
+    assert resolver.calls == 1
+    assert wrapper.allowed(caller, contract(capability_id="enterprise.portfolio.read")) is False
+
+
+def test_entitlement_authorizer_rejects_context_fallback_and_untrusted_claims():
+    caller = principal(
+        active_context="organization", organization_id="org-1",
+        roles=("global_admin",),
+    )
+    personal_grant = GatewayEntitlement(
+        subject_id="user-1", tenant_id="tenant-1", context="personal",
+        plan="pro_monthly", status="active", capability_ids=("organization.activity.read",),
+    )
+    definition = contract(
+        capability_id="organization.activity.read",
+        scope="tenant/organization/project/revision",
+    )
+    wrapper = EntitlementScopedGatewayAuthorizer(
+        EntitlementResolver(personal_grant),
+        OrganizationScopedGatewayAuthorizer(
+            MembershipResolver(None), RolePolicy(True),
+            personal_authorizer=Authorizer(True),
+        ),
+    )
+    assert wrapper.allowed(caller, definition) is False
+
+
+@pytest.mark.parametrize("status", ["pending_payment", "past_due", "cancelled", "expired", "inactive"])
+def test_entitlement_authorizer_fails_closed_for_non_active_entitlement(status):
+    caller = principal()
+    grant = GatewayEntitlement(
+        subject_id="user-1", tenant_id="tenant-1", context="personal",
+        plan="free", status=status, capability_ids=("project.activity.read",),
+    )
+    assert EntitlementScopedGatewayAuthorizer(
+        EntitlementResolver(grant), Authorizer(True)
+    ).allowed(caller, contract()) is False
