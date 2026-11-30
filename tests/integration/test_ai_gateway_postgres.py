@@ -185,8 +185,8 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
             project_id=other_org_principal.project_id,
             capability_id=capability.capability_id,
         )
-        assert len(events) == 1
-        assert events[0]["metadata"] == {"proposal_id": "proposal-1"}
+        assert len(events) == 4  # start, success, replay, and explicit proposal audit
+        assert any(event["metadata"] == {"proposal_id": "proposal-1"} for event in events)
         assert len(other_org_events) == 1
         assert other_org_events[0]["metadata"] == {"proposal_id": "proposal-other-org"}
 
