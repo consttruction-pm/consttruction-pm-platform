@@ -72,17 +72,20 @@ Implementation consequence: the production authorizer must resolve the active te
 This first code slice is an in-process core with automated unit coverage, not a
 production-ready network gateway. The current PR CI run is the authority for
 whether that coverage passes; until it completes successfully, do not call this
-slice validated. It is not yet mounted in ProductionRuntime, and it does not
-yet include a durable registry, durable gateway-level idempotency, HTTP/MCP
-transport, authorization adapter wired to production identity, audit
-read-back/reconciliation, or deployment/Preview evidence. No external
+slice validated. It is not yet mounted in ProductionRuntime. A PostgreSQL capability catalogue,
+write-invocation idempotency journal, and append-only audit store plus migration
+24 are now implemented in this branch, but they are not yet composed into the
+live request path. HTTP/MCP transport, authorization adapter wired to production
+identity, end-to-end read-back/reconciliation, and deployment/Preview evidence
+remain outstanding. No external
 assistant plugin or provider-specific package is part of this slice.
 
 ## Required next implementation slices
 
-1. Design and add a versioned Postgres migration for durable capability
-   publication and gateway invocation/idempotency records, following the
-   existing migration registry and transaction ownership.
+1. Compose the new migration-24 PostgreSQL capability catalogue, invocation
+   idempotency journal and audit store into the gateway runtime. Ensure the
+   idempotency claim and AIActionRuntime proposal creation share one transaction;
+   verify replay and read-back with a fresh connection.
 2. Implement a production authorizer backed by CUBI identity, organization
    membership, organizational role/hierarchy/delegation and project policy;
    resolve active organization context server-side, apply effective grants to
@@ -122,3 +125,19 @@ access from adapters.
   capability execution.
 - These checks remain unit-level only; they do not substitute for the pending
   durable-store, production-authorizer, approval-adapter, or end-to-end gates.
+
+
+## Durable persistence slice added on this branch
+
+- New `PostgresAIGatewayStore` persists immutable versioned capability
+  contracts, enable/disable state, scoped write-invocation idempotency claims,
+  successful proposal-result replay and append-only audit events.
+- Migration version 24 creates the three gateway tables and applies the same
+  restrictive direct-API/RLS hardening used by later production tables.
+- The store is dependency-injected and uses the caller-owned connection; it
+  does not open connections or access Supabase directly.
+- A PostgreSQL integration test covers registry read-back, idempotency replay,
+  mismatched-payload rejection, audit read-back and disablement.
+- This is not yet a production runtime integration. The claim/result operations
+  must be composed atomically with the canonical AIActionRuntime proposal path
+  before any write capability is exposed.
