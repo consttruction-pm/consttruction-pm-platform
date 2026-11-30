@@ -222,3 +222,67 @@ def test_duplicate_contract_version_is_rejected():
     registry.register(contract(), lambda *_: {"items": []})
     with pytest.raises(AIGatewayError, match="GATEWAY_DUPLICATE_CAPABILITY_VERSION"):
         registry.register(contract(), lambda *_: {"items": []})
+
+
+
+def test_nested_array_item_schema_is_validated_and_enforced():
+    nested = {
+        "type": "object",
+        "properties": {
+            "rows": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"code": {"type": "string", "minLength": 2}},
+                    "required": ["code"],
+                    "additionalProperties": False,
+                },
+            }
+        },
+        "required": ["rows"],
+        "additionalProperties": False,
+    }
+    registry = CapabilityRegistry()
+    definition = contract(input_schema=nested)
+    registry.register(definition, lambda *_: {"items": []})
+    gateway = UniversalCapabilityGateway(
+        registry, authorizer=Authorizer(True), audit_sink=Audit()
+    )
+    with pytest.raises(AIGatewayError, match="GATEWAY_INPUT_INVALID"):
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.read",
+            version="1.0", payload={"rows": [{"code": "x"}]},
+        )
+    with pytest.raises(AIGatewayError, match="GATEWAY_INPUT_INVALID"):
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.read",
+            version="1.0", payload={"rows": [{"unexpected": "value"}]},
+        )
+
+
+def test_invalid_nested_array_schema_is_rejected_at_registration():
+    malformed = {
+        "type": "object",
+        "properties": {
+            "rows": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"count": {"type": "not-a-supported-type"}},
+                },
+            }
+        },
+    }
+    registry = CapabilityRegistry()
+    with pytest.raises(AIGatewayError, match="GATEWAY_INPUT_SCHEMA_INVALID"):
+        registry.register(contract(input_schema=malformed), lambda *_: {"items": []})
+
+
+def test_invalid_host_is_rejected_before_capability_lookup():
+    gateway, _, _, calls = setup()
+    with pytest.raises(AIGatewayError, match="GATEWAY_HOST_INVALID"):
+        gateway.invoke(
+            principal(), host="bad host", capability_id="project.activity.read",
+            version="1.0", payload={"limit": 5},
+        )
+    assert calls == []
