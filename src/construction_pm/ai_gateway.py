@@ -367,6 +367,9 @@ class EntitlementScopedGatewayAuthorizer:
             or contract.capability_id not in entitlement.capability_ids
         ):
             return False
+        contract_is_organization_scoped = "organization" in contract.scope.split("/")
+        if contract_is_organization_scoped != (principal.active_context == "organization"):
+            return False
         if principal.active_context == "organization" and not principal.organization_id:
             return False
         if principal.active_context == "personal" and principal.organization_id is not None:
