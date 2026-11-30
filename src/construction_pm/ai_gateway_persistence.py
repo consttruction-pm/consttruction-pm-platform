@@ -209,6 +209,8 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         if not isinstance(enabled, bool):
             raise AIGatewayError("GATEWAY_CAPABILITY_STATE_INVALID")
         when = occurred_at or datetime.now(timezone.utc)
+        if when.tzinfo is None or when.utcoffset() is None:
+            raise AIGatewayError("GATEWAY_TIMESTAMP_MUST_BE_AWARE")
         cursor = self.connection.execute(
             """
             UPDATE ai_gateway_capability_registry
@@ -283,8 +285,14 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         idempotency_key: str, response: Mapping[str, object],
         occurred_at: datetime | None = None,
     ) -> dict[str, object]:
+        principal.validate()
+        contract.validate()
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 200:
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_INVALID")
         clean_response = _json_object(response, "GATEWAY_OUTPUT_INVALID")
         when = occurred_at or datetime.now(timezone.utc)
+        if when.tzinfo is None or when.utcoffset() is None:
+            raise AIGatewayError("GATEWAY_TIMESTAMP_MUST_BE_AWARE")
         encoded = json.dumps(clean_response, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
         cursor = self.connection.execute(
             """
@@ -334,6 +342,9 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         self, *, tenant_id: str, subject_id: str, capability_id: str,
         limit: int = 100,
     ) -> tuple[dict[str, object], ...]:
+        for name, value in (("tenant_id", tenant_id), ("subject_id", subject_id), ("capability_id", capability_id)):
+            if not isinstance(value, str) or not value.strip():
+                raise AIGatewayError("GATEWAY_AUDIT_SCOPE_INVALID")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise AIGatewayError("GATEWAY_AUDIT_LIMIT_INVALID")
         rows = self.connection.execute(
