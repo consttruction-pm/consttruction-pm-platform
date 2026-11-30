@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+import pytest
+
+from construction_pm.ai_gateway import (
+    AIGatewayError,
+    CapabilityContract,
+    CapabilityRegistry,
+    GatewayPrincipal,
+    UniversalCapabilityGateway,
+)
+
+
+class Authorizer:
+    def __init__(self, allowed=True):
+        self.allowed_value = allowed
+        self.calls = []
+
+    def allowed(self, principal, contract):
+        self.calls.append((principal.subject_id, contract.capability_id))
+        return self.allowed_value
+
+
+class Audit:
+    def __init__(self):
+        self.events = []
+
+    def record(self, **event):
+        self.events.append(event)
+
+
+def principal(**overrides):
+    values = {
+        "subject_id": "user-1",
+        "tenant_id": "tenant-1",
+        "roles": ("planner",),
+        "workspace_id": "workspace-1",
+        "project_id": "project-1",
+        "revision_id": "revision-7",
+    }
+    values.update(overrides)
+    return GatewayPrincipal(**values)
+
+
+def contract(**overrides):
+    values = {
+        "capability_id": "project.activity.read",
+        "version": "1.0",
+        "title": "Read activities",
+        "description": "Read project activities from the canonical service.",
+        "permission": "activity.read",
+        "scope": "tenant/project/revision",
+        "service_binding": "activity_read_api.list",
+        "side_effect": "none",
+        "approval_mode": "none",
+        "idempotent": True,
+        "revision_required": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 50}},
+            "required": ["limit"],
+            "additionalProperties": False,
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {}}}},
+            "required": ["items"],
+            "additionalProperties": False,
+        },
+        "supported_hosts": ("internal", "chatgpt"),
+    }
+    values.update(overrides)
+    return CapabilityContract(**values)
+
+
+def setup(*, allowed=True, executor=None):
+    registry = CapabilityRegistry()
+    calls = []
+
+    def run(contract_def, trusted_principal, payload, idempotency_key):
+        calls.append((trusted_principal, dict(payload), idempotency_key))
+        if executor:
+            return executor(contract_def, trusted_principal, payload, idempotency_key)
+        return {"items": []}
+
+    registry.register(contract(), run)
+    auth = Authorizer(allowed)
+    audit = Audit()
+    return UniversalCapabilityGateway(registry, authorizer=auth, audit_sink=audit), auth, audit, calls
+
+
+def test_discovery_is_dynamic_host_filtered_and_authorized():
+    gateway, auth, _, _ = setup()
+    discovered = gateway.discover(principal(), host="chatgpt")
+    assert [item["capability_id"] for item in discovered] == ["project.activity.read"]
+    assert auth.calls == [("user-1", "project.activity.read")]
+    assert gateway.discover(principal(), host="qoder") == ()
+
+
+def test_discovery_hides_disabled_and_unauthorized_capabilities():
+    registry = CapabilityRegistry()
+    registry.register(contract(enabled=False), lambda *_: {"items": []})
+    auth, audit = Authorizer(False), Audit()
+    gateway = UniversalCapabilityGateway(registry, authorizer=auth, audit_sink=audit)
+    assert gateway.discover(principal(), host="internal") == ()
+
+
+def test_invocation_rechecks_permission_and_passes_only_trusted_scope():
+    gateway, auth, audit, calls = setup()
+    result = gateway.invoke(
+        principal(), host="chatgpt", capability_id="project.activity.read",
+        version="1.0", payload={"limit": 10},
+    )
+    assert result == {"items": []}
+    assert len(auth.calls) == 1
+    assert calls[0][0].tenant_id == "tenant-1"
+    assert calls[0][0].project_id == "project-1"
+    assert audit.events[0]["event_type"] == "invocation_started"
+    assert audit.events[-1]["event_type"] == "invocation_succeeded"
+
+
+def test_unauthorized_invocation_is_denied_and_never_calls_service():
+    gateway, _, audit, calls = setup(allowed=False)
+    with pytest.raises(AIGatewayError, match="GATEWAY_PERMISSION_DENIED"):
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.read",
+            version="1.0", payload={"limit": 10},
+        )
+    assert calls == []
+    assert audit.events[-1]["event_type"] == "invocation_denied"
+
+
+@pytest.mark.parametrize("payload", [
+    {"limit": 0},
+    {"limit": 10, "tenant_id": "tenant-attacker"},
+    {"limit": True},
+    {},
+])
+def test_input_schema_rejects_invalid_or_scope_smuggling_payload(payload):
+    gateway, _, _, calls = setup()
+    with pytest.raises(AIGatewayError, match="GATEWAY_INPUT_INVALID"):
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.read",
+            version="1.0", payload=payload,
+        )
+    assert calls == []
+
+
+def test_revision_is_required_before_service_invocation():
+    gateway, _, _, calls = setup()
+    with pytest.raises(AIGatewayError, match="GATEWAY_REVISION_REQUIRED"):
+        gateway.invoke(
+            principal(revision_id=None), host="internal",
+            capability_id="project.activity.read", version="1.0",
+            payload={"limit": 5},
+        )
+    assert calls == []
+
+
+def test_write_contract_requires_human_approval_and_idempotency():
+    with pytest.raises(AIGatewayError, match="GATEWAY_WRITE_ACTION_REQUIRES_APPROVAL"):
+        contract(side_effect="write", approval_mode="none")
+    with pytest.raises(AIGatewayError, match="GATEWAY_IDEMPOTENCY_KEY_REQUIRED"):
+        contract_def = contract(
+            capability_id="project.activity.create", permission="activity.create",
+            service_binding="ai_action_runtime.propose", side_effect="write",
+            approval_mode="human",
+        )
+        registry = CapabilityRegistry()
+        registry.register(contract_def, lambda *_: {"items": []})
+        gateway = UniversalCapabilityGateway(
+            registry, authorizer=Authorizer(True), audit_sink=Audit()
+        )
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.create",
+            version="1.0", payload={"limit": 1},
+        )
+
+
+def test_destructive_contract_cannot_disable_human_approval():
+    with pytest.raises(AIGatewayError, match="GATEWAY_DESTRUCTIVE_ACTION_REQUIRES_APPROVAL"):
+        contract(side_effect="destructive", approval_mode="none")
+
+
+def test_unknown_version_and_unsupported_host_fail_closed():
+    gateway, _, _, calls = setup()
+    with pytest.raises(AIGatewayError, match="GATEWAY_CAPABILITY_NOT_FOUND"):
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.read",
+            version="2.0", payload={"limit": 5},
+        )
+    with pytest.raises(AIGatewayError, match="GATEWAY_HOST_NOT_SUPPORTED"):
+        gateway.invoke(
+            principal(), host="qoder", capability_id="project.activity.read",
+            version="1.0", payload={"limit": 5},
+        )
+    assert calls == []
+
+
+def test_invalid_service_output_is_not_returned_as_success():
+    gateway, _, audit, _ = setup(executor=lambda *_: {"items": "not-an-array"})
+    with pytest.raises(AIGatewayError, match="GATEWAY_OUTPUT_INVALID"):
+        gateway.invoke(
+            principal(), host="internal", capability_id="project.activity.read",
+            version="1.0", payload={"limit": 5},
+        )
+    assert audit.events[-1]["event_type"] == "invocation_failed"
+
+
+def test_duplicate_contract_version_is_rejected():
+    registry = CapabilityRegistry()
+    registry.register(contract(), lambda *_: {"items": []})
+    with pytest.raises(AIGatewayError, match="GATEWAY_DUPLICATE_CAPABILITY_VERSION"):
+        registry.register(contract(), lambda *_: {"items": []})
