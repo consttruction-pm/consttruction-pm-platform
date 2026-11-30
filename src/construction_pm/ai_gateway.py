@@ -223,6 +223,16 @@ class CapabilityContract:
                 raise AIGatewayError("GATEWAY_CAPABILITY_METADATA_INVALID")
         if not _PERMISSION.fullmatch(self.permission):
             raise AIGatewayError("GATEWAY_CAPABILITY_PERMISSION_INVALID")
+        scope_parts = self.scope.split("/")
+        allowed_scope_parts = ("tenant", "organization", "workspace", "project", "object", "revision")
+        if (
+            not scope_parts or scope_parts[0] != "tenant"
+            or len(set(scope_parts)) != len(scope_parts)
+            or any(part not in allowed_scope_parts for part in scope_parts)
+            or [allowed_scope_parts.index(part) for part in scope_parts]
+               != sorted(allowed_scope_parts.index(part) for part in scope_parts)
+        ):
+            raise AIGatewayError("GATEWAY_CAPABILITY_SCOPE_INVALID")
         if not isinstance(self.side_effect, str) or self.side_effect not in {"none", "write", "destructive"}:
             raise AIGatewayError("GATEWAY_CAPABILITY_SIDE_EFFECT_INVALID")
         if not isinstance(self.approval_mode, str) or self.approval_mode not in {"none", "human"}:
@@ -377,6 +387,8 @@ class UniversalCapabilityGateway:
         for contract in self.registry.snapshot():
             if not contract.enabled or host not in contract.supported_hosts:
                 continue
+            if not self._scope_available(principal, contract):
+                continue
             if self._allowed(principal, contract):
                 item = contract.public_contract()
                 if not include_schemas:
@@ -395,6 +407,8 @@ class UniversalCapabilityGateway:
         contract = self.registry.get(capability_id, version)
         if not contract.enabled:
             raise AIGatewayError("GATEWAY_CAPABILITY_DISABLED")
+        if not self._scope_available(principal, contract):
+            raise AIGatewayError("GATEWAY_REQUIRED_SCOPE_MISSING")
         if host not in contract.supported_hosts:
             raise AIGatewayError("GATEWAY_HOST_NOT_SUPPORTED")
         if contract.revision_required and not principal.revision_id:
@@ -459,6 +473,18 @@ class UniversalCapabilityGateway:
             # automatically when the audit confirmation itself is unavailable.
             raise AIGatewayError("GATEWAY_AUDIT_CONFIRMATION_UNCERTAIN") from exc
         return clean_result
+
+    @staticmethod
+    def _scope_available(principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
+        scope_values = {
+            "tenant": principal.tenant_id,
+            "organization": principal.organization_id,
+            "workspace": principal.workspace_id,
+            "project": principal.project_id,
+            "object": principal.object_id,
+            "revision": principal.revision_id,
+        }
+        return all(scope_values.get(part) for part in contract.scope.split("/"))
 
     def _allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
         try:
