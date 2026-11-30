@@ -196,6 +196,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         for raw, enabled in rows:
             data = _decode_json(raw, "GATEWAY_STORED_CONTRACT_INVALID")
             data["enabled"] = bool(enabled)
+            data["supported_hosts"] = tuple(data.get("supported_hosts", ()))
             contract = CapabilityContract(**data)
             if host is None or host in contract.supported_hosts:
                 contracts.append(contract)
@@ -211,10 +212,12 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         cursor = self.connection.execute(
             """
             UPDATE ai_gateway_capability_registry
-            SET enabled=%s, updated_at=%s
+            SET enabled=%s,
+                contract_json=jsonb_set(contract_json, '{enabled}', to_jsonb(%s::boolean), TRUE),
+                updated_at=%s
             WHERE capability_id=%s AND version=%s
             """,
-            (enabled, when, capability_id, version),
+            (enabled, enabled, when, capability_id, version),
         )
         return cursor.rowcount == 1
 
@@ -240,7 +243,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         when = occurred_at or datetime.now(timezone.utc)
         if when.tzinfo is None or when.utcoffset() is None:
             raise AIGatewayError("GATEWAY_TIMESTAMP_MUST_BE_AWARE")
-        self.connection.execute(
+        insert_cursor = self.connection.execute(
             """
             INSERT INTO ai_gateway_invocation_idempotency
                 (tenant_id, subject_id, capability_id, version, idempotency_key,
@@ -269,10 +272,9 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INPUT")
         if str(row[1]) == "succeeded":
             return _decode_json(row[2], "GATEWAY_IDEMPOTENCY_RESULT_INVALID")
+        if str(row[1]) == "started" and insert_cursor.rowcount == 1:
+            return None
         if str(row[1]) == "started":
-            # A new claim is still in this transaction. Distinguish it by checking
-            # rowcount from INSERT in a future adapter; current safe behavior is to
-            # fail closed rather than risk a duplicate side effect.
             raise AIGatewayError("GATEWAY_INVOCATION_IN_PROGRESS")
         raise AIGatewayError("GATEWAY_INVOCATION_STATE_INVALID")
 
