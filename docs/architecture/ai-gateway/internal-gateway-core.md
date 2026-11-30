@@ -29,14 +29,31 @@ business logic and must never access the database directly.
    request-body claims.
 2. Discovery is not authorization. Re-check the current permission on every
    invocation; default deny belongs in the production authorizer.
-3. Tenant, workspace, project, object and revision scope are trusted context,
+3. Every capability exposed to a user must be authorized within that user's
+   active organization context and effective organizational role—not merely
+   because the user is authenticated or has a generic/global role label.
+   Resolve the user's active membership, organization, role grants, delegated
+   authority and organizational hierarchy from trusted CUBI identity/policy
+   data. Apply the resulting grants to the requested operation and its exact
+   tenant/workspace/project/object scope. A user's role in one organization
+   must never confer authority in another; suspended/revoked memberships and
+   out-of-scope subordinate branches must fail closed. Where personal
+   Engineering workspace permissions are distinct from Enterprise
+   organization roles, preserve that boundary rather than conflating them.
+4. The organization and effective role context must be server-derived; never
+   accept organization IDs, role claims, hierarchy claims or delegated scope
+   from model output or request payload as authority. Discovery must expose
+   only capabilities currently granted in the selected organization context,
+   and invocation must independently re-evaluate membership, role, hierarchy,
+   scope and operation permission to prevent stale-discovery privilege use.
+5. Tenant, workspace, project, object and revision scope are trusted context,
    never payload overrides.
-4. Write and destructive contracts require human approval metadata and a
+6. Write and destructive contracts require human approval metadata and a
    caller-supplied idempotency key. Their executor must create/advance the
    existing CUBI approval workflow; it must not directly bypass approval.
-5. The gateway is an adapter boundary only. It delegates to canonical
+7. The gateway is an adapter boundary only. It delegates to canonical
    application services and does not connect to Postgres/Supabase itself.
-6. If the operation may have committed but success audit confirmation fails,
+8. If the operation may have committed but success audit confirmation fails,
    return an uncertain outcome and do not automatically replay it.
 
 ## Explicitly not complete yet
@@ -53,9 +70,13 @@ assistant plugin or provider-specific package is part of this slice.
 1. Design and add a versioned Postgres migration for durable capability
    publication and gateway invocation/idempotency records, following the
    existing migration registry and transaction ownership.
-2. Implement a production authorizer backed by CUBI identity/project policy;
-   use exact tenant/workspace/project/revision/permission grants and re-check
-   on every call. Do not invent a parallel role model.
+2. Implement a production authorizer backed by CUBI identity, organization
+   membership, organizational role/hierarchy/delegation and project policy;
+   resolve active organization context server-side, apply effective grants to
+   exact tenant/workspace/project/revision/permission scope, and re-check all
+   of it on every call. Do not invent a parallel role model or let a role in
+   one organization leak into another. Preserve separate personal Engineering
+   workspace authority where it is not governed by Enterprise membership.
 3. Add an adapter over existing AIActionRuntime so write capabilities create
    proposals and only execute through its approval, revision, idempotency,
    persistence and audit lifecycle. Reads must bind to existing read APIs.
