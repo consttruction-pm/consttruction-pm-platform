@@ -163,7 +163,7 @@ def test_write_contract_requires_human_approval_and_idempotency():
     with pytest.raises(AIGatewayError, match="GATEWAY_IDEMPOTENCY_KEY_REQUIRED"):
         contract_def = contract(
             capability_id="project.activity.create", permission="activity.create",
-            service_binding="ai_action_runtime.propose", side_effect="write",
+            service_binding="ai_action_runtime.propose:activity.create", side_effect="write",
             approval_mode="human",
         )
         registry = CapabilityRegistry()
