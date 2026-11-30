@@ -166,6 +166,7 @@ class GatewayPrincipal:
     subject_id: str
     tenant_id: str
     roles: tuple[str, ...]
+    organization_id: str | None = None
     workspace_id: str | None = None
     project_id: str | None = None
     object_id: str | None = None
@@ -180,7 +181,7 @@ class GatewayPrincipal:
             not isinstance(role, str) or not role.strip() for role in self.roles
         ):
             raise AIGatewayError("GATEWAY_PRINCIPAL_INVALID")
-        for field in ("workspace_id", "project_id", "object_id", "revision_id"):
+        for field in ("organization_id", "workspace_id", "project_id", "object_id", "revision_id"):
             value = getattr(self, field)
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise AIGatewayError("GATEWAY_PRINCIPAL_INVALID")
