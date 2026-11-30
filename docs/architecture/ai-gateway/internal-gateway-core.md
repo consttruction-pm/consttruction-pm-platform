@@ -69,8 +69,10 @@ Implementation consequence: the production authorizer must resolve the active te
 
 ## Explicitly not complete yet
 
-This first code slice is a tested in-process core, not a production-ready
-network gateway. It is not yet mounted in ProductionRuntime, and it does not
+This first code slice is an in-process core with automated unit coverage, not a
+production-ready network gateway. The current PR CI run is the authority for
+whether that coverage passes; until it completes successfully, do not call this
+slice validated. It is not yet mounted in ProductionRuntime, and it does not
 yet include a durable registry, durable gateway-level idempotency, HTTP/MCP
 transport, authorization adapter wired to production identity, audit
 read-back/reconciliation, or deployment/Preview evidence. No external
@@ -109,3 +111,14 @@ This internal core can be developed on its own branch while Engineering
 acceptance remains the product priority. It does not authorize external plugin
 work, paid infrastructure, a second assistant orchestrator, or direct database
 access from adapters.
+
+## Core validation hardening added in the current branch
+
+- Capability contracts validate at construction and registration, so invalid
+  write approval metadata or unsafe service bindings cannot exist transiently.
+- Nested object/array schemas are recursively checked before registration and
+  recursively enforced against request/response values.
+- Invalid host identifiers and non-finite JSON numbers are rejected before
+  capability execution.
+- These checks remain unit-level only; they do not substitute for the pending
+  durable-store, production-authorizer, approval-adapter, or end-to-end gates.
