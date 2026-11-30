@@ -1,0 +1,389 @@
+"""Provider-neutral capability registry and invocation boundary for CUBI.
+
+This is an internal application component, not a host-specific plugin. Authentication
+and trusted project scope are resolved by the caller before constructing a principal.
+Every discovery and invocation is authorized server-side; discovery never grants
+permission. Canonical application services remain the source of business logic.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+from dataclasses import asdict, dataclass
+from typing import Callable, Mapping, Protocol
+
+
+class AIGatewayError(ValueError):
+    """Stable, non-sensitive gateway error code."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+_CAPABILITY_ID = re.compile(r"^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$")
+_VERSION = re.compile(r"^[1-9][0-9]*\.[0-9]+(?:\.[0-9]+)?$")
+_HOST = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
+_PERMISSION = re.compile(r"^[a-z][a-z0-9]*(?:[.:_-][a-z0-9]+)*$")
+
+
+def _json_object(value: Mapping[str, object], code: str) -> dict[str, object]:
+    if not isinstance(value, Mapping):
+        raise AIGatewayError(code)
+    try:
+        encoded = json.dumps(dict(value), ensure_ascii=False, sort_keys=True)
+        decoded = json.loads(encoded)
+    except (TypeError, ValueError) as exc:
+        raise AIGatewayError(code) from exc
+    if not isinstance(decoded, dict):
+        raise AIGatewayError(code)
+    return decoded
+
+
+def _validate_schema(schema: Mapping[str, object], *, code: str) -> None:
+    if not isinstance(schema, Mapping) or schema.get("type") != "object":
+        raise AIGatewayError(code)
+    properties = schema.get("properties", {})
+    required = schema.get("required", [])
+    if not isinstance(properties, Mapping) or not isinstance(required, list):
+        raise AIGatewayError(code)
+    if any(not isinstance(key, str) or key not in properties for key in required):
+        raise AIGatewayError(code)
+    for name, child in properties.items():
+        if not isinstance(name, str) or not isinstance(child, Mapping):
+            raise AIGatewayError(code)
+        child_type = child.get("type")
+        if child_type not in {"string", "integer", "number", "boolean", "object", "array", "null"}:
+            raise AIGatewayError(code)
+        if child_type == "object":
+            _validate_schema(child, code=code)
+        elif child_type == "array":
+            items = child.get("items")
+            if not isinstance(items, Mapping):
+                raise AIGatewayError(code)
+            _validate_value([], {"type": "array", "items": items}, code=code)
+    _json_object(schema, code)
+
+
+def _validate_value(value: object, schema: Mapping[str, object], *, code: str) -> None:
+    expected = schema.get("type")
+    matches = {
+        "string": lambda v: isinstance(v, str),
+        "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+        "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+        "boolean": lambda v: isinstance(v, bool),
+        "object": lambda v: isinstance(v, Mapping),
+        "array": lambda v: isinstance(v, list),
+        "null": lambda v: v is None,
+    }
+    if expected not in matches or not matches[expected](value):
+        raise AIGatewayError(code)
+    if "enum" in schema and value not in schema["enum"]:
+        raise AIGatewayError(code)
+    if expected == "string":
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            raise AIGatewayError(code)
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            raise AIGatewayError(code)
+    if expected == "object":
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        if any(key not in value for key in required):
+            raise AIGatewayError(code)
+        if schema.get("additionalProperties", False) is False and any(
+            key not in properties for key in value
+        ):
+            raise AIGatewayError(code)
+        for key, child in properties.items():
+            if key in value:
+                _validate_value(value[key], child, code=code)
+    if expected == "array":
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            raise AIGatewayError(code)
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            raise AIGatewayError(code)
+        item_schema = schema.get("items")
+        if not isinstance(item_schema, Mapping):
+            raise AIGatewayError(code)
+        for item in value:
+            _validate_value(item, item_schema, code=code)
+    if expected in {"integer", "number"}:
+        if "minimum" in schema and value < schema["minimum"]:
+            raise AIGatewayError(code)
+        if "maximum" in schema and value > schema["maximum"]:
+            raise AIGatewayError(code)
+
+
+@dataclass(frozen=True)
+class GatewayPrincipal:
+    """Trusted identity and scope created by CUBI's authenticated application layer."""
+
+    subject_id: str
+    tenant_id: str
+    roles: tuple[str, ...]
+    workspace_id: str | None = None
+    project_id: str | None = None
+    object_id: str | None = None
+    revision_id: str | None = None
+
+    def validate(self) -> None:
+        for field in ("subject_id", "tenant_id"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise AIGatewayError("GATEWAY_PRINCIPAL_INVALID")
+        if not isinstance(self.roles, tuple) or not self.roles or any(
+            not isinstance(role, str) or not role.strip() for role in self.roles
+        ):
+            raise AIGatewayError("GATEWAY_PRINCIPAL_INVALID")
+        for field in ("workspace_id", "project_id", "object_id", "revision_id"):
+            value = getattr(self, field)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise AIGatewayError("GATEWAY_PRINCIPAL_INVALID")
+
+
+@dataclass(frozen=True)
+class CapabilityContract:
+    """Versioned, host-neutral contract bound to one canonical CUBI service."""
+
+    capability_id: str
+    version: str
+    title: str
+    description: str
+    permission: str
+    scope: str
+    service_binding: str
+    side_effect: str
+    approval_mode: str
+    idempotent: bool
+    revision_required: bool
+    input_schema: Mapping[str, object]
+    output_schema: Mapping[str, object]
+    supported_hosts: tuple[str, ...] = ("internal",)
+    units: Mapping[str, str] | None = None
+    date_semantics: str | None = None
+    enabled: bool = True
+
+    def validate(self) -> None:
+        if not isinstance(self.capability_id, str) or not _CAPABILITY_ID.fullmatch(self.capability_id):
+            raise AIGatewayError("GATEWAY_CAPABILITY_ID_INVALID")
+        if not isinstance(self.version, str) or not _VERSION.fullmatch(self.version):
+            raise AIGatewayError("GATEWAY_CAPABILITY_VERSION_INVALID")
+        for field in ("title", "description", "permission", "scope", "service_binding"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise AIGatewayError("GATEWAY_CAPABILITY_METADATA_INVALID")
+        if not _PERMISSION.fullmatch(self.permission):
+            raise AIGatewayError("GATEWAY_CAPABILITY_PERMISSION_INVALID")
+        if self.side_effect not in {"none", "write", "destructive"}:
+            raise AIGatewayError("GATEWAY_CAPABILITY_SIDE_EFFECT_INVALID")
+        if self.approval_mode not in {"none", "human"}:
+            raise AIGatewayError("GATEWAY_CAPABILITY_APPROVAL_INVALID")
+        if self.side_effect == "destructive" and self.approval_mode != "human":
+            raise AIGatewayError("GATEWAY_DESTRUCTIVE_ACTION_REQUIRES_APPROVAL")
+        if self.side_effect == "write" and self.approval_mode != "human":
+            raise AIGatewayError("GATEWAY_WRITE_ACTION_REQUIRES_APPROVAL")
+        if not isinstance(self.idempotent, bool) or not isinstance(self.revision_required, bool):
+            raise AIGatewayError("GATEWAY_CAPABILITY_METADATA_INVALID")
+        if not isinstance(self.enabled, bool):
+            raise AIGatewayError("GATEWAY_CAPABILITY_METADATA_INVALID")
+        if not isinstance(self.supported_hosts, tuple) or not self.supported_hosts:
+            raise AIGatewayError("GATEWAY_CAPABILITY_HOSTS_INVALID")
+        if any(not isinstance(host, str) or not _HOST.fullmatch(host) for host in self.supported_hosts):
+            raise AIGatewayError("GATEWAY_CAPABILITY_HOSTS_INVALID")
+        if len(set(self.supported_hosts)) != len(self.supported_hosts):
+            raise AIGatewayError("GATEWAY_CAPABILITY_HOSTS_INVALID")
+        _validate_schema(self.input_schema, code="GATEWAY_INPUT_SCHEMA_INVALID")
+        _validate_schema(self.output_schema, code="GATEWAY_OUTPUT_SCHEMA_INVALID")
+        if self.units is not None:
+            _json_object(self.units, "GATEWAY_UNITS_INVALID")
+        if self.date_semantics is not None and (
+            not isinstance(self.date_semantics, str) or not self.date_semantics.strip()
+        ):
+            raise AIGatewayError("GATEWAY_DATE_SEMANTICS_INVALID")
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.capability_id, self.version
+
+    def public_contract(self) -> dict[str, object]:
+        """Return discovery metadata only; never expose Python handlers or secrets."""
+        return {
+            "capability_id": self.capability_id,
+            "version": self.version,
+            "title": self.title,
+            "description": self.description,
+            "permission": self.permission,
+            "scope": self.scope,
+            "service_binding": self.service_binding,
+            "side_effect": self.side_effect,
+            "approval_mode": self.approval_mode,
+            "idempotent": self.idempotent,
+            "revision_required": self.revision_required,
+            "input_schema": dict(self.input_schema),
+            "output_schema": dict(self.output_schema),
+            "supported_hosts": list(self.supported_hosts),
+            "units": None if self.units is None else dict(self.units),
+            "date_semantics": self.date_semantics,
+        }
+
+
+class GatewayAuthorizer(Protocol):
+    def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool: ...
+
+
+class GatewayAuditSink(Protocol):
+    def record(
+        self, *, principal: GatewayPrincipal, capability_id: str, version: str,
+        event_type: str, metadata: Mapping[str, object],
+    ) -> None: ...
+
+
+CapabilityExecutor = Callable[
+    [CapabilityContract, GatewayPrincipal, Mapping[str, object], str | None],
+    Mapping[str, object],
+]
+
+
+class CapabilityRegistry:
+    """Thread-safe in-process registry; durable publication is a later composition step."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._contracts: dict[tuple[str, str], CapabilityContract] = {}
+        self._executors: dict[tuple[str, str], CapabilityExecutor] = {}
+
+    def register(self, contract: CapabilityContract, executor: CapabilityExecutor) -> None:
+        contract.validate()
+        if not callable(executor):
+            raise AIGatewayError("GATEWAY_EXECUTOR_REQUIRED")
+        with self._lock:
+            if contract.key in self._contracts:
+                raise AIGatewayError("GATEWAY_DUPLICATE_CAPABILITY_VERSION")
+            self._contracts[contract.key] = contract
+            self._executors[contract.key] = executor
+
+    def get(self, capability_id: str, version: str) -> CapabilityContract:
+        with self._lock:
+            contract = self._contracts.get((capability_id, version))
+        if contract is None:
+            raise AIGatewayError("GATEWAY_CAPABILITY_NOT_FOUND")
+        return contract
+
+    def snapshot(self) -> tuple[CapabilityContract, ...]:
+        with self._lock:
+            return tuple(
+                self._contracts[key]
+                for key in sorted(self._contracts)
+            )
+
+    def executor(self, key: tuple[str, str]) -> CapabilityExecutor:
+        with self._lock:
+            executor = self._executors.get(key)
+        if executor is None:
+            raise AIGatewayError("GATEWAY_EXECUTOR_NOT_FOUND")
+        return executor
+
+
+class UniversalCapabilityGateway:
+    """Dynamic discovery and invocation over canonical CUBI application services."""
+
+    def __init__(
+        self,
+        registry: CapabilityRegistry,
+        *,
+        authorizer: GatewayAuthorizer,
+        audit_sink: GatewayAuditSink,
+    ) -> None:
+        self.registry = registry
+        self.authorizer = authorizer
+        self.audit_sink = audit_sink
+
+    def discover(
+        self, principal: GatewayPrincipal, *, host: str, include_schemas: bool = True,
+    ) -> tuple[dict[str, object], ...]:
+        principal.validate()
+        if not isinstance(host, str) or not _HOST.fullmatch(host):
+            raise AIGatewayError("GATEWAY_HOST_INVALID")
+        visible = []
+        for contract in self.registry.snapshot():
+            if not contract.enabled or host not in contract.supported_hosts:
+                continue
+            if self._allowed(principal, contract):
+                item = contract.public_contract()
+                if not include_schemas:
+                    item.pop("input_schema", None)
+                    item.pop("output_schema", None)
+                visible.append(item)
+        return tuple(visible)
+
+    def invoke(
+        self, principal: GatewayPrincipal, *, host: str, capability_id: str,
+        version: str, payload: Mapping[str, object], idempotency_key: str | None = None,
+    ) -> dict[str, object]:
+        principal.validate()
+        contract = self.registry.get(capability_id, version)
+        if not contract.enabled:
+            raise AIGatewayError("GATEWAY_CAPABILITY_DISABLED")
+        if host not in contract.supported_hosts:
+            raise AIGatewayError("GATEWAY_HOST_NOT_SUPPORTED")
+        if contract.revision_required and not principal.revision_id:
+            raise AIGatewayError("GATEWAY_REVISION_REQUIRED")
+        if contract.side_effect != "none" and (
+            not isinstance(idempotency_key, str) or not idempotency_key.strip()
+        ):
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_REQUIRED")
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str) or len(idempotency_key) > 200
+        ):
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_INVALID")
+        if not self._allowed(principal, contract):
+            self._audit(principal, contract, "invocation_denied", {"reason": "permission_denied"})
+            raise AIGatewayError("GATEWAY_PERMISSION_DENIED")
+        clean_payload = _json_object(payload, "GATEWAY_INPUT_INVALID")
+        _validate_value(clean_payload, contract.input_schema, code="GATEWAY_INPUT_INVALID")
+        # Audit the attempt before crossing the canonical service boundary.
+        self._audit(principal, contract, "invocation_started", {
+            "host": host, "side_effect": contract.side_effect,
+            "idempotency_key_present": idempotency_key is not None,
+        })
+        try:
+            result = self.registry.executor(contract.key)(
+                contract, principal, clean_payload, idempotency_key
+            )
+            clean_result = _json_object(result, "GATEWAY_OUTPUT_INVALID")
+            _validate_value(clean_result, contract.output_schema, code="GATEWAY_OUTPUT_INVALID")
+        except Exception as exc:
+            self._audit(principal, contract, "invocation_failed", {
+                "failure_type": type(exc).__name__,
+            })
+            if isinstance(exc, AIGatewayError):
+                raise
+            raise AIGatewayError("GATEWAY_EXECUTION_FAILED") from exc
+        try:
+            self._audit(principal, contract, "invocation_succeeded", {
+                "output_keys": sorted(clean_result),
+            })
+        except Exception as exc:
+            # The service may already have committed. Never claim success or retry
+            # automatically when the audit confirmation itself is unavailable.
+            raise AIGatewayError("GATEWAY_AUDIT_CONFIRMATION_UNCERTAIN") from exc
+        return clean_result
+
+    def _allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
+        try:
+            return self.authorizer.allowed(principal, contract) is True
+        except Exception as exc:
+            raise AIGatewayError("GATEWAY_AUTHORIZATION_UNAVAILABLE") from exc
+
+    def _audit(
+        self, principal: GatewayPrincipal, contract: CapabilityContract,
+        event_type: str, metadata: Mapping[str, object],
+    ) -> None:
+        try:
+            self.audit_sink.record(
+                principal=principal, capability_id=contract.capability_id,
+                version=contract.version, event_type=event_type, metadata=metadata,
+            )
+        except Exception as exc:
+            raise AIGatewayError("GATEWAY_AUDIT_UNAVAILABLE") from exc
