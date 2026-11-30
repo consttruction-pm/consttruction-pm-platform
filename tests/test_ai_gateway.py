@@ -473,3 +473,19 @@ def test_entitlement_authorizer_fails_closed_for_non_active_entitlement(status):
     assert EntitlementScopedGatewayAuthorizer(
         EntitlementResolver(grant), Authorizer(True)
     ).allowed(caller, contract()) is False
+
+
+
+def test_entitlement_authorizer_rejects_capability_from_other_context_even_if_base_policy_allows():
+    org_caller = principal(
+        active_context="organization", organization_id="org-1",
+    )
+    grant = GatewayEntitlement(
+        subject_id="user-1", tenant_id="tenant-1", context="organization",
+        plan="pro_monthly", status="active",
+        capability_ids=("project.activity.read",),
+    )
+    wrapper = EntitlementScopedGatewayAuthorizer(
+        EntitlementResolver(grant), Authorizer(True)
+    )
+    assert wrapper.allowed(org_caller, contract()) is False
