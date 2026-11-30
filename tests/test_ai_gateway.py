@@ -377,6 +377,10 @@ def test_organization_authorizer_requires_active_membership_project_scope_and_ro
     )
     assert authorizer.allowed(org_principal, definition) is True
     assert role_policy.calls == [("viewer", "activity.read")]
+    assert OrganizationScopedGatewayAuthorizer(
+        MembershipResolver(None), RolePolicy(True),
+        personal_authorizer=Authorizer(True),
+    ).allowed(org_principal, definition) is False
 
     inactive = GatewayOrganizationMembership(
         **{**membership.__dict__, "membership_status": "suspended"}
