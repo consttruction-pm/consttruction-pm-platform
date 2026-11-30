@@ -297,3 +297,35 @@ def test_invalid_host_is_rejected_before_capability_lookup():
 def test_malformed_contract_metadata_fails_with_gateway_error(overrides):
     with pytest.raises(AIGatewayError):
         contract(**overrides)
+
+
+
+def test_organization_scoped_capability_requires_server_resolved_organization():
+    definition = contract(
+        capability_id="organization.activity.read",
+        scope="tenant/organization/project/revision",
+    )
+    registry = CapabilityRegistry()
+    registry.register(definition, lambda *_: {"items": []})
+    gateway = UniversalCapabilityGateway(
+        registry, authorizer=Authorizer(True), audit_sink=Audit()
+    )
+    without_org = principal(organization_id=None)
+    assert gateway.discover(without_org, host="internal") == ()
+    with pytest.raises(AIGatewayError, match="GATEWAY_REQUIRED_SCOPE_MISSING"):
+        gateway.invoke(
+            without_org, host="internal",
+            capability_id=definition.capability_id, version=definition.version,
+            payload={"limit": 1},
+        )
+
+
+@pytest.mark.parametrize("scope", [
+    "organization/project",
+    "tenant/project/organization",
+    "tenant/project/project",
+    "tenant/unknown/project",
+])
+def test_capability_scope_contract_rejects_noncanonical_scope(scope):
+    with pytest.raises(AIGatewayError, match="GATEWAY_CAPABILITY_SCOPE_INVALID"):
+        contract(scope=scope)
