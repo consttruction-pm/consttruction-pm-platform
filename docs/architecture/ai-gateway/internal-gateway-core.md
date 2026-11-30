@@ -76,8 +76,10 @@ production-ready network gateway. The current PR CI run is the authority for
 whether that coverage passes; until it completes successfully, do not call this
 slice validated. It is not yet mounted in ProductionRuntime. A PostgreSQL capability catalogue,
 write-invocation idempotency journal, and append-only audit store plus migration
-24 are now implemented in this branch, but they are not yet composed into the
-live request path. HTTP/MCP transport, authorization adapter wired to production
+24 are implemented in this branch. The in-process gateway now requires that
+journal for every write, atomically claims/replays the idempotency result around
+the registered canonical executor, and records organization/project-scoped
+audit events. This is still not composed into the live production request path. HTTP/MCP transport, authorization adapter wired to production
 identity, end-to-end read-back/reconciliation, and deployment/Preview evidence
 remain outstanding. No external
 assistant plugin or provider-specific package is part of this slice.
@@ -149,3 +151,21 @@ access from adapters.
 - This is not yet a production runtime integration. The claim/result operations
   must be composed atomically with the canonical AIActionRuntime proposal path
   before any write capability is exposed.
+
+
+## Gateway invocation journal and audit scope
+
+- Every write/destructive invocation now fails closed unless a durable
+  `GatewayInvocationJournal` is supplied. The gateway claims the idempotency
+  key before calling the canonical executor, returns a verified stored result
+  for a completed replay, and persists the validated result after execution.
+- The journal must share the caller-owned transaction with canonical proposal
+  creation. If execution or audit fails, the request owner must roll back; a
+  committed `started` claim is treated as in-progress and is never executed
+  again automatically.
+- Audit rows persist tenant, active organization, workspace, project, object,
+  revision, subject and capability context. Read-back requires exact tenant,
+  organization, subject and capability, with an optional exact project filter.
+- Capability contract JSON is immutable per (capability_id, version); the
+  publication enabled/disabled state is stored separately and can be changed
+  without rewriting the versioned contract.
