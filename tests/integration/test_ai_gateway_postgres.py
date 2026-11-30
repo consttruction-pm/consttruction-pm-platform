@@ -8,8 +8,15 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
-from construction_pm.ai_gateway import CapabilityContract, GatewayPrincipal
-from construction_pm.ai_gateway_persistence import PostgresAIGatewayStore
+from construction_pm.ai_gateway import (
+    CapabilityContract,
+    GatewayPrincipal,
+    UniversalCapabilityGateway,
+)
+from construction_pm.ai_gateway_persistence import (
+    PostgresAIGatewayStore,
+    PostgresCapabilityRegistry,
+)
 
 
 @pytest.fixture()
@@ -23,6 +30,11 @@ def postgres_connection():
     finally:
         connection.rollback()
         connection.close()
+
+
+class AllowAll:
+    def allowed(self, principal, contract):
+        return True
 
 
 def _contract(capability_id: str) -> CapabilityContract:
@@ -73,6 +85,22 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
         store.publish(capability, occurred_at=now)
         published = store.list_enabled(host="internal")
         assert capability in published
+
+        # The durable catalogue only advertises capabilities with an exact
+        # code-owned canonical service binding.
+        registry = PostgresCapabilityRegistry(store)
+        assert registry.snapshot() == ()
+        registry.register(
+            capability,
+            lambda *_: {"proposal_id": "unused-by-discovery-test"},
+        )
+        gateway = UniversalCapabilityGateway(
+            registry, authorizer=AllowAll(), audit_sink=store
+        )
+        discovered = gateway.discover(principal, host="internal")
+        assert [item["capability_id"] for item in discovered] == [
+            capability.capability_id
+        ]
 
         assert store.begin_invocation(
             principal, capability, idempotency_key="proposal-1",
