@@ -166,6 +166,7 @@ class GatewayPrincipal:
     subject_id: str
     tenant_id: str
     roles: tuple[str, ...]
+    active_context: str = "personal"
     organization_id: str | None = None
     workspace_id: str | None = None
     project_id: str | None = None
@@ -177,6 +178,12 @@ class GatewayPrincipal:
             value = getattr(self, field)
             if not isinstance(value, str) or not value.strip():
                 raise AIGatewayError("GATEWAY_PRINCIPAL_INVALID")
+        if self.active_context not in {"personal", "organization"}:
+            raise AIGatewayError("GATEWAY_ACTIVE_CONTEXT_INVALID")
+        if self.active_context == "personal" and self.organization_id is not None:
+            raise AIGatewayError("GATEWAY_ACTIVE_CONTEXT_MISMATCH")
+        if self.active_context == "organization" and not self.organization_id:
+            raise AIGatewayError("GATEWAY_ACTIVE_CONTEXT_MISMATCH")
         if not isinstance(self.roles, tuple) or not self.roles or any(
             not isinstance(role, str) or not role.strip() for role in self.roles
         ):
@@ -295,6 +302,79 @@ class GatewayAuthorizer(Protocol):
 
 
 @dataclass(frozen=True)
+class GatewayEntitlement:
+    """Server-resolved plan and feature grants for one explicit active context."""
+
+    subject_id: str
+    tenant_id: str
+    context: str
+    plan: str
+    status: str
+    capability_ids: tuple[str, ...]
+
+    def validate(self) -> None:
+        for name, value in (
+            ("subject_id", self.subject_id), ("tenant_id", self.tenant_id),
+            ("context", self.context), ("plan", self.plan), ("status", self.status),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise AIGatewayError("GATEWAY_ENTITLEMENT_INVALID")
+        if self.context not in {"personal", "organization"}:
+            raise AIGatewayError("GATEWAY_ENTITLEMENT_INVALID")
+        if self.plan not in {"free", "pro_monthly"}:
+            raise AIGatewayError("GATEWAY_ENTITLEMENT_INVALID")
+        if self.status not in {"active", "trial", "pending_payment", "past_due", "grace", "cancelled", "expired", "inactive"}:
+            raise AIGatewayError("GATEWAY_ENTITLEMENT_INVALID")
+        if not isinstance(self.capability_ids, tuple) or any(
+            not isinstance(item, str) or not _CAPABILITY_ID.fullmatch(item)
+            for item in self.capability_ids
+        ):
+            raise AIGatewayError("GATEWAY_ENTITLEMENT_INVALID")
+
+
+class GatewayEntitlementResolver(Protocol):
+    """Must resolve billing/feature grants from canonical CUBI services, never claims."""
+
+    def resolve(self, principal: GatewayPrincipal) -> GatewayEntitlement | None: ...
+
+
+class EntitlementScopedGatewayAuthorizer:
+    """Compose plan/feature entitlement with the canonical context/role authorizer.
+
+    This is an adapter boundary only. It deliberately has no local billing store,
+    role map, trial inference, or quota counter. The injected resolver must be backed
+    by authoritative CUBI entitlement services; quota enforcement remains mandatory
+    inside canonical write services in the same transaction as their mutations.
+    """
+
+    def __init__(
+        self, entitlement_resolver: GatewayEntitlementResolver,
+        context_authorizer: GatewayAuthorizer,
+    ) -> None:
+        self.entitlement_resolver = entitlement_resolver
+        self.context_authorizer = context_authorizer
+
+    def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
+        entitlement = self.entitlement_resolver.resolve(principal)
+        if entitlement is None:
+            return False
+        entitlement.validate()
+        if (
+            entitlement.subject_id != principal.subject_id
+            or entitlement.tenant_id != principal.tenant_id
+            or entitlement.context != principal.active_context
+            or entitlement.status not in {"active", "trial"}
+            or contract.capability_id not in entitlement.capability_ids
+        ):
+            return False
+        if principal.active_context == "organization" and not principal.organization_id:
+            return False
+        if principal.active_context == "personal" and principal.organization_id is not None:
+            return False
+        return self.context_authorizer.allowed(principal, contract) is True
+
+
+@dataclass(frozen=True)
 class GatewayOrganizationMembership:
     """Trusted membership facts resolved from the canonical Enterprise domain."""
 
@@ -354,8 +434,8 @@ class OrganizationScopedGatewayAuthorizer:
 
     def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
         if "organization" not in contract.scope.split("/"):
-            return self.personal_authorizer.allowed(principal, contract) is True
-        if not principal.organization_id:
+            return principal.active_context == "personal" and self.personal_authorizer.allowed(principal, contract) is True
+        if principal.active_context != "organization" or not principal.organization_id:
             return False
         membership = self.membership_resolver.resolve(principal)
         if membership is None:
