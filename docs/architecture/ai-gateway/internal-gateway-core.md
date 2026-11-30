@@ -138,6 +138,9 @@ access from adapters.
   so the same key cannot replay a result across contexts.
 - Migration version 24 creates the three gateway tables and applies the same
   restrictive direct-API/RLS hardening used by later production tables.
+- `PostgresCapabilityRegistry` connects durable contracts to exact code-owned
+  service handlers. A persisted contract with no registered canonical handler
+  is hidden from discovery and cannot be invoked.
 - The store is dependency-injected and uses the caller-owned connection; it
   does not open connections or access Supabase directly.
 - A PostgreSQL integration test covers registry read-back, idempotency replay,
