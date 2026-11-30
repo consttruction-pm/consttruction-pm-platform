@@ -110,6 +110,8 @@ def _validate_schema(schema: Mapping[str, object], *, code: str) -> None:
 
 def _validate_value(value: object, schema: Mapping[str, object], *, code: str) -> None:
     expected = schema.get("type")
+    if not isinstance(expected, str):
+        raise AIGatewayError(code)
     matches = {
         "string": lambda v: isinstance(v, str),
         "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
@@ -220,9 +222,9 @@ class CapabilityContract:
                 raise AIGatewayError("GATEWAY_CAPABILITY_METADATA_INVALID")
         if not _PERMISSION.fullmatch(self.permission):
             raise AIGatewayError("GATEWAY_CAPABILITY_PERMISSION_INVALID")
-        if self.side_effect not in {"none", "write", "destructive"}:
+        if not isinstance(self.side_effect, str) or self.side_effect not in {"none", "write", "destructive"}:
             raise AIGatewayError("GATEWAY_CAPABILITY_SIDE_EFFECT_INVALID")
-        if self.approval_mode not in {"none", "human"}:
+        if not isinstance(self.approval_mode, str) or self.approval_mode not in {"none", "human"}:
             raise AIGatewayError("GATEWAY_CAPABILITY_APPROVAL_INVALID")
         if self.side_effect == "destructive" and self.approval_mode != "human":
             raise AIGatewayError("GATEWAY_DESTRUCTIVE_ACTION_REQUIRES_APPROVAL")
