@@ -32,7 +32,7 @@ def _json_object(value: Mapping[str, object], code: str) -> dict[str, object]:
     if not isinstance(value, Mapping):
         raise AIGatewayError(code)
     try:
-        encoded = json.dumps(dict(value), ensure_ascii=False, sort_keys=True)
+        encoded = json.dumps(dict(value), ensure_ascii=False, sort_keys=True, allow_nan=False)
         decoded = json.loads(encoded)
     except (TypeError, ValueError) as exc:
         raise AIGatewayError(code) from exc
