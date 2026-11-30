@@ -10,12 +10,13 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 from uuid import uuid4
 
 from .ai_gateway import (
     AIGatewayError,
     CapabilityContract,
+    CapabilityExecutor,
     GatewayAuditSink,
     GatewayPrincipal,
 )
@@ -195,6 +196,25 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             raise AIGatewayError("GATEWAY_CAPABILITY_VERSION_IMMUTABLE")
         return contract
 
+    @staticmethod
+    def _contract_from_row(raw: object, enabled: object) -> CapabilityContract:
+        data = _decode_json(raw, "GATEWAY_STORED_CONTRACT_INVALID")
+        data["enabled"] = bool(enabled)
+        data["supported_hosts"] = tuple(data.get("supported_hosts", ()))
+        return CapabilityContract(**data)
+
+    def get_contract(self, capability_id: str, version: str) -> CapabilityContract:
+        row = self.connection.execute(
+            """
+            SELECT contract_json, enabled FROM ai_gateway_capability_registry
+            WHERE capability_id=%s AND version=%s
+            """,
+            (capability_id, version),
+        ).fetchone()
+        if row is None:
+            raise AIGatewayError("GATEWAY_CAPABILITY_NOT_FOUND")
+        return self._contract_from_row(row[0], row[1])
+
     def list_enabled(self, *, host: str | None = None) -> tuple[CapabilityContract, ...]:
         if host is not None and (
             not isinstance(host, str) or not host or len(host) > 32
@@ -208,10 +228,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         ).fetchall()
         contracts = []
         for raw, enabled in rows:
-            data = _decode_json(raw, "GATEWAY_STORED_CONTRACT_INVALID")
-            data["enabled"] = bool(enabled)
-            data["supported_hosts"] = tuple(data.get("supported_hosts", ()))
-            contract = CapabilityContract(**data)
+            contract = self._contract_from_row(raw, enabled)
             if host is None or host in contract.supported_hosts:
                 contracts.append(contract)
         return tuple(contracts)
@@ -382,3 +399,46 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             "event_type": str(row[3]),
             "metadata": _decode_json(row[4], "GATEWAY_AUDIT_METADATA_INVALID"),
         } for row in rows)
+
+
+
+class PostgresCapabilityRegistry:
+    """Persistent contract registry with process-local canonical service handlers.
+
+    Contract publication and discovery are durable. Executable handlers remain
+    code-owned and are resolved only by an exact canonical service binding; a
+    database row can never introduce or execute arbitrary code.
+    """
+
+    def __init__(
+        self,
+        store: PostgresAIGatewayStore,
+        *,
+        executors: Mapping[str, CapabilityExecutor] | None = None,
+    ) -> None:
+        self.store = store
+        self._executors: dict[str, CapabilityExecutor] = dict(executors or {})
+
+    def register(self, contract: CapabilityContract, executor: CapabilityExecutor) -> None:
+        if not callable(executor):
+            raise AIGatewayError("GATEWAY_EXECUTOR_REQUIRED")
+        self.store.publish(contract)
+        self._executors[contract.service_binding] = executor
+
+    def snapshot(self) -> tuple[CapabilityContract, ...]:
+        # A persisted contract without a code-owned executor is not an available
+        # capability and must not be advertised to any host.
+        return tuple(
+            contract for contract in self.store.list_enabled()
+            if contract.service_binding in self._executors
+        )
+
+    def get(self, capability_id: str, version: str) -> CapabilityContract:
+        return self.store.get_contract(capability_id, version)
+
+    def executor(self, key: tuple[str, str]) -> CapabilityExecutor:
+        contract = self.get(*key)
+        executor = self._executors.get(contract.service_binding)
+        if executor is None:
+            raise AIGatewayError("GATEWAY_EXECUTOR_NOT_FOUND")
+        return executor
