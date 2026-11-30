@@ -185,3 +185,24 @@ access from adapters.
 - This is a scope-presence guard, not a substitute for authorization: the
   authorizer must still verify active membership, effective role, delegation
   and exact project/object grants on every call.
+
+
+## Organization membership and role authorizer boundary
+
+- `OrganizationScopedGatewayAuthorizer` is implemented as a reusable
+  fail-closed adapter. For organization-scoped contracts it resolves the
+  membership from an injected canonical Enterprise resolver, verifies exact
+  tenant/organization/subject, active organization and membership status,
+  checks explicit project inclusion, and asks an injected role policy for the
+  exact contract permission.
+- It does not trust `GatewayPrincipal.roles` or model/request role claims for
+  Enterprise authorization. A `global_admin` claim alone cannot bypass
+  missing membership, inactive membership, organization mismatch or project
+  scope.
+- Personal Engineering contracts delegate to a separate injected personal
+  authorizer; Enterprise membership does not alter personal Engineering
+  authority.
+- The adapter intentionally does not invent the current missing Enterprise
+  role-to-operation map or hierarchical delegation model. Production composition
+  remains blocked until those are supplied by the canonical Enterprise domain
+  and tested against its authoritative source.
