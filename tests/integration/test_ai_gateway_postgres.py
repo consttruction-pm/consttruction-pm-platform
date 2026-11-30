@@ -73,6 +73,7 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
         subject_id=f"user-{suffix}",
         tenant_id=f"tenant-{suffix}",
         roles=("project_manager",),
+        organization_id=f"org-{suffix}",
         project_id=f"project-{suffix}",
         revision_id="revision-1",
     )
@@ -165,7 +166,9 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
         )
         events = store.read_audit(
             tenant_id=principal.tenant_id,
+            organization_id=principal.organization_id,
             subject_id=principal.subject_id,
+            project_id=principal.project_id,
             capability_id=capability.capability_id,
         )
         assert len(events) == 1
