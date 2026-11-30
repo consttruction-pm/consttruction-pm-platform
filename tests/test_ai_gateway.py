@@ -7,6 +7,8 @@ from construction_pm.ai_gateway import (
     CapabilityContract,
     CapabilityRegistry,
     GatewayPrincipal,
+    GatewayOrganizationMembership,
+    OrganizationScopedGatewayAuthorizer,
     UniversalCapabilityGateway,
 )
 
@@ -329,3 +331,79 @@ def test_organization_scoped_capability_requires_server_resolved_organization():
 def test_capability_scope_contract_rejects_noncanonical_scope(scope):
     with pytest.raises(AIGatewayError, match="GATEWAY_CAPABILITY_SCOPE_INVALID"):
         contract(scope=scope)
+
+
+
+class MembershipResolver:
+    def __init__(self, membership):
+        self.membership = membership
+
+    def resolve(self, principal):
+        return self.membership
+
+
+class RolePolicy:
+    def __init__(self, allowed=True):
+        self.allowed_value = allowed
+        self.calls = []
+
+    def allows(self, role, permission):
+        self.calls.append((role, permission))
+        return self.allowed_value
+
+
+def test_organization_authorizer_requires_active_membership_project_scope_and_role_grant():
+    org_principal = principal(
+        organization_id="org-1",
+        roles=("global_admin",),  # model/client role claims do not grant org access
+    )
+    definition = contract(
+        capability_id="organization.activity.read",
+        scope="tenant/organization/project/revision",
+    )
+    membership = GatewayOrganizationMembership(
+        tenant_id="tenant-1",
+        organization_id="org-1",
+        subject_id="user-1",
+        role="viewer",
+        membership_status="active",
+        organization_status="active",
+        project_ids=("project-1",),
+    )
+    role_policy = RolePolicy(True)
+    authorizer = OrganizationScopedGatewayAuthorizer(
+        MembershipResolver(membership), role_policy,
+        personal_authorizer=Authorizer(False),
+    )
+    assert authorizer.allowed(org_principal, definition) is True
+    assert role_policy.calls == [("viewer", "activity.read")]
+
+    inactive = GatewayOrganizationMembership(
+        **{**membership.__dict__, "membership_status": "suspended"}
+    )
+    assert OrganizationScopedGatewayAuthorizer(
+        MembershipResolver(inactive), role_policy,
+        personal_authorizer=Authorizer(True),
+    ).allowed(org_principal, definition) is False
+
+    wrong_org = GatewayOrganizationMembership(
+        **{**membership.__dict__, "organization_id": "org-other"}
+    )
+    assert OrganizationScopedGatewayAuthorizer(
+        MembershipResolver(wrong_org), role_policy,
+        personal_authorizer=Authorizer(True),
+    ).allowed(org_principal, definition) is False
+
+    wrong_project = GatewayOrganizationMembership(
+        **{**membership.__dict__, "project_ids": ("project-other",)}
+    )
+    assert OrganizationScopedGatewayAuthorizer(
+        MembershipResolver(wrong_project), role_policy,
+        personal_authorizer=Authorizer(True),
+    ).allowed(org_principal, definition) is False
+
+    denied_role = OrganizationScopedGatewayAuthorizer(
+        MembershipResolver(membership), RolePolicy(False),
+        personal_authorizer=Authorizer(True),
+    )
+    assert denied_role.allowed(org_principal, definition) is False
