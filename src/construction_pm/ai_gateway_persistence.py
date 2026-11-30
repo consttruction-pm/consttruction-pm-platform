@@ -96,12 +96,13 @@ class PostgresAIGatewayStore(GatewayAuditSink):
                 capability_id TEXT NOT NULL,
                 version TEXT NOT NULL,
                 idempotency_key TEXT NOT NULL,
+                scope_sha256 TEXT NOT NULL,
                 request_sha256 TEXT NOT NULL,
                 status TEXT NOT NULL CHECK (status IN ('started','succeeded')),
                 response_json JSONB,
                 created_at TIMESTAMPTZ NOT NULL,
                 updated_at TIMESTAMPTZ NOT NULL,
-                PRIMARY KEY (tenant_id, subject_id, capability_id, version, idempotency_key),
+                PRIMARY KEY (tenant_id, subject_id, capability_id, version, scope_sha256, idempotency_key),
                 CHECK ((status = 'started' AND response_json IS NULL) OR
                        (status = 'succeeded' AND response_json IS NOT NULL))
             )
@@ -242,31 +243,42 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         fingerprint = hashlib.sha256(
             json.dumps(clean_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         ).hexdigest()
+        scope = {
+            "tenant_id": principal.tenant_id,
+            "organization_id": principal.organization_id,
+            "workspace_id": principal.workspace_id,
+            "project_id": principal.project_id,
+            "object_id": principal.object_id,
+            "revision_id": principal.revision_id,
+        }
+        scope_fingerprint = hashlib.sha256(
+            json.dumps(scope, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
         when = occurred_at or datetime.now(timezone.utc)
         if when.tzinfo is None or when.utcoffset() is None:
             raise AIGatewayError("GATEWAY_TIMESTAMP_MUST_BE_AWARE")
         insert_cursor = self.connection.execute(
             """
             INSERT INTO ai_gateway_invocation_idempotency
-                (tenant_id, subject_id, capability_id, version, idempotency_key,
+                (tenant_id, subject_id, capability_id, version, scope_sha256, idempotency_key,
                  request_sha256, status, response_json, created_at, updated_at)
-            VALUES (%s,%s,%s,%s,%s,%s,'started',NULL,%s,%s)
-            ON CONFLICT (tenant_id, subject_id, capability_id, version, idempotency_key)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,'started',NULL,%s,%s)
+            ON CONFLICT (tenant_id, subject_id, capability_id, version, scope_sha256, idempotency_key)
             DO NOTHING
             """,
             (principal.tenant_id, principal.subject_id, contract.capability_id,
-             contract.version, idempotency_key, fingerprint, when, when),
+             contract.version, scope_fingerprint, idempotency_key, fingerprint, when, when),
         )
         row = self.connection.execute(
             """
             SELECT request_sha256, status, response_json
             FROM ai_gateway_invocation_idempotency
             WHERE tenant_id=%s AND subject_id=%s AND capability_id=%s
-              AND version=%s AND idempotency_key=%s
+              AND version=%s AND scope_sha256=%s AND idempotency_key=%s
             FOR UPDATE
             """,
             (principal.tenant_id, principal.subject_id, contract.capability_id,
-             contract.version, idempotency_key),
+             contract.version, scope_fingerprint, idempotency_key),
         ).fetchone()
         if row is None:
             raise AIGatewayError("GATEWAY_IDEMPOTENCY_READBACK_FAILED")
@@ -299,10 +311,19 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             UPDATE ai_gateway_invocation_idempotency
             SET status='succeeded', response_json=%s::jsonb, updated_at=%s
             WHERE tenant_id=%s AND subject_id=%s AND capability_id=%s
-              AND version=%s AND idempotency_key=%s AND status='started'
+              AND version=%s AND scope_sha256=%s AND idempotency_key=%s AND status='started'
             """,
             (encoded, when, principal.tenant_id, principal.subject_id,
-             contract.capability_id, contract.version, idempotency_key),
+             contract.capability_id, contract.version,
+             hashlib.sha256(json.dumps({
+                 "tenant_id": principal.tenant_id,
+                 "organization_id": principal.organization_id,
+                 "workspace_id": principal.workspace_id,
+                 "project_id": principal.project_id,
+                 "object_id": principal.object_id,
+                 "revision_id": principal.revision_id,
+             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+             idempotency_key),
         )
         if cursor.rowcount != 1:
             raise AIGatewayError("GATEWAY_IDEMPOTENCY_COMPLETION_CONFLICT")
@@ -310,10 +331,19 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             """
             SELECT response_json FROM ai_gateway_invocation_idempotency
             WHERE tenant_id=%s AND subject_id=%s AND capability_id=%s
-              AND version=%s AND idempotency_key=%s AND status='succeeded'
+              AND version=%s AND scope_sha256=%s AND idempotency_key=%s AND status='succeeded'
             """,
             (principal.tenant_id, principal.subject_id, contract.capability_id,
-             contract.version, idempotency_key),
+             contract.version,
+             hashlib.sha256(json.dumps({
+                 "tenant_id": principal.tenant_id,
+                 "organization_id": principal.organization_id,
+                 "workspace_id": principal.workspace_id,
+                 "project_id": principal.project_id,
+                 "object_id": principal.object_id,
+                 "revision_id": principal.revision_id,
+             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+             idempotency_key),
         ).fetchone()
         if row is None or _decode_json(row[0], "GATEWAY_IDEMPOTENCY_RESULT_INVALID") != clean_response:
             raise AIGatewayError("GATEWAY_IDEMPOTENCY_READBACK_FAILED")
