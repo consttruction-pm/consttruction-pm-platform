@@ -195,7 +195,6 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         if row is None:
             raise AIGatewayError("GATEWAY_REGISTRY_PUBLISH_READBACK_FAILED")
         stored = _decode_json(row[0], "GATEWAY_STORED_CONTRACT_INVALID")
-        stored["enabled"] = bool(row[1])
         if stored != data:
             raise AIGatewayError("GATEWAY_CAPABILITY_VERSION_IMMUTABLE")
         return contract
