@@ -156,6 +156,13 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
             other_org_principal, capability, idempotency_key="proposal-1",
             response=other_response, occurred_at=now,
         ) == other_response
+        store.record(
+            principal=other_org_principal,
+            capability_id=capability.capability_id,
+            version=capability.version,
+            event_type="proposal_created",
+            metadata={"proposal_id": "proposal-other-org"},
+        )
 
         store.record(
             principal=principal,
@@ -171,8 +178,17 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
             project_id=principal.project_id,
             capability_id=capability.capability_id,
         )
+        other_org_events = store.read_audit(
+            tenant_id=other_org_principal.tenant_id,
+            organization_id=other_org_principal.organization_id,
+            subject_id=other_org_principal.subject_id,
+            project_id=other_org_principal.project_id,
+            capability_id=capability.capability_id,
+        )
         assert len(events) == 1
         assert events[0]["metadata"] == {"proposal_id": "proposal-1"}
+        assert len(other_org_events) == 1
+        assert other_org_events[0]["metadata"] == {"proposal_id": "proposal-other-org"}
 
     with postgres_connection.transaction():
         assert store.set_enabled(
