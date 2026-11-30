@@ -67,7 +67,7 @@ def contract(**overrides):
             "required": ["items"],
             "additionalProperties": False,
         },
-        "supported_hosts": ("internal", "chatgpt"),
+        "supported_hosts": ("internal", "mcp"),
     }
     values.update(overrides)
     return CapabilityContract(**values)
@@ -91,7 +91,7 @@ def setup(*, allowed=True, executor=None):
 
 def test_discovery_is_dynamic_host_filtered_and_authorized():
     gateway, auth, _, _ = setup()
-    discovered = gateway.discover(principal(), host="chatgpt")
+    discovered = gateway.discover(principal(), host="mcp")
     assert [item["capability_id"] for item in discovered] == ["project.activity.read"]
     assert auth.calls == [("user-1", "project.activity.read")]
     assert gateway.discover(principal(), host="qoder") == ()
@@ -108,7 +108,7 @@ def test_discovery_hides_disabled_and_unauthorized_capabilities():
 def test_invocation_rechecks_permission_and_passes_only_trusted_scope():
     gateway, auth, audit, calls = setup()
     result = gateway.invoke(
-        principal(), host="chatgpt", capability_id="project.activity.read",
+        principal(), host="mcp", capability_id="project.activity.read",
         version="1.0", payload={"limit": 10},
     )
     assert result == {"items": []}
