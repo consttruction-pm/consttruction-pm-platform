@@ -44,7 +44,7 @@ def _contract(capability_id: str) -> CapabilityContract:
         title="Write proposal demo",
         description="A durable gateway proposal contract test.",
         permission="activity.create",
-        scope="tenant/project/revision",
+        scope="tenant/organization/project/revision",
         service_binding="ai_action_runtime.propose:activity.create",
         side_effect="write",
         approval_mode="human",
