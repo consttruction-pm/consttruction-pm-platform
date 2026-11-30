@@ -337,6 +337,20 @@ class CapabilityRegistry:
         return executor
 
 
+class GatewayInvocationJournal(Protocol):
+    """Durable write idempotency journal sharing the caller's DB transaction."""
+
+    def begin_invocation(
+        self, principal: GatewayPrincipal, contract: CapabilityContract, *,
+        idempotency_key: str, payload: Mapping[str, object],
+    ) -> dict[str, object] | None: ...
+
+    def complete_invocation(
+        self, principal: GatewayPrincipal, contract: CapabilityContract, *,
+        idempotency_key: str, response: Mapping[str, object],
+    ) -> dict[str, object]: ...
+
+
 class UniversalCapabilityGateway:
     """Dynamic discovery and invocation over canonical CUBI application services."""
 
@@ -346,10 +360,12 @@ class UniversalCapabilityGateway:
         *,
         authorizer: GatewayAuthorizer,
         audit_sink: GatewayAuditSink,
+        invocation_journal: GatewayInvocationJournal | None = None,
     ) -> None:
         self.registry = registry
         self.authorizer = authorizer
         self.audit_sink = audit_sink
+        self.invocation_journal = invocation_journal
 
     def discover(
         self, principal: GatewayPrincipal, *, host: str, include_schemas: bool = True,
@@ -397,6 +413,20 @@ class UniversalCapabilityGateway:
         clean_payload = _json_object(payload, "GATEWAY_INPUT_INVALID")
         _validate_value(clean_payload, contract.input_schema, code="GATEWAY_INPUT_INVALID")
         # Audit the attempt before crossing the canonical service boundary.
+        replay: dict[str, object] | None = None
+        if contract.side_effect != "none":
+            if self.invocation_journal is None:
+                raise AIGatewayError("GATEWAY_DURABLE_IDEMPOTENCY_UNAVAILABLE")
+            replay = self.invocation_journal.begin_invocation(
+                principal, contract, idempotency_key=idempotency_key,
+                payload=clean_payload,
+            )
+            if replay is not None:
+                _validate_value(replay, contract.output_schema, code="GATEWAY_OUTPUT_INVALID")
+                self._audit(principal, contract, "invocation_replayed", {
+                    "host": host, "idempotency_key_present": True,
+                })
+                return replay
         self._audit(principal, contract, "invocation_started", {
             "host": host, "side_effect": contract.side_effect,
             "idempotency_key_present": idempotency_key is not None,
@@ -407,6 +437,12 @@ class UniversalCapabilityGateway:
             )
             clean_result = _json_object(result, "GATEWAY_OUTPUT_INVALID")
             _validate_value(clean_result, contract.output_schema, code="GATEWAY_OUTPUT_INVALID")
+            if contract.side_effect != "none":
+                clean_result = self.invocation_journal.complete_invocation(
+                    principal, contract, idempotency_key=idempotency_key,
+                    response=clean_result,
+                )
+                _validate_value(clean_result, contract.output_schema, code="GATEWAY_OUTPUT_INVALID")
         except Exception as exc:
             self._audit(principal, contract, "invocation_failed", {
                 "failure_type": type(exc).__name__,
