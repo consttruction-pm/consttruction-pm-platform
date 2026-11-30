@@ -286,3 +286,14 @@ def test_invalid_host_is_rejected_before_capability_lookup():
             version="1.0", payload={"limit": 5},
         )
     assert calls == []
+
+
+
+@pytest.mark.parametrize("overrides", [
+    {"side_effect": ["write"]},
+    {"approval_mode": ["human"]},
+    {"input_schema": {"type": ["object"], "properties": {}}},
+])
+def test_malformed_contract_metadata_fails_with_gateway_error(overrides):
+    with pytest.raises(AIGatewayError):
+        contract(**overrides)
