@@ -181,6 +181,16 @@ def test_destructive_contract_cannot_disable_human_approval():
     with pytest.raises(AIGatewayError, match="GATEWAY_DESTRUCTIVE_ACTION_REQUIRES_APPROVAL"):
         contract(side_effect="destructive", approval_mode="none")
 
+def test_write_contract_cannot_bind_directly_to_mutating_service():
+    with pytest.raises(AIGatewayError, match="GATEWAY_WRITE_MUST_USE_APPROVAL_RUNTIME"):
+        contract(
+            capability_id="project.activity.create",
+            permission="activity.create",
+            side_effect="write",
+            approval_mode="human",
+            service_binding="activity_api.create",
+        )
+
 
 def test_unknown_version_and_unsupported_host_fail_closed():
     gateway, _, _, calls = setup()
