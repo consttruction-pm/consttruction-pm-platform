@@ -43,7 +43,7 @@ def _contract(capability_id: str) -> CapabilityContract:
         version="1.0",
         title="Write proposal demo",
         description="A durable gateway proposal contract test.",
-        permission="activity.read",
+        permission="activity.create",
         scope="tenant/project/revision",
         service_binding="ai_action_runtime.propose:activity.create",
         side_effect="write",
@@ -90,17 +90,31 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
         # code-owned canonical service binding.
         registry = PostgresCapabilityRegistry(store)
         assert registry.snapshot() == ()
-        registry.register(
-            capability,
-            lambda *_: {"proposal_id": "unused-by-discovery-test"},
-        )
+        execution_calls = []
+        def execute_proposal(contract, caller, payload, key):
+            execution_calls.append((caller.organization_id, dict(payload), key))
+            return {"proposal_id": f"proposal-{key}"}
+        registry.register(capability, execute_proposal)
         gateway = UniversalCapabilityGateway(
-            registry, authorizer=AllowAll(), audit_sink=store
+            registry, authorizer=AllowAll(), audit_sink=store,
+            invocation_journal=store,
         )
         discovered = gateway.discover(principal, host="internal")
         assert [item["capability_id"] for item in discovered] == [
             capability.capability_id
         ]
+        first_result = gateway.invoke(
+            principal, host="internal", capability_id=capability.capability_id,
+            version=capability.version, payload={"name": "Foundation"},
+            idempotency_key="gateway-proposal-1",
+        )
+        replay_result = gateway.invoke(
+            principal, host="internal", capability_id=capability.capability_id,
+            version=capability.version, payload={"name": "Foundation"},
+            idempotency_key="gateway-proposal-1",
+        )
+        assert replay_result == first_result
+        assert len(execution_calls) == 1
 
         assert store.begin_invocation(
             principal, capability, idempotency_key="proposal-1",
