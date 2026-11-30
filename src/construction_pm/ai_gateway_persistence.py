@@ -64,7 +64,6 @@ def _contract_data(contract: CapabilityContract) -> dict[str, object]:
         "supported_hosts": list(contract.supported_hosts),
         "units": None if contract.units is None else _json_object(contract.units, "GATEWAY_UNITS_INVALID"),
         "date_semantics": contract.date_semantics,
-        "enabled": contract.enabled,
     }
 
 
@@ -250,12 +249,10 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         cursor = self.connection.execute(
             """
             UPDATE ai_gateway_capability_registry
-            SET enabled=%s,
-                contract_json=jsonb_set(contract_json, '{enabled}', to_jsonb(%s::boolean), TRUE),
-                updated_at=%s
+            SET enabled=%s, updated_at=%s
             WHERE capability_id=%s AND version=%s
             """,
-            (enabled, enabled, when, capability_id, version),
+            (enabled, when, capability_id, version),
         )
         return cursor.rowcount == 1
 
