@@ -25,8 +25,9 @@ business logic and must never access the database directly.
 ## Security invariants
 
 1. A caller must be authenticated and GatewayPrincipal must be constructed
-   from trusted CUBI session/identity data. Never populate it from model or
-   request-body claims.
+   from trusted CUBI session/identity data, including the active organization
+   context where the operation is organization-scoped. Never populate it from
+   model or request-body claims.
 2. Discovery is not authorization. Re-check the current permission on every
    invocation; default deny belongs in the production authorizer.
 3. Every capability exposed to a user must be authorized within that user's
@@ -131,13 +132,16 @@ access from adapters.
 
 - New `PostgresAIGatewayStore` persists immutable versioned capability
   contracts, enable/disable state, scoped write-invocation idempotency claims,
-  successful proposal-result replay and append-only audit events.
+  successful proposal-result replay and append-only audit events. The idempotency
+  namespace includes organization, workspace, project, object and revision scope
+  so the same key cannot replay a result across contexts.
 - Migration version 24 creates the three gateway tables and applies the same
   restrictive direct-API/RLS hardening used by later production tables.
 - The store is dependency-injected and uses the caller-owned connection; it
   does not open connections or access Supabase directly.
 - A PostgreSQL integration test covers registry read-back, idempotency replay,
-  mismatched-payload rejection, audit read-back and disablement.
+  mismatched-payload rejection, cross-organization idempotency isolation, audit
+  read-back and disablement.
 - This is not yet a production runtime integration. The claim/result operations
   must be composed atomically with the canonical AIActionRuntime proposal path
   before any write capability is exposed.
