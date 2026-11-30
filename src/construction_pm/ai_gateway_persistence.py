@@ -106,6 +106,11 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             """
             CREATE TABLE IF NOT EXISTS ai_gateway_invocation_idempotency (
                 tenant_id TEXT NOT NULL,
+                organization_id TEXT,
+                workspace_id TEXT,
+                project_id TEXT,
+                object_id TEXT,
+                revision_id TEXT,
                 subject_id TEXT NOT NULL,
                 capability_id TEXT NOT NULL,
                 version TEXT NOT NULL,
@@ -137,7 +142,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             """
             CREATE INDEX IF NOT EXISTS ai_gateway_audit_scope_idx
             ON ai_gateway_audit_event
-                (tenant_id, subject_id, capability_id, happened_at DESC)
+                (tenant_id, organization_id, project_id, subject_id, capability_id, happened_at DESC)
             """,
         )
         for statement in statements:
@@ -366,17 +371,20 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         self.connection.execute(
             """
             INSERT INTO ai_gateway_audit_event
-                (audit_id,happened_at,tenant_id,subject_id,capability_id,version,event_type,metadata_json)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                (audit_id,happened_at,tenant_id,organization_id,workspace_id,project_id,
+                 object_id,revision_id,subject_id,capability_id,version,event_type,metadata_json)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
             """,
             (f"gateway-audit-{uuid4().hex}", datetime.now(timezone.utc),
-             principal.tenant_id, principal.subject_id, capability_id, version,
-             event_type, json.dumps(clean_metadata, ensure_ascii=False, sort_keys=True)),
+             principal.tenant_id, principal.organization_id, principal.workspace_id,
+             principal.project_id, principal.object_id, principal.revision_id,
+             principal.subject_id, capability_id, version, event_type,
+             json.dumps(clean_metadata, ensure_ascii=False, sort_keys=True)),
         )
 
     def read_audit(
-        self, *, tenant_id: str, subject_id: str, capability_id: str,
-        limit: int = 100,
+        self, *, tenant_id: str, organization_id: str | None, subject_id: str,
+        capability_id: str, project_id: str | None = None, limit: int = 100,
     ) -> tuple[dict[str, object], ...]:
         for name, value in (("tenant_id", tenant_id), ("subject_id", subject_id), ("capability_id", capability_id)):
             if not isinstance(value, str) or not value.strip():
@@ -387,10 +395,12 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             """
             SELECT audit_id,happened_at,version,event_type,metadata_json
             FROM ai_gateway_audit_event
-            WHERE tenant_id=%s AND subject_id=%s AND capability_id=%s
+            WHERE tenant_id=%s AND organization_id IS NOT DISTINCT FROM %s
+              AND subject_id=%s AND capability_id=%s
+              AND project_id IS NOT DISTINCT FROM %s
             ORDER BY happened_at,audit_id LIMIT %s
             """,
-            (tenant_id, subject_id, capability_id, limit),
+            (tenant_id, organization_id, subject_id, capability_id, project_id, limit),
         ).fetchall()
         return tuple({
             "audit_id": str(row[0]),
