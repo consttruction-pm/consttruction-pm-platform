@@ -206,3 +206,12 @@ access from adapters.
   role-to-operation map or hierarchical delegation model. Production composition
   remains blocked until those are supplied by the canonical Enterprise domain
   and tested against its authoritative source.
+
+
+## Explicit context and entitlement boundary
+
+- `GatewayPrincipal.active_context` is explicit (`personal` or `organization`). A personal context cannot carry an organization ID; an organization context must carry one. There is no implicit fallback between them.
+- `EntitlementScopedGatewayAuthorizer` composes a server-resolved plan/feature grant with the context-specific authorizer. It binds the grant to the authenticated subject, tenant and active context, and only allows capability IDs explicitly granted by the canonical entitlement resolver.
+- The entitlement resolver is an injected boundary, not a local billing implementation. It must use authoritative subscription/entitlement services; request/model role claims are not a source of plan or capability grants.
+- This slice does not implement quota reservation or the Free 100-activity limit. Those must be enforced by the canonical application write services and API/UI paths, in the same authoritative transaction; the gateway must not introduce a parallel counter or trust a preflight-only quota check.
+- Production composition remains blocked until the canonical entitlement resolver, personal/org context resolver, quota enforcement and delegated organization authority are available and verified.
