@@ -17,6 +17,7 @@ from construction_pm.cost_persistence import (
     CostRevisionConflict,
     Expense,
     SQLiteCostStore,
+    StoredCostAccount,
 )
 from construction_pm.p6_expense_repository import SQLiteP6ExpenseRepository
 from construction_pm.backend_p0.models import BackendScope
@@ -292,6 +293,63 @@ def test_legacy_migration_fails_closed_on_disagreement() -> None:
     # Nothing from the conflicting legacy row was written.
     stored = store.get_expense(TENANT, PROJECT, "EXP-1")
     assert stored.expense.name == "Authoritative"
+
+
+def test_writes_refuse_when_no_project_revision_resolver_is_configured() -> None:
+    """A row stamped for a revision no reader asks for must not be written."""
+
+    connection = _connection()
+    store = P6ExpenseCostStore(SQLiteCostStore(connection), connection, dialect="sqlite")
+    store.initialize()
+    with pytest.raises(ValueError, match="COST_PROJECT_REVISION_UNRESOLVED"):
+        store.create_expense(
+            _expense(), idempotency_key="idem-no-revision", actor_id=ACTOR, occurred_at=NOW
+        )
+    assert store.list_expenses(TENANT, PROJECT) == ()
+
+
+def test_account_delete_uses_the_dialect_placeholder() -> None:
+    """The Postgres path must not emit SQLite ``?`` placeholders."""
+
+    class _RecordingConnection:
+        def __init__(self) -> None:
+            self.statements: list[str] = []
+
+        def execute(self, statement: str, params=()):  # noqa: ANN001 - test stub
+            self.statements.append(statement)
+            return _RecordingCursor()
+
+    class _RecordingCursor:
+        rowcount = 1
+
+        def fetchone(self):
+            return (0,)
+
+        def fetchall(self):
+            return ()
+
+    class _Accounts:
+        def initialize(self) -> None:
+            return None
+
+        def get_account(self, tenant_id, project_id, account_id):
+            return StoredCostAccount(CostAccount(tenant_id, project_id, account_id, "Civil"), 1)
+
+    connection = _RecordingConnection()
+    store = P6ExpenseCostStore(_Accounts(), connection, dialect="postgres")
+    store.delete_account(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        account_id="CA-1",
+        expected_revision=1,
+        actor_id=ACTOR,
+        occurred_at=NOW,
+    )
+    assert connection.statements, "no statement was executed"
+    for statement in connection.statements:
+        assert "?" not in statement, statement
+        assert "%s" in statement, statement
+    assert any("account_json::jsonb" in statement for statement in connection.statements)
 
 
 def test_schema_initialization_is_idempotent_for_preexisting_table() -> None:

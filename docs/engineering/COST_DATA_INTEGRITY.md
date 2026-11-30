@@ -37,7 +37,9 @@ editable `CostStore` expense contract on top of that table:
 * `activity_id` / `wbs_id` are validated against the project's real activity and
   WBS stores through injected predicates — a write cannot fabricate a link;
 * the project revision is resolved by the composition and stamped on the row, so
-  the existing revision-scoped P6 readers see the same fact;
+  the existing revision-scoped P6 readers see the same fact. A composition with
+  no resolver fails closed with `COST_PROJECT_REVISION_UNRESOLVED` instead of
+  writing a row no reader would ever select;
 * `planned_amount` / `actual_amount` / `remaining_amount` map to the P6
   `planned_cost` / `actual_cost` / `remaining_cost` columns, so Earned Value's
   AC/ETC inputs are exactly the amounts entered on the Cost page.

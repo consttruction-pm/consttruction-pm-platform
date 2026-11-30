@@ -330,13 +330,14 @@ class P6ExpenseCostStore:
             raise CostRevisionConflict("COST_REVISION_CONFLICT")
         if stored.revision >= MAX_SAFE_REVISION:
             raise CostExpenseRegisterError("COST_REVISION_EXHAUSTED")
+        ph = self.placeholder
         children = self.connection.execute(
             "SELECT COUNT(*) FROM project_cost_account "
-            "WHERE tenant_id=? AND project_id=? AND "
+            f"WHERE tenant_id={ph} AND project_id={ph} AND "
             + (
-                "json_extract(account_json, '$.parent_account_id')=?"
+                f"json_extract(account_json, '$.parent_account_id')={ph}"
                 if self.dialect == "sqlite"
-                else "(account_json::jsonb->>'parent_account_id')=?"
+                else f"(account_json::jsonb->>'parent_account_id')={ph}"
             ),
             (tenant_id, project_id, account_id),
         ).fetchone()[0]
@@ -344,7 +345,7 @@ class P6ExpenseCostStore:
             raise ValueError("COST_ACCOUNT_HAS_CHILDREN")
         used = self.connection.execute(
             "SELECT COUNT(*) FROM p6_expense "
-            "WHERE tenant_id=? AND project_id=? AND cost_account_id=?",
+            f"WHERE tenant_id={ph} AND project_id={ph} AND cost_account_id={ph}",
             (tenant_id, project_id, account_id),
         ).fetchone()[0]
         if int(used) > 0:
@@ -353,12 +354,8 @@ class P6ExpenseCostStore:
         self.connection.execute(
             "INSERT INTO project_cost_audit "
             "(tenant_id, project_id, entity_type, entity_id, revision, event_type, "
-            "actor_id, occurred_at, reason) VALUES (?,?,?,?,?,?,?,?,?)"
-            if self.dialect == "sqlite"
-            else
-            "INSERT INTO project_cost_audit "
-            "(tenant_id, project_id, entity_type, entity_id, revision, event_type, "
-            "actor_id, occurred_at, reason) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            f"actor_id, occurred_at, reason) VALUES ({ph},{ph},{ph},{ph},{ph},{ph},"
+            f"{ph},{ph},{ph})",
             (
                 tenant_id,
                 project_id,
@@ -373,7 +370,7 @@ class P6ExpenseCostStore:
         )
         self.connection.execute(
             "DELETE FROM project_cost_account "
-            "WHERE tenant_id=? AND project_id=? AND account_id=?",
+            f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
             (tenant_id, project_id, account_id),
         )
 
@@ -627,7 +624,10 @@ class P6ExpenseCostStore:
     # -- helpers ----------------------------------------------------------
     def _project_revision(self, tenant_id: str, project_id: str) -> int:
         if self.revision_resolver is None:
-            return 0
+            # A row stamped with a revision no reader asks for would be written
+            # but invisible to ``/p6/expenses`` and Earned Value, so refuse
+            # instead of defaulting to 0.
+            raise CostExpenseRegisterError("COST_PROJECT_REVISION_UNRESOLVED")
         revision = self.revision_resolver(tenant_id, project_id)
         if (
             isinstance(revision, bool)
