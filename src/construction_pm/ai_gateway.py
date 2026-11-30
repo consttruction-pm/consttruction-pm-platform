@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Callable, Mapping, Protocol
 
 
@@ -41,29 +41,71 @@ def _json_object(value: Mapping[str, object], code: str) -> dict[str, object]:
     return decoded
 
 
+def _validate_schema_node(schema: Mapping[str, object], *, code: str) -> None:
+    allowed_types = {"string", "integer", "number", "boolean", "object", "array", "null"}
+    if not isinstance(schema, Mapping) or schema.get("type") not in allowed_types:
+        raise AIGatewayError(code)
+    expected = schema["type"]
+    if "enum" in schema and (
+        not isinstance(schema["enum"], list) or not schema["enum"]
+    ):
+        raise AIGatewayError(code)
+    if expected == "object":
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        if not isinstance(properties, Mapping) or not isinstance(required, list):
+            raise AIGatewayError(code)
+        if any(not isinstance(key, str) or key not in properties for key in required):
+            raise AIGatewayError(code)
+        if "additionalProperties" in schema and not isinstance(schema["additionalProperties"], bool):
+            raise AIGatewayError(code)
+        for name, child in properties.items():
+            if not isinstance(name, str) or not isinstance(child, Mapping):
+                raise AIGatewayError(code)
+            _validate_schema_node(child, code=code)
+    if expected == "array":
+        items = schema.get("items")
+        if not isinstance(items, Mapping):
+            raise AIGatewayError(code)
+        _validate_schema_node(items, code=code)
+    for key in ("minLength", "maxLength", "minItems", "maxItems"):
+        if key in schema and (
+            isinstance(schema[key], bool) or not isinstance(schema[key], int) or schema[key] < 0
+        ):
+            raise AIGatewayError(code)
+    for key in ("minimum", "maximum"):
+        if key in schema and (
+            isinstance(schema[key], bool) or not isinstance(schema[key], (int, float))
+        ):
+            raise AIGatewayError(code)
+    if expected == "string" and (
+        ("minItems" in schema) or ("maxItems" in schema) or
+        ("minimum" in schema) or ("maximum" in schema)
+    ):
+        raise AIGatewayError(code)
+    if expected == "array" and (
+        ("minLength" in schema) or ("maxLength" in schema) or
+        ("minimum" in schema) or ("maximum" in schema)
+    ):
+        raise AIGatewayError(code)
+    if expected in {"integer", "number"} and (
+        ("minLength" in schema) or ("maxLength" in schema) or
+        ("minItems" in schema) or ("maxItems" in schema)
+    ):
+        raise AIGatewayError(code)
+    if "minimum" in schema and "maximum" in schema and schema["minimum"] > schema["maximum"]:
+        raise AIGatewayError(code)
+    if "minLength" in schema and "maxLength" in schema and schema["minLength"] > schema["maxLength"]:
+        raise AIGatewayError(code)
+    if "minItems" in schema and "maxItems" in schema and schema["minItems"] > schema["maxItems"]:
+        raise AIGatewayError(code)
+    _json_object(schema, code)
+
+
 def _validate_schema(schema: Mapping[str, object], *, code: str) -> None:
     if not isinstance(schema, Mapping) or schema.get("type") != "object":
         raise AIGatewayError(code)
-    properties = schema.get("properties", {})
-    required = schema.get("required", [])
-    if not isinstance(properties, Mapping) or not isinstance(required, list):
-        raise AIGatewayError(code)
-    if any(not isinstance(key, str) or key not in properties for key in required):
-        raise AIGatewayError(code)
-    for name, child in properties.items():
-        if not isinstance(name, str) or not isinstance(child, Mapping):
-            raise AIGatewayError(code)
-        child_type = child.get("type")
-        if child_type not in {"string", "integer", "number", "boolean", "object", "array", "null"}:
-            raise AIGatewayError(code)
-        if child_type == "object":
-            _validate_schema(child, code=code)
-        elif child_type == "array":
-            items = child.get("items")
-            if not isinstance(items, Mapping):
-                raise AIGatewayError(code)
-            _validate_value([], {"type": "array", "items": items}, code=code)
-    _json_object(schema, code)
+    _validate_schema_node(schema, code=code)
 
 
 def _validate_value(value: object, schema: Mapping[str, object], *, code: str) -> None:
@@ -163,6 +205,9 @@ class CapabilityContract:
     units: Mapping[str, str] | None = None
     date_semantics: str | None = None
     enabled: bool = True
+
+    def __post_init__(self) -> None:
+        self.validate()
 
     def validate(self) -> None:
         if not isinstance(self.capability_id, str) or not _CAPABILITY_ID.fullmatch(self.capability_id):
@@ -326,6 +371,8 @@ class UniversalCapabilityGateway:
         version: str, payload: Mapping[str, object], idempotency_key: str | None = None,
     ) -> dict[str, object]:
         principal.validate()
+        if not isinstance(host, str) or not _HOST.fullmatch(host):
+            raise AIGatewayError("GATEWAY_HOST_INVALID")
         contract = self.registry.get(capability_id, version)
         if not contract.enabled:
             raise AIGatewayError("GATEWAY_CAPABILITY_DISABLED")
