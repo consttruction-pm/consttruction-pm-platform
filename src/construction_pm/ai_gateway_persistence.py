@@ -67,6 +67,19 @@ def _contract_data(contract: CapabilityContract) -> dict[str, object]:
     }
 
 
+def _scope_fingerprint(principal: GatewayPrincipal) -> str:
+    scope = {
+        "tenant_id": principal.tenant_id,
+        "organization_id": principal.organization_id,
+        "workspace_id": principal.workspace_id,
+        "project_id": principal.project_id,
+        "object_id": principal.object_id,
+        "revision_id": principal.revision_id,
+    }
+    encoded = json.dumps(scope, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
 class PostgresAIGatewayStore(GatewayAuditSink):
     """Durable capability catalogue, invocation idempotency and append-only audit."""
 
@@ -243,17 +256,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         fingerprint = hashlib.sha256(
             json.dumps(clean_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         ).hexdigest()
-        scope = {
-            "tenant_id": principal.tenant_id,
-            "organization_id": principal.organization_id,
-            "workspace_id": principal.workspace_id,
-            "project_id": principal.project_id,
-            "object_id": principal.object_id,
-            "revision_id": principal.revision_id,
-        }
-        scope_fingerprint = hashlib.sha256(
-            json.dumps(scope, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
+        scope_fingerprint = _scope_fingerprint(principal)
         when = occurred_at or datetime.now(timezone.utc)
         if when.tzinfo is None or when.utcoffset() is None:
             raise AIGatewayError("GATEWAY_TIMESTAMP_MUST_BE_AWARE")
@@ -315,14 +318,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             """,
             (encoded, when, principal.tenant_id, principal.subject_id,
              contract.capability_id, contract.version,
-             hashlib.sha256(json.dumps({
-                 "tenant_id": principal.tenant_id,
-                 "organization_id": principal.organization_id,
-                 "workspace_id": principal.workspace_id,
-                 "project_id": principal.project_id,
-                 "object_id": principal.object_id,
-                 "revision_id": principal.revision_id,
-             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+             _scope_fingerprint(principal),
              idempotency_key),
         )
         if cursor.rowcount != 1:
@@ -335,14 +331,7 @@ class PostgresAIGatewayStore(GatewayAuditSink):
             """,
             (principal.tenant_id, principal.subject_id, contract.capability_id,
              contract.version,
-             hashlib.sha256(json.dumps({
-                 "tenant_id": principal.tenant_id,
-                 "organization_id": principal.organization_id,
-                 "workspace_id": principal.workspace_id,
-                 "project_id": principal.project_id,
-                 "object_id": principal.object_id,
-                 "revision_id": principal.revision_id,
-             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+             _scope_fingerprint(principal),
              idempotency_key),
         ).fetchone()
         if row is None or _decode_json(row[0], "GATEWAY_IDEMPOTENCY_RESULT_INVALID") != clean_response:
