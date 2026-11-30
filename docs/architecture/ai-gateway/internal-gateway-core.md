@@ -56,6 +56,17 @@ business logic and must never access the database directly.
 8. If the operation may have committed but success audit confirmation fails,
    return an uncertain outcome and do not automatically replay it.
 
+## Existing authorization model — verified repository findings
+
+The current repository already provides these authorization sources:
+
+- `identity_users` and persisted sessions supply authenticated user, tenant and base role tokens.
+- `enterprise_teams` and `enterprise_team_memberships` represent tenant-owned teams, active/suspended/removed membership, team roles (`owner`, `admin`, `project_manager`, `approver`, `field_worker`, `member`, `viewer`) and explicit `scope_project_ids`.
+- The existing project authorization policy maps base roles to project permissions; its `global_admin` shortcut is a project-policy behavior and must not be copied as an unrestricted bypass into organization-scoped gateway authorization.
+- The current team/membership model inspected here does not expose an explicit parent-team/organization hierarchy or delegated-subtree relation. Do not claim hierarchical delegation is enforced by this model, and do not invent a parallel hierarchy store inside the gateway.
+
+Implementation consequence: the production authorizer must resolve the active tenant and current team membership from the canonical repositories, enforce active team status, active membership, exact project scope and operation permission, and fail closed for absent/ambiguous context. The organization hierarchy/delegation requirement remains a domain-model integration gap: locate and reuse an authoritative hierarchy source if one exists elsewhere in the platform; otherwise design that extension in the canonical Enterprise organization domain, with owner review, before relying on hierarchical grants. The gateway itself must remain an adapter and must not own organization membership or hierarchy data.
+
 ## Explicitly not complete yet
 
 This first code slice is a tested in-process core, not a production-ready
