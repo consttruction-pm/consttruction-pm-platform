@@ -75,7 +75,7 @@ def contract(**overrides):
     return CapabilityContract(**values)
 
 
-def setup(*, allowed=True, executor=None):
+def setup(*, allowed=True, executor=None, contract_scope="tenant/project/revision"):
     registry = CapabilityRegistry()
     calls = []
 
@@ -85,7 +85,7 @@ def setup(*, allowed=True, executor=None):
             return executor(contract_def, trusted_principal, payload, idempotency_key)
         return {"items": []}
 
-    registry.register(contract(), run)
+    registry.register(contract(scope=contract_scope), run)
     auth = Authorizer(allowed)
     audit = Audit()
     return UniversalCapabilityGateway(registry, authorizer=auth, audit_sink=audit), auth, audit, calls
@@ -149,7 +149,7 @@ def test_input_schema_rejects_invalid_or_scope_smuggling_payload(payload):
 
 
 def test_revision_is_required_before_service_invocation():
-    gateway, _, _, calls = setup()
+    gateway, _, _, calls = setup(contract_scope="tenant/project")
     with pytest.raises(AIGatewayError, match="GATEWAY_REVISION_REQUIRED"):
         gateway.invoke(
             principal(revision_id=None), host="internal",
