@@ -1,0 +1,66 @@
+name: Knowledge Corpus Migration — Dry Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowledge-corpus-migration
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    name: Verify legacy corpus without database writes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Verify SQLite source and inventory
+        id: inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB="docs/workspace/evidence/knowledge-multilingual-v26-2026-11-12/cubi-knowledge-v26.sqlite3"
+          EXPECTED="ac3eee96dbbebac31544145114bfc5b4a9389b369a06e642954d044825ad86af"
+          test -f "$DB"
+          ACTUAL="$(sha256sum "$DB" | awk '{print $1}')"
+          test "$ACTUAL" = "$EXPECTED"
+          python - "$DB" "$ACTUAL" <<'PY'
+          import json, sqlite3, sys
+          path, sha = sys.argv[1:]
+          con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+          tables = [r[0] for r in con.execute(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+          )]
+          counts = {}
+          for table in tables:
+              safe = table.replace('"', '""')
+              counts[table] = con.execute(f'SELECT COUNT(*) FROM "{safe}"').fetchone()[0]
+          report = {
+              "mode": "dry-run-only",
+              "source": path,
+              "sha256": sha,
+              "table_count": len(tables),
+              "tables": counts,
+              "database_writes": False,
+              "supabase_credentials_requested": False,
+              "supabase_contacted": False
+          }
+          with open("knowledge-corpus-dry-run.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload inventory report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: knowledge-corpus-dry-run
+          path: knowledge-corpus-dry-run.json
+          if-no-files-found: error
+          retention-days: 14
