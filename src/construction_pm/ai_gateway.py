@@ -294,6 +294,88 @@ class GatewayAuthorizer(Protocol):
     def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool: ...
 
 
+@dataclass(frozen=True)
+class GatewayOrganizationMembership:
+    """Trusted membership facts resolved from the canonical Enterprise domain."""
+
+    tenant_id: str
+    organization_id: str
+    subject_id: str
+    role: str
+    membership_status: str
+    organization_status: str
+    project_ids: tuple[str, ...]
+
+    def validate(self) -> None:
+        for name, value in (
+            ("tenant_id", self.tenant_id),
+            ("organization_id", self.organization_id),
+            ("subject_id", self.subject_id),
+            ("role", self.role),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise AIGatewayError("GATEWAY_ORGANIZATION_MEMBERSHIP_INVALID")
+        if self.membership_status not in {"active", "suspended", "removed"}:
+            raise AIGatewayError("GATEWAY_ORGANIZATION_MEMBERSHIP_INVALID")
+        if self.organization_status not in {"active", "suspended", "archived"}:
+            raise AIGatewayError("GATEWAY_ORGANIZATION_MEMBERSHIP_INVALID")
+        if not isinstance(self.project_ids, tuple) or any(
+            not isinstance(item, str) or not item.strip() for item in self.project_ids
+        ):
+            raise AIGatewayError("GATEWAY_ORGANIZATION_MEMBERSHIP_INVALID")
+
+
+class GatewayOrganizationMembershipResolver(Protocol):
+    def resolve(self, principal: GatewayPrincipal) -> GatewayOrganizationMembership | None: ...
+
+
+class GatewayOrganizationRolePolicy(Protocol):
+    def allows(self, role: str, permission: str) -> bool: ...
+
+
+class OrganizationScopedGatewayAuthorizer:
+    """Enforce active organization membership, explicit project scope and role grants.
+
+    The resolver must read the canonical Enterprise organization source. The role
+    policy is injected so the gateway does not invent or duplicate role mappings.
+    Personal Engineering operations use a separate injected authorizer.
+    """
+
+    def __init__(
+        self,
+        membership_resolver: GatewayOrganizationMembershipResolver,
+        role_policy: GatewayOrganizationRolePolicy,
+        *,
+        personal_authorizer: GatewayAuthorizer,
+    ) -> None:
+        self.membership_resolver = membership_resolver
+        self.role_policy = role_policy
+        self.personal_authorizer = personal_authorizer
+
+    def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
+        if "organization" not in contract.scope.split("/"):
+            return self.personal_authorizer.allowed(principal, contract) is True
+        if not principal.organization_id:
+            return False
+        membership = self.membership_resolver.resolve(principal)
+        if membership is None:
+            return False
+        membership.validate()
+        if (
+            membership.tenant_id != principal.tenant_id
+            or membership.organization_id != principal.organization_id
+            or membership.subject_id != principal.subject_id
+            or membership.membership_status != "active"
+            or membership.organization_status != "active"
+        ):
+            return False
+        if "project" in contract.scope.split("/") and (
+            not principal.project_id or principal.project_id not in membership.project_ids
+        ):
+            return False
+        return self.role_policy.allows(membership.role, contract.permission) is True
+
+
 class GatewayAuditSink(Protocol):
     def record(
         self, *, principal: GatewayPrincipal, capability_id: str, version: str,
