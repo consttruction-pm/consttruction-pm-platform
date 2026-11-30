@@ -183,6 +183,10 @@ class CapabilityContract:
             raise AIGatewayError("GATEWAY_DESTRUCTIVE_ACTION_REQUIRES_APPROVAL")
         if self.side_effect == "write" and self.approval_mode != "human":
             raise AIGatewayError("GATEWAY_WRITE_ACTION_REQUIRES_APPROVAL")
+        if self.side_effect != "none" and not self.service_binding.startswith(
+            "ai_action_runtime.propose:"
+        ):
+            raise AIGatewayError("GATEWAY_WRITE_MUST_USE_APPROVAL_RUNTIME")
         if not isinstance(self.idempotent, bool) or not isinstance(self.revision_required, bool):
             raise AIGatewayError("GATEWAY_CAPABILITY_METADATA_INVALID")
         if not isinstance(self.enabled, bool):
