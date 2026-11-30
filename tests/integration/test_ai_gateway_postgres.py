@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from uuid import uuid4
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+
+from construction_pm.ai_gateway import CapabilityContract, GatewayPrincipal
+from construction_pm.ai_gateway_persistence import PostgresAIGatewayStore
+
+
+@pytest.fixture()
+def postgres_connection():
+    dsn = os.getenv("P6_TEST_POSTGRES_DSN") or os.getenv("CONSTRUCTION_PM_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+    connection = psycopg.connect(dsn)
+    try:
+        yield connection
+    finally:
+        connection.rollback()
+        connection.close()
+
+
+def _contract(capability_id: str) -> CapabilityContract:
+    return CapabilityContract(
+        capability_id=capability_id,
+        version="1.0",
+        title="Read-only demo",
+        description="A durable gateway contract test.",
+        permission="activity.read",
+        scope="tenant/project/revision",
+        service_binding="activity_read_api.list",
+        side_effect="write",
+        approval_mode="human",
+        idempotent=True,
+        revision_required=True,
+        input_schema={
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+        output_schema={
+            "type": "object",
+            "properties": {"proposal_id": {"type": "string"}},
+            "required": ["proposal_id"],
+            "additionalProperties": False,
+        },
+        supported_hosts=("internal",),
+    )
+
+
+def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_connection):
+    suffix = uuid4().hex
+    capability = _contract(f"test.gateway.{suffix}")
+    principal = GatewayPrincipal(
+        subject_id=f"user-{suffix}",
+        tenant_id=f"tenant-{suffix}",
+        roles=("project_manager",),
+        project_id=f"project-{suffix}",
+        revision_id="revision-1",
+    )
+    now = datetime.now(timezone.utc)
+    store = PostgresAIGatewayStore(postgres_connection)
+    store.initialize()
+    postgres_connection.commit()
+
+    with postgres_connection.transaction():
+        store.publish(capability, occurred_at=now)
+        published = store.list_enabled(host="internal")
+        assert capability in published
+
+        assert store.begin_invocation(
+            principal, capability, idempotency_key="proposal-1",
+            payload={"name": "Foundation"}, occurred_at=now,
+        ) is None
+        response = {"proposal_id": "proposal-1"}
+        assert store.complete_invocation(
+            principal, capability, idempotency_key="proposal-1",
+            response=response, occurred_at=now,
+        ) == response
+
+        assert store.begin_invocation(
+            principal, capability, idempotency_key="proposal-1",
+            payload={"name": "Foundation"}, occurred_at=now,
+        ) == response
+        with pytest.raises(ValueError, match="GATEWAY_IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INPUT"):
+            store.begin_invocation(
+                principal, capability, idempotency_key="proposal-1",
+                payload={"name": "Different"}, occurred_at=now,
+            )
+
+        store.record(
+            principal=principal,
+            capability_id=capability.capability_id,
+            version=capability.version,
+            event_type="proposal_created",
+            metadata={"proposal_id": "proposal-1"},
+        )
+        events = store.read_audit(
+            tenant_id=principal.tenant_id,
+            subject_id=principal.subject_id,
+            capability_id=capability.capability_id,
+        )
+        assert len(events) == 1
+        assert events[0]["metadata"] == {"proposal_id": "proposal-1"}
+
+    with postgres_connection.transaction():
+        assert store.set_enabled(
+            capability.capability_id, capability.version, False, occurred_at=now
+        )
+        assert capability not in store.list_enabled(host="internal")
