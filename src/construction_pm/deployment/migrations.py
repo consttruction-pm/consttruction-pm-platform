@@ -385,6 +385,21 @@ def _initialize_project_closeout(connection: Any) -> None:
     )
 
 
+def _initialize_ai_gateway(connection: Any) -> None:
+    """Create the durable capability catalogue, invocation journal and audit log."""
+    from ..ai_gateway_persistence import PostgresAIGatewayStore
+
+    PostgresAIGatewayStore(connection).initialize()
+    _harden_tables(
+        connection,
+        (
+            "ai_gateway_capability_registry",
+            "ai_gateway_invocation_idempotency",
+            "ai_gateway_audit_event",
+        ),
+    )
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -578,6 +593,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(21, "report-register-and-schedules", 1, _initialize_reports),
     MigrationStep(22, "project-closeout", 1, _initialize_project_closeout),
     MigrationStep(23, "activity-operations", 1, _initialize_activity_operations),
+    MigrationStep(24, "universal-ai-gateway-registry", 1, _initialize_ai_gateway),
 )
 
 
