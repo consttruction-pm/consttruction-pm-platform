@@ -73,6 +73,7 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
         subject_id=f"user-{suffix}",
         tenant_id=f"tenant-{suffix}",
         roles=("project_manager",),
+        active_context="organization",
         organization_id=f"org-{suffix}",
         project_id=f"project-{suffix}",
         revision_id="revision-1",
