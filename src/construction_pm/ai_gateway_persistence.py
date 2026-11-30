@@ -130,6 +130,11 @@ class PostgresAIGatewayStore(GatewayAuditSink):
                 audit_id TEXT PRIMARY KEY,
                 happened_at TIMESTAMPTZ NOT NULL,
                 tenant_id TEXT NOT NULL,
+                organization_id TEXT,
+                workspace_id TEXT,
+                project_id TEXT,
+                object_id TEXT,
+                revision_id TEXT,
                 subject_id TEXT NOT NULL,
                 capability_id TEXT NOT NULL,
                 version TEXT NOT NULL,
@@ -281,14 +286,17 @@ class PostgresAIGatewayStore(GatewayAuditSink):
         insert_cursor = self.connection.execute(
             """
             INSERT INTO ai_gateway_invocation_idempotency
-                (tenant_id, subject_id, capability_id, version, scope_sha256, idempotency_key,
+                (tenant_id, organization_id, workspace_id, project_id, object_id, revision_id,
+                 subject_id, capability_id, version, scope_sha256, idempotency_key,
                  request_sha256, status, response_json, created_at, updated_at)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,'started',NULL,%s,%s)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'started',NULL,%s,%s)
             ON CONFLICT (tenant_id, subject_id, capability_id, version, scope_sha256, idempotency_key)
             DO NOTHING
             """,
-            (principal.tenant_id, principal.subject_id, contract.capability_id,
-             contract.version, scope_fingerprint, idempotency_key, fingerprint, when, when),
+            (principal.tenant_id, principal.organization_id, principal.workspace_id,
+             principal.project_id, principal.object_id, principal.revision_id,
+             principal.subject_id, contract.capability_id, contract.version,
+             scope_fingerprint, idempotency_key, fingerprint, when, when),
         )
         row = self.connection.execute(
             """
