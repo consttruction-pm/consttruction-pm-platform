@@ -94,6 +94,26 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
                 payload={"name": "Different"}, occurred_at=now,
             )
 
+        # A same-tenant user may have distinct authority in another organization.
+        # Its idempotency namespace must not replay the first organization's result.
+        other_org_principal = GatewayPrincipal(
+            subject_id=principal.subject_id,
+            tenant_id=principal.tenant_id,
+            roles=principal.roles,
+            organization_id=f"org-other-{suffix}",
+            project_id=principal.project_id,
+            revision_id=principal.revision_id,
+        )
+        assert store.begin_invocation(
+            other_org_principal, capability, idempotency_key="proposal-1",
+            payload={"name": "Foundation"}, occurred_at=now,
+        ) is None
+        other_response = {"proposal_id": "proposal-other-org"}
+        assert store.complete_invocation(
+            other_org_principal, capability, idempotency_key="proposal-1",
+            response=other_response, occurred_at=now,
+        ) == other_response
+
         store.record(
             principal=principal,
             capability_id=capability.capability_id,
