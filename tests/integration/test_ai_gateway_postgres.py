@@ -144,6 +144,7 @@ def test_postgres_gateway_registry_idempotency_and_audit_round_trip(postgres_con
             subject_id=principal.subject_id,
             tenant_id=principal.tenant_id,
             roles=principal.roles,
+            active_context="organization",
             organization_id=f"org-other-{suffix}",
             project_id=principal.project_id,
             revision_id=principal.revision_id,
