@@ -1,0 +1,20 @@
+
+[01] the Progress register and an empty update history are read from the activity service
+  captured progress-history-v26\01-progress-empty-history.png
+  PASS 01. the Progress register and an empty update history are read from the activity service
+
+[02] a UI progress update is stored and recorded as an out-of-sequence event
+  captured progress-history-v26\02-progress-first-update.png
+  PASS 02. a UI progress update is stored and recorded as an out-of-sequence event
+
+[03] a second update appends an event and extends the persisted percent trend
+  FAIL 03. a second update appends an event and extends the persisted percent trend
+
+PROGRESS HISTORY E2E FAILED
+Error: ASSERTION_FAILED: select target not found: [data-progress-form] [name="status"]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:62:25)
+    at Page.setSelect (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2266:5)
+    at async submitProgress (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:230:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:331:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:76:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:330:5)

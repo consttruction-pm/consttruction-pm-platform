@@ -1,0 +1,32 @@
+CUBI tracking V26 E2E — http://127.0.0.1:4532
+
+[01] the Tracking window reads the published schedule and renders the summary and activity table
+  captured tracking-v26\01-tracking-1280x720-en.png
+  PASS 01. the Tracking window reads the published schedule and renders the summary and activity table
+
+[02] the bar chart projects authoritative finish buckets
+  captured tracking-v26\02-tracking-bar-chart.png
+  PASS 02. the bar chart projects authoritative finish buckets
+
+[03] the Gantt/profile view projects start buckets and summed durations
+  captured tracking-v26\03-tracking-gantt-profile.png
+  PASS 03. the Gantt/profile view projects start buckets and summed durations
+
+[04] resource analysis shows only stored assignments and states an honest empty or unavailable case
+  captured tracking-v26\04-tracking-resource-analysis.png
+  PASS 04. resource analysis shows only stored assignments and states an honest empty or unavailable case
+
+[05] WBS grouping, scale and sort change the server projection without inventing values
+  captured tracking-v26\05-tracking-wbs-groups.png
+  PASS 05. WBS grouping, scale and sort change the server projection without inventing values
+
+[06] the Tracking window renders in Persian right-to-left at 1280x720
+  captured tracking-v26\06-tracking-1280x720-fa.png
+  PASS 06. the Tracking window renders in Persian right-to-left at 1280x720
+
+[07] the Tracking window fits 1366x768 and 1920x1080 without overflow
+  captured tracking-v26\07-tracking-1366x768-en.png
+  captured tracking-v26\07-tracking-1920x1080-en.png
+  PASS 07. the Tracking window fits 1366x768 and 1920x1080 without overflow
+
+Scenarios: 7 passed, 0 failed

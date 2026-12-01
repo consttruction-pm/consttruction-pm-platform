@@ -12,7 +12,7 @@ test-side defects. Recorded on GitHub in PR #2215 and summarised on #2015 / #221
 | Evidence environment | **LOCAL_RUNTIME** only. The official Preview stays `BLOCKED` (served SHA unproven), so no row here is `OFFICIAL_PREVIEW` evidence |
 | Specs counted | 73 (72 `*-v26.mjs` + `activities-v26-scenarios.mjs`) out of the 87 `.mjs` files in `apps/web/e2e/`; the directive's "88 scripts" figure is not reproducible from this tree |
 | Pass A (batch) | `e2e-run/` - one shared long-lived preview runtime, specs inherit each other's state |
-| Pass B (isolated) | `e2e-isolated/` - fresh `--reset` SQLite and own port per spec, exactly like the repository's own `startManagedRuntime()`; runner and logs in `docs/qa/tools/v26-help-parity-audit/` |
+| Pass B (isolated) | one fresh `--reset` SQLite and own port per spec - runner in `docs/qa/tools/v26-help-parity-audit/run-isolated.sh`, raw logs and the per-spec summary committed in `docs/workspace/evidence/v26-e2e-suite-status-2026-12-01/` |
 | Seed fact | `src/construction_pm/preview/fixtures.py` seeds 14 unique activity ids, which is what makes batch counts such as `255` attributable to inheritance rather than to the product |
 
 ## Independent status per script

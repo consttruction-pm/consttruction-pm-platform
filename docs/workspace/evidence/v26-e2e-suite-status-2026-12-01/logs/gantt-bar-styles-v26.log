@@ -1,0 +1,36 @@
+
+[01] documented default task bar renders
+  captured gantt-bar-styles-v26\01-default-task-bar-en-1366.png
+  PASS 01. documented default task bar renders
+
+[02] Bar Styles writes shape, pattern, height, row and label to every task bar
+  captured gantt-bar-styles-v26\02-styled-task-bar-en-1366.png
+  PASS 02. Bar Styles writes shape, pattern, height, row and label to every task bar
+
+[03] a style edit does not move date-derived geometry or change the primary bar population
+  PASS 03. a style edit does not move date-derived geometry or change the primary bar population
+
+[04] the bar style survives a full reload
+  captured gantt-bar-styles-v26\03-styled-task-bar-after-reload-en-1366.png
+  PASS 04. the bar style survives a full reload
+
+[05] the same style renders in a Persian RTL cell without overflow
+  captured gantt-bar-styles-v26\04-styled-task-bar-fa-rtl-1366.png
+  PASS 05. the same style renders in a Persian RTL cell without overflow
+
+[06] the style renders at 1280x720 without overflow
+  captured gantt-bar-styles-v26\05-styled-task-bar-en-1280.png
+  PASS 06. the style renders at 1280x720 without overflow
+
+[07] the style renders at 1920x1080 without overflow
+  captured gantt-bar-styles-v26\06-styled-task-bar-en-1920.png
+  PASS 07. the style renders at 1920x1080 without overflow
+
+[08] the milestone type writes its own shape, pattern, height and label
+  captured gantt-bar-styles-v26\07-styled-milestone-en-1920.png
+  PASS 08. the milestone type writes its own shape, pattern, height and label
+
+[09] restoring the defaults returns the documented task and milestone bars
+  PASS 09. restoring the defaults returns the documented task and milestone bars
+
+All 9 Gantt bar style scenarios passed
