@@ -102,6 +102,11 @@ const cols = ["row_id", "capability", "help_ref", "help_key", "kind", "cubi_impl
 
 const ENV_NOTE = "Chromium owns/intercepts nothing here: the reach probe proves the keydown reaches the document.";
 
+/* Help menus whose CUBI counterpart is declared in code but not rendered for the tested persona:
+   shell.ts:164-172 lists administration, shell.ts:692-712 gates it on the session roles. */
+const MENU_GATED = "MENU_ROLE_GATED_NEEDS_ADMIN_PERSONA";
+const STATIC_ONLY_MENUS = { a: { id: "administration", accessKey: "a", lines: "692-712" } };
+
 for (const h of help) {
   const base = {
     row_id: `ENG-KEY-${h.row_id}`,
@@ -193,16 +198,19 @@ for (const h of help) {
   const labelled = menuItems.find((i) => (i.label ?? "").toLowerCase().includes(wanted) || (i.command ?? "").toLowerCase().includes(wanted.replace(/\s+/g, "-").slice(0, 8)));
 
   if (!owningMenu) {
+    const gated = STATIC_ONLY_MENUS[(menuKey ?? "").toLowerCase()] ?? null;
     rows.push({
       ...base,
-      cubi_impl: `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()} (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`,
+      cubi_impl: gated
+        ? `${SHELL}:164-172 and ${gated.lines} declare the "${gated.id}" menu on Alt+${gated.accessKey.toUpperCase()}, but it is role-gated and the Planner runtime does not render it (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`
+        : `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()} (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`,
       method: "LOCAL_RUNTIME menu model + STATIC getDesktopMenus scan",
-      precondition: "LOCAL_RUNTIME: Planner persona, menu-bar focus",
+      precondition: gated ? "LOCAL_RUNTIME: Planner persona (non-admin); the menu is not rendered for this persona" : "LOCAL_RUNTIME: Planner persona, menu-bar focus",
       expected: `Help: Alt+${(menuKey ?? "?").toUpperCase()} opens the ${h.menu} menu; ${secondKey ? `then ${secondKey.toUpperCase()} runs "${h.command}"` : ""}`,
       actual: cascade?.reach ? `keydown reached the page (capture=${cascade.reach.alt_menu_seen_by_page ? "yes" : "no"}), focus unchanged, nothing prevented` : "menu letter produced no popup in the cascade probe",
-      status: "MISSING",
-      evidence_basis: "PROBED (menu model dump: this access key is not exposed)",
-      divergence: `MENU_ABSENT: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()}`,
+      status: gated ? "BLOCKED" : "MISSING",
+      evidence_basis: gated ? "STATIC menu definition + PROBED non-render for this persona" : "PROBED (menu model dump: this access key is not exposed)",
+      divergence: gated ? `${MENU_GATED}: Help's ${h.menu} menu exists in CUBI as ${gated.id} but is role-gated; re-test under a project_admin persona before any defect verdict` : `MENU_ABSENT: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()}`,
       evidence: "stage23b/en-cascades.json, reach/reach-cascades.json",
     });
     continue;
