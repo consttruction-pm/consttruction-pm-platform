@@ -30,8 +30,13 @@ node build-key-matrix.mjs          # writes matrix-keys.tsv/.md, matrix-search.t
 
 # stage 1 suite classification, isolated per-spec re-run
 bash "$WORK/run-isolated.sh" e2e-isolated/specs.txt
-node analyze-stage1.mjs
+node analyze-stage1.mjs            # writes stage1-status.tsv/.json/.md
+node build-stage1-doc.mjs          # writes docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.{md,tsv}
 ```
+
+`analyze-stage1.mjs` carries a `SPEC_ATTR` table: five scripts are attributed by reading the
+assertion call site against the product source and the commit that moved it, because the assertion
+text alone does not show whether the product or the spec is stale.
 
 ## Known instrument limits (recorded, not hidden)
 

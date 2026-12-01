@@ -72,6 +72,32 @@ if (existsSync(join(ISO, "summary-isolated.tsv"))) {
   }
 }
 
+/* Triaged by reading the assertion call site in the spec and the product source it
+   measures. Each override cites where the disagreement actually lives, so a test-side
+   cause never gets recorded as a product defect (and the reverse stays visible). */
+const SPEC_ATTR = {
+  "toolbar-rails-v26": {
+    cls: "test-side:superseded-expectation",
+    note: "RIGHT_FAMILIES (toolbar-rails-v26.mjs:36-40) still lists the enterprise rail; commit 8235b8a (2026-11-26, #2138 via #2168) removed that family on purpose and workspace-toolbar-rails.test.ts now asserts no Enterprise family - registry has 17 right families",
+  },
+  "administration-v26": {
+    cls: "test-side:count-drift",
+    note: "asserts permissions.length === 14 (administration-v26.mjs:336); the API returns every Permission enum member (administration_api.py:39) = 19 (4 project + 10 form + 4 knowledge + 1 assistant). Spec was last touched 2026-11-13 (d6549e8), before the knowledge/assistant grants shipped",
+  },
+  "exchange-v26": {
+    cls: "test-side:count-drift",
+    note: "asserts export datasets are exactly activities,resources,risks (exchange-v26.mjs:308); runtime offers activities,resources,risks,wbs,assignments,costs. Spec last touched 2026-11-13 (d6549e8); the extra datasets are shipped capability, not a regression",
+  },
+  "calendars-v26": {
+    cls: "test-side:unpinned-locale",
+    note: "scenario 06b runs in fa but asserts English month titles (calendars-v26.mjs:491,533,536 \"November/December 2026\"); the Persian calendar renders localized month names",
+  },
+  "toolbars-v26": {
+    cls: "test-side:runner-timeout",
+    note: "the spec's own summary line reports \"PASS 6 toolbar cells at c7d356ee...\" but the process did not exit, so the isolated runner killed it at 162 s - no per-scenario verdict was recorded, therefore BLOCKED rather than VERIFIED",
+  },
+};
+
 function classify(reason) {
   const r = String(reason ?? "").replace(/\s+/g, " ");
   if (!r) return { cls: "needs-review", note: "no assertion text captured" };
@@ -109,17 +135,23 @@ for (const spec of specs) {
     : isoRow ? { src: "isolated-summary", scenarios: [], failure: `${isoRow.status} ${isoRow.detail}`, p: 0, f: 0, k: 0, n: 0 }
     : null;
 
+  if (chosen && !chosen.failure && art?.failure) {
+    chosen.failure = typeof art.failure === "string" ? art.failure : JSON.stringify(art.failure);
+  }
+
   let status;
   if (!chosen) status = "NOT TESTED";
-  else if (chosen.n === 0) status = /PASS/.test(isoRow?.status ?? "") ? "BLOCKED" : "BLOCKED";
+  else if (chosen.n === 0 && isoRow?.status === "PASS") status = "VERIFIED";
+  else if (chosen.n === 0) status = isoRow?.status === "TIMEOUT" ? "BLOCKED" : "FAILED";
   else if (chosen.f === 0 && chosen.p > 0) status = "VERIFIED";
   else if (chosen.p > 0 && chosen.f > 0) status = "PARTIAL";
   else status = "FAILED";
 
   const reason = chosen?.failure ?? isoRow?.detail ?? "";
-  const attr = status === "VERIFIED" ? { cls: "product-behaviour-observed", note: "spec asserted real behaviour on the local runtime" }
+  let attr = status === "VERIFIED" ? { cls: "verified-isolated", note: chosen.n === 0 ? "single-scenario spec, isolated exit code 0 on a fresh --reset database" : `${chosen.p} scenarios passed on a fresh --reset database` }
     : status === "NOT TESTED" ? { cls: "not-executed", note: "no run log or artifact" }
     : classify(reason);
+  if (status !== "VERIFIED" && status !== "NOT TESTED" && SPEC_ATTR[spec]) attr = SPEC_ATTR[spec];
 
   totals.scenarios += chosen?.n ?? 0;
   totals.pass += chosen?.p ?? 0;
@@ -148,7 +180,7 @@ for (const r of rows) attr[r.attribution] = (attr[r.attribution] ?? 0) + 1;
 
 writeFileSync("stage1-status.tsv", [
   ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"].join("\t"),
-  ...rows.map((r) => [r.spec, r.status, r.passed, r.failed, r.scenarios, r.source, r.batch, r.isolated, r.attribution, r.attribution_note, r.reason].join("\t")),
+  ...rows.map((r) => [r.spec, r.status, r.passed, r.failed, r.scenarios, r.source, r.batch, r.isolated, r.attribution, r.attribution_note, r.reason].map((v) => String(v ?? "").replace(new RegExp("[" + String.fromCharCode(9) + String.fromCharCode(13) + String.fromCharCode(10) + "]+", "g"), " ")).join("\t")),
 ].join(NL) + NL);
 
 writeFileSync("stage1-status.json", JSON.stringify({

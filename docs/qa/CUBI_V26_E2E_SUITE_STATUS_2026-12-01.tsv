@@ -1,0 +1,74 @@
+spec	status	passed	failed	scenarios	evidence_source	batch	isolated	root_cause	note	first_failure
+activities-v26-scenarios	PARTIAL	7	1	7+1-8	isolated-log	0/1	7/8	test-side:stale-selector	harness selector/precondition did not hold	Error: ASSERTION_FAILED: could not set [data-desktop-dialog="filters"] select[name="filter.field.1"] to activity_status
+activity-add-edit-v26	VERIFIED	9	0	9+0-9	isolated-log	9/9	9/9	verified-isolated	9 scenarios passed on a fresh --reset database	
+activity-baseline-v26	BLOCKED	0	0	0+0-0	isolated-log	0/0	0/0	test-side:runner-timeout	runner timeout, no verdict from the spec	Error: WAIT_TIMEOUT: project selection
+activity-columns-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: Copy From empty state is missing: هیچ چیدمان ذخیره‌شدهٔ دیگری برای رونوشت وجود ندارد.
+activity-details-behavior-v26	FAILED	0	0	0+0-0	isolated-log	0/0	0/0	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: Status did not show the stored percent complete: مدت اصلی یا برنامه‌ای 1 واقعی در دسترس نیست باقی‌مانده 0 در پایان در دسترس نیست شناوری کل 12 شناوری آزاد 1
+activity-details-v26	FAILED	0	0	0+0-0	isolated-log	0/0	0/0	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: unauthorized text was شما اجازهٔ مشاهدهٔ این سوابق را در این پروژه ندارید.
+activity-export-assign-v26	PARTIAL	1	1	1+1-2	isolated-log	1/2	1/2	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	E2E FAILED: Error: ASSERTION_FAILED: notice digest line: activities.xlsx · 6013 بایت · هش تأیید شد
+activity-filters-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: preview line is missing: پیش‌نمایش: پارامتر و مقدار را انتخاب کنید تا شمار فعالیت‌های مطابق دیده شود.
+activity-gantt-overlays-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	FAILED: Error: ASSERTION_FAILED: line label is "تاریخ داده"
+activity-grid-keyboard-v26	VERIFIED	8	0	8+0-8	artifact-json	8/8	-	verified-isolated	8 scenarios passed on a fresh --reset database	
+activity-group-sort-v26	FAILED	0	1	0+1-1	isolated-log	0/0	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: first group option is بدون گروه‌بندی at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v2
+activity-multi-select-v26	VERIFIED	8	0	8+0-8	isolated-log	0/0	8/8	verified-isolated	8 scenarios passed on a fresh --reset database	
+activity-network-v26	PARTIAL	4	1	4+1-5	isolated-log	0/1	4/5	needs-review	manual triage required	FAILED: Error: ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {"miss":"DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAIL
+activity-relationships-v26	PARTIAL	1	1	1+1-2	isolated-log	1/2	1/2	test-side:runtime-start	managed preview runtime never became healthy on its port	FAILED: Error: ASSERTION_FAILED: the drag did not start on the bar edge
+activity-scale-v26	VERIFIED	8	0	8+0-8	isolated-log	2/3	8/8	verified-isolated	8 scenarios passed on a fresh --reset database	
+activity-scope-v26	PARTIAL	8	1	8+1-9	isolated-log	8/9	8/9	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	FAILED: Error: ASSERTION_FAILED: scope summary is missing: همهٔ فعالیت‌ها: 254 ردیف از مدل خواندنی مرجع خروجی گرفته می‌شود
+activity-shortcuts-v26	PARTIAL	1	1	1+1-2	isolated-log	1/2	1/2	PRODUCT:shortcut-search-monolingual	catalogue search returns 0 rows for English terms while fa is active	E2E FAILED: Error: ASSERTION_FAILED: search kept 0 of 27 rows
+activity-table-font-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: reset action is missing: بازنشانی به پیش‌فرض at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table
+activity-trace-logic-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	needs-review	manual triage required	FAILED: Error: ASSERTION_FAILED: the stored SS+5d edge label is missing
+activity-udf-values-v26	VERIFIED	5	0	5+0-5	artifact-json	5/5	-	verified-isolated	5 scenarios passed on a fresh --reset database	
+activity-usage-v26	VERIFIED	11	0	11+0-11	artifact-json	11/11	-	verified-isolated	11 scenarios passed on a fresh --reset database	
+activity-wbs-band-v26	PARTIAL	1	1	1+1-2	isolated-log	1/2	1/2	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: band reset action is missing: بازنشانی قالب باند at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-w
+activity-wbs-collapse-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: toggle title after collapse is بازکردن شاخهٔ ساختار شکست
+administration-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:count-drift	asserts permissions.length === 14 (administration-v26.mjs:336); the API returns every Permission enum member (administration_api.py:39) = 19 (4 project + 10 form + 4 knowledge + 1 assistant). Spec was last touched 2026-11-13 (d6549e8), before the knowledge/assistant grants shipped	FAILED: Error: ASSERTION_FAILED: permissions 19
+assignments-v26	PARTIAL	1	1	1+1-2	isolated-log	0/0	1/2	test-side:stale-selector	harness selector/precondition did not hold	Error: ASSERTION_FAILED: input target not found: [data-assignment-form] input[name="resource-id"]
+backup-v26	VERIFIED	7	0	7+0-7	artifact-json	7/7	-	verified-isolated	7 scenarios passed on a fresh --reset database	
+budget-v26	VERIFIED	12	0	12+0-12	isolated-log	5/6	12/12	verified-isolated	12 scenarios passed on a fresh --reset database	
+calendars-jalali-v26	VERIFIED	4	0	4+0-4	isolated-log	4/4	4/4	verified-isolated	4 scenarios passed on a fresh --reset database	FAILED: ASSERTION_FAILED: first cell 2026-11-22
+calendars-usage-v26	VERIFIED	1	0	1+0-1	isolated-log	1/1	1/1	verified-isolated	1 scenarios passed on a fresh --reset database	Error: ASSERTION_FAILED: input target not found: input[name="resource-id"]
+calendars-v26	PARTIAL	7	1	7+1-8	isolated-log	7/8	7/8	test-side:unpinned-locale	scenario 06b runs in fa but asserts English month titles (calendars-v26.mjs:491,533,536 "November/December 2026"); the Persian calendar renders localized month names	FAILED: ASSERTION_FAILED: month title December 2026
+context-menus-v26	FAILED	0	0	0+0-0	isolated-log	0/0	0/0	test-side:runner-timeout	runner timeout, no verdict from the spec	Error: WAIT_TIMEOUT: planner redirect
+cost-capture-v26	VERIFIED	9	0	9+0-9	isolated-log	5/6	9/9	verified-isolated	9 scenarios passed on a fresh --reset database	
+documents-binary-v26	PARTIAL	1	1	1+1-2	isolated-log	1/2	1/2	needs-review	manual triage required	Error: download evidence.pdf did not appear in C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\documents-binary-v26\downloads
+documents-v26	VERIFIED	13	0	13+0-13	isolated-log	0/1	13/13	verified-isolated	13 scenarios passed on a fresh --reset database	
+exchange-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:count-drift	asserts export datasets are exactly activities,resources,risks (exchange-v26.mjs:308); runtime offers activities,resources,risks,wbs,assignments,costs. Spec last touched 2026-11-13 (d6549e8); the extra datasets are shipped capability, not a regression	FAILED: Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs
+expenses-v26	VERIFIED	12	0	12+0-12	isolated-log	0/1	12/12	verified-isolated	12 scenarios passed on a fresh --reset database	
+field-chooser-v26	VERIFIED	4	0	4+0-4	isolated-log	2/2	4/4	verified-isolated	4 scenarios passed on a fresh --reset database	
+formula-columns-v26	PARTIAL	2	1	2+1-3	isolated-log	2/3	2/3	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: unexpected result: عبارت معتبر است activity.actual_finish
+gantt-bar-styles-v26	VERIFIED	9	0	9+0-9	isolated-log	0/0	9/9	verified-isolated	9 scenarios passed on a fresh --reset database	
+gantt-calendar-exceptions-v26	VERIFIED	5	0	5+0-5	artifact-json	3/4	-	verified-isolated	5 scenarios passed on a fresh --reset database	
+gantt-calendar-nonworking-toggle-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: unexpected label: نمایش زمان غیرکاری تقویم
+gantt-fit-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+gantt-options-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+gantt-scroll-sync-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+issues-v26	VERIFIED	13	0	13+0-13	isolated-log	7/8	13/13	verified-isolated	13 scenarios passed on a fresh --reset database	
+layout-selector-v26	PARTIAL	10	1	10+1-11	isolated-log	10/11	10/11	needs-review	manual triage required	Error: ASSERTION_FAILED: group mode did not accept none
+layout-trace-v26	VERIFIED	11	0	11+0-11	isolated-log	2/3	11/11	verified-isolated	11 scenarios passed on a fresh --reset database	
+layout-undo-redo-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	ERROR: Error: ASSERTION_FAILED: empty undo notice is نسخهٔ قدیمی‌تری از چیدمان در دسترس نیست.
+progress-history-v26	PARTIAL	2	1	2+1-3	isolated-log	7/8	2/3	needs-review	manual triage required	PROGRESS HISTORY E2E FAILED
+project-details-v26	VERIFIED	9	0	9+0-9	isolated-log	1/3	9/9	verified-isolated	9 scenarios passed on a fresh --reset database	
+project-register-v26	PARTIAL	3	1	3+1-4	artifact-json	0/0	0/0	test-side:runner-timeout	runner timeout, no verdict from the spec	Error: WAIT_TIMEOUT: register after switch at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11) at asy
+project-status-v26	VERIFIED	6	0	6+0-6	isolated-log	0/0	6/6	verified-isolated	6 scenarios passed on a fresh --reset database	
+project-tabs-v26	VERIFIED	9	0	9+0-9	artifact-json	0/0	0/0	verified-isolated	9 scenarios passed on a fresh --reset database	
+projects-v26	PARTIAL	4	1	4+1-5	isolated-log	4/5	4/5	test-side:runner-timeout	runner timeout, no verdict from the spec	Error: WAIT_TIMEOUT: authoritative record for preview-nse-02
+register-context-menus-v26	VERIFIED	9	0	9+0-9	artifact-json	0/0	0/0	verified-isolated	9 scenarios passed on a fresh --reset database	
+relationships-v26	VERIFIED	1	0	1+0-1	batch-log	1/1	-	verified-isolated	1 scenarios passed on a fresh --reset database	E2E FAILED: Error: ASSERTION_FAILED: logic drawer did not open
+reports-v26	VERIFIED	9	0	9+0-9	isolated-log	0/1	9/9	verified-isolated	9 scenarios passed on a fresh --reset database	
+resources-v26	VERIFIED	14	0	14+0-14	isolated-log	0/0	14/14	verified-isolated	14 scenarios passed on a fresh --reset database	
+risks-v26	VERIFIED	11	0	11+0-11	isolated-log	0/1	11/11	verified-isolated	11 scenarios passed on a fresh --reset database	
+roles-v26	VERIFIED	11	0	11+0-11	isolated-log	4/5	11/11	verified-isolated	11 scenarios passed on a fresh --reset database	
+table-layout-line-numbers-prefs-v26	PARTIAL	4	1	4+1-5	isolated-log	3/4	4/5	test-side:unpinned-locale	spec asserts English strings; runtime renders fa/RTL by default	Error: ASSERTION_FAILED: WBS band fieldset is missing: قلم و رنگ جدول / ارتفاع ردیف / قالب باند WBS / نمایش
+thresholds-v26	VERIFIED	13	0	13+0-13	isolated-log	0/1	13/13	verified-isolated	13 scenarios passed on a fresh --reset database	
+toolbar-rails-v26	FAILED	0	0	0+0-0	isolated-log	0/0	0/0	test-side:superseded-expectation	RIGHT_FAMILIES (toolbar-rails-v26.mjs:36-40) still lists the enterprise rail; commit 8235b8a (2026-11-26, #2138 via #2168) removed that family on purpose and workspace-toolbar-rails.test.ts now asserts no Enterprise family - registry has 17 right families	E2E FAILED: ASSERTION_FAILED: right rail renders 17 families
+toolbars-v26	BLOCKED	0	0	0+0-0	isolated-log	0/0	0/0	test-side:runner-timeout	the spec's own summary line reports "PASS 6 toolbar cells at c7d356ee..." but the process did not exit, so the isolated runner killed it at 162 s - no per-scenario verdict was recorded, therefore BLOCKED rather than VERIFIED	
+tracking-v26	VERIFIED	7	0	7+0-7	isolated-log	0/1	7/7	verified-isolated	7 scenarios passed on a fresh --reset database	
+wbs-cut-copy-paste-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+wbs-hierarchy-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+wbs-status-milestones-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+workspace-canonical-v26	VERIFIED	7	0	7+0-7	isolated-log	3/4	7/7	verified-isolated	7 scenarios passed on a fresh --reset database	
+workspace-responsive-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	needs-review	manual triage required	FAILED: Error: ASSERTION_FAILED: 1280x720 should not need a workspace scroller
+workspace-shell-v26	FAILED	0	1	0+1-1	isolated-log	0/1	0/1	test-side:runner-timeout	runner timeout, no verdict from the spec	FAILED: Error: WAIT_TIMEOUT: deep link without session document
+workspace-visual-acceptance-v26	VERIFIED	0	0	0+0-0	isolated-log	0/0	0/0	verified-isolated	single-scenario spec, isolated exit code 0 on a fresh --reset database	
+workspace-window-tabs-v26	PARTIAL	4	1	4+1-5	isolated-log	4/5	4/5	needs-review	manual triage required	E2E FAILED: Error: ASSERTION_FAILED: order not persisted ["reports","schedule"] -> ["schedule","reports"]
