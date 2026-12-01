@@ -46,7 +46,7 @@ def _expense(**overrides):
         "name": "Concrete",
         "category": "material",
         "currency": "USD",
-        "wbs_id": "WBS-1",
+        "wbs_id": "WBS-RPS-CIVIL",
         "expense_date": "2026-11-15",
         "planned_amount": "1000.00",
         "actual_amount": "600.00",
@@ -63,7 +63,7 @@ def _seed(runtime) -> None:
         _expense(
             expense_id="EX-PREVIEW-2",
             name="Steel",
-            wbs_id="WBS-2",
+            wbs_id="WBS-RPS-PROC",
             expense_date="2026-12-05",
             planned_amount="400.00",
             actual_amount="100.00",
@@ -101,8 +101,8 @@ def test_preview_cash_flow_is_summed_server_side_and_survives_reload(
             "2026-12-01",
         ]
         rows = {row["group_key"]: row for row in payload["rows"]}
-        assert rows["WBS-1"]["buckets"][0]["planned"] == "1000.00"
-        assert rows["WBS-2"]["buckets"][1]["actual"] == "100.00"
+        assert rows["WBS-RPS-CIVIL"]["buckets"][0]["planned"] == "1000.00"
+        assert rows["WBS-RPS-PROC"]["buckets"][1]["actual"] == "100.00"
     finally:
         runtime.close()
 
