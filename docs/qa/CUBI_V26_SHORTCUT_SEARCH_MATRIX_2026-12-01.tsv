@@ -44,3 +44,23 @@ fa-reload-c2	fa	print	0
 fa-reload-c2	fa	چاپ	1	shortcut.print
 fa-reload-c2	fa	find	0	
 fa-reload-c2	fa	یافتن	2	shortcut.find shortcut.find-next
+p1-default	fa	save	0	
+p1-default	fa	ذخیره	1	shortcut.save-layout
+p1-default	fa	ctrl+s	1	shortcut.save-layout
+p1-default	fa	Ctrl+S	1	shortcut.save-layout
+p1-default	fa	f9	2	shortcut.schedule shortcut.schedule-options
+p1-default	fa	schedule	0	
+p1-default	fa	زمان	2	shortcut.schedule shortcut.schedule-options
+p1-default	fa	layout	0	
+p1-default	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo
+p1-default	fa	print	0	
+p1-default	fa	چاپ	1	shortcut.print
+p1-default	fa	find	0	
+p1-default	fa	یافتن	2	shortcut.find shortcut.find-next
+p2-fa	fa	save	0	
+p2-fa	fa	ذخیره	1	shortcut.save-layout
+p2-fa	fa	ctrl+s	1	shortcut.save-layout
+p2-fa	fa	Ctrl+S	1	shortcut.save-layout
+p2-fa	fa	f9	2	shortcut.schedule shortcut.schedule-options
+p2-fa	fa	schedule	0	
+p2-fa	fa	زمان	2	shortcut.schedule shortcut.schedule-options

@@ -274,6 +274,13 @@ for (const tag of searchFiles) {
     for (const q of p.queries ?? []) searchRows.push({ pass: p.tag, locale: p.locale, query: q.query, visible: q.visible_count ?? "ERR", ids: (q.ids ?? []).join(" ") });
   }
 }
+/* the untouched-default fa pass was written as a single object before the chunked format existed */
+for (const f of ["search-default-full-run1.json", "search-fa-partial-run1.json"]) {
+  const d = readJson(join(ART, `stage23b/${f}`));
+  if (!d || !Array.isArray(d.queries)) continue;
+  for (const q of d.queries) searchRows.push({ pass: d.tag ?? f.replace(/.json/, ""), locale: d.locale ?? "fa", query: q.query, visible: q.visible_count ?? "ERR", ids: (q.ids ?? []).join(" ") });
+}
+
 if (searchRows.length) {
   writeFileSync(join(ROOT, "matrix-search.tsv"), [
     ["pass", "locale", "query", "visible_rows", "row_ids"].join(TAB),
