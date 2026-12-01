@@ -107,6 +107,17 @@ const ENV_NOTE = "Chromium owns/intercepts nothing here: the reach probe proves 
 const MENU_GATED = "MENU_ROLE_GATED_NEEDS_ADMIN_PERSONA";
 const STATIC_ONLY_MENUS = { a: { id: "administration", accessKey: "a", lines: "692-712" } };
 
+/* Access keys whose Help menu CUBI used to expose and removed on purpose. The row stays
+   registered against Help (Help drives coverage) but the divergence is a product decision with a
+   commit and an issue, not an unimplemented key. Found while triaging the stage 1 red rows:
+   toolbar-rails-v26 fails on the same removed family. */
+const REMOVED_BY_DECISION = {
+  n: {
+    id: "organization",
+    cite: "commit 8235b8a (2026-11-26, #2138 through #2168) removed the organization/Enterprise menu and the enterprise rail family by design: Engineering and Enterprise are independent environments and the selector lives in the Personal Workbench",
+  },
+};
+
 for (const h of help) {
   const base = {
     row_id: `ENG-KEY-${h.row_id}`,
@@ -199,18 +210,19 @@ for (const h of help) {
 
   if (!owningMenu) {
     const gated = STATIC_ONLY_MENUS[(menuKey ?? "").toLowerCase()] ?? null;
+    const removed = REMOVED_BY_DECISION[(menuKey ?? "").toLowerCase()] ?? null;
     rows.push({
       ...base,
       cubi_impl: gated
         ? `${SHELL}:164-172 and ${gated.lines} declare the "${gated.id}" menu on Alt+${gated.accessKey.toUpperCase()}, but it is role-gated and the Planner runtime does not render it (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`
-        : `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()} (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`,
+        : `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()}${removed ? ` - CUBI previously shipped an ${removed.id} menu and removed it (see divergence)` : ""} (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`,
       method: "LOCAL_RUNTIME menu model + STATIC getDesktopMenus scan",
       precondition: gated ? "LOCAL_RUNTIME: Planner persona (non-admin); the menu is not rendered for this persona" : "LOCAL_RUNTIME: Planner persona, menu-bar focus",
       expected: `Help: Alt+${(menuKey ?? "?").toUpperCase()} opens the ${h.menu} menu; ${secondKey ? `then ${secondKey.toUpperCase()} runs "${h.command}"` : ""}`,
       actual: cascade?.reach ? `keydown reached the page (capture=${cascade.reach.alt_menu_seen_by_page ? "yes" : "no"}), focus unchanged, nothing prevented` : "menu letter produced no popup in the cascade probe",
       status: gated ? "BLOCKED" : "MISSING",
       evidence_basis: gated ? "STATIC menu definition + PROBED non-render for this persona" : "PROBED (menu model dump: this access key is not exposed)",
-      divergence: gated ? `${MENU_GATED}: Help's ${h.menu} menu exists in CUBI as ${gated.id} but is role-gated; re-test under a project_admin persona before any defect verdict` : `MENU_ABSENT: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()}`,
+      divergence: gated ? `${MENU_GATED}: Help's ${h.menu} menu exists in CUBI as ${gated.id} but is role-gated; re-test under a project_admin persona before any defect verdict` : removed ? `MENU_ABSENT_BY_PRODUCT_DECISION: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()} - ${removed.cite}; the row stays registered against Help and no unimplemented-key defect is filed` : `MENU_ABSENT: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()}`,
       evidence: "stage23b/en-cascades.json, reach/reach-cascades.json",
     });
     continue;
