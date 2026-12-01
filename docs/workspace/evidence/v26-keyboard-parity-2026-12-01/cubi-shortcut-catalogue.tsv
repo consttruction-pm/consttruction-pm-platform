@@ -1,0 +1,26 @@
+id	line	keys	en	fa	command	window	unavailable_reason	gating
+shortcut.new	1003	Ctrl+N	New project	پروژهٔ جدید		project		
+shortcut.open	1004	Ctrl+O	Open project	بازکردن پروژه		project		
+shortcut.close-window	1005	Ctrl+W	Close window	بستن پنجره	project.close			state-gated
+shortcut.print	1006	Ctrl+P	Print	چاپ	file.print			
+shortcut.save-layout	1007	Ctrl+S	Save layout	ذخیرهٔ چیدمان	layout.save			state-gated
+shortcut.undo	1008	Ctrl+Z	Undo layout change	بازگردانی تغییر چیدمان	edit.undo			state-gated
+shortcut.redo	1009	Ctrl+Y	Redo layout change	اعمال دوبارهٔ تغییر چیدمان	edit.redo			state-gated
+shortcut.cut	1010	Ctrl+X	Cut	برش	edit.cut			state-gated
+shortcut.copy	1011	Ctrl+C	Copy	کپی	edit.copy			state-gated
+shortcut.paste	1012	Ctrl+V	Paste	چسباندن	edit.paste			state-gated
+shortcut.delete	1013	Del	Delete activity	حذف فعالیت	edit.delete			state-gated
+shortcut.insert	1014	Ins	Insert activity	درج فعالیت	project.add-activity			state-gated
+shortcut.find	1015	Ctrl+F	Find activities	یافتن فعالیت‌ها	edit.find			
+shortcut.select-all	1016	Ctrl+A	Select all visible activities	انتخاب همهٔ فعالیت‌های نمایان	edit.select-all			state-gated
+shortcut.find-next	1017	F3	Find next	یافتن مورد بعدی			findNext	
+shortcut.refresh	1018	F5	Refresh project data	به‌روزرسانی داده‌های پروژه	workspace.refresh			
+shortcut.refresh-ctrl-r	1022	Ctrl+R	Refresh project data (Ctrl+R)	به‌روزرسانی داده‌های پروژه (Ctrl+R)			browserReload	
+shortcut.schedule	1023	F9	Schedule activities	زمان‌بندی فعالیت‌ها	tools.run-schedule			
+shortcut.schedule-options	1024	Shift+F9	Schedule options	تنظیمات زمان‌بندی	project.schedule-options			
+shortcut.leveling	1025	F7	Level resources	تسطیح منابع			leveling	
+shortcut.commit	1026	F10	Commit changes	ثبت تغییرات			commit	
+shortcut.expand-all	1027	Ctrl+Num +	Expand all WBS bands	بازکردن همهٔ باندهای WBS	view.expand-all			state-gated
+shortcut.collapse-all	1028	Ctrl+Num -	Collapse all WBS bands	بستن همهٔ باندهای WBS	view.collapse-all			state-gated
+shortcut.help	1029	F1	Keyboard shortcuts	کلیدهای میانبر	help.shortcuts			
+shortcut.about	1030	Shift+F12	About CUBI Workspace	دربارهٔ محیط کار CUBI	help.about			

@@ -1,0 +1,46 @@
+pass	locale	query	visible_rows	row_ids
+default-c2	fa	layout	0	
+default-c2	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo
+default-c2	fa	print	0	
+default-c2	fa	چاپ	1	shortcut.print
+default-c2	fa	find	0	
+default-c2	fa	یافتن	2	shortcut.find shortcut.find-next
+en-c1	en	save	1	shortcut.save-layout
+en-c1	en	ذخیره	0	
+en-c1	en	ctrl+s	1	shortcut.save-layout
+en-c1	en	Ctrl+S	1	shortcut.save-layout
+en-c1	en	f9	2	shortcut.schedule shortcut.schedule-options
+en-c1	en	schedule	2	shortcut.schedule shortcut.schedule-options
+en-c1	en	زمان	0	
+en-c2	en	layout	3	shortcut.save-layout shortcut.undo shortcut.redo
+en-c2	en	چیدمان	0	
+en-c2	en	print	1	shortcut.print
+en-c2	en	چاپ	0	
+en-c2	en	find	2	shortcut.find shortcut.find-next
+en-c2	en	یافتن	0	
+en-reload-c1	en	save	1	shortcut.save-layout
+en-reload-c1	en	ذخیره	0	
+en-reload-c1	en	ctrl+s	1	shortcut.save-layout
+en-reload-c1	en	Ctrl+S	1	shortcut.save-layout
+en-reload-c1	en	f9	2	shortcut.schedule shortcut.schedule-options
+en-reload-c1	en	schedule	2	shortcut.schedule shortcut.schedule-options
+en-reload-c1	en	زمان	0	
+en-reload-c2	en	layout	3	shortcut.save-layout shortcut.undo shortcut.redo
+en-reload-c2	en	چیدمان	0	
+en-reload-c2	en	print	1	shortcut.print
+en-reload-c2	en	چاپ	0	
+en-reload-c2	en	find	2	shortcut.find shortcut.find-next
+en-reload-c2	en	یافتن	0	
+fa-reload-c1	fa	save	0	
+fa-reload-c1	fa	ذخیره	1	shortcut.save-layout
+fa-reload-c1	fa	ctrl+s	1	shortcut.save-layout
+fa-reload-c1	fa	Ctrl+S	1	shortcut.save-layout
+fa-reload-c1	fa	f9	2	shortcut.schedule shortcut.schedule-options
+fa-reload-c1	fa	schedule	0	
+fa-reload-c1	fa	زمان	2	shortcut.schedule shortcut.schedule-options
+fa-reload-c2	fa	layout	0	
+fa-reload-c2	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo
+fa-reload-c2	fa	print	0	
+fa-reload-c2	fa	چاپ	1	shortcut.print
+fa-reload-c2	fa	find	0	
+fa-reload-c2	fa	یافتن	2	shortcut.find shortcut.find-next
