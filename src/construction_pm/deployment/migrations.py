@@ -419,6 +419,20 @@ def _initialize_cost_expense_register(connection: Any) -> None:
     _harden_tables(connection, ("p6_expense", "p6_expense_audit"))
 
 
+def _initialize_cost_account_register(connection: Any) -> None:
+    """Create the durable cost-account register and its audit log.
+
+    The editable Cost API is mounted in production from this step onward, so the
+    account half of its store needs PostgreSQL rows. Expenses already live in
+    ``p6_expense`` (step 24); this adds only the two account tables.
+    """
+
+    from ..cost_postgres import initialize_cost_account_schema
+
+    initialize_cost_account_schema(connection)
+    _harden_tables(connection, ("project_cost_account", "project_cost_audit"))
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -596,6 +610,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(22, "project-closeout", 1, _initialize_project_closeout),
     MigrationStep(23, "activity-operations", 1, _initialize_activity_operations),
     MigrationStep(24, "cost-expense-register", 1, _initialize_cost_expense_register),
+    MigrationStep(25, "cost-account-register", 1, _initialize_cost_account_register),
 )
 
 
