@@ -324,6 +324,40 @@ def _fingerprint(payload: dict[str, object]) -> str:
     ).hexdigest()
 
 
+def validate_cost_key(idempotency_key: object) -> None:
+    if not isinstance(idempotency_key, str) or not idempotency_key.strip():
+        raise ValueError("INVALID_COST_IDEMPOTENCY_KEY")
+
+
+def check_cost_revision(expected_revision: object, code: str) -> None:
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
+        raise ValueError(code)
+    if expected_revision < 1 or expected_revision > MAX_SAFE_REVISION:
+        raise ValueError(code)
+
+
+def account_from_json(payload: str) -> CostAccount:
+    data = json.loads(payload)
+    return CostAccount(
+        tenant_id=data["tenant_id"],
+        project_id=data["project_id"],
+        account_id=data["account_id"],
+        name=data["name"],
+        parent_account_id=data.get("parent_account_id"),
+        description=data.get("description"),
+        is_default=bool(data.get("is_default", False)),
+    )
+
+
+def account_to_json(account: CostAccount) -> str:
+    return json.dumps(
+        account.as_dict(),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
 class SQLiteCostStore:
     """Project-scoped cost account and expense persistence for the preview.
 
@@ -847,28 +881,15 @@ class SQLiteCostStore:
 
     @staticmethod
     def _validate_key(idempotency_key: str) -> None:
-        if not isinstance(idempotency_key, str) or not idempotency_key.strip():
-            raise ValueError("INVALID_COST_IDEMPOTENCY_KEY")
+        validate_cost_key(idempotency_key)
 
     @staticmethod
     def _check_revision(expected_revision: object, code: str) -> None:
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
-            raise ValueError(code)
-        if expected_revision < 1 or expected_revision > MAX_SAFE_REVISION:
-            raise ValueError(code)
+        check_cost_revision(expected_revision, code)
 
     @staticmethod
     def _account_from_json(payload: str) -> CostAccount:
-        data = json.loads(payload)
-        return CostAccount(
-            tenant_id=data["tenant_id"],
-            project_id=data["project_id"],
-            account_id=data["account_id"],
-            name=data["name"],
-            parent_account_id=data.get("parent_account_id"),
-            description=data.get("description"),
-            is_default=bool(data.get("is_default", False)),
-        )
+        return account_from_json(payload)
 
     @staticmethod
     def _expense_from_json(payload: str) -> Expense:

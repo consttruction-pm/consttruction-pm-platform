@@ -166,7 +166,7 @@ from construction_pm.budget_application import BudgetApplicationService
 from construction_pm.budget_persistence import SQLiteBudgetStore
 from construction_pm.cost_api import CostAPI
 from construction_pm.cost_application import CostApplicationService
-from construction_pm.cost_expense_store import P6ExpenseCostStore
+from construction_pm.cost_expense_store import P6ExpenseCostStore, sql_link_predicate
 from construction_pm.cost_persistence import CostStore, SQLiteCostStore
 from construction_pm.risk_api import RiskAPI
 from construction_pm.risk_application import RiskApplicationService
@@ -597,31 +597,23 @@ class PreviewRepositories:
             ).fetchone()
             return int(row[0]) if row is not None else 0
 
-        def _cost_activity_exists(
-            tenant_id: str, project_id: str, activity_id: str
-        ) -> bool:
-            scope = BackendScope(
-                tenant_id,
-                project_id,
-                _cost_project_revision(tenant_id, project_id),
-            )
-            return activities.get(scope, activity_id) is not None
-
-        def _cost_wbs_exists(tenant_id: str, project_id: str, wbs_id: str) -> bool:
-            scope = BackendScope(
-                tenant_id,
-                project_id,
-                _cost_project_revision(tenant_id, project_id),
-            )
-            return wbs.get(scope, wbs_id) is not None
-
         cost = P6ExpenseCostStore(
             SQLiteCostStore(connection),
             connection,
             dialect="sqlite",
             revision_resolver=_cost_project_revision,
-            activity_exists=_cost_activity_exists,
-            wbs_exists=_cost_wbs_exists,
+            activity_exists=sql_link_predicate(
+                connection,
+                dialect="sqlite",
+                table="activity_master",
+                column="activity_id",
+            ),
+            wbs_exists=sql_link_predicate(
+                connection,
+                dialect="sqlite",
+                table="wbs_master",
+                column="wbs_id",
+            ),
         )
         cost.initialize()
         thresholds = SQLiteThresholdStore(connection)

@@ -1,7 +1,8 @@
 # Cost data integrity: one expense register
 
-Status: implemented 2026-11-29 (migration step 24, preview composition).
-Scope: expense facts only. Cost accounts, budgets, baselines and financial
+Status: implemented 2026-11-29 (migration steps 24–25, preview and production
+composition).
+Scope: expense facts and cost accounts. Budgets, baselines and financial
 periods keep their existing stores.
 
 ## The gap this closes
@@ -18,10 +19,15 @@ invisible to Earned Value; an imported P6 expense was invisible to the Cost
 page. Cash flow summed the editable store while forecast-quality EVM facts came
 from the other. That is two sources of truth for the same fact.
 
-In production the `/cost/*` routes are not mounted, so Earned Value already read
-only `p6_expense`. The divergence existed wherever the editable surface ran
-(preview/CI and any future composition), and it is the reason a cost entry could
-not move an EVM number.
+In production the `/cost/*` routes were originally not mounted, so Earned Value
+read only `p6_expense`. The divergence existed wherever the editable surface ran,
+and it is the reason a cost entry could not move an EVM number.
+
+Stage 2 closes that divergence in production. `production_runtime.py` now builds
+`P6ExpenseCostStore` over the same connection and mounts `CostAPI`,
+`P6CashFlowAPI` and the threshold `ProjectMetricReader` on it, so a cost entry
+typed in production lands in `p6_expense` and is read back by Earned Value, cash
+flow and monitoring without a preview-only path.
 
 ## Decision
 
@@ -69,8 +75,16 @@ boundary, not silent data loss.
    existing register row aborts the whole copy before any insert
    (`LEGACY_EXPENSE_CONFLICT`), so a half-merged state cannot occur. Re-running
    is idempotent (`already_present`).
-3. Preview composition calls the copy on open, then serves Cost API, cash flow
-   and Earned Value from the one register.
+3. Preview and production compositions call the copy on open, then serve Cost
+   API, cash flow and Earned Value from the one register.
+4. Migration step 25 `cost-account-register` creates `project_cost_account` and
+   its append-only `project_cost_audit` in PostgreSQL with the SQLite schema and
+   adds restrictive RLS for `anon` / `authenticated`, matching every post-step-16
+   table. `PostgresCostAccountStore` implements the account half of `CostStore`
+   (create/read/update/delete, children and expense dependency checks, default
+   switching, revision and audit, tenant/project scoping). The existing Cost API
+   contract is unchanged: the Postgres store is injected into the same
+   `P6ExpenseCostStore`, not a parallel route.
 
 Rollback: revert the composition/wiring. `project_expense` still holds every
 pre-migration row and `p6_expense` keeps its original columns, so the previous
@@ -87,17 +101,19 @@ required and is deliberately not automated.
   conflict, and a PATCH is visible to the native register.
 * `tests/integration/test_cost_expense_register_postgres_live.py` — PostgreSQL
   round trip, native visibility, revision guard, audit and isolation.
+* `tests/integration/test_cost_account_register_postgres_live.py` — PostgreSQL
+  account CRUD, audit history, child/expense dependency, default switching,
+  tenant/project isolation and schema idempotency.
 * `tests/integration/test_cubi_database_operationalization_postgres_live.py` —
-  migration registry is now version 24, idempotent, drift-aware.
+  migration registry is version 25 with 114 tables, idempotent and drift-aware;
+  the production HTTP composition accepts `POST /cost/expenses` (observed by the
+  threshold metric as 250) and `POST /cost/accounts`, links the expense,
+  rejects account deletion with 409 `COST_ACCOUNT_IN_USE`, deletes in order and
+  reads the `project_cost_audit` trail back from PostgreSQL.
 
 ## Remaining gaps (tracked, not hidden)
 
-* Production still does not mount `/cost/*` (ledger: preview-only surface), so
-  the editable Cost page is composed in preview only. `p6_expense` is canonical
-  in both environments; adding a PostgreSQL account store and mounting CostAPI
-  in production is a separate, reviewable step.
-* Forecast, variance-to-baseline and the P6 budget spending plan are not part of
-  this change; EVM facts are now trustworthy inputs for them.
-* Cost accounts remain in the SQLite-only store; only expenses were unified.
-* Removal of `project_expense` after a proven release window remains an
-  operator decision with a documented backup, per the migration rules.
+* Forecast, variance-to-baseline and the P6 budget spending plan are not yet part
+  of this register change; EVM facts are now trustworthy inputs for them.
+* Removal of `project_expense` after a proven release window remains an operator
+  decision with a documented backup, per the migration rules.

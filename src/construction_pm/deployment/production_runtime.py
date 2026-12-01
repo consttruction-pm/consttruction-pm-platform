@@ -60,6 +60,12 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..form_builder_repository import PostgresFormBuilderRepository
+from ..cost_api import CostAPI
+from ..cost_application import CostApplicationService
+from ..cost_expense_store import P6ExpenseCostStore, sql_link_predicate
+from ..cost_postgres import PostgresCostAccountStore
+from ..p6_cash_flow_api import P6CashFlowAPI
+from ..p6_cash_flow_read_model import P6CashFlowService
 from ..global_administration import (
     GlobalAdministrationService,
     PostgresGlobalAdministrationStore,
@@ -568,6 +574,41 @@ class ProductionRuntime:
             connection
         )
         transaction_manager = _RequestTransactionManager(connection)
+        # The editable Cost surface is a production surface, not a preview
+        # adapter: expenses are written to the same canonical ``p6_expense``
+        # register Earned Value and baseline capture read, and accounts to the
+        # durable ``project_cost_account`` register created by migration step 25.
+        # No second expense store exists here.
+        def _cost_project_revision(tenant_id: str, project_id: str) -> int:
+            row = connection.execute(
+                "SELECT revision FROM project_lifecycle_projects "
+                "WHERE tenant_id=%s AND project_id=%s",
+                (tenant_id, project_id),
+            ).fetchone()
+            return int(row[0]) if row is not None else 0
+
+        cost_store = P6ExpenseCostStore(
+            PostgresCostAccountStore(connection),
+            connection,
+            dialect="postgres",
+            revision_resolver=_cost_project_revision,
+            activity_exists=sql_link_predicate(
+                connection,
+                dialect="postgres",
+                table="activity_master",
+                column="activity_id",
+            ),
+            wbs_exists=sql_link_predicate(
+                connection,
+                dialect="postgres",
+                table="wbs_master",
+                column="wbs_id",
+            ),
+        )
+        cost_api = CostAPI(
+            CostApplicationService(cost_store, policy, transaction_manager)
+        )
+        cash_flow_api = P6CashFlowAPI(P6CashFlowService(cost_store), policy)
         # Resource masters, assignments, assignment periods, capacity, rates and
         # spread buckets are the same durable facts the composer reads. The
         # HTTP boundaries are built over exactly these repositories so a write
@@ -866,11 +907,11 @@ class ProductionRuntime:
                 threshold_store,
                 policy,
                 transaction_manager,
-                # The budget register is connected, so budget_balance is read
-                # from the rows the API writes. The legacy cost store is still
-                # preview-only, so expense_actual_total stays disconnected and
-                # fails closed instead of inventing a zero.
-                ProjectMetricReader(issue_repository, None, budget_store),
+                # The budget register and the canonical expense register are
+                # both durable here, so budget_balance and expense_actual_total
+                # read the rows the APIs write instead of failing closed on a
+                # preview-only store.
+                ProjectMetricReader(issue_repository, cost_store, budget_store),
                 _threshold_issue_writer,
             )
         )
@@ -983,6 +1024,11 @@ class ProductionRuntime:
             report_api=report_api,
             closeout_api=closeout_api,
             p6_earned_value_read_api=earned_value_read_api,
+            # The editable Cost surface and the cash-flow projection read the
+            # same canonical expense register as Earned Value. Without these
+            # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.
+            cost_api=cost_api,
+            p6_cash_flow_api=cash_flow_api,
             # Durable rescheduling: submit/status/result/cancel plus a
             # token-guarded worker that runs the one shared scheduling engine.
             scheduling_job_repository=scheduling_job_repository,

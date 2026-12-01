@@ -109,6 +109,47 @@ def _sqlite_columns(connection: Any, table: str) -> set[str]:
     return {str(row[1]) for row in rows}
 
 
+# Link targets an expense may reference. Only these two identifiers can enter
+# the generated existence query, so no caller-supplied table name is ever
+# interpolated into SQL.
+_LINK_TARGETS = frozenset(
+    {("activity_master", "activity_id"), ("wbs_master", "wbs_id")}
+)
+
+
+def sql_link_predicate(
+    connection: Any,
+    *,
+    dialect: str,
+    table: str,
+    column: str,
+) -> Callable[[str, str, str], bool]:
+    """Return an existence predicate for a link target inside one project.
+
+    The check is deliberately revision-free: ``activity_master`` and
+    ``wbs_master`` keep one row per project identity, so "the activity exists in
+    this project" is the fact a cost link needs. Reading through the repository
+    ``get`` would raise ``REVISION_CONFLICT`` for a stale stamp instead of
+    answering the question.
+    """
+
+    if (table, column) not in _LINK_TARGETS:
+        raise CostExpenseRegisterError("LINK_TARGET_UNSUPPORTED")
+    placeholder = "?" if dialect == "sqlite" else "%s"
+    query = (
+        f"SELECT 1 FROM {table} WHERE tenant_id={placeholder} "
+        f"AND project_id={placeholder} AND {column}={placeholder}"
+    )
+
+    def exists(tenant_id: str, project_id: str, value: str) -> bool:
+        return (
+            connection.execute(query, (tenant_id, project_id, value)).fetchone()
+            is not None
+        )
+
+    return exists
+
+
 def initialize_cost_expense_schema(connection: Any, *, dialect: str) -> None:
     """Create/extend the authoritative expense register and its audit log.
 
@@ -916,5 +957,6 @@ __all__ = [
     "LegacyExpenseMigration",
     "P6ExpenseCostStore",
     "initialize_cost_expense_schema",
+    "sql_link_predicate",
     "migrate_legacy_project_expenses",
 ]
