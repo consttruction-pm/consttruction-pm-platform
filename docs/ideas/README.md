@@ -391,6 +391,44 @@ This idea remains **LOWEST / LAST**. It may be reconsidered only after Engineeri
 
 Until then, this is a preservation and feasibility record only. Do not convert it into an Issue, PR, milestone, sprint item, or implementation task.
 
+
+## 14. Product-owner clarification — selectable local database architecture (2026-12-02)
+
+The intended desktop experience is a professional installable CUBI application, comparable in product form to established desktop project-management software, while retaining CUBI's own shared Web/Desktop/Mobile architecture. A key requirement is that the user or organization can select the appropriate database deployment mode when setting up the application/workspace, rather than being locked into one local database choice.
+
+**Important correction to the earlier comparison in Sections 3 and 5:** the local database comparison of interest is **SQLite versus PostgreSQL**, not SQLite versus MySQL. MySQL is not part of this clarified decision.
+
+### Selectable deployment modes
+
+| CUBI mode | Database choice / location | Intended use |
+|---|---|---|
+| CUBI Web / Cloud | PostgreSQL Cloud (current Supabase PostgreSQL remains unchanged) | Hosted online workspaces |
+| CUBI Desktop Personal | SQLite local | Single-user desktop, simple installation, local/offline work |
+| CUBI Desktop Organization / Multi-user | PostgreSQL Local or an organization-managed PostgreSQL server | Shared organizational data and concurrent users |
+| CUBI Mobile | SQLite local | Device-local storage and selected offline workflows |
+| CUBI Hybrid | A supported local database plus controlled synchronization with Cloud | Local work with synchronization when connected |
+
+The setup experience should explain the implications and guide the user: SQLite is the natural lightweight embedded choice for a personal desktop/mobile workspace; PostgreSQL is the client/server choice for organizational deployments and concurrent multi-user access. The exact setup flow and whether a database can later be changed in-place require technical design and must not be assumed.
+
+### Shared product behavior
+
+Regardless of the selected database or execution mode:
+
+- CUBI must retain one shared domain model, project format, validation rules, and authoritative Engineering calculation behavior.
+- The Engineering engine must not depend directly on a specific database dialect.
+- A database adapter/repository and migration strategy must preserve data types, numeric precision, dates/time zones, transactions, constraints, and referential integrity.
+- Moving a project between SQLite and PostgreSQL must use a validated CUBI project package/import-export path; it must not be treated as a raw live database-file copy.
+- Multi-device synchronization is a separate capability based on versioned changes/events, stable IDs, conflict detection/resolution, idempotency, and audit; copying SQLite files back and forth is not synchronization.
+- The same WBS, activities, relationships, calendars, baselines, resources, costs, progress, and other supported project information must survive transfer without loss or changed calculation results.
+
+### Relationship to Idea 001
+
+The installable Desktop and Mobile clients may host local inference runtimes for the CUBI native assistant described in Idea 001. This is a potential integration point only; the two ideas remain separately recorded and neither authorizes implementation. The desktop/mobile platform can also operate without local AI.
+
+### Product intent and boundary
+
+The desired outcome is one CUBI product available as Web, Desktop, and Mobile applications, with user-appropriate database selection and optional local/offline operation—not three independently evolving products. This clarification is part of Idea 002 only. It does not create a new issue, milestone, implementation task, or change to current Engineering priorities.
+
 ---
 
 **Record type:** Product ideas / feasibility summaries / conceptual architectures  
