@@ -422,7 +422,9 @@ if (CHECK) {
   const problems = [];
   for (const [path, content] of [[OUT_TSV, body], [OUT_MD, md]]) {
     if (!existsSync(path)) problems.push(`${path} is missing`);
-    else if (readFileSync(path, "utf8") !== content) problems.push(`${path} is not what the Help tree and the committed matrices produce - re-run without --check`);
+    /* Newline-insensitive: the generator writes LF, and a Windows checkout with core.autocrlf hands the same
+       bytes back as CRLF. Comparing raw would report drift that is only an editor artefact. */
+    else if (readFileSync(path, "utf8").replace(/\r\n/g, NL) !== content) problems.push(`${path} is not what the Help tree and the committed matrices produce - re-run without --check`);
   }
   if (problems.length) {
     console.error("CHECK FAILED:" + NL + "- " + problems.join(NL + "- "));

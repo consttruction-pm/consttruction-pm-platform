@@ -270,7 +270,7 @@ if (CHECK) {
   const problems = [];
   for (const [path, body] of [[MD_PATH, md + NL], [TSV_PATH, tsv]]) {
     if (!existsSync(path)) problems.push(path + " is missing");
-    else if (readFileSync(path, "utf8") !== body) problems.push(path + " is not what the table and the re-run trail produce - re-run without --check");
+    else if (readFileSync(path, "utf8").replace(/\r\n/g, NL) !== body) problems.push(path + " is not what the table and the re-run trail produce - re-run without --check");
   }
   if (problems.length) {
     console.error("CHECK FAILED:" + NL + "- " + problems.join(NL + "- "));

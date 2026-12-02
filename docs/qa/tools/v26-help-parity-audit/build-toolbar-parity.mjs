@@ -298,7 +298,7 @@ const unused = [...curated.keys()].filter((key) => !usedVerdictKeys.has(key));
 const pending = rows.filter((row) => row.parity === "TRIAGE_PENDING");
 
 if (CHECK) {
-  const current = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
+  const current = existsSync(OUT) ? readFileSync(OUT, "utf8").replace(/\r\n/g, "\n") : "";
   const problems = [];
   if (current !== body) problems.push(`${OUT} is not what the register and the verdict table produce - re-run without --check`);
   if (pending.length) problems.push(`${pending.length} Help toolbar rows are still TRIAGE_PENDING`);
