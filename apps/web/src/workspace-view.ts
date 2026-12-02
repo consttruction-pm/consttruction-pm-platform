@@ -1166,7 +1166,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1378,6 +1378,20 @@ function bindWorkspaceEvents(container: HTMLElement): void {
         if (!menu?.open) return;
         menu.querySelector<HTMLButtonElement>("[role='menuitem']:not([disabled])")?.focus({ preventScroll: true });
       }, 0);
+      return;
+    }
+    // Tool rails render into this container, outside the desktop host, so the
+    // shell's own click router never sees their window targets. Without this
+    // branch an enabled rail icon (Navigation family, Baselines, Records) was a
+    // decorative control. It activates the window through the same handler the
+    // workspace menu and the menu bar use — no second navigation path.
+    if (target.dataset.desktopWindow) {
+      const menu = target.closest<HTMLDetailsElement>("[data-context-add]");
+      if (menu) {
+        menu.open = false;
+        menu.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+      }
+      options.onDesktopWindow?.(target.dataset.desktopWindow as WorkspaceState["activeMenu"]);
       return;
     }
     if (target.dataset.desktopCommand) {
@@ -2927,6 +2941,12 @@ export type WorkspaceRendererOptions = {
    * ids as the toolbar and application menu, never a second action handler.
    */
   onDesktopCommand?: (command: DesktopCommand) => void;
+  /**
+   * Opens a workspace window named by a toolbar/rail control. The desktop shell
+   * handles its own window targets; this is the same activation for controls
+   * that render outside the shell host.
+   */
+  onDesktopWindow?: (window: WorkspaceState["activeMenu"]) => void;
   presentation?: WorkspacePresentation;
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
@@ -3445,7 +3465,15 @@ function businessDomainLabel(locale: string, domain: string | undefined): string
     case "industrial": return uiText(locale, "Industrial", "صنعتی");
     case "energy": return uiText(locale, "Energy", "انرژی");
     case "other": return uiText(locale, "Other", "سایر");
-    default: return uiText(locale, "Not classified", "طبقه‌بندی‌نشده");
+    /* A record may carry a domain the fixed vocabulary does not know. The bundled reference projects
+       used to store their workbook Sector verbatim ("Oil, Gas & Petrochemical", "Water & Infrastructure",
+       "Industrial Manufacturing") and the register printed all three as "Not classified"
+       (docs/qa/tools/v26-help-parity-audit/logs/localewave8-project-register-v26.log, prj1-domain-cells).
+       The importer now maps those sectors onto the canonical codes
+       (reference_persistence.business_domain_for_sector); this branch stays because deleting information a
+       record still has is never the right display rule: the stored value is shown and the unclassified
+       label is reserved for a project that genuinely has no domain. */
+    default: return (domain ?? "").trim() || uiText(locale, "Not classified", "طبقه‌بندی‌نشده");
   }
 }
 

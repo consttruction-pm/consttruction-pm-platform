@@ -124,15 +124,23 @@ const R = {
   selection: reason("Select an activity in the grid first", "ابتدا یک فعالیت را در جدول انتخاب کنید"),
   activities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
   fillDown: reason("Fill Down needs editable table cells; edit each activity in Activity Details", "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ هر فعالیت را در جزئیات فعالیت ویرایش کنید"),
-  dissolve: reason("Dissolving a WBS band has no server contract; move its activities and delete the band instead", "انحلال باند WBS قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید"),
-  baseline: reason("Baseline management is not available in this workspace yet", "مدیریت خط مبنا هنوز در این محیط کار در دسترس نیست"),
+  // Chapter 2 correction: Help defines Edit > Dissolve as deleting the activity and
+  // joining its predecessor to its successor with a finish-to-start relationship
+  // (docs/reference/help/engineering-v26/pages.txt:4784). CUBI ships those two
+  // primitives separately (edit.delete, edit.link) and models its own Dissolve rows
+  // on the WBS-band operation, which has no server contract. The rail button states
+  // both facts instead of implying a missing service for the activity case.
+  dissolve: reason("Help's Dissolve deletes the activity and joins its predecessor to its successor; CUBI runs Delete and Link separately, and dissolving a WBS band has no server contract", "در Help گزینهٔ Dissolve فعالیت را حذف و با رابط finish-to-start فعالیت قبل را به بعد وصل می‌کند؛ CUBI حذف و پیوند را جدا اجرا می‌کند و انحلال باند WBS قرارداد سمت سرور ندارد"),
   additional: reason("CUBI keeps one canonical Activities window per project; use the window tabs instead of a second table", "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول دوم از زبانه‌های پنجره استفاده کنید"),
-  users: reason("User administration is not available in this workspace yet", "مدیریت کاربران هنوز در این محیط کار در دسترس نیست"),
-  security: reason("Security profiles are not available in this workspace yet", "پروفایل‌های امنیتی هنوز در این محیط کار در دسترس نیستند"),
-  currencies: reason("Currency administration is not available in this workspace yet", "مدیریت ارزها هنوز در این محیط کار در دسترس نیست"),
-  audit: reason("The audit history is not available in this workspace yet", "تاریخچهٔ ممیزی هنوز در این محیط کار در دسترس نیست"),
-  udfs: reason("Enterprise user-defined fields are not available in this workspace yet", "فیلدهای سفارشی سازمانی هنوز در این محیط کار در دسترس نیستند"),
-  codes: reason("Enterprise code dictionaries are not available in this workspace yet", "واژه‌نامه‌های کد سازمانی هنوز در این محیط کار در دسترس نیستند"),
+  // Chapter 2 audit rule: a disabled command states why it is disabled and where the
+  // capability actually lives. A blanket "not available yet" is only allowed when no
+  // shipped surface provides the behaviour, so each reason below names the surface or
+  // the missing server contract the audit found.
+  users: reason("User administration is owned by Global Administration; open that environment from the Personal Workbench", "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید"),
+  currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
+  audit: reason("The audit log is read by Global Administration (/api/admin/audit); the workspace renders no audit surface", "گزارش عملیات توسط مدیریت جهانی خوانده می‌شود؛ محیط کار سطح نمایش ممیزی ندارد"),
+  udfs: reason("Activity Details reads and saves the project's user-defined field values; defining new field columns has no workspace contract", "جزئیات فعالیت مقادیر فیلدهای سفارشی پروژه را می‌خواند و ذخیره می‌کند؛ تعریف ستون جدید قرارداد محیط کار ندارد"),
+  codes: reason("CUBI dictionaries store cost, risk, issue, document and expense categories; P6 activity/resource/project code dictionaries have no server contract", "فهرست‌های CUBI دسته‌های هزینه، ریسک، مسئله، سند و هزینه را نگه می‌دارند؛ واژه‌نامه‌های کد فعالیت/منبع/پروژه قرارداد سمت سرور ندارند"),
   reports: reason("Report generation is not available in this workspace yet", "ساخت گزارش هنوز در این محیط کار در دسترس نیست"),
   publish: reason("Publishing requires the report renderer, which is not connected", "انتشار به موتور گزارش نیاز دارد که متصل نیست"),
   pageSetup: reason("Printing uses the browser print dialog; a separate page-setup surface is not implemented", "چاپ از دیالوگ چاپ مرورگر استفاده می‌کند؛ سطح تنظیم صفحه جداگانه پیاده‌سازی نشده است"),
@@ -210,7 +218,14 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Left rail — project and planning actions.
   cmd("project.properties", { en: "Project Properties", fa: "مشخصات پروژه" }, "project", ["project"], run("project.settings")),
   cmd("project.interchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", ["project-tools", "tools", "project"], run("project.interchange")),
-  cmd("project.baselines", { en: "Baselines", fa: "خطوط مبنا" }, "baseline", ["project-tools", "project"], run("workspace.refresh"), { disabledReason: always(R.baseline) }),
+  // Help chapter 2 puts "Baselines" on the Project Toolbar and in the Project
+  // menu. The baseline surface is real: workspace-cost.ts renders the stored
+  // baselines and the capture form that POSTs /p6/baselines/capture, main.ts reads
+  // them through loadBaselines and paints the baseline bars, and
+  // capability-inheritance.ts records Baselines as PARTIAL. Keeping this rail button
+  // disabled with "not available yet" contradicted the shipped behaviour, so it opens
+  // the page where the command lives.
+  cmd("project.baselines", { en: "Baselines", fa: "خطوط مبنا" }, "baseline", ["project-tools", "project"], win("cost"), { tooltip: { en: "Stored baselines and schedule capture", fa: "مبنای ذخیره‌شده و ثبت زمان‌بندی" } }),
   cmd("project.additional-activities", { en: "Additional Activities View", fa: "نمای فعالیت‌های بیشتر" }, "activity", ["project-tools"], run("workspace.refresh"), { disabledReason: always(R.additional) }),
   cmd("planning.add-wbs", { en: "Add WBS", fa: "افزودن WBS" }, "tree", ["planning", "activity"], run("project.add-wbs")),
   cmd("planning.add-activity", { en: "Add Activity", fa: "افزودن فعالیت" }, "plus", ["planning", "activity"], run("project.add-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasWbs ? null : R.wbs)) }),
@@ -262,7 +277,13 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // the Engineering workspace never presents an Environment-wide "Enterprise"
   // toolbar, because environment selection happens in the Personal Workbench.
   cmd("enterprise.users", { en: "Users", fa: "کاربران" }, "roles", ["administrator"], run("admin.language"), { disabledReason: always(R.users), adminOnly: true }),
-  cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.language"), { disabledReason: always(R.security), adminOnly: true }),
+  // Help's "Security Profiles" is the surface that says what a role may do. CUBI
+  // answers that with the Administration window's Permission Matrix tab, which is read
+  // from the same authorization policy every API call is enforced against
+  // (workspace-administration.ts /permission-matrix). The button runs that real
+  // command; editing a profile stays a platform-policy change and is reported by the
+  // menu row, not by a dead toolbar button.
+  cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
   cmd("enterprise.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.language"), { disabledReason: always(R.currencies), adminOnly: true }),
   cmd("enterprise.audit", { en: "Audit History", fa: "تاریخچهٔ ممیزی" }, "book", ["administrator"], run("admin.language"), { disabledReason: always(R.audit), adminOnly: true }),
   cmd("enterprise.udfs", { en: "User-Defined Fields", fa: "فیلدهای سفارشی" }, "columns", ["dictionaries"], run("admin.language"), { disabledReason: always(R.udfs), adminOnly: true }),

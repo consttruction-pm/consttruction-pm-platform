@@ -1,0 +1,199 @@
+# CUBI Engineering - P6 Professional v26 toolbar parity (chapter 2, 2026-12-02)
+
+Authority: **P6 Professional Help v26**, chapter 2 (Using Toolbars), extracted from
+`docs/reference/help/engineering-v26/pages.txt` with printed page numbers. P6 EPPM v26 governs the Enterprise
+environment and is deliberately not used here (AGENTS.md). Generated tables:
+
+| file | role |
+| --- | --- |
+| `docs/qa/tools/v26-help-parity-audit/help-toolbar-register.tsv` | the 139 Help toolbar rows (toolbar, menu path, printed page, shortcut) |
+| `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv` | the canonical CUBI catalogue: 112 rail commands / 23 families, parsed from `apps/web/src/workspace-toolbar-registry.ts` |
+| `docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv` | this audit's determination per Help row (status, CUBI target, evidence) |
+| `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv` | the joined output, rebuilt by `build-toolbar-parity.mjs`; `--check` fails on any drift |
+
+A row is only counted as working when a live browser proved it. Keyboard and menu-bar parity lives in
+`CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md`, right-click surfaces in `CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md`.
+
+## Status vocabulary
+
+- **MATCH** - a CUBI command implements the Help button and is reachable from the rail or the menu.
+- **PARTIAL** - the behaviour ships, with one named part missing.
+- **MENU_ONLY** - the command exists on the menu bar but not on the rail (rail placement is cosmetic, §5). No row
+  needed this status: every MENU-only candidate is reached through the same command id from the rail.
+- **ENTERPRISE_SCOPE** - drives P6 EPPM / Unifier data, outside the Engineering catalogue.
+- **P6_DESKTOP_ONLY** - a desktop/OS capability with no web contract.
+- **DOCUMENTED_DIVERGENCE** - CUBI answers the Help intent through a different shipped mechanism; the row names both.
+- **GAP** - CUBI lacks it. Each GAP row states the missing server contract or the file that must change.
+
+## Totals
+
+Rows: **139** Help toolbar commands across **17** Help toolbars.
+
+| status | rows |
+| --- | --- |
+| MATCH | 70 |
+| GAP | 34 |
+| PARTIAL | 18 |
+| ENTERPRISE_SCOPE | 7 |
+| DOCUMENTED_DIVERGENCE | 6 |
+| P6_DESKTOP_ONLY | 4 |
+
+Per toolbar (MATCH / PARTIAL / GAP / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / DIVERGENCE):
+
+| toolbar | rows | MATCH | PARTIAL | GAP | ENTERPRISE | DESKTOP | DIVERGENCE |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Action | 13 | 7 | 1 | 1 | 3 | 0 | 1 |
+| Assign | 6 | 4 | 1 | 1 | 0 | 0 | 0 |
+| Bottom Layout | 7 | 5 | 2 | 0 | 0 | 0 | 0 |
+| Dictionaries | 10 | 1 | 3 | 6 | 0 | 0 | 0 |
+| Display | 15 | 8 | 3 | 0 | 0 | 3 | 1 |
+| Edit | 14 | 9 | 0 | 3 | 0 | 1 | 1 |
+| Enterprise | 8 | 5 | 0 | 2 | 1 | 0 | 0 |
+| Find | 3 | 2 | 0 | 1 | 0 | 0 | 0 |
+| Layout | 12 | 12 | 0 | 0 | 0 | 0 | 0 |
+| Move | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Print | 4 | 1 | 0 | 2 | 0 | 0 | 1 |
+| Project | 12 | 8 | 2 | 1 | 0 | 0 | 1 |
+| Publish | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
+| Reports | 3 | 0 | 0 | 3 | 0 | 0 | 0 |
+| Standard | 5 | 3 | 2 | 0 | 0 | 0 | 0 |
+| Tools | 19 | 4 | 4 | 11 | 0 | 0 | 0 |
+| Top Layout | 4 | 1 | 0 | 3 | 0 | 0 | 0 |
+
+## Fixes shipped in this wave
+
+Each entry follows the audit chain: expected from Help, BEFORE, root cause, fix, AFTER, evidence.
+
+### 1. Rail buttons that name a window were decorative (product defect)
+
+- **Expected**: chapter 2 presents rail icons as executable commands; the Navigation family icons and Baselines
+  name windows.
+- **BEFORE**: the rail rendered `data-desktop-window` on the button, the button looked enabled, and clicking it did
+  nothing.
+- **Root cause**: the tool rails render into `#workspace`, which is a sibling of `.cp-desktop-host`, so the shell's
+  click router (`apps/web/src/workspace-desktop-shell.ts:2327`) never sees them. `apps/web/src/workspace-view.ts`
+  delegated `[data-desktop-command]` but not `[data-desktop-window]`, and no other listener read that attribute.
+  This was found by executing the click in a real browser, not by reading code.
+- **Fix**: `[data-desktop-window]` added to the workspace-view delegation selector and routed through a new
+  `onDesktopWindow` option, wired in `apps/web/src/main.ts` to the same `activateWindow` the menu bar, the workspace
+  menu and the tabs use. No second navigation path was introduced.
+- **AFTER**: `nav.resources` activates the Resources window and mounts its register page
+  (`data-resources-mounted="true"`, 2 register controls; this project's resource list returned 0 rows, recorded in
+  the evidence). `project.baselines` activates Cost.
+- **Regression lock**: `apps/web/src/workspace-toolbar-rails.test.ts` "a rail button that names a window reaches the
+  canonical activation" plus the runtime check "a rail icon that names a window activates that window".
+
+### 2. Baselines claimed to be unavailable while the feature ships
+
+- **Expected**: Help lists Baselines on the Project toolbar and in the Project menu.
+- **BEFORE**: `project.baselines` (rail), `toolbar.baseline` (icon strip) and `project.baseline` (Project menu) were
+  all disabled with "Baseline management is not available in this workspace yet".
+- **Root cause**: the disabled reasons were written before the baseline surface existed and never re-checked. The
+  Cost page lists stored baselines and captures a new one through `POST /p6/baselines/capture`
+  (`apps/web/src/workspace-cost.ts:730`), `main.ts` reads them through `loadBaselines` and paints the baseline bars,
+  and `capability-inheritance.ts` already records Baselines as PARTIAL.
+- **Fix**: all three now target the canonical Cost window (`win("cost")`), with tooltips naming what the page does.
+  `REASONS.baseline` was removed, not reworded, because no surface still needs it.
+- **AFTER**: clicking the rail icon opens Cost; `[data-cost-capture-action="new"]` ("Capture baseline") and
+  `[data-cost-section="earned-value"]` with its baseline read model are present.
+- **What is still missing** (PARTIAL, recorded in the table): Help's *Assign Baselines* dialog that chooses which
+  stored baseline is primary/target has no contract, and *Compare baselines* stays disabled (`REASONS.compare`,
+  dialog inventory CMP-01 / Issue #1669).
+
+### 3. Update Progress reported as missing
+
+- Same class. `project.progress` in the Project menu said "not available" while the Progress window stores real
+  progress facts. It now targets `window: "progress"`, matching the rail command `tools.update-progress`.
+  `REASONS.progress` was deleted.
+
+### 4. Security Profiles pointed at nothing while the matrix ships
+
+- **Expected**: Help's Admin/Action Security Profiles row answers "what may this role do".
+- **BEFORE**: `enterprise.security` was disabled with "Security profiles are not available in this workspace yet".
+- **Root cause**: CUBI's answer to that question is the Administration page's Permission Matrix, generated from the
+  same authorization policy every API call is enforced against
+  (`apps/web/src/workspace-administration.ts`, `/permission-matrix`). The row was never pointed at it.
+- **Fix**: `enterprise.security` now runs `admin.permissions`, still role-gated by `canAdministerProject`, so a
+  planner cannot see the button as executable.
+- **AFTER**: as a project administrator the rail click opens Administration on the Permission Matrix tab with the
+  generated table rendered.
+- **Residual**: *editing* a profile is still missing (dialog inventory row 71), and that is what the Admin menu row
+  `admin.security` states. The menu row keeps its translated disabled string so the five locale overlays
+  (`workspace-arabic-ui.ts` and siblings) and ENG-KEY-K107 stay consistent; the divergence between the rail (read
+  matrix) and the menu row (profile definition) is deliberate and recorded here.
+
+### 5. Dissolve reason corrected
+
+Help defines Edit > Dissolve as deleting the activity and joining its predecessor to its successor with a
+finish-to-start relationship (`pages.txt:4784`). CUBI's Dissolve rows model the WBS-band operation instead, so the
+rail button said "no server contract" for a capability that has nothing to do with the Help row. The registry reason
+(`apps/web/src/workspace-toolbar-registry.ts:127`) now states both facts; the row is reclassified GAP because no
+command performs delete-and-join.
+
+## Inactive commands, all determined (§3)
+
+The catalogue holds 112 rail commands; `cubi-command-register.tsv` records 54 of them as carrying a disabled reason.
+Two mechanisms produce those:
+
+| class | count | how it was settled |
+| --- | --- | --- |
+| unconditional (`disabledReason: always(...)`) | 15 | each one is listed below with the surface that owns the behaviour or the contract that is missing |
+| conditional (`whenWindow(...)`, capability callbacks, `adminOnly` role gate) | the remaining 39 | correct by design; a test asserts a window-scoped command states its reason outside its windows ("a command shown outside the window it can act on explains why") and another asserts an administrator command is refused for a non-administrator |
+
+The 15 permanently disabled rail commands and their disposition: `project.additional-activities`
+(DIVERGENCE: one canonical Activities window, window tabs), `edit.fill-down` (DIVERGENCE: per-record editing in
+Activity Details), `edit.dissolve` (GAP, see fix 5), `enterprise.users` (DIVERGENCE: Global Administration owns it,
+§9 blocks platform rights for the Engineering persona), `enterprise.audit` (GAP: `/api/admin/audit` is read by
+Global Administration, no workspace surface), `enterprise.currencies` (GAP: no currency dictionary in
+`DICTIONARY_CODES`), `enterprise.udfs` (PARTIAL: values are read/saved, field definition has no editor),
+`dict.activity-codes`, `dict.resource-codes`, `dict.project-codes` (GAP: no code dictionaries),
+`print.page-setup` (GAP: browser print dialog), `publish.pdf`, `publish.excel`, `publish.web` (ENTERPRISE_SCOPE),
+`reports.wizard` (GAP: no report renderer).
+
+## GAP register: what has to be built (§10 remaining items)
+
+| missing contract | Help rows blocked by it |
+| --- | --- |
+| code dictionaries (activity / resource / project) with value rows | Dictionaries x3, Assign Activity Codes |
+| UDF definition editor over the existing `POST /p6/udfs/{version}` | Dictionaries User Defined Fields |
+| currency dictionary in `administration_persistence.py` | Action Currencies |
+| resource shifts, step-template browser, resource curves | Dictionaries x3 |
+| report store + renderer + batch scheduler | Reports x3, Edit Spell Check target |
+| Level Resources dialog bound to the existing leveling resolver (RES-002 MAPPED_NOT_PROVEN, Issue #1468) | Tools Level Resources |
+| Global Change rule store | Tools Global Change, Find Replace |
+| job queue (services and status) | Tools Job Services, Job Status |
+| visualizer, check-schedule validator, progress spotlight/line, apply actuals, period-cost recalculation, auto-reorganization | Tools x7 |
+| EPS hierarchy model | Enterprise EPS |
+| document privacy field | Edit Private/Public Document |
+| default-project marker for a session | Project Set Default Project |
+| chart-box templates and free-form child arrangement in the layout document | Top Layout x3 |
+| baseline compare dialog (CMP-01, Issue #1669) | Project Compare baselines |
+
+Schema, security and production-data changes are required for most of these and are blocked by §9 until approved.
+
+## Verification status
+
+| scope | status | evidence |
+| --- | --- | --- |
+| Local runtime, code at `c6a2098` | **VERIFIED** for fixes 1-4 | `apps/web/e2e/toolbar-rails-v26.mjs` via `docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6` - SPEC_EXIT=0, 27 checks, 20 screenshots, `docs/workspace/evidence/toolbar-rails-v26-audit-2026-12-02-qoder-ch2fix6/evidence.json` |
+| Web unit suite | 1423 passed, 0 failed | `cd apps/web && npx tsx --test src/*.test.ts` after `npm run build` |
+| Official Preview | **BLOCKED** | the fixes live on `audit/v26-keyboard-parity-2026-12-01` (PR #2215, open). `origin/main` is `c7d356e`, so `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app/app?project=cubi-hq&view=live` cannot show them until the branch is merged; merge is handled by the owner |
+
+Disclosed iterations, kept visible because the earlier failures were harness, not product: `ch2fix1` failed on the
+window wait (routing defect, fixed above), `ch2fix2`/`ch2fix3` failed on a wait selector that read the first
+`[data-workspace-menu]` element, which is always the Activities pane, and on asserting `[data-resource-tab]`, a
+detail-pane control that only exists for a selected resource. `ch2fix4` failed on the same class of selector, and
+`ch2fix5` isolated the third product issue (Administration wait). No expectation was relaxed to make a check pass:
+every selector change is documented against the markup that renders it, and the final run exercises the real clicks.
+
+## Reproduce
+
+```bash
+cd apps/web && npm run build && npx tsx --test src/workspace-toolbar-rails.test.ts
+node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs
+node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check
+bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6
+```
+
+`build-toolbar-parity.mjs --skeleton` regenerates the verdict table's key column only; the determinations in
+`toolbar-verdicts.tsv` are the audit's output and are reviewed by hand.
