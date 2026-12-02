@@ -3,7 +3,8 @@
  * Version 26 dual tool-rail acceptance.
  *
  * Exercises the real customizable toolbar system in a live browser:
- * both rails, the eighteen right-rail families, Add or Remove Buttons,
+ * both rails, the seventeen right-rail families (the enterprise family left the Engineering
+ * rail in 8235b8a / #2138), Add or Remove Buttons,
  * body-level customization menus, the Customize dialog, pointer drag and
  * drop across families, rails and the workspace dock, custom toolbars,
  * persisted preferences, per-user isolation, permissions, RTL/LTR and three
@@ -33,8 +34,13 @@ const screenshots = [];
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// Harness fix: 8235b8a (#2138/#2168) removed the "enterprise" family from the
+// Engineering right rail - Engineering and Enterprise are independent environments and
+// the choice belongs to the Personal Workbench. The registry
+// (apps/web/src/workspace-toolbar-registry.ts) has no enterprise family, so this list
+// followed the committed decision instead of the pre-#2138 rail.
 const RIGHT_FAMILIES = [
-  "project-tools", "assign", "edit", "layout", "enterprise", "print", "action",
+  "project-tools", "assign", "edit", "layout", "print", "action",
   "administrator", "bottom-layout", "display", "find", "dictionaries", "publish",
   "standard-reports", "tools", "activity", "critical-check", "schedule",
 ];
@@ -96,7 +102,11 @@ async function logout(page) {
     return true;
   })()`);
   assert(clicked, "sign-out control is missing");
-  await page.waitFor(`location.pathname === "/"`, "sign out returns to the public site");
+  // Harness fix: the preview runtime signs out with Location: /login - the product's own
+  // sign-in page (src/construction_pm/preview/server.py, _logout) - so waiting for "/" was
+  // an expectation from an older landing route, not a product defect. The isolation check
+  // this step serves (a second user must not inherit the first user's rail) is unchanged.
+  await page.waitFor(`location.pathname === "/login"`, "sign out returns to the sign-in page");
   await sleep(400);
 }
 
@@ -262,15 +272,15 @@ async function main() {
 
     // ---------------------------------------------------------------- rails
     let measure = await railsMeasure(page);
-    assert(measure.right.families.length === 18, `right rail renders ${measure.right.families.length} families`);
+    assert(measure.right.families.length === 17, `right rail renders ${measure.right.families.length} families`);
     assert(JSON.stringify(measure.right.families) === JSON.stringify(RIGHT_FAMILIES), `right family order is ${measure.right.families.join(",")}`);
     assert(measure.left.families.length === 6, `left rail renders ${measure.left.families.length} families`);
-    assert(measure.right.addRemove === 18 && measure.left.addRemove === 6, "every family must end with an Add or Remove control");
+    assert(measure.right.addRemove === 17 && measure.left.addRemove === 6, "every family must end with an Add or Remove control");
     assert(measure.buttonCount > 40, `both rails expose real commands (${measure.buttonCount})`);
     assert(measure.focusableButtons === measure.buttonCount, "every toolbar button is keyboard focusable");
     assert(!measure.pageOverflow, "the workspace must not overflow horizontally");
     await capture(page, "rails-both-1366x768-en");
-    record("both independent rails render with the eighteen right families and an Add or Remove control per family", measure.right);
+    record("both independent rails render with the seventeen right families and an Add or Remove control per family", measure.right);
 
     // Every family can be hidden and restored from the Customize dialog.
     await openCustomize(page);
@@ -443,7 +453,7 @@ async function main() {
     await sleep(600);
     await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
     await sleep(300);
-    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === 18`), "Reset All did not restore eighteen right families");
+    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === 17`), "Reset All did not restore seventeen right families");
     record("Reset All Toolbars restores every predefined family and layout");
 
     // -------------------------------------------------------- custom toolbar
@@ -558,7 +568,7 @@ async function main() {
     }))()`);
     assert(!plannerState.customInDock, "another user inherited a custom toolbar");
     assert(plannerState.printVisible, "another user did not receive the default toolbars");
-    assert(plannerState.rightCount === 18, `another user sees ${plannerState.rightCount} right families`);
+    assert(plannerState.rightCount === 17, `another user sees ${plannerState.rightCount} right families`);
     record("toolbar configuration is isolated per user", plannerState);
 
     // Viewer permission restrictions.
@@ -674,7 +684,7 @@ async function main() {
     await setLanguage(page, "fa");
     measure = await railsMeasure(page);
     assert(measure.dir === "rtl", `Persian workspace direction is ${measure.dir}`);
-    assert(measure.right.families.length === 18, "the right rail loses families in RTL");
+    assert(measure.right.families.length === 17, "the right rail loses families in RTL");
     assert(!measure.pageOverflow, "RTL workspace overflows horizontally");
     await scrollToElement(page, '[data-tool-family="schedule"]');
     await page.realClick('[data-tool-family="schedule"] [data-tool-add-remove]');
@@ -694,7 +704,7 @@ async function main() {
       await setViewport(page, width, height);
       await page.waitFor(`window.innerWidth === ${width}`, `${width} viewport`);
       const cell = await railsMeasure(page);
-      assert(cell.right.families.length === 18, `${width}x${height}: right rail has ${cell.right.families.length} families`);
+      assert(cell.right.families.length === 17, `${width}x${height}: right rail has ${cell.right.families.length} families`);
       assert(cell.left.families.length === 6, `${width}x${height}: left rail has ${cell.left.families.length} families`);
       assert(!cell.pageOverflow, `${width}x${height}: page overflows horizontally`);
       assert(cell.right.rect.width >= 30, `${width}x${height}: right rail is ${cell.right.rect.width}px wide`);

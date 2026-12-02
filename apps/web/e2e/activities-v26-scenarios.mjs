@@ -701,7 +701,7 @@ async function main() {
       assert(detailsVisible, "the details pane did not open its customize menu");
       assert(detailsMenu.items.includes("customize-details"),
         `details menu is missing Customize Activity Details: ${JSON.stringify(detailsMenu.items)}`);
-      assert(!detailsMenu.items.includes("delete") && !detailsMenu.items.includes("cut"),
+      assert(!detailsMenu.items.includes("edit.delete") && !detailsMenu.items.includes("edit.cut"),
         "the details pane exposed activity-only commands");
       await dispatchKey(page, "Escape", "Escape", 27);
       return {
