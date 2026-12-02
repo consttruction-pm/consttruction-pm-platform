@@ -3670,6 +3670,10 @@ function renderApp(
     // The right-click Paste row reads the same in-memory clipboard the chords do.
     activityClipboard: hasActivityClipboard(state.context.project_id),
     onDesktopCommand: (command) => runDesktopCommand(command),
+    // Rail and toolbar icons that name a window live outside the desktop host,
+    // so the shell router cannot reach them; this is the identical activation
+    // the menu bar, the workspace menu and the tabs use.
+    onDesktopWindow: (menu) => activateWindow(menu),
     // The Projects window renders the session's own project list and the
     // authoritative metadata row; both come from the server, never from a guess.
     // Shared reference projects travel separately: they are openable but never

@@ -250,6 +250,23 @@ test("disabled commands expose a reason and administrator commands respect the r
   assert.ok(users);
   assert.ok(toolbarCommandDisabledReason(users, context()));
 
+  // Chapter 2 audit: Baselines and Security Profiles are not missing services. The Cost
+  // page stores and captures baselines, and the Permission Matrix tab is the shipped
+  // security surface, so both rail commands are enabled and reach those targets.
+  const baselines = toolbarCommand("project.baselines");
+  assert.ok(baselines);
+  assert.equal(toolbarCommandDisabledReason(baselines, context()), null, "Baselines is still disabled");
+  assert.deepEqual(baselines.target, { kind: "window", window: "cost" });
+
+  const security = toolbarCommand("enterprise.security");
+  assert.ok(security);
+  assert.equal(toolbarCommandDisabledReason(security, context()), null, "Security Profiles is still disabled");
+  assert.deepEqual(security.target, { kind: "command", command: "admin.permissions" });
+  assert.ok(
+    toolbarCommandDisabledReason(security, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to run the security command",
+  );
+
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
   assert.ok(toolbarCommandDisabledReason(edit, context()));
@@ -353,6 +370,23 @@ test("every toolbar command either reaches a dispatcher or is honestly disabled"
       new RegExp(`case "${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}":`),
       `${command.id} → ${target} is enabled somewhere but has no dispatcher`,
     );
+  }
+});
+
+test("a rail button that names a window reaches the canonical activation", async () => {
+  const { readFileSync } = await import("node:fs");
+  const view = readFileSync(new URL("./workspace-view.ts", import.meta.url), "utf8");
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  // The rails render outside the desktop host, so the shell router cannot see
+  // their window targets. The view must delegate them and main must hand them
+  // to the same activateWindow the menus, tabs and hot keys use.
+  assert.match(view, /\[data-desktop-window\]/, "rail window targets are not delegated");
+  assert.match(view, /options\.onDesktopWindow\?\.\(target\.dataset\.desktopWindow/, "no window delegation from the rail");
+  assert.match(main, /onDesktopWindow: \(menu\) => activateWindow\(menu\)/, "window delegation bypasses the canonical activation");
+  // Every window-target command names a window the shell can actually open.
+  const windows = WORKSPACE_NAVIGATION.map((item) => item.key);
+  for (const command of TOOLBAR_COMMANDS.filter((item) => item.target.kind === "window")) {
+    assert.ok(windows.includes((command.target as { window: string }).window as never), `${command.id} targets an unopenable window`);
   }
 });
 

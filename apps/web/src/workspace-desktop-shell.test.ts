@@ -416,6 +416,25 @@ test("the Project menu opens the Activities window before any other project comm
   assert.equal(project.items[0]?.label.en, "Activities");
 });
 
+test("Project menu Baselines and Update progress open the pages that ship the behaviour", () => {
+  // Chapter 2 audit: both rows were disabled with "not available in this workspace
+  // yet" while the surfaces exist - the Cost page carries the stored baselines and the
+  // capture form, the Progress window is the progress-entry page. A row that opens a
+  // real page must not advertise a missing service.
+  const byId = new Map(getDesktopMenus(shellState()).flatMap((menu) => menu.items.map((item) => [item.id, item])));
+  for (const id of ["project.baseline", "project.progress"]) {
+    const item = byId.get(id);
+    assert.ok(item, `${id} is missing from the menu model`);
+    assert.equal(item.disabledReason, undefined, `${id} is disabled while its page ships`);
+    assert.ok(item.window, `${id} does not open a window`);
+  }
+  assert.equal(byId.get("project.baseline")?.window, "cost");
+  assert.equal(byId.get("project.progress")?.window, "progress");
+  // The comparison dialog stays an honest gap: no comparison API is claimed
+  // (docs/workspace/architecture/workspace-dialog-inventory.md, CMP-01).
+  assert.ok(byId.get("project.compare")?.disabledReason, "project.compare must state its missing contract");
+});
+
 test("window shortcuts only advertise the Alt+1…9 keys the keydown handler claims", () => {
   const byId = menusById();
   assert.equal(byId.get("window.project")?.shortcut, "Alt+1");
@@ -592,7 +611,11 @@ test("toolbar commands are real and track layout history and selection", () => {
   for (const id of ["toolbar.cut", "toolbar.copy", "toolbar.paste"]) {
     assert.equal(toolbar.find((item) => item.id === id)?.disabledReason, undefined, `${id} runs a real command`);
   }
-  assert.ok(toolbar.find((item) => item.id === "toolbar.baseline")?.disabledReason, "toolbar.baseline must explain its missing service");
+  // Chapter 2 audit: Baselines is not a missing service. The Cost page holds the
+  // stored baselines and the capture form, so the strip button opens that window and
+  // carries no disabled reason.
+  assert.equal(toolbar.find((item) => item.id === "toolbar.baseline")?.disabledReason, undefined, "toolbar.baseline is reachable");
+  assert.equal(toolbar.find((item) => item.id === "toolbar.baseline")?.window, "cost", "toolbar.baseline targets the canonical baseline surface");
   assert.ok(toolbar.filter((item) => !item.disabledReason).length > 8);
   const group = toolbar.find((item) => item.id === "toolbar.group-wbs");
   assert.equal(group?.active, true);

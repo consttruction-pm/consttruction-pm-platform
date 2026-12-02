@@ -44,13 +44,32 @@ const lines = readFileSync(PAGES, "utf8").split(/\r?\n/);
  * many physical lines each scanned line absorbed so the reported line number still resolves.
  */
 const merged = [];
+/* A wrapped cell keeps its column in this text layer: pages.txt:4247 ends with "View > Show on Bottom >"
+   at column 70 and :4248 carries "Details" at the same column, while the description column underneath it
+   starts at column 38. Taking the next line's whole trimmed text instead would splice the neighbouring
+   description cell into the command - the committed register shipped "Tools > Disable Auto- disables"
+   from exactly that mistake (pages.txt:5823 ends with "Tools > Disable Auto-" at column 66, :5824 starts
+   with "disables" at column 24 and only has "Reorganization" at the path column). So absorb a continuation
+   only when it sits in the column the wrapped token started in. */
+const columnOfLastCell = (value) => {
+  const trimmed = value.trimEnd();
+  const parts = trimmed.split(/\s{2,}/);
+  const last = parts[parts.length - 1] ?? "";
+  return last ? trimmed.lastIndexOf(last) : -1;
+};
 for (let i = 0; i < lines.length; i += 1) {
   let text = lines[i];
   let absorbed = 1;
   while (/[>\-]$/.test(text.trimEnd()) && i + absorbed < lines.length) {
-    const next = lines[i + absorbed].trim();
-    if (!next || FOOTER.test(next) || SECTION.test(lines[i + absorbed])) break;
-    text = `${text.trimEnd()} ${next}`;
+    const next = lines[i + absorbed];
+    if (!next.trim() || FOOTER.test(next) || SECTION.test(next)) break;
+    const pathColumn = columnOfLastCell(text);
+    if (pathColumn < 0) break;
+    const continuation = next.slice(pathColumn).trim().split(/\s{2,}/)[0] ?? "";
+    if (!continuation) break;
+    /* Hyphenated command names ("Disable Auto-" / "Reorganization") wrap inside one word, so they join
+       without a space; a path that broke after ">" keeps its separator ("…Show on Bottom >" / "Details"). */
+    text = text.trimEnd().endsWith("-") ? `${text.trimEnd()}${continuation}` : `${text.trimEnd()} ${continuation}`;
     absorbed += 1;
   }
   merged.push({ text, absorbed, at: i + 1 });
@@ -74,6 +93,35 @@ const pageAt = [];
 }
 
 const toolbarsSeen = new Map();
+/*
+ * A menu-path cell wraps inside the phrase, not only after ">" or "-": line 5181 of pages.txt prints
+ * "…View > Group and" with "Sort By" on line 5182, and line 5213 prints "…Edit > User" with
+ * "Preferences" on line 5214. The merge step above cannot catch those (the row line does not end in a
+ * continuation marker) and a truncated leaf makes the Chapter 2 join claim a command Help never named.
+ * The cells are positional in this text layer, so the continuation is read from the SAME column the
+ * path started in: line 4039 "Import wizard to import projects," is the Function column of the next
+ * wrapped description line and is empty at column 87, which is what keeps it out of the path.
+ */
+const PATH_CELL_WORD = /^[A-Z][A-Za-z0-9()/.,'&%-]{1,28}(?: [A-Za-z0-9()/.,'&%-]{1,28}){0,3}$/;
+function continuePath(path, startIndex, pathColumn, separator = " ") {
+  let joined = path;
+  let index = startIndex;
+  for (let step = 0; step < 3; step += 1) {
+    const next = lines[index];
+    if (next === undefined || FOOTER.test(next) || SECTION.test(next)) break;
+    const candidate = next.slice(pathColumn).trim();
+    if (!PATH_CELL_WORD.test(candidate)) break;
+    const attempt = `${joined}${separator}${candidate}`;
+    const joined2 = attempt.replace(/\s+/g, " ");
+    const recheck = new RegExp(MENU_PATH.source, "g");
+    const found = recheck.exec(joined2);
+    if (!found || found[0].replace(/\s+/g, " ").trim() !== joined2) break;
+    joined = joined2;
+    index += 1;
+  }
+  return { joined, absorbed: index - startIndex };
+}
+
 for (const item of merged) {
   const i = item.at - 1;
   const raw = item.text;
@@ -99,12 +147,19 @@ for (const item of merged) {
     const indent = m.index;
     const rest = text.slice(0, indent);
     const keys = SHORTCUT.exec(text.slice(0, indent));
+    /* A cell that wrapped right after a ">" continues on the next line of the same column, and the
+       separator has to come back: pages.txt:4247 "View > Show on Bottom >" + :4248 "Details" is the
+       command "View > Show on Bottom > Details", not "View > Show on Bottom Details". */
+    const afterMatch = text.slice(m.index + m[0].length).trimStart();
+    const separator = afterMatch.startsWith(">") ? " > " : " ";
+    const continuation = continuePath(path, item.at - 1 + item.absorbed, indent, separator);
     rows.push({
       toolbar,
       section_line: sectionLine,
       printed_page: printedPage,
       line: item.at,
-      menu_path: path,
+      menu_path: continuation.joined,
+      wrapped_lines: String(item.absorbed - 1 + continuation.absorbed),
       shortcut_keys: keys ? keys[0].trim().replace(/\s+/g, " ") : "",
       cell_column: indent > 70 ? "corresponding_menu" : indent > 40 ? "enabled_or_menu" : "early_column",
       parse: "menu-path-scan",
@@ -124,6 +179,7 @@ for (const [name, meta] of toolbarsSeen) {
     printed_page: pageAt[meta.section_line - 1] || 0,
     line: meta.section_line,
     menu_path: "(no menu command documented for this toolbar)",
+    wrapped_lines: "0",
     shortcut_keys: "",
     cell_column: "none",
     parse: "section-scan-no-menu-column",
@@ -158,10 +214,10 @@ for (const r of collapsed) {
   r.row_index = index;
 }
 
-const header = ["toolbar", "section_line", "printed_page", "menu_path", "shortcut_keys", "first_line", "repeat_lines", "row_index", "parse"];
+const header = ["toolbar", "section_line", "printed_page", "menu_path", "wrapped_lines", "shortcut_keys", "first_line", "repeat_lines", "row_index", "parse"];
 const out = [header.join("\t")]
   .concat(collapsed.map((r) => [
-    r.toolbar, r.section_line, r.printed_page, r.menu_path, r.shortcut_keys, r.line, r.repeat_lines, r.row_index, r.parse,
+    r.toolbar, r.section_line, r.printed_page, r.menu_path, r.wrapped_lines, r.shortcut_keys, r.line, r.repeat_lines, r.row_index, r.parse,
   ].map((v) => String(v).replace(/\t/g, " ")).join("\t")))
   .join("\n") + "\n";
 

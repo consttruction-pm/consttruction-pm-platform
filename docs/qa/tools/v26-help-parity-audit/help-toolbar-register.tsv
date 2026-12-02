@@ -1,122 +1,140 @@
-toolbar	section_line	printed_page	menu_path	shortcut_keys	first_line	repeat_lines	row_index	parse
-Action Toolbar	4032	45	File > Import		4038	1	1	menu-path-scan
-Action Toolbar	4032	45	File > Export		4043	1	2	menu-path-scan
-Action Toolbar	4032	45	File > Send Project		4048	1	3	menu-path-scan
-Action Toolbar	4032	45	File > Send to Unifier		4057	1	4	menu-path-scan
-Action Toolbar	4032	45	File > Check In		4062	1	5	menu-path-scan
-Action Toolbar	4032	45	File > Check Out		4066	1	6	menu-path-scan
-Action Toolbar	4032	46	File > Select Project Portfolio		4081	1	7	menu-path-scan
-Action Toolbar	4032	46	Admin > Users		4111	1	8	menu-path-scan
-Action Toolbar	4032	46	Admin > Security Profiles		4116	1	9	menu-path-scan
-Action Toolbar	4032	46	Admin > Admin		4122	1	10	menu-path-scan
-Action Toolbar	4032	47	Admin > Admin Categories		4141	1	11	menu-path-scan
-Action Toolbar	4032	47	Admin > Currencies		4148	1	12	menu-path-scan
-Action Toolbar	4032	47	Admin > Financial Periods		4153	1	13	menu-path-scan
-Assign Toolbar	4177	47	Edit > Assign > Resources		4185	1	1	menu-path-scan
-Assign Toolbar	4177	48	Edit > Assign > Resources by Role		4202	1	2	menu-path-scan
-Assign Toolbar	4177	48	Edit > Assign > Roles		4207	1	3	menu-path-scan
-Assign Toolbar	4177	48	Edit > Assign > Activity Codes		4212	1	4	menu-path-scan
-Assign Toolbar	4177	48	Edit > Assign > Predecessors		4217	1	5	menu-path-scan
-Assign Toolbar	4177	48	Edit > Assign > Successors		4222	1	6	menu-path-scan
-Dictionaries Toolbar	4296	49	Enterprise > Resource Codes		4304	1	1	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > Project Codes		4323	1	2	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > Activity Codes		4333	1	3	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > User Defined Fields		4346	1	4	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > Calendars		4351	1	5	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > Resource Shifts		4358	1	6	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > Activity Step Templates		4362	1	7	menu-path-scan
-Dictionaries Toolbar	4296	50	Enterprise > Cost Accounts		4372	1	8	menu-path-scan
-Dictionaries Toolbar	4296	51	Enterprise > Funding Sources		4390	1	9	menu-path-scan
-Dictionaries Toolbar	4296	51	Enterprise > Resource Curves		4400	1	10	menu-path-scan
-Display Toolbar	4416	51	View > Zoom > Zoom		4424	3	1	menu-path-scan
-Display Toolbar	4416	52	View > Reset All		4479	1	2	menu-path-scan
-Display Toolbar	4416	52	View > Lock All		4485	1	3	menu-path-scan
-Display Toolbar	4416	52	View > Hint Help		4503	1	4	menu-path-scan
-Display Toolbar	4416	53	View > Expand All	Ctrl+Add	4518	1	5	menu-path-scan
-Display Toolbar	4416	53	View > Collapse All	Ctrl+Subtract	4524	1	6	menu-path-scan
-Display Toolbar	4416	53	View > Collapse To		4530	1	7	menu-path-scan
-Display Toolbar	4416	54	View > Attachments		4560	1	8	menu-path-scan
-Display Toolbar	4416	55	Help > Local Help	Ctrl+F1	4627	1	9	menu-path-scan
-Display Toolbar	4416	56	Help > Online Help	Ctrl+Alt+F1	4677	1	10	menu-path-scan
-Edit Toolbar	4714	56	Edit > Add	Ins or Insert	4722	1	1	menu-path-scan
-Edit Toolbar	4714	57	Edit > Delete	Del or Delete	4742	1	2	menu-path-scan
-Edit Toolbar	4714	57	Edit > Cut	Ctrl+X	4745	1	3	menu-path-scan
-Edit Toolbar	4714	57	Edit > Copy	Ctrl+C	4749	1	4	menu-path-scan
-Edit Toolbar	4714	57	Edit > Paste	Ctrl+V	4772	1	5	menu-path-scan
-Edit Toolbar	4714	57	Edit > Dissolve		4779	1	6	menu-path-scan
-Edit Toolbar	4714	58	Edit > Link Activities		4805	1	7	menu-path-scan
-Edit Toolbar	4714	58	Edit > Unlink		4827	1	8	menu-path-scan
-Edit Toolbar	4714	58	Edit > Undo	Ctrl+Z	4832	1	9	menu-path-scan
-Edit Toolbar	4714	58	Edit > Fill Down	Ctrl+E	4837	1	10	menu-path-scan
-Edit Toolbar	4714	58	Edit > Select All	Ctrl+A	4845	1	11	menu-path-scan
-Edit Toolbar	4714	58	Edit > Spell Check	F7	4853	1	12	menu-path-scan
-Enterprise Toolbar	4927	60	Enterprise > Projects		4944	1	1	menu-path-scan
-Enterprise Toolbar	4927	60	Enterprise > Resources		4956	1	2	menu-path-scan
-Enterprise Toolbar	4927	60	Tools > Reports		4963	1	3	menu-path-scan
-Enterprise Toolbar	4927	60	Enterprise > Tracking		4968	1	4	menu-path-scan
-Enterprise Toolbar	4927	60	Enterprise > Enterprise		4973	1	5	menu-path-scan
-Enterprise Toolbar	4927	60	Enterprise > Project		4985	1	6	menu-path-scan
-Enterprise Toolbar	4927	61	Enterprise > Roles		5002	1	7	menu-path-scan
-Enterprise Toolbar	4927	61	Enterprise > OBS		5011	1	8	menu-path-scan
-Find Toolbar	5037	62	Edit > Find	Ctrl+F	5056	1	1	menu-path-scan
-Find Toolbar	5037	62	Edit > Find Next	F3	5070	1	2	menu-path-scan
-Find Toolbar	5037	62	Edit > Replace	Ctrl+R	5074	1	3	menu-path-scan
-Layout Toolbar	5084	62	View > Layout > New		5091	1	1	menu-path-scan
-Layout Toolbar	5084	62	View > Layout > Open		5097	1	2	menu-path-scan
-Layout Toolbar	5084	62	View > Layout > Save		5105	2	3	menu-path-scan
-Layout Toolbar	5084	63	View > Bars		5125	1	4	menu-path-scan
-Layout Toolbar	5084	63	View > Columns		5135	1	5	menu-path-scan
-Layout Toolbar	5084	63	View > Timescale		5151	1	6	menu-path-scan
-Layout Toolbar	5084	63	View > Filter By		5160	1	7	menu-path-scan
-Layout Toolbar	5084	64	View > Group and		5181	1	8	menu-path-scan
-Layout Toolbar	5084	64	View > Line Numbers		5194	1	9	menu-path-scan
-Layout Toolbar	5084	64	View > Table Font		5202	1	10	menu-path-scan
-Layout Toolbar	5084	64	Edit > User		5213	1	11	menu-path-scan
-Print Toolbar	5275	65	File > Print	Ctrl+P	5282	1	1	menu-path-scan
-Print Toolbar	5275	66	File > Print Preview		5299	1	2	menu-path-scan
-Print Toolbar	5275	66	File > Page Setup		5310	1	3	menu-path-scan
-Print Toolbar	5275	66	File > Print Setup		5320	1	4	menu-path-scan
-Project Toolbar	5334	66	Project > Activities		5342	1	1	menu-path-scan
-Project Toolbar	5334	67	Project > Additional		5359	1	2	menu-path-scan
-Project Toolbar	5334	67	Project > WBS		5366	1	3	menu-path-scan
-Project Toolbar	5334	67	Project > Resource		5374	1	4	menu-path-scan
-Project Toolbar	5334	67	Project > Work Products		5385	1	5	menu-path-scan
-Project Toolbar	5334	67	Project > Expenses		5394	1	6	menu-path-scan
-Project Toolbar	5334	67	Project > Thresholds		5400	1	7	menu-path-scan
-Project Toolbar	5334	67	Project > Issues		5411	1	8	menu-path-scan
-Project Toolbar	5334	68	Project > Risks		5428	1	9	menu-path-scan
-Project Toolbar	5334	68	Project > Assign Baselines		5441	1	10	menu-path-scan
-Project Toolbar	5334	68	Project > Maintain		5447	1	11	menu-path-scan
-Project Toolbar	5334	68	Project > Set Default Project		5453	1	12	menu-path-scan
-Publish Toolbar	5473	69	Tools > Publish > Project Web Site		5491	1	1	menu-path-scan
-Publish Toolbar	5473	69	Tools > Publish > Activity Layouts		5498	1	2	menu-path-scan
-Publish Toolbar	5473	69	Tools > Publish > Tracking Layouts		5503	1	3	menu-path-scan
-Reports Toolbar	5517	70	Tools > Report Wizard		5590	1	1	menu-path-scan
-Reports Toolbar	5517	70	Tools > Reports > Report		5600	1	2	menu-path-scan
-Reports Toolbar	5517	71	Tools > Reports > Batch		5616	1	3	menu-path-scan
-Standard Toolbar	5631	71	File > New	Ctrl+N	5638	1	1	menu-path-scan
-Standard Toolbar	5631	71	File > Open	Ctrl+O	5657	1	2	menu-path-scan
-Standard Toolbar	5631	72	File > Close All	Ctrl+W	5673	1	3	menu-path-scan
-Standard Toolbar	5631	72	File > Commit	F10	5684	1	4	menu-path-scan
-Standard Toolbar	5631	72	File > Refresh Data	F5	5687	1	5	menu-path-scan
-Tools Toolbar	5698	72	Tools > Visualizer		5706	1	1	menu-path-scan
-Tools Toolbar	5698	72	Tools > Schedule	F9	5714	1	2	menu-path-scan
-Tools Toolbar	5698	73	Tools > Check		5735	1	3	menu-path-scan
-Tools Toolbar	5698	73	Tools > Level	Shift+F9	5743	1	4	menu-path-scan
-Tools Toolbar	5698	73	View > Progress		5751	1	5	menu-path-scan
-Tools Toolbar	5698	73	Tools > Progress Line		5766	1	6	menu-path-scan
-Tools Toolbar	5698	73	Tools > Update		5777	1	7	menu-path-scan
-Tools Toolbar	5698	74	Tools > Global		5798	1	8	menu-path-scan
-Tools Toolbar	5698	74	Tools > Apply Actuals		5812	1	9	menu-path-scan
-Tools Toolbar	5698	74	Tools > Disable Auto-	Shift+F2	5823	1	10	menu-path-scan
-Tools Toolbar	5698	75	Tools > Summarize		5855	1	11	menu-path-scan
-Tools Toolbar	5698	75	Tools > Job Services		5885	1	12	menu-path-scan
-Tools Toolbar	5698	76	Tools > Store Period		5916	1	13	menu-path-scan
-Tools Toolbar	5698	76	Tools > Monitor		5927	1	14	menu-path-scan
-Tools Toolbar	5698	76	Tools > Recalculate		5937	1	15	menu-path-scan
-Tools Toolbar	5698	76	Tools > Issue		5949	1	16	menu-path-scan
-Tools Toolbar	5698	77	Tools > Job Status		5975	1	17	menu-path-scan
-Top Layout Toolbar	6005	77	View > Show on Top		6012	6	1	menu-path-scan
-Top Layout Toolbar	6005	78	View > Arrange		6059	1	2	menu-path-scan
-Top Layout Toolbar	6005	78	View > Align Children		6064	1	3	menu-path-scan
-Top Layout Toolbar	6005	78	View > Chart Box		6068	1	4	menu-path-scan
+toolbar	section_line	printed_page	menu_path	wrapped_lines	shortcut_keys	first_line	repeat_lines	row_index	parse
+Action Toolbar	4032	45	File > Import	0		4038	1	1	menu-path-scan
+Action Toolbar	4032	45	File > Export	0		4043	1	2	menu-path-scan
+Action Toolbar	4032	45	File > Send Project	0		4048	1	3	menu-path-scan
+Action Toolbar	4032	45	File > Send to Unifier	0		4057	1	4	menu-path-scan
+Action Toolbar	4032	45	File > Check In	0		4062	1	5	menu-path-scan
+Action Toolbar	4032	45	File > Check Out	0		4066	1	6	menu-path-scan
+Action Toolbar	4032	46	File > Select Project Portfolio	0		4081	1	7	menu-path-scan
+Action Toolbar	4032	46	Admin > Users	0		4111	1	8	menu-path-scan
+Action Toolbar	4032	46	Admin > Security Profiles	0		4116	1	9	menu-path-scan
+Action Toolbar	4032	46	Admin > Admin Preferences	1		4122	1	10	menu-path-scan
+Action Toolbar	4032	47	Admin > Admin Categories	0		4141	1	11	menu-path-scan
+Action Toolbar	4032	47	Admin > Currencies	0		4148	1	12	menu-path-scan
+Action Toolbar	4032	47	Admin > Financial Periods	0		4153	1	13	menu-path-scan
+Assign Toolbar	4177	47	Edit > Assign > Resources	0		4185	1	1	menu-path-scan
+Assign Toolbar	4177	48	Edit > Assign > Resources by Role	0		4202	1	2	menu-path-scan
+Assign Toolbar	4177	48	Edit > Assign > Roles	0		4207	1	3	menu-path-scan
+Assign Toolbar	4177	48	Edit > Assign > Activity Codes	0		4212	1	4	menu-path-scan
+Assign Toolbar	4177	48	Edit > Assign > Predecessors	0		4217	1	5	menu-path-scan
+Assign Toolbar	4177	48	Edit > Assign > Successors	0		4222	1	6	menu-path-scan
+Bottom Layout Toolbar	4240	48	View > Show on Bottom > Details	1		4247	1	1	menu-path-scan
+Bottom Layout Toolbar	4240	49	View > Show on Bottom > Activity Usage Spreadsheet	1		4264	1	2	menu-path-scan
+Bottom Layout Toolbar	4240	49	View > Show on Bottom > Activity Usage Profile	1		4267	1	3	menu-path-scan
+Bottom Layout Toolbar	4240	49	View > Show on Bottom > Resource Usage Spreadsheet	2		4270	1	4	menu-path-scan
+Bottom Layout Toolbar	4240	49	View > Show on Bottom > Resource Usage Profile	1		4274	1	5	menu-path-scan
+Bottom Layout Toolbar	4240	49	View > Show on Bottom > Trace Logic	1		4277	1	6	menu-path-scan
+Bottom Layout Toolbar	4240	49	View > Show on Bottom > No Bottom Layout	1		4279	1	7	menu-path-scan
+Dictionaries Toolbar	4296	49	Enterprise > Resource Codes	0		4304	1	1	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > Project Codes	0		4323	1	2	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > Activity Codes	0		4333	1	3	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > User Defined Fields	0		4346	1	4	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > Calendars	0		4351	1	5	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > Resource Shifts	0		4358	1	6	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > Activity Step Templates	0		4362	1	7	menu-path-scan
+Dictionaries Toolbar	4296	50	Enterprise > Cost Accounts	0		4372	1	8	menu-path-scan
+Dictionaries Toolbar	4296	51	Enterprise > Funding Sources	0		4390	1	9	menu-path-scan
+Dictionaries Toolbar	4296	51	Enterprise > Resource Curves	0		4400	1	10	menu-path-scan
+Display Toolbar	4416	51	View > Zoom > Zoom In	1		4424	1	1	menu-path-scan
+Display Toolbar	4416	52	View > Zoom > Zoom Out	1		4453	1	2	menu-path-scan
+Display Toolbar	4416	52	View > Zoom > Zoom	0		4470	1	3	menu-path-scan
+Display Toolbar	4416	52	View > Reset All Toolbars	1		4479	1	4	menu-path-scan
+Display Toolbar	4416	52	View > Lock All Toolbars	1		4485	1	5	menu-path-scan
+Display Toolbar	4416	52	View > Tab Groups > New Horizontal Tab Group	2		4488	1	6	menu-path-scan
+Display Toolbar	4416	52	View > Tab Groups > New Vertical Tab Group	2		4493	1	7	menu-path-scan
+Display Toolbar	4416	52	View > Tab Groups > Merge all Tab Groups	1		4499	1	8	menu-path-scan
+Display Toolbar	4416	52	View > Hint Help	0		4503	1	9	menu-path-scan
+Display Toolbar	4416	53	View > Expand All	0	Ctrl+Add	4518	1	10	menu-path-scan
+Display Toolbar	4416	53	View > Collapse All	0	Ctrl+Subtract	4524	1	11	menu-path-scan
+Display Toolbar	4416	53	View > Collapse To	0		4530	1	12	menu-path-scan
+Display Toolbar	4416	54	View > Attachments	0		4560	1	13	menu-path-scan
+Display Toolbar	4416	55	Help > Local Help	0	Ctrl+F1	4627	1	14	menu-path-scan
+Display Toolbar	4416	56	Help > Online Help	0	Ctrl+Alt+F1	4677	1	15	menu-path-scan
+Edit Toolbar	4714	56	Edit > Add	0	Ins or Insert	4722	1	1	menu-path-scan
+Edit Toolbar	4714	57	Edit > Delete	0	Del or Delete	4742	1	2	menu-path-scan
+Edit Toolbar	4714	57	Edit > Cut	0	Ctrl+X	4745	1	3	menu-path-scan
+Edit Toolbar	4714	57	Edit > Copy	0	Ctrl+C	4749	1	4	menu-path-scan
+Edit Toolbar	4714	57	Edit > Paste	0	Ctrl+V	4772	1	5	menu-path-scan
+Edit Toolbar	4714	57	Edit > Dissolve	0		4779	1	6	menu-path-scan
+Edit Toolbar	4714	58	Edit > Link Activities	0		4805	1	7	menu-path-scan
+Edit Toolbar	4714	58	Edit > Unlink Activities	1		4827	1	8	menu-path-scan
+Edit Toolbar	4714	58	Edit > Undo	0	Ctrl+Z	4832	1	9	menu-path-scan
+Edit Toolbar	4714	58	Edit > Fill Down	0	Ctrl+E	4837	1	10	menu-path-scan
+Edit Toolbar	4714	58	Edit > Select All	0	Ctrl+A	4845	1	11	menu-path-scan
+Edit Toolbar	4714	58	Edit > Spell Check	0	F7	4853	1	12	menu-path-scan
+Edit Toolbar	4714	59	View > Launch > Private Document	1		4873	1	13	menu-path-scan
+Edit Toolbar	4714	59	View > Launch > Public Document	1		4886	1	14	menu-path-scan
+Enterprise Toolbar	4927	60	Enterprise > Projects	0		4944	1	1	menu-path-scan
+Enterprise Toolbar	4927	60	Enterprise > Resources	0		4956	1	2	menu-path-scan
+Enterprise Toolbar	4927	60	Tools > Reports	0		4963	1	3	menu-path-scan
+Enterprise Toolbar	4927	60	Enterprise > Tracking	0		4968	1	4	menu-path-scan
+Enterprise Toolbar	4927	60	Enterprise > Enterprise Project Structure	1		4973	1	5	menu-path-scan
+Enterprise Toolbar	4927	60	Enterprise > Project Portfolios	1		4985	1	6	menu-path-scan
+Enterprise Toolbar	4927	61	Enterprise > Roles	0		5002	1	7	menu-path-scan
+Enterprise Toolbar	4927	61	Enterprise > OBS	0		5011	1	8	menu-path-scan
+Find Toolbar	5037	62	Edit > Find	0	Ctrl+F	5056	1	1	menu-path-scan
+Find Toolbar	5037	62	Edit > Find Next	0	F3	5070	1	2	menu-path-scan
+Find Toolbar	5037	62	Edit > Replace	0	Ctrl+R	5074	1	3	menu-path-scan
+Layout Toolbar	5084	62	View > Layout > New	0		5091	1	1	menu-path-scan
+Layout Toolbar	5084	62	View > Layout > Open	0		5097	1	2	menu-path-scan
+Layout Toolbar	5084	62	View > Layout > Save	0		5105	1	3	menu-path-scan
+Layout Toolbar	5084	63	View > Layout > Save As	1		5120	1	4	menu-path-scan
+Layout Toolbar	5084	63	View > Bars	0		5125	1	5	menu-path-scan
+Layout Toolbar	5084	63	View > Columns	0		5135	1	6	menu-path-scan
+Layout Toolbar	5084	63	View > Timescale	0		5151	1	7	menu-path-scan
+Layout Toolbar	5084	63	View > Filter By	0		5160	1	8	menu-path-scan
+Layout Toolbar	5084	64	View > Group and Sort By	1		5181	1	9	menu-path-scan
+Layout Toolbar	5084	64	View > Line Numbers	0		5194	1	10	menu-path-scan
+Layout Toolbar	5084	64	View > Table Font	0		5202	1	11	menu-path-scan
+Layout Toolbar	5084	64	Edit > User Preferences	1		5213	1	12	menu-path-scan
+Print Toolbar	5275	65	File > Print	0	Ctrl+P	5282	1	1	menu-path-scan
+Print Toolbar	5275	66	File > Print Preview	0		5299	1	2	menu-path-scan
+Print Toolbar	5275	66	File > Page Setup	0		5310	1	3	menu-path-scan
+Print Toolbar	5275	66	File > Print Setup	0		5320	1	4	menu-path-scan
+Project Toolbar	5334	66	Project > Activities	0		5342	1	1	menu-path-scan
+Project Toolbar	5334	67	Project > Additional Activities View	1		5359	1	2	menu-path-scan
+Project Toolbar	5334	67	Project > WBS	0		5366	1	3	menu-path-scan
+Project Toolbar	5334	67	Project > Resource Assignments	1		5374	1	4	menu-path-scan
+Project Toolbar	5334	67	Project > Work Products	0		5385	1	5	menu-path-scan
+Project Toolbar	5334	67	Project > Expenses	0		5394	1	6	menu-path-scan
+Project Toolbar	5334	67	Project > Thresholds	0		5400	1	7	menu-path-scan
+Project Toolbar	5334	67	Project > Issues	0		5411	1	8	menu-path-scan
+Project Toolbar	5334	68	Project > Risks	0		5428	1	9	menu-path-scan
+Project Toolbar	5334	68	Project > Assign Baselines	0		5441	1	10	menu-path-scan
+Project Toolbar	5334	68	Project > Maintain Baselines	1		5447	1	11	menu-path-scan
+Project Toolbar	5334	68	Project > Set Default Project	0		5453	1	12	menu-path-scan
+Publish Toolbar	5473	69	Tools > Publish > Project Web Site	0		5491	1	1	menu-path-scan
+Publish Toolbar	5473	69	Tools > Publish > Activity Layouts	0		5498	1	2	menu-path-scan
+Publish Toolbar	5473	69	Tools > Publish > Tracking Layouts	0		5503	1	3	menu-path-scan
+Reports Toolbar	5517	70	Tools > Report Wizard	0		5590	1	1	menu-path-scan
+Reports Toolbar	5517	70	Tools > Reports > Report Groups	1		5600	1	2	menu-path-scan
+Reports Toolbar	5517	71	Tools > Reports > Batch Reports	1		5616	1	3	menu-path-scan
+Standard Toolbar	5631	71	File > New	0	Ctrl+N	5638	1	1	menu-path-scan
+Standard Toolbar	5631	71	File > Open	0	Ctrl+O	5657	1	2	menu-path-scan
+Standard Toolbar	5631	72	File > Close All	0	Ctrl+W	5673	1	3	menu-path-scan
+Standard Toolbar	5631	72	File > Commit Changes	1	F10	5684	1	4	menu-path-scan
+Standard Toolbar	5631	72	File > Refresh Data	0	F5	5687	1	5	menu-path-scan
+Tools Toolbar	5698	72	Tools > Visualizer	0		5706	1	1	menu-path-scan
+Tools Toolbar	5698	72	Tools > Schedule	0	F9	5714	1	2	menu-path-scan
+Tools Toolbar	5698	73	Tools > Check Schedule	1		5735	1	3	menu-path-scan
+Tools Toolbar	5698	73	Tools > Level Resources	1	Shift+F9	5743	1	4	menu-path-scan
+Tools Toolbar	5698	73	View > Progress Spotlight	1		5751	1	5	menu-path-scan
+Tools Toolbar	5698	73	Tools > Progress Line	0		5766	1	6	menu-path-scan
+Tools Toolbar	5698	73	Tools > Update Progress	1		5777	1	7	menu-path-scan
+Tools Toolbar	5698	74	Tools > Global Change	1		5798	1	8	menu-path-scan
+Tools Toolbar	5698	74	Tools > Apply Actuals	0		5812	1	9	menu-path-scan
+Tools Toolbar	5698	74	Tools > Disable Auto-Reorganization	1	Shift+F2	5823	1	10	menu-path-scan
+Tools Toolbar	5698	75	Tools > Summarize	0		5855	1	11	menu-path-scan
+Tools Toolbar	5698	75	Tools > Summarize > All Projects	1		5879	1	12	menu-path-scan
+Tools Toolbar	5698	75	Tools > Summarize > Open Projects	1		5882	1	13	menu-path-scan
+Tools Toolbar	5698	75	Tools > Job Services	0		5885	1	14	menu-path-scan
+Tools Toolbar	5698	76	Tools > Store Period Performance	1		5916	1	15	menu-path-scan
+Tools Toolbar	5698	76	Tools > Monitor Thresholds	1		5927	1	16	menu-path-scan
+Tools Toolbar	5698	76	Tools > Recalculate Assignment Costs	1		5937	1	17	menu-path-scan
+Tools Toolbar	5698	76	Tools > Issue Navigator	1		5949	1	18	menu-path-scan
+Tools Toolbar	5698	77	Tools > Job Status	0		5975	1	19	menu-path-scan
+Top Layout Toolbar	6005	77	View > Show on Top	0		6012	6	1	menu-path-scan
+Top Layout Toolbar	6005	78	View > Arrange Children	1		6059	1	2	menu-path-scan
+Top Layout Toolbar	6005	78	View > Align Children	0		6064	1	3	menu-path-scan
+Top Layout Toolbar	6005	78	View > Chart Box Template	1		6068	1	4	menu-path-scan
+Move Toolbar	5250	65	(no menu command documented for this toolbar)	0		5250	1	1	section-scan-no-menu-column
