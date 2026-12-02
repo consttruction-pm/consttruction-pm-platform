@@ -5527,7 +5527,13 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
   flex: 1 0 auto;
   width: 100%;
   min-width: 900px;
-  min-height: 540px;
+  /* 540px keeps the workspace usable, but never above the height the shell actually grants it: at
+     1280x720 the titlebar, menu bar, toolbar and tab strip take 139px, so an unconditional 540px
+     pushed the pane 19px past #workspace and gave a standard laptop viewport a workspace scroller
+     (stage 43 workspace-responsive-v26 scenario 01, stage 53 responsive_1280x720: client 521 /
+     scroll 540). The short-window rule further down still sets 520px under max-height 620px, which
+     is what keeps the details pane reachable by scrolling in phone landscape. */
+  min-height: min(540px, 100%);
   height: 100%;
   padding: 0;
   background: #fff;
