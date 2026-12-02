@@ -1,0 +1,18 @@
+  captured toolbars-v26\menu-view-1366x768-en.png
+  captured toolbars-v26\menu-edit-select-all.png
+  captured toolbars-v26\menu-edit-unlink.png
+  captured toolbars-v26\activities-1280x720-en.png
+  PASS 1280x720 en: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+  captured toolbars-v26\activities-1366x768-en.png
+  PASS 1366x768 en: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+  captured toolbars-v26\activities-1920x1080-en.png
+  PASS 1920x1080 en: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+  captured toolbars-v26\activities-1280x720-fa.png
+  PASS 1280x720 fa: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+  captured toolbars-v26\activities-1366x768-fa.png
+  PASS 1366x768 fa: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+  captured toolbars-v26\activities-1920x1080-fa.png
+  PASS 1920x1080 fa: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+
+PASS 6 toolbar cells at 159f380ae003ed087c8ccdd6c397606a77bf76a0
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\toolbars-v26-2026-11-12\report.json

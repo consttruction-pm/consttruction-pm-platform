@@ -40,7 +40,7 @@ if (existsSync(RERUN_TSV)) {
     const row = rows.find((r) => r.spec === spec);
     if (!row) continue;
     if (String(code) !== "0") {
-      reruns.push({ spec, label, code, applied: false, note: "re-run exited non-zero, previous status kept" });
+      reruns.push({ spec, label, code, head, applied: false, note: "re-run exited non-zero, previous status kept" });
       continue;
     }
     const cause = String(row.root_cause ?? "");
@@ -52,7 +52,7 @@ if (existsSync(RERUN_TSV)) {
     row.passed = row.passed && row.passed !== "0" ? row.passed : "1";
     row.failed = "0";
     row.first_failure = "";
-    reruns.push({ spec, label, code, applied: true, note: String(summary ?? "") });
+    reruns.push({ spec, label, code, head, applied: true, note: String(summary ?? "") });
   }
 }
 
@@ -75,18 +75,22 @@ const byStatus = (s) => rows.filter((r) => r.status === s).sort((a, b) => a.spec
 const testSide = Object.entries(attr).filter(([k]) => k.startsWith("test-side:"));
 const product = Object.entries(attr).filter(([k]) => k.startsWith("PRODUCT:"));
 
+const rerunHeads = [...new Set(reruns.map((r) => r.head).filter(Boolean))];
+const codeUnderTest = "`c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes"
+  + (rerunHeads.length ? `; the re-runs that set a row to VERIFIED below ran on \`${rerunHeads.join("`, `")}\`` : "");
+
 const md = [
   "# CUBI V26 audit-suite status - 2026-12-01",
   "",
   "Stage 1 of the #2214 continuation directive: the real status of every `*-v26.mjs` audit script,",
   "with one independent status per script and a separation of genuine product defects from",
-  "test-side defects. Recorded on GitHub in PR #2215 and summarised on #2015 / #2212.",
+  "test-side defects. Recorded in GitHub on PR #2215 and summarised on #2015 / #2212.",
   "",
   "## Basis",
   "",
   "| item | value |",
   "| --- | --- |",
-  "| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) |",
+  `| Code under test | ${codeUnderTest} |`,
   "| Evidence environment | **LOCAL_RUNTIME** only. The official Preview stays `BLOCKED` (served SHA unproven), so no row here is `OFFICIAL_PREVIEW` evidence |",
   "| Specs counted | 73 (72 `*-v26.mjs` + `activities-v26-scenarios.mjs`) out of the 87 `.mjs` files in `apps/web/e2e/`; the directive's \"88 scripts\" figure is not reproducible from this tree |",
   "| Pass A (batch) | `e2e-run/` - one shared long-lived preview runtime, specs inherit each other's state |",
@@ -157,6 +161,25 @@ const md = [
   "  `Permission` enum (19) and six export datasets. The suites are behind the code, so their red",
   "  rows are not evidence of a product defect.",
   "",
+  ...(reruns.length ? [
+    "## Re-runs that changed a status",
+    "",
+    "`run-one-spec.sh` records every re-run it performs in `docs/qa/tools/v26-help-parity-audit/logs/",
+    "spec-reruns.tsv` (timestamp, spec, exit code, HEAD, dirty-file count, the spec's own summary",
+    "line, log path). Only a run that exited 0 can change a row here, and the log it cites is",
+    "committed, so each of these is checkable against a file in the repository.",
+    "",
+    "| spec | re-run label | exit | applied | recorded result |",
+    "| --- | --- | --- | --- | --- |",
+    ...reruns.map((r) => `| \`${r.spec}\` | ${r.label} | ${r.code} | ${r.applied ? "yes - VERIFIED" : "no"} | ${flat(r.note, 120)} |`),
+    "",
+    "The screenshots these runs wrote land in the specs' own dated evidence folders, whose names carry",
+    "the original November capture date; the re-run head and time are the ones in the table above, and",
+    "`run-one-spec.sh` now exports `CUBI_EVIDENCE_DATE` per label so a later re-run cannot silently",
+    "replace an older dated artifact.",
+    "",
+  ] : []),
+
   "## Per-script detail",
   "",
   "| script | status | scenarios p+f | batch | isolated | evidence source | attribution | first failure (isolated) |",

@@ -1,0 +1,4 @@
+when	spec	label	exit	head	dirty_files	summary	log
+2026-12-02T08:10:40+03:30	toolbar-rails-v26	postfix	0	159f380	324	Checks: 24; screenshots: 17	logs/postfix-toolbar-rails-v26.log
+2026-12-02T08:11:25+03:30	toolbars-v26	postfix	0	159f380	326	PASS 6 toolbar cells at 159f380ae003ed087c8ccdd6c397606a77bf76a0	logs/postfix-toolbars-v26.log
+2026-12-02T08:13:06+03:30	context-menus-v26	postfix	0	159f380	329	All 95 context-menu checks passed	logs/postfix-context-menus-v26.log

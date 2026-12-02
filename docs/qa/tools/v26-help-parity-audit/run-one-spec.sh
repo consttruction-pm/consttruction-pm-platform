@@ -20,6 +20,10 @@ cleanup() {
 }
 
 export PYTHONPATH="$REPO/src"
+# Provenance: without this the spec writes into whatever folder its own default date names, so a
+# December re-run silently replaced the November evidence file that carries the November date in its
+# path. The label lands in the folder name, and logs/spec-reruns.tsv records head + exit per run.
+export CUBI_EVIDENCE_DATE="${CUBI_EVIDENCE_DATE:-audit-2026-12-02-qoder-${LABEL}}"
 rm -f "$DB"
 (cd "$REPO" && py -3 -m construction_pm.preview --web-root apps/web --database "$DB" --port "$PORT" --host 127.0.0.1 --reset) > "$SLOG" 2>&1 &
 SRV=$!
