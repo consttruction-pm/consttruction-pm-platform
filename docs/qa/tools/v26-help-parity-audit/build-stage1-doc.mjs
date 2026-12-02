@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 const NL = String.fromCharCode(10);
 const TAB = String.fromCharCode(9);
 const ROOT = process.cwd();
+const CHECK = process.argv.includes("--check");
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CTRL = new RegExp("[" + String.fromCharCode(9) + String.fromCharCode(13) + NL + "]+", "g");
 const flat = (v, n) => String(v ?? "").replace(CTRL, " ").replace(new RegExp("[" + String.fromCharCode(124) + "]", "g"), "/").replace(/ {2,}/g, " ").trim().slice(0, n);
@@ -46,32 +47,67 @@ const PARTIAL_AFTER_RERUN = {
   },
 };
 const reruns = [];
+const trail = [];
 if (existsSync(RERUN_TSV)) {
   for (const line of readFileSync(RERUN_TSV, "utf8").trim().split(NL).slice(1)) {
     const [when, spec, label, code, head, dirty, summary, log] = line.split(TAB);
-    const row = rows.find((r) => r.spec === spec);
-    if (!row) continue;
-    if (String(code) !== "0") {
-      reruns.push({ spec, label, code, head, applied: false, note: "re-run exited non-zero, previous status kept" });
-      continue;
-    }
-    /* Strip the suffix from the stored label before re-adding it: a spec that was re-run three times
-       (documents-binary-v26 racefix1-3) used to accumulate "needs-review (fixed) (fixed) (fixed)",
-       which broke the root-cause tally by inventing a label that is not a root cause. */
-    const cause = String(row.root_cause ?? "").replace(/(?: \(fixed\))+$/u, "").replace(/: env-blocked:.*$/u, "");
-    const was = row.status;
-    const blocked = PARTIAL_AFTER_RERUN[spec] ?? null;
-    row.status = blocked ? blocked.status : "VERIFIED";
-    row.evidence_source = "spec re-run (isolated runtime)";
-    row.root_cause = blocked
-      ? `${cause ? cause + " (fixed)" : "verified-rerun"} — ${blocked.cause}: ${blocked.detail}`
-      : cause ? cause + " (fixed)" : "verified-rerun";
-    row.note = `Harness fix re-run ${label} on ${when} at head ${head} (${dirty} files dirty in the worktree): exit ${code}, "${summary}" from ${log}. Previous status ${was}.`;
-    row.passed = row.passed && row.passed !== "0" ? row.passed : "1";
-    row.failed = "0";
-    row.first_failure = "";
-    reruns.push({ spec, label, code, head, applied: true, status: row.status, note: String(summary ?? "") });
+    if (rows.some((r) => r.spec === spec)) trail.push({ when, spec, label, code, head, dirty, summary, log });
   }
+}
+/* Only the last recorded run of a spec may set its row. Specs were re-run while a fix was iterated
+   (documents-binary-v26 racefix1-3, toolbar-rails-v26 ch2fix1-6), and an earlier exit 0 must not
+   survive a later non-zero one; each superseded row still appears in the re-run table. */
+const lastBySpec = new Map();
+for (const entry of trail) {
+  const seen = lastBySpec.get(entry.spec);
+  if (!seen || String(entry.when) >= String(seen.when)) lastBySpec.set(entry.spec, entry);
+}
+/* The finding the re-run settles is the row's pre-re-run state, which a second re-run of the same spec
+   would otherwise overwrite with its own note. */
+const original = new Map(rows.map((r) => [r.spec, { status: r.status, note: String(r.note ?? "").trim() }]));
+for (const entry of trail) {
+  const { when, spec, label, code, head, dirty, summary, log } = entry;
+  const row = rows.find((r) => r.spec === spec);
+  if (String(code) !== "0" || lastBySpec.get(spec) !== entry) {
+    reruns.push({
+      spec, label, code, head, applied: false,
+      note: String(code) !== "0" ? "re-run exited non-zero, previous status kept" : "superseded by a later re-run of the same spec",
+    });
+    continue;
+  }
+  /* Strip the suffixes from the stored label before re-adding them: a spec that was re-run three times
+     (documents-binary-v26 racefix1-3) used to accumulate "needs-review (fixed) (fixed) (fixed)", and a
+     row carrying an environment caveat accumulated a second "— env-blocked: ..." clause on every
+     rebuild from the committed table. Both suffixes go before the label is re-derived. */
+  const cause = String(row.root_cause ?? "")
+    .replace(/ — env-blocked:[\s\S]*$/u, "")
+    .replace(/(?: \(fixed\))+$/u, "");
+  /* The table is normally rebuilt from the analyzer scratch file, but the committed deliverable is an
+     accepted input too, and by then a re-run has already overwritten status and note. Both facts are
+     read back out of that note so rebuilding from the committed copy reproduces it instead of quietly
+     restating the finding as "VERIFIED" and dropping the claim the run settled. */
+  const carried = /^Harness fix re-run /.test(original.get(spec)?.note ?? "");
+  const was = (carried ? original.get(spec).note.match(/Previous status ([A-Z_]+)\./)?.[1] : null)
+    ?? original.get(spec)?.status ?? row.status;
+  const priorNote = carried
+    ? (original.get(spec).note.match(/Original finding: ([\s\S]*)$/)?.[1] ?? "")
+    : (original.get(spec)?.note ?? "");
+  const blocked = PARTIAL_AFTER_RERUN[spec] ?? null;
+  row.status = blocked ? blocked.status : "VERIFIED";
+  row.evidence_source = "spec re-run (isolated runtime)";
+  row.root_cause = blocked
+    ? `${cause ? cause + " (fixed)" : "verified-rerun"} — ${blocked.cause}: ${blocked.detail}`
+    : cause ? cause + " (fixed)" : "verified-rerun";
+  row.note = `Harness fix re-run ${label} on ${when} at head ${head} (${dirty} files dirty in the worktree): exit ${code}, "${summary}" from ${log}. Previous status ${was}.`
+    /* Keep the finding the re-run settles next to the run that settles it: §7 needs the BEFORE statement
+       beside the AFTER evidence, otherwise a promoted row cannot be audited for whether the expectation
+       it now meets is the expectation it was supposed to meet. Rows rebuilt from the builder's own
+       output already carry the sentence, so a re-run note is not quoted back as a finding. */
+    + (priorNote && !/^Harness fix re-run /.test(priorNote) ? ` Original finding: ${priorNote}` : "");
+  row.passed = row.passed && row.passed !== "0" ? row.passed : "1";
+  row.failed = "0";
+  row.first_failure = "";
+  reruns.push({ spec, label, code, head, applied: true, status: row.status, note: String(summary ?? "") });
 }
 
 
@@ -95,7 +131,13 @@ const product = Object.entries(attr).filter(([k]) => k.startsWith("PRODUCT:"));
 
 const rerunHeads = [...new Set(reruns.map((r) => r.head).filter(Boolean))];
 const codeUnderTest = "`c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes"
-  + (rerunHeads.length ? `; the re-runs that set a row to VERIFIED below ran on \`${rerunHeads.join("`, `")}\`` : "");
+  + (rerunHeads.length ? `; the re-runs that set a row to VERIFIED below ran on \`${rerunHeads.join("`, `")}\`` : "")
+  /* Each re-run note quotes how many paths were dirty in the worktree, so the document has to say what
+     that number does and does not mean. Runs taken while a fix was still being developed carried the fix
+     itself plus audit-local artifacts (evidence directories, run logs, the built bundle); runs taken
+     after the commit reproduce the committed state. Nothing here claims a clean tree that the trail does
+     not show, and the official Preview still needs the branch merged, which is the owner's action. */
+  + ". The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head.";
 
 const md = [
   "# CUBI V26 audit-suite status - 2026-12-01",
@@ -162,7 +204,7 @@ const md = [
   "| script | status | attribution | why |",
   "| --- | --- | --- | --- |",
   ...rows.filter((r) => r.status !== "VERIFIED").sort((a, b) => a.root_cause.localeCompare(b.root_cause) || a.spec.localeCompare(b.spec)).map((r) =>
-    `| \`${r.spec}\` | ${r.status} | ${flat(r.root_cause, 38)} | ${flat(r.note, 300) || "-"} |`),
+    `| \`${r.spec}\` | ${r.status} | ${flat(r.root_cause, 38)} | ${flat(r.note, 900) || "-"} |`),
   "",
   "Two triage results are worth stating in prose because they change how the finding reads:",
   "",
@@ -215,7 +257,28 @@ const md = [
   "",
 ].join(NL);
 
-writeFileSync(join(ROOT, "repo/docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.md"), md + NL);
-writeFileSync(join(ROOT, "repo/docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"),
-  [cols.join(TAB), ...rows.map((r) => cols.map((c) => flat(r[c], 400)).join(TAB))].join(NL) + NL);
+const MD_PATH = join(ROOT, "repo/docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.md");
+const TSV_PATH = join(ROOT, "repo/docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv");
+/* A re-run note carries the run that set the status and the finding it replaced, so the note column
+   needs more room than the rest; truncating it would leave the machine copy quoting an evidence run
+   without the claim that run was meant to settle. */
+const tsv = [cols.join(TAB), ...rows.map((r) => cols.map((c) => flat(r[c], c === "note" ? 1000 : 400)).join(TAB))].join(NL) + NL;
+
+if (CHECK) {
+  /* Fails when the committed deliverable no longer matches the table and the re-run trail, so an
+     appended evidence run cannot be left out of the document that quotes it. */
+  const problems = [];
+  for (const [path, body] of [[MD_PATH, md + NL], [TSV_PATH, tsv]]) {
+    if (!existsSync(path)) problems.push(path + " is missing");
+    else if (readFileSync(path, "utf8") !== body) problems.push(path + " is not what the table and the re-run trail produce - re-run without --check");
+  }
+  if (problems.length) {
+    console.error("CHECK FAILED:" + NL + "- " + problems.join(NL + "- "));
+    process.exit(1);
+  }
+  console.log("suite status matches its inputs: " + rows.length + " specs, " + reruns.length + " recorded re-runs.");
+} else {
+  writeFileSync(MD_PATH, md + NL);
+  writeFileSync(TSV_PATH, tsv);
+}
 console.log("specs", rows.length, "tally", JSON.stringify(tally), "scenarios", JSON.stringify(scen));

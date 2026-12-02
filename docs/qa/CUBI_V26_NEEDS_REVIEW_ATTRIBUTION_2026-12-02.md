@@ -287,6 +287,82 @@ re-reading the committed logs with the same rule (empty fields only, never an in
 specs print per-scenario lines and no aggregate, so their rows state that explicitly rather than
 inventing a "Scenarios:" line they never wrote.
 
+## 10. Chapter 2 toolbar wave (`ch2fix1`-`ch2fix6`, confirmed at `ch2confirm1`)
+
+The toolbar sweep documented in `CUBI_V26_TOOLBAR_PARITY_2026-12-02.md` produced six root causes: one product
+defect, three test defects, one process gate and one documentation correction. They are listed here because the
+suite table quotes them and §6 requires the harness/product split to stay visible.
+
+| Cause | Class | Where | Resolution |
+| --- | --- | --- | --- |
+| A rail icon that names a window was decorative | product defect | `apps/web/src/workspace-view.ts`, `apps/web/src/main.ts` | routed through the same `activateWindow` the menu bar uses (`41c74b3`), locked by `workspace-toolbar-rails.test.ts` and by runtime clicks |
+| `[data-workspace-menu]` waits resolved on the wrong pane | test defect | `apps/web/e2e/toolbar-rails-v26.mjs` | assert `.cp-p6-workspace[data-active-menu]`, the element the workspace actually renders |
+| Register-tab selectors belonged to other surfaces | test defect | `apps/web/e2e/toolbar-rails-v26.mjs` | use the mount flag `data-resources-mounted` plus `[data-resource-action]` instead of `[data-register-tab]` / `[data-resource-tab]` |
+| Preview serves built bundles, not sources | process | `construction_pm.preview`, `apps/web/dist/web/src/*.bundle.js` | `npm run build` before any spec that must observe a TypeScript change |
+| Expected sets taken from a fixture count | test correctness | `apps/web/e2e/project-register-v26.mjs:362-382` | derive the expected set from the authorized API records, which is what Help's filter rule states |
+| `Edit > Dissolve` recorded as MATCH | documentation | `docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv` | reclassified GAP after reading Help `pages.txt:4784`; the registry reason was rewritten to state both facts |
+
+**A. Rail window targets were never routed - product defect.** `ch2fix1` timed out on "Baselines activates the Cost
+window". The rails render inside `#workspace`, a sibling of `.cp-desktop-host`, so the shell's click router
+(`workspace-desktop-shell.ts:2327`) never saw their `data-desktop-window` attribute: an enabled icon for
+`nav.resources`, `project.baselines` or `enterprise.security` did nothing when clicked. This is exactly the class §3
+forbids (a button that only looks like a control), and no static check had caught it because the command existed in
+the registry and the window existed in the model; only the wiring was missing. The fix delegates the target to
+`options.onDesktopWindow`, which `main.ts` binds to `activateWindow` - the same activation the menu bar, the
+workspace menu and the tabs use, not a second navigation path.
+
+**B/C. Two selector classes that could pass without proving anything - test defect.** The workspace renders several
+`[data-workspace-menu]` elements and the first is always the Activities pane, so a wait on it succeeds even when no
+window changed; `ch2fix5` failed for that reason. Separately `[data-register-tab]` belongs to the generic placeholder
+register (`workspace-view.ts:3405`) and `[data-resource-tab]` only exists in the selected-resource detail pane, so
+`ch2fix2`-`ch2fix4` failed on assertions aimed at markup the Resources page never produces. The register's real mount
+evidence is `data-resources-mounted` with `[data-resource-action]` controls (`main.ts:4519`,
+`workspace-resources.ts:672`). Note that the confirmation records `rows: 0` for `cubi-hq`: the check proves the page
+mounted with its controls, while the row count follows that project's own assignments.
+
+**D. The build gate.** `construction_pm.preview` serves `apps/web/dist/web/src/*.bundle.js`, so a source fix is
+invisible to a running spec until `npm run build` runs. Two iterations read like regressions before that was checked;
+the rule now sits in the parity document's reproduce block.
+
+**E. Deriving the expected set instead of hard-coding it.** Help's Business Domain filter rule is "every record that
+carries the value", not "the fixture project only". `project-register-v26.mjs:362-382` compares the rendered rows
+against the authorized API's own set for that domain (the workbook Sector being mapped by
+`reference_persistence.business_domain_for_sector`), in both directions: extra rows and missing rows both fail. That
+is a stricter assertion than the one-line count it replaced.
+
+**F. The `Dissolve` verdict was wrong at first.** The row initially claimed MATCH. Help `pages.txt:4784` defines
+`Edit > Dissolve` as deleting the activity and joining its predecessor to its successor finish-to-start, while CUBI's
+`edit.dissolve` models the WBS-band operation. The row is GAP and the registry reason now states both facts instead of
+implying a missing service for the activity case.
+
+**Confirmation and trail.** `ch2confirm1` re-ran the spec at the committed head `41c74b3` (SPEC_EXIT=0, 27 checks,
+`docs/workspace/evidence/toolbar-rails-v26-audit-2026-12-02-qoder-ch2confirm1/`), so the verdict does not rest on a
+dirty working tree. All six `ch2*` runs are recorded in `logs/spec-reruns.tsv` with the head and dirty count each run
+was taken at.
+
+## 11. Suite-status builder made reproducible
+
+`build-stage1-doc.mjs` folds `logs/spec-reruns.tsv` into `CUBI_V26_E2E_SUITE_STATUS_2026-12-01.{md,tsv}`. Four
+changes were needed before its output could be trusted as evidence:
+
+- **`--check` exists.** The builder previously wrote unconditionally, so a committed document could drift from its
+  inputs and nothing said so. It now fails when either deliverable is not what the table and the trail produce.
+- **Only the last recorded run of a spec may set a row.** A spec re-run while a fix was iterated
+  (`ch2fix1`-`ch2fix6`, `racefix1`-`racefix3`) could previously be certified green by an early run that a later run
+  contradicted. Superseded rows still appear in the re-run table, marked as superseded.
+- **The finding a re-run settles stays in the note.** The fold overwrote `note`, so a promoted row quoted its evidence
+  run without the claim that run settled; the pre-rerun finding is now appended as `Original finding:` and survives a
+  rebuild from the committed table, which is an accepted input.
+- **Root-cause suffixes no longer accumulate.** The env-blocked clause was stripped with a pattern that did not match
+  the separator the builder itself writes, so each rebuild from the deliverable added another copy.
+
+Verified state of the deliverable: 73 specs, 108 recorded re-runs, 71 VERIFIED / 2 PARTIAL, 335 scenario passes
+against 1 failure. The two PARTIAL rows are `activity-relationships-v26` (the drag-to-create-relationship capability)
+and `workspace-responsive-v26` (headless Chrome refuses `requestFullscreen`, §8). No row is VERIFIED on a code reading
+alone: every promoted row names a run whose log is committed, and the invariant was checked mechanically - no spec's
+last recorded run is non-zero. Three trail rows name `probe-locale-state`, which is the diagnostic probe that
+established the unpinned-locale class rather than a suite spec, so it carries no row and no verdict.
+
 ## What this closes and what it does not
 
 Six of the seven stage-1 needs-review rows, plus the reopened export row, are now VERIFIED with a

@@ -175,7 +175,8 @@ Schema, security and production-data changes are required for most of these and 
 
 | scope | status | evidence |
 | --- | --- | --- |
-| Local runtime, code at `c6a2098` | **VERIFIED** for fixes 1-4 | `apps/web/e2e/toolbar-rails-v26.mjs` via `docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6` - SPEC_EXIT=0, 27 checks, 20 screenshots, `docs/workspace/evidence/toolbar-rails-v26-audit-2026-12-02-qoder-ch2fix6/evidence.json` |
+| Local runtime, working tree at `c6a2098` | **VERIFIED** for fixes 1-4 | `apps/web/e2e/toolbar-rails-v26.mjs` via `docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6` - SPEC_EXIT=0, 27 checks, 20 screenshots, `docs/workspace/evidence/toolbar-rails-v26-audit-2026-12-02-qoder-ch2fix6/evidence.json` |
+| Local runtime, committed state `41c74b3` | **VERIFIED** - reproduced | same spec, `run-one-spec.sh toolbar-rails-v26 4747 ch2confirm1` - SPEC_EXIT=0, 27 checks, 20 screenshots, `docs/workspace/evidence/toolbar-rails-v26-audit-2026-12-02-qoder-ch2confirm1/evidence.json`. The three window checks record `{window: resources, mounted: true, actions: 2}`, `{hasSection: true, captureLabel: "Capture baseline", baselineReadModel: true}` and `{selected: true, table: true}`, so the rail behaviour is proven against the commit and not only against a dirty working tree. The resource register reports 0 rows for `cubi-hq`: mounting and controls are what the check asserts, the row count follows the project's own assignments |
 | Web unit suite | 1423 passed, 0 failed | `cd apps/web && npx tsx --test src/*.test.ts` after `npm run build` |
 | Official Preview | **BLOCKED** | the fixes live on `audit/v26-keyboard-parity-2026-12-01` (PR #2215, open). `origin/main` is `c7d356e`, so `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app/app?project=cubi-hq&view=live` cannot show them until the branch is merged; merge is handled by the owner |
 
@@ -185,6 +186,7 @@ window wait (routing defect, fixed above), `ch2fix2`/`ch2fix3` failed on a wait 
 detail-pane control that only exists for a selected resource. `ch2fix4` failed on the same class of selector, and
 `ch2fix5` isolated the third product issue (Administration wait). No expectation was relaxed to make a check pass:
 every selector change is documented against the markup that renders it, and the final run exercises the real clicks.
+`ch2confirm1` then re-ran the spec on the committed head to show the result does not depend on uncommitted files.
 
 ## Reproduce
 
@@ -193,6 +195,8 @@ cd apps/web && npm run build && npx tsx --test src/workspace-toolbar-rails.test.
 node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs
 node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check
 bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6
+bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4747 ch2confirm1
+node docs/qa/tools/v26-help-parity-audit/build-stage1-doc.mjs --check
 ```
 
 `build-toolbar-parity.mjs --skeleton` regenerates the verdict table's key column only; the determinations in
