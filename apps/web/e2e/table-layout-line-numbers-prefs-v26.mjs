@@ -334,6 +334,12 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
 
+    /* Locale pin: the preview baseline renders Persian while this suite asserts the English catalog
+       strings, so the verdict depended on whichever locale a previous scenario left in the profile
+       (test-side:unpinned-locale). Scenarios below that need Persian call setLanguage(page, "fa")
+       themselves; no expected value is relaxed by this pin. */
+    await setLanguage(page, "en");
+
     await scenario("01", "View > Line Numbers adds a fixed # column that numbers visible activity rows", async () => {
       const initial = await gridState(page);
       assert(initial.headerIsLineNumber === false, "line numbers were on before the toggle");
@@ -416,6 +422,12 @@ async function main() {
       assert(reloaded.headerIsLineNumber, "line numbers did not survive a reload from the saved layout");
       assertSequential(reloaded.numbered, reloaded.activityCount, "reload numbering");
       await capture(page, "03-line-numbers-context-toolbar-reload-en-1440");
+      /* localStorage.clear() above is the point of the scenario (nothing may be cached locally), but
+         it also drops cubi:workspace-locale, so the reload came back on the Persian preview baseline.
+         Re-pin after the assertion instead of before it: the persistence check still runs against an
+         empty local store, and the English copy that scenarios 04/05 assert is deterministic again. */
+      await setLanguage(page, "en");
+      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after re-pin");
       return { revision: saved.body?.revision, rows: reloaded.activityCount };
     });
 
@@ -569,6 +581,11 @@ async function main() {
     });
   } finally {
     writeReport();
+    /* The suite passed 7/7 and still had to be killed by the runner cap: launchChrome() returns
+       { child, userDataDir, cdp, stop } and nothing released the CDP sockets or the browser process,
+       so the event loop stayed alive after the last scenario (test-side:handle-leak). */
+    try { page?.cdp?.close(); chrome?.cdp?.close(); await chrome?.stop?.(); }
+    catch (cleanupError) { log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
   }
 
   const failed = report.failed ?? 0;

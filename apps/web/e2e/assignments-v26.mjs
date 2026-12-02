@@ -133,7 +133,7 @@ const assignmentsState = `(() => {
     form: document.querySelector("[data-assignment-form]") ? {
       assignmentId: document.querySelector('[data-assignment-form] input[name="assignment-id"]')?.value ?? null,
       activityId: document.querySelector('[data-assignment-form] select[name="activity-id"]')?.value ?? null,
-      resourceId: document.querySelector('[data-assignment-form] input[name="resource-id"]')?.value ?? null,
+      resourceId: document.querySelector('[data-assignment-form] [name="resource-id"]')?.value ?? null,
       roleId: document.querySelector('[data-assignment-form] input[name="role-id"]')?.value ?? null,
       units: document.querySelector('[data-assignment-form] input[name="units"]')?.value ?? null,
       plannedCost: document.querySelector('[data-assignment-form] input[name="planned-cost"]')?.value ?? null,
@@ -230,6 +230,14 @@ async function openCreateForm(page) {
   await sleep(200);
 }
 
+async function formResourceOptions(page) {
+  return page.evaluate(`(() => {
+    const select = document.querySelector('[data-assignment-form] select[name="resource-id"]');
+    if (!select) return null;
+    return [...select.querySelectorAll("option")].map((option) => option.value).filter((value) => value !== "");
+  })()`);
+}
+
 async function fillAssignmentForm(page, spec) {
   const options = await formActivityOptions(page);
   assert(options.length > 0, "the activity selector has no real activity to choose");
@@ -237,7 +245,16 @@ async function fillAssignmentForm(page, spec) {
   assert(activityId, `no activity option at index ${spec.activityIndex ?? 0}`);
   await page.setInput('[data-assignment-form] input[name="assignment-id"]', spec.assignmentId);
   await page.setSelect('[data-assignment-form] select[name="activity-id"]', activityId);
-  await page.setInput('[data-assignment-form] input[name="resource-id"]', spec.resourceId);
+  /* The resource field became a dictionary-backed selector: resourceOptions() in
+     apps/web/src/workspace-assignments.ts:919-924 renders <select name="resource-id"> from
+     buildResourceChoices(state.resourceDictionary) (apps/web/src/resource-dictionary.ts:97), and the
+     same list the /resources API returns. The old input[name=...] selector no longer exists, so the
+     form is filled through the selector and the wanted id is asserted to be one of its real options
+     instead of typed as free text. */
+  const resourceOptions = await formResourceOptions(page);
+  assert(Array.isArray(resourceOptions), "the assignment form has no resource selector");
+  assert(resourceOptions.includes(spec.resourceId), `resource ${spec.resourceId} is not offered by the dictionary selector: ${resourceOptions.join(",")}`);
+  await page.setSelect('[data-assignment-form] select[name="resource-id"]', spec.resourceId);
   await page.setInput('[data-assignment-form] input[name="role-id"]', spec.roleId ?? "");
   await page.setInput('[data-assignment-form] input[name="units"]', spec.units);
   await page.setInput('[data-assignment-form] input[name="unit"]', spec.unit ?? "hour");

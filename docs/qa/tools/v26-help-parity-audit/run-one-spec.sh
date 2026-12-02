@@ -37,9 +37,14 @@ if [ "$up" -ne 1 ]; then
   echo "BLOCKED: runtime did not start on $PORT"
   exit 2
 fi
-(cd "$REPO/apps/web" && CUBI_PREVIEW_URL="http://127.0.0.1:$PORT" timeout 540 node "e2e/$NAME.mjs") > "$LOG" 2>&1
+# The cap is parameterised because the longest suites (workspace-shell, projects, project-register,
+# activity-baseline run 20+ scenarios each) exceeded a fixed 540s wall and were recorded as
+# test-side:runner-timeout with no evidence of whether the spec was slow or hung. A 124 exit here now
+# means "the cap was reached", and CUBI_SPEC_TIMEOUT raises it for a single labelled rerun.
+SPEC_TIMEOUT="${CUBI_SPEC_TIMEOUT:-540}"
+(cd "$REPO/apps/web" && CUBI_PREVIEW_URL="http://127.0.0.1:$PORT" CUBI_SPEC_TIMEOUT="$SPEC_TIMEOUT" timeout "$SPEC_TIMEOUT" node "e2e/$NAME.mjs") > "$LOG" 2>&1
 CODE=$?
-echo "SPEC_EXIT=$CODE log=$LOG"
+echo "SPEC_EXIT=$CODE cap=${SPEC_TIMEOUT}s log=$LOG"
 # Recorded in a committed table so docs/qa/CUBI_V26_E2E_SUITE_STATUS_* can be rebuilt from
 # files that exist in the repository instead of from a runner's console scroll-back.
 RECORD="$HERE/logs/spec-reruns.tsv"
@@ -68,6 +73,10 @@ if [ -z "$SUMMARY" ]; then
   else
     SUMMARY="(no verdict line in log)"
   fi
+fi
+if [ "$CODE" -eq 124 ]; then
+  # Exit 124 is the runner's own wall, not the spec's verdict; say so in the trail instead of quoting a partial line.
+  SUMMARY="runner cap ${SPEC_TIMEOUT}s reached before the spec exited (see logs/$LABEL-$NAME.log for the last scenario)"
 fi
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Iseconds)" "$NAME" "$LABEL" "$CODE" "$HEAD_SHA" "$DIRTY" "$SUMMARY" "logs/$LABEL-$NAME.log" >> "$RECORD"
 kill "$SRV" 2>/dev/null

@@ -1,0 +1,12 @@
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         3.6mb
+  dist\web\src\global-assistant-launcher.bundle.js  581.5kb
+  dist\web\src\ai-workbench-entry.bundle.js         544.8kb
+  dist\web\src\landing-entry.bundle.js              503.6kb
+  dist\web\src\enterprise-entry.bundle.js           493.0kb
+
+Done in 306ms

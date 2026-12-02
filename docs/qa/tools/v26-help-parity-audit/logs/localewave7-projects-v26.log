@@ -1,0 +1,26 @@
+
+[01] پنجرهٔ Projects دقیقاً پروژه‌های مجاز نشست را از سرور نشان می‌دهد
+  captured projects-v26\01-project-table-from-session.png
+  PASS 01. پنجرهٔ Projects دقیقاً پروژه‌های مجاز نشست را از سرور نشان می‌دهد
+
+[02] نوار عنوان و تب General جزئیات، رکورد مرجع پروژه را نشان می‌دهند
+  captured projects-v26\02-project-details-general.png
+  PASS 02. نوار عنوان و تب General جزئیات، رکورد مرجع پروژه را نشان می‌دهند
+
+[03] تب Dates تاریخ برنامه‌ای را نشان می‌دهد و تب Settings مرزهای واقعی رکورد را اعلام می‌کند
+  captured projects-v26\03-project-details-dates.png
+  captured projects-v26\04-project-details-settings.png
+  PASS 03. تب Dates تاریخ برنامه‌ای را نشان می‌دهد و تب Settings مرزهای واقعی رکورد را اعلام می‌کند
+
+[04] ویرایش پروژه همان رکورد مرجع را با نسخهٔ تنظیمات باز می‌کند
+  captured projects-v26\05-project-settings-dialog.png
+  PASS 04. ویرایش پروژه همان رکورد مرجع را با نسخهٔ تنظیمات باز می‌کند
+
+[05] بازکردن پروژهٔ دوم از جدول، محیط کار همان پروژه را از سرور دوباره می‌خواند
+  FAIL 05. بازکردن پروژهٔ دوم از جدول، محیط کار همان پروژه را از سرور دوباره می‌خواند
+Error: WAIT_TIMEOUT: authoritative record for preview-nse-02
+    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)
+    at async clickProject (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:168:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:315:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:49:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:314:5)

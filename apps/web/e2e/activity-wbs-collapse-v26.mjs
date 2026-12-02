@@ -355,6 +355,12 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
 
+    /* The preview baseline renders Persian while this suite's early scenarios assert the English
+       catalog strings, so the verdict depended on whichever locale a previous scenario left in the
+       profile (the whole test-side:unpinned-locale class). Pin the locale the assertions are written
+       against; scenarios that need Persian still call setLanguage(page, "fa") themselves. */
+    await setLanguage(page, "en");
+
     await scenario("01", "one band toggle hides exactly its activities in both panes", async () => {
       writeRequests.length = 0;
       const baseline = await viewState(page);
