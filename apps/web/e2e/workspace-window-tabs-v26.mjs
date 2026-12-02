@@ -410,9 +410,15 @@ async function main() {
 
     await scenario("09", "tab set, order and active window are restored after a full reload", async () => {
       await openWindowFromToolbar(page, '[data-toolbar-command="toolbar.activities-window"]', "schedule");
+      // Organization > Resources / Calendars is the Engineering path to these windows. The
+      // enterprise.resources / enterprise.calendars entries this scenario used to click were removed
+      // from the Engineering workspace on purpose (8235b8a, "remove the Enterprise environment entry
+      // from the Engineering workspace", #2138), because Enterprise belongs to P6 EPPM, not P6
+      // Professional. The org.* items open the same project windows, so the persistence contract
+      // under test is unchanged; only the route the user takes to get there follows the product.
       await page.click('[data-desktop-menu="organization"]');
       await sleep(250);
-      await page.click('[data-desktop-item="enterprise.resources"]');
+      await page.click('[data-desktop-item="org.resources"]');
       await page.waitFor(
         'document.querySelector(".cp-workspace")?.dataset.activeMenu === "resources"',
         "resources window active",
@@ -420,7 +426,7 @@ async function main() {
       await sleep(700);
       await page.click('[data-desktop-menu="organization"]');
       await sleep(250);
-      await page.click('[data-desktop-item="enterprise.calendars"]');
+      await page.click('[data-desktop-item="org.calendars"]');
       await page.waitFor(
         'document.querySelector(".cp-workspace")?.dataset.activeMenu === "calendars"',
         "calendars window active",
