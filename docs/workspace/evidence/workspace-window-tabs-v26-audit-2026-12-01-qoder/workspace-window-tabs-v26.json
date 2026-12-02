@@ -1,0 +1,85 @@
+{
+  "contract": "cubi-window-tabs-v26.v1",
+  "baseUrl": "http://127.0.0.1:59945",
+  "project": "preview-rps-01",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "capturedAt": "2026-12-01T07:47:58.585Z",
+  "scenarios": [
+    {
+      "order": [
+        "schedule",
+        "project"
+      ],
+      "activeMenu": "schedule",
+      "id": "01",
+      "name": "the default tab set has one active tab and no duplicates",
+      "status": "pass",
+      "at": "2026-12-01T07:48:04.859Z"
+    },
+    {
+      "order": [
+        "project",
+        "schedule"
+      ],
+      "id": "02",
+      "name": "re-opening the active window does not duplicate its tab",
+      "status": "pass",
+      "at": "2026-12-01T07:48:07.721Z"
+    },
+    {
+      "activeMenu": "project",
+      "order": [
+        "project",
+        "schedule"
+      ],
+      "id": "03",
+      "name": "clicking a tab switches the active window without reordering",
+      "status": "pass",
+      "at": "2026-12-01T07:48:08.756Z"
+    },
+    {
+      "opened": [
+        "project",
+        "schedule",
+        "reports"
+      ],
+      "closed": [
+        "schedule",
+        "reports"
+      ],
+      "id": "04",
+      "name": "opening a third window appends a tab and closing a non-active tab keeps the active one",
+      "status": "pass",
+      "at": "2026-12-01T07:48:11.392Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: order not persisted [\"reports\",\"schedule\"] -> [\"schedule\",\"reports\"]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:63:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:319:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:74:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:297:5)",
+      "id": "05",
+      "name": "keyboard reorder moves a tab and survives a full reload",
+      "status": "fail",
+      "at": "2026-12-01T07:48:15.679Z"
+    }
+  ],
+  "screenshots": [
+    "01-default-tabs.png",
+    "02-no-duplicate.png",
+    "03-switch.png",
+    "04-close-inactive.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:48:15.679Z",
+  "status": "failed",
+  "writes": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:59945/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:59945/api/projects/preview-rps-01/open"
+    }
+  ]
+}

@@ -1,66 +1,53 @@
-pass	locale	query	visible_rows	row_ids
-default-c2	fa	layout	0	
-default-c2	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo
-default-c2	fa	print	0	
-default-c2	fa	چاپ	1	shortcut.print
-default-c2	fa	find	0	
-default-c2	fa	یافتن	2	shortcut.find shortcut.find-next
-en-c1	en	save	1	shortcut.save-layout
-en-c1	en	ذخیره	0	
-en-c1	en	ctrl+s	1	shortcut.save-layout
-en-c1	en	Ctrl+S	1	shortcut.save-layout
-en-c1	en	f9	2	shortcut.schedule shortcut.schedule-options
-en-c1	en	schedule	2	shortcut.schedule shortcut.schedule-options
-en-c1	en	زمان	0	
-en-c2	en	layout	3	shortcut.save-layout shortcut.undo shortcut.redo
-en-c2	en	چیدمان	0	
-en-c2	en	print	1	shortcut.print
-en-c2	en	چاپ	0	
-en-c2	en	find	2	shortcut.find shortcut.find-next
-en-c2	en	یافتن	0	
-en-reload-c1	en	save	1	shortcut.save-layout
-en-reload-c1	en	ذخیره	0	
-en-reload-c1	en	ctrl+s	1	shortcut.save-layout
-en-reload-c1	en	Ctrl+S	1	shortcut.save-layout
-en-reload-c1	en	f9	2	shortcut.schedule shortcut.schedule-options
-en-reload-c1	en	schedule	2	shortcut.schedule shortcut.schedule-options
-en-reload-c1	en	زمان	0	
-en-reload-c2	en	layout	3	shortcut.save-layout shortcut.undo shortcut.redo
-en-reload-c2	en	چیدمان	0	
-en-reload-c2	en	print	1	shortcut.print
-en-reload-c2	en	چاپ	0	
-en-reload-c2	en	find	2	shortcut.find shortcut.find-next
-en-reload-c2	en	یافتن	0	
-fa-reload-c1	fa	save	0	
-fa-reload-c1	fa	ذخیره	1	shortcut.save-layout
-fa-reload-c1	fa	ctrl+s	1	shortcut.save-layout
-fa-reload-c1	fa	Ctrl+S	1	shortcut.save-layout
-fa-reload-c1	fa	f9	2	shortcut.schedule shortcut.schedule-options
-fa-reload-c1	fa	schedule	0	
-fa-reload-c1	fa	زمان	2	shortcut.schedule shortcut.schedule-options
-fa-reload-c2	fa	layout	0	
-fa-reload-c2	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo
-fa-reload-c2	fa	print	0	
-fa-reload-c2	fa	چاپ	1	shortcut.print
-fa-reload-c2	fa	find	0	
-fa-reload-c2	fa	یافتن	2	shortcut.find shortcut.find-next
-p1-default	fa	save	0	
-p1-default	fa	ذخیره	1	shortcut.save-layout
-p1-default	fa	ctrl+s	1	shortcut.save-layout
-p1-default	fa	Ctrl+S	1	shortcut.save-layout
-p1-default	fa	f9	2	shortcut.schedule shortcut.schedule-options
-p1-default	fa	schedule	0	
-p1-default	fa	زمان	2	shortcut.schedule shortcut.schedule-options
-p1-default	fa	layout	0	
-p1-default	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo
-p1-default	fa	print	0	
-p1-default	fa	چاپ	1	shortcut.print
-p1-default	fa	find	0	
-p1-default	fa	یافتن	2	shortcut.find shortcut.find-next
-p2-fa	fa	save	0	
-p2-fa	fa	ذخیره	1	shortcut.save-layout
-p2-fa	fa	ctrl+s	1	shortcut.save-layout
-p2-fa	fa	Ctrl+S	1	shortcut.save-layout
-p2-fa	fa	f9	2	shortcut.schedule shortcut.schedule-options
-p2-fa	fa	schedule	0	
-p2-fa	fa	زمان	2	shortcut.schedule shortcut.schedule-options
+pass_tag	locale_measured	doc_lang	doc_dir	query	concept	visible_rows	matched_command_ids	comparison_form	comparison_rows	comparison_ids	cross_locale	status	basis	evidence_file
+default-c1	fa	fa	rtl	save	save	1	shortcut.save-layout	ذخیره	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c1.json
+default-c1	fa	fa	rtl	ذخیره	save	1	shortcut.save-layout	save	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c1.json
+default-c1	fa	fa	rtl	ctrl+s	chord	1	shortcut.save-layout	Ctrl+S	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-default-c1.json
+default-c1	fa	fa	rtl	Ctrl+S	chord	1	shortcut.save-layout	ctrl+s	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-default-c1.json
+default-c1	fa	fa	rtl	f9	chord	2	shortcut.schedule shortcut.schedule-options	-	-	-	en-c1:same en-reload-c1:same	VERIFIED	query returns command rows (no translation pair defined for this query)	stage34/search-default-c1.json
+default-c1	fa	fa	rtl	schedule	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	زمان	2	shortcut.schedule shortcut.schedule-options	en-c1:same en-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "فعالیت‌ها" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-default-c1.json
+default-c1	fa	fa	rtl	زمان	schedule	2	shortcut.schedule shortcut.schedule-options	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	en-c1:same en-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "فعالیت‌ها" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-default-c1.json
+default-c2	fa	fa	rtl	layout	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	چیدمان	3	shortcut.redo shortcut.save-layout shortcut.undo	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c2.json
+default-c2	fa	fa	rtl	چیدمان	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c2.json
+default-c2	fa	fa	rtl	print	print	1	shortcut.print	چاپ	1	shortcut.print	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c2.json
+default-c2	fa	fa	rtl	چاپ	print	1	shortcut.print	print	1	shortcut.print	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c2.json
+default-c2	fa	fa	rtl	find	find	2	shortcut.find shortcut.find-next	یافتن	2	shortcut.find shortcut.find-next	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c2.json
+default-c2	fa	fa	rtl	یافتن	find	2	shortcut.find shortcut.find-next	find	2	shortcut.find shortcut.find-next	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-default-c2.json
+en-c1	en	en	ltr	save	save	1	shortcut.save-layout	ذخیره	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c1.json
+en-c1	en	en	ltr	ذخیره	save	1	shortcut.save-layout	save	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c1.json
+en-c1	en	en	ltr	ctrl+s	chord	1	shortcut.save-layout	Ctrl+S	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-en-c1.json
+en-c1	en	en	ltr	Ctrl+S	chord	1	shortcut.save-layout	ctrl+s	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-en-c1.json
+en-c1	en	en	ltr	f9	chord	2	shortcut.schedule shortcut.schedule-options	-	-	-	default-c1:same fa-reload-c1:same	VERIFIED	query returns command rows (no translation pair defined for this query)	stage34/search-en-c1.json
+en-c1	en	en	ltr	schedule	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	زمان	2	shortcut.schedule shortcut.schedule-options	default-c1:same fa-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "Activities" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-en-c1.json
+en-c1	en	en	ltr	زمان	schedule	2	shortcut.schedule shortcut.schedule-options	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	default-c1:same fa-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "Activities" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-en-c1.json
+en-c2	en	en	ltr	layout	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	چیدمان	3	shortcut.redo shortcut.save-layout shortcut.undo	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c2.json
+en-c2	en	en	ltr	چیدمان	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c2.json
+en-c2	en	en	ltr	print	print	1	shortcut.print	چاپ	1	shortcut.print	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c2.json
+en-c2	en	en	ltr	چاپ	print	1	shortcut.print	print	1	shortcut.print	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c2.json
+en-c2	en	en	ltr	find	find	2	shortcut.find shortcut.find-next	یافتن	2	shortcut.find shortcut.find-next	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c2.json
+en-c2	en	en	ltr	یافتن	find	2	shortcut.find shortcut.find-next	find	2	shortcut.find shortcut.find-next	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-c2.json
+en-reload-c1	en	en	ltr	save	save	1	shortcut.save-layout	ذخیره	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c1.json
+en-reload-c1	en	en	ltr	ذخیره	save	1	shortcut.save-layout	save	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c1.json
+en-reload-c1	en	en	ltr	ctrl+s	chord	1	shortcut.save-layout	Ctrl+S	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-en-reload-c1.json
+en-reload-c1	en	en	ltr	Ctrl+S	chord	1	shortcut.save-layout	ctrl+s	1	shortcut.save-layout	default-c1:same fa-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-en-reload-c1.json
+en-reload-c1	en	en	ltr	f9	chord	2	shortcut.schedule shortcut.schedule-options	-	-	-	default-c1:same fa-reload-c1:same	VERIFIED	query returns command rows (no translation pair defined for this query)	stage34/search-en-reload-c1.json
+en-reload-c1	en	en	ltr	schedule	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	زمان	2	shortcut.schedule shortcut.schedule-options	default-c1:same fa-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "Activities" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-en-reload-c1.json
+en-reload-c1	en	en	ltr	زمان	schedule	2	shortcut.schedule shortcut.schedule-options	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	default-c1:same fa-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "Activities" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-en-reload-c1.json
+en-reload-c2	en	en	ltr	layout	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	چیدمان	3	shortcut.redo shortcut.save-layout shortcut.undo	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c2.json
+en-reload-c2	en	en	ltr	چیدمان	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c2.json
+en-reload-c2	en	en	ltr	print	print	1	shortcut.print	چاپ	1	shortcut.print	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c2.json
+en-reload-c2	en	en	ltr	چاپ	print	1	shortcut.print	print	1	shortcut.print	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c2.json
+en-reload-c2	en	en	ltr	find	find	2	shortcut.find shortcut.find-next	یافتن	2	shortcut.find shortcut.find-next	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c2.json
+en-reload-c2	en	en	ltr	یافتن	find	2	shortcut.find shortcut.find-next	find	2	shortcut.find shortcut.find-next	default-c2:same fa-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-en-reload-c2.json
+fa-reload-c1	fa	fa	rtl	save	save	1	shortcut.save-layout	ذخیره	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c1.json
+fa-reload-c1	fa	fa	rtl	ذخیره	save	1	shortcut.save-layout	save	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c1.json
+fa-reload-c1	fa	fa	rtl	ctrl+s	chord	1	shortcut.save-layout	Ctrl+S	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-fa-reload-c1.json
+fa-reload-c1	fa	fa	rtl	Ctrl+S	chord	1	shortcut.save-layout	ctrl+s	1	shortcut.save-layout	en-c1:same en-reload-c1:same	VERIFIED	the chord matches case-insensitively	stage34/search-fa-reload-c1.json
+fa-reload-c1	fa	fa	rtl	f9	chord	2	shortcut.schedule shortcut.schedule-options	-	-	-	en-c1:same en-reload-c1:same	VERIFIED	query returns command rows (no translation pair defined for this query)	stage34/search-fa-reload-c1.json
+fa-reload-c1	fa	fa	rtl	schedule	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	زمان	2	shortcut.schedule shortcut.schedule-options	en-c1:same en-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "فعالیت‌ها" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-fa-reload-c1.json
+fa-reload-c1	fa	fa	rtl	زمان	schedule	2	shortcut.schedule shortcut.schedule-options	schedule	3	shortcut.schedule shortcut.schedule-options shortcut.window.schedule	en-c1:same en-reload-c1:same	DOCUMENTED DIVERGENCE	the extra row shortcut.window.schedule is reached through its command identifier, its caption is "فعالیت‌ها" and holds neither form of the query; the index includes identifiers and chords by design	stage34/search-fa-reload-c1.json
+fa-reload-c2	fa	fa	rtl	layout	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	چیدمان	3	shortcut.redo shortcut.save-layout shortcut.undo	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c2.json
+fa-reload-c2	fa	fa	rtl	چیدمان	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	layout	3	shortcut.redo shortcut.save-layout shortcut.undo	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c2.json
+fa-reload-c2	fa	fa	rtl	print	print	1	shortcut.print	چاپ	1	shortcut.print	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c2.json
+fa-reload-c2	fa	fa	rtl	چاپ	print	1	shortcut.print	print	1	shortcut.print	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c2.json
+fa-reload-c2	fa	fa	rtl	find	find	2	shortcut.find shortcut.find-next	یافتن	2	shortcut.find shortcut.find-next	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c2.json
+fa-reload-c2	fa	fa	rtl	یافتن	find	2	shortcut.find shortcut.find-next	find	2	shortcut.find shortcut.find-next	en-c2:same en-reload-c2:same	VERIFIED	the Persian and English spellings of the command return the same rows	stage34/search-fa-reload-c2.json

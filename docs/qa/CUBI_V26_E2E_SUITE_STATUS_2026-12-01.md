@@ -2,13 +2,13 @@
 
 Stage 1 of the #2214 continuation directive: the real status of every `*-v26.mjs` audit script,
 with one independent status per script and a separation of genuine product defects from
-test-side defects. Recorded on GitHub in PR #2215 and summarised on #2015 / #2212.
+test-side defects. Recorded in GitHub on PR #2215 and summarised on #2015 / #2212.
 
 ## Basis
 
 | item | value |
 | --- | --- |
-| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) |
+| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380` |
 | Evidence environment | **LOCAL_RUNTIME** only. The official Preview stays `BLOCKED` (served SHA unproven), so no row here is `OFFICIAL_PREVIEW` evidence |
 | Specs counted | 73 (72 `*-v26.mjs` + `activities-v26-scenarios.mjs`) out of the 87 `.mjs` files in `apps/web/e2e/`; the directive's "88 scripts" figure is not reproducible from this tree |
 | Pass A (batch) | `e2e-run/` - one shared long-lived preview runtime, specs inherit each other's state |
@@ -17,16 +17,16 @@ test-side defects. Recorded on GitHub in PR #2215 and summarised on #2015 / #221
 
 ## Independent status per script
 
-Total 73 scripts: VERIFIED = 37, PARTIAL = 17, FAILED = 17, BLOCKED = 2.
+Total 73 scripts: VERIFIED = 40, PARTIAL = 17, FAILED = 15, BLOCKED = 1.
 
-Scenario lines parsed from the isolated logs: 316 pass, 30 fail.
+Scenario lines parsed from the isolated logs: 319 pass, 30 fail.
 
 | status | count | scripts |
 | --- | --- | --- |
-| VERIFIED | 37 | `activity-add-edit-v26` `activity-grid-keyboard-v26` `activity-multi-select-v26` `activity-scale-v26` `activity-udf-values-v26` `activity-usage-v26` `backup-v26` `budget-v26` `calendars-jalali-v26` `calendars-usage-v26` `cost-capture-v26` `documents-v26` `expenses-v26` `field-chooser-v26` `gantt-bar-styles-v26` `gantt-calendar-exceptions-v26` `gantt-fit-v26` `gantt-options-v26` `gantt-scroll-sync-v26` `issues-v26` `layout-trace-v26` `project-details-v26` `project-status-v26` `project-tabs-v26` `register-context-menus-v26` `relationships-v26` `reports-v26` `resources-v26` `risks-v26` `roles-v26` `thresholds-v26` `tracking-v26` `wbs-cut-copy-paste-v26` `wbs-hierarchy-v26` `wbs-status-milestones-v26` `workspace-canonical-v26` `workspace-visual-acceptance-v26` |
+| VERIFIED | 40 | `activity-add-edit-v26` `activity-grid-keyboard-v26` `activity-multi-select-v26` `activity-scale-v26` `activity-udf-values-v26` `activity-usage-v26` `backup-v26` `budget-v26` `calendars-jalali-v26` `calendars-usage-v26` `context-menus-v26` `cost-capture-v26` `documents-v26` `expenses-v26` `field-chooser-v26` `gantt-bar-styles-v26` `gantt-calendar-exceptions-v26` `gantt-fit-v26` `gantt-options-v26` `gantt-scroll-sync-v26` `issues-v26` `layout-trace-v26` `project-details-v26` `project-status-v26` `project-tabs-v26` `register-context-menus-v26` `relationships-v26` `reports-v26` `resources-v26` `risks-v26` `roles-v26` `thresholds-v26` `toolbar-rails-v26` `toolbars-v26` `tracking-v26` `wbs-cut-copy-paste-v26` `wbs-hierarchy-v26` `wbs-status-milestones-v26` `workspace-canonical-v26` `workspace-visual-acceptance-v26` |
 | PARTIAL | 17 | `activities-v26-scenarios` `activity-export-assign-v26` `activity-network-v26` `activity-relationships-v26` `activity-scope-v26` `activity-shortcuts-v26` `activity-wbs-band-v26` `assignments-v26` `calendars-v26` `documents-binary-v26` `formula-columns-v26` `layout-selector-v26` `progress-history-v26` `project-register-v26` `projects-v26` `table-layout-line-numbers-prefs-v26` `workspace-window-tabs-v26` |
-| FAILED | 17 | `activity-columns-v26` `activity-details-behavior-v26` `activity-details-v26` `activity-filters-v26` `activity-gantt-overlays-v26` `activity-group-sort-v26` `activity-table-font-v26` `activity-trace-logic-v26` `activity-wbs-collapse-v26` `administration-v26` `context-menus-v26` `exchange-v26` `gantt-calendar-nonworking-toggle-v26` `layout-undo-redo-v26` `toolbar-rails-v26` `workspace-responsive-v26` `workspace-shell-v26` |
-| BLOCKED | 2 | `activity-baseline-v26` `toolbars-v26` |
+| FAILED | 15 | `activity-columns-v26` `activity-details-behavior-v26` `activity-details-v26` `activity-filters-v26` `activity-gantt-overlays-v26` `activity-group-sort-v26` `activity-table-font-v26` `activity-trace-logic-v26` `activity-wbs-collapse-v26` `administration-v26` `exchange-v26` `gantt-calendar-nonworking-toggle-v26` `layout-undo-redo-v26` `workspace-responsive-v26` `workspace-shell-v26` |
+| BLOCKED | 1 | `activity-baseline-v26` |
 
 ## Product defects versus test defects
 
@@ -37,12 +37,13 @@ Attribution per script, from the assertion text of the isolated run:
 | verified-isolated | 37 |
 | test-side:unpinned-locale | 16 |
 | needs-review | 7 |
-| test-side:runner-timeout | 6 |
+| test-side:runner-timeout | 4 |
 | test-side:stale-selector | 2 |
 | test-side:count-drift | 2 |
+| test-side:runner-timeout (fixed) | 2 |
 | test-side:runtime-start | 1 |
 | PRODUCT:shortcut-search-monolingual | 1 |
-| test-side:superseded-expectation | 1 |
+| test-side:superseded-expectation (fixed) | 1 |
 
 **Product side (proven):**
 
@@ -64,11 +65,12 @@ The keyboard-parity divergences are product findings too, but they come from the
 **Test side (harness, not product):**
 
 - `test-side:stale-selector` - 2 script(s).
-- `test-side:runner-timeout` - 6 script(s).
+- `test-side:runner-timeout` - 4 script(s).
 - `test-side:unpinned-locale` - 16 script(s).
 - `test-side:runtime-start` - 1 script(s).
 - `test-side:count-drift` - 2 script(s).
-- `test-side:superseded-expectation` - 1 script(s).
+- `test-side:runner-timeout (fixed)` - 2 script(s).
+- `test-side:superseded-expectation (fixed)` - 1 script(s).
 
 The grouped test-side causes and their required fixes are filed as one issue (no duplicates):
 per-spec database isolation, locale pinning through the `/app` redirect, browser/CDP lifetime on an
@@ -93,15 +95,12 @@ with the commit that moved it. Nothing in this table is filed as a product defec
 | `administration-v26` | FAILED | test-side:count-drift | asserts permissions.length === 14 (administration-v26.mjs:336); the API returns every Permission enum member (administration_api.py:39) = 19 (4 project + 10 form + 4 knowledge + 1 assistant). Spec was last touched 2026-11-13 (d6549e8), before the knowledge/assistant grants shipped |
 | `exchange-v26` | FAILED | test-side:count-drift | asserts export datasets are exactly activities,resources,risks (exchange-v26.mjs:308); runtime offers activities,resources,risks,wbs,assignments,costs. Spec last touched 2026-11-13 (d6549e8); the extra datasets are shipped capability, not a regression |
 | `activity-baseline-v26` | BLOCKED | test-side:runner-timeout | runner timeout, no verdict from the spec |
-| `context-menus-v26` | FAILED | test-side:runner-timeout | runner timeout, no verdict from the spec |
 | `project-register-v26` | PARTIAL | test-side:runner-timeout | runner timeout, no verdict from the spec |
 | `projects-v26` | PARTIAL | test-side:runner-timeout | runner timeout, no verdict from the spec |
-| `toolbars-v26` | BLOCKED | test-side:runner-timeout | the spec's own summary line reports "PASS 6 toolbar cells at c7d356ee..." but the process did not exit, so the isolated runner killed it at 162 s - no per-scenario verdict was recorded, therefore BLOCKED rather than VERIFIED |
 | `workspace-shell-v26` | FAILED | test-side:runner-timeout | runner timeout, no verdict from the spec |
 | `activity-relationships-v26` | PARTIAL | test-side:runtime-start | managed preview runtime never became healthy on its port |
 | `activities-v26-scenarios` | PARTIAL | test-side:stale-selector | harness selector/precondition did not hold |
 | `assignments-v26` | PARTIAL | test-side:stale-selector | harness selector/precondition did not hold |
-| `toolbar-rails-v26` | FAILED | test-side:superseded-expectation | RIGHT_FAMILIES (toolbar-rails-v26.mjs:36-40) still lists the enterprise rail; commit 8235b8a (2026-11-26, #2138 via #2168) removed that family on purpose and workspace-toolbar-rails.test.ts now asserts no Enterprise family - registry has 17 right families |
 | `activity-columns-v26` | FAILED | test-side:unpinned-locale | spec asserts English strings; runtime renders fa/RTL by default |
 | `activity-details-behavior-v26` | FAILED | test-side:unpinned-locale | spec asserts English strings; runtime renders fa/RTL by default |
 | `activity-details-v26` | FAILED | test-side:unpinned-locale | spec asserts English strings; runtime renders fa/RTL by default |
@@ -133,6 +132,24 @@ Two triage results are worth stating in prose because they change how the findin
   both pinned to snapshots taken on 2026-11-13 (`d6549e8`). The product now exposes the full
   `Permission` enum (19) and six export datasets. The suites are behind the code, so their red
   rows are not evidence of a product defect.
+
+## Re-runs that changed a status
+
+`run-one-spec.sh` records every re-run it performs in `docs/qa/tools/v26-help-parity-audit/logs/
+spec-reruns.tsv` (timestamp, spec, exit code, HEAD, dirty-file count, the spec's own summary
+line, log path). Only a run that exited 0 can change a row here, and the log it cites is
+committed, so each of these is checkable against a file in the repository.
+
+| spec | re-run label | exit | applied | recorded result |
+| --- | --- | --- | --- | --- |
+| `toolbar-rails-v26` | postfix | 0 | yes - VERIFIED | Checks: 24; screenshots: 17 |
+| `toolbars-v26` | postfix | 0 | yes - VERIFIED | PASS 6 toolbar cells at 159f380ae003ed087c8ccdd6c397606a77bf76a0 |
+| `context-menus-v26` | postfix | 0 | yes - VERIFIED | All 95 context-menu checks passed |
+
+The screenshots these runs wrote land in the specs' own dated evidence folders, whose names carry
+the original November capture date; the re-run head and time are the ones in the table above, and
+`run-one-spec.sh` now exports `CUBI_EVIDENCE_DATE` per label so a later re-run cannot silently
+replace an older dated artifact.
 
 ## Per-script detail
 
@@ -168,7 +185,7 @@ Two triage results are worth stating in prose because they change how the findin
 | `calendars-jalali-v26` | VERIFIED | 4+0 | 4/4 | 4/4 | isolated-log | verified-isolated | FAILED: ASSERTION_FAILED: first cell 2026-11-22 |
 | `calendars-usage-v26` | VERIFIED | 1+0 | 1/1 | 1/1 | isolated-log | verified-isolated | Error: ASSERTION_FAILED: input target not found: input[name="resource-id"] |
 | `calendars-v26` | PARTIAL | 7+1 | 7/8 | 7/8 | isolated-log | test-side:unpinned-locale | FAILED: ASSERTION_FAILED: month title December 2026 |
-| `context-menus-v26` | FAILED | 0+0 | 0/0 | 0/0 | isolated-log | test-side:runner-timeout | Error: WAIT_TIMEOUT: planner redirect |
+| `context-menus-v26` | VERIFIED | 1+0 | 0/0 | 0/0 | spec re-run (isolate | test-side:runner-timeout (fixed) | - |
 | `cost-capture-v26` | VERIFIED | 9+0 | 5/6 | 9/9 | isolated-log | verified-isolated | - |
 | `documents-binary-v26` | PARTIAL | 1+1 | 1/2 | 1/2 | isolated-log | needs-review | Error: download evidence.pdf did not appear in C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\do |
 | `documents-v26` | VERIFIED | 13+0 | 0/1 | 13/13 | isolated-log | verified-isolated | - |
@@ -200,8 +217,8 @@ Two triage results are worth stating in prose because they change how the findin
 | `roles-v26` | VERIFIED | 11+0 | 4/5 | 11/11 | isolated-log | verified-isolated | - |
 | `table-layout-line-numbers-prefs-v26` | PARTIAL | 4+1 | 3/4 | 4/5 | isolated-log | test-side:unpinned-locale | Error: ASSERTION_FAILED: WBS band fieldset is missing: قلم و رنگ جدول / ارتفاع ردیف / قالب باند WBS / نمایش |
 | `thresholds-v26` | VERIFIED | 13+0 | 0/1 | 13/13 | isolated-log | verified-isolated | - |
-| `toolbar-rails-v26` | FAILED | 0+0 | 0/0 | 0/0 | isolated-log | test-side:superseded-expectation | E2E FAILED: ASSERTION_FAILED: right rail renders 17 families |
-| `toolbars-v26` | BLOCKED | 0+0 | 0/0 | 0/0 | isolated-log | test-side:runner-timeout | - |
+| `toolbar-rails-v26` | VERIFIED | 1+0 | 0/0 | 0/0 | spec re-run (isolate | test-side:superseded-expectation (fixed) | - |
+| `toolbars-v26` | VERIFIED | 1+0 | 0/0 | 0/0 | spec re-run (isolate | test-side:runner-timeout (fixed) | - |
 | `tracking-v26` | VERIFIED | 7+0 | 0/1 | 7/7 | isolated-log | verified-isolated | - |
 | `wbs-cut-copy-paste-v26` | VERIFIED | 0+0 | 0/0 | 0/0 | isolated-log | verified-isolated | - |
 | `wbs-hierarchy-v26` | VERIFIED | 0+0 | 0/0 | 0/0 | isolated-log | verified-isolated | - |

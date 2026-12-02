@@ -1,0 +1,24 @@
+{
+  "contract": "cubi-workspace-shell-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:47:06.775Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "an unauthenticated deep link redirects to login and paints no shell",
+      "status": "fail",
+      "durationMs": 20890,
+      "error": "Error: WAIT_TIMEOUT: deep link without session document"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 0,
+  "failed": 1,
+  "finishedAt": "2026-12-01T07:47:27.825Z"
+}

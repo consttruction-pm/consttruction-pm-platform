@@ -1,29 +1,29 @@
 {
   "contract": "cubi-ws-005-register-context-menus.v1",
-  "testedCodeSha": "24d694d0",
-  "gitHead": "24d694d04d427fcb69ba2823cbeb76415816fb04",
-  "evidenceCommitSha": "24d694d0",
-  "baseUrl": "http://127.0.0.1:4193",
-  "startedAt": "2026-11-13T12:33:38.628Z",
+  "testedCodeSha": "203ea5cfa0d8037577c32d1bee1d18fd0651f650",
+  "gitHead": "203ea5cfa0d8037577c32d1bee1d18fd0651f650",
+  "evidenceCommitSha": null,
+  "baseUrl": "http://127.0.0.1:4712",
+  "startedAt": "2026-12-02T02:39:02.224Z",
   "fixtures": {
-    "risk": "E2E-WS5-RK-MWEYK5DY",
-    "threshold": "E2E-WS5-TH-MWEYK5DY",
-    "expense": "E2E-WS5-EX-MWEYK5DY",
-    "account": "E2E-WS5-CA-MWEYK5DY",
-    "report": "E2E-WS5-RP-MWEYK5DY"
+    "risk": "E2E-WS5-RK-MX5ION4O",
+    "threshold": "E2E-WS5-TH-MX5ION4O",
+    "expense": "E2E-WS5-EX-MX5ION4O",
+    "account": "E2E-WS5-CA-MX5ION4O",
+    "report": "E2E-WS5-RP-MX5ION4O"
   },
   "scenarios": [
     {
       "id": "01",
       "name": "Register menus act on the record under the pointer and expose only real commands",
       "status": "pass",
-      "at": "2026-11-13T12:33:46.464Z",
-      "durationMs": 5281,
+      "at": "2026-12-02T02:39:13.408Z",
+      "durationMs": 6793,
       "details": {
         "fixtures": {
           "risk": {
             "contract_version": "p6-risk-api.v1",
-            "risk_id": "E2E-WS5-RK-MWEYK5DY",
+            "risk_id": "E2E-WS5-RK-MX5ION4O",
             "title": "WS-005 context menu fixture",
             "description": "Created by the cross-window context-menu acceptance suite.",
             "category": "schedule",
@@ -43,7 +43,7 @@
           },
           "threshold": {
             "contract_version": "p6-threshold-api.v1",
-            "threshold_id": "E2E-WS5-TH-MWEYK5DY",
+            "threshold_id": "E2E-WS5-TH-MX5ION4O",
             "name": "WS-005 context menu threshold",
             "monitoring_subject": "cost",
             "parameter": "expense_actual_total",
@@ -58,7 +58,7 @@
           },
           "account": {
             "contract_version": "p6-cost-api.v1",
-            "account_id": "E2E-WS5-CA-MWEYK5DY",
+            "account_id": "E2E-WS5-CA-MX5ION4O",
             "name": "WS-005 context menu account",
             "parent_account_id": null,
             "description": null,
@@ -67,15 +67,15 @@
           },
           "expense": {
             "contract_version": "p6-cost-api.v1",
-            "expense_id": "E2E-WS5-EX-MWEYK5DY",
+            "expense_id": "E2E-WS5-EX-MX5ION4O",
             "name": "WS-005 context menu expense",
             "category": "equipment",
             "currency": "USD",
             "activity_id": null,
             "wbs_id": null,
-            "cost_account_id": "E2E-WS5-CA-MWEYK5DY",
+            "cost_account_id": "E2E-WS5-CA-MX5ION4O",
             "expense_date": null,
-            "accrual_date": null,
+            "accrual_type": null,
             "planned_amount": "100.00",
             "actual_amount": null,
             "remaining_amount": null,
@@ -84,7 +84,7 @@
           },
           "report": {
             "contract_version": "p6-report-api.v1",
-            "report_id": "E2E-WS5-RP-MWEYK5DY",
+            "report_id": "E2E-WS5-RP-MX5ION4O",
             "name": "WS-005 context menu report",
             "description": "",
             "subject": "activities",
@@ -109,8 +109,8 @@
       "id": "02",
       "name": "Menus open from Shift+F10 and the Context Menu key and restore focus on Escape",
       "status": "pass",
-      "at": "2026-11-13T12:33:51.909Z",
-      "durationMs": 5444,
+      "at": "2026-12-02T02:39:20.370Z",
+      "durationMs": 6962,
       "details": {
         "windows": 3
       }
@@ -119,8 +119,8 @@
       "id": "03",
       "name": "An outside click dismisses the register menu",
       "status": "pass",
-      "at": "2026-11-13T12:33:53.005Z",
-      "durationMs": 1096,
+      "at": "2026-12-02T02:39:21.952Z",
+      "durationMs": 1582,
       "details": {
         "dismissed": true
       }
@@ -129,8 +129,8 @@
       "id": "04",
       "name": "Commands invoke the real register controls (edit and cancel)",
       "status": "pass",
-      "at": "2026-11-13T12:33:57.187Z",
-      "durationMs": 4182,
+      "at": "2026-12-02T02:39:28.261Z",
+      "durationMs": 6309,
       "details": {
         "dispatched": 3
       }
@@ -139,19 +139,19 @@
       "id": "05",
       "name": "Run Report from the menu produces a real server-stored report run",
       "status": "pass",
-      "at": "2026-11-13T12:33:58.419Z",
-      "durationMs": 1232,
+      "at": "2026-12-02T02:39:29.822Z",
+      "durationMs": 1561,
       "details": {
         "rows": 14,
-        "meta": "RUN-E2E-WS5-RP-MWEYK5DY-1 · 14 rows · definition revision 1 · project revision 7"
+        "meta": "RUN-E2E-WS5-RP-MX5ION4O-1 · 14 rows · definition revision 1 · project revision 7"
       }
     },
     {
       "id": "06",
       "name": "Register menus and Activities menus never claim each other's window",
       "status": "pass",
-      "at": "2026-11-13T12:33:59.370Z",
-      "durationMs": 951,
+      "at": "2026-12-02T02:39:31.139Z",
+      "durationMs": 1317,
       "details": {
         "checked": true
       }
@@ -160,8 +160,8 @@
       "id": "07",
       "name": "A viewer gets disabled write commands with the permission reason",
       "status": "pass",
-      "at": "2026-11-13T12:34:03.045Z",
-      "durationMs": 3675,
+      "at": "2026-12-02T02:39:36.194Z",
+      "durationMs": 5055,
       "details": {
         "items": [
           {
@@ -185,8 +185,8 @@
       "id": "08",
       "name": "Persian renders the register menu right-to-left inside 1280x720",
       "status": "pass",
-      "at": "2026-11-13T12:34:07.648Z",
-      "durationMs": 4603,
+      "at": "2026-12-02T02:39:42.884Z",
+      "durationMs": 6691,
       "details": {
         "dir": "rtl"
       }
@@ -195,8 +195,8 @@
       "id": "09",
       "name": "Delete Risk from the menu removes the persisted record",
       "status": "pass",
-      "at": "2026-11-13T12:34:08.948Z",
-      "durationMs": 1300,
+      "at": "2026-12-02T02:39:44.710Z",
+      "durationMs": 1825,
       "details": {
         "status": 404
       }
@@ -245,9 +245,9 @@
         "position": "fixed",
         "rect": {
           "left": 509,
-          "top": 328,
+          "top": 362,
           "right": 753,
-          "bottom": 385,
+          "bottom": 419,
           "width": 244,
           "height": 57
         },
@@ -284,7 +284,7 @@
       "ok": true,
       "detail": {
         "focus": {
-          "riskId": "E2E-WS5-RK-MWEYK5DY",
+          "riskId": "E2E-WS5-RK-MX5ION4O",
           "thresholdId": null,
           "expenseId": null,
           "accountId": null,
@@ -338,9 +338,9 @@
         "position": "fixed",
         "rect": {
           "left": 726,
-          "top": 306,
+          "top": 340,
           "right": 970,
-          "bottom": 385,
+          "bottom": 419,
           "width": 244,
           "height": 79
         },
@@ -378,7 +378,7 @@
       "detail": {
         "focus": {
           "riskId": null,
-          "thresholdId": "E2E-WS5-TH-MWEYK5DY",
+          "thresholdId": "E2E-WS5-TH-MX5ION4O",
           "expenseId": null,
           "accountId": null,
           "reportId": null
@@ -428,9 +428,9 @@
         "position": "fixed",
         "rect": {
           "left": 726,
-          "top": 271,
+          "top": 305,
           "right": 970,
-          "bottom": 328,
+          "bottom": 362,
           "width": 244,
           "height": 57
         },
@@ -469,7 +469,7 @@
         "focus": {
           "riskId": null,
           "thresholdId": null,
-          "expenseId": "E2E-WS5-EX-MWEYK5DY",
+          "expenseId": "E2E-WS5-EX-MX5ION4O",
           "accountId": null,
           "reportId": null
         },
@@ -524,9 +524,9 @@
         "position": "fixed",
         "rect": {
           "left": 726,
-          "top": 570,
+          "top": 604,
           "right": 970,
-          "bottom": 671,
+          "bottom": 705,
           "width": 244,
           "height": 101
         },
@@ -566,7 +566,7 @@
           "riskId": null,
           "thresholdId": null,
           "expenseId": null,
-          "accountId": "E2E-WS5-CA-MWEYK5DY",
+          "accountId": "E2E-WS5-CA-MX5ION4O",
           "reportId": null
         },
         "key": "accountId"
@@ -617,9 +617,9 @@
         "position": "fixed",
         "rect": {
           "left": 298,
-          "top": 295,
+          "top": 329,
           "right": 542,
-          "bottom": 374,
+          "bottom": 408,
           "width": 244,
           "height": 79
         },
@@ -660,7 +660,7 @@
           "thresholdId": null,
           "expenseId": null,
           "accountId": null,
-          "reportId": "E2E-WS5-RP-MWEYK5DY"
+          "reportId": "E2E-WS5-RP-MX5ION4O"
         },
         "key": "reportId"
       }
@@ -691,7 +691,7 @@
         "after": null,
         "focus": {
           "tag": "TR",
-          "riskId": "E2E-WS5-RK-MWEYK5DY",
+          "riskId": "E2E-WS5-RK-MX5ION4O",
           "thresholdId": null,
           "expenseId": null,
           "accountId": null,
@@ -737,7 +737,7 @@
           "riskId": null,
           "thresholdId": null,
           "expenseId": null,
-          "accountId": "E2E-WS5-CA-MWEYK5DY",
+          "accountId": "E2E-WS5-CA-MX5ION4O",
           "reportId": null
         },
         "key": "accountId"
@@ -781,7 +781,7 @@
           "thresholdId": null,
           "expenseId": null,
           "accountId": null,
-          "reportId": "E2E-WS5-RP-MWEYK5DY"
+          "reportId": "E2E-WS5-RP-MX5ION4O"
         },
         "key": "reportId"
       }
@@ -817,7 +817,7 @@
       "detail": {
         "form": {
           "visible": true,
-          "id": "E2E-WS5-RK-MWEYK5DY",
+          "id": "E2E-WS5-RK-MX5ION4O",
           "readonly": true
         },
         "command": "risk-edit"
@@ -836,7 +836,7 @@
       "detail": {
         "form": {
           "visible": true,
-          "id": "E2E-WS5-TH-MWEYK5DY",
+          "id": "E2E-WS5-TH-MX5ION4O",
           "readonly": true
         },
         "command": "threshold-edit"
@@ -855,7 +855,7 @@
       "detail": {
         "form": {
           "visible": true,
-          "id": "E2E-WS5-CA-MWEYK5DY",
+          "id": "E2E-WS5-CA-MX5ION4O",
           "readonly": true
         },
         "command": "cost-account-edit"
@@ -873,7 +873,7 @@
       "ok": true,
       "detail": {
         "rows": 14,
-        "meta": "RUN-E2E-WS5-RP-MWEYK5DY-1 · 14 rows · definition revision 1 · project revision 7"
+        "meta": "RUN-E2E-WS5-RP-MX5ION4O-1 · 14 rows · definition revision 1 · project revision 7"
       }
     },
     {
@@ -890,16 +890,16 @@
         "kind": "table-activity",
         "commands": [
           "details",
-          "cut",
-          "copy",
-          "paste",
-          "fill-down",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
           "add",
-          "delete",
-          "dissolve",
-          "renumber",
-          "export-excel",
-          "assign",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
           "link",
           "columns",
           "line-numbers",
@@ -997,9 +997,9 @@
         ],
         "rect": {
           "left": 829,
-          "top": 304,
+          "top": 338,
           "right": 1073,
-          "bottom": 361,
+          "bottom": 395,
           "width": 244,
           "height": 57
         },
@@ -1016,9 +1016,9 @@
       "detail": {
         "rect": {
           "left": 967,
-          "top": 318,
+          "top": 352,
           "right": 1211,
-          "bottom": 375,
+          "bottom": 409,
           "width": 244,
           "height": 57
         },
@@ -1028,7 +1028,7 @@
         },
         "point": {
           "x": 1213,
-          "y": 316
+          "y": 350
         }
       }
     },
@@ -1059,6 +1059,6 @@
   "apiFailures": [],
   "passed": 65,
   "failed": 0,
-  "finishedAt": "2026-11-13T12:34:08.962Z",
+  "finishedAt": "2026-12-02T02:39:44.761Z",
   "status": "passed"
 }

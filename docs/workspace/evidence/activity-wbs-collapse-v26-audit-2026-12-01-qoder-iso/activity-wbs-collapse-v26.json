@@ -1,0 +1,23 @@
+{
+  "contract": "cubi-activity-wbs-collapse-v26.v1",
+  "baseUrl": "http://127.0.0.1:4510",
+  "gitHead": "1a67c02a07eba29da3ad84a06e2296c7e7b287c4",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:10:41.157Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "one band toggle hides exactly its activities in both panes",
+      "status": "fail",
+      "at": "2026-12-01T09:10:47.049Z",
+      "error": "Error: ASSERTION_FAILED: toggle title after collapse is بازکردن شاخهٔ ساختار شکست\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:50:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:372:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:61:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:358:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 0,
+  "failed": 1
+}

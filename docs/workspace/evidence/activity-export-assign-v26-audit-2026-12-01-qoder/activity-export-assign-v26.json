@@ -1,0 +1,31 @@
+{
+  "contract": "cubi-activity-export-assign-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "capturedAt": "2026-12-01T06:55:19.939Z",
+  "scenarios": [
+    {
+      "exportLabel": "خروجی اکسل",
+      "assignLabel": "تخصیص",
+      "selectedActivity": "A110",
+      "id": "01",
+      "name": "منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T06:55:25.207Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: notice digest line: activities.xlsx · 6072 بایت · هش تأیید شد\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:48:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:245:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:59:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:213:5)",
+      "id": "02",
+      "name": "Export to Excel یک activities.xlsx واقعی با هش تأییدشدهٔ پاسخ دانلود می‌کند",
+      "status": "fail",
+      "at": "2026-12-01T06:55:25.402Z"
+    }
+  ],
+  "screenshots": [
+    "01-row-menu-enabled.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

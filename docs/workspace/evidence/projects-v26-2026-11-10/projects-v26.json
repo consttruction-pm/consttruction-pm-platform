@@ -1,19 +1,34 @@
 {
   "contract": "cubi-projects-v26.v1",
-  "baseUrl": "http://127.0.0.1:4186",
-  "gitHead": "cb9cc0021d8fb4295a144f6d00a1722caea79624",
-  "capturedAt": "2026-11-10T10:33:44.700Z",
+  "baseUrl": "http://127.0.0.1:4517",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "capturedAt": "2026-12-01T13:18:26.351Z",
   "scenarios": [
     {
       "id": "01",
       "name": "پنجرهٔ Projects دقیقاً پروژه‌های مجاز نشست را از سرور نشان می‌دهد",
       "status": "pass",
-      "at": "2026-11-10T10:33:49.469Z",
+      "at": "2026-12-01T13:18:32.822Z",
       "rows": [
+        {
+          "id": "CUBI-REF-003",
+          "name": "Advanced Materials Manufacturing Facility",
+          "current": false
+        },
+        {
+          "id": "CUBI-REF-002",
+          "name": "Regional Water Treatment & Transmission Program",
+          "current": false
+        },
         {
           "id": "preview-rps-01",
           "name": "Riverside Pump Station Upgrade",
           "current": true
+        },
+        {
+          "id": "CUBI-REF-001",
+          "name": "South Caspian Petrochemical Complex Expansion",
+          "current": false
         },
         {
           "id": "preview-nse-02",
@@ -27,7 +42,7 @@
       "id": "02",
       "name": "نوار عنوان و تب General جزئیات، رکورد مرجع پروژه را نشان می‌دهند",
       "status": "pass",
-      "at": "2026-11-10T10:33:49.561Z",
+      "at": "2026-12-01T13:18:32.978Z",
       "header": "Riverside Pump Station Upgrade",
       "fields": [
         {
@@ -37,6 +52,14 @@
         {
           "label": "Project ID",
           "value": "preview-rps-01"
+        },
+        {
+          "label": "Business Domain",
+          "value": "Infrastructure"
+        },
+        {
+          "label": "Status",
+          "value": "Active"
         },
         {
           "label": "Description",
@@ -67,12 +90,48 @@
           "value": "Gregorian"
         },
         {
+          "label": "Default activity type",
+          "value": "Task Dependent"
+        },
+        {
+          "label": "Percent complete type",
+          "value": "Duration"
+        },
+        {
+          "label": "Duration type",
+          "value": "Fixed Duration & Units"
+        },
+        {
+          "label": "Default cost account",
+          "value": "—"
+        },
+        {
+          "label": "Activity ID prefix",
+          "value": "—"
+        },
+        {
+          "label": "Activity ID suffix",
+          "value": "—"
+        },
+        {
+          "label": "ID increment",
+          "value": "10"
+        },
+        {
+          "label": "Increment from selected activity",
+          "value": "No"
+        },
+        {
           "label": "Date System",
           "value": "Gregorian"
         },
         {
           "label": "Primary Calendar",
           "value": "CUBI-RPS-CAL"
+        },
+        {
+          "label": "Business Domain",
+          "value": "Infrastructure"
         },
         {
           "label": "Settings revision",
@@ -84,7 +143,7 @@
       "id": "03",
       "name": "تب Dates تاریخ برنامه‌ای را نشان می‌دهد و تب Settings مرزهای واقعی رکورد را اعلام می‌کند",
       "status": "pass",
-      "at": "2026-11-10T10:33:50.353Z",
+      "at": "2026-12-01T13:18:33.824Z",
       "dates": "Planned Start shown",
       "settings": "honest boundary shown"
     },
@@ -92,27 +151,15 @@
       "id": "04",
       "name": "Riverside Pump Station Upgrade",
       "status": "pass",
-      "at": "2026-11-10T10:33:50.790Z",
+      "at": "2026-12-01T13:18:34.366Z",
       "revision": "Configuration revision R0"
     },
     {
       "id": "05",
       "name": "بازکردن پروژهٔ دوم از جدول، محیط کار همان پروژه را از سرور دوباره می‌خواند",
-      "status": "pass",
-      "at": "2026-11-10T10:33:52.003Z",
-      "context": "preview-nse-02",
-      "header": "نوسازی سامانه شرقی",
-      "current": "preview-nse-02"
-    },
-    {
-      "id": "06",
-      "name": "بازگشت به پروژهٔ اول، رکورد و جدول قبلی را بازمی‌گرداند",
-      "status": "pass",
-      "at": "2026-11-10T10:33:53.246Z",
-      "context": "preview-rps-01",
-      "header": "Riverside Pump Station Upgrade",
-      "exceptions": 0,
-      "consoleErrors": 0
+      "status": "fail",
+      "at": "2026-12-01T13:18:50.126Z",
+      "error": "Error: WAIT_TIMEOUT: authoritative record for preview-nse-02\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)\n    at async clickProject (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:168:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:315:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:49:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/projects-v26.mjs:314:5)"
     }
   ],
   "screenshots": [
@@ -120,12 +167,10 @@
     "02-project-details-general.png",
     "03-project-details-dates.png",
     "04-project-details-settings.png",
-    "05-project-settings-dialog.png",
-    "06-switched-to-second-project.png",
-    "07-restored-first-project.png"
+    "05-project-settings-dialog.png"
   ],
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-10T10:33:53.246Z"
+  "finishedAt": "2026-12-01T13:18:50.126Z"
 }

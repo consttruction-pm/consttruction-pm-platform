@@ -1,0 +1,76 @@
+{
+  "baseUrl": "http://127.0.0.1:50005",
+  "initial": {
+    "lang": "fa",
+    "dir": "rtl",
+    "focus": "BODY||پروژهٔ جدید…",
+    "focusEditable": false,
+    "focusTarget": "BODY",
+    "dialogs": [],
+    "popups": [],
+    "activeWindow": "schedule",
+    "openWindows": [
+      "schedule*",
+      "project"
+    ],
+    "adminTab": null,
+    "surfaces": [],
+    "visibleRows": 14,
+    "columnCount": 8,
+    "drawers": [],
+    "opens": [],
+    "opNotice": "|",
+    "selectedRows": 0,
+    "selectedId": null,
+    "focusRowId": null,
+    "notice": "",
+    "dirty": "",
+    "printCalls": 0,
+    "layout": {
+      "top": "table-gantt",
+      "bottom": "details",
+      "layoutDialog": {
+        "top": "table-gantt",
+        "bottom": "details"
+      },
+      "detailsHidden": false,
+      "detailsCollapsed": "false",
+      "timescale": "2,primary,quarter-month,calendar",
+      "ticks": 4,
+      "collapsedBranches": 0,
+      "ganttHidden": false,
+      "chrome": {
+        "cubiTheme": "classic",
+        "cubiColorScheme": "light",
+        "tableDensity": "compact",
+        "tableRowMode": "fixed",
+        "showIcons": "true",
+        "chromeTitle": "true",
+        "chromeMenu": "true",
+        "chromeStatus": "true",
+        "chromeRails": "true",
+        "lineNumbers": "false"
+      },
+      "lineNumbers": 0,
+      "rail": {
+        "families": "navigation,project,planning,resources-cost,information,administration,project-tools,assign,edit,layout,print,action,administrator,bottom-layout,display,find,dictionaries,publish,standard-reports,tools,activity,critical-check,schedule",
+        "buttons": "navigation:nav.all,navigation:nav.projects,navigation:nav.wbs,navigation:nav.activities,navigation:nav.progress,navigation:nav.resources,navigation:nav.assignments,navigation:nav.calendars,navigation:nav.roles,navigation:nav.cost,navigation:nav.expenses,navigation:nav.documents,navigation:nav.reports,navigation:nav.tracking,navigation:nav.risks,navigation:nav.issues,navigation:nav.thresholds,navigation:nav.control,navigation:nav.settings,navigation:nav.administration,navigation:nav.exchange,navigation:nav.backup,project:project.properties,project:project.interchange,project:project.baselines,planning:planning.add-wbs,planning:planning.add-activity,planning:planning.collapse-to,planning:tools.schedule,resources-cost:resources.create,resources-cost:assignments.create,resources-cost:roles.create,resources-cost:expenses.create,resources-cost:thresholds.create,resources-cost:calendars.create,information:documents.create,information:risks.create,information:issues.create,information:reports.wizard,administration:forms.open,administration:prefs.user,administration:admin.language,administration:admin.permissions,project-tools:project.interchange,project-tools:project.baselines,project-tools:project.additional-activities,project-tools:tools.refresh,assign:resources.create,assign:assignments.create,assign:assign.activity,edit:edit.undo,edit:edit.redo,edit:edit.select-all,edit:edit.link,edit:edit.unlink,edit:edit.fill-down,edit:edit.dissolve,layout:layout.open,layout:layout.save,layout:layout.save-as,layout:layout.bars,layout:layout.columns,layout:layout.timescale,layout:layout.filters,layout:layout.group-sort,layout:layout.group-wbs,layout:layout.line-numbers,layout:layout.font-row,layout:prefs.user,print:print.print,print:print.page-setup,action:action.comments,action:action.notes,action:action.details,action:action.proposals,action:action.assistant,action:action.help,administrator:prefs.user,administrator:enterprise.users,administrator:enterprise.security,administrator:enterprise.currencies,administrator:enterprise.audit,administrator:admin.language,administrator:admin.calendar,administrator:admin.permissions,administrator:admin.categories,administrator:admin.settings,bottom-layout:bottom.details,bottom-layout:bottom.trace,bottom-layout:bottom.usage-profile,bottom-layout:bottom.usage-spreadsheet,bottom-layout:bottom.none,display:display.zoom-in,display:display.zoom-out,display:display.fit,display:display.panels,display:display.gantt,display:display.expand-all,display:display.collapse-all,display:display.collapse-to,display:display.fullscreen,find:edit.select-all,find:find.find,find:find.next,dictionaries:enterprise.udfs,dictionaries:dict.activity-codes,dictionaries:dict.resource-codes,dictionaries:dict.project-codes,publish:publish.pdf,publish:publish.excel,publish:publish.web,standard-reports:print.print,standard-reports:reports.open,standard-reports:reports.tracking,standard-reports:reports.wizard,tools:project.interchange,tools:forms.open,tools:tools.refresh,tools:tools.schedule,tools:tools.options,tools:tools.formula,tools:tools.reference,activity:planning.add-wbs,activity:planning.add-activity,activity:layout.group-wbs,activity:activity.edit,activity:activity.predecessors,activity:activity.successors,critical-check:planning.collapse-to,critical-check:display.collapse-to,critical-check:tools.schedule,critical-check:critical.expand-all,critical-check:critical.collapse-all,schedule:tools.schedule,schedule:tools.options,schedule:tools.formula,schedule:tools.reference",
+        "styles": "icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon,icon",
+        "labels": ",,,,,,,,,,,,,,,,,,,,,,,,مدیریت خط مبنا هنوز در,,,,,,,,,,,,,,ساخت گزارش هنوز در این,,,,به نقش مدیر پروژه نیاز,,مدیریت خط مبنا هنوز در,CUBI برای هر پروژه یک ,,,,ابتدا یک فعالیت را در ,,تغییری برای اعمال دوبا,,ابتدا یک فعالیت را در ,برای قطع پیوند، دست‌کم,پرکردن به پایین به سلو,انحلال باند WBS قراردا,,,,,,,,,,,,,,چاپ از دیالوگ چاپ مرور,,,,,,,,به نقش مدیر پروژه نیاز,به نقش مدیر پروژه نیاز,به نقش مدیر پروژه نیاز,به نقش مدیر پروژه نیاز,,,به نقش مدیر پروژه نیاز,به نقش مدیر پروژه نیاز,به نقش مدیر پروژه نیاز,,ابتدا یک فعالیت را در ,,,,,,,,,,,,,,,,به نقش مدیر پروژه نیاز,واژه‌نامه‌های کد سازما,واژه‌نامه‌های کد سازما,واژه‌نامه‌های کد سازما,انتشار به موتور گزارش ,انتشار به موتور گزارش ,انتشار به موتور گزارش ,,,,ساخت گزارش هنوز در این,,,,,,,,,,,ابتدا یک فعالیت را در ,ابتدا یک فعالیت را در ,ابتدا یک فعالیت را در ,,,,,,,,,",
+        "captions": "navigation:nav.all=همهٔ منوها,navigation:nav.projects=پروژه‌ها,navigation:nav.wbs=ساختار شکست,navigation:nav.activities=فعالیت‌ها,navigation:nav.progress=پیشرفت,navigation:nav.resources=منابع,navigation:nav.assignments=تخصیص‌ها,navigation:nav.calendars=تقویم‌ها,navigation:nav.roles=نقش‌ها,navigation:nav.cost=هزینه,navigation:nav.expenses=هزینه‌ها,navigation:nav.documents=اسناد,navigation:nav.reports=گزارش‌ها,navigation:nav.tracking=رهگیری,navigation:nav.risks=ریسک‌ها,navigation:nav.issues=مسائل,navigation:nav.thresholds=آستانه‌ها,navigation:nav.control=کنترل,navigation:nav.settings=تنظیمات,navigation:nav.administration=مدیریت,navigation:nav.exchange=ورود / خروجی,navigation:nav.backup=پشتیبان‌گیری / بازیابی,project:project.properties=مشخصات پروژه,project:project.interchange=ورود / خروجی,project:project.baselines=خطوط مبنا,planning:planning.add-wbs=افزودن WBS,planning:planning.add-activity=افزودن فعالیت,planning:planning.collapse-to=بستن تا,planning:tools.schedule=زمان‌بندی,resources-cost:resources.create=منبع جدید,resources-cost:assignments.create=تخصیص جدید,resources-cost:roles.create=نقش جدید,resources-cost:expenses.create=هزینهٔ جدید,resources-cost:thresholds.create=آستانهٔ جدید,resources-cost:calendars.create=تقویم جدید,information:documents.create=سند جدید,information:risks.create=ریسک جدید,information:issues.create=مسئلهٔ جدید,information:reports.wizard=جادوگر گزارش,administration:forms.open=فرم‌ساز,administration:prefs.user=ترجیحات کاربر,administration:admin.language=زبان,administration:admin.permissions=ماتریس دسترسی,project-tools:project.interchange=ورود / خروجی,project-tools:project.baselines=خطوط مبنا,project-tools:project.additional-activities=نمای فعالیت‌های بیشتر,project-tools:tools.refresh=به‌روزرسانی,assign:resources.create=منبع جدید,assign:assignments.create=تخصیص جدید,assign:assign.activity=تخصیص منابع,edit:edit.undo=بازگردانی,edit:edit.redo=تکرار,edit:edit.select-all=انتخاب همه,edit:edit.link=پیوند,edit:edit.unlink=قطع پیوند,edit:edit.fill-down=پرکردن به پایین,edit:edit.dissolve=انحلال,layout:layout.open=بازکردن چیدمان,layout:layout.save=ذخیرهٔ چیدمان,layout:layout.save-as=ذخیرهٔ چیدمان با نام,layout:layout.bars=میله‌ها,layout:layout.columns=ستون‌ها,layout:layout.timescale=مقیاس زمانی,layout:layout.filters=فیلترها,layout:layout.group-sort=گروه و ترتیب,layout:layout.group-wbs=گروه‌بندی بر اساس WBS,layout:layout.line-numbers=شمارهٔ ردیف,layout:layout.font-row=قلم جدول,layout:prefs.user=ترجیحات کاربر,print:print.print=چاپ,print:print.page-setup=تنظیم صفحه,action:action.comments=نظرات,action:action.notes=دفترچه,action:action.details=جزئیات رکورد,action:action.proposals=اقدامات پیشنهادی,action:action.assistant=دستیار CUBI,action:action.help=راهنما,administrator:prefs.user=ترجیحات کاربر,administrator:enterprise.users=کاربران,administrator:enterprise.security=پروفایل‌های امنیتی,administrator:enterprise.currencies=ارزها,administrator:enterprise.audit=تاریخچهٔ ممیزی,administrator:admin.language=زبان,administrator:admin.calendar=نمایش تقویم,administrator:admin.permissions=ماتریس دسترسی,administrator:admin.categories=دسته‌ها,administrator:admin.settings=مدیریت,bottom-layout:bottom.details=نمایش جزئیات,bottom-layout:bottom.trace=نمایش ردیابی منطق,bottom-layout:bottom.usage-profile=نمایش نمودار استفاده,bottom-layout:bottom.usage-spreadsheet=نمایش جدول استفاده,bottom-layout:bottom.none=پنهان‌کردن جزئیات,display:display.zoom-in=بزرگ‌نمایی,display:display.zoom-out=کوچک‌نمایی,display:display.fit=تناسب,display:display.panels=پنل‌ها,display:display.gantt=نمودار گانت,display:display.expand-all=بازکردن همه,display:display.collapse-all=بستن همه,display:display.collapse-to=بستن تا,display:display.fullscreen=تمام‌صفحه,find:edit.select-all=انتخاب همه,find:find.find=یافتن,find:find.next=یافتن مورد بعدی,dictionaries:enterprise.udfs=فیلدهای سفارشی,dictionaries:dict.activity-codes=کدهای فعالیت,dictionaries:dict.resource-codes=کدهای منابع,dictionaries:dict.project-codes=کدهای پروژه,publish:publish.pdf=انتشار به PDF,publish:publish.excel=انتشار به Excel,publish:publish.web=انتشار به وب,standard-reports:print.print=چاپ,standard-reports:reports.open=گزارش‌ها,standard-reports:reports.tracking=رهگیری,standard-reports:reports.wizard=جادوگر گزارش,tools:project.interchange=ورود / خروجی,tools:forms.open=فرم‌ساز,tools:tools.refresh=به‌روزرسانی,tools:tools.schedule=زمان‌بندی,tools:tools.options=تنظیمات زمان‌بندی,tools:tools.formula=ویرایشگر فرمول,tools:tools.reference=مرجع زمان‌بندی,activity:planning.add-wbs=افزودن WBS,activity:planning.add-activity=افزودن فعالیت,activity:layout.group-wbs=گروه‌بندی بر اساس WBS,activity:activity.edit=ویرایش فعالیت,activity:activity.predecessors=پیش‌نیازها,activity:activity.successors=پس‌نیازها,critical-check:planning.collapse-to=بستن تا,critical-check:display.collapse-to=بستن تا,critical-check:tools.schedule=زمان‌بندی,critical-check:critical.expand-all=بازکردن همه,critical-check:critical.collapse-all=بستن همه,schedule:tools.schedule=زمان‌بندی,schedule:tools.options=تنظیمات زمان‌بندی,schedule:tools.formula=ویرایشگر فرمول,schedule:tools.reference=مرجع زمان‌بندی",
+        "hidden": 0,
+        "separators": 0,
+        "locked": null,
+        "lock_icon": "settings"
+      },
+      "elementCount": 12959
+    }
+  },
+  "ran": [
+    {
+      "phase": "en",
+      "status": "ok"
+    }
+  ],
+  "baseline_resets": 0
+}

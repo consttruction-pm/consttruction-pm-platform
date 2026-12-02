@@ -1,0 +1,26 @@
+{
+  "contract": "cubi-administration-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:12:42.106Z",
+  "categoryEntry": "E2E-CAT-MX4D0PNW",
+  "idempotentEntry": "E2E-IDEM-MX4D0PNW",
+  "periodId": "E2E-PERIOD-MX4D0PNW",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: permissions 19\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:64:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:336:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:75:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:322:5)",
+      "id": "01",
+      "name": "ترجیحات پیش‌فرض، چهار زبانه و ماتریس مشتق‌شده از سیاست مرجع خوانده می‌شود",
+      "status": "fail",
+      "at": "2026-12-01T07:12:55.731Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "fail",
+  "error": "Error: ASSERTION_FAILED: permissions 19\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:64:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:336:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:75:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:322:5)"
+}

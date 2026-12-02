@@ -1,0 +1,569 @@
+{
+  "at": "2026-12-02T04:03:45.938Z",
+  "surfaces": [
+    {
+      "surface": "toolbar-rail",
+      "selector": "[data-tool-rail] [data-tool-rail-button]",
+      "steps": [
+        {
+          "name": "open-menu",
+          "clicked": true,
+          "buttons_before": 137,
+          "buttons_after": 137,
+          "delta": "reordered",
+          "prefs": "{}"
+        },
+        {
+          "name": "hide-button",
+          "clicked": "clicked",
+          "buttons_before": 137,
+          "buttons_after": 136,
+          "delta": "-navigation:nav.all",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":false},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\"\"}"
+        },
+        {
+          "name": "reopen-menu",
+          "clicked": true,
+          "buttons_before": 136,
+          "buttons_after": 136,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":false},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\"\"}"
+        },
+        {
+          "name": "reset-family",
+          "clicked": "clicked:navigation of 1 row(s)",
+          "buttons_before": 136,
+          "buttons_after": 137,
+          "delta": "+navigation:nav.all",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "reopen-after-reset",
+          "clicked": true,
+          "buttons_before": 137,
+          "buttons_after": 137,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "control-reset-all",
+          "clicked": "no-row",
+          "buttons_before": 137,
+          "buttons_after": 137,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        }
+      ],
+      "menu_rows": [
+        {
+          "action": "move-button",
+          "family": "navigation",
+          "key": "move-up",
+          "disabled": true,
+          "label": "Move UpThis is the first b"
+        },
+        {
+          "action": "move-button",
+          "family": "navigation",
+          "key": "move-down",
+          "disabled": false,
+          "label": "Move Down"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:project",
+          "disabled": true,
+          "label": "Project (Left rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:planning",
+          "disabled": true,
+          "label": "Planning (Left rail)This b"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:resources-cost",
+          "disabled": true,
+          "label": "Resources & Cost (Left rai"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:information",
+          "disabled": true,
+          "label": "Information (Left rail)Thi"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:administration",
+          "disabled": true,
+          "label": "CUBI Administration (Left "
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:project-tools",
+          "disabled": true,
+          "label": "Project Tools (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:assign",
+          "disabled": true,
+          "label": "Assign (Right rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:edit",
+          "disabled": true,
+          "label": "Edit (Right rail)This butt"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:layout",
+          "disabled": true,
+          "label": "Layout (Right rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:print",
+          "disabled": true,
+          "label": "Print (Right rail)This but"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:action",
+          "disabled": true,
+          "label": "Action (Right rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:administrator",
+          "disabled": true,
+          "label": "Administrator (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:bottom-layout",
+          "disabled": true,
+          "label": "Bottom Layout (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:display",
+          "disabled": true,
+          "label": "Display (Right rail)This b"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:find",
+          "disabled": true,
+          "label": "Find (Right rail)This butt"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:dictionaries",
+          "disabled": true,
+          "label": "Dictionaries (Right rail)T"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:publish",
+          "disabled": true,
+          "label": "Publish (Right rail)This b"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:standard-reports",
+          "disabled": true,
+          "label": "Standard Reports (Right ra"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:tools",
+          "disabled": true,
+          "label": "Tools (Right rail)This but"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:activity",
+          "disabled": true,
+          "label": "Activity (Right rail)This "
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:critical-check",
+          "disabled": true,
+          "label": "Critical Check (Right rail"
+        },
+        {
+          "action": "move-to-family",
+          "family": "navigation",
+          "key": "move:schedule",
+          "disabled": true,
+          "label": "Schedule (Right rail)This "
+        },
+        {
+          "action": "hide-button",
+          "family": "navigation",
+          "key": "hide",
+          "disabled": false,
+          "label": "Hide Button"
+        },
+        {
+          "action": "reset-rename",
+          "family": "navigation",
+          "key": "rename-reset",
+          "disabled": false,
+          "label": "Reset"
+        },
+        {
+          "action": "style-family",
+          "family": "navigation",
+          "key": "style:icon",
+          "disabled": false,
+          "label": "✓Default Style (Icon)"
+        },
+        {
+          "action": "style-family",
+          "family": "navigation",
+          "key": "style:text",
+          "disabled": false,
+          "label": "Text Only"
+        },
+        {
+          "action": "style-family",
+          "family": "navigation",
+          "key": "style:both",
+          "disabled": false,
+          "label": "Image and Text"
+        },
+        {
+          "action": "toggle-separator",
+          "family": "navigation",
+          "key": "separator",
+          "disabled": false,
+          "label": "Begin a Group"
+        },
+        {
+          "action": "reset-family",
+          "family": "navigation",
+          "key": "reset",
+          "disabled": false,
+          "label": "Reset Toolbar"
+        }
+      ],
+      "reset_rows_seen": [
+        {
+          "action": "reset-family",
+          "family": "navigation",
+          "key": "reset",
+          "disabled": false,
+          "label": "Reset Toolbar"
+        }
+      ]
+    },
+    {
+      "surface": "toolbar-rail-multi",
+      "selector": "[data-tool-rail-button][data-tool-command-id=\"prefs.user\"]",
+      "steps": [
+        {
+          "name": "open-menu",
+          "clicked": true,
+          "buttons_before": 137,
+          "buttons_after": 137,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "hide-button",
+          "clicked": "clicked",
+          "buttons_before": 137,
+          "buttons_after": 136,
+          "delta": "-administration:prefs.user",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "reopen-menu",
+          "clicked": true,
+          "buttons_before": 136,
+          "buttons_after": 136,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "reset-family",
+          "clicked": "clicked:layout of 1 row(s)",
+          "buttons_before": 136,
+          "buttons_after": 136,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "reopen-after-reset",
+          "clicked": true,
+          "buttons_before": 136,
+          "buttons_after": 136,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        },
+        {
+          "name": "control-reset-all",
+          "clicked": "no-row",
+          "buttons_before": 136,
+          "buttons_after": 136,
+          "delta": "reordered",
+          "prefs": "{\"cubi:workspace-toolbars:v2:preview-planner\":\"{\\\"version\\\":2,\\\"workspaces\\\":{\\\"project:preview-rps-01\\\":{\\\"locked\\\":false,\\\"families\\\":[{\\\"id\\\":\\\"navigation\\\",\\\"rail\\\":\\\"left\\\",\\\"visible\\\":true,\\\"style\\\":\\\"icon\\\",\\\"buttons\\\":[{\\\"id\\\":\\\"nav.all\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.projects\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.wbs\\\",\\\"visible\\\":true},{\\\"id\\\":\\\"nav.activities\\\",\\\"visible\\\":true},{\\\"id\\\":\"}"
+        }
+      ],
+      "menu_rows": [
+        {
+          "action": "move-button",
+          "family": "administration",
+          "key": "move-up",
+          "disabled": false,
+          "label": "Move Up"
+        },
+        {
+          "action": "move-button",
+          "family": "administration",
+          "key": "move-down",
+          "disabled": false,
+          "label": "Move Down"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:navigation",
+          "disabled": true,
+          "label": "Navigation (Left rail)This"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:project",
+          "disabled": true,
+          "label": "Project (Left rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:planning",
+          "disabled": true,
+          "label": "Planning (Left rail)This b"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:resources-cost",
+          "disabled": true,
+          "label": "Resources & Cost (Left rai"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:information",
+          "disabled": true,
+          "label": "Information (Left rail)Thi"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:project-tools",
+          "disabled": true,
+          "label": "Project Tools (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:assign",
+          "disabled": true,
+          "label": "Assign (Right rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:edit",
+          "disabled": true,
+          "label": "Edit (Right rail)This butt"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:layout",
+          "disabled": false,
+          "label": "Layout (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:print",
+          "disabled": true,
+          "label": "Print (Right rail)This but"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:action",
+          "disabled": true,
+          "label": "Action (Right rail)This bu"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:administrator",
+          "disabled": false,
+          "label": "Administrator (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:bottom-layout",
+          "disabled": true,
+          "label": "Bottom Layout (Right rail)"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:display",
+          "disabled": true,
+          "label": "Display (Right rail)This b"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:find",
+          "disabled": true,
+          "label": "Find (Right rail)This butt"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:dictionaries",
+          "disabled": true,
+          "label": "Dictionaries (Right rail)T"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:publish",
+          "disabled": true,
+          "label": "Publish (Right rail)This b"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:standard-reports",
+          "disabled": true,
+          "label": "Standard Reports (Right ra"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:tools",
+          "disabled": true,
+          "label": "Tools (Right rail)This but"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:activity",
+          "disabled": true,
+          "label": "Activity (Right rail)This "
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:critical-check",
+          "disabled": true,
+          "label": "Critical Check (Right rail"
+        },
+        {
+          "action": "move-to-family",
+          "family": "administration",
+          "key": "move:schedule",
+          "disabled": true,
+          "label": "Schedule (Right rail)This "
+        },
+        {
+          "action": "hide-button",
+          "family": "administration",
+          "key": "hide",
+          "disabled": false,
+          "label": "Hide Button"
+        },
+        {
+          "action": "reset-rename",
+          "family": "administration",
+          "key": "rename-reset",
+          "disabled": false,
+          "label": "Reset"
+        },
+        {
+          "action": "style-family",
+          "family": "administration",
+          "key": "style:icon",
+          "disabled": false,
+          "label": "✓Default Style (Icon)"
+        },
+        {
+          "action": "style-family",
+          "family": "administration",
+          "key": "style:text",
+          "disabled": false,
+          "label": "Text Only"
+        },
+        {
+          "action": "style-family",
+          "family": "administration",
+          "key": "style:both",
+          "disabled": false,
+          "label": "Image and Text"
+        },
+        {
+          "action": "toggle-separator",
+          "family": "administration",
+          "key": "separator",
+          "disabled": false,
+          "label": "Begin a Group"
+        },
+        {
+          "action": "reset-family",
+          "family": "administration",
+          "key": "reset",
+          "disabled": false,
+          "label": "Reset Toolbar"
+        }
+      ],
+      "reset_rows_seen": [
+        {
+          "action": "reset-family",
+          "family": "layout",
+          "key": "reset",
+          "disabled": false,
+          "label": "Reset Toolbar"
+        }
+      ]
+    }
+  ]
+}

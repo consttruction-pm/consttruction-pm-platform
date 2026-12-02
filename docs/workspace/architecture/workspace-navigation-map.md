@@ -22,7 +22,7 @@ Companion to `workspace-information-architecture.md`. This file defines where ev
 | Export | `dialog:export` | — | Wired to existing interchange panel |
 | Print Preview | `dialog:print-preview` | — | Implement after print profile exists |
 | Print | `dialog:print` | Ctrl+P | Disabled until print is wired |
-| Recent Projects | `submenu:recent` | — | Max 5, from local preferences |
+| Recent Projects | `submenu:recent` | Alt+F, J | Max 4 (Help v26 p.43 "the last four projects"), from local preferences; each row opens through the canonical project-tab switch path |
 | Sign Out | `route:/preview/logout` / `/logout` | — | Server endpoint |
 
 ### Edit
