@@ -9003,6 +9003,41 @@ if (isDirectInvocation) {
 
 // The journey audit reuses this harness instead of duplicating CDP plumbing.
 // Importing this module must never start the full E2E suite.
+/* Locale pin shared by the v26 suites.
+   The preview baseline renders Persian while most suites were written against the English catalog, so
+   an assertion on visible copy measured whichever locale the previous scenario happened to leave in
+   the profile - 15 rows of docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv carry that cause. This
+   drives the same control a user drives (select[data-workspace-language], persisted under
+   cubi:workspace-locale and proven to survive refresh by the harness's own deep-link checks) and it
+   fails loudly when the product does not accept the locale, so a pinned run cannot pass by accident.
+   Scenarios that test Persian call it with "fa" themselves; nothing here weakens an assertion. */
+async function pinWorkspaceLanguage(page, locale) {
+  const applied = await page.evaluate(`(() => {
+    const select = document.querySelector("select[data-workspace-language]")
+      ?? document.querySelector("[data-workspace-language]");
+    if (!select) return { ok: false, reason: "the workspace language control is absent" };
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) {
+      return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
+    }
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return { ok: true };
+  })()`);
+  if (!applied?.ok) throw new Error(`pinWorkspaceLanguage(${locale}): ${applied?.reason}`);
+  let state = null;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    state = await page.evaluate(`(() => ({
+      lang: document.documentElement.getAttribute("lang"),
+      dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
+      selected: document.querySelector("select[data-workspace-language]")?.value ?? null,
+      stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
+    }))()`);
+    if (state.lang === locale && state.selected === locale) return state;
+    await sleep(200);
+  }
+  throw new Error(`pinWorkspaceLanguage(${locale}): the document never settled on the locale: ${JSON.stringify(state)}`);
+}
+
 export {
   Cdp,
   Page,
@@ -9012,4 +9047,5 @@ export {
   startManagedRuntime,
   gitHead,
   artifactsDir,
+  pinWorkspaceLanguage,
 };
