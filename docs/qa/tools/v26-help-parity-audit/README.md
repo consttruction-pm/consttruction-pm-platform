@@ -149,3 +149,15 @@ measured verdict in the divergence column, so nothing is quietly rewritten as if
   selector pointing at `layout`). The row then reset a family nothing had dirtied and was recorded as
   inert. The dirty step now changes the anchor's own family style, which `resetFamily` also undoes and
   which leaves the anchor in place.
+* `run-stage42-serial.sh` is the re-run that gives the third fix its own evidence. The diagnostic
+  deliberately still hides the button - that is what reproduces the stale anchor - and then presses the
+  reset row of the hidden family's own Add-or-Remove menu, but its `verify-restored` step split
+  `clicked:<family>:<command>` at index 1 and asked the rail for a button whose command was the family
+  name, so it printed `still-hidden` in the same record where the rail count had already gone back to
+  137. `stage40/reset-family.json` and `stage41/reset-family.json` carry the identical `at`, which is
+  how the defect survived the stage41 run: stage41 measured `PHASES=en` only and copied the older
+  diagnostic forward. `stage42/reset-family.json` is the first post-fix measurement and is internally
+  consistent: `reset-via-family-menu` takes the rail 136 -> 137 with `+navigation:nav.all` and
+  `+administration:prefs.user`, and `verify-restored` reports `present:nav.all` / `present:prefs.user`.
+  The following `reset-family` step then shows no delta, because nothing is dirty any more - which is
+  the whole explanation of the "inert Reset Toolbar" row, and why that row needed no product change.
