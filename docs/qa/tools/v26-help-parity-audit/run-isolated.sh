@@ -16,7 +16,11 @@ mkdir -p "$RUNDIR/logs" "$RUNDIR/db"
 
 export PYTHONPATH="$REPO/src"
 export CUBI_EVIDENCE_DATE="audit-2026-12-01-qoder-iso"
-export CUBI_TESTED_CODE_SHA="c7d356ee0a2d6d6ff6232a145c11da17a0a71d02"
+# The SHA has to be the code the run actually executed. The literal that used to sit here
+# (c7d356ee..., the pre-audit main) stayed behind after the audit commits, so an isolated run on
+# the audit branch recorded evidence against the wrong build. Read it from the worktree; an
+# explicit CUBI_TESTED_CODE_SHA in the environment still wins.
+export CUBI_TESTED_CODE_SHA="${CUBI_TESTED_CODE_SHA:-$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)}"
 
 cleanup_headless() {
   powershell -NoProfile -Command "

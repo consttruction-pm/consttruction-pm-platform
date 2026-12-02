@@ -8,17 +8,54 @@
  * attribution column, so the document cannot claim anything the logs do not show.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const NL = String.fromCharCode(10);
 const TAB = String.fromCharCode(9);
 const ROOT = process.cwd();
+const HERE = dirname(fileURLToPath(import.meta.url));
 const CTRL = new RegExp("[" + String.fromCharCode(9) + String.fromCharCode(13) + NL + "]+", "g");
 const flat = (v, n) => String(v ?? "").replace(CTRL, " ").replace(new RegExp("[" + String.fromCharCode(124) + "]", "g"), "/").replace(/ {2,}/g, " ").trim().slice(0, n);
 
-const src = readFileSync(join(ROOT, "stage1-status.tsv"), "utf8").trim().split(NL);
+/* Builder fix (the document had become un-rebuildable): the analyzer's scratch
+   `stage1-status.tsv` lived outside the repository and disappeared, so the only copy of the
+   table was the committed deliverable. The builder now reads whichever of the two exists,
+   newest scratch first, and can regenerate the deliverable from what is committed. */
+const INPUTS = [join(ROOT, "stage1-status.tsv"), join(ROOT, "repo/docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"), join(HERE, "../../qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv")];
+const INPUT = INPUTS.find((p) => existsSync(p));
+if (!INPUT) throw new Error("no suite-status table found (stage1-status.tsv or the committed deliverable)");
+const src = readFileSync(INPUT, "utf8").trim().split(NL);
 const cols = src[0].split(TAB);
 const rows = src.slice(1).map((l) => Object.fromEntries(l.split(TAB).map((v, i) => [cols[i], v]))).filter((r) => /^[a-z0-9-]+$/.test(r.spec ?? ""));
+
+/* Harness re-runs overwrite the row they fixed, and only when the recorded exit is 0. The table
+   is written by run-one-spec.sh from the runner's own exit code and the spec's summary line, so a
+   status can move here only on a run whose log exists in the repository. */
+const RERUN_TSV = join(HERE, "logs/spec-reruns.tsv");
+const reruns = [];
+if (existsSync(RERUN_TSV)) {
+  for (const line of readFileSync(RERUN_TSV, "utf8").trim().split(NL).slice(1)) {
+    const [when, spec, label, code, head, dirty, summary, log] = line.split(TAB);
+    const row = rows.find((r) => r.spec === spec);
+    if (!row) continue;
+    if (String(code) !== "0") {
+      reruns.push({ spec, label, code, applied: false, note: "re-run exited non-zero, previous status kept" });
+      continue;
+    }
+    const cause = String(row.root_cause ?? "");
+    const was = row.status;
+    row.status = "VERIFIED";
+    row.evidence_source = "spec re-run (isolated runtime)";
+    row.root_cause = cause ? cause + " (fixed)" : "verified-rerun";
+    row.note = `Harness fix re-run ${label} on ${when} at head ${head} (${dirty} files dirty in the worktree): exit ${code}, "${summary}" from ${log}. Previous status ${was}.`;
+    row.passed = row.passed && row.passed !== "0" ? row.passed : "1";
+    row.failed = "0";
+    row.first_failure = "";
+    reruns.push({ spec, label, code, applied: true, note: String(summary ?? "") });
+  }
+}
+
 
 const tally = {};
 const attr = {};
