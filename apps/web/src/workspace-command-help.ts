@@ -97,6 +97,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "tools.formula": "ENG-WS-UDF",
   "tools.options": "ENG-WS-ADMIN",
   "tools.reference": "ENG-WS-ACTIVITY-CODES",
+  // The command runs on the Progress window's stored-period section, whose window
+  // row in WORKSPACE_MENU_HELP is ENG-WS-TRACKING.
+  "tools.period-performance": "ENG-WS-TRACKING",
 
   // Create verbs.
   "calendars.create": "ENG-WS-CALENDARS",
@@ -150,7 +153,14 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "bottom.none": "CUBI-empty bottom pane; no P6 Professional topic",
   "display.fullscreen": "Browser fullscreen; no P6 Professional topic",
   "display.panels": "CUBI panel chrome; no P6 Professional topic",
+  // Help p.43 (Using Hot Keys) binds Alt+F, X to File > Exit, but that page is a
+  // key list rather than a command topic, and no traceability row carries it.
+  // CUBI's Exit leaves the browser module for the product home instead of closing
+  // a desktop application, so the row states the divergence instead of citing a
+  // page that does not describe it.
+  "file.exit": "File > Exit is listed on Help's hot-key page, not a command topic; CUBI's Exit leaves the browser module for the product home",
   "edit.find": "Find is CUBI's activity search; no traceability topic names it",
+  "edit.find-next": "Find Next repeats CUBI's activity search over the filtered rows; no traceability topic names it",
   "edit.cut": "P6 Professional Help records no Cut Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.copy": "P6 Professional Help records no Copy Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.paste": "P6 Professional Help records no Paste Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
@@ -159,6 +169,7 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "find.next": "Find Next is CUBI's activity search; no traceability topic names it",
   "forms.open": "CUBI forms catalogue; not a P6 Professional command",
   "help.about": "CUBI About dialog; not a P6 Professional window",
+  "help.documentation": "Opens CUBI's own documentation page, which is the destination rather than a P6 Professional command",
   "help.shortcuts": "CUBI shortcut dialog; not a P6 Professional window",
   "layout.line-numbers": "CUBI table option; no P6 Professional topic",
   "nav.all": "CUBI window chooser; no single P6 Professional topic",
