@@ -2182,8 +2182,10 @@ function renderApp(
   /** Tabs keep the user's order in memory and in the per-browser preference. */
   const reorderDesktopWindows = (open: readonly WorkspaceMenuKey[]): void => {
     const next = [...open];
-    openWindowKeys = next;
-    rememberWorkspaceWindows(next);
+    // rememberOpenWindows is the single write path for the window set: it keeps the
+    // shared preference and the per-project snapshot together, so the arrangement a
+    // drag or Ctrl+Shift+Arrow produced is the one the next load restores.
+    rememberOpenWindows(next);
     rememberWorkspaceWindowOrder(next);
     renderAppPreservingDrafts(container, state, persistence);
   };
