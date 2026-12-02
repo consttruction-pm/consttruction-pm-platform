@@ -2099,6 +2099,8 @@ type ContextItemOptions = {
   reason?: { en: string; fa: string };
   checked?: boolean;
   separator?: boolean;
+  /** Rows that open a flyout instead of running a command (Help's Edit ▸ Assign). */
+  children?: readonly ContextMenuItem[];
 };
 
 function contextItem(
@@ -2117,17 +2119,62 @@ function contextItem(
     reason: options.reason ? uiText(state.locale, options.reason.en, options.reason.fa) : undefined,
     checked: options.checked,
     separatorBefore: options.separator,
+    children: options.children,
+  };
+}
+
+/**
+ * Help Ch.2 "Working with Toolbars and Menus" (printed p.48-49) documents the Assign
+ * family - Resources, Roles, Activity Codes, Predecessors, Successors - and states the
+ * activity right-click "includes most of the options described in the table". CUBI
+ * already runs every one of those through the shell's Edit ▸ Assign submenu, so the
+ * context menu mirrors the same five rows onto the same five routes rather than
+ * offering only Resources. The ids match the Edit menu rows so one command has one
+ * identity in the parity matrix. "Resources by Role" stays out: it has no CUBI service
+ * contract, and binding it to an unrelated window is what the shell's comment at
+ * workspace-desktop-shell.ts:694 refuses to do.
+ */
+function assignContextMenuItems(
+  state: WorkspaceState,
+  hasActivity: boolean,
+  separator: boolean,
+): ContextMenuItem {
+  const selectionReason = hasActivity ? undefined : ACTIVITY_CONTEXT_REASONS.noSelection;
+  return {
+    command: "edit.assign",
+    label: contextMenuText(ACTIVITY_CONTEXT_LABELS.assign, state.locale),
+    icon: "assignment",
+    separatorBefore: separator,
+    children: [
+      contextItem(state, "edit.assign.resources", { en: "Resources…", fa: "منابع…" }, "resource", { disabled: !hasActivity, reason: selectionReason }),
+      contextItem(state, "edit.assign.roles", { en: "Roles…", fa: "نقش‌ها…" }, "roles"),
+      contextItem(state, "edit.assign.activity-codes", { en: "Activity Codes (Dictionaries)…", fa: "کدهای فعالیت (فرهنگ داده‌ها)…" }, "book"),
+      contextItem(state, "edit.assign.predecessors", { en: "Predecessors…", fa: "پیش‌نیازها…" }, "left", { disabled: !hasActivity, reason: selectionReason }),
+      contextItem(state, "edit.assign.successors", { en: "Successors…", fa: "پس‌نیازها…" }, "right", { disabled: !hasActivity, reason: selectionReason }),
+    ],
   };
 }
 
 function activityMenuItems(
   state: WorkspaceState,
+  options: WorkspaceRendererOptions,
   activityId: string | undefined,
   gantt: boolean,
   lineNumbers: boolean,
 ): ContextMenuItem[] {
   const hasActivity = Boolean(activityId);
   const hasWbsGroups = state.activityGroupBy === "wbs" && state.wbsNodes.length > 0;
+  /* Help v26 puts Cut/Copy/Paste/Delete on the activity row's right-click, and CUBI
+     has service-backed handlers for all four (main.ts:2416-2560), so the rows follow
+     the Edit menu's gating instead of a permanent "not available": a project write
+     role and a target row, plus a non-empty clipboard for Paste. Right-clicking a row
+     selects it first, so the row under the pointer is the row the command acts on. */
+  const writeReason = options.canWrite === true ? undefined : ACTIVITY_CONTEXT_REASONS.noWrite;
+  const rowReason = hasActivity ? undefined : ACTIVITY_CONTEXT_REASONS.noSelection;
+  const editReason = writeReason ?? rowReason;
+  const editDisabled = Boolean(editReason);
+  const pasteReason = writeReason ?? (options.activityClipboard === true ? undefined : ACTIVITY_CONTEXT_REASONS.clipboard);
+  const pasteDisabled = Boolean(pasteReason);
   const wbsActions: ContextMenuItem[] = [
     contextItem(state, "expand-all", ACTIVITY_CONTEXT_LABELS.expandAll, "expand", { shortcut: "Ctrl+Num +", disabled: !hasWbsGroups, separator: true }),
     contextItem(state, "collapse-all", ACTIVITY_CONTEXT_LABELS.collapseAll, "collapse", { shortcut: "Ctrl+Num -", disabled: !hasWbsGroups }),
@@ -2138,6 +2185,10 @@ function activityMenuItems(
       contextItem(state, "details", ACTIVITY_CONTEXT_LABELS.details, "activity", { disabled: !hasActivity }),
       contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length, separator: true }),
       contextItem(state, "link", ACTIVITY_CONTEXT_LABELS.link, "link", { disabled: !hasActivity }),
+      // The bar's shortcut menu is the same activity menu Help describes on
+      // printed p.49 ("right-click on an activity"), so the Assign family is
+      // reachable from the chart as well as the table.
+      assignContextMenuItems(state, hasActivity, true),
       contextItem(state, "bars", { en: "Bar Styles…", fa: "سبک میله‌ها…" }, "bars", { separator: true }),
       contextItem(state, "font-row", ACTIVITY_CONTEXT_LABELS.fontRow, "font"),
       contextItem(state, "filters", ACTIVITY_CONTEXT_LABELS.filters, "filter", { separator: true }),
@@ -2148,16 +2199,16 @@ function activityMenuItems(
   }
   return [
     contextItem(state, "details", ACTIVITY_CONTEXT_LABELS.details, "activity", { disabled: !hasActivity }),
-    contextItem(state, "cut", ACTIVITY_CONTEXT_LABELS.cut, "cut", { shortcut: "Ctrl+X", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.cut, separator: true }),
-    contextItem(state, "copy", ACTIVITY_CONTEXT_LABELS.copy, "copy", { shortcut: "Ctrl+C", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.copy }),
-    contextItem(state, "paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.paste }),
-    contextItem(state, "fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
+    contextItem(state, "edit.cut", ACTIVITY_CONTEXT_LABELS.cut, "cut", { shortcut: "Ctrl+X", disabled: editDisabled, reason: editReason, separator: true }),
+    contextItem(state, "edit.copy", ACTIVITY_CONTEXT_LABELS.copy, "copy", { shortcut: "Ctrl+C", disabled: editDisabled, reason: editReason }),
+    contextItem(state, "edit.paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: pasteDisabled, reason: pasteReason }),
+    contextItem(state, "edit.fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length }),
-    contextItem(state, "delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.delete }),
-    contextItem(state, "dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.dissolve }),
-    contextItem(state, "renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
+    contextItem(state, "edit.delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: editDisabled, reason: editReason }),
+    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.dissolve }),
+    contextItem(state, "edit.renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
     contextItem(state, "edit.export-excel", ACTIVITY_CONTEXT_LABELS.exportExcel, "excel"),
-    contextItem(state, "activity.assign-resources", ACTIVITY_CONTEXT_LABELS.assign, "assignment", { disabled: !hasActivity }),
+    assignContextMenuItems(state, hasActivity, false),
     contextItem(state, "link", ACTIVITY_CONTEXT_LABELS.link, "link", { disabled: !hasActivity }),
     contextItem(state, "columns", ACTIVITY_CONTEXT_LABELS.columns, "columns", { disabled: !hasActivity, separator: true }),
     contextItem(state, "line-numbers", ACTIVITY_CONTEXT_LABELS.lineNumbers, "lineNumbers", { checked: lineNumbers }),
@@ -2193,11 +2244,13 @@ function headerMenuItems(state: WorkspaceState, columnId: string, lineNumbers: b
   ];
 }
 
-function tableEmptyMenuItems(state: WorkspaceState, lineNumbers: boolean): ContextMenuItem[] {
+function tableEmptyMenuItems(state: WorkspaceState, options: WorkspaceRendererOptions, lineNumbers: boolean): ContextMenuItem[] {
   const hasWbsGroups = state.activityGroupBy === "wbs" && state.wbsNodes.length > 0;
+  const writeReason = options.canWrite === true ? undefined : ACTIVITY_CONTEXT_REASONS.noWrite;
+  const pasteReason = writeReason ?? (options.activityClipboard === true ? undefined : ACTIVITY_CONTEXT_REASONS.clipboard);
   return [
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { disabled: !state.wbsNodes.length }),
-    contextItem(state, "paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.paste }),
+    contextItem(state, "edit.paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: Boolean(pasteReason), reason: pasteReason }),
     contextItem(state, "columns", ACTIVITY_CONTEXT_LABELS.columns, "columns", { separator: true }),
     contextItem(state, "line-numbers", ACTIVITY_CONTEXT_LABELS.lineNumbers, "lineNumbers", { checked: lineNumbers }),
     contextItem(state, "font-row", ACTIVITY_CONTEXT_LABELS.fontRow, "font"),
@@ -2277,19 +2330,19 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
 }
 
 export function workspaceMenuItems(record: WorkspaceRenderRecord, context: WorkspaceContextTarget): ContextMenuItem[] {
-  const { state } = record;
+  const { state, options } = record;
   const lineNumbers = (record.options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers;
   switch (context.kind) {
-    case "table-activity": return activityMenuItems(state, context.activityId, false, lineNumbers);
+    case "table-activity": return activityMenuItems(state, options, context.activityId, false, lineNumbers);
     case "table-header": return headerMenuItems(state, context.columnId ?? "", lineNumbers);
-    case "table-empty": return tableEmptyMenuItems(state, lineNumbers);
+    case "table-empty": return tableEmptyMenuItems(state, options, lineNumbers);
     case "table-wbs": {
       const collapsed = getCollapsedWbsIds(state.context.project_id).has(context.wbsId ?? "");
       return wbsMenuItems(state, context.wbsId, collapsed);
     }
-    case "gantt-activity": return activityMenuItems(state, context.activityId, true, lineNumbers);
+    case "gantt-activity": return activityMenuItems(state, options, context.activityId, true, lineNumbers);
     case "gantt-link": return ganttLinkMenuItems(state, context.relationshipId);
-    case "network-activity": return activityMenuItems(state, context.activityId, true, lineNumbers);
+    case "network-activity": return activityMenuItems(state, options, context.activityId, true, lineNumbers);
     case "network-link": return ganttLinkMenuItems(state, context.relationshipId);
     case "gantt-wbs": {
       const collapsed = getCollapsedWbsIds(state.context.project_id).has(context.wbsId ?? "");
@@ -2378,6 +2431,35 @@ function runWorkspaceMenuCommand(
     case "edit.export-excel":
     case "activity.assign-resources":
       options.onActivityContextCommand?.(command as ActivityContextCommand, activityId);
+      return;
+    case "edit.cut":
+    case "edit.copy":
+    case "edit.paste":
+    case "edit.delete":
+      /* One handler per command: the context menu hands these to the same desktop
+         command runner the Edit menu, the toolbar and Ctrl+X/C/V/Del use, so a
+         right-click cannot take a different path from the keyboard. The row under the
+         pointer was already selected by the contextmenu handler before the menu opened. */
+      options.onDesktopCommand?.(command as DesktopCommand);
+      return;
+    case "edit.assign.resources":
+    case "edit.assign.activity-codes":
+    case "edit.assign.predecessors":
+    case "edit.assign.successors":
+      /* The Assign flyout runs the identical desktop commands the Edit ▸ Assign submenu
+         runs (workspace-desktop-shell.ts:707-735): activity.assign-resources opens the
+         assignment surface, admin.dictionaries the code values, activity.predecessors and
+         activity.successors the relationship editors. Nothing here re-implements them. */
+      options.onDesktopCommand?.({
+        "edit.assign.resources": "activity.assign-resources",
+        "edit.assign.activity-codes": "admin.dictionaries",
+        "edit.assign.predecessors": "activity.predecessors",
+        "edit.assign.successors": "activity.successors",
+      }[command as string] as DesktopCommand);
+      return;
+    case "edit.assign.roles":
+      // Help's Roles row opens the Roles window, the same target the Edit submenu uses.
+      options.onMenuSelect?.("roles");
       return;
     case "expand-all":
       setCollapsedWbsIds(projectId, []);
@@ -2832,6 +2914,14 @@ export type WorkspaceRendererOptions = {
   onRailAction?: (action: string) => void;
   /** Authenticated write capability for this project (planner/administrator). */
   canWrite?: boolean;
+  /**
+   * True while the desktop shell's activity clipboard holds rows for this project.
+   * main.ts owns that clipboard (`activityClipboard`, written by edit.cut/edit.copy)
+   * and already derives the shell's `caps.hasClipboard` from it; the context menu
+   * reads the same fact instead of keeping a second clipboard, so Paste cannot be
+   * enabled in one surface and grey in the other.
+   */
+  activityClipboard?: boolean;
   /**
    * Dispatches a stable desktop command id. The contextual rail uses the same
    * ids as the toolbar and application menu, never a second action handler.
@@ -4812,14 +4902,21 @@ const ACTIVITY_CONTEXT_LABELS = {
   collapseTo: { en: "Collapse To…", fa: "بستن تا…" },
 } as const;
 
+/**
+ * Reasons shown for a greyed context row. Cut/Copy/Paste/Delete used to claim the
+ * routes were missing; main.ts has run `edit.cut`, `edit.copy`, `edit.paste` and
+ * `edit.delete` against the project service since then (main.ts:2416-2560), so those
+ * four rows are now gated on the user's actual state - the same conditions the Edit
+ * menu and the toolbar apply through `caps`. Only rows with no server contract stay
+ * disabled, and their wording matches the shell's `REASONS`.
+ */
 const ACTIVITY_CONTEXT_REASONS = {
-  cut: { en: "Cut needs the activity delete route, which this runtime does not expose.", fa: "برش به مسیر حذف فعالیت نیاز دارد که این محیط اجرا ارائه نمی‌کند." },
-  copy: { en: "Activity duplication is not implemented by the project service.", fa: "تکثیر فعالیت در سرویس پروژه پیاده‌سازی نشده است." },
-  paste: { en: "There is no activity clipboard or bulk-create route.", fa: "کلیپ‌بورد فعالیت یا مسیر ساخت گروهی وجود ندارد." },
-  fillDown: { en: "Bulk cell updates are not exposed by the activity API.", fa: "به‌روزرسانی گروهی سلول‌ها در API فعالیت ارائه نشده است." },
-  delete: { en: "The activity delete route is not exposed by this runtime.", fa: "مسیر حذف فعالیت در این محیط اجرا ارائه نشده است." },
-  dissolve: { en: "Dissolving a group has no server-side contract.", fa: "انحلال گروه قرارداد سمت سرور ندارد." },
-  renumber: { en: "Activity ID renumbering is not implemented.", fa: "شماره‌گذاری دوبارهٔ شناسهٔ فعالیت پیاده‌سازی نشده است." },
+  noWrite: { en: "Your session does not hold a project write role (planner or project administrator).", fa: "نشست شما نقش نوشتن پروژه (برنامه‌ریز یا مدیر پروژه) ندارد." },
+  noSelection: { en: "This needs a selected activity row.", fa: "این فرمان یک ردیف فعالیت انتخاب‌شده می‌خواهد." },
+  clipboard: { en: "Copy or cut an activity first; the clipboard is empty.", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است." },
+  fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details.", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند." },
+  dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead.", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید." },
+  renumber: { en: "Activity identifiers are assigned by the project service; bulk renumbering has no server contract.", fa: "شناسهٔ فعالیت‌ها را سرویس پروژه تعیین می‌کند؛ شماره‌گذاری دوبارهٔ گروهی قرارداد سمت سرور ندارد." },
 } as const;
 
 function contextMenuText(label: { en: string; fa: string }, locale: string): string {

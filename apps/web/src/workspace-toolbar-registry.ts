@@ -282,8 +282,8 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Right rail — Administrator.
   cmd("admin.language", { en: "Language", fa: "زبان" }, "language", ["administrator", "administration"], run("admin.language")),
   cmd("admin.calendar", { en: "Calendar Display", fa: "نمایش تقویم" }, "calendar", ["administrator"], run("admin.calendar")),
-  cmd("admin.permissions", { en: "Permission Matrix", fa: "ماتریس دسترسی" }, "lock", ["administrator", "administration"], win("administration"), { adminOnly: true }),
-  cmd("admin.categories", { en: "Categories", fa: "دسته‌ها" }, "group", ["administrator"], win("administration"), { adminOnly: true }),
+  cmd("admin.permissions", { en: "Permission Matrix", fa: "ماتریس دسترسی" }, "lock", ["administrator", "administration"], run("admin.permissions"), { adminOnly: true }),
+  cmd("admin.categories", { en: "Categories", fa: "دسته‌ها" }, "group", ["administrator"], run("admin.categories"), { adminOnly: true }),
   cmd("admin.settings", { en: "Administration", fa: "مدیریت" }, "administration", ["administrator"], win("settings"), { adminOnly: true }),
 
   // Right rail — Bottom Layout.
@@ -306,7 +306,11 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
 
   // Right rail — Find.
   cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
-  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find"), { windows: scheduleOnly, disabledReason: always(R.findNext) }),
+  // Help v26 gives Find Next its own command (Alt+E, N and F3) and the CUBI
+  // desktop shell now runs it: the button steps through the filtered result set
+  // instead of being parked as unavailable, and it is only greyed when there are
+  // no activities to step through.
+  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
 
   // Right rail — Dictionaries.
   cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("admin.language"), { disabledReason: always(R.codes) }),
