@@ -4,11 +4,11 @@
 
 ## Priority and governance
 
-- **Priority: LOWEST / LAST.** The idea below must remain dormant until all higher-priority CUBI work is complete, including Engineering release acceptance and completion of the native CUBI Assistant.
+- **Priority: LOWEST / LAST.** The ideas below must remain dormant until all higher-priority CUBI work is complete, including Engineering release acceptance and completion of the native CUBI Assistant.
 - **No execution authorization:** Recording an idea here does not authorize code changes, infrastructure changes, model downloads, deployment, agent missions, or operational work.
 - **No issue/PR workflow:** Ideas in this register must not automatically become GitHub Issues, Projects, milestones, pull requests, or sprint work. Promotion requires a separate, explicit product-owner decision.
-- **No impact on current work:** This concept must not interrupt, replace, weaken, or change the current Engineering parity/release work or the existing CUBI knowledge/assistant architecture.
-- **Design status:** Preliminary feasibility concept; no implementation or hardware benchmark has been performed.
+- **No impact on current work:** These concepts must not interrupt, replace, weaken, or change the current Engineering parity/release work or the existing CUBI knowledge/assistant architecture.
+- **Design status:** Preliminary feasibility concepts; no implementation or hardware benchmark has been performed.
 
 ---
 
@@ -205,6 +205,194 @@ Until those conditions are met, this document is a preservation record only. Do 
 
 ---
 
-**Record type:** Product idea / feasibility summary / conceptual architecture  
+# Idea 002 — CUBI Distributed Web, Desktop & Mobile Platform
+
+**Working title:** CUBI Distributed Platform  
+**Concept family:** Web + Desktop + Mobile / Local-First Application Runtime / Portable Local Project Data  
+**Status:** Preserved idea — feasibility discussed, not approved for implementation  
+**Priority:** Lowest / last; subordinate to current Engineering acceptance and completion of the native CUBI Assistant  
+**Recorded:** 2026-12-02
+
+## 1. Vision
+
+Evolve CUBI from a cloud-only web application into one product with three execution modes:
+
+1. **CUBI Web:** Browser-based cloud service.
+2. **CUBI Desktop:** Installable desktop application that runs the CUBI web experience and local application services, stores project data locally, and can support full offline work when the required project data and assets are present.
+3. **CUBI Mobile:** Installable Android/iOS application with local project storage, selected offline workflows, and controlled synchronization with desktop and/or cloud.
+
+The desktop and mobile applications should not become separate products with divergent Engineering behavior. They should share the same domain model, validated scheduling/calculation logic, permissions model, and compatible project-data format wherever technically possible.
+
+This idea is about application runtime, local data, offline capability, and cross-device portability. **It does not include or authorize a licensing-system redesign.** Licensing and commercial entitlement design are explicitly outside this idea's current scope.
+
+## 2. Proposed architecture
+
+```text
+                    CUBI SHARED PRODUCT CORE
+              Shared domain model / APIs / migrations
+             Shared Engineering calculation engine
+                 Shared validation and permissions
+                              |
+             +----------------+----------------+
+             |                |                |
+          CUBI WEB         CUBI DESKTOP      CUBI MOBILE
+             |                |                |
+         Cloud APIs       Local services     Mobile services
+             |                |                |
+        PostgreSQL       Local database      Local database
+       (current cloud)   SQLite candidate    SQLite candidate
+             |                |                |
+             +---------- Optional Sync --------+
+                              |
+                   CUBI Cloud / Other Devices
+```
+
+The existing cloud database remains PostgreSQL (currently Supabase PostgreSQL). This concept does **not** propose replacing the current cloud database with SQLite or MySQL. The database question concerns the local desktop/mobile runtime.
+
+## 3. Desktop feasibility
+
+A desktop shell can host the existing web UI while running local CUBI services and local data storage. Electron and Tauri are candidate shells; selection requires a prototype against the actual CUBI stack, operating systems, native integrations, update strategy, and security requirements.
+
+A desktop installation could provide:
+
+- Local application backend and local project database.
+- Local project files and attachments.
+- Offline project opening, editing, scheduling, reporting, and file operations, subject to data availability and tested feature coverage.
+- Local execution of the shared Engineering calculation engine.
+- Optional local AI runtime, connected to the native CUBI Assistant concept (Idea 001) if separately approved.
+- Optional synchronization or migration to CUBI Cloud or another authorized device.
+
+For a single-user desktop installation, **SQLite is a strong candidate for the local database**, rather than installing and operating a separate MySQL/PostgreSQL server process. SQLite is embedded in the application, stores a database in a portable file, and requires little or no database-server administration. This can reduce installation footprint, background services, memory use, configuration, and operational maintenance. It does not make the entire CUBI application automatically small or fast; the actual savings must be measured against the packaged runtime and workload.
+
+A local PostgreSQL option may still be needed for private/team deployments with multiple concurrent users or other server-database requirements. SQLite should not be imposed on every deployment.
+
+## 4. Mobile feasibility
+
+A native mobile shell or a suitable cross-platform wrapper can provide:
+
+- Local project cache and offline-capable project workspaces.
+- Local data entry, progress/actual updates, selected activity edits, viewing, and reporting.
+- Selected schedule calculations using the same portable Engineering engine, subject to device-performance and correctness testing.
+- Local file access and queued changes for later synchronization.
+- Local AI models only where the device, OS, memory, thermal, battery, model license, and language support make them practical.
+
+SQLite is a strong candidate for mobile structured storage. A full PostgreSQL/MySQL server is not recommended as the default mobile database. Mobile should expose a deliberately scoped offline capability rather than promise that every desktop/enterprise workflow is available on every phone.
+
+## 5. SQLite versus a local MySQL/PostgreSQL server
+
+The working assumption for this comparison is **SQLite instead of installing a separate MySQL server for the local desktop application**. The current CUBI cloud PostgreSQL database is not being replaced.
+
+| Dimension | SQLite local database | MySQL/PostgreSQL local server |
+|---|---|---|
+| Installation | Embedded library; no separate DB server service | Separate server installation/service and configuration |
+| Runtime footprint | Usually substantially smaller for the database component; measure total application package and RAM | Larger due to server process, service management, and supporting files |
+| Administration | Minimal; database is an application-managed file | Server setup, users, ports, service lifecycle, backup/configuration |
+| Single-user local work | Excellent fit for many desktop/mobile application workloads | Capable, but may be operationally heavier than needed |
+| Read concurrency | Multiple readers supported | Multiple readers supported |
+| Write concurrency | One writer at a time per database file; writes are serialized | Designed for more concurrent writers |
+| Multi-user LAN access | Do not share the database file directly over a network filesystem | Better fit for multiple clients over a network |
+| Portability | Single database file format is cross-platform | Usually requires dump/restore, replication, or migration tooling |
+| Backup/restore | Simple file/package workflow when performed safely through SQLite backup mechanisms | Mature server backup and restore mechanisms |
+| SQL/features | Different feature set and some SQL/typing/extension differences | Richer server features, roles, extensions, and operational controls |
+| Scale | Strong for device-local data and modest write concurrency | Better for shared, high-concurrency, centralized enterprise data |
+
+SQLite's official guidance describes it as a strong fit for local application storage, mobile devices, and application file formats, while recommending client/server databases when many clients access a shared database over a network or high concurrent write volume is required. SQLite allows multiple readers but only one writer at a time per database file. WAL mode can improve reader/writer coexistence, but WAL databases must remain on the same host and should not be placed on network filesystems.
+
+## 6. What is gained by using SQLite locally?
+
+- No separate database server process to install, start, monitor, or upgrade.
+- Smaller database-specific installation and runtime footprint; actual total savings require measurement.
+- Less configuration and fewer local administration tasks.
+- A portable database file that can be transferred between supported desktop operating systems and mobile platforms.
+- A natural local storage format for offline project workspaces.
+- Simpler backup/export workflows when using SQLite's supported backup mechanisms.
+- Potentially lower latency for local operations because the application and database are on the same device.
+- One embedded database technology can be used on both desktop and mobile, simplifying local storage and transfer tooling.
+
+## 7. What is lost or constrained?
+
+- SQLite is not a drop-in replacement for MySQL or PostgreSQL. SQL dialect, data types, constraints, migrations, functions, extensions, and query behavior must be checked.
+- Only one writer can modify a given SQLite database file at a time. This is often acceptable for a single-user desktop app with short transactions, but it can become a bottleneck for heavy concurrent writes.
+- A SQLite database file should not be directly shared by multiple computers over a network filesystem. Multi-user LAN/private deployments should use a client/server database or a local application server that owns the database file and exposes application APIs.
+- Server-grade account/role management and centralized administration are not provided by SQLite itself; CUBI must enforce application-level authorization and protect local files.
+- A file-based database increases the importance of device encryption, OS permissions, safe backups, recovery testing, and protection against file theft or corruption.
+- SQLite and server-database schema differences can complicate portability unless CUBI deliberately maintains a portable schema and database-adapter layer.
+
+## 8. Desktop-to-mobile data transfer and synchronization
+
+Using SQLite on both desktop and mobile can make **database-file portability** much easier because the core SQLite file format is cross-platform. However, simply copying a live database file is not a complete synchronization strategy.
+
+Recommended design:
+
+1. Define a canonical CUBI project data model and stable IDs independent of database engine.
+2. Use versioned schema migrations and a database adapter/repository layer; avoid leaking SQLite-, MySQL-, or PostgreSQL-specific SQL into domain logic.
+3. For deliberate project transfer, create a **CUBI Project Package** containing a consistent SQLite snapshot, attachments, a manifest, schema version, project identity, and integrity metadata.
+4. Use SQLite's Online Backup API or an equivalent safe snapshot mechanism; do not blindly copy a live database while WAL/journal activity is in progress.
+5. On import, validate package integrity, schema compatibility, project identity, and referential integrity; then migrate to the target schema version.
+6. For ongoing multi-device synchronization, exchange versioned application-level changes/events with conflict detection and resolution. Do not attempt to synchronize by copying the live SQLite database file back and forth.
+7. Preserve audit history and make conflicting edits visible; never silently discard one user's project changes.
+
+This provides two distinct capabilities: reliable **export/import or device migration**, and ongoing **multi-device synchronization**. The first is simpler; the second is a substantial separate engineering problem.
+
+## 9. Engineering correctness requirements
+
+Changing the local database engine must not change Engineering behavior or results. The same validated domain engine and test vectors must cover Web, Desktop, and Mobile, including:
+
+- CPM and all supported relationship types and lags/leads.
+- Data date, calendars, inheritance, exceptions, and time zones.
+- Constraints, progress, actuals, out-of-sequence behavior, and rescheduling.
+- Baselines and comparisons.
+- Resources, rates, capacities, spreads, costs, and EVM.
+- Import/export fidelity and project-package round trips.
+
+The database adapter must preserve transaction boundaries, precision, null/empty semantics, date/time handling, ordering, and referential integrity. Any difference in calculated outputs is a release-blocking defect.
+
+## 10. Deployment modes
+
+| Mode | Runtime | Data location | Intended use |
+|---|---|---|---|
+| CUBI Web | Browser + cloud services | Current cloud PostgreSQL | Hosted cloud users |
+| CUBI Desktop Local | Installed desktop + local services | SQLite candidate by default for single-user local work | Individual/offline project work |
+| CUBI Desktop Private/Team | Desktop clients + private application/database server | PostgreSQL or another approved client/server DB | Multi-user organization/LAN |
+| CUBI Mobile | Installed Android/iOS app | Local SQLite candidate + controlled sync | Field work and selected offline workflows |
+
+The same project package and domain model should support controlled movement between these modes. A desktop app that is merely a browser wrapper with all requests still sent to the cloud does not satisfy the local-first/offline objective.
+
+## 11. Main risks and proof required
+
+Before any implementation approval, a prototype and benchmark should measure:
+
+- Installer size, installed footprint, idle/peak RAM, CPU, startup time, battery, and disk usage.
+- Desktop and mobile SQLite read/write performance using representative large CUBI projects.
+- Concurrent read/write behavior, transaction duration, lock contention, crash recovery, and power-loss recovery.
+- Full project export/import between Windows, macOS, Linux, Android, and iOS as applicable.
+- Attachment packaging, integrity validation, encryption, backup, restore, and schema upgrades.
+- Round-trip fidelity between local SQLite and current cloud PostgreSQL.
+- Multi-device synchronization, offline edits, conflict handling, retries, and duplicate prevention.
+- Identical Engineering calculation results across all runtimes and storage adapters.
+- Data isolation, local file protection, authorization, audit, and recovery from a damaged device.
+
+No percentage reduction in install size, RAM, server load, or cost should be claimed until measured on representative devices and real CUBI workloads.
+
+## 12. Dependencies, boundaries, and non-goals
+
+- Current Engineering release acceptance remains the immediate priority; this idea must not interrupt it.
+- The native CUBI Assistant (Idea 001 and the separately prioritized assistant work) must be completed before this lowest-priority platform concept is activated.
+- The current cloud PostgreSQL/Supabase data architecture remains unchanged unless separately reviewed and explicitly approved.
+- No implementation, deployment, schema migration, database replacement, or agent mission is authorized by this record.
+- No license authority, license enforcement, device activation, or licensing-system redesign is included in this idea.
+- No claim is made that every feature can run offline on every mobile device.
+- No direct shared-file access to a SQLite database over a network filesystem is permitted as a multi-user architecture.
+- Desktop/mobile database-file transfer is not equivalent to live synchronization.
+
+## 13. Activation gate
+
+This idea remains **LOWEST / LAST**. It may be reconsidered only after Engineering release acceptance, completion of the native CUBI Assistant, review of all higher-priority commitments, and a separate explicit product-owner decision. Any future activation requires a technical discovery phase, a prototype, platform/database compatibility tests, synchronization design, security review, and a measured delivery estimate.
+
+Until then, this is a preservation and feasibility record only. Do not convert it into an Issue, PR, milestone, sprint item, or implementation task.
+
+---
+
+**Record type:** Product ideas / feasibility summaries / conceptual architectures  
 **Implementation status:** Not started; not authorized  
 **Priority:** Lowest / last  
