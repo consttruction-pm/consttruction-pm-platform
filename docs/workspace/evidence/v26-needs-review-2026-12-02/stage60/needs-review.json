@@ -1,0 +1,247 @@
+{
+  "contract": "cubi-needs-review-attribution.v1",
+  "baseUrl": "http://127.0.0.1:4774",
+  "gitHead": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "testedCodeSha": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "at": "2026-12-02T07:12:59.177Z",
+  "phases": [
+    "documents"
+  ],
+  "steps": [
+    {
+      "name": "download_channel_probe_setup",
+      "at": "2026-12-02T07:13:00.091Z",
+      "page": {
+        "ok": true,
+        "result": {}
+      },
+      "browser": null,
+      "browserViaPageSession": {
+        "ok": true,
+        "result": {}
+      }
+    },
+    {
+      "name": "login_button_text",
+      "at": "2026-12-02T07:13:04.891Z",
+      "label": "admin",
+      "found": "Project administrator مدیر پروژه\nPlanner",
+      "buttons": [
+        "Sign out"
+      ]
+    },
+    {
+      "name": "documents_login",
+      "at": "2026-12-02T07:13:08.007Z",
+      "role": "admin",
+      "ok": true
+    },
+    {
+      "name": "documents_register",
+      "at": "2026-12-02T07:13:10.622Z",
+      "opened": true,
+      "status": "loaded",
+      "rows": [],
+      "versionRows": [],
+      "downloadButtons": [],
+      "anchors": [],
+      "apiRequests": 4
+    },
+    {
+      "name": "documents_create_form_filled",
+      "at": "2026-12-02T07:13:11.356Z",
+      "id": true,
+      "title": true,
+      "storage": true,
+      "file": "assigned",
+      "valid": false,
+      "firstInvalid": "document-hash"
+    },
+    {
+      "name": "documents_hash_state",
+      "at": "2026-12-02T07:13:11.552Z",
+      "hashed": true,
+      "expectedSha": "sha256:388f68ee6ba6a9b129c84c30ba8bf914067346d0442a3ad4a5a3dc747c28d248",
+      "chosen": "Selected probe-evidence.pdf · 58 B · sha256:388f68ee6ba6a9b129c84c30ba8bf914067346d0442a3a",
+      "hashField": "sha256:388f68ee6ba6a9b129c84c30ba8bf914067346d0442a3ad4a5a3dc747c28d248",
+      "uploadDisabled": null,
+      "submitLabel": "Create document"
+    },
+    {
+      "name": "documents_after_create",
+      "at": "2026-12-02T07:13:11.792Z",
+      "rowPresent": false,
+      "status": "loading",
+      "selected": "DOC-PROBE-MX5SH7TQ",
+      "notice": "Stored version 1 and verified sha256:388f68ee6ba6…",
+      "versionRows": [],
+      "downloadButtons": []
+    },
+    {
+      "name": "documents_product_download_click",
+      "at": "2026-12-02T07:13:17.951Z",
+      "rowSelectedForVersions": false,
+      "buttonClicked": true,
+      "filesBefore": [],
+      "filesAfter": [
+        "downloads.htm.crdownload"
+      ],
+      "downloadEvents": []
+    },
+    {
+      "name": "documents_after_download_click",
+      "at": "2026-12-02T07:13:17.953Z",
+      "notice": "The file operation did not complete. (DOCUMENT_CONTENT_HASH_MISSING)",
+      "noticeState": "error"
+    },
+    {
+      "name": "blob_download_on_page_session",
+      "at": "2026-12-02T07:13:18.174Z",
+      "created": "clicked:probe-page-session.txt",
+      "landed": true,
+      "dir": [
+        "probe-page-session.txt"
+      ]
+    },
+    {
+      "name": "downloads_seen_via_cdp",
+      "at": "2026-12-02T07:13:18.175Z",
+      "count": 14,
+      "sample": [
+        {
+          "via": "Browser.downloadWillBegin",
+          "frameId": "43CE42D13F651E4C544A2F648C0028E8",
+          "guid": "d0c087f8-99c5-4d2b-a650-0f91aba0d855",
+          "url": "blob:http://127.0.0.1:4774/4a770686-a904-4e43-983b-c4db88cb32f1",
+          "suggestedFilename": "probe-page-session.txt"
+        },
+        {
+          "via": "Page.downloadWillBegin",
+          "frameId": "43CE42D13F651E4C544A2F648C0028E8",
+          "guid": "d0c087f8-99c5-4d2b-a650-0f91aba0d855",
+          "url": "blob:http://127.0.0.1:4774/4a770686-a904-4e43-983b-c4db88cb32f1",
+          "suggestedFilename": "probe-page-session.txt"
+        },
+        {
+          "via": "Browser.downloadProgress",
+          "guid": "d0c087f8-99c5-4d2b-a650-0f91aba0d855",
+          "totalBytes": 32,
+          "receivedBytes": 0,
+          "state": "inProgress"
+        },
+        {
+          "via": "Page.downloadProgress",
+          "guid": "d0c087f8-99c5-4d2b-a650-0f91aba0d855",
+          "totalBytes": 32,
+          "receivedBytes": 0,
+          "state": "inProgress"
+        }
+      ]
+    },
+    {
+      "name": "documents_raw_fetch_headers",
+      "at": "2026-12-02T07:13:18.312Z",
+      "project": "preview-rps-01",
+      "doc": "DOC-PROBE-MX5SH7TQ",
+      "plain": {
+        "status": 204,
+        "type": "basic",
+        "redirected": false,
+        "url": "1/documents/DOC-PROBE-MX5SH7TQ/content/1",
+        "wanted": null,
+        "disposition": null,
+        "headerNames": [
+          "cache-control",
+          "connection",
+          "pragma"
+        ],
+        "bytes": 0
+      },
+      "noStore": {
+        "status": 204,
+        "type": "basic",
+        "redirected": false,
+        "url": "1/documents/DOC-PROBE-MX5SH7TQ/content/1",
+        "wanted": null,
+        "disposition": null,
+        "headerNames": [
+          "cache-control",
+          "connection",
+          "pragma"
+        ],
+        "bytes": 0
+      },
+      "controlJson": {
+        "status": 200,
+        "type": "basic",
+        "redirected": false,
+        "url": "ents/DOC-PROBE-MX5SH7TQ/content/versions",
+        "wanted": null,
+        "disposition": null,
+        "headerNames": [
+          "cache-control",
+          "content-length",
+          "content-type",
+          "date",
+          "referrer-policy",
+          "server",
+          "x-content-type-options",
+          "x-frame-options",
+          "x-request-id"
+        ],
+        "bytes": 530
+      },
+      "xhr": {
+        "status": 204,
+        "wanted": null,
+        "disposition": null,
+        "allHeaders": [
+          "cache-control",
+          "connection",
+          "pragma"
+        ],
+        "bytes": 0
+      }
+    },
+    {
+      "name": "blob_download_on_browser_session",
+      "at": "2026-12-02T07:13:18.775Z",
+      "endpoint": "ws://127.0.0.1:63631/devtools/browser/<id>",
+      "set": {
+        "ok": true,
+        "result": {}
+      },
+      "attempt": {
+        "created": "clicked:probe-browser-session.txt",
+        "landed": true,
+        "dir": [
+          "probe-browser-session.txt",
+          "probe-page-session.txt"
+        ]
+      }
+    },
+    {
+      "name": "writes_seen",
+      "at": "2026-12-02T07:13:18.776Z",
+      "writes": [
+        "POST http://127.0.0.1:4774/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:4774/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:4774/api/projects/preview-rps-01/documents",
+        "POST http://127.0.0.1:4774/api/projects/preview-rps-01/documents/DOC-PROBE-MX5SH7TQ/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-evidence.pdf&idempotency_key=9a00c88b-0ea8-49a3-b581-82812f815e5f"
+      ]
+    },
+    {
+      "name": "exceptions",
+      "at": "2026-12-02T07:13:18.777Z",
+      "count": 0,
+      "sample": []
+    },
+    {
+      "name": "artifacts",
+      "at": "2026-12-02T07:13:18.778Z",
+      "outDir": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage60",
+      "downloadsDir": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage60\\downloads",
+      "exists": true
+    }
+  ]
+}
