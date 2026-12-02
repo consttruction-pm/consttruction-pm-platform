@@ -2079,7 +2079,26 @@ class Page {
     if (selector) await this.waitForSelector(selector, label);
   }
 
+  /**
+   * A stored update re-renders its pane, so the round trip between the command that submitted it and
+   * the next command can land in the moment the element is detached. Waiting a bounded time for the
+   * target is a precondition, not a changed expectation: a control the product never renders still
+   * fails with exactly the message the specs report today. Stage 53's in-page timeline of one progress
+   * submit shows [data-progress-form] absent at ~260 ms and back at ~464 ms, which is the window
+   * stage 43's progress-history-v26 scenario 03 died inside.
+   */
+  async settle(selector, timeoutMs = 2500) {
+    return this.waitFor(
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+      `settle ${selector}`,
+      timeoutMs,
+    )
+      .then(() => true)
+      .catch(() => false);
+  }
+
   async click(selector) {
+    await this.settle(selector);
     const clicked = await this.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       if (!element) return false;
@@ -2243,6 +2262,7 @@ class Page {
   }
 
   async setInput(selector, value) {
+    await this.settle(selector);
     const changed = await this.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       if (!element) return false;
@@ -2256,6 +2276,7 @@ class Page {
   }
 
   async setSelect(selector, value) {
+    await this.settle(selector);
     const changed = await this.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       if (!element) return false;
@@ -8983,6 +9004,7 @@ if (isDirectInvocation) {
 // The journey audit reuses this harness instead of duplicating CDP plumbing.
 // Importing this module must never start the full E2E suite.
 export {
+  Cdp,
   Page,
   launchChrome,
   runAiWorkbenchJourney,
