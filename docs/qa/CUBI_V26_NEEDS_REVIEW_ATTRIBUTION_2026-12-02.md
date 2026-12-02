@@ -14,8 +14,10 @@ Two labels are used for every root cause and they are not interchangeable:
   in the spec. No expected value was relaxed to make a product failure green (§6: "هیچ شکست محصولی را
   صرفاً با تغییر انتظار تست سبز نکن").
 
-Head for every run below: `d7103703d535fb29a1ca4a030f46e8491d07cac4`
-(`testedCodeSha == gitHead` in each report). Per-run console logs are under
+Head for the diagnostic runs below: `d7103703d535fb29a1ca4a030f46e8491d07cac4`
+(`testedCodeSha == gitHead` in each report); every row was then re-confirmed at the committed head
+`1cc7b4d724165bf443b9c51ed754da1974351c05`, which also contains the `2b7a375` workspace-height fix, in
+the `headcheck` pass recorded in §9. Per-run console logs are under
 `docs/qa/tools/v26-help-parity-audit/logs/`, each spec's own report and screenshots live in the
 spec-written folder `docs/workspace/evidence/<spec>-<CUBI_EVIDENCE_DATE>/` (the label is the stage), the
 probe JSONs that closed the browser-side questions are under
@@ -252,11 +254,44 @@ drag/clamp/persist/reset in both directions, RTL geometry and data invariance ar
 literal full-screen transition is BLOCKED by headless Chrome and can only be accepted in the official
 Preview with a real browser.
 
+## 9. Confirmation pass at the committed head (`headcheck`)
+
+The eight runs above were made while the fixes were still uncommitted, and two of them (`2b7a375`,
+`1cc7b4d`) post-date the last stage run. Each spec was therefore executed once more by
+`run-one-spec.sh … headcheck` against a fresh `--reset` SQLite runtime at `git HEAD`
+`1cc7b4d724165bf443b9c51ed754da1974351c05`, the commit that contains every code change this document
+credits (`5e13aaa`, `4a897d5`, `d710370`, `2b7a375`, `1cc7b4d`), so each verdict is attached to a
+commit that exists on the branch rather than to a worktree state.
+
+| spec | exit | recorded result (from the run's own log) | log |
+| --- | --- | --- | --- |
+| layout-selector-v26 | 0 | Scenarios: 15 passed, 0 failed | `logs/headcheck-layout-selector-v26.log` |
+| activity-trace-logic-v26 | 0 | 9/9 scenarios passed | `logs/headcheck-activity-trace-logic-v26.log` |
+| activity-network-v26 | 0 | 9/9 scenarios passed | `logs/headcheck-activity-network-v26.log` |
+| workspace-window-tabs-v26 | 0 | 11 scenario PASS lines, 0 FAIL lines | `logs/headcheck-workspace-window-tabs-v26.log` |
+| progress-history-v26 | 0 | Progress history E2E: 8/8 scenarios passed | `logs/headcheck-progress-history-v26.log` |
+| documents-binary-v26 | 0 | Scenarios: 8 passed, 0 failed | `logs/headcheck-documents-binary-v26.log` |
+| activity-export-assign-v26 | 0 | 4 scenario PASS lines, 0 FAIL lines | `logs/headcheck-activity-export-assign-v26.log` |
+| workspace-responsive-v26 | 0 | Scenarios: 11 passed, 0 failed | `logs/headcheck-workspace-responsive-v26.log` |
+
+`documents-binary-v26` passing a third independent time matters: its root cause was an intermittent
+read-before-write race, so a single green run would not have separated a fix from luck. The screenshots
+of this pass are in each spec's `docs/workspace/evidence/<spec>-audit-2026-12-02-qoder-headcheck/`
+folder, which is what the `CUBI_EVIDENCE_DATE` export in `run-one-spec.sh` is for.
+
+**Trail repair.** The `summary` column of `logs/spec-reruns.tsv` was empty for every row: the runner
+extracted it with `^(PASS|FAIL|…)`, but the specs indent and colour that line, so the pattern never
+matched and the committed trail recorded an exit code without the verdict it came from. The runner
+pattern is fixed here and `backfill-rerun-summaries.mjs` restores the column for the existing rows by
+re-reading the committed logs with the same rule (empty fields only, never an inferred verdict). Two
+specs print per-scenario lines and no aggregate, so their rows state that explicitly rather than
+inventing a "Scenarios:" line they never wrote.
+
 ## What this closes and what it does not
 
-Six of the seven stage-1 needs-review rows, plus the reopened export row, are now VERIFIED at head
-`d710370` with a recorded exit-0 run each; `workspace-responsive-v26` is PARTIAL with one browser-blocked
-capability. Two of the eight root causes were product defects and are fixed in product code
+Six of the seven stage-1 needs-review rows, plus the reopened export row, are now VERIFIED with a
+recorded exit-0 run each (`d710370` for the diagnosis, `1cc7b4d` for the confirmation in §9);
+`workspace-responsive-v26` is PARTIAL with one browser-blocked capability. Two of the eight root causes were product defects and are fixed in product code
 (`5e13aaa` tab-order persistence, the `min-height` layout rule in `apps/web/styles.css` +
 `apps/web/public/styles.css`); the rest were test defects fixed in the specs and the harness without
 weakening any assertion that measured product behaviour. None of this changes the official-Preview status:

@@ -46,7 +46,29 @@ RECORD="$HERE/logs/spec-reruns.tsv"
 [ -f "$RECORD" ] || printf 'when\tspec\tlabel\texit\thead\tdirty_files\tsummary\tlog\n' > "$RECORD"
 HEAD_SHA=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)
 DIRTY=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-SUMMARY=$(grep -aiE "^(PASS|FAIL|E2E FAILED|All [0-9]+ .*passed|Checks:)" "$LOG" | tail -1 | tr -d '\r' | cut -c1-160)
+# The specs print their own verdict indented ("  Scenarios: 15 passed, 0 failed") and with colour
+# codes, so the old anchored pattern matched nothing and summary stayed empty for every row - the
+# trail recorded an exit code without the spec's own statement of what that exit measured.
+LOG_PLAIN=$(sed -e 's/\x1b\[[0-9;]*m//g' "$LOG" | tr -d '\r')
+SUMMARY_LINE() {
+  printf '%s\n' "$LOG_PLAIN" | grep -aiE "^[[:space:]]*($1)" | tail -1 | sed -e 's/^[[:space:]]*//' | cut -c1-160
+}
+SUMMARY=$(SUMMARY_LINE "Scenarios:|[0-9]+/[0-9]+ scenarios passed|All [0-9]+ .*passed|.*scenarios passed|Checks:|E2E FAILED|FAILED:|ERROR:")
+if [ "$CODE" -eq 0 ] && printf '%s' "$SUMMARY" | grep -qiE "FAILED|ERROR:"; then
+  # A spec can retry an assertion internally and still exit 0; record the passing verdict in that case.
+  PASS=$(SUMMARY_LINE "Scenarios:|[0-9]+/[0-9]+ scenarios passed|All [0-9]+ .*passed|.*scenarios passed|Checks:")
+  [ -n "$PASS" ] && SUMMARY="$PASS"
+fi
+if [ -z "$SUMMARY" ]; then
+  # workspace-window-tabs-v26 and activity-export-assign-v26 print per-scenario lines and no aggregate.
+  NPASS=$(printf '%s\n' "$LOG_PLAIN" | grep -aicE '^[[:space:]]*PASS [0-9]')
+  NFAIL=$(printf '%s\n' "$LOG_PLAIN" | grep -aicE '^[[:space:]]*FAIL [0-9]')
+  if [ "$NPASS" -gt 0 ] || [ "$NFAIL" -gt 0 ]; then
+    SUMMARY="$NPASS scenario PASS lines, $NFAIL FAIL lines in log (spec prints no aggregate line)"
+  else
+    SUMMARY="(no verdict line in log)"
+  fi
+fi
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Iseconds)" "$NAME" "$LABEL" "$CODE" "$HEAD_SHA" "$DIRTY" "$SUMMARY" "logs/$LABEL-$NAME.log" >> "$RECORD"
 kill "$SRV" 2>/dev/null
 wait "$SRV" 2>/dev/null

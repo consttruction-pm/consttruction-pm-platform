@@ -4,34 +4,42 @@ when	spec	label	exit	head	dirty_files	summary	log
 2026-12-02T08:13:06+03:30	context-menus-v26	postfix	0	159f380	329	All 95 context-menu checks passed	logs/postfix-context-menus-v26.log
 2026-12-02T08:44:09+03:30	activity-network-v26	stage43	1	490d201	54	FAILED: Error: ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {"miss":"DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETA	logs/stage43-activity-network-v26.log
 2026-12-02T08:44:37+03:30	activity-trace-logic-v26	stage43	1	490d201	58	FAILED: Error: ASSERTION_FAILED: the stored SS+5d edge label is missing	logs/stage43-activity-trace-logic-v26.log
-2026-12-02T08:45:19+03:30	documents-binary-v26	stage43	1	490d201	62		logs/stage43-documents-binary-v26.log
-2026-12-02T08:46:35+03:30	layout-selector-v26	stage43	1	490d201	65		logs/stage43-layout-selector-v26.log
-2026-12-02T08:47:07+03:30	progress-history-v26	stage43	1	490d201	69		logs/stage43-progress-history-v26.log
+2026-12-02T08:45:19+03:30	documents-binary-v26	stage43	1	490d201	62	1 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage43-documents-binary-v26.log
+2026-12-02T08:46:35+03:30	layout-selector-v26	stage43	1	490d201	65	10 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage43-layout-selector-v26.log
+2026-12-02T08:47:07+03:30	progress-history-v26	stage43	1	490d201	69	2 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage43-progress-history-v26.log
 2026-12-02T08:47:33+03:30	workspace-responsive-v26	stage43	1	490d201	73	FAILED: Error: ASSERTION_FAILED: 1280x720 should not need a workspace scroller	logs/stage43-workspace-responsive-v26.log
 2026-12-02T08:48:23+03:30	workspace-window-tabs-v26	stage43	1	490d201	76	E2E FAILED: Error: ASSERTION_FAILED: order not persisted ["reports","schedule"] -> ["schedule","reports"]	logs/stage43-workspace-window-tabs-v26.log
-2026-12-02T08:59:31+03:30	layout-selector-v26	stage44	0	490d201	82		logs/stage44-layout-selector-v26.log
-2026-12-02T09:34:41+03:30	activity-trace-logic-v26	stage49	0	490d201	101		logs/stage49-activity-trace-logic-v26.log
+2026-12-02T08:59:31+03:30	layout-selector-v26	stage44	0	490d201	82	Scenarios: 15 passed, 0 failed	logs/stage44-layout-selector-v26.log
+2026-12-02T09:34:41+03:30	activity-trace-logic-v26	stage49	0	490d201	101	9/9 scenarios passed	logs/stage49-activity-trace-logic-v26.log
 2026-12-02T09:35:10+03:30	activity-network-v26	stage49	1	490d201	104	FAILED: Error: ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {"miss":"LI:,LI:,LI:,LI:,LI:,LI:,LI:,LI:,LI:"}	logs/stage49-activity-network-v26.log
 2026-12-02T09:35:55+03:30	workspace-window-tabs-v26	stage49	1	490d201	107	E2E FAILED: Error: ASSERTION_FAILED: click target not found: [data-desktop-item="enterprise.resources"]	logs/stage49-workspace-window-tabs-v26.log
 2026-12-02T09:41:24+03:30	activity-network-v26	stage50	1	490d201	112	FAILED: Error: ASSERTION_FAILED: edge menu label is "رابطه"	logs/stage50-activity-network-v26.log
-2026-12-02T09:44:21+03:30	activity-network-v26	stage51	0	490d201	117		logs/stage51-activity-network-v26.log
-2026-12-02T09:45:16+03:30	workspace-window-tabs-v26	stage52	0	490d201	121		logs/stage52-workspace-window-tabs-v26.log
+2026-12-02T09:44:21+03:30	activity-network-v26	stage51	0	490d201	117	9/9 scenarios passed	logs/stage51-activity-network-v26.log
+2026-12-02T09:45:16+03:30	workspace-window-tabs-v26	stage52	0	490d201	121	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/stage52-workspace-window-tabs-v26.log
 2026-12-02T09:54:46+03:30	workspace-responsive-v26	stage54	1	d710370	123	FAILED: Error: ASSERTION_FAILED: requestFullscreen did not enter full screen	logs/stage54-workspace-responsive-v26.log
-2026-12-02T09:55:28+03:30	progress-history-v26	stage55	0	d710370	127		logs/stage55-progress-history-v26.log
-2026-12-02T09:56:06+03:30	documents-binary-v26	stage56	1	d710370	131		logs/stage56-documents-binary-v26.log
-2026-12-02T11:10:20+03:30	documents-binary-v26	docrerun1	1	d710370	160		logs/docrerun1-documents-binary-v26.log
-2026-12-02T11:11:16+03:30	documents-binary-v26	docrerun2	0	d710370	163		logs/docrerun2-documents-binary-v26.log
-2026-12-02T11:11:39+03:30	documents-binary-v26	docrerun3	1	d710370	166		logs/docrerun3-documents-binary-v26.log
-2026-12-02T11:34:10+03:30	documents-binary-v26	racefix1	0	d710370	171		logs/racefix1-documents-binary-v26.log
-2026-12-02T11:34:56+03:30	documents-binary-v26	racefix2	0	d710370	174		logs/racefix2-documents-binary-v26.log
-2026-12-02T11:35:40+03:30	documents-binary-v26	racefix3	0	d710370	178		logs/racefix3-documents-binary-v26.log
+2026-12-02T09:55:28+03:30	progress-history-v26	stage55	0	d710370	127	Progress history E2E: 8/8 scenarios passed	logs/stage55-progress-history-v26.log
+2026-12-02T09:56:06+03:30	documents-binary-v26	stage56	1	d710370	131	1 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage56-documents-binary-v26.log
+2026-12-02T11:10:20+03:30	documents-binary-v26	docrerun1	1	d710370	160	2 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/docrerun1-documents-binary-v26.log
+2026-12-02T11:11:16+03:30	documents-binary-v26	docrerun2	0	d710370	163	Scenarios: 8 passed, 0 failed	logs/docrerun2-documents-binary-v26.log
+2026-12-02T11:11:39+03:30	documents-binary-v26	docrerun3	1	d710370	166	2 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/docrerun3-documents-binary-v26.log
+2026-12-02T11:34:10+03:30	documents-binary-v26	racefix1	0	d710370	171	Scenarios: 8 passed, 0 failed	logs/racefix1-documents-binary-v26.log
+2026-12-02T11:34:56+03:30	documents-binary-v26	racefix2	0	d710370	174	Scenarios: 8 passed, 0 failed	logs/racefix2-documents-binary-v26.log
+2026-12-02T11:35:40+03:30	documents-binary-v26	racefix3	0	d710370	178	Scenarios: 8 passed, 0 failed	logs/racefix3-documents-binary-v26.log
 2026-12-02T11:36:06+03:30	activity-export-assign-v26	racefixexport	1	d710370	181	E2E FAILED: Error: ASSERTION_FAILED: Assign Resources is absent from the row menu	logs/racefixexport-activity-export-assign-v26.log
 2026-12-02T11:44:20+03:30	activity-export-assign-v26	submenufix1	1	d710370	184	E2E FAILED: Error: ASSERTION_FAILED: notice digest line: activities.xlsx · 6014 بایت · هش تأیید شد	logs/submenufix1-activity-export-assign-v26.log
 2026-12-02T11:44:55+03:30	workspace-responsive-v26	stage65	1	d710370	187	FAILED: Error: ASSERTION_FAILED: requestFullscreen did not enter full screen	logs/stage65-workspace-responsive-v26.log
 2026-12-02T11:50:09+03:30	activity-export-assign-v26	submenufix2	1	d710370	190	E2E FAILED: Error: DOWNLOAD_TIMEOUT: no settled .xlsx in C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\activity-export-assign	logs/submenufix2-activity-export-assign-v26.log
 2026-12-02T11:50:45+03:30	workspace-responsive-v26	stage66	1	d710370	193	FAILED: Error: ASSERTION_FAILED: requestFullscreen did not enter full screen	logs/stage66-workspace-responsive-v26.log
-2026-12-02T12:04:33+03:30	activity-export-assign-v26	submenufix3	0	d710370	196		logs/submenufix3-activity-export-assign-v26.log
+2026-12-02T12:04:33+03:30	activity-export-assign-v26	submenufix3	0	d710370	196	4 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/submenufix3-activity-export-assign-v26.log
 2026-12-02T12:05:08+03:30	workspace-responsive-v26	stage67	1	d710370	199	FAILED: Error: ASSERTION_FAILED: drag produced 63.59%	logs/stage67-workspace-responsive-v26.log
-2026-12-02T12:09:52+03:30	workspace-responsive-v26	stage68	1	d710370	201		logs/stage68-workspace-responsive-v26.log
-2026-12-02T12:21:35+03:30	workspace-responsive-v26	stage69	124	d710370	205		logs/stage69-workspace-responsive-v26.log
-2026-12-02T12:31:18+03:30	workspace-responsive-v26	stage70	0	d710370	208		logs/stage70-workspace-responsive-v26.log
+2026-12-02T12:09:52+03:30	workspace-responsive-v26	stage68	1	d710370	201	(no verdict line in log)	logs/stage68-workspace-responsive-v26.log
+2026-12-02T12:21:35+03:30	workspace-responsive-v26	stage69	124	d710370	205	Scenarios: 11 passed, 0 failed	logs/stage69-workspace-responsive-v26.log
+2026-12-02T12:31:18+03:30	workspace-responsive-v26	stage70	0	d710370	208	Scenarios: 11 passed, 0 failed	logs/stage70-workspace-responsive-v26.log
+2026-12-02T14:04:50+03:30	layout-selector-v26	headcheck	0	1cc7b4d	147	Scenarios: 15 passed, 0 failed	logs/headcheck-layout-selector-v26.log
+2026-12-02T14:05:48+03:30	activity-trace-logic-v26	headcheck	0	1cc7b4d	151	9/9 scenarios passed	logs/headcheck-activity-trace-logic-v26.log
+2026-12-02T14:06:35+03:30	activity-network-v26	headcheck	0	1cc7b4d	154	9/9 scenarios passed	logs/headcheck-activity-network-v26.log
+2026-12-02T14:07:41+03:30	workspace-window-tabs-v26	headcheck	0	1cc7b4d	157	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/headcheck-workspace-window-tabs-v26.log
+2026-12-02T14:08:31+03:30	progress-history-v26	headcheck	0	1cc7b4d	160	Progress history E2E: 8/8 scenarios passed	logs/headcheck-progress-history-v26.log
+2026-12-02T14:09:20+03:30	documents-binary-v26	headcheck	0	1cc7b4d	163	Scenarios: 8 passed, 0 failed	logs/headcheck-documents-binary-v26.log
+2026-12-02T14:09:53+03:30	activity-export-assign-v26	headcheck	0	1cc7b4d	166	4 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/headcheck-activity-export-assign-v26.log
+2026-12-02T14:10:53+03:30	workspace-responsive-v26	headcheck	0	1cc7b4d	169	Scenarios: 11 passed, 0 failed	logs/headcheck-workspace-responsive-v26.log

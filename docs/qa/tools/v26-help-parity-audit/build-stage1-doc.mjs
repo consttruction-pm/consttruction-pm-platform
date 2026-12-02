@@ -33,6 +33,18 @@ const rows = src.slice(1).map((l) => Object.fromEntries(l.split(TAB).map((v, i) 
    is written by run-one-spec.sh from the runner's own exit code and the spec's summary line, so a
    status can move here only on a run whose log exists in the repository. */
 const RERUN_TSV = join(HERE, "logs/spec-reruns.tsv");
+/* An exit-0 re-run proves every assertion the spec could execute, not that every capability the spec
+   covers was reachable. workspace-responsive-v26 scenario 07 measures the refusal instead of performing
+   the transition: headless Chrome rejects requestFullscreen with TypeError: not granted although
+   fullscreenEnabled is true (stage 70 probe). That row stays PARTIAL so the suite status cannot claim
+   more than the attribution document in docs/qa/CUBI_V26_NEEDS_REVIEW_ATTRIBUTION_2026-12-02.md. */
+const PARTIAL_AFTER_RERUN = {
+  "workspace-responsive-v26": {
+    status: "PARTIAL",
+    cause: "env-blocked: headless Chrome refuses the full-screen transition",
+    detail: "The View > Full Screen transition is BLOCKED in this environment (requestFullscreen is called and rejects with TypeError: not granted); layout, splitter, RTL and data-invariance scenarios pass.",
+  },
+};
 const reruns = [];
 if (existsSync(RERUN_TSV)) {
   for (const line of readFileSync(RERUN_TSV, "utf8").trim().split(NL).slice(1)) {
@@ -43,16 +55,22 @@ if (existsSync(RERUN_TSV)) {
       reruns.push({ spec, label, code, head, applied: false, note: "re-run exited non-zero, previous status kept" });
       continue;
     }
-    const cause = String(row.root_cause ?? "");
+    /* Strip the suffix from the stored label before re-adding it: a spec that was re-run three times
+       (documents-binary-v26 racefix1-3) used to accumulate "needs-review (fixed) (fixed) (fixed)",
+       which broke the root-cause tally by inventing a label that is not a root cause. */
+    const cause = String(row.root_cause ?? "").replace(/(?: \(fixed\))+$/u, "").replace(/: env-blocked:.*$/u, "");
     const was = row.status;
-    row.status = "VERIFIED";
+    const blocked = PARTIAL_AFTER_RERUN[spec] ?? null;
+    row.status = blocked ? blocked.status : "VERIFIED";
     row.evidence_source = "spec re-run (isolated runtime)";
-    row.root_cause = cause ? cause + " (fixed)" : "verified-rerun";
+    row.root_cause = blocked
+      ? `${cause ? cause + " (fixed)" : "verified-rerun"} — ${blocked.cause}: ${blocked.detail}`
+      : cause ? cause + " (fixed)" : "verified-rerun";
     row.note = `Harness fix re-run ${label} on ${when} at head ${head} (${dirty} files dirty in the worktree): exit ${code}, "${summary}" from ${log}. Previous status ${was}.`;
     row.passed = row.passed && row.passed !== "0" ? row.passed : "1";
     row.failed = "0";
     row.first_failure = "";
-    reruns.push({ spec, label, code, head, applied: true, note: String(summary ?? "") });
+    reruns.push({ spec, label, code, head, applied: true, status: row.status, note: String(summary ?? "") });
   }
 }
 
@@ -171,7 +189,7 @@ const md = [
     "",
     "| spec | re-run label | exit | applied | recorded result |",
     "| --- | --- | --- | --- | --- |",
-    ...reruns.map((r) => `| \`${r.spec}\` | ${r.label} | ${r.code} | ${r.applied ? "yes - VERIFIED" : "no"} | ${flat(r.note, 120)} |`),
+    ...reruns.map((r) => `| \`${r.spec}\` | ${r.label} | ${r.code} | ${r.applied ? "yes - " + (r.status ?? "VERIFIED") : "no"} | ${flat(r.note, 120)} |`),
     "",
     "The screenshots these runs wrote land in the specs' own dated evidence folders, whose names carry",
     "the original November capture date; the re-run head and time are the ones in the table above, and",
