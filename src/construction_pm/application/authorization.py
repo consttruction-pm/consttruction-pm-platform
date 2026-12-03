@@ -113,6 +113,10 @@ class RoleBasedAuthorizationPolicy:
 def default_role_permissions() -> dict[str, FrozenSet[Permission]]:
     """Return the authoritative role-to-permission grants of the default policy."""
     return {
+        # The owner role is written only on an explicit project membership.
+        # Organization memberships are translated into scoped project roles
+        # before this policy is evaluated.
+        "owner": frozenset(Permission),
         "viewer": frozenset(
             {
                 Permission.PROJECT_READ,
