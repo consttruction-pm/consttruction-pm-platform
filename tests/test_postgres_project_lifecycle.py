@@ -380,6 +380,7 @@ def test_project_lifecycle_schema_includes_scoped_memberships_and_org_binding():
 
 def test_personal_ownership_migration_creates_and_hardens_org_binding_before_backfill():
     c = FakeConnection()
+    c.next_rows = [("anon",), ("authenticated",)]
     _initialize_personal_project_ownership(c)
     statements = [sql for sql, _ in c.calls]
     binding_create = next(i for i, sql in enumerate(statements) if "CREATE TABLE IF NOT EXISTS project_org_binding" in sql)
