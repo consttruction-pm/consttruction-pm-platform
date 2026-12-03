@@ -1061,7 +1061,7 @@ class EnterpriseDashboardApplicationService:
     def set_dashboard_portlet_limit(self, session_id: str, max_dashboard_portlets: int) -> int:
         session = self._session(session_id)
         self._require_enterprise(session, write=True)
-        if "enterprise_admin" not in frozenset(getattr(session, "roles", ())):
+        if not frozenset(getattr(session, "roles", ())).intersection({"enterprise_admin", "global_admin"}):
             raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ADMIN_REQUIRED")
         if (
             isinstance(max_dashboard_portlets, bool)
@@ -1119,22 +1119,32 @@ class EnterpriseDashboardApplicationService:
         if dashboard.tenant_id != session.tenant_id:
             return False
         roles = frozenset(getattr(session, "roles", ()))
+        if "global_admin" in roles:
+            return True
         if dashboard.status == "archived":
-            return dashboard.owner_user_id == session.user_id or "enterprise_admin" in roles
+            return dashboard.owner_user_id == session.user_id or (
+                dashboard.visibility == "global" and bool(roles.intersection({"enterprise_admin", "global_admin"}))
+            )
+        # Global dashboards belong to the organization scope, not the user's
+        # private workspace. The organization administrator grant is therefore
+        # valid here, but it does not grant access to private dashboards.
         return (
-            dashboard.visibility == "global"
-            or dashboard.owner_user_id == session.user_id
-            or "enterprise_admin" in roles
+            dashboard.owner_user_id == session.user_id
             or session.user_id in dashboard.shared_user_ids
-            or bool(roles.intersection(dashboard.shared_role_ids))
+            or (dashboard.visibility == "global" and bool(roles.intersection({"enterprise_admin", "global_admin"})))
         )
 
     @staticmethod
     def _is_admin(session: object) -> bool:
-        return "enterprise_admin" in frozenset(getattr(session, "roles", ()))
+        return bool(frozenset(getattr(session, "roles", ())).intersection({"enterprise_admin", "global_admin"}))
 
     @classmethod
     def _require_manage(cls, dashboard: EnterpriseDashboard, session: object) -> None:
+        # The unique site owner can manage every dashboard. This exception is
+        # deliberately narrower than _is_admin, which also includes an
+        # organization-level Enterprise administrator.
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return
         # EPPM V26: only the creator can modify a private or multi-user dashboard,
         # even when another user can view it. Global/All Users dashboards are
         # governed by the separate administrator security privilege.
@@ -1147,11 +1157,11 @@ class EnterpriseDashboardApplicationService:
 
     @staticmethod
     def _require_enterprise(session: object, *, write: bool) -> None:
-        roles = frozenset(getattr(session, "roles", ()))
-        if not roles.intersection(ENTERPRISE_ROLES):
-            raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ACCESS_DENIED")
-        if write and not roles.intersection({"enterprise_user", "enterprise_admin"}):
-            raise EnterpriseDashboardAuthorizationError("ENTERPRISE_WRITE_DENIED")
+        # Private dashboards are personal Enterprise resources. Ownership is
+        # enforced by _can_view/_require_manage; only global dashboards and
+        # tenant-wide limits require a separate Enterprise administrator grant.
+        if not getattr(session, "user_id", None) or not getattr(session, "tenant_id", None):
+            raise EnterpriseDashboardAuthorizationError("SESSION_REQUIRED")
 
     def _session(self, session_id: str):
         if not isinstance(session_id, str) or not session_id.strip():
