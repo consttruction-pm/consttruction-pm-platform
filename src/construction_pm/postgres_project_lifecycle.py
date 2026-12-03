@@ -111,8 +111,13 @@ PROJECT_LIFECYCLE_SCHEMA_STATEMENTS = (
         tenant_id TEXT NOT NULL,
         project_id TEXT NOT NULL,
         user_id TEXT NOT NULL,
+        project_role TEXT NOT NULL DEFAULT 'viewer',
         PRIMARY KEY (tenant_id, project_id, user_id)
     )
+    """,
+    """
+    ALTER TABLE project_lifecycle_memberships
+        ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer'
     """,
     # Registry of shared reference projects. The project list/get queries
     # union this table in, so it must exist wherever the lifecycle schema is
@@ -225,11 +230,17 @@ class PostgresProjectRepository(ProjectRepository):
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id AND m.user_id=%s) "
             "OR EXISTS ("
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=%s "
+            "AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? p.project_id) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id "
             "AND r.project_id <> 'CUBI-DAM-001')) "
             "ORDER BY p.project_id",
-            (tenant_id, user_id),
+            (tenant_id, user_id, user_id),
         ).fetchall()
         return tuple(_summary(r) for r in rows)
 
@@ -240,11 +251,73 @@ class PostgresProjectRepository(ProjectRepository):
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id AND m.user_id=%s) "
             "OR EXISTS ("
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=%s "
+            "AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? p.project_id) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id))",
-            (tenant_id, project_id, user_id),
+            (tenant_id, project_id, user_id, user_id),
         ).fetchone()
         return None if row is None else _summary(row)
+
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        if self.is_shared_reference_project(tenant_id, project_id):
+            return frozenset({"viewer"})
+        org_rows = self._connection.execute(
+            "SELECT tm.role FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=%s AND tm.user_id=%s "
+            "AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? %s",
+            (tenant_id, user_id, project_id),
+        ).fetchall()
+        if org_rows:
+            mapped = {
+                "owner": "project_admin",
+                "admin": "project_admin",
+                "project_manager": "planner",
+                "approver": "viewer",
+                "field_worker": "viewer",
+                "member": "viewer",
+                "viewer": "viewer",
+            }
+            roles = {mapped.get(str(row[0]), "viewer") for row in org_rows}
+            if "project_admin" in roles:
+                return frozenset({"project_admin"})
+            if "planner" in roles:
+                return frozenset({"planner"})
+            return frozenset({"viewer"})
+        row = self._connection.execute(
+            "SELECT project_role FROM project_lifecycle_memberships "
+            "WHERE tenant_id=%s AND project_id=%s AND user_id=%s",
+            (tenant_id, project_id, user_id),
+        ).fetchone()
+        return frozenset() if row is None else frozenset({str(row[0] or "viewer")})
+
+    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
+        if self.is_shared_reference_project(tenant_id, project_id):
+            return False
+        org_row = self._connection.execute(
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=%s AND tm.user_id=%s "
+            "AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? %s LIMIT 1",
+            (tenant_id, user_id, project_id),
+        ).fetchone()
+        if org_row is not None:
+            return False
+        row = self._connection.execute(
+            "SELECT 1 FROM project_lifecycle_memberships "
+            "WHERE tenant_id=%s AND project_id=%s AND user_id=%s AND project_role='owner'",
+            (tenant_id, project_id, user_id),
+        ).fetchone()
+        return row is not None
 
     def get_for_platform_owner(
         self, tenant_id: str, project_id: str
@@ -352,8 +425,9 @@ class PostgresProjectRepository(ProjectRepository):
             ),
         )
         self._connection.execute(
-            "INSERT INTO project_lifecycle_memberships (tenant_id, project_id, user_id) "
-            "VALUES (%s,%s,%s)",
+            "INSERT INTO project_lifecycle_memberships "
+            "(tenant_id, project_id, user_id, project_role) "
+            "VALUES (%s,%s,%s,'owner')",
             (tenant_id, project_id, user_id),
         )
         return ProjectSummary(
