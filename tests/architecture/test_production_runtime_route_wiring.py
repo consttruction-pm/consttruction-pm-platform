@@ -39,6 +39,7 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # Exchange API reaches the router. Before this was required the deployed app
     # answered ROUTE_NOT_FOUND for every /exchange route.
     "exchange_api": "project exchange (dataset catalogue, export, import, run history)",
+    "p6_activity_period_actual_api": "activity period actuals (Progress entry / EVM source)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -87,7 +88,6 @@ NO_COMPOSITION_KEYWORD = frozenset(
 KNOWN_UNMOUNTED_SURFACES = {
     "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
     "backup_api": "project backup/restore is preview-only",
-    "p6_activity_period_actual_api": "period actuals are written by the EVM path, not the router",
     "p6_activity_step_api": "activity step templates are preview-only",
     "p6_baseline_assignment_api": "baseline assignment inspection is preview-only",
     "p6_baseline_conversion_api": "baseline conversion is preview-only",
@@ -231,3 +231,11 @@ def test_exchange_routes_are_wired_in_production() -> None:
     assert not (
         isinstance(value, ast.Constant) and value.value is None
     ), "production_runtime passes exchange_api=None"
+
+
+def test_activity_period_actual_routes_are_wired_in_production() -> None:
+    # Period actuals are a first-class stored fact, not a preview-only surface.
+    # Without this keyword POST/GET /p6/activity-period-actuals answer
+    # ROUTE_NOT_FOUND even though the handler and repository exist.
+    keywords = _composition_keywords()
+    assert "p6_activity_period_actual_api" in keywords
