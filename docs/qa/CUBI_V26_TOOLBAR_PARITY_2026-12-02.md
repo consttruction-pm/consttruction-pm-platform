@@ -31,9 +31,9 @@ Rows: **139** Help toolbar commands across **17** Help toolbars.
 
 | status | rows |
 | --- | --- |
-| MATCH | 70 |
-| GAP | 34 |
-| PARTIAL | 18 |
+| MATCH | 71 |
+| GAP | 32 |
+| PARTIAL | 19 |
 | ENTERPRISE_SCOPE | 7 |
 | DOCUMENTED_DIVERGENCE | 6 |
 | P6_DESKTOP_ONLY | 4 |
@@ -43,9 +43,9 @@ Per toolbar (MATCH / PARTIAL / GAP / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / DIVERG
 | toolbar | rows | MATCH | PARTIAL | GAP | ENTERPRISE | DESKTOP | DIVERGENCE |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Action | 13 | 7 | 1 | 1 | 3 | 0 | 1 |
-| Assign | 6 | 4 | 1 | 1 | 0 | 0 | 0 |
+| Assign | 6 | 5 | 1 | 0 | 0 | 0 | 0 |
 | Bottom Layout | 7 | 5 | 2 | 0 | 0 | 0 | 0 |
-| Dictionaries | 10 | 1 | 3 | 6 | 0 | 0 | 0 |
+| Dictionaries | 10 | 1 | 4 | 5 | 0 | 0 | 0 |
 | Display | 15 | 8 | 3 | 0 | 0 | 3 | 1 |
 | Edit | 14 | 9 | 0 | 3 | 0 | 1 | 1 |
 | Enterprise | 8 | 5 | 0 | 2 | 1 | 0 | 0 |
@@ -59,6 +59,26 @@ Per toolbar (MATCH / PARTIAL / GAP / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / DIVERG
 | Standard | 5 | 3 | 2 | 0 | 0 | 0 | 0 |
 | Tools | 19 | 4 | 4 | 11 | 0 | 0 | 0 |
 | Top Layout | 4 | 1 | 0 | 3 | 0 | 0 | 0 |
+
+## Ledger correction - 2026-12-03
+
+Two rows were stale against `main @ 9a1e2f6`. The activity-code contract and command
+landed with the audit code waves (#2222), but the verdict table still described the
+pre-implementation state.
+
+| row | before | after | evidence |
+| --- | --- | --- | --- |
+| Assign Toolbar > Activity Codes | GAP | **MATCH** | `dict.activity-codes` runs `tools.activity-codes` (`apps/web/src/main.ts:2366`), which selects the Codes tab; the tab reads `GET /p6/codes` and writes `POST`/`DELETE /p6/code-assignments`. E2E scene 08 at `9a1e2f6`: assign `ACTIVITY_STATUS::IP`, remove the same pair, table rendered by value and by description (`docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-03-qoder-mainv7/`) |
+| Dictionaries Toolbar > Activity Codes | GAP | **PARTIAL** | Same command opens the Codes tab, but no workspace editor calls `POST /api/projects/<id>/p6/codes` (`project_lifecycle_routes.py:6847`), so the dictionary itself cannot be maintained from the UI |
+
+The rebuild is mechanical: `node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs`
+and `--check` both pass at 139 rows / 139 verdicts. The coverage ledger was regenerated
+from the same inputs (974 topics; `AUDITED_ROW` 59, `NOT_AUDITED` 151 unchanged - the
+credit for the new MATCH is visible in the Activity Codes topic's audit evidence).
+
+The administrative rows that wait on the missing Administration Guide (G57530-01) are
+listed with their closure criteria in
+[`CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md`](CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md).
 
 ## Fixes shipped in this wave
 
