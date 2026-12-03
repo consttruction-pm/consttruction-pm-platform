@@ -585,6 +585,20 @@ class PreviewStore:
             str(row[1])
             for row in self.connection.execute("PRAGMA table_info(preview_project_member)")
         }
+        binding_columns = {
+            str(row[1])
+            for row in self.connection.execute("PRAGMA table_info(project_org_binding)")
+        }
+        if "organization_id" not in binding_columns:
+            self.connection.execute(
+                "ALTER TABLE project_org_binding "
+                "ADD COLUMN organization_id TEXT NOT NULL DEFAULT ''"
+            )
+            if "organization" in binding_columns:
+                self.connection.execute(
+                    "UPDATE project_org_binding SET organization_id=organization "
+                    "WHERE organization_id=''"
+                )
         if "project_role" not in member_columns:
             self.connection.execute(
                 "ALTER TABLE preview_project_member "
