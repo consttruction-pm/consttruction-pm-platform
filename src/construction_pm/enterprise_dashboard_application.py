@@ -1119,6 +1119,8 @@ class EnterpriseDashboardApplicationService:
         if dashboard.tenant_id != session.tenant_id:
             return False
         roles = frozenset(getattr(session, "roles", ()))
+        if "global_admin" in roles:
+            return True
         if dashboard.status == "archived":
             return dashboard.owner_user_id == session.user_id or (
                 dashboard.visibility == "global" and bool(roles.intersection({"enterprise_admin", "global_admin"}))
@@ -1138,6 +1140,11 @@ class EnterpriseDashboardApplicationService:
 
     @classmethod
     def _require_manage(cls, dashboard: EnterpriseDashboard, session: object) -> None:
+        # The unique site owner can manage every dashboard. This exception is
+        # deliberately narrower than _is_admin, which also includes an
+        # organization-level Enterprise administrator.
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return
         # EPPM V26: only the creator can modify a private or multi-user dashboard,
         # even when another user can view it. Global/All Users dashboards are
         # governed by the separate administrator security privilege.
