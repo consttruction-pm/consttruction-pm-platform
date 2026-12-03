@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+"""Index the authoritative Version 26 reference set into the repository.
+
+The Engineering audit cites Help and companion guides by *page number*, so a
+page number is only worth recording if it stays stable across sessions and
+machines. ``docs/reference/help/engineering-v26`` already does that for the
+815-page P6 Professional Help: the PDF is committed and shipped with a page
+text layer and a bookmark outline.
+
+This tool builds the same three artifacts for every other document in the v26
+set, from a local folder that holds the official PDFs::
+
+    python tools/index_v26_references.py --source "D:/کنترل پروژه"
+
+For each document it writes ``docs/reference/help/<slug>/`` containing:
+
+* ``<original>.pdf``   - the official PDF, verbatim
+* ``pages.txt``        - ``pdftotext -layout`` output, ``\\f`` between pages
+* ``outline.json``     - the PDF bookmark tree (same schema as engineering-v26)
+
+Nothing here is invented: an outline entry only records a title the PDF itself
+carries and the page that PDF destination points at. A document whose outline
+cannot be resolved is still indexed, but ``outline.json`` records the reason
+instead of a guessed tree.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REF = ROOT / "docs" / "reference" / "help"
+
+# slug -> (pdf filename, human document name, edition marker)
+DOCUMENTS: dict[str, tuple[str, str, str]] = {
+    "user-guide-v26": (
+        "p6-professional-user-guide.pdf",
+        "P6 Professional User Guide",
+        "V26",
+    ),
+    "reporting-guide-v26": (
+        "p6-professional-reporting-guide.pdf",
+        "P6 Professional Reporting Guide",
+        "V26",
+    ),
+    "visualizer-help-v26": (
+        "p6-visualizer-help.pdf",
+        "P6 Visualizer Help",
+        "V26",
+    ),
+    "licensing-v26": (
+        "p6-professional-licensing-information-user-manual.pdf",
+        "P6 Professional Licensing Information User Manual",
+        "V26",
+    ),
+}
+
+OBJ_RE = re.compile(rb"(\d+)\s+(\d+)\s+obj\b(.*?)endobj", re.DOTALL)
+OUTLINES_REF_RE = re.compile(rb"/Outlines\s+(\d+)\s+\d+\s+R")
+TITLE_RE = re.compile(rb"/Title\s*(\(|<)", re.DOTALL)
+KIDS_RE = re.compile(rb"/Kids\s*\[(.*?)\]", re.DOTALL)
+REF_IN_ARRAY_RE = re.compile(rb"(\d+)\s+\d+\s+R")
+FIRST_RE = re.compile(rb"/First\s+(\d+)\s+\d+\s+R")
+NEXT_RE = re.compile(rb"/Next\s+(\d+)\s+\d+\s+R")
+PAGES_ROOT_RE = re.compile(rb"/Type\s*/Pages\b")
+NAMES_TOKEN_RE = re.compile(
+    rb"(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>)|(\[[^\]]*\])|(\d+\s+\d+\s+R)"
+)
+DEST_FORM_RE = re.compile(
+    rb"/(?:Dest|D)\s*(\[[^\]]*\]|\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>)", re.DOTALL
+)
+
+
+def _objstm_parts(head: bytes, data_raw: bytes) -> tuple[int, int, bytes] | None:
+    """Return (count, first, inflated data) for an object stream.
+
+    Oracle writes these dictionaries compactly and in varying key order
+    (``/First 96/Length 576/N 11/Type/ObjStm``), so each key is located
+    independently instead of assuming an order.
+    """
+    if b"/ObjStm" not in head or not data_raw:
+        return None
+    count = re.search(rb"/N\s+(\d+)", head)
+    first = re.search(rb"/First\s+(\d+)", head)
+    if not count or not first:
+        return None
+    try:
+        data = zlib.decompress(data_raw)
+    except zlib.error:
+        try:
+            data = zlib.decompressobj().decompress(data_raw)
+        except zlib.error:
+            return None
+    return int(count.group(1)), int(first.group(1)), data
+
+
+def read_objects(raw: bytes) -> tuple[dict[int, bytes], dict[int, bytes]]:
+    """Return (object dictionaries, stream payloads) keyed by object number.
+
+    Two passes, because a stream length can itself be an indirect reference:
+    the first pass records where every ``N G obj`` header starts, which bounds
+    each object without parsing streams; the second resolves ``/Length`` — direct
+    or indirect — and slices the payload from it.
+
+    Neither pass may reach from ``obj`` to the next ``endobj``: compressed data
+    routinely contains that word, which silently truncates the object and drops
+    every object-stream member behind it. ``stream`` is matched with a word
+    boundary plus its required end-of-line so ``endstream`` cannot be mistaken
+    for the start of a payload.
+
+    Objects packed inside compressed object streams (``/Type /ObjStm``) are then
+    unpacked into the same map, which is where PDF 1.5 Oracle documents keep most
+    of their page tree, outline tree and name tree.
+    """
+    headers = [
+        (int(match.group(1)), match.start(), match.end())
+        for match in re.finditer(rb"(\d+)\s+(\d+)\s+obj\b", raw)
+    ]
+    objects: dict[int, bytes] = {}
+    streams: dict[int, bytes] = {}
+    header_end: dict[int, int] = {}
+    for index, (number, _start, end) in enumerate(headers):
+        objects[number] = b""
+        header_end[number] = end
+
+    def literal(number: int) -> int | None:
+        """Read a small integer object such as an indirect ``/Length`` value."""
+        end = header_end.get(number)
+        if end is None:
+            return None
+        body = raw[end : end + 40].strip()
+        match = re.match(rb"^(\d+)\s*(>>|endobj|$)", body) or re.match(rb"^(\d+)$", body)
+        return int(match.group(1)) if match else None
+
+    for index, (number, _start, end) in enumerate(headers):
+        limit = headers[index + 1][1] if index + 1 < len(headers) else len(raw)
+        span = raw[end:limit]
+        stream_at = re.search(rb"\bstream\r?\n", span[:8000])
+        endobj_at = re.search(rb"\bendobj\b", span)
+        owns_stream = bool(stream_at) and (endobj_at is None or stream_at.start() < endobj_at.start())
+        if owns_stream:
+            head = span[: stream_at.start()]
+            data_start = end + stream_at.end()
+            length_match = re.search(rb"/Length\s+(\d+)(?:\s+(\d+)\s+R)?", head)
+            length: int | None = None
+            if length_match:
+                length = (
+                    literal(int(length_match.group(1)))
+                    if length_match.group(2)
+                    else int(length_match.group(1))
+                )
+            endstream = raw.find(b"endstream", data_start)
+            boundary = endstream if endstream != -1 else limit
+            if length and 0 < length <= max(0, boundary - data_start + 2):
+                data_end = data_start + length
+            else:
+                data_end = boundary
+            objects[number] = head
+            if data_end > data_start:
+                streams[number] = raw[data_start:data_end]
+        else:
+            objects[number] = span[: endobj_at.start()] if endobj_at else span
+
+    for number, head in list(objects.items()):
+        parts = _objstm_parts(head, streams.get(number, b""))
+        if parts is None:
+            continue
+        count, first, data = parts
+        try:
+            pairs = [int(item) for item in data[:first].split()]
+        except ValueError:
+            continue
+        for offset_index in range(min(count, len(pairs) // 2)):
+            member = pairs[offset_index * 2]
+            offset = pairs[offset_index * 2 + 1]
+            start = first + offset
+            stop = (
+                first + pairs[offset_index * 2 + 3]
+                if offset_index * 2 + 3 < len(pairs)
+                else len(data)
+            )
+            objects.setdefault(member, data[start:stop])
+    return objects, streams
+
+
+def decode_string(blob: bytes) -> str:
+    """Decode a PDF literal or hex string, honouring the UTF-16BE BOM."""
+    text = blob.decode("latin-1")
+    if text.startswith("\xfe\xff"):
+        return text.encode("latin-1").decode("utf-16-be", "replace")
+    out: list[str] = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text):
+            nxt = text[index + 1]
+            escapes = {"n": "\n", "r": "\r", "t": "\t", "b": "\b", "f": "\f", "(": "(", ")": ")", "\\": "\\"}
+            if nxt in escapes:
+                out.append(escapes[nxt])
+                index += 2
+                continue
+            if nxt.isdigit():
+                digits = ""
+                probe = index + 1
+                while probe < len(text) and len(digits) < 3 and text[probe].isdigit():
+                    digits += text[probe]
+                    probe += 1
+                out.append(chr(int(digits, 8)))
+                index = probe
+                continue
+            if nxt in "\r\n":
+                index += 2 if (nxt == "\r" and index + 2 < len(text) and text[index + 2] == "\n") else 1
+                continue
+        out.append(char)
+        index += 1
+    return "".join(out)
+
+
+def read_string_after(objects: dict[int, bytes], body: bytes, opener: bytes) -> str:
+    """Return the string value that starts right after ``opener`` in ``body``."""
+    start = len(opener)
+    if opener == b"(":
+        depth = 1
+        index = start
+        while index < len(body):
+            char = body[index : index + 1]
+            if char == b"\\":
+                index += 2
+                continue
+            if char == b"(":
+                depth += 1
+            elif char == b")":
+                depth -= 1
+                if depth == 0:
+                    return decode_string(body[start:index])
+            index += 1
+        return decode_string(body[start:])
+    end = body.find(b">", start)
+    if end == -1:
+        return ""
+    try:
+        raw = bytes.fromhex(body[start:end].decode("latin-1").strip())
+    except ValueError:
+        return ""
+    if raw.startswith(b"\xfe\xff"):
+        return raw.decode("utf-16-be", "replace")
+    return raw.decode("latin-1")
+
+
+def page_order(objects: dict[int, bytes]) -> dict[int, int]:
+    """Map page object number -> 1-based page index.
+
+    The tree is traversed the way a viewer reads it: from the /Pages root down
+    through every intermediate node, in /Kids order. Reading only one node's
+    /Kids understates a document whose page tree is several levels deep.
+    """
+    referenced: set[int] = set()
+    for body in objects.values():
+        kids = KIDS_RE.search(body)
+        if kids:
+            for kid in REF_IN_ARRAY_RE.finditer(kids.group(1)):
+                referenced.add(int(kid.group(1)))
+
+    roots = [
+        number
+        for number, body in objects.items()
+        if PAGES_ROOT_RE.search(body) and number not in referenced
+    ]
+    if not roots:
+        candidates = [n for n, body in objects.items() if PAGES_ROOT_RE.search(body) and KIDS_RE.search(body)]
+        roots = sorted(
+            candidates,
+            key=lambda n: -len(KIDS_RE.search(objects[n]).group(1)),
+        )[:1]
+
+    order: dict[int, int] = {}
+    visited: set[int] = set()
+
+    def is_leaf(body: bytes) -> bool:
+        return b"/Type /Page" in body or b"/Type/Page" in body
+
+    def is_pages_node(body: bytes) -> bool:
+        return PAGES_ROOT_RE.search(body) is not None
+
+    def visit(node: int) -> None:
+        if node in visited:
+            return
+        visited.add(node)
+        body = objects.get(node, b"")
+        kids = KIDS_RE.search(body)
+        if kids:
+            for kid in REF_IN_ARRAY_RE.finditer(kids.group(1)):
+                child = int(kid.group(1))
+                child_body = objects.get(child, b"")
+                if is_leaf(child_body) and not is_pages_node(child_body):
+                    order[child] = len(order) + 1
+                else:
+                    visit(child)
+        elif is_leaf(body):
+            order[node] = len(order) + 1
+
+    for root in roots:
+        visit(root)
+    return order
+
+
+def named_destinations(objects: dict[int, bytes], pages: dict[int, int]) -> dict[str, int]:
+    """Resolve ``(ID_TOC_…)`` destinations through the /Dests name tree.
+
+    These documents point bookmarks at *named* destinations, so without this
+    pass every outline entry would lose its page. Oracle writes the pairs with
+    no separator at all — ``(key)6857 0 R`` — so the /Names array is tokenized
+    rather than matched with a spacing-dependent pattern.
+    """
+    lookup: dict[str, int] = {}
+    for body in objects.values():
+        names = re.search(rb"/Names\s*\[", body)
+        if not names:
+            continue
+        tokens = NAMES_TOKEN_RE.finditer(body, names.end())
+        pending: str | None = None
+        for token in tokens:
+            key, inline, ref = token.group(1), token.group(2), token.group(3)
+            if key is not None:
+                pending = decode_string(key)
+                continue
+            if pending is None:
+                continue
+            target: int | None = None
+            if inline is not None:
+                found = REF_IN_ARRAY_RE.search(inline)
+                target = int(found.group(1)) if found else None
+            elif ref is not None:
+                found = REF_IN_ARRAY_RE.search(objects.get(int(ref.split()[0]), b""))
+                target = int(found.group(1)) if found else None
+            if target is not None and target in pages:
+                lookup[pending] = pages[target]
+            pending = None
+    return lookup
+
+
+def resolve_page(
+    body: bytes,
+    pages: dict[int, int],
+    named: dict[str, int],
+) -> int | None:
+    """Return the page an outline item points at, in whichever form it uses."""
+    match = DEST_FORM_RE.search(body)
+    if not match:
+        return None
+    target = match.group(1)
+    if target.startswith(b"["):
+        ref = REF_IN_ARRAY_RE.search(target)
+        return pages.get(int(ref.group(1))) if ref else None
+    return named.get(decode_string(target))
+
+
+def walk_outline(
+    objects: dict[int, bytes],
+    node: int | None,
+    depth: int,
+    seen: set[int],
+    pages: dict[int, int],
+    named: dict[str, int],
+) -> list[dict]:
+    entries: list[dict] = []
+    current: int | None = node
+    while current is not None and current not in seen:
+        seen.add(current)
+        body = objects.get(current, b"")
+        title = ""
+        title_match = TITLE_RE.search(body)
+        if title_match:
+            title = read_string_after(objects, body[title_match.end() - 1 :], title_match.group(1))
+        entry: dict = {"depth": depth, "title": title.strip()}
+        page = resolve_page(body, pages, named)
+        if page:
+            entry["page"] = page
+        entries.append(entry)
+        first = FIRST_RE.search(body)
+        if first:
+            entries.extend(
+                walk_outline(objects, int(first.group(1)), depth + 1, seen, pages, named)
+            )
+        nxt = NEXT_RE.search(body)
+        current = int(nxt.group(1)) if nxt else None
+        if len(seen) > 50000:
+            break
+    return entries
+
+
+def build_outline(pdf: Path) -> tuple[list[dict], str | None]:
+    raw = pdf.read_bytes()
+    objects, _streams = read_objects(raw)
+    pages = page_order(objects)
+    named = named_destinations(objects, pages)
+    catalog = next(
+        (body for body in objects.values() if b"/Type /Catalog" in body or b"/Type/Catalog" in body),
+        None,
+    )
+    if catalog is None:
+        return [], "NO_CATALOG"
+    outlines = OUTLINES_REF_RE.search(catalog)
+    if not outlines:
+        return [], "NO_OUTLINES"
+    head = objects.get(int(outlines.group(1)), b"")
+    first = FIRST_RE.search(head)
+    if not first:
+        return [], "EMPTY_OUTLINES"
+    entries = walk_outline(objects, int(first.group(1)), 0, set(), pages, named)
+    if not entries:
+        return [], "UNRESOLVED_OUTLINE"
+    return entries, None
+
+
+def count_pages(pages_txt: str) -> int:
+    return pages_txt.count("\f") or (1 if pages_txt.strip() else 0)
+
+
+def index_document(slug: str, filename: str, document: str, edition: str, source: Path) -> dict:
+    src = source / filename
+    if not src.exists():
+        return {"slug": slug, "status": "MISSING", "file": filename}
+    target = REF / slug
+    target.mkdir(parents=True, exist_ok=True)
+    copied = target / filename
+    if not copied.exists() or copied.stat().st_size != src.stat().st_size:
+        shutil.copy2(src, copied)
+
+    text_out = target / "pages.txt"
+    subprocess.run(
+        ["pdftotext", "-q", "-layout", str(copied), str(text_out)],
+        check=True,
+        capture_output=True,
+    )
+    pages_txt = text_out.read_text(encoding="utf-8", errors="replace")
+    pages = count_pages(pages_txt)
+
+    entries, outline_error = build_outline(copied)
+    payload: dict = {
+        "document": document,
+        "edition": edition,
+        "pdf": filename,
+        "pages": pages,
+        "entries": entries,
+    }
+    if outline_error:
+        payload["outline_error"] = outline_error
+    (target / "outline.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    return {
+        "slug": slug,
+        "status": "INDEXED",
+        "file": filename,
+        "pages": pages,
+        "bookmarks": len(entries),
+        "outline_error": outline_error,
+        "path": str(target.relative_to(ROOT)).replace("\\", "/"),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, help="Folder holding the official v26 PDFs")
+    parser.add_argument(
+        "--only",
+        action="append",
+        choices=sorted(DOCUMENTS),
+        help="Index only the named slug (repeatable)",
+    )
+    args = parser.parse_args(argv)
+
+    source = Path(args.source)
+    if not source.exists():
+        print(f"source folder not found: {source}", file=sys.stderr)
+        return 2
+
+    wanted = args.only or sorted(DOCUMENTS)
+    results = [
+        index_document(slug, *DOCUMENTS[slug], source=source)
+        for slug in wanted
+    ]
+    for item in results:
+        print(json.dumps(item, ensure_ascii=False))
+    return 0 if all(item["status"] == "INDEXED" for item in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
