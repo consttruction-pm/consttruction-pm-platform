@@ -7,7 +7,6 @@ from uuid import uuid4
 
 from .application.authorization import (
     AuthorizationError,
-    PLATFORM_OWNER_ROLE,
     Permission,
 )
 from .application.project_lifecycle import ProjectLifecycleError
@@ -25,16 +24,9 @@ from .enterprise_task_repository import (
 )
 
 
-# The platform owner is the tenant owner: the document gate already admits
-# ``global_admin`` to the Enterprise area and the project policy grants it
-# every permission, so the Enterprise task entitlement has to include it as
-# well instead of locking the owner out of its own data.
-_ENTERPRISE_READ_ROLES = frozenset(
-    {"enterprise_viewer", "enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
-)
-_ENTERPRISE_WRITE_ROLES = frozenset(
-    {"enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
-)
+# Personal Enterprise tasks belong to the authenticated user. Project-linked
+# tasks are authorized separately through ProjectLifecycleService and the
+# membership role for the exact project; account-wide roles are not consulted.
 
 
 class EnterpriseTaskAuthorizationError(PermissionError):
@@ -211,15 +203,18 @@ class EnterpriseTaskApplicationService:
     def _session(self, session_id: str, *, write: bool = False):
         if not isinstance(session_id, str) or not session_id:
             raise EnterpriseTaskAuthorizationError("SESSION_REQUIRED")
-        session = self._lifecycle.get_session(session_id, now=self._now())
-        roles = getattr(session, "roles", frozenset())
-        if not isinstance(roles, (set, frozenset, tuple, list)):
-            raise EnterpriseTaskAuthorizationError("ENTERPRISE_ACCESS_DENIED")
-        role_set = frozenset(role for role in roles if isinstance(role, str))
-        if not role_set.intersection(_ENTERPRISE_READ_ROLES):
-            raise EnterpriseTaskAuthorizationError("ENTERPRISE_ACCESS_DENIED")
-        if write and not role_set.intersection(_ENTERPRISE_WRITE_ROLES):
-            raise EnterpriseTaskAuthorizationError("ENTERPRISE_WRITE_DENIED")
+        try:
+            session = self._lifecycle.get_session(session_id, now=self._now())
+        except (ProjectLifecycleError, SessionError) as exc:
+            raise EnterpriseTaskAuthorizationError("SESSION_REQUIRED") from exc
+        if (
+            session is None
+            or not getattr(session, "tenant_id", None)
+            or not getattr(session, "user_id", None)
+        ):
+            raise EnterpriseTaskAuthorizationError("SESSION_REQUIRED")
+        # A personal task is writable by its owner. Any task attached to an
+        # organization project is still constrained by _authorize_project.
         return session
 
     def _authorize_project(self, session_id: str, tenant_id: str, project_id: str, permission: Permission) -> None:
@@ -233,6 +228,10 @@ class EnterpriseTaskApplicationService:
             raise EnterpriseTaskAuthorizationError("CROSS_SCOPE_ACCESS")
 
     def _authorize_task(self, session_id: str, session: object, task: EnterpriseTask, *, write: bool) -> None:
+        # The unique platform owner has full authority over tasks in this
+        # tenant, including another user's private Enterprise task records.
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return
         if task.project_id is not None:
             try:
                 self._authorize_project(
