@@ -7044,7 +7044,7 @@ class ProjectLifecycleHttpRoutes:
                 can_propose = True
                 try:
                     self._api.authorize_project(
-                        session_id, project_id, Permission.PROJECT_WRITE, now=now
+                        session_id, project_id, Permission.ASSISTANT_ACTION, now=now
                     )
                 except AuthorizationError:
                     can_propose = False
@@ -7057,7 +7057,7 @@ class ProjectLifecycleHttpRoutes:
                     tenant_id=context.tenant_id,
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
-                    roles=session.roles,
+                    roles=frozenset(context.project_roles or ()),
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
