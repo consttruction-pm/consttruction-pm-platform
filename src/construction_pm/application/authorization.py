@@ -85,18 +85,18 @@ class RoleBasedAuthorizationPolicy:
 
     def is_allowed(self, context: AuthorizationContext, permission: Permission) -> bool:
         context.validate()
-        # Shared reference projects are deliberately read-only, even for
-        # a platform administrator or a personal project owner.
+        # The unique site owner is the only platform-wide exception. This
+        # check intentionally precedes reference and organization project
+        # restrictions: global_admin has full authority over every tenant
+        # resource and every panel. Ordinary users remain strictly scoped.
+        if PLATFORM_OWNER_ROLE in context.roles:
+            return True
+        # Shared reference projects are read-only for ordinary accounts.
         if context.shared_reference:
             return permission is Permission.PROJECT_READ
-        # Personal ownership is resolved by the project repository for this
-        # exact project. It is not inferred from a session role.
+        # Personal ownership is resolved by the repository for this exact
+        # project, never inferred from an account or organization role.
         if context.personal_owner:
-            return True
-        # global_admin is a platform-level authority, not an implicit grant
-        # inside an organization-owned project. It remains applicable to
-        # system-scoped authorization contexts only.
-        if PLATFORM_OWNER_ROLE in context.roles and not context.project_scoped:
             return True
         return any(
             permission in self._role_permissions.get(role, frozenset())
