@@ -1,0 +1,59 @@
+
+[01] WBS details read the persisted status and technique
+  PASS wbs2-general-status the General tab shows the persisted status and technique instead of placeholders
+  PASS wbs2-settings-form the General tab exposes the status and technique editor
+  captured wbs-002-status-milestones\01-wbs-general-status.png
+  PASS 01
+
+[02] Saving status Active and technique WBS Milestones persists both fields
+  PASS wbs2-status-saved PATCH persists status=active and technique=milestones with an advanced revision
+  PASS wbs2-general-reflects-save the General tab reflects the saved status and technique
+  captured wbs-002-status-milestones\02-wbs-status-saved.png
+  PASS 02
+
+[03] The milestone editor rolls up weighted completion before saving
+  PASS wbs2-milestones-empty a node without milestones shows an empty authoritative list, not fabricated rows
+  PASS wbs2-live-rollup the editor previews 9 of 12 weight complete as 75.00%
+  captured wbs-002-status-milestones\03-wbs-milestone-editor.png
+  PASS 03
+
+[04] Saved milestones persist and the roll-up matches the workspace read
+  PASS wbs2-milestones-persisted PUT persists four weighted milestones and returns 75%
+  PASS wbs2-node-rollup the WBS record exposes the same weighted percent complete
+  PASS wbs2-ui-rollup the reloaded milestone tab shows the persisted weights and 75.00%
+  captured wbs-002-status-milestones\04-wbs-milestones-saved.png
+  PASS 04
+
+[05] Completing a second milestone advances the revision and the weighted roll-up
+  PASS wbs2-toggle-m4 the fourth milestone completion can be toggled
+  PASS wbs2-live-rollup-after-toggle the editor previews 10 of 12 weight complete as 83.33%
+  PASS wbs2-second-save saving advances the WBS revision and persists 83.33%
+  captured wbs-002-status-milestones\05-wbs-milestones-83.png
+  PASS 05
+
+[06] A stale revision cannot overwrite the saved milestone list
+  PASS wbs2-revision-conflict a PUT with an old expected revision returns 409 REVISION_CONFLICT
+  PASS wbs2-conflict-no-write the rejected write leaves the persisted milestones untouched
+  PASS 06
+
+[07] Duplicate IDs and zero weights are rejected in the editor without a request
+  PASS wbs2-duplicate-guard a duplicate milestone ID is explained in the editor and no milestone write is sent
+  PASS wbs2-weight-guard a zero weight is blocked by the field constraints and no milestone write is sent
+  captured wbs-002-status-milestones\06-wbs-milestone-validation.png
+  PASS 07
+
+[08] Persian RTL shows the milestone editor and status without page overflow
+  PASS wbs2-fa-rtl the Persian WBS status and milestones are right-to-left
+  PASS wbs2-fa-localized the Persian details show the localized status labels
+  PASS wbs2-fa-rows the persisted milestones and roll-up are visible in Persian
+  PASS wbs2-fa-no-overflow the page does not overflow horizontally
+  captured wbs-002-status-milestones\07-wbs-milestones-fa-rtl.png
+  PASS 08
+
+[09] A reload restores the persisted status, technique and milestones
+  PASS wbs2-reload-general the reloaded General tab still shows Active and WBS Milestones
+  PASS wbs2-reload-milestones the reloaded milestone editor lists all four persisted milestones at 83.33%
+  captured wbs-002-status-milestones\08-wbs-reloaded.png
+  PASS 09
+
+22 of 22 WBS-002 checks passed

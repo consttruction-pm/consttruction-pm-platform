@@ -1,0 +1,89 @@
+{
+  "contract": "cubi-cost-capture-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:17:21.745Z",
+  "project": "preview-rps-01",
+  "baselineId": "E2E-BL-MX4D6PQJ",
+  "expenseId": "E2E-EXP-CAP-MX4D6PQJ",
+  "dataDate": "2026-10-12",
+  "cells": [],
+  "scenarios": [
+    {
+      "baselines": 0,
+      "captureNew": true,
+      "id": "01",
+      "name": "Cost Overview without baselines shows the capture entry point and no fabricated values",
+      "status": "pass",
+      "at": "2026-12-01T07:17:36.013Z"
+    },
+    {
+      "expenseId": "E2E-EXP-CAP-MX4D6PQJ",
+      "activity": "A130",
+      "planned": "1000.00",
+      "id": "02",
+      "name": "a stored expense rolls into the captured baseline budget",
+      "status": "pass",
+      "at": "2026-12-01T07:17:36.242Z"
+    },
+    {
+      "metadata": {
+        "baseline_id": "E2E-BL-MX4D6PQJ",
+        "name": "E2E captured schedule",
+        "baseline_type": "USER_SELECTED",
+        "source_revision": 7,
+        "created_at": "2026-12-01T10:47:37.585572+03:30",
+        "notes": "Captured by the Cost Overview browser acceptance."
+      },
+      "listed": [
+        "E2E-BL-MX4D6PQJ"
+      ],
+      "id": "03",
+      "name": "capturing from the UI stores the calculated schedule as an immutable baseline",
+      "status": "pass",
+      "at": "2026-12-01T07:17:38.911Z"
+    },
+    {
+      "replayed": true,
+      "counts": {
+        "activities": 254,
+        "budgeted_cost": "4150.75"
+      },
+      "snapshot": "1c7e4946-e753-4236-beda-7a81a5b12002",
+      "excluded": [
+        "A100"
+      ],
+      "id": "04",
+      "name": "replaying the same capture is idempotent and never duplicates rows",
+      "status": "pass",
+      "at": "2026-12-01T07:17:39.300Z"
+    },
+    {
+      "status": "pass",
+      "code": "BASELINE_CAPTURE_STALE_REVISION",
+      "id": "05",
+      "name": "a stale revision is rejected with a conflict and the page stays unchanged",
+      "at": "2026-12-01T07:17:39.342Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: result BAC \"4150.75\"\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:69:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:390:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:80:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:375:5)",
+      "id": "06",
+      "name": "the captured baseline is measurable through the shared earned-value read model",
+      "status": "fail",
+      "at": "2026-12-01T07:17:40.890Z"
+    }
+  ],
+  "screenshots": [
+    "01-cost-empty.png",
+    "03-capture-form.png",
+    "03-captured-baseline-selected.png",
+    "06-evm-form.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:17:40.890Z",
+  "error": "Error: ASSERTION_FAILED: result BAC \"4150.75\"\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:69:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:390:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:80:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/cost-capture-v26.mjs:375:5)"
+}

@@ -1,0 +1,25 @@
+{
+  "contract": "cubi-activity-network-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:06:54.754Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the network projects every persisted activity and relationship into a deterministic layout",
+      "status": "fail",
+      "at": "2026-12-01T07:07:02.603Z",
+      "error": "Error: ASSERTION_FAILED: menu command is missing or disabled: view.top-network\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:46:25)\n    at runMenuCommand (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:112:3)\n    at async showNetwork (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:117:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:323:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:57:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:322:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "relationshipWrites": [],
+  "scheduleWrites": [],
+  "passed": 0,
+  "failed": 1
+}

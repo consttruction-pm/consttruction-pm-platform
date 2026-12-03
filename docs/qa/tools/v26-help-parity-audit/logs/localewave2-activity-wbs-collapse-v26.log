@@ -1,0 +1,38 @@
+
+[01] one band toggle hides exactly its activities in both panes
+  captured activity-wbs-collapse-v26\01-one-band-collapsed-en-1366.png
+  PASS 01. one band toggle hides exactly its activities in both panes
+
+[02] the root band collapses the whole tree and reopens it
+  captured activity-wbs-collapse-v26\02-root-collapsed-en-1366.png
+  PASS 02. the root band collapses the whole tree and reopens it
+
+[03] a nested child stays collapsed when its ancestor reopens
+  captured activity-wbs-collapse-v26\03-nested-collapse-after-ancestor-expand-en-1366.png
+  PASS 03. a nested child stays collapsed when its ancestor reopens
+
+[04] the toolbar and the band context menu drive the same state
+  captured activity-wbs-collapse-v26\04-context-menu-root-collapsed-en-1366.png
+  PASS 04. the toolbar and the band context menu drive the same state
+
+[05] the saved layout restores collapsed branches after local state is cleared
+  captured activity-wbs-collapse-v26\05-layout-restored-collapse-en-1366.png
+  PASS 05. the saved layout restores collapsed branches after local state is cleared
+
+[06] a layout saved with every branch open restores the full tree
+  captured activity-wbs-collapse-v26\06-layout-restored-expanded-en-1366.png
+  PASS 06. a layout saved with every branch open restores the full tree
+
+[07] the keyboard toggles a focused band exactly once
+  captured activity-wbs-collapse-v26\07-keyboard-collapse-en-1366.png
+  PASS 07. the keyboard toggles a focused band exactly once
+
+[08] Persian RTL at 1280 keeps the collapsed tree and its controls aligned
+  captured activity-wbs-collapse-v26\08-collapsed-fa-rtl-1280.png
+  PASS 08. Persian RTL at 1280 keeps the collapsed tree and its controls aligned
+
+[09] the collapsed tree stays in step at 1920x1080
+  captured activity-wbs-collapse-v26\09-collapsed-en-1920.png
+  PASS 09. the collapsed tree stays in step at 1920x1080
+
+All 9 WBS collapse scenarios passed

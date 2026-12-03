@@ -16,7 +16,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
@@ -107,9 +107,49 @@ async function openRowContextMenu(page) {
   return point;
 }
 
+/* Declaring the baseline locale is a precondition, not an expectation: scenario 02 reads the
+   English phrase "digest verified" off the export notice while the workspace opens in Persian by
+   default, so stage submenufix1 answered "هش تأیید شد" for a notice it never asked to translate.
+   Same approach activity-network-v26 took in d710370; no asserted value changes. */
+async function setLanguage(page, locale) {
+  const changed = await page.evaluate(`(() => {
+    const select = document.querySelector("[data-workspace-language]");
+    if (!select) return false;
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) return false;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(changed, `language selector did not accept ${locale}`);
+  await sleep(900);
+}
+
+/* Help v26 reaches Assign Resources as Edit > Assign > Resources, and the activity row menu
+   renders that family as a submenu (workspace-view.ts:2137) whose children live in a flyout that
+   is only revealed when a pointer is over the parent row. Moving the real mouse there keeps the
+   assertions below about the item a user can actually click. */
+async function openAssignFlyout(page) {
+  const point = await page.evaluate(`(() => {
+    const row = document.querySelector('[data-activity-menu-command="edit.assign"][data-context-parent]');
+    if (!row) return null;
+    const rect = row.getBoundingClientRect();
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  })()`);
+  assert(point, "the row menu has no Assign submenu parent");
+  await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y, button: "none", buttons: 0 });
+  await page.waitFor(
+    `(() => { const f = document.querySelector('[data-context-submenu-for="edit.assign"]'); return Boolean(f && f.hidden === false); })()`,
+    "Assign submenu visible",
+  );
+  await sleep(120);
+  return point;
+}
+
 function waitForDownloadFile(dir, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
   return new Promise((resolve, reject) => {
+    let lastName = "";
+    let lastSize = -1;
     const poll = () => {
       const entries = (() => {
         try {
@@ -119,8 +159,17 @@ function waitForDownloadFile(dir, timeoutMs = 15000) {
         }
       })();
       const xlsx = entries.find((name) => name.endsWith(".xlsx") && !name.endsWith(".crdownload"));
-      if (xlsx) return resolve(join(dir, xlsx));
-      if (Date.now() > deadline) return reject(new Error(`DOWNLOAD_TIMEOUT: no .xlsx in ${dir} (${entries.join(", ")})`));
+      /* Same writer race as documents-binary-v26: the workbook path can exist while Chrome is
+         still filling it, and a partial read fails the digest check for reasons that have nothing
+         to do with the export. Resolve only when the name is unchanged and the size is stable and
+         non-zero across two consecutive polls. */
+      if (xlsx) {
+        const size = statSync(join(dir, xlsx)).size;
+        if (xlsx === lastName && size > 0 && size === lastSize) return resolve(join(dir, xlsx));
+        lastName = xlsx;
+        lastSize = size;
+      }
+      if (Date.now() > deadline) return reject(new Error(`DOWNLOAD_TIMEOUT: no settled .xlsx in ${dir} (${entries.join(", ")})`));
       setTimeout(poll, 100);
     };
     poll();
@@ -181,12 +230,14 @@ async function main() {
     await page.click('[data-project-id="preview-rps-01"]');
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1200);
+    await setLanguage(page, "en");
 
     const selectedActivity = await selectActivityRow(page, 1);
     log(`selected activity ${selectedActivity}`);
 
     await scenario("01", "منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد", async () => {
       await openRowContextMenu(page);
+      await openAssignFlyout(page);
       const state = await page.evaluate(`(() => {
         const menu = document.querySelector(".cp-context-menu-portal");
         const read = (command) => {
@@ -198,11 +249,25 @@ async function main() {
             label: (button.textContent || "").trim(),
           } : { present: false };
         };
-        return { export: read("edit.export-excel"), assign: read("activity.assign-resources") };
+        /* The row's assign entry is edit.assign.resources inside the Assign flyout; it runs
+           activity.assign-resources (workspace-view.ts:2454). */
+        const flyoutMenu = document.querySelector('[data-context-submenu-for="edit.assign"]');
+        const assign = (() => {
+          if (!flyoutMenu) return { present: false };
+          const button = flyoutMenu.querySelector('[data-activity-menu-command="edit.assign.resources"]');
+          return button ? {
+            present: true,
+            disabled: button.disabled,
+            reason: button.getAttribute("title"),
+            label: (button.textContent || "").trim(),
+          } : { present: false };
+        })();
+        return { export: read("edit.export-excel"), assign, flyoutHidden: flyoutMenu ? flyoutMenu.hidden : null };
       })()`);
       assert(state.export.present, "Export to Excel is absent from the row menu");
       assert(state.export.disabled === false, `Export to Excel is disabled: ${state.export.reason}`);
       assert(!state.export.reason, `Export to Excel still carries a stale reason: ${state.export.reason}`);
+      assert(state.flyoutHidden === false, "the Assign submenu is not visible under the pointer");
       assert(state.assign.present, "Assign Resources is absent from the row menu");
       assert(state.assign.disabled === false, `Assign Resources is disabled: ${state.assign.reason}`);
       assert(!state.assign.reason, `Assign Resources still carries a stale reason: ${state.assign.reason}`);
@@ -232,6 +297,19 @@ async function main() {
       assert(/activities\.xlsx/.test(server.disposition ?? ""), `disposition ${server.disposition}`);
       assert(server.header === server.computed, `server digest ${server.header} != body ${server.computed}`);
 
+      /* The download folder is reused between runs, so a workbook from an earlier run is still in it
+         under the very name this export produces (activities.xlsx). Ignoring the pre-existing name
+         cannot work then — the new file arrives under the same name — so the folder is cleared first.
+         Chrome's own downloads.htm.crdownload is not part of the export and stays out of scope. */
+      for (const name of readdirSync(downloadDir)) {
+        if (!/^activities.*\.xlsx(\.crdownload)?$/.test(name)) continue;
+        try {
+          rmSync(join(downloadDir, name), { force: true });
+        } catch {
+          /* Chrome can still hold a partially written temp file; the waiter below only accepts a
+             settled, non-empty workbook, so a leftover cannot be mistaken for this run's download. */
+        }
+      }
       await page.click('[data-activity-menu-command="edit.export-excel"]');
       await page.waitFor(
         `document.querySelector('[data-activity-export-notice][data-state="ok"]') !== null`,
@@ -244,7 +322,7 @@ async function main() {
       assert(/activities\.xlsx/.test(notice.text), `notice filename: ${notice.text}`);
       assert(/digest verified/.test(notice.text), `notice digest line: ${notice.text}`);
 
-      const file = await waitForDownloadFile(downloadDir);
+      const file = await waitForDownloadFile(downloadDir, 15000);
       const bytes = readFileSync(file);
       const fileDigest = createHash("sha256").update(bytes).digest("hex");
       assert(bytes.length > 4, `downloaded workbook is empty (${bytes.length} bytes)`);
@@ -263,7 +341,8 @@ async function main() {
       })()`, { awaitPromise: true });
 
       await openRowContextMenu(page);
-      await page.click('[data-activity-menu-command="activity.assign-resources"]');
+      await openAssignFlyout(page);
+      await page.click('[data-context-submenu-for="edit.assign"] [data-activity-menu-command="edit.assign.resources"]');
       await page.waitForSelector("[data-assignment-form] select[name=\"activity-id\"]", "assignment create form");
       await sleep(400);
       const state = await page.evaluate(`(() => {

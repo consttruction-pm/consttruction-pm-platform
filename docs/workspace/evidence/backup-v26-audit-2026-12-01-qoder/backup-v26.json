@@ -1,0 +1,99 @@
+{
+  "contract": "cubi-backup-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:13:50.605Z",
+  "idempotencyKey": "e2e-backup-MX4D2731",
+  "scenarios": [
+    {
+      "snapshotId": "BKP-4",
+      "sha": "a65573803fbf7d21e4ccc29c9c96a1259d43fee754ceac64f0aa8f8ac16ab485",
+      "sections": [
+        "activities",
+        "relationships",
+        "resources",
+        "wbs"
+      ],
+      "id": "01",
+      "name": "عکس‌برداری پروژه با فهرست محتوا و اثر انگشت SHA-256 ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:14:07.747Z"
+    },
+    {
+      "snapshotId": "BKP-5",
+      "sections": [
+        "layouts"
+      ],
+      "id": "02",
+      "name": "عکس‌برداری چیدمان‌ها فقط بخش layouts را نگه می‌دارد",
+      "status": "pass",
+      "at": "2026-12-01T07:14:10.165Z"
+    },
+    {
+      "snapshotId": "BKP-6",
+      "reuseStatus": 409,
+      "missingStatus": 404,
+      "id": "03",
+      "name": "ثبت ایدمپوتنت همان عکس را برمی‌گرداند و استفادهٔ دوبارهٔ کلید ۴۰۹ است",
+      "status": "pass",
+      "at": "2026-12-01T07:14:11.096Z"
+    },
+    {
+      "activityId": "A100",
+      "updated": "1",
+      "originalName": "Project kickoff",
+      "run": "RSR-3 · wbs: +0 ~0 =13 · activities: +0 ~1 =254 · resources: +0 ~0 =1 · relationships: +0 ~0 =15",
+      "id": "04",
+      "name": "بازیابی overwrite فعالیت ویرایش‌شده را به محتوای عکس برمی‌گرداند و اجرا ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:14:14.790Z"
+    },
+    {
+      "counts": {
+        "created": 0,
+        "updated": 0,
+        "skipped": 284
+      },
+      "runId": "RSR-4",
+      "id": "05",
+      "name": "بازیابی merge چیزی را حذف نمی‌کند و رکوردهای یکسان را رد می‌کند",
+      "status": "pass",
+      "at": "2026-12-01T07:14:15.399Z"
+    },
+    {
+      "viewerCapture": 403,
+      "viewerRestore": 403,
+      "plannerCapture": 201,
+      "plannerRestore": 403,
+      "id": "06",
+      "name": "بازبین و برنامه‌ریز عکس‌ها را می‌خوانند اما بازیابی فقط برای مدیر پروژه است",
+      "status": "pass",
+      "at": "2026-12-01T07:14:38.816Z"
+    },
+    {
+      "direction": "rtl",
+      "heading": "پشتیبان‌گیری / بازیابی",
+      "id": "07",
+      "name": "چیدمان فارسی راست‌به‌چپ در ۱۲۸۰×۷۲۰ بدون نشان تجاری بیرونی",
+      "status": "pass",
+      "at": "2026-12-01T07:14:54.195Z"
+    }
+  ],
+  "screenshots": [
+    "01-project-snapshot.png",
+    "02-layout-snapshot.png",
+    "03-restore-armed.png",
+    "04-restored-and-history.png",
+    "05-merge-skip.png",
+    "06-viewer-read-only.png",
+    "07-planner-write-only.png",
+    "08-persian-rtl.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "pass",
+  "scenarioCount": 7
+}

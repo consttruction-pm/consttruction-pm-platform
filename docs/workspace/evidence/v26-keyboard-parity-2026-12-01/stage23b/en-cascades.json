@@ -1,0 +1,1447 @@
+{
+  "menu_model": [
+    {
+      "id": "workspace",
+      "accesskey": null,
+      "label": "فایل",
+      "disabled": false,
+      "title": "Alt+F"
+    },
+    {
+      "id": "edit",
+      "accesskey": null,
+      "label": "ویرایش",
+      "disabled": false,
+      "title": "Alt+E"
+    },
+    {
+      "id": "view",
+      "accesskey": null,
+      "label": "نما",
+      "disabled": false,
+      "title": "Alt+V"
+    },
+    {
+      "id": "project",
+      "accesskey": null,
+      "label": "پروژه",
+      "disabled": false,
+      "title": "Alt+P"
+    },
+    {
+      "id": "organization",
+      "accesskey": null,
+      "label": "سازمان",
+      "disabled": false,
+      "title": "Alt+O"
+    },
+    {
+      "id": "tools",
+      "accesskey": null,
+      "label": "ابزارها",
+      "disabled": false,
+      "title": "Alt+T"
+    },
+    {
+      "id": "help",
+      "accesskey": null,
+      "label": "راهنما",
+      "disabled": false,
+      "title": "Alt+H"
+    }
+  ],
+  "cascades": [
+    {
+      "sequence": "Alt-T, S",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "tools"
+        ],
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "help_reference": "K132/Alt-T, S = Schedule"
+    },
+    {
+      "sequence": "Alt-T, L",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "tools"
+        ],
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "help_reference": "Alt-T, L = Level Resources"
+    },
+    {
+      "sequence": "Alt-F, S",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||پروژهٔ جدید…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON||پروژهٔ جدید…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||پروژهٔ جدید…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "help_reference": "Alt-F, S"
+    },
+    {
+      "sequence": "Alt-E, L",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "help_reference": "Alt-E, L"
+    },
+    {
+      "sequence": "Alt-V, R",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "view"
+        ],
+        "focus": "BUTTON|view.fields|ستون‌ها…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|view.fields|ستون‌ها…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|view.fields|ستون‌ها…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "help_reference": "Alt-V, R"
+    }
+  ],
+  "cascades_by_letter": [
+    {
+      "sequence": "Alt-F, N",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||پروژهٔ جدید…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON||پروژهٔ جدید…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||پروژهٔ جدید…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K001",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "New",
+      "help_sequence": "Alt-F, N"
+    },
+    {
+      "sequence": "Alt-F, O",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||پروژهٔ جدید…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON||پروژهٔ جدید…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||منابع",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K002",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Open",
+      "help_sequence": "Alt-F, O"
+    },
+    {
+      "sequence": "Alt-E, T",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K018",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "Edit",
+      "help_command": "Cut",
+      "help_sequence": "Alt-E, T"
+    },
+    {
+      "sequence": "Alt-E, C",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K019",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "Edit",
+      "help_command": "Copy",
+      "help_sequence": "Alt-E, C"
+    },
+    {
+      "sequence": "Alt-V, O",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "view"
+        ],
+        "focus": "BUTTON|view.fields|ستون‌ها…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|view.fields|ستون‌ها…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||منابع",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K040",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "View",
+      "help_command": "Layout",
+      "help_sequence": "Alt-V, O"
+    },
+    {
+      "sequence": "Alt-V, W",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "view"
+        ],
+        "focus": "BUTTON|view.fields|ستون‌ها…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|view.fields|ستون‌ها…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|view.fields|ستون‌ها…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K041",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "View",
+      "help_command": "Show on Top",
+      "help_sequence": "Alt-V, W"
+    },
+    {
+      "sequence": "Alt-P, A",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "project"
+        ],
+        "focus": "BUTTON||فعالیت‌ها"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON||فعالیت‌ها",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||فعالیت‌ها",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K059",
+      "pdf_page": 44,
+      "printed_page": 15,
+      "menu": "Project",
+      "help_command": "Activities",
+      "help_sequence": "Alt-P, A"
+    },
+    {
+      "sequence": "Alt-P, S",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "project"
+        ],
+        "focus": "BUTTON||فعالیت‌ها"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON||فعالیت‌ها",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||فعالیت‌ها",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K060",
+      "pdf_page": 44,
+      "printed_page": 15,
+      "menu": "Project",
+      "help_command": "Resource Assignments",
+      "help_sequence": "Alt-P, S"
+    },
+    {
+      "sequence": "Alt-N, P",
+      "menu_opened_by_first_key": false,
+      "menu_open_state": {
+        "popups": [],
+        "focus": "BUTTON|workspace|فایل"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||فعالیت‌ها",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "NO_EFFECT",
+      "row": "K068",
+      "pdf_page": 44,
+      "printed_page": 15,
+      "menu": "Enterprise",
+      "help_command": "Projects",
+      "help_sequence": "Alt-N, P"
+    },
+    {
+      "sequence": "Alt-N, E",
+      "menu_opened_by_first_key": false,
+      "menu_open_state": {
+        "popups": [],
+        "focus": "BUTTON|workspace|فایل"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|بازگردانی تغییر چیدمان",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "NO_EFFECT",
+      "row": "K069",
+      "pdf_page": 44,
+      "printed_page": 15,
+      "menu": "Enterprise",
+      "help_command": "Enterprise Project Structure",
+      "help_sequence": "Alt-N, E"
+    },
+    {
+      "sequence": "Alt-T, S",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "tools"
+        ],
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K085",
+      "pdf_page": 45,
+      "printed_page": 16,
+      "menu": "Tools",
+      "help_command": "Schedule",
+      "help_sequence": "Alt-T, S"
+    },
+    {
+      "sequence": "Alt-T, L",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "tools"
+        ],
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K086",
+      "pdf_page": 45,
+      "printed_page": 16,
+      "menu": "Tools",
+      "help_command": "Level Resources",
+      "help_sequence": "Alt-T, L"
+    },
+    {
+      "sequence": "Alt-A, U",
+      "menu_opened_by_first_key": false,
+      "menu_open_state": {
+        "popups": [],
+        "focus": "BUTTON|workspace|فایل"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "NO_EFFECT",
+      "row": "K106",
+      "pdf_page": 45,
+      "printed_page": 16,
+      "menu": "Admin",
+      "help_command": "Users",
+      "help_sequence": "Alt-A, U"
+    },
+    {
+      "sequence": "Alt-A, S",
+      "menu_opened_by_first_key": false,
+      "menu_open_state": {
+        "popups": [],
+        "focus": "BUTTON|workspace|فایل"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "NO_EFFECT",
+      "row": "K107",
+      "pdf_page": 45,
+      "printed_page": 16,
+      "menu": "Admin",
+      "help_command": "Security Profiles",
+      "help_sequence": "Alt-A, S"
+    },
+    {
+      "sequence": "Alt-H, L",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "help"
+        ],
+        "focus": "BUTTON|help.shortcuts|کلیدهای میانبر"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|help.shortcuts|کلیدهای میانبر",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|help.shortcuts|کلیدهای میانبر",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K112",
+      "pdf_page": 45,
+      "printed_page": 16,
+      "menu": "Help",
+      "help_command": "Local Help",
+      "help_sequence": "Alt-H, L"
+    },
+    {
+      "sequence": "Alt-H, O",
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "help"
+        ],
+        "focus": "BUTTON|help.shortcuts|کلیدهای میانبر"
+      },
+      "second_key_order_A": {
+        "focus": "BUTTON|help.shortcuts|کلیدهای میانبر",
+        "dialogs": [],
+        "api_writes": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||منابع",
+        "dialogs": []
+      },
+      "command_executed": false,
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "row": "K113",
+      "pdf_page": 45,
+      "printed_page": 16,
+      "menu": "Help",
+      "help_command": "Online Help",
+      "help_sequence": "Alt-H, O"
+    }
+  ],
+  "items": [
+    {
+      "menu": "workspace",
+      "accesskey": null,
+      "count": 10,
+      "items": [
+        {
+          "label": "پروژهٔ جدید… Ctrl+N",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بازکردن پروژه… Ctrl+O",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بازکردن چیدمان…",
+          "command": "layout.open",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ذخیرهٔ چیدمان Ctrl+S",
+          "command": "layout.save",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ذخیرهٔ چیدمان با نام…",
+          "command": "layout.save-as",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "مشخصات پروژه…",
+          "command": "project.settings",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ورود / خروجی…",
+          "command": "project.interchange",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "چاپ… Ctrl+P",
+          "command": "file.print",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "به‌روزرسانی داده F5",
+          "command": "workspace.refresh",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بستن پنجره Ctrl+W",
+          "command": "project.close",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        }
+      ]
+    },
+    {
+      "menu": "edit",
+      "accesskey": null,
+      "count": 14,
+      "items": [
+        {
+          "label": "بازگردانی تغییر چیدمان Ctrl+Z",
+          "command": "edit.undo",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "اعمال دوبارهٔ تغییر چیدمان تغییری برای اعمال دوباره وجود ندا",
+          "command": "edit.redo",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "برش ابتدا یک فعالیت را در جدول انتخاب کنید",
+          "command": "edit.cut",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "کپی ابتدا یک فعالیت را در جدول انتخاب کنید",
+          "command": "edit.copy",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "چسباندن ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است",
+          "command": "edit.paste",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "حذف فعالیت ابتدا یک فعالیت را در جدول انتخاب کنید",
+          "command": "edit.delete",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "یافتن فعالیت‌ها… Ctrl+F",
+          "command": "edit.find",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ گروه‌بندی بر اساس WBS",
+          "command": "edit.group-wbs",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "معکوس کردن جهت ترتیب",
+          "command": "edit.sort-toggle",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "انتخاب همهٔ فعالیت‌ها Ctrl+A",
+          "command": "edit.select-all",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "پیوند فعالیت‌ها… ابتدا یک فعالیت را در جدول انتخاب کنید",
+          "command": "edit.link",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "قطع پیوند فعالیت‌ها… برای قطع پیوند، دست‌کم دو فعالیت را انت",
+          "command": "edit.unlink",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "پرکردن به پایین پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "انحلال انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        }
+      ]
+    },
+    {
+      "menu": "view",
+      "accesskey": null,
+      "count": 56,
+      "items": [
+        {
+          "label": "ستون‌ها…",
+          "command": "view.fields",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "فیلترها…",
+          "command": "dialog.filters",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "گروه‌بندی و ترتیب…",
+          "command": "dialog.group-sort",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "مقیاس زمانی…",
+          "command": "dialog.timescale",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "سبک میله‌ها…",
+          "command": "dialog.bars",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "قلم و ردیف جدول…",
+          "command": "dialog.font-row",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ترجیحات کاربر…",
+          "command": "dialog.user-preferences",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "شمارهٔ ردیف",
+          "command": "view.line-numbers",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار عنوان",
+          "command": "view.title-bar",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار منو",
+          "command": "view.menu-bar",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار وضعیت",
+          "command": "view.status-bar",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ ریل‌های ابزار",
+          "command": "view.tool-rails",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بازکردن همه Ctrl+Num +",
+          "command": "view.expand-all",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بستن همه Ctrl+Num -",
+          "command": "view.collapse-all",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بستن تا…",
+          "command": "view.collapse-to",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بزرگ‌نمایی",
+          "command": "view.zoom-in",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "کوچک‌نمایی",
+          "command": "view.zoom-out",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تناسب با پنجره",
+          "command": "view.fit",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نمایش WBS پروژه",
+          "command": "view.toggle-wbs",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نمایش گانت",
+          "command": "view.toggle-gantt",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ پنهان کردن جزئیات",
+          "command": "view.toggle-details",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نمایش در بالا: جدول فعالیت‌ها",
+          "command": "view.top-table",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نمایش در بالا: جدول + نمودار گانت",
+          "command": "view.top-table-gantt",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نمایش در بالا: شبکهٔ فعالیت‌ها",
+          "command": "view.top-network",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نمایش در پایین: جزئیات فعالیت",
+          "command": "view.bottom-details",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نمایش در پایین: ردیابی منطق ابتدا یک فعالیت را در جدول انتخا",
+          "command": "view.bottom-trace",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "نمایش در پایین: صفحه‌گستردهٔ مصرف فعالیت این پروژه دورهٔ تخص",
+          "command": "view.bottom-usage-spreadsheet",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "نمایش در پایین: نیم‌رخ مصرف فعالیت این پروژه دورهٔ تخصیصی بر",
+          "command": "view.bottom-usage-profile",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "نمایش در پایین: بدون نما",
+          "command": "view.bottom-none",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تغییر تقویم نمایش",
+          "command": "admin.calendar",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: محیط کار",
+          "command": "view.toolbar-workspace",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: ویرایش",
+          "command": "view.toolbar-edit",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: چیدمان",
+          "command": "view.toolbar-layout",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: نما",
+          "command": "view.toolbar-view",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: پروژه",
+          "command": "view.toolbar-project",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: فعالیت‌ها",
+          "command": "view.toolbar-activities",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: ساختار شکست",
+          "command": "view.toolbar-wbs",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: گانت / نمودارها",
+          "command": "view.toolbar-gantt",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: منابع",
+          "command": "view.toolbar-resources",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: گزارش‌ها",
+          "command": "view.toolbar-reports",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ نوار ابزار: ابزارها",
+          "command": "view.toolbar-tools",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ CUBI کلاسیک — مرجع نسخه ۲۶",
+          "command": "view.theme-classic",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "CUBI مدرن سه‌بعدی",
+          "command": "view.theme-modern",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "CUBI گرافیت",
+          "command": "view.theme-graphite",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "CUBI قطبی",
+          "command": "view.theme-arctic",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "CUBI مس",
+          "command": "view.theme-copper",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "CUBI نیمه‌شب",
+          "command": "view.theme-midnight",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "پنجره‌ها ›",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "✓ فعالیت‌ها Alt+1",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "پروژه‌ها Alt+2",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ساختار شکست",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "منابع",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تخصیص منابع",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "گزارش‌ها",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "رهگیری",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "بستن پنجرهٔ جاری",
+          "command": "project.close",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        }
+      ]
+    },
+    {
+      "menu": "project",
+      "accesskey": null,
+      "count": 18,
+      "items": [
+        {
+          "label": "فعالیت‌ها Alt+1",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "مشخصات پروژه…",
+          "command": "project.settings",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "افزودن عنصر WBS",
+          "command": "project.add-wbs",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "افزودن فعالیت Insert",
+          "command": "project.add-activity",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ویرایش فعالیت انتخاب‌شده ابتدا یک فعالیت را در جدول انتخاب ک",
+          "command": "project.edit-activity",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "روابط",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نمای فعالیت‌های تکمیلی CUBI برای هر پروژه یک پنجرهٔ فعالیت م",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "زمان‌بندی فعالیت‌ها F9",
+          "command": "tools.run-schedule",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تنظیمات زمان‌بندی",
+          "command": "project.schedule-options",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ویرایشگر فرمول",
+          "command": "tools.formula",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "مرجع زمان‌بندی",
+          "command": "tools.reference",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تخصیص منابع…",
+          "command": "activity.assign-resources",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تخصیص پیش‌نیاز…",
+          "command": "activity.predecessors",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تخصیص پس‌نیاز…",
+          "command": "activity.successors",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تسطیح منابع… تسطیح منابع هنوز در این محیط کار در دسترس نیست",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "خطوط مبنا… مدیریت خط مبنا هنوز در این محیط کار در دسترس نیست",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "مقایسهٔ خطوط مبنا… مقایسهٔ خط مبنا هنوز در این محیط کار در د",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "به‌روزرسانی پیشرفت… به‌روزرسانی پیشرفت هنوز در این محیط کار ",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        }
+      ]
+    },
+    {
+      "menu": "organization",
+      "accesskey": null,
+      "count": 5,
+      "items": [
+        {
+          "label": "منابع",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "نقش‌ها",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "تقویم‌ها",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "فهرست‌ها… به نقش مدیر پروژه نیاز دارد",
+          "command": "admin.dictionaries",
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "OBS… CUBI ساختار شکست پروژه را به‌صورت WBS ذخیره می‌کند؛ سلس",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        }
+      ]
+    },
+    {
+      "menu": "tools",
+      "accesskey": null,
+      "count": 10,
+      "items": [
+        {
+          "label": "فرم‌ها و گردش‌کار…",
+          "command": "forms.open",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "جست‌وجوی فعالیت‌ها Ctrl+F",
+          "command": "edit.find",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ترجیحات کاربر…",
+          "command": "dialog.user-preferences",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "گزارش‌ها",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "ورود / خروجی CSV پروژه…",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "پشتیبان‌گیری / بازیابی پروژه…",
+          "command": null,
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "پیش‌نمایش چاپ",
+          "command": "file.print",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "جادوگر گزارش… ساخت گزارش هنوز در این محیط کار در دسترس نیست",
+          "command": null,
+          "shortcut": null,
+          "disabled": true,
+          "submenu": false
+        },
+        {
+          "label": "تغییر زبان",
+          "command": "admin.language",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "کلیدهای میانبر F1",
+          "command": "help.shortcuts",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        }
+      ]
+    },
+    {
+      "menu": "help",
+      "accesskey": null,
+      "count": 2,
+      "items": [
+        {
+          "label": "کلیدهای میانبر F1",
+          "command": "help.shortcuts",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        },
+        {
+          "label": "دربارهٔ محیط کار CUBI",
+          "command": "help.about",
+          "shortcut": null,
+          "disabled": false,
+          "submenu": false
+        }
+      ]
+    }
+  ]
+}

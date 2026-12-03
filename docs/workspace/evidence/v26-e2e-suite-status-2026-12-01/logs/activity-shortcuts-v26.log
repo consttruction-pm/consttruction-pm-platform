@@ -1,0 +1,14 @@
+[01] F1 lists the whole catalogue with a key for every row and a reason for every unavailable command
+  captured activity-shortcuts-v26\01-shortcuts-catalog-en-1440.png
+  PASS 01. F1 lists the whole catalogue with a key for every row and a reason for every unavailable command
+[02] the dialog search narrows the catalogue and clearing it restores every row
+  FAIL 02. the dialog search narrows the catalogue and clearing it restores every row
+
+Activity shortcuts suite: 1/2 passed
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\activity-shortcuts-v26-audit-2026-12-01-qoder-iso
+
+E2E FAILED: Error: ASSERTION_FAILED: search kept 0 of 27 rows
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-shortcuts-v26.mjs:60:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-shortcuts-v26.mjs:323:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-shortcuts-v26.mjs:71:21)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-shortcuts-v26.mjs:319:5)

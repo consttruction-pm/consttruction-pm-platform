@@ -1,0 +1,9 @@
+
+[01] the server Data Date reaches the chrome, Details and the Gantt line
+  FAIL 01. the server Data Date reaches the chrome, Details and the Gantt line
+
+FAILED: Error: ASSERTION_FAILED: line label is "تاریخ داده"
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-gantt-overlays-v26.mjs:49:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-gantt-overlays-v26.mjs:381:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-gantt-overlays-v26.mjs:60:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-gantt-overlays-v26.mjs:367:5)

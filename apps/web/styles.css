@@ -5527,7 +5527,13 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
   flex: 1 0 auto;
   width: 100%;
   min-width: 900px;
-  min-height: 540px;
+  /* 540px keeps the workspace usable, but never above the height the shell actually grants it: at
+     1280x720 the titlebar, menu bar, toolbar and tab strip take 139px, so an unconditional 540px
+     pushed the pane 19px past #workspace and gave a standard laptop viewport a workspace scroller
+     (stage 43 workspace-responsive-v26 scenario 01, stage 53 responsive_1280x720: client 521 /
+     scroll 540). The short-window rule further down still sets 520px under max-height 620px, which
+     is what keeps the details pane reachable by scrolling in phone landscape. */
+  min-height: min(540px, 100%);
   height: 100%;
   padding: 0;
   background: #fff;
@@ -8309,6 +8315,12 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-context-text { white-space: nowrap; }
 .cp-context-shortcut { color: #66727d; font-size: 10px; white-space: nowrap; }
 .cp-context-separator { height: 1px; margin: 3px 4px; background: #d6d6d6; }
+/* Shortcut-menu flyouts (Edit ▸ Assign on an activity row) sit above their parent
+   menu and are their own portal surface, like the desktop reference. */
+.cp-context-submenu { z-index: 1401; min-width: 208px; }
+.cp-context-arrow { color: #4a5c6b; font-size: 10px; text-align: end; }
+.cp-context-menu button[aria-haspopup="true"] .cp-context-shortcut { display: none; }
+[dir="rtl"] .cp-context-arrow { transform: scaleX(-1); }
 
 .cp-p6 .cp-collapse-to-dialog { width: min(380px, 92vw); }
 .cp-p6 .cp-collapse-to-dialog .cp-dialog-body label { display: grid; gap: 4px; font-size: 11px; }
@@ -10367,6 +10379,31 @@ body.cp-toolbar-dragging .cp-tool-btn { cursor: grabbing; }
 .cp-p6 .cp-usage-bar.is-overallocated .cp-usage-bar-fill{background:#b4462f}
 .cp-p6 .cp-usage-bar-value{color:#173d68;font-weight:700}
 .cp-p6 .cp-usage-bar-label{color:#748399;text-align:center;line-height:1.3}
+/* Profile Options dialog and profile legends (Help v26 p.350, p.359, p.396). */
+.cp-p6 .cp-usage-profile-chart.is-3d .cp-usage-profile-bar b{box-shadow:5px 0 0 rgba(47,111,168,.22)}
+.cp-p6 .cp-usage-chart.is-3d .cp-usage-bar-fill{box-shadow:5px 0 0 rgba(47,111,179,.22)}
+.cp-p6 .cp-usage-profile-legend,
+.cp-p6 .cp-usage-chart-legend{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 8px;padding:0;list-style:none;color:#4a6076;font-size:10px}
+.cp-p6 .cp-usage-profile-legend li,
+.cp-p6 .cp-usage-chart-legend li{display:flex;align-items:center;gap:4px}
+.cp-p6 .cp-usage-legend-swatch{display:inline-block;width:9px;height:9px;border-radius:2px;background:#2f6fa8}
+.cp-p6 .cp-usage-legend-swatch.is-overallocated{background:#b4462f}
+dialog.cp-profile-options{width:min(420px,92vw);border:1px solid #cbd5e1;border-radius:6px;padding:0;background:#fff;color:#173d68;box-shadow:0 18px 48px rgba(15,34,56,.28)}
+dialog.cp-profile-options::backdrop{background:rgba(15,34,56,.32)}
+.cp-profile-options-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:12px}
+.cp-profile-options-close{border:0;background:transparent;color:#52657a;font-size:16px;line-height:1;cursor:pointer}
+.cp-profile-options-tabs{display:flex;gap:4px;padding:8px 14px 0}
+.cp-profile-options-tabs [role="tab"]{border:1px solid #cbd5e1;border-bottom:0;border-radius:4px 4px 0 0;background:#f1f5f9;padding:4px 12px;color:#3d556e;font:inherit;font-size:11px;cursor:pointer}
+.cp-profile-options-tabs [role="tab"][aria-selected="true"]{background:#fff;color:#173d68;font-weight:600}
+.cp-profile-options [data-profile-options-panel]{padding:10px 14px}
+.cp-profile-options fieldset{margin:0;border:1px solid #e2e8f0;border-radius:4px;padding:8px 10px}
+.cp-profile-options legend{padding:0 4px;color:#52657a;font-size:11px}
+.cp-profile-options label{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:11px}
+.cp-profile-options input[type="color"]{width:42px;height:22px;padding:0;border:1px solid #cbd5e1;background:#fff}
+.cp-profile-options-state{margin:4px 0 0;color:#66788c;font-size:10px}
+.cp-profile-options-foot{display:flex;justify-content:flex-end;gap:6px;padding:10px 14px;border-top:1px solid #e2e8f0}
+.cp-profile-options-foot button{min-height:26px;padding:0 12px;border:1px solid #cbd5e1;border-radius:3px;background:#f7f9fc;color:#173d68;font:inherit;font-size:11px;cursor:pointer}
+.cp-profile-options-foot [data-profile-options-ok]{border-color:#1f5f9e;background:#1f5f9e;color:#fff}
 
 
 /* CUBI Enterprise Task Center — isolated environment surface. */

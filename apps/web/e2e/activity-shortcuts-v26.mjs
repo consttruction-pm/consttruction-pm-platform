@@ -23,7 +23,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4235";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-27";
@@ -158,9 +158,60 @@ async function shortcutDialogState(page) {
   })()`);
 }
 
+/** Runtime snapshot used to attribute a missing chord response to a cause. */
+async function diagnose(page, tag) {
+  return page.evaluate(`(() => {
+    const host = document.querySelector("[data-desktop-shell]");
+    const active = document.activeElement;
+    return {
+      tag: ${JSON.stringify(tag)},
+      shell: Boolean(host),
+      connected: Boolean(host?.isConnected),
+      focus: active ? active.tagName + " " + JSON.stringify(active.dataset ?? {}) : null,
+      typing: Boolean(active?.closest?.("input, textarea, select, [contenteditable=true]")),
+      openDialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset?.desktopDialog ?? d.tagName),
+      drawer: Boolean(document.querySelector("[data-tools-drawer]")),
+      storedOverrides: Object.keys(localStorage).filter((k) => k.startsWith("${OVERRIDE_PREFIX}")).map((k) => localStorage.getItem(k)),
+    };
+  })()`);
+}
+
+/**
+ * Press a chord and wait for the DOM change it is supposed to cause.
+ *
+ * A cold /app reload renders progressively (project, layout revision, grid),
+ * and one of those re-renders can replace the desktop host between focusShell
+ * and the key event, which drops the keystroke: the shell listener lives on the
+ * host element and on a document fallback that only fires for a connected host.
+ * A single press therefore raced the boot render and reported as WAIT_TIMEOUT
+ * (docs/qa/tools/v26-help-parity-audit/logs/localewave7-activity-shortcuts-v26.log,
+ * scenario 05). Re-focusing and re-pressing keeps the assertion itself unchanged
+ * - the chord still has to open the dialog - while the diagnostics make a real
+ * product defect visible instead of looking like a flaky wait.
+ */
+async function pressFor(page, { key, code, keyCode, modifiers = 0, selector, label, attempts = 3 }) {
+  const seen = [];
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    await focusShell(page);
+    await press(page, key, code, keyCode, modifiers);
+    try {
+      await page.waitForSelector(selector, `${label} (attempt ${attempt})`, 2500);
+      return { attempts: attempt, diagnostics: seen };
+    } catch (error) {
+      seen.push(await diagnose(page, `attempt-${attempt}`));
+      await sleep(400);
+    }
+  }
+  const detail = JSON.stringify(seen);
+  await page.waitForSelector(selector, `${label}: ${detail}`);
+  return { attempts, diagnostics: seen };
+}
+
 async function openShortcuts(page) {
   await focusShell(page);
-  await press(page, "F1", "F1", 112);
+  // Help v26 (p.85) makes F1 the active window's Help topic, so the shortcut
+  // list moved to the Help toolbar entry; this spec still exercises the dialog.
+  await page.click('[data-toolbar-command="toolbar.help"]');
   await page.waitForSelector('[data-desktop-dialog="shortcuts"][open]', "shortcuts dialog");
   await sleep(300);
 }
@@ -275,7 +326,14 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
 
+    /* Locale pin: the preview baseline renders Persian while scenarios 01-06 read unavailable reasons,
+       capture statuses and Help links from the rendered English catalogue (test-side:unpinned-locale).
+       Scenario 07 switches to fa itself and back, so pinning here changes no expectation - it only
+       removes the dependence on whatever locale a previous scenario left in the profile. */
+    await pinWorkspaceLanguage(page, "en");
+
     let catalogue = null;
+    let defaultAboutKeys = null;
     let initialLayout = null;
     let initialCounts = null;
 
@@ -306,6 +364,10 @@ async function main() {
       assert(unavailable.length > 0, "no unavailable rows were marked");
       const withHelp = catalogue.rows.filter((row) => row.help).length;
       assert(withHelp >= 12, `only ${withHelp} rows link a Help topic`);
+      // Recorded before any scenario rebinds a key, so scenarios 05/06 can assert "restored to the
+      // shipped default" against the catalogue itself instead of against a chord in the test source.
+      defaultAboutKeys = catalogue.rows.find((row) => row.id === "shortcut.about")?.keys ?? null;
+      assert(defaultAboutKeys !== null, "the catalogue has no shortcut.about row to restore to");
       await capture(page, "01-shortcuts-catalog-en-1440");
       return {
         rows: catalogue.count,
@@ -400,9 +462,10 @@ async function main() {
       await page.navigate(`${baseUrl}/app?view=live&project=${PROJECT}`, "main", "reload");
       await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "rows after reload");
       await sleep(1200);
-      await focusShell(page);
-      await press(page, "k", "KeyK", 75, CTRL | ALT);
-      await page.waitForSelector('[data-desktop-dialog="about"][open]', "about dialog from the new chord");
+      const reboundPress = await pressFor(page, {
+        key: "k", code: "KeyK", keyCode: 75, modifiers: CTRL | ALT,
+        selector: '[data-desktop-dialog="about"][open]', label: "about dialog from the new chord",
+      });
       await page.evaluate(`(() => { const b = document.querySelector('[data-desktop-dialog="about"][open] form button'); if (b) b.click(); return true; })()`);
       await sleep(300);
       await openShortcuts(page);
@@ -417,10 +480,15 @@ async function main() {
       if (!(await page.evaluate('Boolean(document.querySelector(\'[data-desktop-dialog="shortcuts"][open]\'))'))) await openShortcuts(page);
       const reset = await shortcutDialogState(page);
       const restoredAbout = reset.rows.find((row) => row.id === "shortcut.about");
-      assert(restoredAbout && restoredAbout.keys === "Shift+F12", `Reset left "${restoredAbout?.keys}"`);
+      /* "Restore the default" is measured against the default the catalogue actually shipped at
+         scenario 01, not against a chord remembered in the test. The audit (docs/qa/
+         CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv, ENG-KEY-K114, VERIFIED) moved About off
+         Shift+F12 to the Help cascade Alt-H then A, so the shipped row carries the unbound marker
+         "—" (workspace-desktop-shell.ts:1380) and that is what Reset has to bring back. */
+      assert(restoredAbout && restoredAbout.keys === defaultAboutKeys, `Reset left "${restoredAbout?.keys}" instead of the catalogue default "${defaultAboutKeys}"`);
       assert(!(await readOverrides(page)), "Reset did not clear the stored override");
       await closeShortcuts(page);
-      return { bound: "Ctrl+Alt+K", restored: restoredAbout.keys };
+      return { bound: "Ctrl+Alt+K", restored: restoredAbout.keys, reboundAttempts: reboundPress.attempts };
     });
 
     await scenario("06", "a duplicate chord and an unusable chord are refused and never stored", async () => {
@@ -444,7 +512,7 @@ async function main() {
       assert(state.captureRow === null, "Escape did not cancel the capture");
       assert(state.status === null, "Escape left the capture status visible");
       const about = state.rows.find((row) => row.id === "shortcut.about");
-      assert(about && about.keys === "Shift+F12", `refusal changed the binding to "${about?.keys}"`);
+      assert(about && about.keys === defaultAboutKeys, `refusal changed the binding to "${about?.keys}" instead of "${defaultAboutKeys}"`);
       await closeShortcuts(page);
       return { duplicate: true, unusable: true };
     });
@@ -494,12 +562,21 @@ async function main() {
     });
   } finally {
     writeReport();
+    /* localewave8 recorded "8/8 passed" while the runner saw exit 1: the suite reported one thing and
+       exited with another. The exit code now follows the scenario results, and a rejection that arrives
+       after the last scenario is written to the log instead of silently turning a green run red. */
+    process.exitCode = report.failed ? 1 : 0;
     log(`\nActivity shortcuts suite: ${scenarios.filter((s) => s.status === "pass").length}/${scenarios.length} passed`);
     log(`Evidence: ${evidenceDir}`);
-    try { page.cdp.close(); } catch {}
-    try { chrome.child?.kill("SIGKILL"); } catch {}
+    try { page?.cdp?.close(); chrome?.cdp?.close(); await chrome?.stop?.(); }
+    catch (cleanupError) { log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
   }
 }
+
+process.on("unhandledRejection", (reason) => {
+  log(`LATE_REJECTION: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
+  process.exitCode = 1;
+});
 
 main().catch((error) => {
   log(`\nE2E FAILED: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);

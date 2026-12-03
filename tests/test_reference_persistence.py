@@ -19,10 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
+from construction_pm.application.project_lifecycle import BUSINESS_DOMAINS
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.importing.reference_persistence import (
     BUNDLE_CONTRACT,
     DEFAULT_BUNDLE_PATH,
+    ReferencePersistenceError,
+    business_domain_for_sector,
     ensure_reference_projects,
     load_bundle,
     read_run_manifests,
@@ -56,6 +59,57 @@ def test_bundle_is_packaged_and_valid() -> None:
     assert bundle["contract"] == BUNDLE_CONTRACT
     assert tuple(sorted(bundle["projects"])) == PROJECT_IDS
     assert bundle["source"]["sha256"].startswith("0848454d")
+
+
+def test_reference_sectors_land_on_the_canonical_business_domain() -> None:
+    """The workbook Sector is a label; the stored Business Domain is a code.
+
+    The Projects tree, the domain filter and both locale label tables resolve a
+    domain through ``project_lifecycle.BUSINESS_DOMAINS``, so persisting the
+    sector string verbatim stored groups the project API itself refuses to
+    accept ("Oil, Gas & Petrochemical"): the register rendered an
+    out-of-vocabulary group whose Persian label does not exist, which is what
+    project-register-v26 ``prj1-fa-labels`` reported.
+    """
+    connection, repositories, store = _runtime()
+    ensure_reference_projects(
+        repositories,
+        store,
+        tenant_id=TENANT,
+        member_user_ids=DEMO_PROJECT_MEMBER_USER_IDS,
+    )
+
+    stored = {
+        item.project_id: item.business_domain
+        for item in store.list_for_user(TENANT, "preview-admin")
+        if item.project_id.startswith("CUBI-REF-")
+    }
+    assert stored == {
+        "CUBI-REF-001": "oil_gas",
+        "CUBI-REF-002": "infrastructure",
+        "CUBI-REF-003": "industrial",
+    }
+    assert set(stored.values()) <= set(BUSINESS_DOMAINS)
+    connection.close()
+
+
+def test_unmapped_sector_fails_instead_of_inventing_a_domain() -> None:
+    for sector, expected in (
+        ("Oil, Gas & Petrochemical", "oil_gas"),
+        ("Water & Infrastructure", "infrastructure"),
+        ("Industrial Manufacturing", "industrial"),
+        ("infrastructure", "infrastructure"),
+        ("Oil & Gas", "oil_gas"),
+        ("", ""),
+        (None, ""),
+    ):
+        assert business_domain_for_sector(sector) == expected, sector
+    try:
+        business_domain_for_sector("north-region")
+    except ReferencePersistenceError as error:
+        assert error.code == "REFERENCE_SECTOR_BUSINESS_DOMAIN_UNMAPPED"
+    else:
+        raise AssertionError("an unmapped sector must fail the import")
 
 
 def test_ensure_persists_every_layer_and_runs_the_engine() -> None:

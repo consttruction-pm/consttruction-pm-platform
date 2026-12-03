@@ -9,6 +9,7 @@ import {
   buildDocumentPayload,
   createDocument,
   documentContentHash,
+  documentContextMenuItems,
   downloadDocumentContent,
   downloadFilename,
   formatBytes,
@@ -500,4 +501,44 @@ test("the mounted register reads versions only when the Content tab is opened", 
   assert.match(host.innerHTML, /data-document-version="1"/);
   assert.match(host.innerHTML, /evidence\.pdf/);
   assert.match(host.innerHTML, /Upload as new version/);
+});
+
+test("the document shortcut menu mirrors the Help commands the service can run", () => {
+  const items = documentContextMenuItems("en", { hasSelection: true, canWrite: true });
+  assert.deepEqual(items.map((item) => item.command), ["document.add", "document.launch", "document.details"]);
+  assert.deepEqual(items.map((item) => item.label), ["Add", "Launch", "WP & Doc Details"]);
+  assert.equal(items[0].icon, "plus");
+  assert.equal(items[1].icon, "open");
+  assert.equal(items[2].icon, "details");
+  assert.equal(items[2].separatorBefore, true);
+  for (const item of items) {
+    assert.equal(item.disabled, false);
+    assert.equal(item.reason, undefined);
+  }
+  // Delete, cut, copy and paste from Help p.814 have no document delete,
+  // duplicate or move route, so they must not appear as inert commands.
+  for (const command of ["document.delete", "document.cut", "document.copy", "document.paste"]) {
+    assert.equal(items.some((item) => item.command === command), false);
+  }
+});
+
+test("the document shortcut menu disables selection commands without a record", () => {
+  const items = documentContextMenuItems("en", { hasSelection: false, canWrite: true });
+  assert.equal(items[0].disabled, false);
+  assert.equal(items[1].disabled, true);
+  assert.equal(items[2].disabled, true);
+  assert.match(items[1].reason ?? "", /not available for the selected record/);
+  assert.match(items[2].reason ?? "", /not available for the selected record/);
+});
+
+test("the document shortcut menu explains a read-only account and localizes to Persian", () => {
+  const readOnly = documentContextMenuItems("en", { hasSelection: true, canWrite: false });
+  assert.equal(readOnly[0].disabled, true);
+  assert.match(readOnly[0].reason ?? "", /permission to change/);
+  assert.equal(readOnly[1].disabled, false);
+
+  const fa = documentContextMenuItems("fa", { hasSelection: false, canWrite: false });
+  assert.deepEqual(fa.map((item) => item.label), ["افزودن", "اجرا", "جزئیات WP و سند"]);
+  assert.match(fa[0].reason ?? "", /اجازهٔ تغییر/);
+  assert.match(fa[1].reason ?? "", /در دسترس نیست/);
 });

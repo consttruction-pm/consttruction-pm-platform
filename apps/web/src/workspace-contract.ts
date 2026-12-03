@@ -30,6 +30,8 @@ export type WorkspaceControlRoomColumn = {
   id: string;
   label: string;
   data_type: WorkspaceColumn["dataType"];
+  /** Field-registry unit family; absent when the column has no registry row. */
+  unit?: string | null;
   editable: boolean;
   formula: string | null;
   width: number;

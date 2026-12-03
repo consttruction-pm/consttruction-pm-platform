@@ -1,0 +1,298 @@
+{
+  "contract": "cubi-expenses-v26.v1",
+  "baseUrl": "http://127.0.0.1:4509",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T13:11:47.818Z",
+  "parentAccountId": "E2E-CA-MX4PUIXJ",
+  "childAccountId": "E2E-CA-MX4PUIXJ-CONC",
+  "expenseId": "E2E-EXP-MX4PUIXJ",
+  "deletedExpenseId": "E2E-EXP-MX4PUIXJ-DEL",
+  "scenarios": [
+    {
+      "expenses": 0,
+      "accounts": 0,
+      "id": "01",
+      "name": "فهرست هزینهٔ خالی، حساب‌های خالی و فرم‌های مجاز برای Planner نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:11:54.033Z"
+    },
+    {
+      "row": {
+        "id": "E2E-CA-MX4PUIXJ",
+        "default": true,
+        "name": "E2E civil works",
+        "parent": "—",
+        "description": "Parent cost account",
+        "revision": 1,
+        "edit": true,
+        "copy": true,
+        "setDefault": false,
+        "remove": true
+      },
+      "stored": {
+        "contract_version": "p6-cost-api.v1",
+        "account_id": "E2E-CA-MX4PUIXJ",
+        "name": "E2E civil works",
+        "parent_account_id": null,
+        "description": "Parent cost account",
+        "is_default": true,
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد حساب هزینهٔ والد به‌عنوان پیش‌فرض پروژه با نسخهٔ ۱",
+      "status": "pass",
+      "at": "2026-12-01T13:11:54.940Z"
+    },
+    {
+      "row": {
+        "id": "E2E-CA-MX4PUIXJ-CONC",
+        "default": false,
+        "name": "E2E concrete",
+        "parent": "E2E-CA-MX4PUIXJ",
+        "description": "Child account",
+        "revision": 1,
+        "edit": true,
+        "copy": true,
+        "setDefault": true,
+        "remove": true
+      },
+      "stored": {
+        "contract_version": "p6-cost-api.v1",
+        "account_id": "E2E-CA-MX4PUIXJ-CONC",
+        "name": "E2E concrete",
+        "parent_account_id": "E2E-CA-MX4PUIXJ",
+        "description": "Child account",
+        "is_default": false,
+        "revision": 1
+      },
+      "id": "03",
+      "name": "حساب فرزند با ارجاع والد ساخته می‌شود و والد در ستون حساب والد نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:11:55.685Z"
+    },
+    {
+      "accounts": 3,
+      "copy": {
+        "contract_version": "p6-cost-api.v1",
+        "account_id": "E2E-CA-MX4PUIXJ-CONC-COPY-IXIK",
+        "name": "E2E concrete copy",
+        "parent_account_id": "E2E-CA-MX4PUIXJ",
+        "description": "Child account",
+        "is_default": false,
+        "revision": 1
+      },
+      "id": "04",
+      "name": "کپی حساب هزینه یک حساب مستقل بدون پیش‌فرض می‌سازد",
+      "status": "pass",
+      "at": "2026-12-01T13:11:56.550Z"
+    },
+    {
+      "child": {
+        "id": "E2E-CA-MX4PUIXJ-CONC",
+        "default": true,
+        "name": "E2E concrete",
+        "parent": "E2E-CA-MX4PUIXJ",
+        "description": "Child account",
+        "revision": 2,
+        "edit": true,
+        "copy": true,
+        "setDefault": false,
+        "remove": true
+      },
+      "parent": {
+        "id": "E2E-CA-MX4PUIXJ",
+        "default": false,
+        "name": "E2E civil works",
+        "parent": "—",
+        "description": "Parent cost account",
+        "revision": 2,
+        "edit": true,
+        "copy": true,
+        "setDefault": true,
+        "remove": true
+      },
+      "id": "05",
+      "name": "تعیین پیش‌فرض به حساب فرزند، پیش‌فرض والد را پاک می‌کند و نسخهٔ والد را افزایش می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T13:11:57.465Z"
+    },
+    {
+      "row": {
+        "id": "E2E-EXP-MX4PUIXJ",
+        "name": "E2E concrete pump",
+        "category": "equipment",
+        "activity": "—",
+        "account": "E2E-CA-MX4PUIXJ-CONC E2E concrete",
+        "date": "2026-10-05",
+        "planned": "1250.50",
+        "actual": "500.00",
+        "remaining": "750.50",
+        "currency": "USD",
+        "selected": true,
+        "edit": true,
+        "remove": true
+      },
+      "stored": {
+        "contract_version": "p6-cost-api.v1",
+        "expense_id": "E2E-EXP-MX4PUIXJ",
+        "name": "E2E concrete pump",
+        "category": "equipment",
+        "currency": "USD",
+        "activity_id": null,
+        "wbs_id": null,
+        "cost_account_id": "E2E-CA-MX4PUIXJ-CONC",
+        "expense_date": "2026-10-05",
+        "accrual_type": "START",
+        "planned_amount": "1250.50",
+        "actual_amount": "500.00",
+        "remaining_amount": "750.50",
+        "note": null,
+        "revision": 1
+      },
+      "id": "06",
+      "name": "ایجاد هزینه از فرم با حساب هزینه، نوع تعهد و مبالغ دو رقم اعشار",
+      "status": "pass",
+      "at": "2026-12-01T13:11:58.605Z"
+    },
+    {
+      "row": {
+        "id": "E2E-EXP-MX4PUIXJ",
+        "name": "E2E concrete pump revised",
+        "category": "equipment",
+        "activity": "—",
+        "account": "E2E-CA-MX4PUIXJ-CONC E2E concrete",
+        "date": "2026-10-05",
+        "planned": "1250.50",
+        "actual": "600.00",
+        "remaining": "750.50",
+        "currency": "USD",
+        "selected": true,
+        "edit": true,
+        "remove": true
+      },
+      "conflict": "COST_REVISION_CONFLICT",
+      "stored": {
+        "contract_version": "p6-cost-api.v1",
+        "expense_id": "E2E-EXP-MX4PUIXJ",
+        "name": "E2E concrete pump revised",
+        "category": "equipment",
+        "currency": "USD",
+        "activity_id": null,
+        "wbs_id": null,
+        "cost_account_id": "E2E-CA-MX4PUIXJ-CONC",
+        "expense_date": "2026-10-05",
+        "accrual_type": "START",
+        "planned_amount": "1250.50",
+        "actual_amount": "600.00",
+        "remaining_amount": "750.50",
+        "note": null,
+        "revision": 2
+      },
+      "id": "07",
+      "name": "ویرایش هزینه نسخهٔ ۲ می‌سازد و نوشتن کهنه 409 می‌گیرد",
+      "status": "pass",
+      "at": "2026-12-01T13:11:59.486Z"
+    },
+    {
+      "inUse": "COST_ACCOUNT_IN_USE",
+      "id": "08",
+      "name": "حذف حساب در حال استفاده و حساب دارای فرزند با 409 مسدود می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:12:00.790Z"
+    },
+    {
+      "remaining": 1,
+      "readStatus": 404,
+      "id": "09",
+      "name": "حذف هزینه با نسخهٔ جاری انجام می‌شود و ردیف از فهرست و سرور حذف می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:12:02.224Z"
+    },
+    {
+      "row": {
+        "id": "E2E-EXP-MX4PUIXJ",
+        "name": "E2E concrete pump revised",
+        "category": "equipment",
+        "activity": "—",
+        "account": "E2E-CA-MX4PUIXJ-CONC E2E concrete",
+        "date": "2026-10-05",
+        "planned": "1250.50",
+        "actual": "600.00",
+        "remaining": "750.50",
+        "currency": "USD",
+        "selected": false,
+        "edit": true,
+        "remove": true
+      },
+      "accounts": 3,
+      "id": "10",
+      "name": "پس از بارگذاری کامل صفحه، هزینه‌ها، حساب‌ها و پیش‌فرض حفظ می‌شوند",
+      "status": "pass",
+      "at": "2026-12-01T13:12:06.906Z"
+    },
+    {
+      "expenseStatus": 403,
+      "accountStatus": 403,
+      "id": "11",
+      "name": "نقش Viewer فقط می‌خواند: بدون دکمهٔ نوشتن و پاسخ مستقیم 403",
+      "status": "pass",
+      "at": "2026-12-01T13:12:12.100Z"
+    },
+    {
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "direction": "rtl",
+      "heading": "هزینه‌های پروژه",
+      "toolbar": {
+        "x": 50,
+        "y": 184,
+        "width": 1172,
+        "height": 39
+      },
+      "panel": {
+        "x": 50,
+        "y": 184,
+        "width": 1172,
+        "height": 325
+      },
+      "accountPanel": {
+        "x": 50,
+        "y": 507,
+        "width": 1172,
+        "height": 323.96875
+      },
+      "table": {
+        "x": 50,
+        "y": 231,
+        "width": 1172,
+        "height": 100
+      },
+      "rows": 1,
+      "accountRows": 3,
+      "id": "12",
+      "name": "فهرست هزینه در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی رندر می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:12:14.154Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-parent-account.png",
+    "03-child-account.png",
+    "04-copied-account.png",
+    "05-default-account.png",
+    "06-created-expense.png",
+    "07-expense-revision-conflict.png",
+    "08-account-delete-guards.png",
+    "09-deleted-expense.png",
+    "10-persisted-after-reload.png",
+    "11-viewer-denied.png",
+    "12-expenses-1280x720-fa.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T13:12:14.154Z"
+}

@@ -1,0 +1,15 @@
+
+[01] پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد
+  captured assignments-v26\01-empty-register.png
+  PASS 01. پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد
+
+[02] ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر
+  FAIL 02. ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر
+Error: ASSERTION_FAILED: input target not found: [data-assignment-form] input[name="resource-id"]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:62:25)
+    at Page.setInput (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2255:5)
+    at async fillAssignmentForm (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:240:3)
+    at async createAssignment (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:252:22)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:368:19
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:62:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:367:5)

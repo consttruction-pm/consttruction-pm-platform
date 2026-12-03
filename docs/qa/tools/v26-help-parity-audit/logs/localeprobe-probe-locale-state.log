@@ -1,0 +1,95 @@
+{
+  "probe": "locale-state",
+  "testedCodeSha": "c6a2098d107c18c1104e3447007273f2fc31a9eb",
+  "steps": [
+    {
+      "label": "login page",
+      "url": "/preview/login?next=%2Fapp%3Fview%3Dlive",
+      "selectValue": null,
+      "selectOptions": null,
+      "htmlLang": "en",
+      "htmlDir": "ltr",
+      "bodyDir": "ltr",
+      "storedWorkspaceLocale": null,
+      "landingLocale": null,
+      "sampleButton": []
+    },
+    {
+      "label": "workspace after project open",
+      "url": "/app?view=live&project=preview-rps-01",
+      "selectValue": "fa",
+      "selectOptions": [
+        "en",
+        "fa",
+        "de",
+        "zh",
+        "ar",
+        "fr",
+        "ja",
+        "ko",
+        "ru",
+        "tr"
+      ],
+      "htmlLang": "fa",
+      "htmlDir": "rtl",
+      "bodyDir": "rtl",
+      "storedWorkspaceLocale": null,
+      "landingLocale": null,
+      "sampleButton": [
+        "فایل",
+        "بازکردن چیدمان…",
+        "ذخیرهٔ چیدمان\n    Ctrl+S"
+      ]
+    },
+    {
+      "label": "set select to en",
+      "found": true,
+      "before": "fa",
+      "after": "en"
+    },
+    {
+      "label": "workspace after en change",
+      "url": "/app?view=live&project=preview-rps-01",
+      "selectValue": "en",
+      "selectOptions": [
+        "en",
+        "fa",
+        "de",
+        "zh",
+        "ar",
+        "fr",
+        "ja",
+        "ko",
+        "ru",
+        "tr"
+      ],
+      "htmlLang": "en",
+      "htmlDir": "ltr",
+      "bodyDir": "ltr",
+      "storedWorkspaceLocale": "en",
+      "landingLocale": null,
+      "sampleButton": [
+        "File",
+        "Open Layout…",
+        "Save Layout\n    Ctrl+S"
+      ]
+    },
+    {
+      "label": "user preferences",
+      "open": true,
+      "legends": [
+        "Table font and colour",
+        "Row height",
+        "WBS band format",
+        "Display"
+      ],
+      "fieldsets": 4
+    },
+    {
+      "label": "columns dialog",
+      "open": false,
+      "legends": [],
+      "fieldsets": 0
+    }
+  ]
+}

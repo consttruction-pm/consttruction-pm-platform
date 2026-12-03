@@ -367,9 +367,19 @@ async function main() {
       })()`);
       await sleep(350);
       let state = await page.evaluate(registerState);
-      check("prj1-domain-filter", "the domain filter keeps only that domain",
-        state.rows.length === 1 && state.rows[0].id === PROJECT && state.rows[0].domain === "infrastructure",
-        { rows: state.rows.map((row) => ({ id: row.id, domain: row.domain })) });
+      /* Help's filter rule is "every record that carries the value", not "the fixture project only".
+         The bundled reference project CUBI-REF-002 belongs to the same domain once its workbook Sector
+         is mapped onto the canonical code (reference_persistence.business_domain_for_sector), so the
+         expected set is derived from the authorized API records instead of a hard row count of one. */
+      const expectedDomain = initial.projects
+        .filter((project) => (project.business_domain ?? "") === "infrastructure")
+        .map((project) => project.project_id)
+        .sort();
+      check("prj1-domain-filter", "the domain filter keeps every project of that domain and nothing else",
+        expectedDomain.length > 0
+        && JSON.stringify(state.rows.map((row) => row.id).sort()) === JSON.stringify(expectedDomain)
+        && state.rows.every((row) => row.domain === "infrastructure"),
+        { rows: state.rows.map((row) => ({ id: row.id, domain: row.domain })), expectedDomain });
 
       await clickSelector(page, "[data-project-filter-reset]");
       await page.evaluate(`(() => {
@@ -418,6 +428,11 @@ async function main() {
 
       await clickSelector(page, '[data-project-selection] [data-project-open="preview-nse-02"]');
       await page.waitFor(`document.querySelector(".cp-workspace")?.dataset.project === "preview-nse-02"`, "project switch", 25000);
+      /* Opening a project is defined to land on Activities — onProjectOpen calls
+         switchProjectTab(projectId, "schedule") (main.ts:3685-3692) — so the register is unmounted by the
+         action itself. Re-open it to check that the switched project is now marked current; the assertion
+         below stays exactly as strong (row current + "Currently open" card). */
+      await openProjectWindow(page);
       await page.waitFor(`Boolean(document.querySelector("[data-project-selection]"))`, "register after switch", 20000);
       await sleep(700);
       const opened = await page.evaluate(registerState);
@@ -429,6 +444,8 @@ async function main() {
       await clickSelector(page, '[data-project-select="preview-rps-01"]');
       await clickSelector(page, '[data-project-selection] [data-project-open="preview-rps-01"]');
       await page.waitFor(`document.querySelector(".cp-workspace")?.dataset.project === "preview-rps-01"`, "back to first project", 25000);
+      // Same rule as above: the switch leaves the register, and scenario 05 needs it open.
+      await openProjectWindow(page);
       await sleep(700);
       return { opened: "preview-nse-02" };
     });

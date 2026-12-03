@@ -23,6 +23,13 @@ export type ContextMenuItem = {
   checked?: boolean;
   /** Draw a separator above this item. */
   separatorBefore?: boolean;
+  /**
+   * Help v26 renders part of a shortcut menu as a flyout: Edit ▸ Assign on the
+   * activity row carries Resources, Roles, Activity Codes, Predecessors and
+   * Successors (Ch.2 "Working with Toolbars and Menus", printed p.48-49). A row
+   * with children opens a second menu surface instead of running a command.
+   */
+  children?: readonly ContextMenuItem[];
 };
 
 export type ContextMenuRequest = {
@@ -48,6 +55,8 @@ type ActiveMenu = {
   anchor: HTMLElement | null;
   x: number;
   y: number;
+  /** Parent row -> flyout element, for the rows that carry children. */
+  parents: Map<string, HTMLElement>;
 };
 
 const VIEWPORT_MARGIN = 4;
@@ -132,6 +141,7 @@ function anchorCandidates(anchor: HTMLElement): string[] {
     "data-expense-id",
     "data-cost-account-id",
     "data-report-id",
+    "data-document-id",
   ]) {
     const value = anchor.getAttribute(name);
     if (value) candidates.push(`[${name}="${escapeSelector(value)}"]`);
@@ -155,6 +165,7 @@ function close(restoreFocus: boolean): void {
   const previous = active;
   active = null;
   if (!previous) return;
+  for (const flyout of previous.parents.values()) flyout.remove();
   previous.element.remove();
   if (restoreFocus) {
     const anchor = resolveAnchor(previous.anchor);
@@ -162,6 +173,64 @@ function close(restoreFocus: boolean): void {
       anchor.focus({ preventScroll: true });
     }
   }
+}
+
+/** Every menu surface the open invocation rendered, root first. */
+function menuSurfaces(): HTMLElement[] {
+  if (!active) return [];
+  return [active.element, ...active.parents.values()];
+}
+
+/**
+ * Hides the flyouts, optionally keeping one open. The parent row reports the
+ * state through aria-expanded so a screen reader and the audit probe read the
+ * same thing a user sees.
+ */
+function closeFlyouts(keepKey?: string): void {
+  if (!active) return;
+  for (const [key, flyout] of active.parents) {
+    if (key === keepKey) continue;
+    flyout.hidden = true;
+    const row = active.element.querySelector<HTMLElement>(`[data-context-parent="${escapeSelector(key)}"]`);
+    row?.setAttribute("aria-expanded", "false");
+  }
+}
+
+function openFlyout(key: string): HTMLElement | null {
+  if (!active) return null;
+  const flyout = active.parents.get(key);
+  if (!flyout) return null;
+  closeFlyouts(key);
+  const row = active.element.querySelector<HTMLElement>(`[data-context-parent="${escapeSelector(key)}"]`);
+  if (!row) return null;
+  flyout.hidden = false;
+  positionFlyout(flyout, row, flyout.getAttribute("dir") === "rtl");
+  row.setAttribute("aria-expanded", "true");
+  return flyout;
+}
+
+/** A flyout sits beside its parent row and flips to the side that fits. */
+function positionFlyout(flyout: HTMLElement, row: HTMLElement, rtl: boolean): void {
+  if (typeof row.getBoundingClientRect !== "function") return;
+  const viewport = viewportSize();
+  const bounds = row.getBoundingClientRect();
+  flyout.style.left = "0px";
+  flyout.style.top = "0px";
+  const size = flyout.getBoundingClientRect();
+  const width = Math.max(1, size.width || 220);
+  const height = Math.max(1, size.height || 120);
+  let left = rtl ? bounds.left - width : bounds.right;
+  if (rtl && left < VIEWPORT_MARGIN) left = bounds.right;
+  if (!rtl && left + width > viewport.width - VIEWPORT_MARGIN) {
+    const flipped = bounds.left - width;
+    if (flipped >= VIEWPORT_MARGIN) left = flipped;
+  }
+  let top = bounds.top - 2;
+  if (top + height > viewport.height - VIEWPORT_MARGIN) {
+    top = Math.max(VIEWPORT_MARGIN, viewport.height - height - VIEWPORT_MARGIN);
+  }
+  flyout.style.left = `${Math.round(clamp(left, VIEWPORT_MARGIN, Math.max(VIEWPORT_MARGIN, viewport.width - width - VIEWPORT_MARGIN)))}px`;
+  flyout.style.top = `${Math.round(top)}px`;
 }
 
 export function closeContextMenu(restoreFocus = false): void {
@@ -178,13 +247,28 @@ function bindDocumentEvents(): void {
   document.addEventListener("pointerdown", (event) => {
     if (!active) return;
     const target = event.target as Node | null;
-    if (target && active.element.contains(target)) return;
+    if (!target) return;
+    // A flyout is its own body-level surface, so a click inside it is inside the menu.
+    if (active.element.contains(target) || menuSurfaces().some((surface) => surface.contains(target))) return;
     close(false);
   }, true);
   document.addEventListener("keydown", (event) => {
     if (!active) return;
-    const menu = active.element;
+    const focused = document.activeElement as HTMLElement | null;
+    // Navigation follows the surface the caret is in, so an open flyout gets its
+    // own ArrowUp/ArrowDown run instead of jumping back to the root menu.
+    const menu = (focused?.closest?.("[data-activity-context-menu]") as HTMLElement | null) ?? active.element;
     if (event.key === "Escape") {
+      // Escape steps back out of the flyout before it closes the whole menu,
+      // which is how the desktop reference behaves for a submenu.
+      const parentKey = menu.dataset.contextSubmenuFor ?? "";
+      if (menu !== active.element && parentKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeFlyouts();
+        active.element.querySelector<HTMLElement>(`[data-context-parent="${escapeSelector(parentKey)}"]`)?.focus({ preventScroll: true });
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       close(true);
@@ -195,10 +279,29 @@ function bindDocumentEvents(): void {
       close(true);
       return;
     }
+    if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") {
+      const row = focused?.closest?.("[data-context-parent]") as HTMLElement | null;
+      if (row && menu === active.element) {
+        const command = row.dataset.activityMenuCommand ?? "";
+        if (active.parents.get(command)?.hidden === true) {
+          event.preventDefault();
+          closeFlyouts();
+          const flyout = openFlyout(command);
+          flyout?.querySelector<HTMLElement>("[data-activity-menu-command]:not(:disabled)")?.focus({ preventScroll: true });
+          return;
+        }
+      }
+    }
+    if (event.key === "ArrowLeft" && menu !== active.element) {
+      event.preventDefault();
+      const parentKey = menu.dataset.contextSubmenuFor ?? "";
+      closeFlyouts();
+      active.element.querySelector<HTMLElement>(`[data-context-parent="${escapeSelector(parentKey)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
       const items = focusableItems(menu);
       if (!items.length) return;
-      const focused = document.activeElement as HTMLElement | null;
       const index = focused ? items.indexOf(focused) : -1;
       event.preventDefault();
       if (event.key === "Home") {
@@ -213,7 +316,13 @@ function bindDocumentEvents(): void {
     }
   }, true);
   window.addEventListener("resize", () => {
-    if (active) positionMenu(active.element, active.x, active.y);
+    if (!active) return;
+    positionMenu(active.element, active.x, active.y);
+    for (const [key, flyout] of active.parents) {
+      if (flyout.hidden) continue;
+      const row = active.element.querySelector<HTMLElement>(`[data-context-parent="${escapeSelector(key)}"]`);
+      if (row) positionFlyout(flyout, row, flyout.getAttribute("dir") === "rtl");
+    }
   });
 }
 
@@ -226,42 +335,104 @@ export function openContextMenu(request: ContextMenuRequest): HTMLElement | null
   if (!request.items.length) return null;
   close(false);
   bindDocumentEvents();
+  const direction = request.direction
+    ?? (typeof active?.anchor?.closest === "function" ? active.anchor.closest("[dir]")?.getAttribute("dir") ?? "ltr" : "ltr");
   const menu = document.createElement("div");
   menu.className = "cp-context-menu cp-context-menu-portal";
   menu.dataset.activityContextMenu = "";
   menu.dataset.contextMenuKind = request.kind;
+  menu.dataset.contextMenuDepth = "0";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", request.label);
-  menu.setAttribute("dir", request.direction ?? (typeof active?.anchor?.closest === "function" ? active.anchor.closest("[dir]")?.getAttribute("dir") ?? "ltr" : "ltr"));
+  menu.setAttribute("dir", direction);
   menu.tabIndex = -1;
-  menu.innerHTML = request.items.map((item) => {
-    const separator = item.separatorBefore ? `<div class="cp-context-separator" role="separator"></div>` : "";
-    const shortcut = item.shortcut ?? "";
-    const reason = item.reason ? ` title="${escapeHtml(item.reason)}"` : "";
-    const disabled = item.disabled ? ` disabled aria-disabled="true"` : "";
-    const checked = item.checked ? ` aria-checked="true"` : "";
-    return `${separator}<button type="button" role="menuitem" data-activity-menu-command="${escapeHtml(item.command)}"${checked}${disabled}${reason}><span class="cp-context-icon">${workspaceIcon(item.checked ? "check" : item.icon ?? "activity")}</span><span class="cp-context-text">${escapeHtml(item.label)}</span><span class="cp-context-shortcut">${escapeHtml(shortcut)}</span></button>`;
-  }).join("");
+  menu.innerHTML = request.items.map((item) => renderRow(item)).join("");
   menu.style.visibility = "hidden";
   document.body.append(menu);
   const x = Number.isFinite(request.x) ? request.x : VIEWPORT_MARGIN;
   const y = Number.isFinite(request.y) ? request.y : VIEWPORT_MARGIN;
   menu.dataset.contextMenuX = String(Math.round(x));
   menu.dataset.contextMenuY = String(Math.round(y));
-  active = { element: menu, anchor: request.anchor ?? null, x, y };
+  active = { element: menu, anchor: request.anchor ?? null, x, y, parents: new Map() };
   positionMenu(menu, x, y);
   menu.style.visibility = "";
+  /* A row with children is a flyout parent, not a command: Help's activity menu
+     opens Edit ▸ Assign from the right-click exactly as the menu bar does, and the
+     parent row itself has nothing to run. */
+  for (const item of request.items) {
+    if (!item.children?.length) continue;
+    const flyout = document.createElement("div");
+    flyout.className = "cp-context-menu cp-context-submenu";
+    flyout.dataset.activityContextMenu = "";
+    flyout.dataset.contextMenuKind = request.kind;
+    flyout.dataset.contextMenuDepth = "1";
+    flyout.dataset.contextSubmenuFor = item.command;
+    flyout.setAttribute("role", "menu");
+    flyout.setAttribute("aria-label", item.label);
+    flyout.setAttribute("dir", direction);
+    flyout.tabIndex = -1;
+    flyout.hidden = true;
+    flyout.innerHTML = item.children.map((child) => renderRow(child)).join("");
+    document.body.append(flyout);
+    flyout.addEventListener("click", (event) => {
+      const row = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-activity-menu-command]");
+      const command = row?.dataset.activityMenuCommand;
+      if (!command || row?.hasAttribute("disabled")) return;
+      close(false);
+      request.onCommand(command);
+    });
+    active.parents.set(item.command, flyout);
+  }
   menu.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     const button = target && typeof target.closest === "function" ? target.closest<HTMLElement>("[data-activity-menu-command]") : null;
     const command = button?.dataset.activityMenuCommand;
     if (!command || (button as HTMLButtonElement | null)?.disabled) return;
+    if (button?.hasAttribute("data-context-parent")) {
+      const open = active?.parents.get(command)?.hidden !== false;
+      closeFlyouts();
+      if (open) {
+        const flyout = openFlyout(command);
+        flyout?.querySelector<HTMLElement>("[data-activity-menu-command]:not(:disabled)")?.focus({ preventScroll: true });
+      } else {
+        button.setAttribute("aria-expanded", "false");
+      }
+      return;
+    }
     close(false);
     request.onCommand(command);
+  });
+  menu.addEventListener("pointerover", (event) => {
+    const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-context-parent]");
+    if (!button) return;
+    const command = button.dataset.activityMenuCommand ?? "";
+    if (active?.parents.get(command)?.hidden !== false) {
+      closeFlyouts();
+      openFlyout(command);
+    }
   });
   const first = request.focusFirst === false ? null : focusableItems(menu)[0];
   if (first && typeof first.focus === "function") first.focus({ preventScroll: true });
   return menu;
+}
+
+/** One menu row. A parent row shows an arrow instead of a shortcut column. */
+function renderRow(item: ContextMenuItem): string {
+  const separator = item.separatorBefore ? `<div class="cp-context-separator" role="separator"></div>` : "";
+  const shortcut = item.shortcut ?? "";
+  const reason = item.reason ? ` title="${escapeHtml(item.reason)}"` : "";
+  const disabled = item.disabled ? ` disabled aria-disabled="true"` : "";
+  const checked = item.checked ? ` aria-checked="true"` : "";
+  /* The value is the parent command: closeFlyouts() and openFlyout() look the row back up
+     with [data-context-parent="<command>"], so a valueless attribute would leave the flyout
+     unreachable and every submenu parent inert. */
+  const parent = item.children?.length
+    ? ` data-context-parent="${escapeHtml(item.command)}" aria-haspopup="true" aria-expanded="false"`
+    : "";
+  const tail = item.children?.length
+    ? `<span class="cp-context-arrow" aria-hidden="true">&#9656;</span>`
+    : `<span class="cp-context-shortcut">${escapeHtml(shortcut)}</span>`;
+  return `${separator}<button type="button" role="menuitem" data-activity-menu-command="${escapeHtml(item.command)}"${checked}${disabled}${reason}${parent}><span class="cp-context-icon">${workspaceIcon(item.checked ? "check" : item.icon ?? "activity")}</span><span class="cp-context-text">${escapeHtml(item.label)}</span>${tail}</button>`;
 }
 
 /** Keyboard invocation anchors the menu to the focused control, not the cursor. */

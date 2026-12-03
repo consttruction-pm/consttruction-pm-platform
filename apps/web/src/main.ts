@@ -47,6 +47,7 @@ import {
   type WorkspaceState,
 } from "./workspace-model.js";
 import {
+  beginWorkspaceRepaint,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
@@ -97,8 +98,8 @@ import { mountAIActionPanel } from "./ai-action-panel.js";
 import { mountAIAssistantChatPanel } from "./ai-assistant-chat.js";
 import { mountScheduleCyclePanels } from "./schedule-cycle.js";
 import { mountWorkspaceCalendarPage } from "./workspace-calendars.js";
-import { loadAssignmentPeriods, mountWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
-import { mountWorkspaceResourcesPage } from "./workspace-resources.js";
+import { loadAssignmentPeriods, updateWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
+import { updateWorkspaceResourcesPage } from "./workspace-resources.js";
 import {
   LAYOUT_SELECTION_STORAGE_PREFIX,
   layoutDisplayName,
@@ -157,7 +158,9 @@ import {
 } from "./workspace-windows.js";
 import {
   readProjectTabs,
+  readRecentProjects,
   rememberProjectTabs,
+  rememberRecentProject,
 } from "./workspace-project-tabs.js";
 import {
   isWorkspaceToolbarGroup,
@@ -259,6 +262,17 @@ let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | nul
  */
 type ActivityClipboard = { mode: "copy" | "cut"; projectId: string; activityIds: readonly string[] };
 let activityClipboard: ActivityClipboard | null = null;
+/**
+ * One reading of "the clipboard has rows for this project". The shell's
+ * `caps.hasClipboard` and the activity right-click's Paste row both call this, so the
+ * Edit menu, the toolbar, Ctrl+V and the context menu cannot disagree about whether
+ * Paste is serviceable.
+ */
+const hasActivityClipboard = (projectId: string): boolean => Boolean(
+  activityClipboard
+  && activityClipboard.projectId === projectId
+  && activityClipboard.activityIds.length > 0,
+);
 /**
  * The key of a paste/delete whose server outcome may still be unknown. A retry
  * of the same clipboard operation reuses it so a lost response cannot create a
@@ -549,6 +563,10 @@ function applyDocumentLocale(locale: WorkspaceLocale, title?: string): void {
  */
 function rememberOpenedProject(userId: string, projectId: string): void {
   rememberWorkspaceProject(userId, projectId);
+  // File > Recent Projects (Help v26 Alt+F, J) lists the last four projects the
+  // user opened. This is the one place the server has confirmed an open, so the
+  // register is written here rather than from a menu click that may still fail.
+  rememberRecentProject(userId, projectId);
   try {
     const href = liveWorkspaceProjectHref(window.location.href, projectId);
     const next = new URL(href);
@@ -1707,6 +1725,11 @@ function renderAppPreservingDrafts(
   restoreWorkspaceDrafts(container, drafts);
 }
 
+// The repaint a layout revision refetch queues. It is tracked outside renderApp
+// because that render is re-entrant: a layout write has to wait for a repaint its
+// own nested render queued, and both live in different invocations.
+let pendingLayoutRevisionRepaint: Promise<unknown> | null = null;
+
 function renderApp(
   container: HTMLElement,
   state: WorkspaceState,
@@ -2143,11 +2166,32 @@ function renderApp(
     }));
   };
 
+  /**
+   * File > Recent Projects (Help v26 Alt+F, J). The register is a browser-local
+   * preference written when the server confirms an open; the names come from the
+   * live project list and the ids are re-checked against it, so a project the user
+   * can no longer open never appears. Choosing a row calls onProjectTabOpen, the
+   * same canonical switch the project tab strip performs.
+   */
+  const recentProjectsForShell = (): { id: string; name: string }[] => {
+    const bootstrap = currentBootstrap;
+    const userId = activeWorkspaceUserId;
+    if (!bootstrap || !userId) return [];
+    const projects = bootstrap.openableProjects();
+    return readRecentProjects(userId, projects.map((project) => project.project_id))
+      .map((id) => ({
+        id,
+        name: projects.find((project) => project.project_id === id)?.name || activeProjectLabel(id),
+      }));
+  };
+
   /** Tabs keep the user's order in memory and in the per-browser preference. */
   const reorderDesktopWindows = (open: readonly WorkspaceMenuKey[]): void => {
     const next = [...open];
-    openWindowKeys = next;
-    rememberWorkspaceWindows(next);
+    // rememberOpenWindows is the single write path for the window set: it keeps the
+    // shared preference and the per-project snapshot together, so the arrangement a
+    // drag or Ctrl+Shift+Arrow produced is the one the next load restores.
+    rememberOpenWindows(next);
     rememberWorkspaceWindowOrder(next);
     renderAppPreservingDrafts(container, state, persistence);
   };
@@ -2178,6 +2222,30 @@ function renderApp(
       container.querySelector<HTMLElement>("[data-project-settings-panel]")?.remove();
       syncWindowDirtyIndicator(container);
     }
+  };
+
+  /**
+   * The activity ids in the order the table shows them, with the Activity
+   * Filter, quick search, sort and grouping applied. Select All and Find Next are
+   * scoped to this list rather than to the painted rows, so a collapsed branch
+   * never changes what a command considers reachable.
+   */
+  const visibleActivityIds = (): string[] => {
+    const filterApplication = applyActivityFilterState(
+      state.activities,
+      visualPreferences.presentation.filters,
+      state.wbsNodes,
+      createActivityFilterDateContext(state.activities, projectDataDate),
+    );
+    return filterAndSortActivities(
+      filterApplication.activities,
+      state.activityFilter,
+      state.activitySort,
+      state.activityGroupBy,
+      state.wbsNodes,
+      state.activitySortLevels,
+      state.activityGroupLevels,
+    ).map((activity) => activity.id);
   };
 
   const runDesktopCommand = (command: DesktopCommand): void => {
@@ -2227,6 +2295,14 @@ function renderApp(
       case "project.close":
         closeDesktopWindow(state.activeMenu);
         return;
+      case "file.exit":
+        // Help v26 (p.43, Using Hot Keys) binds Alt+F, X to File > Exit. A browser
+        // module cannot close the application, so Exit runs the one exit path this
+        // shell already has: goWorkspaceHome, which asks about unsaved edits, drops
+        // fullscreen and returns to the product home. Session and project data stay
+        // untouched, exactly like the Home control.
+        goWorkspaceHome();
+        return;
       case "project.interchange":
         pendingDesktopFocusSelector = "#cp-interchange";
         activateWindow("project");
@@ -2235,22 +2311,84 @@ function renderApp(
       case "file.print":
         window.print();
         return;
+      case "help.documentation":
+        // Help v26 documents Help > Local Help. This build serves the product's own
+        // documentation for every interface language, so the row opens that page in
+        // a tab instead of unloading the workspace the user is working in.
+        window.open(documentationHref(state.locale), "_blank", "noopener,noreferrer");
+        return;
       case "edit.undo":
         void undoLayout();
         return;
       case "edit.redo":
         void redoLayout();
         return;
+      case "edit.find-next": {
+        // Help v26 documents Edit > Find Next (Alt+E, N and F3) as repeating the
+        // last Find. CUBI's Find is the activity-table filter, so the repeat steps
+        // the selection to the next row of the same result set and wraps at the
+        // end. With no activities loaded the row falls back to Find, which is what
+        // the user needs first.
+        const ids = visibleActivityIds();
+        if (!ids.length) {
+          pendingDesktopFocusSelector = "[data-activity-filter]";
+          activateWindow("schedule");
+          return;
+        }
+        const at = state.selectedActivityId ? ids.indexOf(state.selectedActivityId) : -1;
+        const nextId = ids[(at + 1) % ids.length] ?? ids[0] ?? null;
+        if (!nextId) return;
+        pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${nextId}"]`;
+        renderApp(container, {
+          ...state,
+          selectedActivityId: nextId,
+          selectedActivityIds: [nextId],
+          selectionAnchorId: nextId,
+        }, persistence);
+        focusActivityRow(container, nextId);
+        return;
+      }
       case "edit.find":
         pendingDesktopFocusSelector = "[data-activity-filter]";
         activateWindow("schedule");
         return;
+      case "tools.activity-codes": {
+        // Help's right-rail "Activity Codes" dictionary. CUBI reads the code
+        // dictionary through the project code service and shows it in the
+        // Details pane, so the command selects that tab and moves focus into it
+        // instead of standing on a placeholder target.
+        const tab = container.querySelector<HTMLElement>('[data-detail-tab="codes"]');
+        if (!tab) return;
+        tab.click();
+        tab.focus();
+        tab.scrollIntoView({ block: "nearest" });
+        return;
+      }
       case "admin.dictionaries":
         // Organization opens the project's dictionary tab directly instead of
         // dropping the user on an unrelated administration page.
         pendingAdminTab = "dictionaries";
         activateWindow("administration");
         return;
+      case "admin.preferences":
+      case "admin.permissions":
+      case "admin.categories":
+      case "admin.periods": {
+        // Help's Admin menu names four windows. CUBI keeps one Administration
+        // page with four tabs, so each command selects its tab instead of
+        // opening the page on whatever tab the user left behind. The menu row,
+        // the toolbar icon and the hot key all dispatch this one command.
+        const tab = command === "admin.permissions"
+          ? "matrix"
+          : command === "admin.categories"
+            ? "dictionaries"
+            : command === "admin.periods"
+              ? "periods"
+              : "preferences";
+        pendingAdminTab = tab;
+        activateWindow("administration");
+        return;
+      }
       case "edit.export-excel": {
         // The workbook is rendered by the authoritative exchange service from
         // persisted activity facts and verified against the response digest
@@ -2293,22 +2431,7 @@ function renderApp(
         // is the whole allowed project when neither is active. Collapsed and
         // grouped rows are part of that scope even though they are not painted,
         // so collapsing a branch never silently narrows a selection.
-        const filterApplication = applyActivityFilterState(
-          state.activities,
-          visualPreferences.presentation.filters,
-          state.wbsNodes,
-          createActivityFilterDateContext(state.activities, projectDataDate),
-        );
-        const ordered = filterAndSortActivities(
-          filterApplication.activities,
-          state.activityFilter,
-          state.activitySort,
-          state.activityGroupBy,
-          state.wbsNodes,
-          state.activitySortLevels,
-          state.activityGroupLevels,
-        );
-        const visible = ordered.map((activity) => activity.id);
+        const visible = visibleActivityIds();
         if (!visible.length) return;
         const currentPrimary = state.selectedActivityId;
         const primary = currentPrimary && visible.includes(currentPrimary) ? currentPrimary : visible[0] ?? null;
@@ -2835,6 +2958,17 @@ function renderApp(
         activateWindow("schedule");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "tools.period-performance": {
+        // Help v26 (p.45) gives Tools > Store Period Performance its own key
+        // (Alt+T, O). CUBI already implements that operation as the Stored Period
+        // Performance section of the Progress window (workspace-progress.ts over the
+        // existing p6-activity-period-actual-api.v1), so the command opens that
+        // canonical window and parks the caret in the period form instead of standing
+        // up a second period dialog.
+        pendingDesktopFocusSelector = "[data-progress-period-actuals] select, [data-progress-period-actuals] input, [data-progress-period-actuals] button";
+        activateWindow("progress");
+        return;
+      }
       case "admin.language": {
         const current = availableLocales.indexOf(state.locale);
         const next = availableLocales[(current + 1) % availableLocales.length] ?? "en";
@@ -2945,21 +3079,31 @@ function renderApp(
     applyDesktopVisuals();
     if (presentationChanged) {
       // Show the change immediately, then publish it with the saved layout so a
-      // reload or another session reads the same table and bar presentation.
+      // reload or another session reads the same table and bar presentation. The
+      // two renders are one user action, so the sequence keeps the mounted
+      // register windows alive across the save round trip instead of reloading
+      // the window the user is looking at.
+      const endRepaint = beginWorkspaceRepaint(workspace);
       renderApp(container, next, persistence);
-      if (next.p6Layout && next.p6FieldRegistry) {
-        const base = next.p6Layout;
-        const bumped: LayoutDefinition = {
-          ...base,
-          revision: base.revision + 1,
-          metadata: {
-            ...(base.metadata ?? {}),
-            presentation: visualPreferences.presentation,
-            presentationUpdatedAt: visualPreferences.updatedAt,
-          },
-        };
-        void commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
-      }
+      const publishPreference = async (): Promise<void> => {
+        if (next.p6Layout && next.p6FieldRegistry) {
+          const base = next.p6Layout;
+          const bumped: LayoutDefinition = {
+            ...base,
+            revision: base.revision + 1,
+            metadata: {
+              ...(base.metadata ?? {}),
+              presentation: visualPreferences.presentation,
+              presentationUpdatedAt: visualPreferences.updatedAt,
+            },
+          };
+          await commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
+        }
+        // A render before or during the write can already have started the
+        // revision refetch; its repaint belongs to the same apply.
+        await pendingLayoutRevisionRepaint;
+      };
+      void publishPreference().finally(endRepaint);
       return;
     }
     if (next !== state) renderApp(container, next, persistence);
@@ -2989,6 +3133,7 @@ function renderApp(
       activeWindow: state.activeMenu,
       openWindows: getOpenWindows(),
       projectTabs: projectTabsForShell(),
+      recentProjects: recentProjectsForShell(),
       capabilities: {
         canUndoLayout: Boolean(historyView?.canUndo),
         canRedoLayout: Boolean(historyView?.canRedo),
@@ -3003,11 +3148,7 @@ function renderApp(
         hasLayout: Boolean(state.p6Layout),
         groupByWbs: state.activityGroupBy === "wbs",
         canWrite: canWriteProject(activeWorkspaceRoles),
-        hasClipboard: Boolean(
-          activityClipboard
-          && activityClipboard.projectId === state.context.project_id
-          && activityClipboard.activityIds.length > 0,
-        ),
+        hasClipboard: hasActivityClipboard(state.context.project_id),
         canAdminister: canAdministerProject(activeWorkspaceRoles),
       },
       hiddenToolbarGroups: activeWorkspaceUserId ? readHiddenToolbarGroups(activeWorkspaceUserId) : [],
@@ -3029,6 +3170,10 @@ function renderApp(
       dataDate: projectDataDate,
       activities: state.activities,
       wbsNodes: state.wbsNodes,
+      // Edit > User Preferences previews on the project's own calendar: its date
+      // system and the Hours per Time Period the snapshot declares.
+      calendarMode: state.calendarMode,
+      calendarFactors: state.projectCalendar?.factors ?? null,
       shortcutOverrides: activeWorkspaceUserId ? readShortcutOverrides(activeWorkspaceUserId) : {},
     },
     {
@@ -3138,6 +3283,9 @@ function renderApp(
       savedHistory.noticeKey = null;
       invalidateLayoutRevisions(savedHistory);
       renderApp(container, setP6Presentation(next, next.p6FieldRegistry, saved), persistence);
+      // Wait for the revision repaint this render queued (or one it inherited),
+      // so callers treat the write as published only after the workspace settled.
+      await pendingLayoutRevisionRepaint;
       return saved;
     } catch (error) {
       await reportLayoutFailure(error);
@@ -3554,7 +3702,13 @@ function renderApp(
     // The contextual rail derives its Add commands from the same session roles
     // and dispatches the same desktop commands as the toolbar and menus.
     canWrite: canWriteProject(activeWorkspaceRoles),
+    // The right-click Paste row reads the same in-memory clipboard the chords do.
+    activityClipboard: hasActivityClipboard(state.context.project_id),
     onDesktopCommand: (command) => runDesktopCommand(command),
+    // Rail and toolbar icons that name a window live outside the desktop host,
+    // so the shell router cannot reach them; this is the identical activation
+    // the menu bar, the workspace menu and the tabs use.
+    onDesktopWindow: (menu) => activateWindow(menu),
     // The Projects window renders the session's own project list and the
     // authoritative metadata row; both come from the server, never from a guess.
     // Shared reference projects travel separately: they are openable but never
@@ -3593,6 +3747,8 @@ function renderApp(
           transport: getDetailsTransport(),
           state: detailsState,
           canWrite: canWriteProject(activeWorkspaceRoles),
+          // The resources tab prints stored rates and costs in the preferred form.
+          formats: visualPreferences.presentation.formats,
         },
         (activityId) => renderApp(container, selectActivity(detailsState, activityId), persistence),
       );
@@ -4240,7 +4396,10 @@ function renderApp(
     && !layoutHistory.revisionRequest
     && !layoutHistory.revisionLoadFailed
   ) {
-    void requestLayoutRevisions(state.p6Layout)
+    // Publishing a layout invalidates its revision list, so the write is only
+    // finished once the refetch has repainted. commitLayout waits on that repaint
+    // to keep a preference apply's repaint sequence open across it.
+    pendingLayoutRevisionRepaint = requestLayoutRevisions(state.p6Layout)
       .then(() => {
         renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
       })
@@ -4384,7 +4543,7 @@ function renderApp(
 
   const assignmentsPage = workspace.querySelector<HTMLElement>("[data-assignments-page]");
   if (assignmentsPage) {
-    mountWorkspaceAssignmentsPage(assignmentsPage, {
+    updateWorkspaceAssignmentsPage(assignmentsPage, {
       transport: aiTransport,
       context: state.context,
       locale: state.locale,
@@ -4394,15 +4553,22 @@ function renderApp(
         code: activity.code,
         name: activity.name,
       })),
+      // Edit > User Preferences governs the Units/Time and cost display form.
+      presentation: visualPreferences.presentation,
+      // …and the Dates tab reads period dates in this project's calendar.
+      calendarMode: state.calendarMode,
     });
   }
 
   const resourcesPage = workspace.querySelector<HTMLElement>("[data-resources-page]");
   if (resourcesPage) {
-    mountWorkspaceResourcesPage(resourcesPage, {
+    updateWorkspaceResourcesPage(resourcesPage, {
       transport: aiTransport,
       context: state.context,
       locale: state.locale,
+      // The usage profile prints the stored rate in the preferred form.
+      presentation: visualPreferences.presentation,
+      calendarMode: state.calendarMode,
     });
   }
 
@@ -5363,6 +5529,15 @@ function createBootstrapHeader(
 function publicHomeHref(): string {
   const path = window.location.pathname.replace(/\/?app(?:\/index\.html)?\/?$/, "/");
   return path || "/";
+}
+
+/**
+ * Documentation page for one interface language. The public site publishes English
+ * at the site root and every other locale under its language prefix, so the
+ * workspace links the copy that actually exists instead of a missing path.
+ */
+function documentationHref(locale: string): string {
+  return locale && locale !== "en" ? `/${locale}/documentation/` : "/documentation/";
 }
 
 function createProjectId(): string {

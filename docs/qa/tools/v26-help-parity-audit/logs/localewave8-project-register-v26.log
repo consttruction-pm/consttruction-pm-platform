@@ -1,0 +1,88 @@
+
+[01] The register shows exactly the session-authorized projects with their persisted Business Domain
+  PASS prj1-present the Projects window renders the register
+  PASS prj1-count the register reports every project in the session list
+  PASS prj1-exact-rows table rows are exactly the API projects
+  PASS prj1-tenant every listed project belongs to the session tenant
+  FAIL prj1-domain-cells each row shows its stored Business Domain {"rows":[{"id":"CUBI-REF-003","domain":"Industrial Manufacturing","cell":"Not classified"},{"id":"CUBI-REF-002","domain":"Water & Infrastructure","cell":"Not classified"},{"id":"preview-rps-01","domain":"infrastructure","cell":"Infrastructure"},{"id":"CUBI-REF-001","domain":"Oil, Gas & Petrochemical","cell":"Not classified"},{"id":"preview-nse-02","domain":"industrial","cell":"Industrial"}]}
+  PASS prj1-tree-groups the tree groups the persisted domains
+  PASS prj1-tree-projects the tree contains every project once
+  PASS prj1-current the open project is the only aria-current row
+  PASS prj1-selection-default the open project is selected before any click
+  captured project-register-v26\01-register-domain-tree.png
+  PASS 01
+
+[02] Search narrows the tree and the table to matching persisted rows
+  PASS prj1-search-rows only the matching project row remains
+  PASS prj1-search-count the count reports the filtered result
+  PASS prj1-search-tree the tree shows only the matching domain group
+  captured project-register-v26\02-search-narrows-register.png
+  PASS prj1-search-empty an unmatched search shows a no-match state, not fabricated rows
+  captured project-register-v26\03-search-no-matches.png
+  PASS prj1-search-reset Clear filters restores every authorized row
+  PASS 02
+
+[03] Business Domain filter and sort reorder only the visible view
+  PASS prj1-domain-filter the domain filter keeps only that domain
+  PASS prj1-sort-start Start date sorts the persisted rows ascending
+  captured project-register-v26\04-domain-filter-and-sort.png
+  PASS 03
+
+[04] Selecting a project previews its record without opening it
+  PASS prj1-select-nse the tree selection marks the chosen project, not the open one
+  PASS prj1-selection-record the selection card shows the persisted record
+  PASS prj1-no-open selection does not change the open project
+  captured project-register-v26\05-selection-preview.png
+  PASS prj1-open-from-selection Open project switches the workspace and marks the row current
+  captured project-register-v26\06-selection-opened.png
+  PASS 04
+
+[05] The tree collapses and keyboard selection works on the register
+  PASS prj1-keyboard-select Enter on a focused row selects that project
+  PASS prj1-collapse the domain group collapses without losing its rows
+  captured project-register-v26\07-collapsed-domain.png
+  PASS prj1-expand the group expands again
+  PASS 05
+
+[06] Business Domain edits are persisted, revision-guarded and validated
+  PASS prj1-create a project created through the API starts in its chosen domain
+  PASS prj1-create-persisted the new record is in the authorized list with its domain
+  PASS prj1-create-tree the reloaded tree contains the new Construction group
+  PASS prj1-update a revision-guarded PATCH moves the project to Energy
+  PASS prj1-stale a stale configuration revision is rejected without overwriting
+  PASS prj1-invalid-domain an unknown classification is rejected
+  PASS prj1-update-persisted the stored record still holds the last accepted domain
+  PASS prj1-update-tree the Energy group now contains the project and Construction is gone
+  captured project-register-v26\08-persisted-domain-update.png
+  PASS 06
+
+[06b] Project status filter narrows the register to the stored status
+  PASS prj1-status-read the second project is readable before the filter check
+  PASS prj1-status-write the project status is stored through the lifecycle contract
+  PASS prj1-status-filter-rows only the planned project remains in the tree and table
+  PASS prj1-status-filter-count the count reports the filtered subset
+  PASS prj1-status-filter-cell the surviving row shows its stored Planned status
+  PASS prj1-status-filter-open the status column is separate from the Open action
+  PASS prj1-status-filter-options the filter lists every present status with its count
+  captured project-register-v26\09-status-filter-planned.png
+  PASS prj1-status-filter-active the Active filter excludes the planned project
+  PASS prj1-status-filter-reset Clear filters restores the full status set
+  PASS prj1-status-restore the suite restores the fixture status
+  PASS 06b
+
+[07] Persian renders the register right-to-left at 1280x720
+  PASS prj1-rtl the Persian workspace is right-to-left
+  PASS prj1-fa-labels the tree and rows use Persian domain labels
+  PASS prj1-fa-controls search, domain, status and selection surfaces are present in Persian
+  PASS prj1-fa-overflow the register does not overflow the 1280 viewport
+  captured project-register-v26\09-register-fa-rtl-1280.png
+  PASS 07
+
+[08] A Viewer sees the authorized register but cannot change a Business Domain
+  PASS prj1-viewer-list the Viewer sees exactly the session-authorized records
+  PASS prj1-viewer-tree the Viewer gets the same Business Domain hierarchy
+  PASS prj1-viewer-denied a Viewer PATCH is denied by the server
+  captured project-register-v26\10-viewer-register.png
+  PASS 08
+
+1 of 48 checks failed

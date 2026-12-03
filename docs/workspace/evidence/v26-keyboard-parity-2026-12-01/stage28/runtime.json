@@ -1,0 +1,11 @@
+{
+  "baseUrl": "http://127.0.0.1:53500",
+  "gitHead": "203ea5cfa0d8037577c32d1bee1d18fd0651f650",
+  "mode": "LOCAL_RUNTIME",
+  "reset": true,
+  "startedAt": "2026-12-01T21:33:20.071Z",
+  "measuredBundle": {
+    "mtime": "2026-12-01T21:33:06.660Z",
+    "bytes": 3761876
+  }
+}

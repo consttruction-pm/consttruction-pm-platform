@@ -14,8 +14,64 @@
 | Supporting | [P6 Professional Administration Guide - PDF](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-admin/p6-professional-administration-guide.pdf) | G57530-01 / 9 Oct 2026 | 84 PDF pages | Administrative preferences, limits/configuration, dictionaries/categories, currencies, financial periods, users, security profiles and resource security. |
 | Supporting | [P6 Professional Reporting Guide - PDF](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-reports/p6-professional-reporting-guide.pdf) | G57532-01 / Oct 2026 | 47 PDF pages | Report authoring, data selection, layout, running and distribution behavior. |
 | Supporting | [P6 Visualizer Help - PDF](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-viz-help/p6-visualizer-help.pdf) | G57536-01 / Oct 2026 | 77 PDF pages | Advanced Gantt, time-scaled logic diagrams and schedule comparisons. |
+| Supporting | [P6 Professional Licensing Information User Manual - PDF](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-help/p6-professional-licensing-information-user-manual.pdf) | Oct 2026 | 16 PDF pages | Entitlement identity only: licensed products, restricted-use licenses, prerequisite products and third-party notices. It defines no window, menu, command or calculation, so it is never cited as behavioral parity evidence — it is the authority only for a *genuine* license/entitlement-based disabled state. |
 
 Official release index: [Version 26 - All Guides](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/books.html).
+
+### 1.1 Durable local copies (what the audit actually reads)
+
+Every session reads the committed copy, never a re-upload, so a cited page number
+means the same page in every report. Rebuild with
+`python tools/index_v26_references.py --source "D:/کنترل پروژه"`.
+
+| Document | Committed copy | SHA-256 | PDF pages | Bookmarks resolved |
+|---|---|---|---:|---:|
+| P6 Professional Help | `docs/reference/help/engineering-v26/P6_PROFESSIONAL_HELP_G57535-02.pdf` | `0746e8521d9f3bac85b1b6c4ec7fabfd139cc4bf79ae59b03a1a3ee1f8e9dc0b` | 815 | 988 / 988 |
+| P6 Professional User Guide | `docs/reference/help/user-guide-v26/p6-professional-user-guide.pdf` | `4099c44a3010a1e6b3cb15cebc33ed1fc37784d08f2763a7558811d660a408ad` | 266 | 558 / 558 |
+| P6 Professional Reporting Guide | `docs/reference/help/reporting-guide-v26/p6-professional-reporting-guide.pdf` | `1ec06410bec53db4b72248e850b9b11ddd055b434abfc6ad2381666ba603454c` | 47 | 99 / 99 |
+| P6 Visualizer Help | `docs/reference/help/visualizer-help-v26/p6-visualizer-help.pdf` | `4afa485acecd53bc5e28bbc0dbd3662cf15b81fce0a775f370851f58588d36f4` | 77 | 49 / 49 |
+| P6 Licensing Information User Manual | `docs/reference/help/licensing-v26/p6-professional-licensing-information-user-manual.pdf` | `f204d64adeaf4d849ae021766cda5f32a7f29f182b9c6447785ecbd25b7154ca` | 16 | 15 / 15 |
+
+Each directory carries `pages.txt` (the `pdftotext -layout` text layer, `\f`
+between pages) and `outline.json` (the PDF bookmark tree in the same schema).
+Page counts above were measured from the files themselves and agree with the
+documented lengths in the table at the top of this section, which is the check
+that a copy is the right edition and not a look-alike.
+
+`Bookmarks resolved` means: the bookmark entry carries a `page` taken from the
+PDF's own destination. An entry whose destination cannot be resolved is kept in
+`outline.json` without a `page` key and is not counted as resolved, so the two
+numbers are *resolved / total*. Every committed outline resolves all of its
+bookmarks; the totals were re-measured from the committed files with
+`qpdf --json <pdf> | grep -c '"title"'` and `python tools/help_pdf_lookup.py
+docs` (which prints `bookmarks=resolved/total`): 988/988, 558/558, 99/99, 49/49,
+15/15. The earlier 555/558, 94/99, 44/49 and 10/15 rows predated that check and
+are corrected here.
+
+The bookmark tree was validated against the already-committed Help outline
+before any new document was trusted: reproducing 988 of 988 titles, depths and
+page numbers from `engineering-v26/outline.json` exactly.
+
+### 1.2 Known gap in the local set
+
+**The P6 Professional Administration Guide (G57530-01, 84 pages) is registered as
+authoritative above but is not present in the local reference folder and not
+committed to this repository.** No other v26 document covers its subject matter,
+and the audit items that depend on it are exactly the ones still open here:
+
+- Administrative preferences, limits and configuration.
+- Dictionaries and categories — the `dict.resource-codes` / `dict.project-codes`
+  GAP rows in `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`.
+- Currencies and financial periods — the unpopulated Application-tab options
+  recorded as DOCUMENTED DIVERGENCE in
+  `docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md`.
+- Users, security profiles and resource security — the role/permission rows.
+
+Those rows stay open rather than being closed from the Help alone. §2.4 forbids
+inferring an area-specific requirement from a document that does not cover it, and
+§1 of the audit directive forbids skipping a capability because it is
+inconvenient: the blocker is the missing source file, so the remedy is to add
+G57530-01 to the reference folder and re-run the indexer, not to relabel the rows.
 
 ## 2. Source authority and precedence
 

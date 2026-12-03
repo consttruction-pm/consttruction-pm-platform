@@ -1,0 +1,5 @@
+SPEC_EXIT=1 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v3prefs-table-layout-line-numbers-prefs-v26.log
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:598:5)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:696:1
+
+Node.js v26.10.0

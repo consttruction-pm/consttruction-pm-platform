@@ -2079,7 +2079,26 @@ class Page {
     if (selector) await this.waitForSelector(selector, label);
   }
 
+  /**
+   * A stored update re-renders its pane, so the round trip between the command that submitted it and
+   * the next command can land in the moment the element is detached. Waiting a bounded time for the
+   * target is a precondition, not a changed expectation: a control the product never renders still
+   * fails with exactly the message the specs report today. Stage 53's in-page timeline of one progress
+   * submit shows [data-progress-form] absent at ~260 ms and back at ~464 ms, which is the window
+   * stage 43's progress-history-v26 scenario 03 died inside.
+   */
+  async settle(selector, timeoutMs = 2500) {
+    return this.waitFor(
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+      `settle ${selector}`,
+      timeoutMs,
+    )
+      .then(() => true)
+      .catch(() => false);
+  }
+
   async click(selector) {
+    await this.settle(selector);
     const clicked = await this.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       if (!element) return false;
@@ -2243,6 +2262,7 @@ class Page {
   }
 
   async setInput(selector, value) {
+    await this.settle(selector);
     const changed = await this.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       if (!element) return false;
@@ -2256,6 +2276,7 @@ class Page {
   }
 
   async setSelect(selector, value) {
+    await this.settle(selector);
     const changed = await this.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       if (!element) return false;
@@ -8982,7 +9003,43 @@ if (isDirectInvocation) {
 
 // The journey audit reuses this harness instead of duplicating CDP plumbing.
 // Importing this module must never start the full E2E suite.
+/* Locale pin shared by the v26 suites.
+   The preview baseline renders Persian while most suites were written against the English catalog, so
+   an assertion on visible copy measured whichever locale the previous scenario happened to leave in
+   the profile - 15 rows of docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv carry that cause. This
+   drives the same control a user drives (select[data-workspace-language], persisted under
+   cubi:workspace-locale and proven to survive refresh by the harness's own deep-link checks) and it
+   fails loudly when the product does not accept the locale, so a pinned run cannot pass by accident.
+   Scenarios that test Persian call it with "fa" themselves; nothing here weakens an assertion. */
+async function pinWorkspaceLanguage(page, locale) {
+  const applied = await page.evaluate(`(() => {
+    const select = document.querySelector("select[data-workspace-language]")
+      ?? document.querySelector("[data-workspace-language]");
+    if (!select) return { ok: false, reason: "the workspace language control is absent" };
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) {
+      return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
+    }
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return { ok: true };
+  })()`);
+  if (!applied?.ok) throw new Error(`pinWorkspaceLanguage(${locale}): ${applied?.reason}`);
+  let state = null;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    state = await page.evaluate(`(() => ({
+      lang: document.documentElement.getAttribute("lang"),
+      dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
+      selected: document.querySelector("select[data-workspace-language]")?.value ?? null,
+      stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
+    }))()`);
+    if (state.lang === locale && state.selected === locale) return state;
+    await sleep(200);
+  }
+  throw new Error(`pinWorkspaceLanguage(${locale}): the document never settled on the locale: ${JSON.stringify(state)}`);
+}
+
 export {
+  Cdp,
   Page,
   launchChrome,
   runAiWorkbenchJourney,
@@ -8990,4 +9047,5 @@ export {
   startManagedRuntime,
   gitHead,
   artifactsDir,
+  pinWorkspaceLanguage,
 };

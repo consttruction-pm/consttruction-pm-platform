@@ -1,0 +1,14 @@
+node:fs:1589
+  return binding.rmSync(getValidatedPath(path), opts.maxRetries, opts.recursive, opts.retryDelay);
+                 ^
+
+Error: EPERM, Permission denied: 'C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\workspace-responsive-v26'
+    at rmSync (node:fs:1589:18)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:44:1 {
+  errno: 1,
+  code: 'EPERM',
+  path: 'C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\workspace-responsive-v26',
+  syscall: 'rm'
+}
+
+Node.js v26.10.0

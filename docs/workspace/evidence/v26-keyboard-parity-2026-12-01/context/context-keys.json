@@ -1,0 +1,101 @@
+{
+  "baseUrl": "http://127.0.0.1:53145",
+  "precondition": "single activity row selected",
+  "results": [
+    {
+      "row": "K123",
+      "sequence": "Ctrl+C",
+      "help_command": "Copy",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "changes": [
+        "focus: \"TR|A100|A100Project kickoff101002026-09-212026-0\" -> \"BODY||پوسته وب · محیط کار احراز هویت‌شدهEnglis\""
+      ],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K122",
+      "sequence": "Ctrl+X",
+      "help_command": "Cut",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K124",
+      "sequence": "Ctrl+V",
+      "help_command": "Paste",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K126",
+      "sequence": "Delete",
+      "help_command": "Delete",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": [
+        {
+          "type": "confirm",
+          "message": "1 فعالیت حذف شود؟ روابط، تخصیص‌ها و گام‌های آن‌ها نیز حذف می‌شوند."
+        }
+      ]
+    },
+    {
+      "row": "K128",
+      "sequence": "F3",
+      "help_command": "Find Next",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K118",
+      "sequence": "Ctrl+P",
+      "help_command": "Print",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K130",
+      "sequence": "F7",
+      "help_command": "Spell Check",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K129",
+      "sequence": "Ctrl+R",
+      "help_command": "Replace",
+      "precondition": "one activity row selected, grid focus",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    }
+  ]
+}

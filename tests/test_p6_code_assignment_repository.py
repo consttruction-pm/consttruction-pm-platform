@@ -44,6 +44,39 @@ def test_invalid_assignment_fails_closed() -> None:
         repo.upsert(bad)
 
 
+def test_delete_removes_exactly_the_keyed_assignment() -> None:
+    repo = SQLiteP6CodeAssignmentRepository(sqlite3.connect(":memory:"))
+    repo.upsert(assignment())
+    other = P6CodeAssignment(scope(), "STATUS", "open", "ACTIVITY", "activity-1")
+    repo.upsert(other)
+
+    assert repo.delete(scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", "activity-1") is True
+    assert repo.list(scope()) == (other,)
+    assert repo.get(scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", "activity-1") is None
+    # A second removal reports the absence; it never invents a success.
+    assert repo.delete(scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", "activity-1") is False
+    # Another revision's identically keyed row is not this revision's to delete.
+    assert repo.delete(
+        BackendScope("tenant-code-assignment", "project-code-assignment", 2),
+        "STATUS", "open", "ACTIVITY", "activity-1",
+    ) is False
+    assert repo.list(scope()) == (other,)
+
+
+def test_delete_requires_the_full_key() -> None:
+    repo = SQLiteP6CodeAssignmentRepository(sqlite3.connect(":memory:"))
+    repo.upsert(assignment())
+    for kwargs, code in (
+        (("", "a", "ACTIVITY", "activity-1"), "INVALID_CODE_ID"),
+        (("ACTIVITY_TYPE", "", "ACTIVITY", "activity-1"), "INVALID_VALUE_ID"),
+        (("ACTIVITY_TYPE", "a", "", "activity-1"), "INVALID_OWNER_TYPE"),
+        (("ACTIVITY_TYPE", "a", "ACTIVITY", ""), "INVALID_OWNER_ID"),
+    ):
+        with pytest.raises(P6CodeAssignmentPersistenceError, match=code):
+            repo.delete(scope(), *kwargs)
+    assert repo.list(scope()) != ()
+
+
 class TransactionManager:
     def __init__(self) -> None:
         self.entered = 0
@@ -74,7 +107,10 @@ def test_application_service_owns_assignment_transaction_boundary() -> None:
     assert service.save(item) == item
     assert service.read(scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", "activity-1") == item
     assert service.list(scope()) == (item,)
-    assert (manager.entered, manager.exited) == (3, 3)
+    assert service.delete(scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", "activity-1") is True
+    assert service.list(scope()) == ()
+    # save, read, list, delete, list: one transaction per service call.
+    assert (manager.entered, manager.exited) == (5, 5)
 
 
 def test_application_service_validates_before_opening_transaction() -> None:
@@ -85,4 +121,7 @@ def test_application_service_validates_before_opening_transaction() -> None:
 
     with pytest.raises(P6CodeAssignmentPersistenceError, match="INVALID_CODE_ID"):
         service.save(bad)
+    # A removal request without a full key must not open a transaction either.
+    with pytest.raises(P6CodeAssignmentPersistenceError, match="INVALID_VALUE_ID"):
+        service.delete(scope(), "ACTIVITY_TYPE", "", "ACTIVITY", "activity-1")
     assert (manager.entered, manager.exited) == (0, 0)

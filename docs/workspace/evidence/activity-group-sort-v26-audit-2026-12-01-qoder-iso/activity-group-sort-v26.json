@@ -1,0 +1,26 @@
+{
+  "contract": "cubi-activity-group-sort-v26.v2",
+  "baseUrl": "http://127.0.0.1:4505",
+  "gitHead": "6cb55fa6c163e54c6c377d1f6a5910e6ed0d1fa6",
+  "testCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:06:54.864Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the dialog applies an ordered sort plan and the Gantt follows it",
+      "status": "fail",
+      "at": "2026-12-01T09:07:00.543Z",
+      "error": "Error: ASSERTION_FAILED: first group option is بدون گروه‌بندی\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:42:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:563:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:53:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:549:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:1211:1"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [
+    "Error: ASSERTION_FAILED: first group option is بدون گروه‌بندی\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:42:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:563:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:53:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:549:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:1211:1"
+  ],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 0,
+  "failed": 1
+}

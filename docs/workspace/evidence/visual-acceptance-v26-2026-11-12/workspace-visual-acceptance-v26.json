@@ -1,10 +1,10 @@
 {
   "contract": "cubi-workspace-visual-acceptance-v26.v1",
-  "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "9ddb1fa235eb20c89339e73622719ffb1915cb99",
-  "testedCodeSha": "9ddb1fa235eb20c89339e73622719ffb1915cb99",
+  "baseUrl": "http://127.0.0.1:4506",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-11-12T12:18:57.159Z",
+  "capturedAt": "2026-12-01T11:48:10.138Z",
   "cells": [
     {
       "viewport": {
@@ -31,7 +31,7 @@
             "width": 1280,
             "height": 26
           },
-          "scrollWidth": 1401,
+          "scrollWidth": 1553,
           "clientWidth": 1247,
           "overflowControlVisible": true
         },
@@ -39,9 +39,9 @@
           {
             "rect": {
               "left": 465,
-              "top": 139.4,
+              "top": 173.4,
               "right": 638,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -51,11 +51,11 @@
         ],
         "details": {
           "left": 48,
-          "top": 499.5,
+          "top": 523,
           "right": 1240,
-          "bottom": 660,
+          "bottom": 679,
           "width": 1192,
-          "height": 160.5
+          "height": 156
         },
         "detailsVisible": true,
         "rows": {
@@ -66,8 +66,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -114,7 +114,7 @@
             "width": 1280,
             "height": 26
           },
-          "scrollWidth": 1401,
+          "scrollWidth": 1553,
           "clientWidth": 1247,
           "overflowControlVisible": true
         },
@@ -122,9 +122,9 @@
           {
             "rect": {
               "left": 465,
-              "top": 139.4,
+              "top": 154.4,
               "right": 638,
-              "bottom": 161.4,
+              "bottom": 176.4,
               "width": 173,
               "height": 22
             },
@@ -134,11 +134,11 @@
         ],
         "details": {
           "left": 48,
-          "top": 472.5,
+          "top": 477,
           "right": 1240,
           "bottom": 660,
           "width": 1192,
-          "height": 187.5
+          "height": 183
         },
         "detailsVisible": true,
         "rows": {
@@ -149,8 +149,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -192,7 +192,7 @@
             "width": 1280,
             "height": 26
           },
-          "scrollWidth": 1395,
+          "scrollWidth": 1545,
           "clientWidth": 1247,
           "overflowControlVisible": true
         },
@@ -200,9 +200,9 @@
           {
             "rect": {
               "left": 642,
-              "top": 139.4,
+              "top": 154.4,
               "right": 815,
-              "bottom": 161.4,
+              "bottom": 176.4,
               "width": 173,
               "height": 22
             },
@@ -212,11 +212,11 @@
         ],
         "details": {
           "left": 40,
-          "top": 472.5,
+          "top": 477,
           "right": 1232,
           "bottom": 660,
           "width": 1192,
-          "height": 187.5
+          "height": 183
         },
         "detailsVisible": true,
         "rows": {
@@ -227,8 +227,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -275,7 +275,7 @@
             "width": 1280,
             "height": 26
           },
-          "scrollWidth": 1395,
+          "scrollWidth": 1545,
           "clientWidth": 1247,
           "overflowControlVisible": true
         },
@@ -283,9 +283,9 @@
           {
             "rect": {
               "left": 642,
-              "top": 139.4,
+              "top": 154.4,
               "right": 815,
-              "bottom": 161.4,
+              "bottom": 176.4,
               "width": 173,
               "height": 22
             },
@@ -295,11 +295,11 @@
         ],
         "details": {
           "left": 40,
-          "top": 445.5,
+          "top": 450,
           "right": 1232,
           "bottom": 660,
           "width": 1192,
-          "height": 214.5
+          "height": 210
         },
         "detailsVisible": true,
         "rows": {
@@ -310,8 +310,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -353,7 +353,7 @@
             "width": 1366,
             "height": 26
           },
-          "scrollWidth": 1401,
+          "scrollWidth": 1553,
           "clientWidth": 1333,
           "overflowControlVisible": true
         },
@@ -361,9 +361,9 @@
           {
             "rect": {
               "left": 508,
-              "top": 139.4,
+              "top": 173.4,
               "right": 681,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -373,11 +373,11 @@
         ],
         "details": {
           "left": 48,
-          "top": 474.4,
+          "top": 486.4,
           "right": 1326,
           "bottom": 708,
           "width": 1278,
-          "height": 233.6
+          "height": 221.6
         },
         "detailsVisible": true,
         "rows": {
@@ -388,8 +388,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -436,7 +436,7 @@
             "width": 1366,
             "height": 26
           },
-          "scrollWidth": 1401,
+          "scrollWidth": 1553,
           "clientWidth": 1333,
           "overflowControlVisible": true
         },
@@ -444,9 +444,9 @@
           {
             "rect": {
               "left": 508,
-              "top": 139.4,
+              "top": 173.4,
               "right": 681,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -456,11 +456,11 @@
         ],
         "details": {
           "left": 48,
-          "top": 447.4,
+          "top": 459.4,
           "right": 1326,
           "bottom": 708,
           "width": 1278,
-          "height": 260.6
+          "height": 248.6
         },
         "detailsVisible": true,
         "rows": {
@@ -471,8 +471,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -513,7 +513,7 @@
               "width": 1366,
               "height": 26
             },
-            "scrollWidth": 1401,
+            "scrollWidth": 1553,
             "clientWidth": 1333,
             "overflowControlVisible": true
           },
@@ -521,9 +521,9 @@
             {
               "rect": {
                 "left": 508,
-                "top": 139.4,
+                "top": 173.4,
                 "right": 681,
-                "bottom": 161.4,
+                "bottom": 195.4,
                 "width": 173,
                 "height": 22
               },
@@ -533,11 +533,11 @@
           ],
           "details": {
             "left": 48,
-            "top": 447.4,
+            "top": 459.4,
             "right": 1326,
             "bottom": 708,
             "width": 1278,
-            "height": 260.6
+            "height": 248.6
           },
           "detailsVisible": true,
           "rows": {
@@ -548,8 +548,8 @@
           "ganttGroups": 7,
           "rowHeightMismatch": 0,
           "firstRowOffset": {
-            "table": 38,
-            "gantt": 38
+            "table": 46,
+            "gantt": 46
           },
           "labels": 21,
           "clippedLabels": [],
@@ -592,7 +592,7 @@
             "width": 1366,
             "height": 26
           },
-          "scrollWidth": 1395,
+          "scrollWidth": 1545,
           "clientWidth": 1333,
           "overflowControlVisible": true
         },
@@ -600,9 +600,9 @@
           {
             "rect": {
               "left": 685,
-              "top": 139.4,
+              "top": 173.4,
               "right": 858,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -612,11 +612,11 @@
         ],
         "details": {
           "left": 40,
-          "top": 447.4,
+          "top": 459.4,
           "right": 1318,
           "bottom": 708,
           "width": 1278,
-          "height": 260.6
+          "height": 248.6
         },
         "detailsVisible": true,
         "rows": {
@@ -627,8 +627,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -675,7 +675,7 @@
             "width": 1366,
             "height": 26
           },
-          "scrollWidth": 1395,
+          "scrollWidth": 1545,
           "clientWidth": 1333,
           "overflowControlVisible": true
         },
@@ -683,9 +683,9 @@
           {
             "rect": {
               "left": 685,
-              "top": 139.4,
+              "top": 173.4,
               "right": 858,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -695,11 +695,11 @@
         ],
         "details": {
           "left": 40,
-          "top": 420.4,
+          "top": 432.3,
           "right": 1318,
           "bottom": 708,
           "width": 1278,
-          "height": 287.6
+          "height": 275.7
         },
         "detailsVisible": true,
         "rows": {
@@ -710,8 +710,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -761,9 +761,9 @@
           {
             "rect": {
               "left": 785,
-              "top": 139.4,
+              "top": 173.4,
               "right": 958,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -773,11 +773,11 @@
         ],
         "details": {
           "left": 48,
-          "top": 580.5,
+          "top": 589.9,
           "right": 1880,
           "bottom": 1020,
           "width": 1832,
-          "height": 439.5
+          "height": 430.1
         },
         "detailsVisible": true,
         "rows": {
@@ -788,8 +788,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -844,9 +844,9 @@
           {
             "rect": {
               "left": 785,
-              "top": 139.4,
+              "top": 173.4,
               "right": 958,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -856,11 +856,11 @@
         ],
         "details": {
           "left": 48,
-          "top": 553.5,
+          "top": 562.8,
           "right": 1880,
           "bottom": 1020,
           "width": 1832,
-          "height": 466.5
+          "height": 457.2
         },
         "detailsVisible": true,
         "rows": {
@@ -871,8 +871,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -922,9 +922,9 @@
           {
             "rect": {
               "left": 962,
-              "top": 139.4,
+              "top": 173.4,
               "right": 1135,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -934,11 +934,11 @@
         ],
         "details": {
           "left": 40,
-          "top": 553.5,
+          "top": 562.8,
           "right": 1872,
           "bottom": 1020,
           "width": 1832,
-          "height": 466.5
+          "height": 457.2
         },
         "detailsVisible": true,
         "rows": {
@@ -949,8 +949,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -1005,9 +1005,9 @@
           {
             "rect": {
               "left": 962,
-              "top": 139.4,
+              "top": 173.4,
               "right": 1135,
-              "bottom": 161.4,
+              "bottom": 195.4,
               "width": 173,
               "height": 22
             },
@@ -1017,11 +1017,11 @@
         ],
         "details": {
           "left": 40,
-          "top": 526.5,
+          "top": 535.8,
           "right": 1872,
           "bottom": 1020,
           "width": 1832,
-          "height": 493.5
+          "height": 484.2
         },
         "detailsVisible": true,
         "rows": {
@@ -1032,8 +1032,8 @@
         "ganttGroups": 7,
         "rowHeightMismatch": 0,
         "firstRowOffset": {
-          "table": 38,
-          "gantt": 38
+          "table": 46,
+          "gantt": 46
         },
         "labels": 21,
         "clippedLabels": [],
@@ -1077,5 +1077,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-12T12:19:27.224Z"
+  "finishedAt": "2026-12-01T11:48:46.471Z"
 }

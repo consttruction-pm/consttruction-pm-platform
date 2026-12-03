@@ -1,0 +1,24 @@
+{
+  "contract": "cubi-tracking-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "evidenceDate": "audit-2026-12-01-qoder",
+  "project": "preview-rps-01",
+  "startedAt": "2026-12-01T07:44:15.866Z",
+  "viewport": "1280x720",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: activity count 255\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/tracking-v26.mjs:55:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/tracking-v26.mjs:292:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/tracking-v26.mjs:66:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/tracking-v26.mjs:273:5)",
+      "id": "01",
+      "name": "the Tracking window reads the published schedule and renders the summary and activity table",
+      "status": "fail",
+      "at": "2026-12-01T07:44:34.660Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:44:34.660Z"
+}

@@ -6,13 +6,20 @@ import {
   ACTIVITY_DETAILS_STORAGE_KEY,
   ACTIVITY_DETAILS_TABS,
   ACTIVITY_DETAILS_VISIBLE_TABS_STORAGE_KEY,
+  ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX,
+  DETAIL_TAB_COLUMNS,
+  activityDetailsContextCommands,
   isUnauthorizedDetailsCode,
   parseActivityProgressHistory,
   parseUdfFormValue,
   readActivityDetailsVisibleTabs,
+  readDetailColumnVisibility,
   renderActivityDetailsPanel,
+  renderColumnChooserBody,
+  writeDetailColumnVisibility,
 } from "./workspace-activity-details.js";
 import type { ActivityDetailsTabId } from "./workspace-activity-details.js";
+import { DEFAULT_FORMATS, normalizeFormats, type DisplayFormats } from "./workspace-presentation.js";
 
 const ACTIVITIES: WorkspaceActivityRow[] = [
   { id: "act-1", wbsId: "wbs-1", code: "A120", name: "Excavate foundation" },
@@ -248,9 +255,32 @@ test("Resources lists only the assignments stored for the selected activity", ()
   });
   assert.match(html, /RES-1/);
   assert.match(html, /civil/);
-  assert.match(html, /1200/);
+  // The Cost column carries the Currency tab's form, so the stored 1200 prints with
+  // the thousands separator and two decimals the default preference defines.
+  assert.match(html, /1,200\.00/);
   assert.doesNotMatch(html, /RES-2/);
   assert.match(html, /data-details-refresh="resources"/);
+});
+
+test("the Resources tab restates costs and rates in the preferred form", () => {
+  const records = [
+    { assignmentId: "AS-1", activityId: "act-1", resourceId: "RES-1", roleId: "civil", units: "24", actualUnits: "8", remainingUnits: "16", plannedCost: "1200", actualCost: null, remainingCost: null, unit: "h", currency: "USD", calendarId: null, calendarVersion: null, note: null, isDriving: null, unitsPerTime: "8", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" },
+  ];
+  const renderResources = (formats: DisplayFormats) => renderActivityDetailsPanel({
+    locale: "en", activities: ACTIVITIES, selectedActivityId: "act-1",
+    relationships: [], projectName: "project-1", dataDate: "2026-10-07",
+    calendarMode: "gregorian", visibleTabs: ["resources"], formats,
+    data: { assignments: { status: "loaded", errorCode: null, records } },
+  });
+  // Units/Time is one stored fact, so the preference chooses only its form: hours per
+  // basis reads "8h/d", the percentage form resolves it against the record's own hours.
+  assert.match(renderResources(DEFAULT_FORMATS), />8h\/d</);
+  assert.match(renderResources(DEFAULT_FORMATS), />1,200\.00</);
+  assert.match(renderResources(normalizeFormats({ unitsTime: "percent" })), />100%</);
+  // A symbol belongs to the view currency the Currency tab names. With none chosen the
+  // amount stays unlabelled instead of taking someone else's sign.
+  assert.match(renderResources(normalizeFormats({ currency: "USD", showCurrencySymbol: true })), />\$ 1,200\.00</);
+  assert.match(renderResources(normalizeFormats({ showCurrencyDecimals: false })), />1,200</);
 });
 
 test("write editors appear only for writable sessions and capture every stored field", () => {
@@ -559,4 +589,81 @@ test("Projects window keeps the bottom pane scoped to Project Details", () => {
   assert.match(html, /data-detail-tab="documents"/);
   assert.match(html, /data-detail-tab="history"/);
   assert.doesNotMatch(html, /WBS Details/);
+});
+
+function memoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: (key: string) => values.get(key) ?? null,
+    key: (index: number) => [...values.keys()][index] ?? null,
+    removeItem: (key: string) => { values.delete(key); },
+    setItem: (key: string, value: string) => { values.set(key, value); },
+  };
+}
+
+test("Help pp.258/260, 215/216/218/251: each detail tab offers its own column chooser", () => {
+  assert.deepEqual(
+    activityDetailsContextCommands("steps").map((item) => item.command),
+    ["customize-details", "customize-steps-columns"],
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands("predecessors").map((item) => item.command),
+    ["customize-details", "customize-predecessor-columns"],
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands("successors").map((item) => item.command),
+    ["customize-details", "customize-successor-columns"],
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands("expenses").map((item) => item.command),
+    ["customize-details", "customize-expense-columns"],
+  );
+  assert.equal(activityDetailsContextCommands("steps")[1]?.label.en, "Customize Steps Columns…");
+  assert.equal(activityDetailsContextCommands("expenses")[1]?.label.en, "Customize Expense Columns…");
+  assert.deepEqual(
+    activityDetailsContextCommands("general").map((item) => item.command),
+    ["customize-details"],
+    "tabs without a documented chooser keep only Customize Activity Details",
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands(null).map((item) => item.command),
+    ["customize-details"],
+    "right-clicking outside a tab cannot invent a column chooser",
+  );
+});
+
+test("the column chooser lists every documented column and checks the visible ones", () => {
+  const steps = renderColumnChooserBody("en", "steps", ["sequence", "name"]);
+  for (const column of DETAIL_TAB_COLUMNS.steps) {
+    assert.match(steps, new RegExp(`data-column-option="${column.id}"`), `${column.id} is offered`);
+  }
+  assert.match(steps, /data-column-option="sequence" checked/);
+  assert.match(steps, /data-column-option="weight">/);
+
+  const expenses = renderColumnChooserBody("en", "expenses", []);
+  assert.equal((expenses.match(/data-column-option=/g) ?? []).length, DETAIL_TAB_COLUMNS.expenses.length);
+  assert.doesNotMatch(expenses, /data-column-option="[^"]+" checked/);
+  assert.match(expenses, /Customize Expense Columns…/);
+});
+
+test("stored column visibility keeps registry order and falls back to all columns", () => {
+  const storage = memoryStorage();
+  writeDetailColumnVisibility("predecessors", ["resource", "project"], storage);
+  assert.deepEqual(readDetailColumnVisibility("predecessors", storage), ["project", "resource"]);
+
+  storage.setItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}successors`, JSON.stringify(["not-a-column"]));
+  assert.deepEqual(
+    readDetailColumnVisibility("successors", storage),
+    DETAIL_TAB_COLUMNS.successors.map((column) => column.id),
+    "an unknown-only selection cannot blank the table",
+  );
+
+  storage.setItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}steps`, "not-json");
+  assert.deepEqual(
+    readDetailColumnVisibility("steps", storage),
+    DETAIL_TAB_COLUMNS.steps.map((column) => column.id),
+    "a corrupt entry falls back instead of hiding every column",
+  );
 });

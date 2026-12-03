@@ -72,6 +72,33 @@ import {
   type ActivityFilterState,
   type ActivityFilterPreview,
 } from "./workspace-activity-filters.js";
+import {
+  CODE_DISPLAYS,
+  DATE_ORDERS,
+  DATE_SEPARATORS,
+  TIME_DISPLAYS,
+  TIME_UNITS,
+  UNITS_TIME_DISPLAYS,
+  normalizeFormats,
+  type CodeDisplay,
+  type DateOrder,
+  type DisplayFormats,
+  type TimeUnit,
+  type TimeUnitFormat,
+  type TimeDisplay,
+  type UnitsTimeDisplay,
+} from "./workspace-presentation.js";
+import {
+  VIEW_CURRENCIES,
+  formatCostValue,
+  formatDisplayDateTime,
+  formatTimeQuantity,
+  formatUnitsTime,
+  timeFactorsFromCalendar,
+  type TimeFactorSet,
+} from "./workspace-formats.js";
+import type { CalendarFactorSet } from "./workspace-calendars.js";
+import type { WorkspaceCalendarMode } from "./workspace-model.js";
 
 export type DesktopSortColumn = { id: string; label: string };
 
@@ -117,6 +144,14 @@ export type DialogOptions = {
   dataAvailability: { actual: boolean; baseline: boolean };
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
+  /**
+   * Calendar the Time Units and Dates samples are drawn in: the project's date
+   * system and the Hours per Time Period its calendar snapshot declares. Every
+   * preference is still editable without them; the dialog simply promises no
+   * conversion it cannot prove.
+   */
+  calendarMode?: WorkspaceCalendarMode;
+  calendarFactors?: CalendarFactorSet | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -717,6 +752,297 @@ export function sortFilterList(dialog: HTMLElement, column: "name" | "select", d
  * Bars dialog's Bar Settings / Bar Labels tabs and in the Sight Lines and Data
  * Date options; here they group into one fieldset so each control is reachable.
  */
+const TIME_UNIT_LABELS: Record<TimeUnit, Label> = {
+  hour: ["Hour", "ساعت"],
+  day: ["Day", "روز"],
+  week: ["Week", "هفته"],
+  month: ["Month", "ماه"],
+  year: ["Year", "سال"],
+};
+const DATE_ORDER_LABELS: Record<DateOrder, Label> = {
+  "year-first": ["Year, Month, Day", "سال، ماه، روز"],
+  "day-first": ["Day, Month, Year", "روز، ماه، سال"],
+  "month-first": ["Month, Day, Year", "ماه، روز، سال"],
+};
+const TIME_DISPLAY_LABELS: Record<TimeDisplay, Label> = {
+  none: ["Do not show time", "زمان نمایش داده نشود"],
+  "am-pm": ["12 hour", "۱۲ ساعته"],
+  "24h": ["24 hour", "۲۴ ساعته"],
+};
+const UNITS_TIME_LABELS: Record<UnitsTimeDisplay, Label> = {
+  percent: ["Show as a percentage", "نمایش به‌صورت درصد"],
+  "units-duration": ["Show as units/duration", "نمایش واحد/مدت"],
+};
+const CODE_DISPLAY_LABELS: Record<CodeDisplay, Label> = {
+  value: ["Code Value", "مقدار کد"],
+  description: ["Code Description", "توضیح کد"],
+};
+const SEPARATOR_LABELS: Record<string, Label> = {
+  "-": ["Dash (-)", "خط تیره (-)"],
+  "/": ["Slash (/)", "اسلش (/)"],
+  ".": ["Dot (.)", "نقطه (.)"],
+  ",": ["Comma (,)", "ویرگول (,)"],
+  " ": ["Space", "فاصله"],
+};
+
+/** Dates tab Sample value: one day with a time of day. */
+const PREFERENCE_SAMPLE_DATETIME = "2026-03-05T14:07:00";
+/** Currency tab Sample value. */
+const PREFERENCE_SAMPLE_COST = 1234567.89;
+/** Help p.110 invites the user to type an example; these are the starting values. */
+const PREFERENCE_EXAMPLES = { units: 8, durations: 10, rate: 8 } as const;
+type PreferenceExampleKey = keyof typeof PREFERENCE_EXAMPLES;
+
+type PreferenceSamples = {
+  units: string;
+  durations: string;
+  unitsTime: string | null;
+  date: string;
+  currency: string;
+};
+
+/**
+ * Example and Sample text for the preferences form. Every string is produced by
+ * the same formatter the table uses, so the dialog can never preview something
+ * the grid will not print. A null units/time sample means the percentage form
+ * has no declared full-time base to be measured against.
+ */
+function preferenceSamples(
+  formats: DisplayFormats,
+  factors: TimeFactorSet | null,
+  mode: WorkspaceCalendarMode,
+  examples: Record<PreferenceExampleKey, number>,
+): PreferenceSamples {
+  return {
+    units: formatTimeQuantity(examples.units, formats.units.unit, formats.units, factors) ?? String(examples.units),
+    durations: formatTimeQuantity(examples.durations, formats.durations.unit, formats.durations, factors) ?? String(examples.durations),
+    unitsTime: formatUnitsTime(
+      examples.rate,
+      formats.durations.unit,
+      factors?.hoursPer[formats.durations.unit] ?? null,
+      formats,
+    ),
+    date: formatDisplayDateTime(PREFERENCE_SAMPLE_DATETIME, mode, formats),
+    currency: formatCostValue(PREFERENCE_SAMPLE_COST, formats) ?? PREFERENCE_SAMPLE_COST.toFixed(2),
+  };
+}
+
+/** Reads the Time Units / Dates / Currency controls exactly as submitted. */
+function formatsFromFormData(data: FormData, fallback: DisplayFormats): DisplayFormats {
+  const flag = (name: string): boolean => data.get(name) === "on";
+  const block = (prefix: string): Record<string, unknown> => ({
+    unit: data.get(`${prefix}.unit`),
+    subUnit: flag(`${prefix}.subUnit`),
+    decimals: Number(data.get(`${prefix}.decimals`)),
+    showLabel: flag(`${prefix}.showLabel`),
+  });
+  return normalizeFormats({
+    units: block("formats.units"),
+    durations: block("formats.durations"),
+    unitsTime: data.get("formats.unitsTime"),
+    codeDisplay: data.get("formats.codeDisplay"),
+    dateOrder: data.get("formats.dateOrder"),
+    timeDisplay: data.get("formats.timeDisplay"),
+    monthName: flag("formats.monthName"),
+    fourDigitYear: flag("formats.fourDigitYear"),
+    leadingZeroes: flag("formats.leadingZeroes"),
+    separator: data.get("formats.separator"),
+    showMinutes: flag("formats.showMinutes"),
+    currency: data.get("formats.currency"),
+    showCurrencySymbol: flag("formats.showCurrencySymbol"),
+    showCurrencyDecimals: flag("formats.showCurrencyDecimals"),
+  }, fallback);
+}
+
+function exampleFromFormData(data: FormData): Record<PreferenceExampleKey, number> {
+  const read = (key: PreferenceExampleKey): number => {
+    const value = Number(data.get(`formats.${key}.example`));
+    return Number.isFinite(value) ? value : PREFERENCE_EXAMPLES[key];
+  };
+  return { units: read("units"), durations: read("durations"), rate: read("rate") };
+}
+
+/** One "Unit of Time / Sub-unit / Decimals / Show … Label / Example" block. */
+function timeFormatBlock(
+  locale: string,
+  prefix: "formats.units" | "formats.durations",
+  format: TimeUnitFormat,
+  legend: string,
+  labelOption: Label,
+  sample: string,
+): string {
+  const exampleKey: PreferenceExampleKey = prefix === "formats.units" ? "units" : "durations";
+  return `<div class="cp-dialog-subgroup">
+      <h4>${esc(legend)}</h4>
+      <div class="cp-dialog-grid">
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Unit of Time", "واحد زمان"))}</span>
+          <select name="${prefix}.unit">${TIME_UNITS.map((unit) => `<option value="${unit}"${format.unit === unit ? " selected" : ""}>${esc(t(locale, ...TIME_UNIT_LABELS[unit]))}</option>`).join("")}</select>
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Decimals", "ارقام اعشاری"))}</span>
+          <select name="${prefix}.decimals">${[0, 1, 2, 3, 4].map((digits) => `<option value="${digits}"${format.decimals === digits ? " selected" : ""}>${digits}</option>`).join("")}</select>
+        </label>
+        <label class="cp-dialog-check"><input type="checkbox" name="${prefix}.subUnit"${format.subUnit ? " checked" : ""}> ${esc(t(locale, "Sub-unit", "زیرواحد"))}</label>
+        <label class="cp-dialog-check"><input type="checkbox" name="${prefix}.showLabel"${format.showLabel ? " checked" : ""}> ${esc(t(locale, labelOption[0], labelOption[1]))}</label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Example", "نمونه"))}</span>
+          <input type="number" name="${prefix}.example" step="0.1" value="${PREFERENCE_EXAMPLES[exampleKey]}" data-preference-example="${exampleKey}" aria-label="${esc(t(locale, "Example value to format", "مقدار نمونه برای قالب‌بندی"))}">
+        </label>
+        <p class="cp-dialog-row"><span>${esc(t(locale, "Formatted", "قالب‌یافته"))}</span><output dir="ltr" data-preference-sample="${exampleKey}">${esc(sample)}</output></p>
+      </div>
+    </div>`;
+}
+
+/**
+ * Edit > User Preferences, Time Units / Dates / Currency tabs (Help v26 pages
+ * 108-112 and the dialog reference on pages 574, 694 and 695). The controls are
+ * the reference's controls with the reference's names; the Example and Sample
+ * fields are previews of the active project calendar and change live with them.
+ */
+function formatsEditor(optionsInput: DialogOptions): string {
+  const { locale, presentation } = optionsInput;
+  const formats = presentation.formats;
+  const mode = optionsInput.calendarMode ?? "gregorian";
+  const factors = timeFactorsFromCalendar(optionsInput.calendarFactors ?? null);
+  const samples = preferenceSamples(formats, factors, mode, PREFERENCE_EXAMPLES);
+  const calendarName = mode === "jalali" ? t(locale, "Jalali", "شمسی") : t(locale, "Gregorian", "میلادی");
+  const noBaseNote = t(
+    locale,
+    "The percentage form needs the Hours per Time Period declared by the assigned calendar; this calendar declares none, so no percentage is shown.",
+    "نمایش درصدی به «ساعت در هر بازهٔ زمانی» تقویم تخصیص‌یافته نیاز دارد؛ این تقویم چنین مقداری ندارد، بنابراین درصدی نمایش داده نمی‌شود.",
+  );
+  return `<div class="cp-formats-editor" data-calendar-mode="${esc(mode)}" data-calendar-factors="${esc(JSON.stringify(optionsInput.calendarFactors ?? null))}">
+    <fieldset class="cp-dialog-group" data-preference-tab="time-units">
+      <legend>${esc(t(locale, "Time Units", "واحدهای زمانی"))}</legend>
+      ${timeFormatBlock(locale, "formats.units", formats.units, t(locale, "Units Format", "قالب واحدها"), ["Show Unit Label", "نمایش برچسب واحد"], samples.units)}
+      ${timeFormatBlock(locale, "formats.durations", formats.durations, t(locale, "Durations Format", "قالب مدت‌ها"), ["Show Duration Label", "نمایش برچسب مدت"], samples.durations)}
+      <div class="cp-dialog-subgroup">
+        <h4>${esc(t(locale, "Units/Time Format", "قالب واحد/زمان"))}</h4>
+        <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Units/Time Format", "قالب واحد/زمان"))}">
+          ${UNITS_TIME_DISPLAYS.map((option) => `<label><input type="radio" name="formats.unitsTime" value="${option}"${formats.unitsTime === option ? " checked" : ""}> ${esc(t(locale, ...UNITS_TIME_LABELS[option]))}</label>`).join("")}
+        </div>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Example", "نمونه"))}</span>
+          <input type="number" name="formats.rate.example" step="0.1" value="${PREFERENCE_EXAMPLES.rate}" data-preference-example="rate" aria-label="${esc(t(locale, "Example rate in hours per period", "نمونهٔ نرخ به ساعت در هر بازه"))}">
+        </label>
+        <p class="cp-dialog-row"><span>${esc(t(locale, "Formatted", "قالب‌یافته"))}</span><output dir="ltr" data-preference-sample="rate">${esc(samples.unitsTime ?? "—")}</output></p>
+        <p class="cp-dialog-note" data-preference-note="unitsTime"${samples.unitsTime === null ? "" : " hidden"}>${esc(noBaseNote)}</p>
+      </div>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "A duration or work value is restated only when the project's assigned calendar supplies the Hours per Time Period that makes the conversion exact; otherwise it prints in the unit it is stored in.",
+        "مقدار مدت یا کار تنها در صورتی به بازهٔ زمانی دیگر تبدیل می‌شود که تقویم تخصیص‌یافتهٔ پروژه «ساعت در هر بازهٔ زمانی» را اعلام کرده باشد؛ در غیر این صورت همان واحد ذخیره‌شده نمایش داده می‌شود.",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-preference-tab="dates">
+      <legend>${esc(t(locale, "Dates", "تاریخ‌ها"))}</legend>
+      <div class="cp-dialog-subgroup">
+        <h4>${esc(t(locale, "Date Format", "قالب تاریخ"))}</h4>
+        <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Date order", "ترتیب تاریخ"))}">
+          ${DATE_ORDERS.map((order) => `<label><input type="radio" name="formats.dateOrder" value="${order}"${formats.dateOrder === order ? " checked" : ""}> ${esc(t(locale, ...DATE_ORDER_LABELS[order]))}</label>`).join("")}
+        </div>
+      </div>
+      <div class="cp-dialog-subgroup">
+        <h4>${esc(t(locale, "Time", "زمان"))}</h4>
+        <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Time display", "نمایش ساعت"))}">
+          ${TIME_DISPLAYS.map((option) => `<label><input type="radio" name="formats.timeDisplay" value="${option}"${formats.timeDisplay === option ? " checked" : ""}> ${esc(t(locale, ...TIME_DISPLAY_LABELS[option]))}</label>`).join("")}
+        </div>
+        <label class="cp-dialog-check"><input type="checkbox" name="formats.showMinutes"${formats.showMinutes ? " checked" : ""}> ${esc(t(locale, "Show minutes", "نمایش دقیقه‌ها"))}</label>
+      </div>
+      <div class="cp-dialog-subgroup">
+        <h4>${esc(t(locale, "Options", "گزینه‌ها"))}</h4>
+        <div class="cp-dialog-radios">
+          <label><input type="checkbox" name="formats.fourDigitYear"${formats.fourDigitYear ? " checked" : ""}> ${esc(t(locale, "4-digit year", "سال چهاررقمی"))}</label>
+          <label><input type="checkbox" name="formats.monthName"${formats.monthName ? " checked" : ""}> ${esc(t(locale, "Month name", "نام ماه"))}</label>
+          <label><input type="checkbox" name="formats.leadingZeroes"${formats.leadingZeroes ? " checked" : ""}> ${esc(t(locale, "Leading zeroes", "صفر پیش از رقم"))}</label>
+        </div>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Separator", "جداکننده"))}</span>
+          <select name="formats.separator">${DATE_SEPARATORS.map((separator) => `<option value="${esc(separator)}"${formats.separator === separator ? " selected" : ""}>${esc(t(locale, ...SEPARATOR_LABELS[separator] ?? [separator, separator]))}</option>`).join("")}</select>
+        </label>
+      </div>
+      <p class="cp-dialog-row"><span>${esc(t(locale, "Sample", "نمونه"))}</span><output dir="ltr" data-preference-sample="date">${esc(samples.date)}</output></p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        `The sample is drawn in this project's ${calendarName} calendar for 5 March 2026 at 14:07, so the Time options preview here as well. Choosing a format never moves a stored date.`,
+        `نمونه در تقویم ${calendarName} همین پروژه و برای ۵ مارس ۲۰۲۶ ساعت ۱۴:۰۷ ساخته می‌شود؛ بنابراین گزینه‌های زمان هم همین‌جا پیش‌نمایش داده می‌شوند. انتخاب قالب، تاریخ ذخیره‌شده را جابه‌جا نمی‌کند.`,
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-preference-tab="currency">
+      <legend>${esc(t(locale, "Currency", "واحد پول"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Select a currency for viewing monetary values", "انتخاب ارز برای نمایش مقادیر پولی"))}</span>
+        <select name="formats.currency">
+          <option value=""${formats.currency === "" ? " selected" : ""}>${esc(t(locale, "As stored (no currency label)", "همان‌که ذخیره شده (بدون برچسب ارز)"))}</option>
+          ${VIEW_CURRENCIES.map((code) => `<option value="${code}"${formats.currency === code ? " selected" : ""}>${esc(code)}</option>`).join("")}
+        </select>
+      </label>
+      <div class="cp-dialog-radios">
+        <label><input type="checkbox" name="formats.showCurrencySymbol"${formats.showCurrencySymbol ? " checked" : ""}> ${esc(t(locale, "Show currency symbol", "نمایش نماد ارز"))}</label>
+        <label><input type="checkbox" name="formats.showCurrencyDecimals"${formats.showCurrencyDecimals ? " checked" : ""}> ${esc(t(locale, "Show decimal digits", "نمایش ارقام اعشاری"))}</label>
+      </div>
+      <p class="cp-dialog-row"><span>${esc(t(locale, "Sample", "نمونه"))}</span><output dir="ltr" data-preference-sample="currency">${esc(samples.currency)}</output></p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "CUBI stores one amount per cost record and keeps no exchange-rate table, so the view currency labels and rounds a value; it never converts it.",
+        "CUBI برای هر رکورد هزینه فقط یک مبلغ ذخیره می‌کند و جدول نرخ تبدیل ندارد؛ بنابراین ارز نمایش فقط برچسب و گردکردن است، نه تبدیل.",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-preference-tab="application">
+      <legend>${esc(t(locale, "Application", "برنامه"))}</legend>
+      <div class="cp-dialog-subgroup">
+        <h4>${esc(t(locale, "Specify how to display code values", "مشخص کنید مقدار کد چگونه نمایش داده شود"))}</h4>
+        <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Code display", "نمایش کد"))}">
+          ${CODE_DISPLAYS.map((option) => `<label><input type="radio" name="formats.codeDisplay" value="${option}"${formats.codeDisplay === option ? " checked" : ""}> ${esc(t(locale, ...CODE_DISPLAY_LABELS[option]))}</label>`).join("")}
+        </div>
+      </div>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "The choice controls the code values the project service returns: the Activity Codes tab of the details pane prints the stored value (IP) or its description (In Progress). Codes not stored for an activity are not invented here.",
+        "این انتخاب مقادیر کدی را که سرویس پروژه برمی‌گرداند کنترل می‌کند: تب «کدها» در پنل جزئیات، مقدار ذخیره‌شده (IP) یا توضیح آن (In Progress) را نمایش می‌دهد. کدی که برای فعالیتی ذخیره نشده در اینجا ساخته نمی‌شود.",
+      ))}</p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Startup Window, Job Alert Polling and the financial-period columns are not offered: this deployment stores no job-alert queue, no period totals and opens the schedule directly, so a control for them would change nothing.",
+        "پنجرهٔ شروع، هشدار کار و ستون‌های دورهٔ مالی ارائه نمی‌شوند: این استقرار صف هشدار کار و جمع دورهٔ مالی ندارد و زمان‌بندی را مستقیم باز می‌کند، بنابراین کنترل آن‌ها هیچ تغییری ایجاد نمی‌کند.",
+      ))}</p>
+    </fieldset>
+  </div>`;
+}
+
+/**
+ * Recomputes the Example and Sample outputs from the form's current controls.
+ * The reference keeps these live, so a preview that only showed the last saved
+ * values would be a stale claim about what OK will apply.
+ */
+export function syncPreferenceSamples(dialog: HTMLElement): void {
+  const editor = dialog.querySelector<HTMLElement>(".cp-formats-editor");
+  const form = dialog.querySelector<HTMLFormElement>("[data-dialog-form]");
+  if (!editor || !form) return;
+  const data = new FormData(form);
+  const factors = timeFactorsFromCalendar(parseCalendarFactors(editor));
+  const mode: WorkspaceCalendarMode = editor.dataset.calendarMode === "jalali" ? "jalali" : "gregorian";
+  const formats = formatsFromFormData(data, DEFAULT_PRESENTATION.formats);
+  const samples = preferenceSamples(formats, factors, mode, exampleFromFormData(data));
+  const set = (key: string, value: string | null): void => {
+    const output = dialog.querySelector<HTMLElement>(`[data-preference-sample='${key}']`);
+    if (output) output.textContent = value ?? "—";
+  };
+  set("units", samples.units);
+  set("durations", samples.durations);
+  set("rate", samples.unitsTime);
+  set("date", samples.date);
+  set("currency", samples.currency);
+  const note = dialog.querySelector<HTMLElement>("[data-preference-note='unitsTime']");
+  if (note) note.hidden = samples.unitsTime !== null;
+}
+
+function parseCalendarFactors(editor: HTMLElement): CalendarFactorSet | null {
+  const raw = editor.dataset.calendarFactors ?? "";
+  if (!raw || raw === "null") return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? parsed as CalendarFactorSet : null;
+  } catch {
+    return null;
+  }
+}
+
 function ganttChartEditor(optionsInput: DialogOptions): string {
   const locale = optionsInput.locale;
   const gantt = optionsInput.presentation.gantt;
@@ -952,7 +1278,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       </div>
       <button type="submit" class="cp-dialog-reset" name="wbsReset" value="1" data-dialog-reset>${esc(t(locale, "Reset band format", "بازنشانی قالب باند"))}</button>
     </fieldset>`;
-  const preferences = `${tableEditor(optionsInput, true)}${wbsColors}
+  const preferences = `${formatsEditor(optionsInput)}${tableEditor(optionsInput, true)}${wbsColors}
     <fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
@@ -1196,6 +1522,14 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       levelColors: [...DEFAULT_PRESENTATION.wbs.levelColors],
       labels: { ...DEFAULT_PRESENTATION.wbs.labels },
     };
+    presentationChanged = true;
+  }
+
+  // Edit > User Preferences: Time Units, Dates and Currency. An unchecked
+  // checkbox is absent from FormData, so each flag is read as a boolean only
+  // while its tab submitted; the Example inputs stay previews and are ignored.
+  if (keys.some((key) => key.startsWith("formats."))) {
+    presentation.formats = formatsFromFormData(data, presentation.formats);
     presentationChanged = true;
   }
 

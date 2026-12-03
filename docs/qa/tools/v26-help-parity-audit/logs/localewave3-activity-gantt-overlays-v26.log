@@ -1,0 +1,29 @@
+
+[01] the server Data Date reaches the chrome, Details and the Gantt line
+  captured activity-gantt-overlays-v26\01-data-date-line-and-tick-en-1366.png
+  PASS 01. the server Data Date reaches the chrome, Details and the Gantt line
+
+[02] the Bars dialog is enabled by the real date and draws the progress line
+  captured activity-gantt-overlays-v26\02-progress-line-en-1366.png
+  PASS 02. the Bars dialog is enabled by the real date and draws the progress line
+
+[03] Data Date style, thickness and colour reach the drawn line
+  captured activity-gantt-overlays-v26\03-data-date-solid-4px-en-1366.png
+  PASS 03. Data Date style, thickness and colour reach the drawn line
+
+[04] the overlay settings survive Save Layout and a full reload
+  captured activity-gantt-overlays-v26\04-overlays-restored-after-reload-en-1366.png
+  PASS 04. the overlay settings survive Save Layout and a full reload
+
+[05] baseline bars stay absent and honest without baseline dates
+  PASS 05. baseline bars stay absent and honest without baseline dates
+
+[06] the overlays hold in fa RTL at 1280
+  captured activity-gantt-overlays-v26\06-data-date-line-fa-rtl-1280.png
+  PASS 06. the overlays hold in fa RTL at 1280
+
+[07] the overlays hold at 1920 with critical bars intact
+  captured activity-gantt-overlays-v26\07-data-date-line-and-progress-en-1920.png
+  PASS 07. the overlays hold at 1920 with critical bars intact
+
+7/7 scenarios passed

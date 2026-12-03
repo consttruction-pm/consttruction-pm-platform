@@ -1,0 +1,8 @@
+
+[01] one band toggle hides exactly its activities in both panes
+  FAIL 01. one band toggle hides exactly its activities in both panes
+Error: ASSERTION_FAILED: toggle title after collapse is بازکردن شاخهٔ ساختار شکست
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:50:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:372:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:61:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-collapse-v26.mjs:358:5)

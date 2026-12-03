@@ -3,7 +3,8 @@
  * Version 26 dual tool-rail acceptance.
  *
  * Exercises the real customizable toolbar system in a live browser:
- * both rails, the eighteen right-rail families, Add or Remove Buttons,
+ * both rails, the seventeen right-rail families (the enterprise family left the Engineering
+ * rail in 8235b8a / #2138), Add or Remove Buttons,
  * body-level customization menus, the Customize dialog, pointer drag and
  * drop across families, rails and the workspace dock, custom toolbars,
  * persisted preferences, per-user isolation, permissions, RTL/LTR and three
@@ -33,8 +34,13 @@ const screenshots = [];
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// Harness fix: 8235b8a (#2138/#2168) removed the "enterprise" family from the
+// Engineering right rail - Engineering and Enterprise are independent environments and
+// the choice belongs to the Personal Workbench. The registry
+// (apps/web/src/workspace-toolbar-registry.ts) has no enterprise family, so this list
+// followed the committed decision instead of the pre-#2138 rail.
 const RIGHT_FAMILIES = [
-  "project-tools", "assign", "edit", "layout", "enterprise", "print", "action",
+  "project-tools", "assign", "edit", "layout", "print", "action",
   "administrator", "bottom-layout", "display", "find", "dictionaries", "publish",
   "standard-reports", "tools", "activity", "critical-check", "schedule",
 ];
@@ -96,7 +102,11 @@ async function logout(page) {
     return true;
   })()`);
   assert(clicked, "sign-out control is missing");
-  await page.waitFor(`location.pathname === "/"`, "sign out returns to the public site");
+  // Harness fix: the preview runtime signs out with Location: /login - the product's own
+  // sign-in page (src/construction_pm/preview/server.py, _logout) - so waiting for "/" was
+  // an expectation from an older landing route, not a product defect. The isolation check
+  // this step serves (a second user must not inherit the first user's rail) is unchanged.
+  await page.waitFor(`location.pathname === "/login"`, "sign out returns to the sign-in page");
   await sleep(400);
 }
 
@@ -262,15 +272,15 @@ async function main() {
 
     // ---------------------------------------------------------------- rails
     let measure = await railsMeasure(page);
-    assert(measure.right.families.length === 18, `right rail renders ${measure.right.families.length} families`);
+    assert(measure.right.families.length === 17, `right rail renders ${measure.right.families.length} families`);
     assert(JSON.stringify(measure.right.families) === JSON.stringify(RIGHT_FAMILIES), `right family order is ${measure.right.families.join(",")}`);
     assert(measure.left.families.length === 6, `left rail renders ${measure.left.families.length} families`);
-    assert(measure.right.addRemove === 18 && measure.left.addRemove === 6, "every family must end with an Add or Remove control");
+    assert(measure.right.addRemove === 17 && measure.left.addRemove === 6, "every family must end with an Add or Remove control");
     assert(measure.buttonCount > 40, `both rails expose real commands (${measure.buttonCount})`);
     assert(measure.focusableButtons === measure.buttonCount, "every toolbar button is keyboard focusable");
     assert(!measure.pageOverflow, "the workspace must not overflow horizontally");
     await capture(page, "rails-both-1366x768-en");
-    record("both independent rails render with the eighteen right families and an Add or Remove control per family", measure.right);
+    record("both independent rails render with the seventeen right families and an Add or Remove control per family", measure.right);
 
     // Every family can be hidden and restored from the Customize dialog.
     await openCustomize(page);
@@ -443,7 +453,7 @@ async function main() {
     await sleep(600);
     await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
     await sleep(300);
-    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === 18`), "Reset All did not restore eighteen right families");
+    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === 17`), "Reset All did not restore seventeen right families");
     record("Reset All Toolbars restores every predefined family and layout");
 
     // -------------------------------------------------------- custom toolbar
@@ -558,7 +568,7 @@ async function main() {
     }))()`);
     assert(!plannerState.customInDock, "another user inherited a custom toolbar");
     assert(plannerState.printVisible, "another user did not receive the default toolbars");
-    assert(plannerState.rightCount === 18, `another user sees ${plannerState.rightCount} right families`);
+    assert(plannerState.rightCount === 17, `another user sees ${plannerState.rightCount} right families`);
     record("toolbar configuration is isolated per user", plannerState);
 
     // Viewer permission restrictions.
@@ -580,13 +590,101 @@ async function main() {
     assert(viewerButton?.hasTarget === false, "a disabled administrator button keeps an executable target");
     record("permissions disable administrator commands in the menu and on the rail", { viewerAdmin, viewerButton });
 
-    // --------------------------------------------------------------- RTL/fa
+    // ---------------------------------------- chapter 2: commands reach real surfaces
+    // The Chapter 2 toolbar audit (docs/qa/CUBI_V26_TOOLBAR_PARITY_2026-12-02.md) found two
+    // rail commands disabled with a reason the product contradicts:
+    //   * project.baselines said "Baseline management is not available in this workspace
+    //     yet" while the Cost page lists stored baselines and captures a new one through
+    //     POST /p6/baselines/capture (apps/web/src/workspace-cost.ts).
+    //   * enterprise.security said the same while the Administration page renders the
+    //     Permission Matrix from the policy the API enforces.
+    // Both are re-wired to those canonical surfaces; the checks below are runtime evidence,
+    // not code review, and they keep the fix from regressing into a decorative button.
     await logout(page);
     await login(page, "admin");
+    await setLanguage(page, "en");
+    // A rail icon that names a window must activate it. The rails render outside
+    // the desktop host, so this only works if the workspace view delegates
+    // [data-desktop-window] and main.ts routes it to activateWindow; the earlier
+    // Chapter 2 sweep found the attribute rendered but no router reading it.
+    const navButton = await page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="navigation"] [data-tool-command-id="nav.resources"]');
+      return button ? { disabled: button.getAttribute("data-tool-disabled") === "true", window: button.dataset.desktopWindow ?? null } : null;
+    })()`);
+    assert(navButton?.window === "resources", `the Resources rail icon targets ${navButton?.window}`);
+    await scrollToElement(page, '[data-tool-family="navigation"] [data-tool-command-id="nav.resources"]');
+    await page.realClick('[data-tool-family="navigation"] [data-tool-command-id="nav.resources"]');
+    await page.waitFor(
+      `document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "resources"`,
+      "the Resources rail icon activates the Resources window",
+      12000,
+    );
+    // The register page mounts itself from the resource API; the mount flag is
+    // the product's own "this window is live" marker, so the check waits for it
+    // instead of for a row count that depends on the project's data volume.
+    const resourcesWindow = await page.waitFor(`(() => {
+      const panel = document.querySelector("[data-resources-page]");
+      if (panel?.dataset.resourcesMounted !== "true") return null;
+      return {
+        mounted: true,
+        rows: panel.querySelectorAll("[data-resource-id]").length,
+        actions: panel.querySelectorAll("[data-resource-action]").length,
+      };
+    })()`, "the Resources window mounts its register page", 20000);
+    assert(resourcesWindow.actions > 0, "the Resources window mounted without its register controls");
+    await capture(page, "rails-navigation-window");
+    record("a rail icon that names a window activates that window", { window: "resources", ...resourcesWindow });
+    await scrollToElement(page, '[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
+    await page.realClick('[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
+    await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "schedule"`, "the Activities rail icon returns to the Activities window", 12000);
+
+    const baselineButton = await page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="project-tools"] [data-tool-command-id="project.baselines"]');
+      if (!button) return null;
+      return {
+        disabled: button.getAttribute("data-tool-disabled") === "true",
+        window: button.dataset.desktopWindow ?? null,
+        title: button.getAttribute("title"),
+      };
+    })()`);
+    assert(baselineButton, "Help's Baselines command is missing from the Project Tools rail");
+    assert(baselineButton.disabled === false, `the Baselines rail button is still disabled: ${baselineButton.title}`);
+    assert(baselineButton.window === "cost", `the Baselines rail button targets ${baselineButton.window}, not the canonical Cost page`);
+    await scrollToElement(page, '[data-tool-family="project-tools"] [data-tool-command-id="project.baselines"]');
+    await page.realClick('[data-tool-family="project-tools"] [data-tool-command-id="project.baselines"]');
+    await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "cost"`, "Baselines activates the Cost window", 12000);
+    await page.waitFor(`Boolean(document.querySelector("[data-cost-capture-action]"))`, "the Cost page exposes its baseline capture control", 10000);
+    const baselineSurface = await page.evaluate(`(() => {
+      const capture = document.querySelector('[data-cost-capture-action="new"]');
+      const section = document.querySelector('[data-cost-section="earned-value"]');
+      return {
+        hasSection: Boolean(section),
+        captureLabel: capture ? capture.textContent.trim() : null,
+        baselineReadModel: Boolean(section?.querySelector("[data-cost-evm-form]")),
+      };
+    })()`);
+    assert(baselineSurface.hasSection, "the Cost window renders no baseline section");
+    assert(baselineSurface.captureLabel, "a writer on the Cost window gets no Capture baseline control");
+    await capture(page, "rails-baseline-command");
+    record("the Baselines rail command reaches the stored-baseline and capture surface", baselineSurface);
+
+    await scrollToElement(page, '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
+    await page.realClick('[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
+    await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "administration"`, "Security Profiles opens Administration", 12000);
+    const matrixSurface = await page.waitFor(`(() => {
+      const tab = document.querySelector('[data-admin-tab="matrix"]');
+      return tab?.getAttribute("aria-selected") === "true" ? { selected: true, table: Boolean(document.querySelector("[data-admin-matrix]")) } : null;
+    })()`, "the Permission Matrix tab is selected", 10000);
+    assert(matrixSurface?.selected === true, "Security Profiles did not land on the Permission Matrix tab");
+    assert(matrixSurface?.table === true, "the Permission Matrix tab shows no generated matrix table");
+    await capture(page, "rails-security-matrix");
+    record("the Security Profiles rail command opens the permission matrix it documents", matrixSurface);
+
+    // --------------------------------------------------------------- RTL/fa
     await setLanguage(page, "fa");
     measure = await railsMeasure(page);
     assert(measure.dir === "rtl", `Persian workspace direction is ${measure.dir}`);
-    assert(measure.right.families.length === 18, "the right rail loses families in RTL");
+    assert(measure.right.families.length === 17, "the right rail loses families in RTL");
     assert(!measure.pageOverflow, "RTL workspace overflows horizontally");
     await scrollToElement(page, '[data-tool-family="schedule"]');
     await page.realClick('[data-tool-family="schedule"] [data-tool-add-remove]');
@@ -606,7 +704,7 @@ async function main() {
       await setViewport(page, width, height);
       await page.waitFor(`window.innerWidth === ${width}`, `${width} viewport`);
       const cell = await railsMeasure(page);
-      assert(cell.right.families.length === 18, `${width}x${height}: right rail has ${cell.right.families.length} families`);
+      assert(cell.right.families.length === 17, `${width}x${height}: right rail has ${cell.right.families.length} families`);
       assert(cell.left.families.length === 6, `${width}x${height}: left rail has ${cell.left.families.length} families`);
       assert(!cell.pageOverflow, `${width}x${height}: page overflows horizontally`);
       assert(cell.right.rect.width >= 30, `${width}x${height}: right rail is ${cell.right.rect.width}px wide`);

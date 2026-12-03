@@ -1,0 +1,821 @@
+{
+  "contract": "cubi-wbs-001-table-chart.v1",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "baseUrl": "http://127.0.0.1:4235",
+  "startedAt": "2026-12-01T07:45:47.406Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Table view lists the persisted hierarchy in project order",
+      "status": "pass",
+      "at": "2026-12-01T07:46:01.921Z",
+      "durationMs": 2164,
+      "details": {
+        "rows": 10,
+        "headers": [
+          "WBS Code",
+          "WBS Name",
+          "Activities",
+          "Sequence",
+          "Rev"
+        ]
+      }
+    },
+    {
+      "id": "02",
+      "name": "Chart view draws the same nodes in the same order",
+      "status": "pass",
+      "at": "2026-12-01T07:46:02.381Z",
+      "durationMs": 460,
+      "details": {
+        "cards": 10
+      }
+    },
+    {
+      "id": "03",
+      "name": "Selection stays on the same persisted record across views",
+      "status": "pass",
+      "at": "2026-12-01T07:46:04.473Z",
+      "durationMs": 2092,
+      "details": {
+        "tableMep": "true"
+      }
+    },
+    {
+      "id": "04",
+      "name": "A persisted child appears at depth three in both layouts after reload",
+      "status": "pass",
+      "at": "2026-12-01T07:46:14.098Z",
+      "durationMs": 9625,
+      "details": {
+        "rows": 10
+      }
+    },
+    {
+      "id": "05",
+      "name": "No hierarchy is invented when the parent is absent from the snapshot",
+      "status": "pass",
+      "at": "2026-12-01T07:46:14.692Z",
+      "durationMs": 594,
+      "details": {
+        "dangling": 0
+      }
+    },
+    {
+      "id": "06",
+      "name": "Persian RTL keeps the hierarchy readable at 1280x720",
+      "status": "pass",
+      "at": "2026-12-01T07:46:18.699Z",
+      "durationMs": 4007,
+      "details": {
+        "dir": "rtl",
+        "lang": "fa",
+        "headers": [
+          "کد WBS",
+          "نام WBS",
+          "فعالیت‌ها",
+          "ترتیب",
+          "ویرایش"
+        ],
+        "overflow": 0,
+        "wrapOverflow": 0,
+        "rows": 10
+      }
+    },
+    {
+      "id": "07",
+      "name": "Rows and cards are keyboard-focusable buttons carrying their record",
+      "status": "pass",
+      "at": "2026-12-01T07:46:18.850Z",
+      "durationMs": 151,
+      "details": {
+        "active": true,
+        "tag": "BUTTON",
+        "id": "WBS-RPS-PM",
+        "aria": "false"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "wbs1-table-present",
+      "name": "the WBS window renders a table grid",
+      "ok": true,
+      "detail": {
+        "rows": [
+          {
+            "id": "WBS-RPS-ROOT",
+            "depth": 1,
+            "code": "1",
+            "name": "Riverside Pump Station Upgrade",
+            "count": 1,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-PM",
+            "depth": 2,
+            "code": "1",
+            "name": "Project management",
+            "count": 5,
+            "selected": false
+          },
+          {
+            "id": "WBS-COPY-C126195ED4C7",
+            "depth": 3,
+            "code": "2",
+            "name": "Civil works",
+            "count": 0,
+            "selected": false
+          },
+          {
+            "id": "WBS-COPY-11AFE553AB75",
+            "depth": 4,
+            "code": "2.1",
+            "name": "Site survey",
+            "count": 0,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-CIVIL",
+            "depth": 2,
+            "code": "2",
+            "name": "Civil works",
+            "count": 245,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-CIVIL-SURVEY",
+            "depth": 3,
+            "code": "2.1",
+            "name": "Site survey",
+            "count": 0,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-ENV",
+            "depth": 2,
+            "code": "4",
+            "name": "Envelope works",
+            "count": 2,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-PROC",
+            "depth": 3,
+            "code": "3",
+            "name": "Procurement",
+            "count": 1,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-MEP",
+            "depth": 2,
+            "code": "5",
+            "name": "MEP works",
+            "count": 2,
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-COM",
+            "depth": 2,
+            "code": "6",
+            "name": "Commissioning and handover",
+            "count": 1,
+            "selected": false
+          }
+        ],
+        "headers": [
+          "WBS Code",
+          "WBS Name",
+          "Activities",
+          "Sequence",
+          "Rev"
+        ],
+        "table": true
+      }
+    },
+    {
+      "id": "wbs1-table-headers",
+      "name": "the table exposes code, name, activities, sequence and revision columns",
+      "ok": true,
+      "detail": [
+        "WBS Code",
+        "WBS Name",
+        "Activities",
+        "Sequence",
+        "Rev"
+      ]
+    },
+    {
+      "id": "wbs1-table-order",
+      "name": "rows follow the persisted hierarchy order and depth",
+      "ok": false,
+      "detail": [
+        {
+          "id": "WBS-RPS-ROOT",
+          "depth": 1,
+          "code": "1",
+          "name": "Riverside Pump Station Upgrade",
+          "count": 1,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PM",
+          "depth": 2,
+          "code": "1",
+          "name": "Project management",
+          "count": 5,
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-C126195ED4C7",
+          "depth": 3,
+          "code": "2",
+          "name": "Civil works",
+          "count": 0,
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-11AFE553AB75",
+          "depth": 4,
+          "code": "2.1",
+          "name": "Site survey",
+          "count": 0,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL",
+          "depth": 2,
+          "code": "2",
+          "name": "Civil works",
+          "count": 245,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL-SURVEY",
+          "depth": 3,
+          "code": "2.1",
+          "name": "Site survey",
+          "count": 0,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-ENV",
+          "depth": 2,
+          "code": "4",
+          "name": "Envelope works",
+          "count": 2,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PROC",
+          "depth": 3,
+          "code": "3",
+          "name": "Procurement",
+          "count": 1,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-MEP",
+          "depth": 2,
+          "code": "5",
+          "name": "MEP works",
+          "count": 2,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-COM",
+          "depth": 2,
+          "code": "6",
+          "name": "Commissioning and handover",
+          "count": 1,
+          "selected": false
+        }
+      ]
+    },
+    {
+      "id": "wbs1-table-counts",
+      "name": "activity counts match the persisted assignments",
+      "ok": false,
+      "detail": [
+        [
+          "WBS-RPS-ROOT",
+          1
+        ],
+        [
+          "WBS-RPS-PM",
+          5
+        ],
+        [
+          "WBS-COPY-C126195ED4C7",
+          0
+        ],
+        [
+          "WBS-COPY-11AFE553AB75",
+          0
+        ],
+        [
+          "WBS-RPS-CIVIL",
+          245
+        ],
+        [
+          "WBS-RPS-CIVIL-SURVEY",
+          0
+        ],
+        [
+          "WBS-RPS-ENV",
+          2
+        ],
+        [
+          "WBS-RPS-PROC",
+          1
+        ],
+        [
+          "WBS-RPS-MEP",
+          2
+        ],
+        [
+          "WBS-RPS-COM",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "wbs1-no-fabricated-rows",
+      "name": "the table shows exactly the nodes the WBS API returns",
+      "ok": true,
+      "detail": {
+        "rows": 10,
+        "api": 10
+      }
+    },
+    {
+      "id": "wbs1-chart-present",
+      "name": "the chart view is rendered",
+      "ok": true,
+      "detail": {
+        "cards": [
+          {
+            "id": "WBS-RPS-ROOT",
+            "depth": 1,
+            "code": "1",
+            "name": "Riverside Pump Station Upgrade",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-PM",
+            "depth": 2,
+            "code": "1",
+            "name": "Project management",
+            "selected": false
+          },
+          {
+            "id": "WBS-COPY-C126195ED4C7",
+            "depth": 3,
+            "code": "2",
+            "name": "Civil works",
+            "selected": false
+          },
+          {
+            "id": "WBS-COPY-11AFE553AB75",
+            "depth": 4,
+            "code": "2.1",
+            "name": "Site survey",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-CIVIL",
+            "depth": 2,
+            "code": "2",
+            "name": "Civil works",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-CIVIL-SURVEY",
+            "depth": 3,
+            "code": "2.1",
+            "name": "Site survey",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-ENV",
+            "depth": 2,
+            "code": "4",
+            "name": "Envelope works",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-PROC",
+            "depth": 3,
+            "code": "3",
+            "name": "Procurement",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-MEP",
+            "depth": 2,
+            "code": "5",
+            "name": "MEP works",
+            "selected": false
+          },
+          {
+            "id": "WBS-RPS-COM",
+            "depth": 2,
+            "code": "6",
+            "name": "Commissioning and handover",
+            "selected": false
+          }
+        ],
+        "chart": true
+      }
+    },
+    {
+      "id": "wbs1-chart-order",
+      "name": "chart cards keep the table order and depth",
+      "ok": false,
+      "detail": [
+        {
+          "id": "WBS-RPS-ROOT",
+          "depth": 1,
+          "code": "1",
+          "name": "Riverside Pump Station Upgrade",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PM",
+          "depth": 2,
+          "code": "1",
+          "name": "Project management",
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-C126195ED4C7",
+          "depth": 3,
+          "code": "2",
+          "name": "Civil works",
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-11AFE553AB75",
+          "depth": 4,
+          "code": "2.1",
+          "name": "Site survey",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL",
+          "depth": 2,
+          "code": "2",
+          "name": "Civil works",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL-SURVEY",
+          "depth": 3,
+          "code": "2.1",
+          "name": "Site survey",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-ENV",
+          "depth": 2,
+          "code": "4",
+          "name": "Envelope works",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PROC",
+          "depth": 3,
+          "code": "3",
+          "name": "Procurement",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-MEP",
+          "depth": 2,
+          "code": "5",
+          "name": "MEP works",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-COM",
+          "depth": 2,
+          "code": "6",
+          "name": "Commissioning and handover",
+          "selected": false
+        }
+      ]
+    },
+    {
+      "id": "wbs1-chart-toggle",
+      "name": "the chart toggle is the pressed view",
+      "ok": true,
+      "detail": {
+        "table": "false",
+        "chart": "true",
+        "tableActive": false,
+        "chartActive": true
+      }
+    },
+    {
+      "id": "wbs1-table-selection",
+      "name": "the table marks the clicked record and reads its details",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "wbs1-chart-selection",
+      "name": "the chart highlights the same record after the view switch",
+      "ok": true,
+      "detail": {
+        "selected": "true",
+        "cls": true,
+        "detail": "WBS IDWBS-RPS-CIVILWBS Code2WBS NameCivil worksStatusPlannedPercent complete techniqueWBS MilestonesWeighted percent complete75.00%Parent kindWBS elementParent1 — Riverside Pump Station UpgradeSequence20Record revision3\n        \n          StatusPlannedActiveInactiveWhat-If\n          Percent complete techniqueActivitiesWBS Milestones\n          Save WBS settings\n        "
+      }
+    },
+    {
+      "id": "wbs1-selection-roundtrip",
+      "name": "a chart selection survives the return to the table",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "wbs1-create-persisted",
+      "name": "the WBS API persists the new child",
+      "ok": false,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "WBS_SIBLING_CODE_CONFLICT",
+          "retryable": false,
+          "message_key": "error.request.invalid",
+          "available_actions": []
+        }
+      }
+    },
+    {
+      "id": "wbs1-child-in-table",
+      "name": "the reloaded table shows the persisted child directly under its parent at depth three",
+      "ok": false,
+      "detail": [
+        {
+          "id": "WBS-RPS-ROOT",
+          "depth": 1,
+          "code": "1",
+          "name": "Riverside Pump Station Upgrade",
+          "count": 1,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PM",
+          "depth": 2,
+          "code": "1",
+          "name": "Project management",
+          "count": 5,
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-C126195ED4C7",
+          "depth": 3,
+          "code": "2",
+          "name": "Civil works",
+          "count": 0,
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-11AFE553AB75",
+          "depth": 4,
+          "code": "2.1",
+          "name": "Site survey",
+          "count": 0,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL",
+          "depth": 2,
+          "code": "2",
+          "name": "Civil works",
+          "count": 245,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL-SURVEY",
+          "depth": 3,
+          "code": "2.1",
+          "name": "Site survey",
+          "count": 0,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-ENV",
+          "depth": 2,
+          "code": "4",
+          "name": "Envelope works",
+          "count": 2,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PROC",
+          "depth": 3,
+          "code": "3",
+          "name": "Procurement",
+          "count": 1,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-MEP",
+          "depth": 2,
+          "code": "5",
+          "name": "MEP works",
+          "count": 2,
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-COM",
+          "depth": 2,
+          "code": "6",
+          "name": "Commissioning and handover",
+          "count": 1,
+          "selected": false
+        }
+      ]
+    },
+    {
+      "id": "wbs1-child-in-chart",
+      "name": "the chart shows the same persisted child at the same position",
+      "ok": false,
+      "detail": [
+        {
+          "id": "WBS-RPS-ROOT",
+          "depth": 1,
+          "code": "1",
+          "name": "Riverside Pump Station Upgrade",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PM",
+          "depth": 2,
+          "code": "1",
+          "name": "Project management",
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-C126195ED4C7",
+          "depth": 3,
+          "code": "2",
+          "name": "Civil works",
+          "selected": false
+        },
+        {
+          "id": "WBS-COPY-11AFE553AB75",
+          "depth": 4,
+          "code": "2.1",
+          "name": "Site survey",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL",
+          "depth": 2,
+          "code": "2",
+          "name": "Civil works",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-CIVIL-SURVEY",
+          "depth": 3,
+          "code": "2.1",
+          "name": "Site survey",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-ENV",
+          "depth": 2,
+          "code": "4",
+          "name": "Envelope works",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-PROC",
+          "depth": 3,
+          "code": "3",
+          "name": "Procurement",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-MEP",
+          "depth": 2,
+          "code": "5",
+          "name": "MEP works",
+          "selected": false
+        },
+        {
+          "id": "WBS-RPS-COM",
+          "depth": 2,
+          "code": "6",
+          "name": "Commissioning and handover",
+          "selected": false
+        }
+      ]
+    },
+    {
+      "id": "wbs1-parents-resolve",
+      "name": "every rendered child references a parent present in the same snapshot",
+      "ok": true,
+      "detail": {
+        "dangling": 0,
+        "rows": 10
+      }
+    },
+    {
+      "id": "wbs1-fa-rtl",
+      "name": "the Persian WBS table is right-to-left",
+      "ok": true,
+      "detail": {
+        "dir": "rtl",
+        "lang": "fa",
+        "headers": [
+          "کد WBS",
+          "نام WBS",
+          "فعالیت‌ها",
+          "ترتیب",
+          "ویرایش"
+        ],
+        "overflow": 0,
+        "wrapOverflow": 0,
+        "rows": 10
+      }
+    },
+    {
+      "id": "wbs1-fa-headers",
+      "name": "the table headers are localized",
+      "ok": true,
+      "detail": [
+        "کد WBS",
+        "نام WBS",
+        "فعالیت‌ها",
+        "ترتیب",
+        "ویرایش"
+      ]
+    },
+    {
+      "id": "wbs1-fa-no-overflow",
+      "name": "the page does not overflow horizontally; the table scrolls inside its own wrapper",
+      "ok": true,
+      "detail": {
+        "dir": "rtl",
+        "lang": "fa",
+        "headers": [
+          "کد WBS",
+          "نام WBS",
+          "فعالیت‌ها",
+          "ترتیب",
+          "ویرایش"
+        ],
+        "overflow": 0,
+        "wrapOverflow": 0,
+        "rows": 10
+      }
+    },
+    {
+      "id": "wbs1-focusable-records",
+      "name": "each chart node is a focusable button identified by its WBS ID",
+      "ok": true,
+      "detail": {
+        "active": true,
+        "tag": "BUTTON",
+        "id": "WBS-RPS-PM",
+        "aria": "false"
+      }
+    }
+  ],
+  "screenshots": [
+    "01-wbs-table-en.png",
+    "02-wbs-chart-en.png",
+    "03-wbs-selection-roundtrip.png",
+    "04-wbs-persisted-child.png",
+    "05-wbs-table-fa-rtl.png",
+    "06-wbs-chart-fa-rtl.png",
+    "07-wbs-keyboard-focus.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/wbs"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    }
+  ],
+  "finishedAt": "2026-12-01T07:46:18.850Z",
+  "status": "failed"
+}

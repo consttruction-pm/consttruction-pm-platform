@@ -1,0 +1,60 @@
+=== 06:19:58 en:redo-K018-K031-K032 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:57507
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K018,K031,K032) -> menu model and item dumps re-read
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 127 across 7 menus, 15 submenu rows
+  K018 Alt-E, T (Cut) -> EXECUTED_OPERATIONNOTICE
+  K031 Alt-E, K (Link Activities) -> EXECUTED_WINDOWSTRIP
+  K032 Alt-E, V (Unlink Activities) -> MENU_ONLY_NO_EXECUTION
+  administrator locale re-pinned: en -> en/ltr
+  project administrator menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) administration(a) help(h)
+  en phase: menus 15, sequences 117, rows 114/114
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage35
+    en:redo-K018-K031-K032 exit=0
+=== 06:21:29 ctxmenu:redo-toolbar-surfaces busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:57855
+  booted: locale=fa/rtl rows=14
+--- phase ctxmenu ---
+  table-activity: carried from this stage (items=25 ran=20)
+  table-header: carried from this stage (items=9 ran=9)
+  table-wbs: carried from this stage (items=6 ran=5)
+  gantt-activity: carried from this stage (items=17 ran=17)
+  gantt-wbs: carried from this stage (items=6 ran=5)
+  gantt-link: carried from this stage (items=4 ran=3)
+  gantt-timescale: carried from this stage (items=7 ran=7)
+  gantt-chart: carried from this stage (items=13 ran=13)
+  activity-details: carried from this stage (items=1 ran=1)
+  toolbar-rail: menu kind=button items=32 disabled=23 ran=6/32
+  toolbar-rail-multi: menu kind=button items=32 disabled=20 ran=8/32
+  toolbar-family: menu kind=family items=16 disabled=0 ran=16/16
+  toolbar-dock: menu kind=rail items=16 disabled=0 ran=16/16
+  risk-register: carried from this stage (items=0 ran=0)
+  threshold-register: carried from this stage (items=0 ran=0)
+  report-register: carried from this stage (items=0 ran=0)
+  expense-register: carried from this stage (items=0 ran=0)
+  cost-account-register: carried from this stage (items=0 ran=0)
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage35
+    ctxmenu:redo-toolbar-surfaces exit=0
+=== 06:27:52 spec:context-menus-v26 ===
+    spec:context-menus-v26 exit=0
+=== 06:28:57 spec:toolbar-rails-v26 ===
+    spec:toolbar-rails-v26 exit=1
+=== 06:29:28 spec:toolbars-v26 ===
+    spec:toolbars-v26 exit=0
+=== 06:30:19 FINISHED ===
+assign-cascade.json
+boot-state.json
+context-menus.json
+en-DONE.json
+en-cascades.json
+runtime.json
+summary.json

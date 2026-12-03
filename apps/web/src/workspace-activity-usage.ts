@@ -1,5 +1,12 @@
 import type { AssignmentPeriod } from "./workspace-assignments.js";
 import { addDecimalText } from "./workspace-assignments.js";
+import {
+  PROFILE_OPTIONS_DEFAULTS,
+  profileChartBackground,
+  profileChartClassName,
+  renderProfileLegend,
+  type ProfileOptions,
+} from "./workspace-profile-options.js";
 
 export const ACTIVITY_USAGE_STORAGE_KEY = "cubi:workspace:activity-usage";
 
@@ -65,6 +72,8 @@ export type ActivityUsageRenderOptions = {
   selectedIds: readonly string[];
   locale: string;
   prefs: ActivityUsagePrefs;
+  /** Profile Options dialog result (Help p.350/p.396); defaults when absent. */
+  profileOptions?: ProfileOptions;
 };
 
 export const ACTIVITY_USAGE_DEFAULT_PREFS: ActivityUsagePrefs = { metric: "units", scope: "all" };
@@ -346,6 +355,9 @@ function renderProfile(options: ActivityUsageRenderOptions, model: ActivityUsage
   }
   const profile = buildActivityUsageProfile(model);
   const metricLabel = model.metric === "units" ? text(locale, "Units", "واحدها") : text(locale, "Cost", "هزینه");
+  const profileOptions = options.profileOptions ?? PROFILE_OPTIONS_DEFAULTS;
+  const chartClass = profileChartClassName("cp-usage-profile-chart", profileOptions);
+  const chartStyle = profileChartBackground(profileOptions);
   const bars = profile.points.map((point) => {
     const height = barHeight(point.value, profile.peak);
     return `<div class="cp-usage-profile-bar" data-usage-profile-bar data-period-start="${escapeHtml(point.periodStart)}" data-value="${escapeHtml(point.value ?? "")}" title="${escapeHtml(`${point.periodStart}: ${point.value ?? "—"} ${metricLabel}`)}">
@@ -361,7 +373,8 @@ function renderProfile(options: ActivityUsageRenderOptions, model: ActivityUsage
       `${metricLabel}: total ${profile.total ?? "—"} · peak ${profile.peak ?? "—"} over ${profile.points.length} period(s)`,
       `${metricLabel}: جمع ${profile.total ?? "—"} · اوج ${profile.peak ?? "—"} در ${profile.points.length} دوره`,
     ))}</p>
-    <div class="cp-usage-profile-chart" role="img" aria-label="${escapeHtml(text(locale, "Stored values by period", "مقادیر ذخیره‌شده به تفکیک دوره"))}">${bars}</div>
+    <div class="${chartClass}" data-usage-profile-chart${chartStyle ? ` style="${chartStyle}"` : ""} role="img" aria-label="${escapeHtml(text(locale, "Stored values by period", "مقادیر ذخیره‌شده به تفکیک دوره"))}">${bars}</div>
+    ${profileOptions.showLegend ? renderProfileLegend("activity-usage", locale, model.metric) : ""}
   </div>`;
 }
 

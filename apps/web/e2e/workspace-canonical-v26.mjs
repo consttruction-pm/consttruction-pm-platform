@@ -82,6 +82,7 @@ const pageState = `(() => {
     label: text(item.querySelector(".cp-menubar-item-label")),
     window: item.dataset.desktopWindow ?? null,
     command: item.dataset.desktopCommand ?? null,
+    access: item.dataset.desktopItemAccess ?? null,
     disabled: item.hasAttribute("disabled"),
     reason: text(item.querySelector(".cp-menubar-item-reason")) || null,
   }));
@@ -91,6 +92,7 @@ const pageState = `(() => {
     return {
       heading: text(page.querySelector(":scope > .cp-register-toolbar strong")),
       tabs: [...page.querySelectorAll("[data-reports-tab], [data-administration-tab], [data-exchange-tab], [data-backup-tab]")].map((tab) => text(tab)),
+      adminTab: page.querySelector("[data-admin-body]")?.dataset.adminActiveTab ?? null,
       text: text(page).slice(0, 400),
     };
   };
@@ -100,6 +102,7 @@ const pageState = `(() => {
     menus: [...document.querySelectorAll("[data-desktop-menu]")].map((trigger) => ({
       id: trigger.dataset.desktopMenu,
       label: text(trigger),
+      access: trigger.dataset.desktopAccess ?? null,
       expanded: trigger.getAttribute("aria-expanded") === "true",
     })),
     tools: items("tools"),
@@ -195,6 +198,36 @@ async function clickDesktopItem(page, itemId) {
   })()`);
   assert(clicked.found, `${itemId} is missing from the canonical menu bar`);
   assert(clicked.disabled === false, `${itemId} must be enabled`);
+}
+
+/**
+ * Sends a real key event through the debugger so the shell's own listeners
+ * decide what happens; nothing here calls a command directly.
+ */
+async function pressShellKey(page, { key, alt = false, control = false, shift = false }) {
+  const modifiers = (alt ? 1 : 0) | (control ? 2 : 0) | (shift ? 8 : 0);
+  const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
+  const virtualKeyCode = key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0;
+  await page.cdp.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key, code, modifiers, windowsVirtualKeyCode: virtualKeyCode, nativeVirtualKeyCode: virtualKeyCode,
+  });
+  await page.cdp.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key, code, modifiers, windowsVirtualKeyCode: virtualKeyCode, nativeVirtualKeyCode: virtualKeyCode,
+  });
+}
+
+/**
+ * Runs one `Alt+<menu>, <letter>` sequence as Help's "Using Hot Keys" register
+ * spells it, and reports whether the row actually performed its command.
+ */
+async function runHotKey(page, menuId, menuLetter, itemLetter) {
+  await pressShellKey(page, { key: menuLetter, alt: true });
+  await page.waitFor(
+    `document.querySelector('[data-desktop-popup=${JSON.stringify(menuId)}]')?.hidden === false`,
+    `${menuId} menu opened by Alt+${menuLetter.toUpperCase()}`,
+  );
+  await pressShellKey(page, { key: itemLetter });
+  await sleep(500);
 }
 
 async function openViaMenu(page, menuId, itemId, selector, label) {
@@ -313,23 +346,32 @@ async function main() {
       return { heading: state.pages.backup.heading, tabs: state.pages.backup.tabs };
     });
 
-    await scenario("04", "منوی Administration ماتریس دسترسی، دسته‌ها، دوره‌ها و بازیابی را به پنجره‌های واقعی می‌رساند", async () => {
+    await scenario("04", "منوی Administration هر فرمان را به تب واقعی خودش می‌رساند و کلید دسترسی همان ردیف هم کار می‌کند", async () => {
       await openDesktopMenu(page, "administration");
       const menu = await page.evaluate(pageState);
       const byId = new Map(menu.administration.map((item) => [item.id, item]));
       assert(byId.size > 0, "Administration menu is empty for a project administrator");
+      // Help's Admin menu names four separate windows. CUBI ships one canonical
+      // Administration page with four tabs, so every row must dispatch its own
+      // command and land on its own tab instead of reopening whatever tab the
+      // user left behind. The menu row, the toolbar icon and the hot key all
+      // carry the same command id.
       const expected = {
-        "admin.permissions": "administration",
-        "admin.categories": "administration",
-        "admin.periods": "administration",
-        "admin.recovery": "backup",
+        "admin.preferences": { command: "admin.preferences", tab: "preferences", access: "p" },
+        "admin.permissions": { command: "admin.permissions", tab: "matrix", access: "m" },
+        "admin.categories": { command: "admin.categories", tab: "dictionaries", access: "c" },
+        "admin.periods": { command: "admin.periods", tab: "periods", access: "f" },
       };
-      for (const [id, windowKey] of Object.entries(expected)) {
+      for (const [id, want] of Object.entries(expected)) {
         const item = byId.get(id);
         assert(item, `${id} is missing from the Administration menu`);
-        assert(item.window === windowKey, `${id} opens ${item.window} instead of ${windowKey}`);
+        assert(item.command === want.command, `${id} dispatches ${item.command ?? "nothing"} instead of ${want.command}`);
+        assert(!item.window, `${id} must route through ${want.command} instead of opening ${item.window} directly`);
+        assert(item.access === want.access, `${id} answers to ${item.access ?? "no key"} instead of Alt+A, ${want.access}`);
         assert(item.disabled === false && item.reason === null, `${id} must not claim to be unavailable`);
       }
+      const recoveryRow = byId.get("admin.recovery");
+      assert(recoveryRow?.window === "backup", `admin.recovery opens ${recoveryRow?.window ?? "nothing"} instead of the backup window`);
       // Entries with no shipped surface still explain themselves rather than
       // rendering an enabled item that would do nothing.
       for (const id of ["admin.users", "admin.security", "admin.currencies", "admin.audit"]) {
@@ -345,6 +387,7 @@ async function main() {
       const permissions = await page.evaluate(pageState);
       assert(permissions.activeMenu === "administration", `active window ${permissions.activeMenu}`);
       assert(permissions.pages.administration?.heading === "Administration", `admin heading ${permissions.pages.administration?.heading}`);
+      assert(permissions.pages.administration?.adminTab === "matrix", `permissions landed on ${permissions.pages.administration?.adminTab} instead of the permission matrix`);
       assert(permissions.tabs.some((tab) => tab.key === "administration" && tab.selected), `tabs ${JSON.stringify(permissions.tabs)}`);
       await capture(page, "06-administration-window");
 
@@ -354,12 +397,19 @@ async function main() {
       await sleep(400);
       const categories = await page.evaluate(pageState);
       assert(categories.activeMenu === "administration" && categories.pages.administration, "categories must land on the administration window");
+      assert(categories.pages.administration?.adminTab === "dictionaries", `categories landed on ${categories.pages.administration?.adminTab} instead of the category dictionaries`);
       assert(categories.tabs.filter((tab) => tab.key === "administration").length === 1, "administration must not be duplicated in the tab strip");
 
-      await openDesktopMenu(page, "administration");
-      await clickDesktopItem(page, "admin.periods");
-      await page.waitForSelector("[data-administration-page] .cp-register-toolbar strong", "administration window once more");
-      await sleep(400);
+      // The same tab routing has to be reachable with the keyboard only, because
+      // Help documents these rows as `Alt+A, <letter>` hot keys.
+      await runHotKey(page, "administration", "a", "p");
+      const byPreferencesKey = await page.evaluate(pageState);
+      assert(byPreferencesKey.pages.administration?.adminTab === "preferences", `Alt+A, P left the page on ${byPreferencesKey.pages.administration?.adminTab} instead of Admin Preferences`);
+      await runHotKey(page, "administration", "a", "f");
+      const byPeriodsKey = await page.evaluate(pageState);
+      assert(byPeriodsKey.pages.administration?.adminTab === "periods", `Alt+A, F left the page on ${byPeriodsKey.pages.administration?.adminTab} instead of the financial period calendars`);
+      assert(byPeriodsKey.tabs.filter((tab) => tab.key === "administration").length === 1, "the hot key opened a second administration tab");
+      await capture(page, "06b-administration-hotkeys");
 
       await openViaMenu(page, "administration", "admin.recovery", "[data-backup-page]", "backup window from administration");
       const recovery = await page.evaluate(pageState);

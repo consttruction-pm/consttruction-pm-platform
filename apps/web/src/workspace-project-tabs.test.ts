@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   MAX_PROJECT_TABS,
+  MAX_RECENT_PROJECTS,
+  PROJECT_RECENTS_STORAGE_PREFIX,
   adjacentProjectTab,
   closeProjectTab,
   normalizeProjectTabs,
   openProjectTab,
   projectTabsStorageKey,
   readProjectTabs,
+  readRecentProjects,
   rememberProjectTabs,
+  rememberRecentProject,
   type ProjectTabState,
 } from "./workspace-project-tabs.js";
 
@@ -98,4 +102,29 @@ test("a stored set never exceeds the readable tab limit", () => {
   const open = Array.from({ length: MAX_PROJECT_TABS + 4 }, (_, index) => `p${index}`);
   rememberProjectTabs("u1", { open, active: "p0" }, store);
   assert.equal(readProjectTabs("u1", store)?.open.length, MAX_PROJECT_TABS);
+});
+
+test("Recent Projects keeps the last four opened, most recent first", () => {
+  // Help v26 (PDF p.43) describes the list as "the last four projects that were
+  // opened", so a fifth project must push the oldest one out.
+  const store = storage();
+  for (const id of ["p1", "p2", "p3", "p1", "p9", "p4"]) rememberRecentProject("u1", id, store);
+  assert.equal(MAX_RECENT_PROJECTS, 4);
+  assert.deepEqual(readRecentProjects("u1", ["p1", "p2", "p3", "p4", "p9"], store), ["p4", "p9", "p1", "p3"]);
+});
+
+test("Recent Projects never lists a project the session cannot open", () => {
+  const store = storage();
+  for (const id of ["p1", "p2", "p3"]) rememberRecentProject("u1", id, store);
+  assert.deepEqual(readRecentProjects("u1", ["p2"], store), ["p2"]);
+  assert.deepEqual(readRecentProjects("u1", [], store), []);
+});
+
+test("the recent register is per user and never invents projects", () => {
+  const store = storage();
+  rememberRecentProject("u1", "p1", store);
+  assert.deepEqual(readRecentProjects("u2", ["p1"], store), []);
+  assert.equal(store.values.get(`${PROJECT_RECENTS_STORAGE_PREFIX}:u1`), '["p1"]');
+  assert.deepEqual(readRecentProjects("u1", ["p1"], storage({ [`${PROJECT_RECENTS_STORAGE_PREFIX}:u1`]: "not-json" })), []);
+  assert.deepEqual(readRecentProjects("u1", ["p1"], storage({ [`${PROJECT_RECENTS_STORAGE_PREFIX}:u1`]: '{"open":["p1"]}' })), []);
 });
