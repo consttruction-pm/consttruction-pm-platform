@@ -690,6 +690,11 @@ const resourcePageRefreshers = new WeakMap<HTMLElement, (options: ResourcePageOp
  * the first call.
  */
 export function updateWorkspaceResourcesPage(host: HTMLElement, options: ResourcePageOptions): void {
+  // The workspace renderer keeps the node alive across a rebuild only while it
+  // belongs to this project and locale, so a window left mounted from another
+  // context still remounts fresh.
+  host.dataset.pageProject = options.context.project_id;
+  host.dataset.pageLocale = options.locale;
   const refresh = resourcePageRefreshers.get(host);
   if (!refresh) {
     mountWorkspaceResourcesPage(host, options);

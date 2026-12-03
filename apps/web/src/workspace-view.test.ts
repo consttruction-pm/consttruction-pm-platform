@@ -3331,3 +3331,66 @@ test("Activity create form offers the stored default cost account from the real 
   listeners.get("submit")?.({ target: form, preventDefault: () => {} } as unknown as Event);
   assert.equal(captured.value?.costAccountId, "CA-CIVIL");
 });
+
+test("a preference repaint keeps the mounted register windows instead of reloading them", () => {
+  const base = createWorkspaceState(
+    { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+    "en",
+  );
+  let windowIsPlaceholder = false;
+  const mounted = {
+    dataset: { pageProject: "project-1", pageLocale: "en" } as Record<string, string>,
+    isConnected: true,
+    contains: () => false,
+  };
+  const reattached: unknown[] = [];
+  const placeholder = {
+    replaceWith: (node: unknown) => {
+      reattached.push(node);
+      windowIsPlaceholder = false;
+      mounted.isConnected = true;
+    },
+  };
+  const container = {
+    get innerHTML() {
+      return "";
+    },
+    set innerHTML(_value: string) {
+      // Replacing the markup detaches whatever the page module had mounted.
+      windowIsPlaceholder = true;
+      mounted.isConnected = false;
+    },
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    querySelector: (selector: string) => (selector === "[data-resources-page]"
+      ? (windowIsPlaceholder ? placeholder : mounted)
+      : null),
+  };
+
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: DEFAULT_PRESENTATION,
+  });
+  assert.deepEqual(reattached, [], "the first paint has no mounted window to preserve");
+  // The page module mounts into the placeholder, which is what the next paint
+  // must find and keep.
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+
+  // Edit > User Preferences gives the renderer a new presentation object and
+  // changes nothing else, so the window the user is reading has to survive it.
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "day-first" }) },
+  });
+  assert.deepEqual(reattached, [mounted], "a preference apply must reattach the mounted window");
+
+  // A window mounted for another project carries that project's rows, so it is
+  // left behind and the placeholder mounts fresh.
+  reattached.length = 0;
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+  mounted.dataset.pageProject = "project-2";
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "month-first" }) },
+  });
+  assert.deepEqual(reattached, [], "a window from another project must not be reused");
+});
