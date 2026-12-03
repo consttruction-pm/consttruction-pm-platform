@@ -59,9 +59,6 @@ CUBI_ENTERPRISE_PREFIX = CUBI_PATH + "/enterprise"
 # Administration document (/admin); every other authenticated account is sent
 # back to the Personal Workbench, where the environment is chosen.
 PLATFORM_OWNER_ROLE = "global_admin"
-ENTERPRISE_ACCESS_ROLES = frozenset(
-    {"enterprise_admin", "enterprise_user", "enterprise_viewer", PLATFORM_OWNER_ROLE}
-)
 API_PREFIX = "/api/"
 LOGIN_BODY_LIMIT = 8_192
 API_BODY_LIMIT = 1_048_576
