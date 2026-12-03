@@ -1,0 +1,35 @@
+{
+  "contract": "cubi-activity-details-behavior-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "capturedAt": "2026-12-01T06:54:54.884Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the pane exposes seventeen tabs in the canonical order with one materialized panel",
+      "status": "pass",
+      "at": "2026-12-01T06:54:58.918Z",
+      "tabs": 17,
+      "active": "general",
+      "materialized": [
+        "general"
+      ]
+    },
+    {
+      "id": "02",
+      "name": "the pane follows the selected activity and shows its authoritative values",
+      "status": "fail",
+      "at": "2026-12-01T06:55:00.699Z",
+      "error": "Error: ASSERTION_FAILED: Status did not show the stored percent complete: مدت اصلی یا برنامه‌ای 1 واقعی در دسترس نیست باقی‌مانده 0 در پایان در دسترس نیست شناوری کل 12 شناوری آزاد 1 وضعیت شروع‌شده بله شروع واقعی 2026-09-21 پایان‌یافته \n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:52:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:218:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:58:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:205:5)"
+    }
+  ],
+  "screenshots": [
+    "01-tabs-en-1440.png"
+  ],
+  "knownGaps": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T06:55:00.699Z"
+}

@@ -1,0 +1,120 @@
+{
+  "contract": "cubi-budget-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:13:56.808Z",
+  "lineId": "E2E-BL-MX4D2B58",
+  "changeId": "E2E-BC-MX4D2B58",
+  "rejectedId": "E2E-BC-MX4D2B58-R",
+  "fundingId": "E2E-FS-MX4D2B58",
+  "scenarios": [
+    {
+      "lines": 0,
+      "funding": 0,
+      "summaries": 0,
+      "id": "01",
+      "name": "پنل بودجهٔ خالی، خلاصهٔ ارزی و فرم‌های مجاز برای Planner نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:14:10.896Z"
+    },
+    {
+      "row": {
+        "id": "E2E-BL-MX4D2B58",
+        "description": "E2E concrete works",
+        "currency": "USD",
+        "original": "1000.00",
+        "costAccount": "CA-1",
+        "revision": "R1",
+        "selected": false
+      },
+      "stored": {
+        "contract_version": "p6-budget-api.v1",
+        "budget_line_id": "E2E-BL-MX4D2B58",
+        "description": "E2E concrete works",
+        "currency": "USD",
+        "original_amount": "1000.00",
+        "cost_account_id": "CA-1",
+        "period_id": "2026",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد ردیف بودجه از فرم واقعی با نسخهٔ ۱ و مبلغ دو رقم اعشار",
+      "status": "pass",
+      "at": "2026-12-01T07:14:12.257Z"
+    },
+    {
+      "change": {
+        "id": "E2E-BC-MX4D2B58",
+        "amount": "-100.00",
+        "reason": "Reduced scope",
+        "status": "pending",
+        "revision": "R1"
+      },
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "0.00",
+        "current": "1000.00",
+        "pending": "-100.00",
+        "funding": "0.00",
+        "balance": "1000.00"
+      },
+      "id": "03",
+      "name": "ثبت تغییر از فرم، وضعیت pending و خلاصهٔ بودجهٔ جاری بدون تغییر",
+      "status": "pass",
+      "at": "2026-12-01T07:14:13.548Z"
+    },
+    {
+      "code": "BUDGET_APPROVAL_REQUIRES_ADMIN",
+      "current": "1000.00",
+      "id": "04",
+      "name": "تأیید تغییر برای Planner ممنوع است: بدون دکمه و پاسخ مستقیم 403",
+      "status": "pass",
+      "at": "2026-12-01T07:14:13.747Z"
+    },
+    {
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "-100.00",
+        "current": "900.00",
+        "pending": "0.00",
+        "funding": "0.00",
+        "balance": "900.00"
+      },
+      "stored": {
+        "contract_version": "p6-budget-api.v1",
+        "change_id": "E2E-BC-MX4D2B58",
+        "budget_line_id": "E2E-BL-MX4D2B58",
+        "amount": "-100.00",
+        "reason": "Reduced scope",
+        "status": "approved",
+        "revision": 2
+      },
+      "id": "05",
+      "name": "مدیر پروژه تغییر را تأیید می‌کند و بودجهٔ جاری ۹۰۰٫۰۰ می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:14:29.713Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: rejected row {\"id\":\"E2E-BC-MX4D2B58-R\",\"amount\":\"250.00\",\"reason\":\"Rejected extra scope\",\"status\":\"pending\",\"revision\":\"R1\"}\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/budget-v26.mjs:62:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/budget-v26.mjs:422:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/budget-v26.mjs:73:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/budget-v26.mjs:402:5)",
+      "id": "06",
+      "name": "رد تغییر دوم توسط مدیر، بودجهٔ جاری را تغییر نمی‌دهد و در فهرست می‌ماند",
+      "status": "fail",
+      "at": "2026-12-01T07:14:32.410Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-budget.png",
+    "02-created-line.png",
+    "03-pending-change.png",
+    "04-planner-denied.png",
+    "05-approved-admin.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:14:32.410Z"
+}

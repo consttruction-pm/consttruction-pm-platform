@@ -1,0 +1,29 @@
+{
+  "baseUrl": "http://127.0.0.1:56131",
+  "initial": {
+    "lang": "fa",
+    "dir": "rtl",
+    "focus": "BODY||پروژهٔ جدید…",
+    "dialogs": [],
+    "popups": [],
+    "activeWindow": "schedule",
+    "openWindows": [
+      "schedule*",
+      "project"
+    ],
+    "adminTab": null,
+    "surfaces": [],
+    "visibleRows": 14,
+    "selectedRows": 0,
+    "selectedId": null,
+    "notice": "",
+    "dirty": ""
+  },
+  "ran": [
+    {
+      "phase": "en",
+      "status": "error",
+      "error": "Error: Input.dispatchKeyEvent: timeout after 30000ms |     at Timeout._onTimeout (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:1950:20) |     at listOnTimeout (node:internal/timers:685:17)"
+    }
+  ]
+}

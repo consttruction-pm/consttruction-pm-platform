@@ -1,0 +1,24 @@
+{
+  "contract": "cubi-documents-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:18:23.215Z",
+  "documentA": "E2E-DOC-MX4D80LE-A",
+  "documentB": "E2E-DOC-MX4D80LE-B",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: register starts with 2 rows\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-v26.mjs:65:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-v26.mjs:342:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-v26.mjs:78:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-v26.mjs:338:5)",
+      "id": "01",
+      "name": "پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "fail",
+      "at": "2026-12-01T07:18:44.385Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:18:44.386Z"
+}

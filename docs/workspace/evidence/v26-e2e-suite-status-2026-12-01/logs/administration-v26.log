@@ -1,0 +1,12 @@
+
+[01] ترجیحات پیش‌فرض، چهار زبانه و ماتریس مشتق‌شده از سیاست مرجع خوانده می‌شود
+  FAIL 01. ترجیحات پیش‌فرض، چهار زبانه و ماتریس مشتق‌شده از سیاست مرجع خوانده می‌شود
+
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\administration-v26-audit-2026-12-01-qoder-iso
+Scenarios: 0/1 passed
+
+FAILED: Error: ASSERTION_FAILED: permissions 19
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:64:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:336:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:75:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/administration-v26.mjs:322:5)

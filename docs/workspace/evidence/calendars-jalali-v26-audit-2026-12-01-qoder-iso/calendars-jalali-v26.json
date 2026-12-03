@@ -1,0 +1,61 @@
+{
+  "contract": "cubi-calendars-jalali-v26.v1",
+  "baseUrl": "http://127.0.0.1:4514",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T08:17:03.723Z",
+  "newCalendarId": "RPS-E2E-JAL-MX4FBH6C",
+  "jalaliDate": "1405/10/01",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "ایجاد تقویم با مبنای تاریخ جلالی از تقویم پایه",
+      "status": "pass",
+      "at": "2026-12-01T08:17:12.555Z",
+      "revision": 1,
+      "system": "jalali"
+    },
+    {
+      "id": "02",
+      "name": "ثبت استثنا با تاریخ جلالی و ذخیرهٔ تاریخ ISO معیار",
+      "status": "pass",
+      "at": "2026-12-01T08:17:15.269Z",
+      "storedDate": "2026-12-22",
+      "label": "1405/10/01 (2026-12-22)nonwork · r1EditRemove"
+    },
+    {
+      "id": "03",
+      "name": "ویرایش استثنا با revision رکورد و تغییر به ساعت کل",
+      "status": "pass",
+      "at": "2026-12-01T08:17:16.105Z",
+      "mode": "total-work-hours",
+      "hours": "6",
+      "revision": 2
+    },
+    {
+      "id": "04",
+      "name": "ویرایش و تاریخ جلالی پس از بارگذاری کامل صفحه باقی می‌مانند",
+      "status": "pass",
+      "at": "2026-12-01T08:17:20.965Z",
+      "storedDate": "2026-12-22",
+      "revision": 2
+    },
+    {
+      "id": "04b",
+      "name": "شبکهٔ ماه برای تقویم جلالی همان ماه جلالی را با تاریخ‌های ISO می‌سازد",
+      "status": "fail",
+      "at": "2026-12-01T08:17:22.080Z",
+      "error": "Error: ASSERTION_FAILED: first cell 2026-11-22\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-jalali-v26.mjs:49:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-jalali-v26.mjs:337:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-jalali-v26.mjs:55:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-jalali-v26.mjs:330:5)"
+    }
+  ],
+  "screenshots": [
+    "01-jalali-calendar-created.png",
+    "02-jalali-exception-saved.png",
+    "03-jalali-exception-revised.png",
+    "04-jalali-persisted.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

@@ -1,0 +1,19 @@
+Error: ASSERTION_FAILED: unauthorized text was شما اجازهٔ مشاهدهٔ این سوابق را در این پروژه ندارید.
+
+قلم هزینه
+دسته
+labor
+material
+equipment
+subcontract
+overhead
+other
+ارز
+هزینهٔ برنامه‌ای
+یادداشت
+افزودن هزینه
+بازخوانی
+
+هزینه‌ه
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-v26.mjs:59:25)
+    at main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-v26.mjs:222:3)

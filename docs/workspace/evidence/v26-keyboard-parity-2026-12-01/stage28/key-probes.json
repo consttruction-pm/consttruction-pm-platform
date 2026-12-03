@@ -1,0 +1,1082 @@
+[
+  {
+    "row": "K116",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "File",
+    "sequence": "Ctrl+O",
+    "help_command": "Open",
+    "label": "Ctrl+o",
+    "key": "o",
+    "code": "KeyO",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_ACTIVEWINDOW",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*",
+        "project"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "active-window",
+      "window-strip",
+      "dom-structure:13071->13042"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BODY||پروژهٔ جدید…\"",
+      "focusTarget: \"BUTTON\" -> \"BODY\"",
+      "activeWindow: \"schedule\" -> \"project\"",
+      "openWindows: [\"schedule*\",\"project\"] -> [\"project*\",\"schedule\"]",
+      "layout: {\"top\":\"\",\"bottom\":\"\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13071} -> {\"top\":\"\",\"bottom\":\"\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13042}"
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K119",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "File",
+    "sequence": "<F10>",
+    "help_command": "Commit Changes",
+    "label": "F10",
+    "key": "F10",
+    "code": "F10",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_DOMSTRUCTURE",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "dom-structure:12971->13005",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":12971} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13005}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K120",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "File",
+    "sequence": "<F5>",
+    "help_command": "Refresh Data",
+    "label": "F5",
+    "key": "F5",
+    "code": "F5",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_DOMSTRUCTURE",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "dom-structure:13005->12826",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BODY||پروژهٔ جدید…\"",
+      "focusTarget: \"BUTTON\" -> \"BODY\"",
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13005} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":12826}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open",
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K121",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "Ctrl+Z",
+    "help_command": "Undo",
+    "label": "Ctrl+z",
+    "key": "z",
+    "code": "KeyZ",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_APIWRITE",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BODY||پروژهٔ جدید…\"",
+      "focusTarget: \"BUTTON\" -> \"BODY\"",
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13005} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13006}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K122",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "Ctrl+X",
+    "help_command": "Cut",
+    "label": "Ctrl+x",
+    "key": "x",
+    "code": "KeyX",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_APIWRITE",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K123",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "Ctrl+C",
+    "help_command": "Copy",
+    "label": "Ctrl+c",
+    "key": "c",
+    "code": "KeyC",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_DOMSTRUCTURE",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "dom-structure:12969->12971",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":12969} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":12971}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K124",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "Ctrl+V",
+    "help_command": "Paste",
+    "label": "Ctrl+v",
+    "key": "v",
+    "code": "KeyV",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_DOMSTRUCTURE",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "dom-structure:12971->13005",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":12971} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13005}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K125",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "<Ins>",
+    "help_command": "Add",
+    "label": "Insert",
+    "key": "Insert",
+    "code": "Insert",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_ACTIVEWINDOW",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [
+        "tools"
+      ],
+      "opens": 0
+    },
+    "activation": [
+      "active-window",
+      "window-strip",
+      "drawer-open:tools",
+      "focus-into-control:input[text]",
+      "dom-structure:13005->13060",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"INPUT||\"",
+      "focusEditable: false -> true",
+      "focusTarget: \"BUTTON\" -> \"input[text]\"",
+      "activeWindow: \"project\" -> \"schedule\"",
+      "openWindows: [\"project*\",\"schedule\"] -> [\"project\",\"schedule*\"]",
+      "drawers: [] -> [\"tools\"]",
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13005} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13060}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K126",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "<Del>",
+    "help_command": "Delete",
+    "label": "Delete",
+    "key": "Delete",
+    "code": "Delete",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_APIWRITE",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K128",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "<F3>",
+    "help_command": "Find Next",
+    "label": "F3",
+    "key": "F3",
+    "code": "F3",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_SELECTION",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "selection:A100->A110(1)",
+      "focus-into-row:A110"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"TR||A110Mobilization301002026-09-222026-09-2410A100 FSویرایش فعا\"",
+      "focusTarget: \"BUTTON\" -> \"TR\"",
+      "selectedId: \"A100\" -> \"A110\"",
+      "focusRowId: null -> \"A110\""
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K130",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "<F7>",
+    "help_command": "Spell Check",
+    "label": "F7",
+    "key": "F7",
+    "code": "F7",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "NO_EFFECT",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [],
+    "api_writes": []
+  },
+  {
+    "row": "K131",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "View",
+    "sequence": "Alt+<F1>",
+    "help_command": "Hint Help",
+    "label": "Alt+F1",
+    "key": "F1",
+    "code": "F1",
+    "modifiers": 1,
+    "context": "grid focus / shell focus",
+    "effect": "NO_EFFECT",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [],
+    "api_writes": []
+  },
+  {
+    "row": "K132",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Tools",
+    "sequence": "<F9>",
+    "help_command": "Schedule",
+    "label": "F9",
+    "key": "F9",
+    "code": "F9",
+    "modifiers": 0,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_DRAWEROPEN",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [
+        "tools"
+      ],
+      "opens": 0
+    },
+    "activation": [
+      "drawer-open:tools"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BUTTON||محاسبه و نمایش نتیجه\"",
+      "drawers: [] -> [\"tools\"]"
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K133",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Tools",
+    "sequence": "Shift+<F9>",
+    "help_command": "Level Resources",
+    "label": "Shift+F9",
+    "key": "F9",
+    "code": "F9",
+    "modifiers": 8,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_DRAWEROPEN",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [
+        "tools"
+      ],
+      "opens": 0
+    },
+    "activation": [
+      "drawer-open:tools"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BODY||پروژهٔ جدید…\"",
+      "focusTarget: \"BUTTON\" -> \"BODY\"",
+      "drawers: [] -> [\"tools\"]"
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K134",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Tools",
+    "sequence": "Shift+<F12>",
+    "help_command": "Disable Auto-Reorganization",
+    "label": "Shift+F12",
+    "key": "F12",
+    "code": "F12",
+    "modifiers": 8,
+    "context": "grid focus / shell focus",
+    "effect": "NO_EFFECT",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [],
+    "api_writes": []
+  },
+  {
+    "row": "K135",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Help",
+    "sequence": "Ctrl+<F1>",
+    "help_command": "Local Help",
+    "label": "Ctrl+F1",
+    "key": "F1",
+    "code": "F1",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_NEWTAB",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 1
+    },
+    "activation": [
+      "new-tab:/fa/documentation/"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [
+      "opens: [] -> [\"/fa/documentation/\"]"
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K136",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Help",
+    "sequence": "Ctrl+Alt+<F1>",
+    "help_command": "Online Help",
+    "label": "Ctrl+Alt+F1",
+    "key": "F1",
+    "code": "F1",
+    "modifiers": 3,
+    "context": "grid focus / shell focus",
+    "effect": "NO_EFFECT",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 1
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 1
+    },
+    "activation": [],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [],
+    "api_writes": []
+  },
+  {
+    "row": "K115",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "File",
+    "sequence": "Ctrl+N",
+    "help_command": "New",
+    "label": "Ctrl+n",
+    "key": "n",
+    "code": "KeyN",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_ACTIVEWINDOW",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "project",
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 1
+    },
+    "state_after": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 1
+    },
+    "activation": [
+      "active-window",
+      "window-strip",
+      "dom-structure:13064->13035"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BODY||پروژهٔ جدید…\"",
+      "focusTarget: \"BUTTON\" -> \"BODY\"",
+      "activeWindow: \"schedule\" -> \"project\"",
+      "openWindows: [\"project\",\"schedule*\"] -> [\"project*\",\"schedule\"]",
+      "layout: {\"top\":\"\",\"bottom\":\"\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13064} -> {\"top\":\"\",\"bottom\":\"\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13035}"
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K117",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "File",
+    "sequence": "Ctrl+W",
+    "help_command": "Close All",
+    "label": "Ctrl+w",
+    "key": "w",
+    "code": "KeyW",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_ACTIVEWINDOW",
+    "state_before": {
+      "active_window": "project",
+      "open_windows": [
+        "project*",
+        "schedule"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "active-window",
+      "window-strip",
+      "dom-structure:13005->13049",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A110",
+      "selected": 1,
+      "selectedId": "A110"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"BODY||پروژهٔ جدید…\"",
+      "focusTarget: \"BUTTON\" -> \"BODY\"",
+      "activeWindow: \"project\" -> \"schedule\"",
+      "openWindows: [\"project*\",\"schedule\"] -> [\"schedule*\"]",
+      "layout: {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13005} -> {\"top\":\"table-gantt\",\"bottom\":\"details\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13049}"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K118",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "File",
+    "sequence": "Ctrl+P",
+    "help_command": "Print",
+    "label": "Ctrl+p",
+    "key": "p",
+    "code": "KeyP",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_PRINTCALL",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "print-call",
+      "api-write"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "printCalls: 0 -> 1"
+    ],
+    "api_writes": [
+      "POST /api/projects/preview-rps-01/open"
+    ]
+  },
+  {
+    "row": "K127",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "Ctrl+F",
+    "help_command": "Find",
+    "label": "Ctrl+f",
+    "key": "f",
+    "code": "KeyF",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "EXECUTED_FOCUSINTOCONTROL",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [
+      "focus-into-control:[data-activity-filter]",
+      "dom-structure:13060->13053"
+    ],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [
+      "focus: \"BUTTON|workspace|فایل\" -> \"INPUT||\"",
+      "focusEditable: false -> true",
+      "focusTarget: \"BUTTON\" -> \"[data-activity-filter]\"",
+      "layout: {\"top\":\"\",\"bottom\":\"\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13060} -> {\"top\":\"\",\"bottom\":\"\",\"detailsHidden\":false,\"detailsCollapsed\":\"false\",\"timescale\":\"2,primary,quarter-month,calendar\",\"ticks\":4,\"collapsedBranches\":0,\"ganttHidden\":false,\"chrome\":{\"cubiTheme\":\"classic\",\"cubiColorScheme\":\"light\",\"tableDensity\":\"compact\",\"tableRowMode\":\"fixed\",\"showIcons\":\"true\",\"chromeTitle\":\"true\",\"chromeMenu\":\"true\",\"chromeStatus\":\"true\",\"chromeRails\":\"true\",\"lineNumbers\":\"false\"},\"lineNumbers\":0,\"elementCount\":13053}"
+    ],
+    "api_writes": []
+  },
+  {
+    "row": "K129",
+    "pdf_page": 46,
+    "printed_page": 17,
+    "menu": "Edit",
+    "sequence": "Ctrl+R",
+    "help_command": "Replace",
+    "label": "Ctrl+r",
+    "key": "r",
+    "code": "KeyR",
+    "modifiers": 2,
+    "context": "grid focus / shell focus",
+    "effect": "NO_EFFECT",
+    "state_before": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "state_after": {
+      "active_window": "schedule",
+      "open_windows": [
+        "schedule*"
+      ],
+      "admin_tab": null,
+      "drawers": [],
+      "opens": 0
+    },
+    "activation": [],
+    "native_dialogs": [],
+    "selection_precondition": {
+      "clicked": "A100",
+      "selected": 1,
+      "selectedId": "A100"
+    },
+    "changes": [],
+    "api_writes": []
+  }
+]

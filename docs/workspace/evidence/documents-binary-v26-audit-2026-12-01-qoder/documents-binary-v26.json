@@ -1,0 +1,36 @@
+{
+  "contract": "cubi-documents-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "evidenceDate": "audit-2026-12-01-qoder",
+  "project": "preview-rps-01",
+  "documentId": "DOC-V26-9467670",
+  "startedAt": "2026-12-01T07:17:49.196Z",
+  "viewport": "1280x720",
+  "scenarios": [
+    {
+      "documentId": "DOC-V26-9467670",
+      "versions": 1,
+      "hash": "sha256:1d9a5ded7053ef98d5bd2a554f72064fd4b4b1fbefa8b390f24085948e1f0a99",
+      "id": "01",
+      "name": "a new document is created and its chosen file is uploaded as version 1",
+      "status": "pass",
+      "at": "2026-12-01T07:18:03.287Z"
+    },
+    {
+      "error": "Error: download evidence.pdf did not appear in C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\documents-binary-v26\\downloads\n    at waitForDownload (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:265:9)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:373:26\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:74:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:369:5)",
+      "id": "02",
+      "name": "version 1 downloads with a matching SHA-256 and the original bytes",
+      "status": "fail",
+      "at": "2026-12-01T07:18:18.541Z"
+    }
+  ],
+  "screenshots": [
+    "01-document-created-version-1.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:18:18.542Z"
+}

@@ -1,0 +1,46 @@
+{
+  "contract": "cubi-activity-relationships-v26.v1",
+  "baseUrl": "http://127.0.0.1:4502",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T13:07:45.784Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the persisted network draws every arrow with its stored type and exposes drag handles",
+      "status": "pass",
+      "at": "2026-12-01T13:07:49.813Z",
+      "links": 15,
+      "types": [
+        "FS",
+        "SS"
+      ],
+      "edgeHandles": 28,
+      "primaryBars": 14,
+      "lagBadges": [
+        {
+          "relationshipId": "REL-RPS-170",
+          "text": "+5d"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "drawing finish→start creates an FS relationship with a live type hint",
+      "status": "fail",
+      "at": "2026-12-01T13:07:52.559Z",
+      "error": "Error: ASSERTION_FAILED: the drag did not start on the bar edge\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-relationships-v26.mjs:49:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-relationships-v26.mjs:413:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-relationships-v26.mjs:60:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-relationships-v26.mjs:393:5)"
+    }
+  ],
+  "screenshots": [
+    "01-persisted-arrows-en-1366.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "relationshipWrites": [],
+  "scheduleWrites": [],
+  "passed": 1,
+  "failed": 1
+}

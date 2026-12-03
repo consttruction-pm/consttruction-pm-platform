@@ -1,0 +1,35 @@
+{
+  "contract": "cubi-gantt-calendar-nonworking-toggle-v26.v1",
+  "baseUrl": "http://127.0.0.1:4517",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "capturedAt": "2026-12-01T09:15:38.894Z",
+  "project": "preview-rps-01",
+  "calendar": {
+    "id": "CUBI-RPS-CAL",
+    "version": "1"
+  },
+  "help": {
+    "product": "Oracle Primavera P6 Professional 26",
+    "topic": "Change a Gantt Chart bar's settings",
+    "topicFile": "change_a_gantt_chart_bar_s_settings.htm",
+    "path": "Customizing Activity Layouts > Gantt Chart",
+    "url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/toc.htm",
+    "perBarSetting": "Calendar nonwork time",
+    "note": "P6 v26 Help documents Calendar nonwork time as a per-bar Bar Settings option that necks the selected bar. The CUBI band-visibility switch is a documented CUBI display-layer extension; the per-bar necking control remains separately available in each bar style."
+  },
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: unexpected label: نمایش زمان غیرکاری تقویم\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:71:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:460:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:82:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:447:5)",
+      "id": "01",
+      "name": "کنترل در دیالوگ Bars قرار دارد و برای چیدمان بدون کلید، پیش‌فرض روشن است",
+      "status": "fail",
+      "at": "2026-12-01T09:15:47.405Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T09:15:47.405Z"
+}

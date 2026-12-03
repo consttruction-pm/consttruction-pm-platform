@@ -1,0 +1,253 @@
+{
+  "pass": "en",
+  "chunk": 1,
+  "queries_attempted": [
+    "save",
+    "ذخیره",
+    "ctrl+s",
+    "Ctrl+S",
+    "f9",
+    "schedule",
+    "زمان"
+  ],
+  "doc_before": {
+    "lang": "fa",
+    "dir": "rtl",
+    "select_value": "fa",
+    "storage": [
+      "cubi:workspace-project-tabs:preview-planner={\"open\":[\"preview-rps-01\"],\"active\":\"preview-rps-01\"}",
+      "cubi:workspace-project={\"preview-planner\":\"preview-rps-01\"}",
+      "cubi:workspace-project-recents:preview-planner=[\"preview-rps-01\"]"
+    ]
+  },
+  "passes": [
+    {
+      "locale": "en",
+      "tag": "en-c1",
+      "dialog_open": true,
+      "dialog_via": "f1",
+      "default_rows": [
+        "shortcut.new",
+        "shortcut.open",
+        "shortcut.close-window",
+        "shortcut.print",
+        "shortcut.save-layout",
+        "shortcut.refresh",
+        "shortcut.help",
+        "shortcut.about",
+        "shortcut.window.schedule",
+        "shortcut.window.project",
+        "shortcut.undo",
+        "shortcut.redo",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.insert",
+        "shortcut.find",
+        "shortcut.select-all",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.schedule",
+        "shortcut.schedule-options",
+        "shortcut.leveling",
+        "shortcut.commit",
+        "shortcut.expand-all",
+        "shortcut.collapse-all",
+        "shortcut.documentation"
+      ],
+      "queries": [
+        {
+          "query": "save",
+          "visible_count": 1,
+          "ids": [
+            "shortcut.save-layout"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.save-layout",
+              "keys": "Ctrl+S",
+              "label": "Save layout",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "ذخیره",
+          "visible_count": 1,
+          "ids": [
+            "shortcut.save-layout"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.save-layout",
+              "keys": "Ctrl+S",
+              "label": "Save layout",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "ctrl+s",
+          "visible_count": 1,
+          "ids": [
+            "shortcut.save-layout"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.save-layout",
+              "keys": "Ctrl+S",
+              "label": "Save layout",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "Ctrl+S",
+          "visible_count": 1,
+          "ids": [
+            "shortcut.save-layout"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.save-layout",
+              "keys": "Ctrl+S",
+              "label": "Save layout",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "f9",
+          "visible_count": 2,
+          "ids": [
+            "shortcut.schedule",
+            "shortcut.schedule-options"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.schedule",
+              "keys": "F9",
+              "label": "Schedule activities",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.schedule-options",
+              "keys": "Shift+F9",
+              "label": "Schedule options",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "schedule",
+          "visible_count": 3,
+          "ids": [
+            "shortcut.window.schedule",
+            "shortcut.schedule",
+            "shortcut.schedule-options"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.window.schedule",
+              "keys": "Alt+1",
+              "label": "Activities",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.schedule",
+              "keys": "F9",
+              "label": "Schedule activities",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.schedule-options",
+              "keys": "Shift+F9",
+              "label": "Schedule options",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "زمان",
+          "visible_count": 2,
+          "ids": [
+            "shortcut.schedule",
+            "shortcut.schedule-options"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.schedule",
+              "keys": "F9",
+              "label": "Schedule activities",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.schedule-options",
+              "keys": "Shift+F9",
+              "label": "Schedule options",
+              "unavailable": false
+            }
+          ]
+        }
+      ],
+      "row_count": 28,
+      "restored_rows": [
+        "shortcut.new",
+        "shortcut.open",
+        "shortcut.close-window",
+        "shortcut.print",
+        "shortcut.save-layout",
+        "shortcut.refresh",
+        "shortcut.help",
+        "shortcut.about",
+        "shortcut.window.schedule",
+        "shortcut.window.project",
+        "shortcut.undo",
+        "shortcut.redo",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.insert",
+        "shortcut.find",
+        "shortcut.select-all",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.schedule",
+        "shortcut.schedule-options",
+        "shortcut.leveling",
+        "shortcut.commit",
+        "shortcut.expand-all",
+        "shortcut.collapse-all",
+        "shortcut.documentation"
+      ],
+      "dialog_closed": true
+    }
+  ],
+  "storage_language_keys": [],
+  "select_options": [
+    "en",
+    "fa",
+    "de",
+    "zh",
+    "ar",
+    "fr",
+    "ja",
+    "ko",
+    "ru",
+    "tr"
+  ],
+  "switch_result": "en",
+  "doc_after_switch": {
+    "lang": "en",
+    "dir": "ltr",
+    "select_value": "en",
+    "storage": [
+      "cubi:workspace-locale=en",
+      "cubi:workspace-project-tabs:preview-planner={\"open\":[\"preview-rps-01\"],\"active\":\"preview-rps-01\"}",
+      "cubi:workspace-project={\"preview-planner\":\"preview-rps-01\"}",
+      "cubi:workspace-project-recents:preview-planner=[\"preview-rps-01\"]"
+    ]
+  }
+}

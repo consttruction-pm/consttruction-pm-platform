@@ -1,0 +1,12 @@
+
+[01] فهرست استفاده‌کنندگان تقویم، منبع ذخیره‌شده را نشان می‌دهد
+  captured calendars-usage-v26\01-usage-resource-master.png
+  PASS 01. فهرست استفاده‌کنندگان تقویم، منبع ذخیره‌شده را نشان می‌دهد
+
+[02] تخصیص منبع با مرجع تقویم ذخیره می‌شود
+Error: ASSERTION_FAILED: input target not found: input[name="resource-id"]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:62:25)
+    at Page.setInput (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2255:5)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-usage-v26.mjs:274:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-usage-v26.mjs:52:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-usage-v26.mjs:266:5)

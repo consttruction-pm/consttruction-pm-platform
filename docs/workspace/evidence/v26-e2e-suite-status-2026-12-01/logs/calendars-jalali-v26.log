@@ -1,0 +1,21 @@
+
+[01] ایجاد تقویم با مبنای تاریخ جلالی از تقویم پایه
+  captured calendars-jalali-v26\01-jalali-calendar-created.png
+  PASS 01. ایجاد تقویم با مبنای تاریخ جلالی از تقویم پایه
+
+[02] ثبت استثنا با تاریخ جلالی و ذخیرهٔ تاریخ ISO معیار
+  captured calendars-jalali-v26\02-jalali-exception-saved.png
+  PASS 02. ثبت استثنا با تاریخ جلالی و ذخیرهٔ تاریخ ISO معیار
+
+[03] ویرایش استثنا با revision رکورد و تغییر به ساعت کل
+  captured calendars-jalali-v26\03-jalali-exception-revised.png
+  PASS 03. ویرایش استثنا با revision رکورد و تغییر به ساعت کل
+
+[04] ویرایش و تاریخ جلالی پس از بارگذاری کامل صفحه باقی می‌مانند
+  captured calendars-jalali-v26\04-jalali-persisted.png
+  PASS 04. ویرایش و تاریخ جلالی پس از بارگذاری کامل صفحه باقی می‌مانند
+
+[04b] شبکهٔ ماه برای تقویم جلالی همان ماه جلالی را با تاریخ‌های ISO می‌سازد
+
+Scenarios: 4 passed, 1 failed
+FAILED: ASSERTION_FAILED: first cell 2026-11-22

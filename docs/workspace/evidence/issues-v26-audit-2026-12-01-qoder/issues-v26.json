@@ -1,0 +1,140 @@
+{
+  "contract": "cubi-issues-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:23:12.296Z",
+  "issueA": "E2E-ISS-MX4DE7WC-A",
+  "issueB": "E2E-ISS-MX4DE7WC-B",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "پنجرهٔ Issues فهرست خالی، پالایه‌های واقعی و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T07:23:33.393Z",
+      "rows": 0,
+      "empty": "No project issues are stored for this project."
+    },
+    {
+      "id": "02",
+      "name": "ایجاد مسئله از فرم واقعی، ذخیره در سرور و نمایش با نسخهٔ ۱",
+      "status": "pass",
+      "at": "2026-12-01T07:23:35.641Z",
+      "row": {
+        "id": "E2E-ISS-MX4DE7WC-A",
+        "title": "E2E foundation pour hold",
+        "type": "quality",
+        "status": "open",
+        "priority": "high",
+        "owner": "Site Engineer",
+        "due": "2026-12-15",
+        "revision": "1",
+        "selected": true
+      },
+      "stored": {
+        "issue_id": "E2E-ISS-MX4DE7WC-A",
+        "title": "E2E foundation pour hold",
+        "description": "Concrete pour held pending cube results.",
+        "issue_type": "quality",
+        "status": "open",
+        "priority": "high",
+        "owner": "Site Engineer",
+        "responsible_manager": "Project Manager",
+        "date_identified": "2026-12-01",
+        "due_date": "2026-12-15",
+        "wbs_id": null,
+        "activity_id": null,
+        "document_refs": [
+          "DOC-CUBE-01",
+          "DOC-ITP-04"
+        ],
+        "resolution_note": null,
+        "record_revision": 1,
+        "created_at": "2026-12-01T07:23:34.374923+00:00",
+        "updated_at": "2026-12-01T07:23:34.374923+00:00"
+      }
+    },
+    {
+      "id": "03",
+      "name": "ویرایش با Revision: عنوان و اولویت ذخیره می‌شود و نسخه به ۲ می‌رسد",
+      "status": "pass",
+      "at": "2026-12-01T07:23:37.357Z",
+      "revision": 2,
+      "history": [
+        "created",
+        "updated"
+      ]
+    },
+    {
+      "id": "04",
+      "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:23:39.571Z",
+      "conflictNotice": "Issue was not saved (ISSUE_REVISION_CONFLICT)",
+      "authoritative": {
+        "title": "E2E competing edit",
+        "revision": "3"
+      }
+    },
+    {
+      "id": "05",
+      "name": "حل مسئله بدون یادداشت حل رد می‌شود و نسخه تغییر نمی‌کند",
+      "status": "pass",
+      "at": "2026-12-01T07:23:42.895Z",
+      "notice": "Issue was not saved (ISSUE_RESOLUTION_NOTE_REQUIRED)"
+    },
+    {
+      "id": "06",
+      "name": "حل با یادداشت، سپس بازگشایی: گذار وضعیت مجاز در تاریخچه ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:23:48.933Z",
+      "transitions": [
+        {
+          "fields": [
+            "status",
+            "resolution_note"
+          ],
+          "from_status": "open",
+          "record_revision": 4,
+          "to_status": "resolved"
+        },
+        {
+          "fields": [
+            "status"
+          ],
+          "from_status": "resolved",
+          "record_revision": 5,
+          "to_status": "open"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "یادداشت جدید پس از بازگشایی ثبت و با متن پیراسته در تاریخچه نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T07:23:51.634Z",
+      "revision": 6,
+      "comment": "Inspecting foundation pour"
+    },
+    {
+      "id": "08",
+      "name": "بستن مسئله نهایی است: ویرایش غیرفعال و فرم یادداشت برداشته می‌شود",
+      "status": "fail",
+      "at": "2026-12-01T07:23:56.215Z",
+      "error": "Error: ASSERTION_FAILED: the closed-issue final note is missing\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/issues-v26.mjs:63:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/issues-v26.mjs:579:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/issues-v26.mjs:74:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/issues-v26.mjs:558:5)"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created.png",
+    "03-edited-history.png",
+    "04-revision-conflict.png",
+    "06-status-history.png",
+    "07-comment.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:23:56.215Z"
+}
