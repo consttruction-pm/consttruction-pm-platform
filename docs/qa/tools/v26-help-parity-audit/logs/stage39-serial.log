@@ -1,0 +1,36 @@
+=== 07:48:12 resetfam:menu-inventory busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:51087
+  booted: locale=fa/rtl rows=14
+--- phase resetfam ---
+  reset-family toolbar-rail: open-menu=reordered -> hide-button=-navigation:nav.all -> reopen-menu=reordered -> reset-family=+navigation:nav.all -> reopen-after-reset=reordered -> control-reset-all=reordered
+  reset-family toolbar-rail-multi: open-menu=reordered -> hide-button=-administration:prefs.user -> reopen-menu=reordered -> reset-family=reordered -> reopen-after-reset=reordered -> control-reset-all=reordered
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage39
+    resetfam:menu-inventory exit=0
+=== 07:49:00 en:redo-K032-forced busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:51259
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (ENG-KEY-K032) -> menu model and item dumps re-read
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 127 across 7 menus, 15 submenu rows
+  administrator locale re-pinned: en -> en/ltr
+  project administrator menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) administration(a) help(h)
+  en phase: menus 15, sequences 89, rows 114/114
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage39
+    en:redo-K032-forced exit=0
+=== 07:50:14 FINISHED ===
+assign-cascade.json
+boot-state.json
+context-menus.json
+en-DONE.json
+en-cascades.json
+reset-family.json
+runtime.json
+summary.json

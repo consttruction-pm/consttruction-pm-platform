@@ -1,0 +1,4 @@
+[01] an unauthenticated deep link redirects to login and paints no shell
+  FAIL 01. an unauthenticated deep link redirects to login and paints no shell
+
+FAILED: Error: ASSERTION_FAILED: next is ?next=%2Fapp%3Fview%3Dlive

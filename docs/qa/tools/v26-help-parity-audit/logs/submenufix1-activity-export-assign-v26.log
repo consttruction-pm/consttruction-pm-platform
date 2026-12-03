@@ -1,0 +1,16 @@
+selected activity A110
+
+[01] منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد
+  captured activity-export-assign-v26\01-row-menu-enabled.png
+  PASS 01. منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد
+
+[02] Export to Excel یک activities.xlsx واقعی با هش تأییدشدهٔ پاسخ دانلود می‌کند
+  FAIL 02. Export to Excel یک activities.xlsx واقعی با هش تأییدشدهٔ پاسخ دانلود می‌کند
+
+wrote C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\activity-export-assign-v26\activity-export-assign-v26.json
+
+E2E FAILED: Error: ASSERTION_FAILED: notice digest line: activities.xlsx · 6014 بایت · هش تأیید شد
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:48:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:299:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:59:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:262:5)
