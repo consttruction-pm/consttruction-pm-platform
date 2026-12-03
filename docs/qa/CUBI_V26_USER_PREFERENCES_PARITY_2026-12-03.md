@@ -141,5 +141,6 @@ Help در p.108–109 دوازده تب را نام می‌برد؛ Engineering 
 | ۱۷–۲۱ | `968ace3` (موج ۴) |
 | ۱۶ دوباره (رفع نقص بازبارگذاری پنجره) | `9f1c139` + `5ffd4c9` (موج ۵) |
 | ۲۲–۲۷ | `cca1ae6` + change-set موج ۶ = `5b5b287` |
+| ۲۶ + ۲۸ (Remove activity codes) | `1ab87fa` (موج ۷) |
 
 نتایج v6prefs2 و v6prefs3 روی `cca1ae6` تولید شدند و `testedCodeSha` همان مقدار در گزارش JSON است؛ change-set موج ۶ (منابع `workspace-codes.ts`، `workspace-presentation.ts`، `workspace-dialogs.ts`، `workspace-activity-details.ts`، `workspace-toolbar-registry.ts`، `main.ts`، route بک‌اند و آزمون‌ها) در `5b5b287` ثبت شد و اجرای تأییدی همان درخت commit‌شده با برچسب v6prefs4 در `logs/spec-reruns.tsv` آمده است. یعنی هیچ نتیجه‌ای روی کدی که commit نشده گزارش نشده است — اجرای v6prefs3 دقیقاً روی همان درختی انجام شد که commit می‌شود.
