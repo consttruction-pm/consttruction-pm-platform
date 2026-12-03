@@ -633,6 +633,31 @@ def _initialize_personal_project_permissions(connection: Any) -> None:
         "ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer'"
     )
     connection.execute(
+        "ALTER TABLE enterprise_team_memberships "
+        "ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer'"
+    )
+    connection.execute(
+        "UPDATE enterprise_team_memberships SET project_role='viewer' "
+        "WHERE project_role IS NULL OR project_role NOT IN ('viewer','planner','project_admin')"
+    )
+    connection.execute(
+        """
+        DO $cubi$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conname='enterprise_team_memberships_project_role_check'
+                  AND conrelid='enterprise_team_memberships'::regclass
+            ) THEN
+                ALTER TABLE enterprise_team_memberships
+                ADD CONSTRAINT enterprise_team_memberships_project_role_check
+                CHECK (project_role IN ('viewer','planner','project_admin'));
+            END IF;
+        END
+        $cubi$;
+        """
+    )
+    connection.execute(
         "UPDATE project_lifecycle_memberships SET project_role='viewer' "
         "WHERE project_role IS NULL OR project_role NOT IN "
         "('owner','project_admin','planner','viewer')"
