@@ -42,6 +42,11 @@ class AuthorizationContext:
     user_id: str
     roles: FrozenSet[str] = frozenset()
     shared_reference: bool = False
+    # True only after the project repository has resolved the actor's role
+    # for this exact project. Session/account roles are never project grants.
+    project_scoped: bool = False
+    # True only for the authenticated user's own, non-organization project.
+    personal_owner: bool = False
 
     def validate(self) -> None:
         for name, value in (("tenant_id", self.tenant_id), ("project_id", self.project_id), ("user_id", self.user_id)):
@@ -51,6 +56,10 @@ class AuthorizationContext:
             raise AuthorizationError("INVALID_AUTHORIZATION_ROLES")
         if not isinstance(self.shared_reference, bool):
             raise AuthorizationError("INVALID_AUTHORIZATION_SHARED_REFERENCE")
+        if not isinstance(self.project_scoped, bool):
+            raise AuthorizationError("INVALID_AUTHORIZATION_PROJECT_SCOPE")
+        if not isinstance(self.personal_owner, bool):
+            raise AuthorizationError("INVALID_AUTHORIZATION_PERSONAL_OWNER")
 
 
 class AuthorizationPolicy(Protocol):
@@ -77,9 +86,18 @@ class RoleBasedAuthorizationPolicy:
 
     def is_allowed(self, context: AuthorizationContext, permission: Permission) -> bool:
         context.validate()
-        if PLATFORM_OWNER_ROLE in context.roles:
+        # Shared reference projects are deliberately read-only, even for
+        # a platform administrator or a personal project owner.
+        if context.shared_reference:
+            return permission is Permission.PROJECT_READ
+        # Personal ownership is resolved by the project repository for this
+        # exact project. It is not inferred from a session role.
+        if context.personal_owner:
             return True
-        if context.shared_reference and permission is Permission.PROJECT_READ:
+        # global_admin is a platform-level authority, not an implicit grant
+        # inside an organization-owned project. It remains applicable to
+        # system-scoped authorization contexts only.
+        if PLATFORM_OWNER_ROLE in context.roles and not context.project_scoped:
             return True
         return any(
             permission in self._role_permissions.get(role, frozenset())
@@ -96,6 +114,7 @@ class RoleBasedAuthorizationPolicy:
 def default_role_permissions() -> dict[str, FrozenSet[Permission]]:
     """Return the authoritative role-to-permission grants of the default policy."""
     return {
+        "owner": frozenset(Permission),
         "viewer": frozenset(
             {
                 Permission.PROJECT_READ,
