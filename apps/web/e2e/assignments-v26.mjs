@@ -135,6 +135,7 @@ const assignmentsState = `(() => {
   return {
     activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
     rows,
+    selectedId: rows.find((row) => row.selected)?.id ?? null,
     headers,
     groups,
     groupBy: page?.querySelector("select[data-assignment-group]")?.value ?? null,
@@ -322,6 +323,32 @@ async function selectTab(page, tab, selector) {
   await sleep(250);
 }
 
+/**
+ * Reads the window straight after a preference apply, without clicking anything.
+ * Applying Edit > User Preferences repaints the window the user is looking at, so
+ * the rows it loaded, the selected assignment and the open tab all have to survive
+ * it. Choosing the row again here would hide a state loss instead of measuring it,
+ * which is what earlier runs of this scenario had to do.
+ */
+async function readPreservedPanel(page, assignmentId, tab, selector) {
+  await page.waitFor(
+    `(() => {
+      const selected = document.querySelector('[data-assignment-row][data-assignment-id="${assignmentId}"][aria-selected="true"]');
+      const open = document.querySelector('[data-assignment-tab="${tab}"][aria-selected="true"]');
+      const panel = document.querySelector(${JSON.stringify(selector)});
+      return Boolean(selected && open && panel);
+    })()`,
+    "window preserved after the preference apply",
+    20000,
+  );
+  await sleep(250);
+  const state = await page.evaluate(assignmentsState);
+  assert(state.rows.length > 0, `the preference apply emptied the register: ${JSON.stringify(state.rows.map((row) => row.id))}`);
+  assert(state.selectedId === assignmentId, `the preference apply dropped the selection: ${state.selectedId}`);
+  assert(state.activeTab === tab, `the preference apply moved the open tab: ${state.activeTab}`);
+  return state;
+}
+
 async function addPeriod(page, periodStart, units, cost) {
   await page.setInput('[data-assignment-period-form] input[name="period-start"]', periodStart);
   await page.setInput('[data-assignment-period-form] input[name="period-units"]', units);
@@ -434,11 +461,12 @@ async function main() {
     evidenceCommitSha,
     capturedAt: new Date().toISOString(),
     createdAssignmentIds: [ID_A, ID_B, ID_C, ID_D],
-    knownGaps: [
+    knownGaps: [],
+    closedGaps: [
       {
         id: "preferences-remount-window",
-        detail: "Applying Edit > User Preferences repaints through renderApp, which rebuilds the window body (apps/web/src/workspace-view.ts:3213), so the assignment register re-reads its rows from the service and loses the current selection. The format itself reaches the live window without a browser reload, which scenario 16 measures; keeping the loaded rows and selection across a preference apply is a separate state-preservation gap that affects every layout preference, not only the formats.",
-        owner: "backlog",
+        detail: "Applying Edit > User Preferences used to repaint through renderApp, which rebuilt the window body (apps/web/src/workspace-view.ts) so the assignment register re-read its rows from the service and lost the current selection. A presentation change now reattaches the mounted windows instead of replacing them, and each window's own refresher reformats the rows already on screen; scenario 16 reads the spreadsheet and the profile tick without clicking anything after OK, which fails if the state is lost again.",
+        closedIn: "apps/web/src/workspace-view.ts",
       },
     ],
     scenarios,
@@ -960,12 +988,10 @@ async function main() {
       await setPreference(page, 'input[name="formats.monthName"]', true);
       await setPreference(page, 'select[name="formats.separator"]', "/");
       await applyPreferences(page);
-      // Applying a preference repaints the window body, so the selection is chosen
-      // again before the panel is read (knownGaps.preferences-remount-window).
-      await waitForRegister(page);
-      await selectAssignment(page, ID_A);
-      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
-      const afterDates = (await page.evaluate(assignmentsState)).periodRows;
+      // Nothing is clicked between OK and this read: the register, the selected
+      // assignment and the open spreadsheet are what must still be there.
+      const preservedDates = await readPreservedPanel(page, ID_A, "spreadsheet", "[data-assignment-period-row]");
+      const afterDates = preservedDates.periodRows;
       assert(afterDates[0].cells[0] === "01/Dec/2026", `period cell after the Dates preference ${afterDates[0].cells[0]}`);
       assert(afterDates[0].start === "2026-12-01", `data-period-start moved: ${afterDates[0].start}`);
       await capture(page, "17-preference-dates-spreadsheet");
@@ -984,8 +1010,16 @@ async function main() {
       await setPreference(page, 'input[name="formats.monthName"]', false);
       await setPreference(page, 'select[name="formats.separator"]', "-");
       await applyPreferences(page);
-      await waitForRegister(page);
-      await selectAssignment(page, ID_A);
+      // The profile tab was open when the default came back, so that is the tab that
+      // has to still be open — with its tick returned to the default reading and the
+      // stored day untouched.
+      const restoredProfile = await readPreservedPanel(page, ID_A, "profile", "[data-assignment-profile-summary]");
+      const restoredTick = await page.evaluate(`(() => ({
+        label: document.querySelector("[data-assignment-profile-bar] em")?.textContent?.trim() ?? null,
+        stored: document.querySelector("[data-assignment-profile-bar]")?.dataset.periodStart ?? null,
+      }))()`);
+      assert(restoredTick.label === "12-01", `profile tick after restoring the default reads ${restoredTick.label}`);
+      assert(restoredTick.stored === "2026-12-01", `profile bar data-period-start moved: ${restoredTick.stored}`);
       await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
       const restoredDates = (await page.evaluate(assignmentsState)).periodRows;
       assert(restoredDates[0].cells[0] === "2026-12-01", `period cell after restoring ${restoredDates[0].cells[0]}`);
@@ -997,6 +1031,14 @@ async function main() {
         costWithSymbol,
         backToDuration,
         dates: { before: beforeDates[0].cells[0], after: afterDates[0].cells[0], tick: tick.label, restored: restoredDates[0].cells[0] },
+        // Read straight after each apply, with no click in between.
+        windowState: {
+          selectedId: preservedDates.selectedId,
+          tabAfterDatesApply: preservedDates.activeTab,
+          tabAfterRestore: restoredProfile.activeTab,
+          registerRows: preservedDates.rows.length,
+          restoredTick: restoredTick.label,
+        },
       };
     });
 

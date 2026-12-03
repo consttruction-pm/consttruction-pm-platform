@@ -895,6 +895,10 @@ const assignmentPageRefreshers = new WeakMap<HTMLElement, (options: AssignmentPa
  * the first call. Display preferences reach the canonical grid and details here.
  */
 export function updateWorkspaceAssignmentsPage(host: HTMLElement, options: AssignmentPageOptions): void {
+  // Stamped for the workspace renderer's preservation check: the same node is
+  // reattached across a rebuild only while its project and locale are current.
+  host.dataset.pageProject = options.context.project_id;
+  host.dataset.pageLocale = options.locale;
   const refresh = assignmentPageRefreshers.get(host);
   if (!refresh) {
     mountWorkspaceAssignmentsPage(host, options);

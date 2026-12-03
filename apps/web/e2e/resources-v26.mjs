@@ -165,20 +165,38 @@ async function submitPreferences(page) {
   await sleep(900);
 }
 
-/**
- * Re-reads one panel of the crew's record after a preference apply. Applying a
- * preference repaints through renderApp, which rebuilds the window body and drops
- * the selection (knownGaps.preferences-remount-window in assignments-v26.mjs), so
- * the row and tab have to be chosen again before the panel's text means anything.
- */
-async function readResourcePanel(page, tab) {
-  await page.waitForSelector('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]', "resource rows", 20000);
-  await page.click('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]');
-  await sleep(250);
+/** Switches the record's panel the way a user would, without touching the row. */
+async function switchResourceTab(page, tab) {
   await page.click(`[data-resource-tab="${tab}"]`);
   await page.waitForSelector(`[data-resource-panel="${tab}"] tbody tr`, `${tab} rows`, 20000);
   await sleep(250);
   return page.evaluate(resourcesState);
+}
+
+/** Selects the crew's record and opens one panel. */
+async function openResourceTab(page, tab) {
+  await page.waitForSelector('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]', "resource rows", 20000);
+  await page.click('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]');
+  await sleep(250);
+  return switchResourceTab(page, tab);
+}
+
+/**
+ * Reads the panel straight after a preference apply, without clicking anything.
+ * Applying a preference is a repaint of the window that is already open, so the
+ * loaded rows, the selected crew and the open tab have to still be there. Choosing
+ * the row again here would hide a state loss instead of measuring it — the gap the
+ * earlier runs of this scenario had to work around (preferences-remount-window),
+ * closed by the presentation repaint that reattaches the mounted windows.
+ */
+async function readPreservedPanel(page, tab) {
+  await page.waitForSelector(`[data-resource-panel="${tab}"] tbody tr`, `${tab} rows after the apply`, 20000);
+  await sleep(250);
+  const state = await page.evaluate(resourcesState);
+  assert(state.rows.length > 0, `the preference apply emptied the register: ${JSON.stringify(state.rows.map((row) => row.id))}`);
+  assert(state.selectedId === "RPS-CIVIL-CREW", `the preference apply dropped the selection: ${JSON.stringify({ selectedId: state.selectedId, activeTab: state.activeTab })}`);
+  assert(state.activeTab === tab, `the preference apply moved the open tab: ${state.activeTab}`);
+  return state;
 }
 
 const resourcesState = `(() => {
@@ -233,6 +251,7 @@ const resourcesState = `(() => {
     activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
     heading: page?.querySelector(".cp-calendar-window-toolbar strong")?.textContent?.trim() ?? null,
     rows,
+    selectedId: rows.find((row) => row.selected)?.id ?? null,
     count: page?.querySelector(".cp-calendar-register .cp-calendar-section-head span")?.textContent?.trim() ?? null,
     detailsCaption: page?.querySelector(".cp-calendar-editor .cp-calendar-section-head span")?.textContent?.trim() ?? null,
     activeTab,
@@ -1087,10 +1106,10 @@ async function main() {
       return { direction: state.direction, summary: state.usageSummary, rateRows: ratesState.panels.rates.length };
     });
 
-    await scenario("13", "ترجیح Dates تاریخ‌های پنجره Resources را بازآرایی می‌کند در حالی که روز ذخیره‌شده ثابت می‌ماند", async () => {
+    await scenario("13", "ترجیح Dates تاریخ‌های پنجره Resources را بازآرایی می‌کند در حالی که روز ذخیره‌شده و پنجرهٔ باز سر جای خود می‌مانند", async () => {
       await setLanguage(page, "en");
       await openMenu(page, "resources", "[data-resources-page] [data-resource-row]", "resource register");
-      const before = await readResourcePanel(page, "capacity");
+      const before = await openResourceTab(page, "capacity");
       assert(before.panels.capacity.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row[4] ?? "")),
         `capacity dates before the preference: ${JSON.stringify(before.panels.capacity)}`);
 
@@ -1111,19 +1130,21 @@ async function main() {
         .sort((left, right) => left.effective_from.localeCompare(right.effective_from));
       const expectedDays = (value) => [preferredDay(value.effective_from), value.effective_to ? preferredDay(value.effective_to) : "Open-ended"];
 
-      const capacity = await readResourcePanel(page, "capacity");
+      // No click between the apply and this read: the window must still hold its
+      // rows, its selection and its panel.
+      const capacity = await readPreservedPanel(page, "capacity");
       assert(JSON.stringify(capacity.panels.capacity.map((row) => [row[row.length - 2], row[row.length - 1]]))
         === JSON.stringify(crewCapacity.map(expectedDays)),
         `capacity after the preference: ${JSON.stringify(capacity.panels.capacity)} vs ${JSON.stringify(crewCapacity.map(expectedDays))}`);
       assert(!/\d{4}-\d{2}-\d{2}/.test(JSON.stringify(capacity.panels.capacity)), `capacity still prints ISO: ${JSON.stringify(capacity.panels.capacity)}`);
 
-      const rates = await readResourcePanel(page, "rates");
+      const rates = await switchResourceTab(page, "rates");
       assert(JSON.stringify(rates.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]))
         === JSON.stringify(crewRates.map(expectedDays)),
         `rates after the preference: ${JSON.stringify(rates.panels.rates)} vs ${JSON.stringify(crewRates.map(expectedDays))}`);
       await capture(page, "15-resource-dates-preference-en");
 
-      const usage = await readResourcePanel(page, "usage");
+      const usage = await switchResourceTab(page, "usage");
       assert(usage.usageRows.length === 2, `usage rows ${JSON.stringify(usage.usageRows.map((row) => row.period))}`);
       for (const row of usage.usageRows) {
         // The cell is display text and moves; the data attribute is the stored day and must not.
@@ -1141,7 +1162,12 @@ async function main() {
       await setControl(page, 'input[name="formats.monthName"]', false, "check");
       await setControl(page, 'select[name="formats.separator"]', "-");
       await submitPreferences(page);
-      const restored = await readResourcePanel(page, "rates");
+      // Usage was the panel on screen when the default came back, so it must still be
+      // on screen — with the cells returned to the stored ISO reading.
+      const restoredUsage = await readPreservedPanel(page, "usage");
+      assert(restoredUsage.usageRows.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.cells[0])),
+        `usage cells after restoring the default: ${JSON.stringify(restoredUsage.usageRows.map((row) => row.cells[0]))}`);
+      const restored = await switchResourceTab(page, "rates");
       assert(JSON.stringify(restored.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]))
         === JSON.stringify(crewRates.map((item) => [item.effective_from, item.effective_to ?? "Open-ended"])),
         `rates after restoring the default: ${JSON.stringify(restored.panels.rates)}`);
@@ -1155,6 +1181,13 @@ async function main() {
         capacity: capacity.panels.capacity.map((row) => [row[row.length - 2], row[row.length - 1]]),
         rates: rates.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]),
         usage: usage.usageRows.map((row) => [row.period, row.cells[0]]),
+        // Read without a single click between the apply and the read.
+        preserved: {
+          selectedId: capacity.selectedId,
+          activeTabAfterApply: capacity.activeTab,
+          activeTabAfterRestore: restoredUsage.activeTab,
+          registerRows: capacity.rows.length,
+        },
         restored: restored.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]),
       };
     });

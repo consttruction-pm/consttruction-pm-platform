@@ -2973,9 +2973,20 @@ export type WorkspaceRendererOptions = {
   canAdminister?: boolean;
 };
 
+/**
+ * Windows whose content is mounted imperatively by their own page module. The
+ * page stamps each host with the project and locale it was rendered for, so a
+ * rebuild can tell "same window, new formats" from "different context".
+ */
+const MOUNTED_REGISTER_PAGES = ["[data-resources-page]", "[data-assignments-page]"] as const;
+
 export function renderMainWorkspace(container: HTMLElement, state: WorkspaceState, options: WorkspaceRendererOptions = {}): void {
   const previous = workspaceRenderRecords.get(container);
-  if (previous && previous.options.presentation !== options.presentation) {
+  // main.ts keeps one presentation object until a preference is applied, so an
+  // identity change here means "the user changed how things are displayed" and
+  // nothing else. That case is the only one allowed to reuse mounted windows.
+  const presentationRepaint = Boolean(previous && previous.options.presentation !== options.presentation);
+  if (presentationRepaint) {
     // Presentation changes repaint table classes and bar layers, which the
     // incremental selection path does not touch.
     workspaceRenderRecords.delete(container);
@@ -3209,6 +3220,28 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   };
   const toolbarRails = renderToolbarRails(container, toolbarSession);
 
+  /*
+   * A preference apply is a repaint, not a page reload. The register windows keep
+   * their browse state in the mounted DOM node — the rows the page module
+   * fetched, the selected record, the open tab — and a presentation change
+   * deliberately takes the rebuild path because the incremental update does not
+   * touch table classes. Reattaching the same nodes lets each window's own
+   * refresher reformat what is already on screen instead of reloading the window
+   * under the user. Only a presentation repaint may do this: any other rebuild
+   * has to remount so the page re-reads its service, and a node stamped for
+   * another project or locale is dropped for the same reason.
+   */
+  const preservedPages: { selector: string; node: HTMLElement }[] = presentationRepaint
+    ? MOUNTED_REGISTER_PAGES.flatMap((selector) => {
+      const node = container.querySelector?.<HTMLElement>(selector) ?? null;
+      return node ? [{ selector: selector as string, node }] : [];
+    })
+    : [];
+  let pageFocus: Element | null = null;
+  if (typeof document !== "undefined" && document.activeElement) {
+    const active = document.activeElement;
+    if (preservedPages.some((page) => page.node.contains(active))) pageFocus = active;
+  }
 
   container.innerHTML = `
     <section class="cp-workspace cp-p6-workspace" dir="${state.direction}" data-project="${escapeAttribute(state.context.project_id)}" data-active-menu="${state.activeMenu}" data-table-row-mode="${tablePresentation.rowHeightMode}" data-show-icons="${tablePresentation.showIcons}" data-line-numbers="${lineNumbers}" style="${escapeAttribute(presentationVars)}">
@@ -3382,6 +3415,14 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   if (detailsSurface && bottomLayout === "details") options.enhanceActivityDetails?.(detailsSurface, state);
   markFilterHighlights(container, filterApplication);
   alignGanttRows(container);
+  for (const { selector, node } of preservedPages) {
+    if (node.isConnected) continue;
+    if (node.dataset.pageProject && node.dataset.pageProject !== state.context.project_id) continue;
+    if (node.dataset.pageLocale && node.dataset.pageLocale !== state.locale) continue;
+    const placeholder = container.querySelector?.<HTMLElement>(selector);
+    if (placeholder) placeholder.replaceWith(node);
+  }
+  if (pageFocus?.isConnected) (pageFocus as HTMLElement).focus?.({ preventScroll: true });
 }
 
 /**
