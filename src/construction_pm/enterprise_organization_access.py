@@ -129,6 +129,20 @@ class EnterpriseOrganizationAccessService:
             raise OrganizationAccessError("TEAM_MEMBER_TARGET_INVALID")
         scopes = tuple(dict.fromkeys(scope_project_ids))
         now = self._now()
+        if scopes:
+            from .application.authorization import AuthorizationError, Permission
+            for scoped_project_id in scopes:
+                if not isinstance(scoped_project_id, str) or not scoped_project_id.strip():
+                    raise OrganizationAccessError("MEMBERSHIP_PROJECT_SCOPE_INVALID")
+                try:
+                    self._lifecycle.authorize_project(
+                        session_id,
+                        scoped_project_id,
+                        Permission.PROJECT_ADMIN,
+                        now=now,
+                    )
+                except (AuthorizationError, ProjectLifecycleError, SessionError) as exc:
+                    raise OrganizationAccessDenied("PROJECT_SCOPE_GRANT_NOT_AUTHORIZED") from exc
         membership = EnterpriseTeamMembership(
             tenant_id=session.tenant_id,
             team_id=team_id,
