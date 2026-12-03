@@ -2980,12 +2980,39 @@ export type WorkspaceRendererOptions = {
  */
 const MOUNTED_REGISTER_PAGES = ["[data-resources-page]", "[data-assignments-page]"] as const;
 
+/**
+ * Containers that are in a repaint sequence. A preference apply repaints the
+ * workspace, publishes the layout and repaints again with the saved revision, so
+ * one identity change is not enough to describe "the user changed the display,
+ * nothing else". While a sequence is open the rebuild keeps the mounted register
+ * windows, and the caller closes it when its save settles.
+ */
+const workspaceRepaintSequence = new WeakMap<HTMLElement, number>();
+
+/** Opens a repaint sequence and returns the single-use release for it. */
+export function beginWorkspaceRepaint(container: HTMLElement): () => void {
+  workspaceRepaintSequence.set(container, (workspaceRepaintSequence.get(container) ?? 0) + 1);
+  let open = true;
+  return () => {
+    if (!open) return;
+    open = false;
+    const remaining = (workspaceRepaintSequence.get(container) ?? 1) - 1;
+    if (remaining > 0) workspaceRepaintSequence.set(container, remaining);
+    else workspaceRepaintSequence.delete(container);
+  };
+}
+
+/** True while a repaint sequence is open on this container. */
+export function isWorkspaceRepaint(container: HTMLElement): boolean {
+  return (workspaceRepaintSequence.get(container) ?? 0) > 0;
+}
+
 export function renderMainWorkspace(container: HTMLElement, state: WorkspaceState, options: WorkspaceRendererOptions = {}): void {
   const previous = workspaceRenderRecords.get(container);
-  // main.ts keeps one presentation object until a preference is applied, so an
-  // identity change here means "the user changed how things are displayed" and
-  // nothing else. That case is the only one allowed to reuse mounted windows.
-  const presentationRepaint = Boolean(previous && previous.options.presentation !== options.presentation);
+  // A presentation change means "the user changed how things are displayed" and
+  // nothing else, and an open repaint sequence is the same event still publishing
+  // its result. Those are the only renders allowed to reuse mounted windows.
+  const presentationRepaint = Boolean(previous && (options.presentation !== previous.options.presentation || isWorkspaceRepaint(container)));
   if (presentationRepaint) {
     // Presentation changes repaint table classes and bar layers, which the
     // incremental selection path does not touch.
@@ -3227,9 +3254,9 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
    * deliberately takes the rebuild path because the incremental update does not
    * touch table classes. Reattaching the same nodes lets each window's own
    * refresher reformat what is already on screen instead of reloading the window
-   * under the user. Only a presentation repaint may do this: any other rebuild
-   * has to remount so the page re-reads its service, and a node stamped for
-   * another project or locale is dropped for the same reason.
+   * under the user. Only a presentation repaint may do this: a rebuild for any
+   * other reason has to remount so the page re-reads its service, and a node
+   * stamped for another project or locale is dropped for the same reason.
    */
   const preservedPages: { selector: string; node: HTMLElement }[] = presentationRepaint
     ? MOUNTED_REGISTER_PAGES.flatMap((selector) => {
