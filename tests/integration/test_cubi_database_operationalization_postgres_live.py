@@ -20,6 +20,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import unquote
@@ -32,6 +33,7 @@ from construction_pm.deployment.migrations import (
     MigrationError,
     apply_migrations,
 )
+from construction_pm.deployment.schema import initialize_production_schema
 from construction_pm.deployment.production_runtime import (
     ProductionRuntime,
     ProductionSettings,
@@ -341,6 +343,54 @@ def test_migration_ledger_is_versioned_idempotent_and_reports_drift():
     finally:
         connection.execute(f'DROP SCHEMA "{schema}" CASCADE')
         connection.close()
+
+
+def test_two_cold_starts_apply_every_step_exactly_once():
+    """Concurrent instances must serialize the bootstrap, not race it."""
+
+    import psycopg
+
+    schema = _schema_name("cubi_lock")
+    setup = psycopg.connect(os.environ["CONSTRUCTION_PM_POSTGRES_DSN"], autocommit=True)
+    try:
+        setup.execute(f'CREATE SCHEMA "{schema}"')
+    finally:
+        setup.close()
+
+    reports: list = []
+    failures: list[BaseException] = []
+
+    def boot() -> None:
+        connection = psycopg.connect(
+            os.environ["CONSTRUCTION_PM_POSTGRES_DSN"],
+            options=f"-c search_path={schema}",
+        )
+        try:
+            reports.append(initialize_production_schema(connection))
+            connection.commit()
+        except BaseException as error:  # noqa: BLE001 - reported as a test failure
+            failures.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=boot) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=180)
+
+    cleanup = psycopg.connect(os.environ["CONSTRUCTION_PM_POSTGRES_DSN"], autocommit=True)
+    try:
+        cleanup.execute(f'DROP SCHEMA "{schema}" CASCADE')
+    finally:
+        cleanup.close()
+
+    assert not failures, failures
+    assert len(reports) == 2
+    assert sum(len(report.applied) for report in reports) == len(PRODUCTION_STEPS)
+    assert all(
+        report.ledger_version == PRODUCTION_STEPS[-1].version for report in reports
+    )
 
 
 def test_structural_drift_can_fail_closed():
