@@ -91,11 +91,13 @@ test("enterprise tier is independent from project roles", () => {
   assert.equal(isEnterpriseWriter(["enterprise_user"]), true);
   assert.equal(isEnterpriseWriter(["project_admin"]), false);
 
-  const denied = environmentAccess({
+  const personal = environmentAccess({
     user_id: "u-1", tenant_id: "t-1", roles: ["project_admin"],
   } as never);
-  assert.equal(denied.enterprise.allowed, false);
-  assert.equal(denied.engineering.allowed, true);
+  assert.equal(personal.enterprise.allowed, true);
+  assert.equal(personal.enterprise.tier, null);
+  assert.match(personal.enterprise.reason, /personal Enterprise workspace/i);
+  assert.equal(personal.engineering.allowed, true);
 
   const allowed = environmentAccess({
     user_id: "u-2", tenant_id: "t-1", roles: ["project_admin", "enterprise_admin"],
