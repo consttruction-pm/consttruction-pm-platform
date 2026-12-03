@@ -42,6 +42,9 @@ class AuthorizationContext:
     user_id: str
     roles: FrozenSet[str] = frozenset()
     shared_reference: bool = False
+    # True only when the repository resolves this account as owner of this
+    # personal project. It is never inferred from an account or org role.
+    personal_owner: bool = False
 
     def validate(self) -> None:
         for name, value in (("tenant_id", self.tenant_id), ("project_id", self.project_id), ("user_id", self.user_id)):
@@ -51,6 +54,8 @@ class AuthorizationContext:
             raise AuthorizationError("INVALID_AUTHORIZATION_ROLES")
         if not isinstance(self.shared_reference, bool):
             raise AuthorizationError("INVALID_AUTHORIZATION_SHARED_REFERENCE")
+        if not isinstance(self.personal_owner, bool):
+            raise AuthorizationError("INVALID_AUTHORIZATION_PERSONAL_OWNER")
 
 
 class AuthorizationPolicy(Protocol):
@@ -98,7 +103,12 @@ class RoleBasedAuthorizationPolicy:
 
     def is_allowed(self, context: AuthorizationContext, permission: Permission) -> bool:
         context.validate()
+        # The reserved site owner precedes ordinary project/reference limits.
+        if is_platform_owner(context.roles):
+            return True
         if context.shared_reference and permission is Permission.PROJECT_READ:
+            return True
+        if context.personal_owner:
             return True
         roles = effective_project_roles(context.roles)
         return any(
