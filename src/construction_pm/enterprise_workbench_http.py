@@ -1154,10 +1154,22 @@ class EnterpriseWorkbenchHttpMiddleware:
             value = payload.get(field)
             if value is None or (isinstance(value, str) and not value.strip()):
                 raise EnterpriseApiError(400, f"{field.upper()}_REQUIRED")
-        if kind == "memberships" and str(payload.get("role")) not in {
-            "owner", "admin", "project_manager", "approver", "field_worker", "member", "viewer",
-        }:
-            raise EnterpriseApiError(400, "MEMBERSHIP_ROLE_INVALID")
+        if kind == "memberships":
+            if str(payload.get("role")) not in {
+                "owner", "admin", "project_manager", "approver", "field_worker", "member", "viewer",
+            }:
+                raise EnterpriseApiError(400, "MEMBERSHIP_ROLE_INVALID")
+            project_role = str(payload.get("project_role") or "viewer")
+            if project_role not in {"viewer", "planner", "project_admin"}:
+                raise EnterpriseApiError(400, "MEMBERSHIP_PROJECT_ROLE_INVALID")
+            project_ids = payload.get("scope_project_ids", [])
+            if (
+                not isinstance(project_ids, list)
+                or len(project_ids) > 500
+                or any(not isinstance(item, str) or not item.strip() for item in project_ids)
+                or len(set(project_ids)) != len(project_ids)
+            ):
+                raise EnterpriseApiError(400, "MEMBERSHIP_PROJECT_SCOPE_INVALID")
         email = payload.get("email")
         if isinstance(email, str) and not email.strip():
             # Forms submit untouched optional text fields as "". A blank email
