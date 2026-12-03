@@ -90,11 +90,12 @@ class EnterpriseOrganizationAccessService:
     def create_team(self, session_id: str, name: str) -> EnterpriseTeam:
         session = self._session(session_id)
         roles = frozenset(getattr(session, "roles", ()))
-        # Team is a Pro entitlement, not a standalone subscription. Until billing
-        # provisions this server-side claim, creation fails closed.
-        if "pro_monthly_active" not in roles:
+        is_platform_owner = "global_admin" in roles
+        # The unique site owner is exempt from product-tier and organization-role
+        # gates. Ordinary users still need their own Pro entitlement and org role.
+        if not is_platform_owner and "pro_monthly_active" not in roles:
             raise OrganizationAccessDenied("ACTIVE_PRO_ENTITLEMENT_REQUIRED")
-        if "enterprise_admin" not in roles:
+        if not is_platform_owner and "enterprise_admin" not in roles:
             raise OrganizationAccessDenied("ENTERPRISE_ADMIN_REQUIRED")
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
             raise OrganizationAccessError("TEAM_NAME_INVALID")
@@ -168,7 +169,9 @@ class EnterpriseOrganizationAccessService:
             raise OrganizationAccessDenied("TEAM_NOT_FOUND_OR_INACTIVE")
         return team
 
-    def _require_manager(self, session: object, team: EnterpriseTeam) -> EnterpriseTeamMembership:
+    def _require_manager(self, session: object, team: EnterpriseTeam) -> EnterpriseTeamMembership | None:
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return None
         membership = self._repository.get_membership(team.tenant_id, team.team_id, session.user_id)
         if membership is None or membership.status != "active" or membership.role not in {"owner", "admin"}:
             raise OrganizationAccessDenied("TEAM_ADMIN_PERMISSION_REQUIRED")
