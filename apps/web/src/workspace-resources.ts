@@ -6,9 +6,9 @@ import {
   type AssignmentRecord,
 } from "./workspace-assignments.js";
 import { loadCalendarCatalogue } from "./workspace-calendars.js";
-import { formatCostValue, formatStoredRate } from "./workspace-formats.js";
+import { formatCostValue, formatDisplayDate, formatStoredRate } from "./workspace-formats.js";
 import { DEFAULT_PRESENTATION, type DisplayFormats, type WorkspacePresentation } from "./workspace-presentation.js";
-import type { WorkspaceCalendarRecord } from "./workspace-model.js";
+import type { WorkspaceCalendarMode, WorkspaceCalendarRecord } from "./workspace-model.js";
 import {
   buildResourceUsage,
   groupResourceUsageBuckets,
@@ -117,6 +117,12 @@ export type ResourcePageOptions = {
   locale: string;
   /** User preferences that govern the usage profile's rate and cost forms. */
   presentation?: WorkspacePresentation;
+  /**
+   * Calendar the project's dates are read in, from the same workspace state the
+   * activity grid formats with. Without it the effective-dated tables could only
+   * ever print the stored ISO form.
+   */
+  calendarMode?: WorkspaceCalendarMode;
 };
 
 function text(locale: string, en: string, fa: string): string {
@@ -697,12 +703,19 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
   host.dataset.resourcesMounted = "true";
   const { transport, context, locale } = options;
   let pagePresentation = options.presentation ?? DEFAULT_PRESENTATION;
+  let pageCalendarMode: WorkspaceCalendarMode = options.calendarMode ?? "gregorian";
   const rateFormats = (): DisplayFormats => pagePresentation.formats;
   // One money form for the whole window: the register's cost columns and the Usage
   // profile print the same stored decimal through the Currency preference, so the
   // table cannot disagree with the tab beneath it.
   const money = (value: string | null): string =>
     value === null ? "—" : formatCostValue(value, rateFormats()) ?? value;
+  /**
+   * A stored day printed in the preferred form. The Dates tab is a display rule,
+   * so only cells and messages go through here; the raw ISO stays in the `data-*`
+   * attributes and in the `<input type="date">` values the write path reads.
+   */
+  const day = (value: string): string => formatDisplayDate(value, pageCalendarMode, pagePresentation.formats);
   const state: PageState = {
     status: "loading",
     errorCode: null,
@@ -872,10 +885,10 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     const aggregates = `
       ${field(say("Assignments", "تخصیص‌ها"), String(row.assignments.length))}
       ${field(say("Budgeted Units", "واحد بودجه"), row.budgetedUnits)}
-      ${field(say("Planned Cost", "هزینه برنامه‌ای"), row.plannedCost)}
-      ${field(say("Actual Cost", "هزینه واقعی"), row.actualCost)}
+      ${field(say("Planned Cost", "هزینه برنامه‌ای"), money(row.plannedCost))}
+      ${field(say("Actual Cost", "هزینه واقعی"), money(row.actualCost))}
       ${field(say("Latest Max Units", "آخرین حداکثر واحد"), row.latestMaxUnits)}
-      ${field(say("Capacity Effective From", "اعتبار ظرفیت از"), row.latestEffectiveFrom)}
+      ${field(say("Capacity Effective From", "اعتبار ظرفیت از"), row.latestEffectiveFrom === null ? null : day(row.latestEffectiveFrom))}
       ${field(say("Currencies", "ارزها"), [...new Set(row.assignments.map((item) => item.currency).filter((value): value is string => !!value))].join(", ") || null)}`;
     if (!master) {
       return `<section class="cp-calendar-editor-panel" data-resource-panel="general">
@@ -918,7 +931,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     if (!row.capacities.length) {
       return `<section class="cp-calendar-editor-panel" data-resource-panel="capacity"><div class="cp-calendar-empty">${escapeHtml(say("No capacity segment is stored for this resource.", "هیچ بازه ظرفیتی برای این منبع ذخیره نشده است."))}</div></section>`;
     }
-    const rows = row.capacities.map((segment) => `<tr><td>${escapeHtml(segment.maxUnits)}</td><td>${escapeHtml(segment.unitBasis)}</td><td>${escapeHtml(segment.hoursPerTimePeriod ?? "—")}</td><td>${escapeHtml(segment.unitsPerHour ?? "—")}</td><td>${escapeHtml(segment.effectiveFrom)}</td><td>${escapeHtml(segment.effectiveTo ?? say("Open-ended", "بدون پایان"))}</td></tr>`).join("");
+    const rows = row.capacities.map((segment) => `<tr><td>${escapeHtml(segment.maxUnits)}</td><td>${escapeHtml(segment.unitBasis)}</td><td>${escapeHtml(segment.hoursPerTimePeriod ?? "—")}</td><td>${escapeHtml(segment.unitsPerHour ?? "—")}</td><td>${escapeHtml(day(segment.effectiveFrom))}</td><td>${escapeHtml(segment.effectiveTo === null ? say("Open-ended", "بدون پایان") : day(segment.effectiveTo))}</td></tr>`).join("");
     return `<section class="cp-calendar-editor-panel" data-resource-panel="capacity"><div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Max Units", "حداکثر واحد"))}</th><th>${escapeHtml(say("Unit Basis", "مبنای واحد"))}</th><th>${escapeHtml(say("Hours per Time Period", "ساعت در دوره"))}</th><th>${escapeHtml(say("Units per Hour", "واحد در ساعت"))}</th><th>${escapeHtml(say("Effective From", "اعتبار از"))}</th><th>${escapeHtml(say("Effective To", "اعتبار تا"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
@@ -934,7 +947,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
   function renderRates(row: ResourceRow): string {
     const draft = state.rateDraft;
     const table = row.rates.length
-      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Rate", "نرخ"))}</th><th>${escapeHtml(say("Basis", "مبنا"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say("Effective From", "اعتبار از"))}</th><th>${escapeHtml(say("Effective To", "اعتبار تا"))}</th></tr></thead><tbody>${row.rates.map((rate) => `<tr><td>${escapeHtml(money(rate.rate))}</td><td>${escapeHtml(rate.basis)}</td><td>${escapeHtml(rate.currency)}</td><td>${escapeHtml(rate.unit)}</td><td>${escapeHtml(rate.effectiveFrom)}</td><td>${escapeHtml(rate.effectiveTo ?? say("Open-ended", "بدون پایان"))}</td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Rate", "نرخ"))}</th><th>${escapeHtml(say("Basis", "مبنا"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say("Effective From", "اعتبار از"))}</th><th>${escapeHtml(say("Effective To", "اعتبار تا"))}</th></tr></thead><tbody>${row.rates.map((rate) => `<tr><td>${escapeHtml(money(rate.rate))}</td><td>${escapeHtml(rate.basis)}</td><td>${escapeHtml(rate.currency)}</td><td>${escapeHtml(rate.unit)}</td><td>${escapeHtml(day(rate.effectiveFrom))}</td><td>${escapeHtml(rate.effectiveTo === null ? say("Open-ended", "بدون پایان") : day(rate.effectiveTo))}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="cp-calendar-empty">${escapeHtml(say("No rate fact is stored for this resource.", "هیچ نرخ ذخیره‌شده‌ای برای این منبع وجود ندارد."))}</div>`;
     const basisOptions = RESOURCE_RATE_BASES.map((basis) => `<option value="${basis}" ${draft.basis === basis ? "selected" : ""}>${escapeHtml(rateBasisLabel(basis))}</option>`).join("");
     const form = `<form data-resource-rate-form class="cp-calendar-fields cp-resource-rate-form">
@@ -1082,7 +1095,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       const formats = rateFormats();
       const rate = formatStoredRate(entry.unitsPerTime, entry.basis, entry.hoursPerTimePeriod, formats);
       const cost = entry.demandCost === null ? null : formatCostValue(entry.demandCost, formats);
-      return `<tr data-resource-usage-row data-period-start="${escapeHtml(entry.periodStart)}" data-status="${escapeHtml(entry.status)}"><td>${escapeHtml(entry.periodStart)}</td><td>${escapeHtml(entry.demandUnits ?? "—")}</td><td>${escapeHtml(cost ?? entry.demandCost ?? "—")}</td><td>${entry.assignmentIds.length}</td><td>${escapeHtml(rate ?? "—")}</td><td>${escapeHtml(entry.basis ?? "—")}</td><td>${escapeHtml(entry.capacity ?? "—")}</td><td>${escapeHtml(entry.excess ?? "—")}</td><td>${escapeHtml(usageStatusLabel(entry.status))}</td></tr>`;
+      return `<tr data-resource-usage-row data-period-start="${escapeHtml(entry.periodStart)}" data-status="${escapeHtml(entry.status)}"><td>${escapeHtml(day(entry.periodStart))}</td><td>${escapeHtml(entry.demandUnits ?? "—")}</td><td>${escapeHtml(cost ?? entry.demandCost ?? "—")}</td><td>${entry.assignmentIds.length}</td><td>${escapeHtml(rate ?? "—")}</td><td>${escapeHtml(entry.basis ?? "—")}</td><td>${escapeHtml(entry.capacity ?? "—")}</td><td>${escapeHtml(entry.excess ?? "—")}</td><td>${escapeHtml(usageStatusLabel(entry.status))}</td></tr>`;
     };
     const rows = entries.map(usageRow).join("");
     const overallocated = entries.filter((entry) => entry.status === "overallocated").length;
@@ -1104,16 +1117,22 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       const demand = bucket.demandUnits ?? "—";
       const numeric = bucket.demandUnits === null ? 0 : Number(bucket.demandUnits);
       const height = maxDemand > 0 && Number.isFinite(numeric) ? Math.max(2, Math.round((numeric / maxDemand) * 100)) : 0;
+      // A day or week bar is captioned with the same dates the table row prints, so
+      // the caption follows the Dates preference. A month bucket is a period label
+      // rather than a date, so it keeps its year-month grouping; the stored ISO
+      // values stay untouched in data-bucket-start and data-bucket-end.
+      const from = day(bucket.bucketStart);
+      const to = day(bucket.bucketEnd);
       const label = state.usageTimescale === "day"
-        ? bucket.bucketStart
+        ? from
         : state.usageTimescale === "week"
-          ? `${bucket.bucketStart} → ${bucket.bucketEnd}`
+          ? `${from} → ${to}`
           : bucket.bucketStart.slice(0, 7);
       const periods = bucket.periodStarts.length;
       const title = say(
-        `${bucket.bucketStart} to ${bucket.bucketEnd}: ${demand} stored units from ${periods} stored period(s)` +
+        `${from} to ${to}: ${demand} stored units from ${periods} stored period(s)` +
           (bucket.overallocatedPeriods ? `, ${bucket.overallocatedPeriods} overallocated` : ""),
-        `${bucket.bucketStart} تا ${bucket.bucketEnd}: ${demand} واحد ذخیره‌شده از ${periods} دورهٔ ذخیره‌شده` +
+        `${from} تا ${to}: ${demand} واحد ذخیره‌شده از ${periods} دورهٔ ذخیره‌شده` +
           (bucket.overallocatedPeriods ? `، ${bucket.overallocatedPeriods} اضافه‌تخصیص` : ""),
       );
       return `<div class="cp-usage-bar${bucket.overallocatedPeriods ? " is-overallocated" : ""}" data-resource-usage-bar data-bucket-start="${escapeHtml(bucket.bucketStart)}" data-bucket-end="${escapeHtml(bucket.bucketEnd)}" data-demand="${escapeHtml(demand)}" data-periods="${periods}" title="${escapeHtml(title)}">
@@ -1172,8 +1191,13 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
 
   resourcePageRefreshers.set(host, (next) => {
     const presentation = next.presentation ?? DEFAULT_PRESENTATION;
-    if (presentation.formats === pagePresentation.formats) return;
+    const calendarMode = next.calendarMode ?? "gregorian";
+    /* The old guard compared the formats object only, so a project switch that moved
+       the calendar without touching a preference left every date in the previous
+       calendar's reading. */
+    if (presentation.formats === pagePresentation.formats && calendarMode === pageCalendarMode) return;
     pagePresentation = presentation;
+    pageCalendarMode = calendarMode;
     render();
   });
 
@@ -1405,17 +1429,19 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
           render();
           return;
         }
+        /* The confirmation repeats what the table now shows, so it is printed through
+           the same Currency and Dates forms instead of quoting the raw payload. */
         const superseded = result.data.superseded?.effectiveTo
           ? say(
-              ` The previous open-ended rate now ends ${result.data.superseded.effectiveTo}.`,
-              ` نرخ بدون پایان قبلی اکنون در ${result.data.superseded.effectiveTo} پایان می‌یابد.`,
+              ` The previous open-ended rate now ends ${day(result.data.superseded.effectiveTo)}.`,
+              ` نرخ بدون پایان قبلی اکنون در ${day(result.data.superseded.effectiveTo)} پایان می‌یابد.`,
             )
           : "";
         state.notice = {
           kind: "ok",
           message: say(
-            `Rate ${result.data.rate.rate} stored effective ${result.data.rate.effectiveFrom}.`,
-            `نرخ ${result.data.rate.rate} با اعتبار از ${result.data.rate.effectiveFrom} ذخیره شد.`,
+            `Rate ${money(result.data.rate.rate)} stored effective ${day(result.data.rate.effectiveFrom)}.`,
+            `نرخ ${money(result.data.rate.rate)} با اعتبار از ${day(result.data.rate.effectiveFrom)} ذخیره شد.`,
           ) + superseded,
         };
         state.rateDraft = emptyRateDraft();

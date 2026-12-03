@@ -722,7 +722,7 @@ async function main() {
       state = await page.evaluate(assignmentsState);
       assert(state.periodRows.length === 2, `period rows ${state.periodRows.length}`);
       assert(JSON.stringify(state.periodRows.map((row) => row.start)) === JSON.stringify(["2026-12-01", "2027-01-01"]), `period order ${state.periodRows.map((row) => row.start)}`);
-      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", "961"]), `period totals ${state.periodTotals}`);
+      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", displayCost("961")]), `period totals ${state.periodTotals}`);
       assert(state.periodNotice?.kind === "ok", `period notice ${state.periodNotice?.text}`);
 
       api = await readApi(page);
@@ -731,6 +731,12 @@ async function main() {
       assert(periods[0].units === "8" && periods[0].cost === "640.75", `API first period ${JSON.stringify(periods[0])}`);
       assert(periods[1].units === "4" && periods[1].cost === "320.25", `API second period ${JSON.stringify(periods[1])}`);
       assert(periods[0].activity_id === api.assignments.find((item) => item.assignment_id === ID_A).activity_id, "period activity does not match its assignment");
+      // The spreadsheet is the same window as the register, so its day column and its
+      // cost column print in the forms the preferences choose; the stored strings stay
+      // the ones the API returned.
+      assert(JSON.stringify(state.periodRows.map((row) => row.cells)) === JSON.stringify(
+        periods.map((item) => [item.period_start, item.units, displayCost(item.cost)]),
+      ), `period cells ${JSON.stringify(state.periodRows.map((row) => row.cells))}`);
       await capture(page, "10-spreadsheet-periods");
       return { periods: periods.map((item) => [item.period_start, item.units, item.cost]) };
     });
@@ -759,7 +765,8 @@ async function main() {
       await selectTab(page, "profile", "[data-assignment-profile-summary]");
       const state = await page.evaluate(assignmentsState);
       assert(state.activeTab === "profile", `active tab ${state.activeTab}`);
-      assert(state.profileSummary === "Units 12 · Cost 961 · Peak 8 over 2 period(s)", `profile summary ${state.profileSummary}`);
+      // The summary's cost is money, so it carries the Currency form like the register.
+      assert(state.profileSummary === `Units 12 · Cost ${displayCost("961")} · Peak 8 over 2 period(s)`, `profile summary ${state.profileSummary}`);
       assert(state.bars.length === 2, `profile bars ${state.bars.length}`);
       assert(JSON.stringify(state.bars.map((bar) => [bar.start, bar.units, bar.height])) === JSON.stringify([
         ["2026-12-01", "8", "100%"],
@@ -820,7 +827,7 @@ async function main() {
       await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
       state = await page.evaluate(assignmentsState);
       assert(state.periodRows.length === 2, `period rows after refresh ${state.periodRows.length}`);
-      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", "961"]), `period totals after refresh ${state.periodTotals}`);
+      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", displayCost("961")]), `period totals after refresh ${state.periodTotals}`);
       await capture(page, "14-reloaded-from-server");
       return { assignments: state.rows.length, periods: state.periodRows.length };
     });
@@ -924,7 +931,56 @@ async function main() {
         unchanged?.units_per_time === "8" && unchanged?.units_per_time_period === "day",
         `preference changed stored rate: ${JSON.stringify([unchanged?.units_per_time, unchanged?.units_per_time_period])}`,
       );
-      return { storedRate: [stored.units_per_time, stored.units_per_time_period, stored.hours_per_units_time_period], asDuration, asPercent, costBefore, costWithSymbol, backToDuration };
+
+      /* Dates tab: the spreadsheet column and the profile tick are the only dates this
+         window prints, and both come from the same presentation path as the grid. */
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      const beforeDates = (await page.evaluate(assignmentsState)).periodRows;
+      assert(beforeDates[0].cells[0] === "2026-12-01", `period cell before the Dates preference ${beforeDates[0].cells[0]}`);
+      await openPreferences(page);
+      await setPreference(page, 'input[name="formats.dateOrder"][value="day-first"]', "day-first");
+      await setPreference(page, 'input[name="formats.monthName"]', true);
+      await setPreference(page, 'select[name="formats.separator"]', "/");
+      await applyPreferences(page);
+      // Applying a preference repaints the window body, so the selection is chosen
+      // again before the panel is read (knownGaps.preferences-remount-window).
+      await waitForRegister(page);
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      const afterDates = (await page.evaluate(assignmentsState)).periodRows;
+      assert(afterDates[0].cells[0] === "01/Dec/2026", `period cell after the Dates preference ${afterDates[0].cells[0]}`);
+      assert(afterDates[0].start === "2026-12-01", `data-period-start moved: ${afterDates[0].start}`);
+      await capture(page, "17-preference-dates-spreadsheet");
+
+      await selectTab(page, "profile", "[data-assignment-profile-summary]");
+      const tick = await page.evaluate(`(() => ({
+        label: document.querySelector("[data-assignment-profile-bar] em")?.textContent?.trim() ?? null,
+        stored: document.querySelector("[data-assignment-profile-bar]")?.dataset.periodStart ?? null,
+      }))()`);
+      assert(tick.label === "01/Dec", `profile tick reads ${tick.label}`);
+      assert(tick.stored === "2026-12-01", `profile bar data-period-start moved: ${tick.stored}`);
+      await capture(page, "18-preference-dates-profile");
+
+      await openPreferences(page);
+      await setPreference(page, 'input[name="formats.dateOrder"][value="year-first"]', "year-first");
+      await setPreference(page, 'input[name="formats.monthName"]', false);
+      await setPreference(page, 'select[name="formats.separator"]', "-");
+      await applyPreferences(page);
+      await waitForRegister(page);
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      const restoredDates = (await page.evaluate(assignmentsState)).periodRows;
+      assert(restoredDates[0].cells[0] === "2026-12-01", `period cell after restoring ${restoredDates[0].cells[0]}`);
+      return {
+        storedRate: [stored.units_per_time, stored.units_per_time_period, stored.hours_per_units_time_period],
+        asDuration,
+        asPercent,
+        costBefore,
+        costWithSymbol,
+        backToDuration,
+        dates: { before: beforeDates[0].cells[0], after: afterDates[0].cells[0], tick: tick.label, restored: restoredDates[0].cells[0] },
+      };
     });
 
     api = await readApi(page);
