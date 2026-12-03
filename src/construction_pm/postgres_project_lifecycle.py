@@ -233,6 +233,40 @@ class PostgresProjectRepository(ProjectRepository):
         ).fetchall()
         return tuple(_summary(r) for r in rows)
 
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        row = self._connection.execute(
+            "SELECT CASE "
+            "WHEN EXISTS (SELECT 1 FROM cubi_reference_project r "
+            "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id) THEN 'viewer' "
+            "WHEN EXISTS (SELECT 1 FROM project_org_binding b "
+            "WHERE b.tenant_id=p.tenant_id AND b.project_id=p.project_id) "
+            "AND COALESCE(m.project_role, 'viewer')='owner' THEN 'viewer' "
+            "ELSE COALESCE(m.project_role, 'viewer') END "
+            "FROM project_lifecycle_projects p "
+            "LEFT JOIN project_lifecycle_memberships m "
+            "ON m.tenant_id=p.tenant_id AND m.project_id=p.project_id AND m.user_id=%s "
+            "WHERE p.tenant_id=%s AND p.project_id=%s",
+            (user_id, tenant_id, project_id),
+        ).fetchone()
+        return frozenset() if row is None else frozenset({str(row[0])})
+
+    def is_personal_owner(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> bool:
+        row = self._connection.execute(
+            "SELECT 1 FROM project_lifecycle_memberships m "
+            "WHERE m.tenant_id=%s AND m.project_id=%s AND m.user_id=%s "
+            "AND m.project_role='owner' "
+            "AND NOT EXISTS (SELECT 1 FROM project_org_binding b "
+            "WHERE b.tenant_id=m.tenant_id AND b.project_id=m.project_id) "
+            "AND NOT EXISTS (SELECT 1 FROM cubi_reference_project r "
+            "WHERE r.tenant_id=m.tenant_id AND r.project_id=m.project_id)",
+            (tenant_id, project_id, user_id),
+        ).fetchone()
+        return row is not None
+
     def get_for_user(self, tenant_id: str, project_id: str, user_id: str) -> ProjectSummary | None:
         row = self._connection.execute(
             self._SELECT
@@ -321,8 +355,9 @@ class PostgresProjectRepository(ProjectRepository):
             ),
         )
         self._connection.execute(
-            "INSERT INTO project_lifecycle_memberships (tenant_id, project_id, user_id) "
-            "VALUES (%s,%s,%s)",
+            "INSERT INTO project_lifecycle_memberships "
+            "(tenant_id, project_id, user_id, project_role) "
+            "VALUES (%s,%s,%s,'owner')",
             (tenant_id, project_id, user_id),
         )
         return ProjectSummary(
