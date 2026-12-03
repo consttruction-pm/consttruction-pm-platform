@@ -1050,7 +1050,10 @@ class PreviewStore:
             "WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=preview_project.project_id))))",
+            "WHERE value=preview_project.project_id)) OR EXISTS ("
+            "SELECT 1 FROM preview_project_scoped_membership sm "
+            "WHERE sm.tenant_id=preview_project.tenant_id AND sm.user_id=? "
+            "AND sm.status='active' AND sm.project_id=preview_project.project_id)))",
             (
                 name,
                 description,
@@ -1073,6 +1076,8 @@ class PreviewStore:
                 project_id,
                 expected_revision,
                 1 if platform_owner else 0,
+                user_id,
+                user_id,
                 user_id,
                 user_id,
             ),
@@ -1126,8 +1131,11 @@ class PreviewStore:
                 "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=? "
                 "AND tm.status='active' AND t.status='active' "
                 "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-                "WHERE value=p.project_id))))",
-                (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id),
+                "WHERE value=p.project_id)) OR EXISTS ("
+                "SELECT 1 FROM preview_project_scoped_membership sm "
+                "WHERE sm.tenant_id=p.tenant_id AND sm.user_id=? "
+                "AND sm.status='active' AND sm.project_id=p.project_id)))",
+                (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id, user_id),
             ).fetchone()
             if row is None:
                 if owns_transaction:
@@ -1154,8 +1162,11 @@ class PreviewStore:
                 "WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=? "
                 "AND tm.status='active' AND t.status='active' "
                 "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-                "WHERE value=preview_project.project_id))))",
-                (status, tenant_id, project_id, expected_revision, 1 if platform_owner else 0, user_id, user_id),
+                "WHERE value=preview_project.project_id)) OR EXISTS ("
+                "SELECT 1 FROM preview_project_scoped_membership sm "
+                "WHERE sm.tenant_id=preview_project.tenant_id AND sm.user_id=? "
+                "AND sm.status='active' AND sm.project_id=preview_project.project_id)))",
+                (status, tenant_id, project_id, expected_revision, 1 if platform_owner else 0, user_id, user_id, user_id),
             )
             if cursor.rowcount != 1:
                 if owns_transaction:
@@ -1248,7 +1259,10 @@ class PreviewStore:
             "WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=preview_project.project_id))))",
+            "WHERE value=preview_project.project_id)) OR EXISTS ("
+            "SELECT 1 FROM preview_project_scoped_membership sm "
+            "WHERE sm.tenant_id=preview_project.tenant_id AND sm.user_id=? "
+            "AND sm.status='active' AND sm.project_id=preview_project.project_id)))",
             (
                 next_state,
                 next_owner,
@@ -1282,9 +1296,12 @@ class PreviewStore:
             "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=e.project_id)))) "
+            "WHERE value=e.project_id)) OR EXISTS ("
+            "SELECT 1 FROM preview_project_scoped_membership sm "
+            "WHERE sm.tenant_id=e.tenant_id AND sm.user_id=? "
+            "AND sm.status='active' AND sm.project_id=e.project_id))) "
             "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id),
+            (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id, user_id),
         ).fetchall()
         return tuple(
             ProjectStatusEvent(
@@ -1401,9 +1418,12 @@ class PreviewStore:
             "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=e.project_id)))) "
+            "WHERE value=e.project_id)) OR EXISTS ("
+            "SELECT 1 FROM preview_project_scoped_membership sm "
+            "WHERE sm.tenant_id=e.tenant_id AND sm.user_id=? "
+            "AND sm.status='active' AND sm.project_id=e.project_id))) "
             "ORDER BY e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id),
+            (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id, user_id),
         ).fetchall()
         return tuple(
             ProjectDefaultsApplicationEvent(
