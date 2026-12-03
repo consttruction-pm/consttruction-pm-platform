@@ -27,8 +27,8 @@ Rules enforced by the server and the clients:
 | A valid requested deep link is preserved | `/login?next=/cubi/enterprise/dashboard` and `/app?project=…&view=live` survive; `_safe_next` canonicalizes `/app?project=…` to `&view=live` | Unit and HTTP tests |
 | An invalid or hostile `next` never becomes Engineering | non-local, protocol-relative, backslash, control-character and fragment values fall back to `/workbench/` | `_safe_next` matrix tests |
 | `/enterprise` is retired as an Engineering route | answers `308` to `/cubi/` and never serves `app.html` | HTTP tests and probe |
-| Enterprise is gated by Enterprise roles | `/cubi/enterprise/*` requires `enterprise_admin`/`enterprise_user`/`enterprise_viewer` (or `global_admin`); other roles get `303 /workbench/` | Planner, Project administrator, Viewer and New account all redirected |
-| Enterprise entitlement is independent of Engineering projects | the workbench probe reads the Enterprise tier, not project membership | `probeEnterprise` 2xx / 403 / other states |
+| Personal Enterprise shell is available to every authenticated user | `/cubi/enterprise/*` serves the signed-in personal shell; personal records are owner-scoped and organization/project records are checked by their own grants | authenticated user with no organization can enter; anonymous user is still redirected to login |
+| Organization and project data remain independently gated | organization records require membership in that organization; project-linked records require the exact project's project role | cross-organization and cross-project denial tests; membership in Org A does not grant access to personal data or Org B |
 | Transient probe failure is not a permanent denial | 5xx/network → `server_unknown`, card shows retry and the explanation; only 403 maps to `no_server_grant` | `personal-workbench.test.ts` |
 | Sign-out ends the session and returns to sign-in | `DELETE /api/session` revokes the preview session; `/preview/logout` and `/logout` redirect to `/login` | Session 401 after sign-out; re-login succeeds |
 
