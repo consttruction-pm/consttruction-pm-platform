@@ -859,10 +859,9 @@ class EnterpriseWorkbenchHttpMiddleware:
         return not (path == "/api/enterprise/tasks" or path.startswith("/api/enterprise/tasks/"))
 
     def _handle(self, method: str, path: str, environ: Mapping[str, object]):
+        session_id = self._session_id(environ)
         session = self._session(environ)
-        role_set = frozenset(getattr(session, "roles", ()))
         parts = [unquote(part) for part in path.strip("/").split("/")]
-        # parts = ["api","enterprise", kind, id?, action?]
         if len(parts) < 3:
             raise EnterpriseApiError(404, "ROUTE_NOT_FOUND")
         kind = parts[2]
@@ -871,28 +870,40 @@ class EnterpriseWorkbenchHttpMiddleware:
         if kind == "audit":
             if method != "GET":
                 raise EnterpriseApiError(405, "METHOD_NOT_ALLOWED")
-            self._require_read(role_set)
-            return 200, {"contract_version": "cubi-enterprise-audit.v1", "items": list(self._store.audit(session.tenant_id))}
+            items = [
+                item for item in self._store.audit(session.tenant_id, limit=500)
+                if item.get("actor_id") == session.user_id
+            ]
+            return 200, {"contract_version": "cubi-enterprise-audit.v1", "items": items}
         if kind not in _KINDS:
             raise EnterpriseApiError(404, "ROUTE_NOT_FOUND")
         if len(parts) == 3:
             if method == "GET":
-                self._require_read(role_set)
                 query = parse_qs(str(environ.get("QUERY_STRING", "") or ""), keep_blank_values=False)
+                requested_limit = int(_one(query, "limit") or 100)
+                requested_limit = max(1, min(requested_limit, 500))
                 items = self._store.list(
                     session.tenant_id,
                     kind,
                     status=_one(query, "status"),
                     project_id=_one(query, "project_id"),
                     search=_one(query, "q"),
-                    limit=int(_one(query, "limit") or 100),
+                    limit=500,
                     include_deleted=_one(query, "include_deleted") in {"1", "true", "yes"},
                 )
-                return 200, {"contract_version": f"cubi-enterprise-{kind}.v1", "items": list(items), "next_cursor": None}
+                visible = [
+                    item for item in items
+                    if self._record_authorized(session_id, session, kind, item, write=False)
+                ]
+                return 200, {
+                    "contract_version": f"cubi-enterprise-{kind}.v1",
+                    "items": visible[:requested_limit],
+                    "next_cursor": None,
+                }
             if method == "POST":
-                self._require_write(role_set, kind)
                 payload = self._body(environ)
                 self._validate_payload(kind, payload)
+                self._authorize_new_record(session_id, session, kind, payload)
                 record = self._store.create(
                     session.tenant_id,
                     kind,
@@ -906,11 +917,12 @@ class EnterpriseWorkbenchHttpMiddleware:
         if len(parts) == 5:
             action = parts[4]
             if kind == "approvals" and action == "decisions":
+                approval = self._store.get(session.tenant_id, "approvals", record_id)
                 if method == "GET":
-                    self._require_read(role_set)
+                    self._require_record_access(session_id, session, "approvals", approval, write=False)
                     return 200, {"contract_version": "cubi-enterprise-approval-decisions.v1", "items": list(self._store.decisions(session.tenant_id, record_id))}
                 if method == "POST":
-                    self._require_write(role_set, kind)
+                    self._require_record_access(session_id, session, "approvals", approval, write=True)
                     key = _header(environ, "Idempotency-Key")
                     if not key:
                         raise EnterpriseApiError(400, "IDEMPOTENCY_KEY_REQUIRED")
@@ -922,7 +934,8 @@ class EnterpriseWorkbenchHttpMiddleware:
             if kind == "workflows" and action == "publish":
                 if method != "POST":
                     raise EnterpriseApiError(405, "METHOD_NOT_ALLOWED")
-                self._require_write(role_set, kind)
+                workflow = self._store.get(session.tenant_id, "workflows", record_id)
+                self._require_record_access(session_id, session, "workflows", workflow, write=True)
                 payload = self._body(environ)
                 expected = payload.get("expected_revision")
                 if isinstance(expected, bool) or not isinstance(expected, int):
@@ -934,32 +947,39 @@ class EnterpriseWorkbenchHttpMiddleware:
             if action == "restore":
                 if method != "POST":
                     raise EnterpriseApiError(405, "METHOD_NOT_ALLOWED")
-                self._require_write(role_set, kind)
+                record = self._store.get(session.tenant_id, kind, record_id, include_deleted=True)
+                self._require_record_access(session_id, session, kind, record, write=True)
                 expected = self._body(environ).get("expected_revision")
                 if isinstance(expected, bool) or not isinstance(expected, int):
                     raise EnterpriseApiError(400, "EXPECTED_REVISION_REQUIRED")
-                record = self._store.restore(
+                restored = self._store.restore(
                     session.tenant_id, kind, record_id, actor_id=session.user_id, expected_revision=expected
                 )
-                return 200, {"record": record}
+                return 200, {"record": restored}
             raise EnterpriseApiError(404, "ROUTE_NOT_FOUND")
         if len(parts) == 4:
             if method == "GET":
-                self._require_read(role_set)
-                return 200, {"record": self._store.get(session.tenant_id, kind, record_id)}
+                record = self._store.get(session.tenant_id, kind, record_id)
+                self._require_record_access(session_id, session, kind, record, write=False)
+                return 200, {"record": record}
             if method == "PATCH":
-                self._require_write(role_set, kind)
+                current = self._store.get(session.tenant_id, kind, record_id)
+                self._require_record_access(session_id, session, kind, current, write=True)
                 payload = self._body(environ)
                 expected = payload.pop("expected_revision", None)
                 if isinstance(expected, bool) or not isinstance(expected, int):
                     raise EnterpriseApiError(400, "EXPECTED_REVISION_REQUIRED")
+                for scope_field in ("organization_id", "org_id", "project_id"):
+                    if scope_field in payload and payload[scope_field] != current.get(scope_field):
+                        raise EnterpriseApiError(403, "RECORD_SCOPE_IMMUTABLE")
                 self._validate_kind_fields(kind, payload)
                 record = self._store.update(
                     session.tenant_id, kind, record_id, payload, actor_id=session.user_id, expected_revision=expected
                 )
                 return 200, {"record": record}
             if method == "DELETE":
-                self._require_write(role_set, kind)
+                current = self._store.get(session.tenant_id, kind, record_id)
+                self._require_record_access(session_id, session, kind, current, write=True)
                 expected = self._body_or_empty(environ).get("expected_revision")
                 if isinstance(expected, bool) or not isinstance(expected, int):
                     raise EnterpriseApiError(400, "EXPECTED_REVISION_REQUIRED")
@@ -970,9 +990,9 @@ class EnterpriseWorkbenchHttpMiddleware:
             raise EnterpriseApiError(405, "METHOD_NOT_ALLOWED")
         raise EnterpriseApiError(404, "ROUTE_NOT_FOUND")
 
-    def _session(self, environ: Mapping[str, object]):
+    @staticmethod
+    def _session_id(environ: Mapping[str, object]) -> str:
         from http.cookies import SimpleCookie
-
         cookie = SimpleCookie()
         try:
             cookie.load(str(environ.get("HTTP_COOKIE", "") or ""))
@@ -981,25 +1001,140 @@ class EnterpriseWorkbenchHttpMiddleware:
         morsel = cookie.get("cp_session")
         if morsel is None or not morsel.value:
             raise EnterpriseApiError(401, "SESSION_REQUIRED")
+        return morsel.value
+
+    def _session(self, environ: Mapping[str, object]):
+        session_id = self._session_id(environ)
         try:
-            session = self._lifecycle.get_session(morsel.value, now=_now())
+            session = self._lifecycle.get_session(session_id, now=_now())
         except (ProjectLifecycleError, SessionError) as exc:
             raise EnterpriseApiError(401, "SESSION_REQUIRED") from exc
         if session is None or not getattr(session, "tenant_id", None) or not getattr(session, "user_id", None):
             raise EnterpriseApiError(401, "SESSION_REQUIRED")
         return session
 
-    @staticmethod
-    def _require_read(roles: frozenset[str]) -> None:
-        if not roles & ENTERPRISE_READ_ROLES:
-            raise EnterpriseApiError(403, "ENTERPRISE_ACCESS_DENIED")
+    def _organization_role(self, session: object, organization_id: str) -> str | None:
+        try:
+            organization = self._store.get(session.tenant_id, "organizations", organization_id)
+        except EnterpriseApiError:
+            return None
+        if organization.get("created_by_user_id") == session.user_id:
+            return "owner"
+        memberships = self._store.list(session.tenant_id, "memberships", limit=500)
+        for membership in memberships:
+            member_org = membership.get("organization_id") or membership.get("org_id")
+            if not member_org and isinstance(membership.get("team_id"), str):
+                try:
+                    team = self._store.get(session.tenant_id, "teams", str(membership["team_id"]))
+                    member_org = team.get("organization_id") or team.get("org_id")
+                except EnterpriseApiError:
+                    member_org = None
+            if (
+                str(member_org or "") == organization_id
+                and str(membership.get("user_id") or "") == session.user_id
+                and str(membership.get("status", "active")) == "active"
+            ):
+                role = str(membership.get("role") or "viewer")
+                if role in {"owner", "admin", "project_manager", "approver", "field_worker", "member", "viewer"}:
+                    return role
+        return None
 
-    @staticmethod
-    def _require_write(roles: frozenset[str], kind: str) -> None:
-        if kind in _ADMIN_KINDS and not roles & ENTERPRISE_ADMIN_ROLES:
-            raise EnterpriseApiError(403, "ENTERPRISE_ADMIN_REQUIRED")
-        if not roles & ENTERPRISE_WRITE_ROLES:
-            raise EnterpriseApiError(403, "ENTERPRISE_WRITE_DENIED")
+    def _scope_organization_id(self, kind: str, record: Mapping[str, object]) -> str | None:
+        value = record.get("organization_id") or record.get("org_id")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        team_id = record.get("team_id")
+        if isinstance(team_id, str) and team_id.strip():
+            try:
+                team = self._store.get(str(record.get("tenant_id") or ""), "teams", team_id)
+            except EnterpriseApiError:
+                return None
+            value = team.get("organization_id") or team.get("org_id")
+            return value.strip() if isinstance(value, str) and value.strip() else None
+        if kind == "organizations":
+            record_id = record.get("record_id")
+            return record_id if isinstance(record_id, str) else None
+        return None
+
+    def _project_access(self, session_id: str, project_id: str, *, write: bool) -> bool:
+        from .application.authorization import AuthorizationError, Permission
+        try:
+            self._lifecycle.authorize_project(
+                session_id,
+                project_id,
+                Permission.PROJECT_WRITE if write else Permission.PROJECT_READ,
+                now=_now(),
+            )
+            return True
+        except (ProjectLifecycleError, SessionError, AuthorizationError):
+            return False
+
+    def _record_authorized(
+        self, session_id: str, session: object, kind: str,
+        record: Mapping[str, object], *, write: bool,
+    ) -> bool:
+        project_id = record.get("project_id")
+        if isinstance(project_id, str) and project_id.strip():
+            return self._project_access(session_id, project_id.strip(), write=write)
+        organization_id = self._scope_organization_id(kind, record)
+        if organization_id:
+            role = self._organization_role(session, organization_id)
+            if role is None:
+                return False
+            if not write:
+                return True
+            if role in {"owner", "admin"}:
+                return True
+            if role == "project_manager":
+                return kind not in _ADMIN_KINDS
+            if role == "approver":
+                return kind == "approvals"
+            if role == "field_worker":
+                return kind in {"timesheets", "feedback", "communication"}
+            if role == "member":
+                return kind in {"documents", "communication", "feedback", "timesheets"}
+            return False
+        return record.get("created_by_user_id") == session.user_id
+
+    def _authorize_new_record(
+        self, session_id: str, session: object, kind: str, payload: Mapping[str, object]
+    ) -> None:
+        project_id = payload.get("project_id")
+        if isinstance(project_id, str) and project_id.strip():
+            if not self._project_access(session_id, project_id.strip(), write=True):
+                raise EnterpriseApiError(403, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
+            return
+        organization_id = payload.get("organization_id") or payload.get("org_id")
+        if organization_id is None and isinstance(payload.get("team_id"), str):
+            team_id = str(payload["team_id"])
+            try:
+                team = self._store.get(session.tenant_id, "teams", team_id)
+            except EnterpriseApiError:
+                raise EnterpriseApiError(404, "ENTERPRISE_TEAM_NOT_FOUND") from None
+            organization_id = team.get("organization_id") or team.get("org_id")
+        if isinstance(organization_id, str) and organization_id.strip():
+            role = self._organization_role(session, organization_id.strip())
+            if role in {"owner", "admin"}:
+                return
+            if role == "project_manager" and kind not in _ADMIN_KINDS:
+                return
+            if role == "approver" and kind == "approvals":
+                return
+            if role == "field_worker" and kind in {"timesheets", "feedback", "communication"}:
+                return
+            if role == "member" and kind in {"documents", "communication", "feedback", "timesheets"}:
+                return
+            raise EnterpriseApiError(403, "ENTERPRISE_ORGANIZATION_ACCESS_DENIED")
+        # No organization/project parent means the record belongs to the
+        # authenticated user's personal Enterprise workspace.
+        return
+
+    def _require_record_access(
+        self, session_id: str, session: object, kind: str,
+        record: Mapping[str, object], *, write: bool,
+    ) -> None:
+        if not self._record_authorized(session_id, session, kind, record, write=write):
+            raise EnterpriseApiError(403, "ENTERPRISE_RECORD_ACCESS_DENIED")
 
     @staticmethod
     def _validate_payload(kind: str, payload: Mapping[str, object]) -> None:
