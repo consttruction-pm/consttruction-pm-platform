@@ -622,31 +622,13 @@ def _initialize_personal_project_ownership(connection: Any) -> None:
         "ON project_org_binding (tenant_id, organization_id)"
     )
     _harden_tables(connection, ("project_org_binding",))
-    # Preserve pre-migration project access only where an explicit project
-    # membership already exists. Organization-bound projects start as viewers;
-    # no account role is imported into an organization scope.
+    # Existing membership rows prove access to a project, not the role held
+    # there. Do not copy identity/account roles into every project: they were
+    # the source of the cross-project permission leak. Existing memberships
+    # start read-only until their project-specific role is explicitly set.
     connection.execute(
-        """
-        UPDATE project_lifecycle_memberships m
-        SET project_role = CASE
-            WHEN EXISTS (
-                SELECT 1 FROM project_org_binding b
-                WHERE b.tenant_id=m.tenant_id AND b.project_id=m.project_id
-            ) THEN 'viewer'
-            WHEN EXISTS (
-                SELECT 1 FROM identity_users u
-                WHERE u.user_id=m.user_id
-                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'project_admin'
-            ) THEN 'project_admin'
-            WHEN EXISTS (
-                SELECT 1 FROM identity_users u
-                WHERE u.user_id=m.user_id
-                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'planner'
-            ) THEN 'planner'
-            ELSE 'viewer'
-        END
-        WHERE m.project_role IS NULL
-        """
+        "UPDATE project_lifecycle_memberships SET project_role='viewer' "
+        "WHERE project_role IS NULL"
     )
     connection.execute(
         """
