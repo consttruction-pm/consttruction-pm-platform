@@ -1,7 +1,0 @@
-127.0.0.1 - [02/Dec/2026 16:39:34] "GET /preview/health HTTP/1.1" 200 840
-127.0.0.1 - [02/Dec/2026 16:39:34] "GET /preview/health HTTP/1.1" 200 840
-127.0.0.1 - [02/Dec/2026 16:39:36] "GET /preview/health HTTP/1.1" 200 840
-127.0.0.1 - [02/Dec/2026 16:39:36] "GET /favicon.ico HTTP/1.1" 200 37264
-127.0.0.1 - [02/Dec/2026 16:39:36] "POST /preview/logout HTTP/1.1" 303 0
-127.0.0.1 - [02/Dec/2026 16:39:37] "GET /app?view=wbs HTTP/1.1" 302 0
-127.0.0.1 - [02/Dec/2026 16:39:37] "GET /login?next=%2Fapp%3Fview%3Dlive HTTP/1.1" 200 2074

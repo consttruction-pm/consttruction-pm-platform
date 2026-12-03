@@ -1,4 +1,0 @@
-[01] an unauthenticated deep link redirects to login and paints no shell
-  FAIL 01. an unauthenticated deep link redirects to login and paints no shell
-
-FAILED: Error: ASSERTION_FAILED: the /preview/login compatibility alias is broken ([object Object])

@@ -1,5 +1,0 @@
-SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/ch2confirm1-toolbar-rails-v26.log
-  ok  no uncaught browser exceptions or API 5xx responses
-
-Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\toolbar-rails-v26-audit-2026-12-02-qoder-ch2confirm1\evidence.json
-Checks: 27; screenshots: 20

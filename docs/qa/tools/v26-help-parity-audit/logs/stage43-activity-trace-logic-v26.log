@@ -1,9 +1,0 @@
-
-[01] Show on Bottom: Trace Logic projects the persisted chain of the selected activity
-  FAIL 01. Show on Bottom: Trace Logic projects the persisted chain of the selected activity
-
-FAILED: Error: ASSERTION_FAILED: the stored SS+5d edge label is missing
-    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:45:25)
-    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:318:7
-    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:56:22)
-    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:303:5)

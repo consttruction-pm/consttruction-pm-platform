@@ -1,5 +1,0 @@
-SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v4dates2-resources-v26.log
-  captured resources-v26\17-resource-dates-restored-en.png
-  PASS 13. ترجیح Dates تاریخ‌های پنجره Resources را بازآرایی می‌کند در حالی که روز ذخیره‌شده ثابت می‌ماند
-
-Scenarios: 15 passed, 0 failed

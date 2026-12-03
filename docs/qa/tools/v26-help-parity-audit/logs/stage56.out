@@ -1,5 +1,0 @@
-SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage56-documents-binary-v26.log
-    at waitForDownload (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:265:9)
-    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:373:26
-    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:74:22)
-    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:369:5)

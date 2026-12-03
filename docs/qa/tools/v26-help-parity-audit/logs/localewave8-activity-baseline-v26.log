@@ -1,4 +1,0 @@
-Error: WAIT_TIMEOUT: project selection
-    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)
-    at async openProject (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-baseline-v26.mjs:89:3)
-    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-baseline-v26.mjs:152:3)

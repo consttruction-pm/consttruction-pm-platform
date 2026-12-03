@@ -1,6 +1,0 @@
-
-[01] The Columns dialog lists the registry and the saved layout, and filters the available pane
-  captured activity-columns-v26\01-dialog-initial.png
-  captured activity-columns-v26\02-dialog-filtered.png
-  FAIL 01. The Columns dialog lists the registry and the saved layout, and filters the available pane
-Error: ASSERTION_FAILED: Copy From empty state is missing: هیچ چیدمان ذخیره‌شدهٔ دیگری برای رونوشت وجود ندارد.

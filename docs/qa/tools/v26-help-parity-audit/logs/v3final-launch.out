@@ -1,5 +1,0 @@
-SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v3final-assignments-v26.log
-  captured assignments-v26\16-preference-percentage-units-time.png
-  PASS 16. واحد/زمان از فرم ذخیره می‌شود و Edit > User Preferences همان شبکه را بدون بارگذاری مجدد صفحه بازمی‌گرداند
-
-Scenarios: 16 passed, 0 failed

@@ -1,5 +1,0 @@
-SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v3prefs3-table-layout-line-numbers-prefs-v26.log
-[08] the run stays clean: no exception, console error or 5xx
-  PASS 08. the run stays clean: no exception, console error or 5xx
-
-8/8 scenarios passed; screenshots: 11

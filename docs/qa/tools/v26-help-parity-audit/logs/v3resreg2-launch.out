@@ -1,5 +1,0 @@
-SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v3resreg2-resources-v26.log
-  captured resources-v26\14-resource-rates-fa.png
-  PASS 12. تب Usage در فارسی RTL همان حقایق ذخیره‌شده را نشان می‌دهد و از کادر 1280×720 بیرون نمی‌زند
-
-Scenarios: 14 passed, 0 failed

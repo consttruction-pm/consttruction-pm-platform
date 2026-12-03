@@ -1,5 +1,0 @@
-SPEC_EXIT=0 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage55-progress-history-v26.log
-  PASS 07. the history and out-of-sequence review fit the Persian 1280x720 layout
-
-Progress history E2E: 8/8 scenarios passed
-Screenshots: 01-progress-empty-history.png, 02-progress-first-update.png, 03-progress-two-events.png, 04b-progress-period-actual.png, 05-progress-1920.png, 06-progress-viewer-1366.png, 07-progress-fa-1280.png
