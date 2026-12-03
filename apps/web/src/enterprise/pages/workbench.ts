@@ -45,7 +45,7 @@ export function renderWorkbench(ctx: PageContext, host: HTMLElement): void {
   heroBody.append(
     el("p", { class: "cubi-eyebrow", text: `${ctx.t("common.welcome")} · ${displayName(ctx.session.user_id)}` }),
     el("h2", { text: ctx.t("page.workbench.title") }),
-    el("p", { text: `${ctx.t("common.organization")}: ${ctx.session.tenant_id} · ${access.enterprise.allowed ? `Enterprise ${tier}` : "No Enterprise entitlement on this session"}` }),
+    el("p", { text: `${ctx.t("common.organization")}: ${ctx.session.tenant_id} · ${tier ? `Enterprise ${tier}` : "Personal Enterprise workspace"}` }),
   );
   hero.append(heroBody);
   testId(hero, "workbench-hero");
@@ -55,7 +55,7 @@ export function renderWorkbench(ctx: PageContext, host: HTMLElement): void {
   const taskStat = el("div", { class: "cubi-stat" }, el("span", { class: "cubi-stat-label", text: "Assigned tasks" }), el("strong", { class: "cubi-stat-value", text: "…" }), el("span", { class: "cubi-stat-meta", text: "Reading /api/enterprise/tasks" }));
   const approvalStat = el("div", { class: "cubi-stat" }, el("span", { class: "cubi-stat-label", text: "Pending approvals" }), el("strong", { class: "cubi-stat-value", text: "…" }), el("span", { class: "cubi-stat-meta", text: "Reading /api/enterprise/approvals" }));
   stats.append(
-    el("div", { class: "cubi-stat" }, el("span", { class: "cubi-stat-label", text: "Enterprise tier" }), el("strong", { class: "cubi-stat-value", text: tier ?? "none" }), el("span", { class: "cubi-stat-meta", text: tier ? "Granted by the server session" : "Request from an administrator" })),
+    el("div", { class: "cubi-stat" }, el("span", { class: "cubi-stat-label", text: "Enterprise tier" }), el("strong", { class: "cubi-stat-value", text: tier ?? "personal" }), el("span", { class: "cubi-stat-meta", text: tier ? "Organization capabilities granted by the server" : "Private workspace; organization access is separately scoped" })),
     el("div", { class: "cubi-stat" }, el("span", { class: "cubi-stat-label", text: "Visible projects" }), el("strong", { class: "cubi-stat-value", text: String(ctx.projects.length) }), el("span", { class: "cubi-stat-meta", text: "From /api/projects" })),
     taskStat,
     approvalStat,
