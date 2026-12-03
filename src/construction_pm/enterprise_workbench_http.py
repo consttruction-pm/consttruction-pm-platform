@@ -872,7 +872,8 @@ class EnterpriseWorkbenchHttpMiddleware:
                 raise EnterpriseApiError(405, "METHOD_NOT_ALLOWED")
             items = [
                 item for item in self._store.audit(session.tenant_id, limit=500)
-                if item.get("actor_id") == session.user_id
+                if "global_admin" in frozenset(getattr(session, "roles", ()))
+                or item.get("actor_id") == session.user_id
             ]
             return 200, {"contract_version": "cubi-enterprise-audit.v1", "items": items}
         if kind not in _KINDS:
@@ -1014,6 +1015,8 @@ class EnterpriseWorkbenchHttpMiddleware:
         return session
 
     def _organization_role(self, session: object, organization_id: str) -> str | None:
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return "owner"
         try:
             organization = self._store.get(session.tenant_id, "organizations", organization_id)
         except EnterpriseApiError:
@@ -1073,6 +1076,8 @@ class EnterpriseWorkbenchHttpMiddleware:
         self, session_id: str, session: object, kind: str,
         record: Mapping[str, object], *, write: bool,
     ) -> bool:
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return True
         project_id = record.get("project_id")
         if isinstance(project_id, str) and project_id.strip():
             return self._project_access(session_id, project_id.strip(), write=write)
@@ -1099,6 +1104,8 @@ class EnterpriseWorkbenchHttpMiddleware:
     def _authorize_new_record(
         self, session_id: str, session: object, kind: str, payload: Mapping[str, object]
     ) -> None:
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return
         project_id = payload.get("project_id")
         if isinstance(project_id, str) and project_id.strip():
             if not self._project_access(session_id, project_id.strip(), write=True):
