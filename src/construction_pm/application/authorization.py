@@ -72,10 +72,9 @@ PLATFORM_OWNER_ROLE = "global_admin"
 class RoleBasedAuthorizationPolicy:
     """Framework/provider-neutral role-to-permission policy.
 
-    ``global_admin`` is the tenant's platform owner and is deliberately absent
-    from the P6 administration matrix, which documents only the project roles.
-    An owner still has to operate the projects it administers, so the role is
-    granted every permission here instead of being appended to the matrix.
+    ``global_admin`` is a platform-level role, not a project grant.
+    Personal ownership and organization-project roles are resolved separately
+    from the repository for the exact resource being accessed.
     """
 
     def __init__(self, role_permissions: dict[str, FrozenSet[Permission]]) -> None:
