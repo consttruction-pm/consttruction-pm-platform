@@ -45,12 +45,12 @@ const POLICY: { role: string; scope: string; permissions: string }[] = [
 export function renderAccess(ctx: PageContext, host: HTMLElement): void {
   const tier = enterpriseTier(ctx.session.roles);
 
-  const sessionCard = section("This session's organization scope", "Values are read from the server session. The browser cannot change them.");
+  const sessionCard = section("Personal workspace and organization scope", "The personal Enterprise workspace belongs to the signed-in user; organization roles shown below are separate server-issued grants.");
   sectionBody(sessionCard,
     detailList([
       ["User", ctx.session.user_id],
       ["Tenant", ctx.session.tenant_id],
-      ["Enterprise tier", tier ?? "none"],
+      ["Enterprise organization tier", tier ?? "personal only"],
       ["Roles", ctx.session.roles.join(", ") || "—"],
       ["Session expires", ctx.session.expires_at],
     ]),
