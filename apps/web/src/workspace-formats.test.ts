@@ -6,6 +6,7 @@ import {
   formatCostValue,
   formatDisplayDate,
   formatDisplayDateTime,
+  formatDisplayDayTick,
   formatDurationQuantity,
   formatStoredRate,
   formatTimeQuantity,
@@ -168,6 +169,24 @@ test("a date view takes only the day out of a timestamp", () => {
       );
     }
   }
+});
+
+test("a chart tick drops the year but keeps the preferred day and month", () => {
+  // The shipped form is what the profile already printed, so the preference costs
+  // nothing when it is left alone.
+  assert.equal(formatDisplayDayTick("2026-03-05T14:07:00", "gregorian", DEFAULT_FORMATS), "03-05");
+  assert.equal(
+    formatDisplayDayTick("2026-03-05", "gregorian", normalizeFormats({ dateOrder: "day-first", monthName: true, separator: "/" })),
+    "05/Mar",
+  );
+  assert.equal(
+    formatDisplayDayTick("2026-03-05", "gregorian", normalizeFormats({ dateOrder: "month-first", monthName: true, leadingZeroes: false })),
+    "Mar-5",
+  );
+  // A Jalali project gets its own day and month, not the Gregorian MM-DD slice.
+  const jalali = formatDisplayDayTick("2026-03-05", "jalali", DEFAULT_FORMATS);
+  assert.notEqual(jalali, "03-05");
+  assert.doesNotMatch(jalali, /\d{4}/);
 });
 
 test("the jalali calendar keeps its own year, month and digits", () => {

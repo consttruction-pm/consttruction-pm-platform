@@ -377,6 +377,32 @@ export function formatDisplayDate(
 }
 
 /**
+ * The Dates tab without the year. A chart tick has room for the day and month
+ * only, so it keeps the same order, separator and month-name rules as
+ * formatDisplayDate and drops the year. Under the shipped defaults this is the
+ * MM-DD text the tick already printed.
+ */
+export function formatDisplayDayTick(
+  value: string,
+  mode: WorkspaceCalendarMode,
+  formats: DisplayFormats = DEFAULT_FORMATS,
+): string {
+  const parts = displayDateParts(value.slice(0, 10), mode);
+  if (!parts) return value.slice(5, 10);
+  const month = formats.monthName
+    ? (mode === "jalali" ? JALALI_MONTH_NAMES[parts.month - 1] : GREGORIAN_MONTH_NAMES[parts.month - 1]) ?? parts.monthText
+    : formats.leadingZeroes ? parts.monthText : stripPad(parts.monthText);
+  const day = formats.leadingZeroes ? parts.dayText : stripPad(parts.dayText);
+  const separator = formats.separator || "-";
+  const tokens = formats.dateOrder === "year-first"
+    ? [month, day]
+    : formats.dateOrder === "day-first"
+      ? [day, month]
+      : [month, day];
+  return tokens.join(separator);
+}
+
+/**
  * Dates tab > Time. Only a value that actually carries a time of day gains a
  * time string; a schedule date stays a date. "Show minutes" off prints the
  * hour alone, and the 12-hour form keeps the AM/PM suffix the reference uses.

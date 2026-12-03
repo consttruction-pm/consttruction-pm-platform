@@ -121,3 +121,7 @@ when	spec	label	exit	head	dirty_files	summary	log
 2026-12-03T03:53:28+03:30	table-layout-line-numbers-prefs-v26	v3prefs4	0	42fda74	284	8/8 scenarios passed; screenshots: 11	logs/v3prefs4-table-layout-line-numbers-prefs-v26.log
 2026-12-03T03:54:54+03:30	resources-v26	v3resreg	1	42fda74	288	Error: ASSERTION_FAILED: first usage row ["2026-09-30","16","1,280.00","2","16h/d","day","8","8","Overallocated"]	logs/v3resreg-resources-v26.log
 2026-12-03T04:00:43+03:30	resources-v26	v3resreg2	0	42fda74	293	Scenarios: 14 passed, 0 failed	logs/v3resreg2-resources-v26.log
+2026-12-03T04:27:41+03:30	resources-v26	v4dates	1	2958781	216	Error: ASSERTION_FAILED: capacity after the preference: [] vs [["21/Sep/2026","14/Oct/2026"],["15/Oct/2026","Open-ended"]]	logs/v4dates-resources-v26.log
+2026-12-03T04:30:49+03:30	resources-v26	v4dates2	0	2958781	221	Scenarios: 15 passed, 0 failed	logs/v4dates2-resources-v26.log
+2026-12-03T04:31:54+03:30	assignments-v26	v4dates3	0	2958781	225	Scenarios: 16 passed, 0 failed	logs/v4dates3-assignments-v26.log
+2026-12-03T04:33:37+03:30	table-layout-line-numbers-prefs-v26	v4dates4	0	2958781	229	8/8 scenarios passed; screenshots: 11	logs/v4dates4-table-layout-line-numbers-prefs-v26.log

@@ -4521,6 +4521,8 @@ function renderApp(
       })),
       // Edit > User Preferences governs the Units/Time and cost display form.
       presentation: visualPreferences.presentation,
+      // …and the Dates tab reads period dates in this project's calendar.
+      calendarMode: state.calendarMode,
     });
   }
 
@@ -4532,6 +4534,7 @@ function renderApp(
       locale: state.locale,
       // The usage profile prints the stored rate in the preferred form.
       presentation: visualPreferences.presentation,
+      calendarMode: state.calendarMode,
     });
   }
 

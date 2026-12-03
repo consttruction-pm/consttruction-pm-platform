@@ -8,7 +8,7 @@ test-side defects. Recorded in GitHub on PR #2215 and summarised on #2015 / #221
 
 | item | value |
 | --- | --- |
-| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380`, `490d201`, `d710370`, `1cc7b4d`, `c6a2098`, `41c74b3`, `42fda74`. The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head. |
+| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380`, `490d201`, `d710370`, `1cc7b4d`, `c6a2098`, `41c74b3`, `42fda74`, `2958781`. The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head. |
 | Evidence environment | **LOCAL_RUNTIME** only. The official Preview stays `BLOCKED` (served SHA unproven), so no row here is `OFFICIAL_PREVIEW` evidence |
 | Specs counted | 73 (72 `*-v26.mjs` + `activities-v26-scenarios.mjs`) out of the 87 `.mjs` files in `apps/web/e2e/`; the directive's "88 scripts" figure is not reproducible from this tree |
 | Pass A (batch) | `e2e-run/` - one shared long-lived preview runtime, specs inherit each other's state |
@@ -19,7 +19,7 @@ test-side defects. Recorded in GitHub on PR #2215 and summarised on #2015 / #221
 
 Total 73 scripts: VERIFIED = 71, PARTIAL = 2.
 
-Scenario lines parsed from the isolated logs: 335 pass, 1 fail.
+Scenario lines parsed from the isolated logs: 355 pass, 1 fail.
 
 | status | count | scripts |
 | --- | --- | --- |
@@ -213,13 +213,17 @@ committed, so each of these is checkable against a file in the repository.
 | `assignments-v26` | v3rate2 | 1 | no | re-run exited non-zero, previous status kept |
 | `assignments-v26` | v3rate3 | 1 | no | re-run exited non-zero, previous status kept |
 | `assignments-v26` | v3rate4 | 0 | no | superseded by a later re-run of the same spec |
-| `assignments-v26` | v3final | 0 | yes - VERIFIED | Scenarios: 16 passed, 0 failed |
+| `assignments-v26` | v3final | 0 | no | superseded by a later re-run of the same spec |
 | `table-layout-line-numbers-prefs-v26` | v3prefs | 1 | no | re-run exited non-zero, previous status kept |
 | `table-layout-line-numbers-prefs-v26` | v3prefs2 | 1 | no | re-run exited non-zero, previous status kept |
 | `table-layout-line-numbers-prefs-v26` | v3prefs3 | 0 | no | superseded by a later re-run of the same spec |
-| `table-layout-line-numbers-prefs-v26` | v3prefs4 | 0 | yes - VERIFIED | 8/8 scenarios passed; screenshots: 11 |
+| `table-layout-line-numbers-prefs-v26` | v3prefs4 | 0 | no | superseded by a later re-run of the same spec |
 | `resources-v26` | v3resreg | 1 | no | re-run exited non-zero, previous status kept |
-| `resources-v26` | v3resreg2 | 0 | yes - VERIFIED | Scenarios: 14 passed, 0 failed |
+| `resources-v26` | v3resreg2 | 0 | no | superseded by a later re-run of the same spec |
+| `resources-v26` | v4dates | 1 | no | re-run exited non-zero, previous status kept |
+| `resources-v26` | v4dates2 | 0 | yes - VERIFIED | Scenarios: 15 passed, 0 failed |
+| `assignments-v26` | v4dates3 | 0 | yes - VERIFIED | Scenarios: 16 passed, 0 failed |
+| `table-layout-line-numbers-prefs-v26` | v4dates4 | 0 | yes - VERIFIED | 8/8 scenarios passed; screenshots: 11 |
 
 The screenshots these runs wrote land in the specs' own dated evidence folders, whose names carry
 the original November capture date; the re-run head and time are the ones in the table above, and
@@ -254,7 +258,7 @@ replace an older dated artifact.
 | `activity-wbs-band-v26` | VERIFIED | 1+0 | 1/2 | 1/2 | spec re-run (isolate | test-side:unpinned-locale (fixed) | - |
 | `activity-wbs-collapse-v26` | VERIFIED | 1+0 | 0/1 | 0/1 | spec re-run (isolate | test-side:unpinned-locale (fixed) | - |
 | `administration-v26` | VERIFIED | 1+0 | 0/1 | 0/1 | spec re-run (isolate | test-side:count-drift (fixed) | - |
-| `assignments-v26` | VERIFIED | 1+0 | 0/0 | 1/2 | spec re-run (isolate | test-side:stale-selector (fixed) | - |
+| `assignments-v26` | VERIFIED | 16+0 | 0/0 | 16/16 | spec re-run (isolate | test-side:stale-selector (fixed) | - |
 | `backup-v26` | VERIFIED | 7+0 | 7/7 | - | artifact-json | verified-isolated | - |
 | `budget-v26` | VERIFIED | 12+0 | 5/6 | 12/12 | isolated-log | verified-isolated | - |
 | `calendars-jalali-v26` | VERIFIED | 4+0 | 4/4 | 4/4 | isolated-log | verified-isolated | FAILED: ASSERTION_FAILED: first cell 2026-11-22 |
@@ -287,10 +291,10 @@ replace an older dated artifact.
 | `register-context-menus-v26` | VERIFIED | 9+0 | 0/0 | 0/0 | artifact-json | verified-isolated | - |
 | `relationships-v26` | VERIFIED | 1+0 | 1/1 | - | batch-log | verified-isolated | E2E FAILED: Error: ASSERTION_FAILED: logic drawer did not open |
 | `reports-v26` | VERIFIED | 9+0 | 0/1 | 9/9 | isolated-log | verified-isolated | - |
-| `resources-v26` | VERIFIED | 14+0 | 0/0 | 14/14 | spec re-run (isolate | verified-isolated | - |
+| `resources-v26` | VERIFIED | 15+0 | 0/0 | 15/15 | spec re-run (isolate | verified-isolated | - |
 | `risks-v26` | VERIFIED | 11+0 | 0/1 | 11/11 | isolated-log | verified-isolated | - |
 | `roles-v26` | VERIFIED | 11+0 | 4/5 | 11/11 | isolated-log | verified-isolated | - |
-| `table-layout-line-numbers-prefs-v26` | VERIFIED | 4+0 | 3/4 | 4/5 | spec re-run (isolate | test-side:unpinned-locale (fixed) | - |
+| `table-layout-line-numbers-prefs-v26` | VERIFIED | 8+0 | 3/4 | 8/8 | spec re-run (isolate | test-side:unpinned-locale (fixed) | - |
 | `thresholds-v26` | VERIFIED | 13+0 | 0/1 | 13/13 | isolated-log | verified-isolated | - |
 | `toolbar-rails-v26` | VERIFIED | 1+0 | 0/0 | 0/0 | spec re-run (isolate | test-side:superseded-expectation (fixed) | - |
 | `toolbars-v26` | VERIFIED | 1+0 | 0/0 | 0/0 | spec re-run (isolate | test-side:runner-timeout (fixed) | - |

@@ -1,7 +1,7 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import { buildResourceChoices, loadResourceDictionary, type ResourceDictionaryEntry } from "./resource-dictionary.js";
 import { loadCalendarCatalogue, type WorkspaceCalendarRecord } from "./workspace-calendars.js";
-import { formatCostValue, formatStoredRate } from "./workspace-formats.js";
+import { formatCostValue, formatDisplayDate, formatDisplayDayTick, formatStoredRate } from "./workspace-formats.js";
 import {
   DEFAULT_PRESENTATION,
   TIME_UNITS,
@@ -9,6 +9,7 @@ import {
   type TimeUnit,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
+import type { WorkspaceCalendarMode } from "./workspace-model.js";
 
 export const ASSIGNMENT_READ_API_VERSION = "p6-resource-read-api.v1";
 export const ASSIGNMENT_WRITE_API_VERSION = "p6-resource-write-api.v1";
@@ -157,6 +158,8 @@ export type AssignmentPageOptions = {
   canWrite: boolean;
   /** User preferences that decide the Units/Time display form (Help p.108). */
   presentation?: WorkspacePresentation;
+  /** Calendar the period dates are read in, from the same state the grid uses. */
+  calendarMode?: WorkspaceCalendarMode;
 };
 
 export const ASSIGNMENT_STORAGE_KEY = "cubi.assignments.view.v1";
@@ -905,6 +908,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
   host.dataset.assignmentsMounted = "true";
   const { transport, context, locale, activities, canWrite } = options;
   let pagePresentation = options.presentation ?? DEFAULT_PRESENTATION;
+  let pageCalendarMode: WorkspaceCalendarMode = options.calendarMode ?? "gregorian";
   const prefs = loadAssignmentViewPrefs(storageOrNull(), context.project_id);
   const state: PageState = {
     status: "loading",
@@ -948,6 +952,10 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
   /** Cost text under the Currency tab: symbol and decimals only, never a rate. */
   const costText = (value: string | null): string =>
     value === null ? "—" : formatCostValue(value, rateFormats()) ?? value;
+  /* Period dates are display text, so the Dates tab governs them; the stored ISO
+     stays in data-period-start and in the <input type="date"> the form reads. */
+  const day = (value: string): string => formatDisplayDate(value, pageCalendarMode, pagePresentation.formats);
+  const dayTick = (value: string): string => formatDisplayDayTick(value, pageCalendarMode, pagePresentation.formats);
   /** Grid/detail text for one cell; Units/Time and costs follow the preferences. */
   const cellDisplay = (item: AssignmentRecord, key: AssignmentColumnKey): string => {
     if (key === "unitsPerTime") return formatAssignedRate(item, rateFormats()) ?? "—";
@@ -1138,7 +1146,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     }
     const periods = selectedPeriods(item);
     const table = periods.length
-      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Units", "واحد"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th></tr></thead><tbody>${periods.map((period) => `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}"><td>${escapeHtml(period.periodStart)}</td><td>${escapeHtml(period.units)}</td><td>${escapeHtml(period.cost)}</td></tr>`).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.cost)) ?? "—")}</td></tr></tbody></table></div>`
+      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Units", "واحد"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th></tr></thead><tbody>${periods.map((period) => `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}"><td>${escapeHtml(day(period.periodStart))}</td><td>${escapeHtml(period.units)}</td><td>${escapeHtml(costText(period.cost))}</td></tr>`).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(costText(addDecimalText(periods.map((period) => period.cost))))}</td></tr></tbody></table></div>`
       : `<div class="cp-calendar-empty" data-assignment-period-empty>${escapeHtml(say("No time-phased period is stored for this assignment.", "هیچ دورهٔ زمان‌محوری برای این تخصیص ذخیره نشده است."))}</div>`;
     return `<div data-assignment-panel="spreadsheet">
       ${heading}
@@ -1163,13 +1171,13 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     const bars = profile.points.map((point) => {
       const value = Number(point.units);
       const height = max > 0 && Number.isFinite(value) ? Math.max(2, Math.round((value / max) * 100)) : 0;
-      return `<div class="cp-assignment-profile-bar" data-assignment-profile-bar data-period-start="${escapeHtml(point.periodStart)}" data-units="${escapeHtml(point.units)}" title="${escapeHtml(`${point.periodStart}: ${point.units} / ${point.cost}`)}"><b style="height:${height}%"></b><em>${escapeHtml(point.periodStart.slice(5))}</em></div>`;
+      return `<div class="cp-assignment-profile-bar" data-assignment-profile-bar data-period-start="${escapeHtml(point.periodStart)}" data-units="${escapeHtml(point.units)}" title="${escapeHtml(`${day(point.periodStart)}: ${point.units} / ${costText(point.cost)}`)}"><b style="height:${height}%"></b><em>${escapeHtml(dayTick(point.periodStart))}</em></div>`;
     }).join("");
     return `<div data-assignment-panel="profile">
       ${heading}
       <p class="cp-calendar-hint" data-assignment-profile-summary>${escapeHtml(say(
-        `Units ${profile.totalUnits ?? "—"} · Cost ${profile.totalCost ?? "—"} · Peak ${profile.maxUnits ?? "—"} over ${profile.points.length} period(s)`,
-        `واحد ${profile.totalUnits ?? "—"} · هزینه ${profile.totalCost ?? "—"} · اوج ${profile.maxUnits ?? "—"} در ${profile.points.length} دوره`,
+        `Units ${profile.totalUnits ?? "—"} · Cost ${costText(profile.totalCost)} · Peak ${profile.maxUnits ?? "—"} over ${profile.points.length} period(s)`,
+        `واحد ${profile.totalUnits ?? "—"} · هزینه ${costText(profile.totalCost)} · اوج ${profile.maxUnits ?? "—"} در ${profile.points.length} دوره`,
       ))}</p>
       <div class="cp-assignment-profile-bars" role="img" aria-label="${escapeHtml(say("Stored units by period", "واحدهای ذخیره‌شده به تفکیک دوره"))}">${bars}</div>
     </div>`;
@@ -1200,8 +1208,10 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
 
   assignmentPageRefreshers.set(host, (next) => {
     const presentation = next.presentation ?? DEFAULT_PRESENTATION;
-    if (presentation.formats === pagePresentation.formats) return;
+    const calendarMode = next.calendarMode ?? "gregorian";
+    if (presentation.formats === pagePresentation.formats && calendarMode === pageCalendarMode) return;
     pagePresentation = presentation;
+    pageCalendarMode = calendarMode;
     render();
   });
 
