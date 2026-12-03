@@ -123,7 +123,7 @@ def test_project_role_is_explicit_and_independent_from_organization_role():
     app, repository = service()
     team = app.create_team("owner-session", "Team A")
     default_viewer = app.add_member(
-        "owner-session", team.team_id, "member-viewer", "owner",
+        "owner-session", team.team_id, "member-viewer", "admin",
         scope_project_ids=("project-view",),
     )
     planner = app.add_member(
@@ -134,7 +134,7 @@ def test_project_role_is_explicit_and_independent_from_organization_role():
         "owner-session", team.team_id, "member-admin", "viewer",
         scope_project_ids=("project-admin",), project_role="project_admin",
     )
-    assert default_viewer.role == "owner"
+    assert default_viewer.role == "admin"
     assert default_viewer.project_role == "viewer"
     assert planner.role == "field_worker" and planner.project_role == "planner"
     assert project_admin.role == "viewer" and project_admin.project_role == "project_admin"
