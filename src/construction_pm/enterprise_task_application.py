@@ -7,7 +7,6 @@ from uuid import uuid4
 
 from .application.authorization import (
     AuthorizationError,
-    PLATFORM_OWNER_ROLE,
     Permission,
 )
 from .application.project_lifecycle import ProjectLifecycleError
