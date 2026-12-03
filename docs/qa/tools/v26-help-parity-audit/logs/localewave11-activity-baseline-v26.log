@@ -1,0 +1,3 @@
+Error: ASSERTION_FAILED: the Gantt did not draw the stored baseline bars
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-baseline-v26.mjs:56:25)
+    at main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-baseline-v26.mjs:213:3)

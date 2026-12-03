@@ -1,0 +1,3 @@
+127.0.0.1 - [03/Dec/2026 07:43:18] "POST /preview/login?next=%2Fapp HTTP/1.1" 303 0
+127.0.0.1 - [03/Dec/2026 07:43:19] "GET /api/projects/preview-rps-01/p6/code-assignments?owner_type=ACTIVITY&owner_id=A130 HTTP/1.1" 200 637
+127.0.0.1 - [03/Dec/2026 07:46:51] "GET /preview/health HTTP/1.1" 200 816

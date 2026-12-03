@@ -1,0 +1,15 @@
+127.0.0.1 - [02/Dec/2026 17:57:53] "GET /preview/health HTTP/1.1" 200 842
+127.0.0.1 - [02/Dec/2026 17:57:53] "GET /preview/health HTTP/1.1" 200 842
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /preview/login HTTP/1.1" 200 2068
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /favicon.ico HTTP/1.1" 200 37264
+127.0.0.1 - [02/Dec/2026 17:57:55] "POST /preview/login HTTP/1.1" 303 0
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /workbench/ HTTP/1.1" 200 1457
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /styles.css HTTP/1.1" 200 90911
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /dist/global-assistant-launcher.bundle.js HTTP/1.1" 200 117735
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /dist/main.bundle.js HTTP/1.1" 200 757930
+127.0.0.1 - [02/Dec/2026 17:57:55] "GET /api/session HTTP/1.1" 200 135
+127.0.0.1 - [02/Dec/2026 17:57:56] "GET /cubi-assistant-avatar.svg HTTP/1.1" 200 4911
+127.0.0.1 - [02/Dec/2026 17:57:56] "GET /api/projects HTTP/1.1" 200 814
+127.0.0.1 - [02/Dec/2026 17:57:56] "GET /api/enterprise/tasks?limit=1 HTTP/1.1" 403 35
+127.0.0.1 - [02/Dec/2026 17:57:56] "GET /api/admin/dashboard HTTP/1.1" 403 33
+127.0.0.1 - [02/Dec/2026 17:57:56] "GET /cubi-platform-logo-primary.svg HTTP/1.1" 200 37264

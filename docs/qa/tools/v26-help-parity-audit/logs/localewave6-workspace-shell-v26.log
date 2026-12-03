@@ -1,0 +1,4 @@
+[01] an unauthenticated deep link redirects to login and paints no shell
+  FAIL 01. an unauthenticated deep link redirects to login and paints no shell
+
+FAILED: Error: WAIT_TIMEOUT: deep link without session document

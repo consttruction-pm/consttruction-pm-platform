@@ -1,0 +1,146 @@
+when	spec	label	exit	head	dirty_files	summary	log
+2026-12-02T08:10:40+03:30	toolbar-rails-v26	postfix	0	159f380	324	Checks: 24; screenshots: 17	logs/postfix-toolbar-rails-v26.log
+2026-12-02T08:11:25+03:30	toolbars-v26	postfix	0	159f380	326	PASS 6 toolbar cells at 159f380ae003ed087c8ccdd6c397606a77bf76a0	logs/postfix-toolbars-v26.log
+2026-12-02T08:13:06+03:30	context-menus-v26	postfix	0	159f380	329	All 95 context-menu checks passed	logs/postfix-context-menus-v26.log
+2026-12-02T08:44:09+03:30	activity-network-v26	stage43	1	490d201	54	FAILED: Error: ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {"miss":"DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETA	logs/stage43-activity-network-v26.log
+2026-12-02T08:44:37+03:30	activity-trace-logic-v26	stage43	1	490d201	58	FAILED: Error: ASSERTION_FAILED: the stored SS+5d edge label is missing	logs/stage43-activity-trace-logic-v26.log
+2026-12-02T08:45:19+03:30	documents-binary-v26	stage43	1	490d201	62	1 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage43-documents-binary-v26.log
+2026-12-02T08:46:35+03:30	layout-selector-v26	stage43	1	490d201	65	10 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage43-layout-selector-v26.log
+2026-12-02T08:47:07+03:30	progress-history-v26	stage43	1	490d201	69	2 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage43-progress-history-v26.log
+2026-12-02T08:47:33+03:30	workspace-responsive-v26	stage43	1	490d201	73	FAILED: Error: ASSERTION_FAILED: 1280x720 should not need a workspace scroller	logs/stage43-workspace-responsive-v26.log
+2026-12-02T08:48:23+03:30	workspace-window-tabs-v26	stage43	1	490d201	76	E2E FAILED: Error: ASSERTION_FAILED: order not persisted ["reports","schedule"] -> ["schedule","reports"]	logs/stage43-workspace-window-tabs-v26.log
+2026-12-02T08:59:31+03:30	layout-selector-v26	stage44	0	490d201	82	Scenarios: 15 passed, 0 failed	logs/stage44-layout-selector-v26.log
+2026-12-02T09:34:41+03:30	activity-trace-logic-v26	stage49	0	490d201	101	9/9 scenarios passed	logs/stage49-activity-trace-logic-v26.log
+2026-12-02T09:35:10+03:30	activity-network-v26	stage49	1	490d201	104	FAILED: Error: ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {"miss":"LI:,LI:,LI:,LI:,LI:,LI:,LI:,LI:,LI:"}	logs/stage49-activity-network-v26.log
+2026-12-02T09:35:55+03:30	workspace-window-tabs-v26	stage49	1	490d201	107	E2E FAILED: Error: ASSERTION_FAILED: click target not found: [data-desktop-item="enterprise.resources"]	logs/stage49-workspace-window-tabs-v26.log
+2026-12-02T09:41:24+03:30	activity-network-v26	stage50	1	490d201	112	FAILED: Error: ASSERTION_FAILED: edge menu label is "رابطه"	logs/stage50-activity-network-v26.log
+2026-12-02T09:44:21+03:30	activity-network-v26	stage51	0	490d201	117	9/9 scenarios passed	logs/stage51-activity-network-v26.log
+2026-12-02T09:45:16+03:30	workspace-window-tabs-v26	stage52	0	490d201	121	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/stage52-workspace-window-tabs-v26.log
+2026-12-02T09:54:46+03:30	workspace-responsive-v26	stage54	1	d710370	123	FAILED: Error: ASSERTION_FAILED: requestFullscreen did not enter full screen	logs/stage54-workspace-responsive-v26.log
+2026-12-02T09:55:28+03:30	progress-history-v26	stage55	0	d710370	127	Progress history E2E: 8/8 scenarios passed	logs/stage55-progress-history-v26.log
+2026-12-02T09:56:06+03:30	documents-binary-v26	stage56	1	d710370	131	1 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/stage56-documents-binary-v26.log
+2026-12-02T11:10:20+03:30	documents-binary-v26	docrerun1	1	d710370	160	2 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/docrerun1-documents-binary-v26.log
+2026-12-02T11:11:16+03:30	documents-binary-v26	docrerun2	0	d710370	163	Scenarios: 8 passed, 0 failed	logs/docrerun2-documents-binary-v26.log
+2026-12-02T11:11:39+03:30	documents-binary-v26	docrerun3	1	d710370	166	2 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/docrerun3-documents-binary-v26.log
+2026-12-02T11:34:10+03:30	documents-binary-v26	racefix1	0	d710370	171	Scenarios: 8 passed, 0 failed	logs/racefix1-documents-binary-v26.log
+2026-12-02T11:34:56+03:30	documents-binary-v26	racefix2	0	d710370	174	Scenarios: 8 passed, 0 failed	logs/racefix2-documents-binary-v26.log
+2026-12-02T11:35:40+03:30	documents-binary-v26	racefix3	0	d710370	178	Scenarios: 8 passed, 0 failed	logs/racefix3-documents-binary-v26.log
+2026-12-02T11:36:06+03:30	activity-export-assign-v26	racefixexport	1	d710370	181	E2E FAILED: Error: ASSERTION_FAILED: Assign Resources is absent from the row menu	logs/racefixexport-activity-export-assign-v26.log
+2026-12-02T11:44:20+03:30	activity-export-assign-v26	submenufix1	1	d710370	184	E2E FAILED: Error: ASSERTION_FAILED: notice digest line: activities.xlsx · 6014 بایت · هش تأیید شد	logs/submenufix1-activity-export-assign-v26.log
+2026-12-02T11:44:55+03:30	workspace-responsive-v26	stage65	1	d710370	187	FAILED: Error: ASSERTION_FAILED: requestFullscreen did not enter full screen	logs/stage65-workspace-responsive-v26.log
+2026-12-02T11:50:09+03:30	activity-export-assign-v26	submenufix2	1	d710370	190	E2E FAILED: Error: DOWNLOAD_TIMEOUT: no settled .xlsx in C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\activity-export-assign	logs/submenufix2-activity-export-assign-v26.log
+2026-12-02T11:50:45+03:30	workspace-responsive-v26	stage66	1	d710370	193	FAILED: Error: ASSERTION_FAILED: requestFullscreen did not enter full screen	logs/stage66-workspace-responsive-v26.log
+2026-12-02T12:04:33+03:30	activity-export-assign-v26	submenufix3	0	d710370	196	4 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/submenufix3-activity-export-assign-v26.log
+2026-12-02T12:05:08+03:30	workspace-responsive-v26	stage67	1	d710370	199	FAILED: Error: ASSERTION_FAILED: drag produced 63.59%	logs/stage67-workspace-responsive-v26.log
+2026-12-02T12:09:52+03:30	workspace-responsive-v26	stage68	1	d710370	201	(no verdict line in log)	logs/stage68-workspace-responsive-v26.log
+2026-12-02T12:21:35+03:30	workspace-responsive-v26	stage69	124	d710370	205	Scenarios: 11 passed, 0 failed	logs/stage69-workspace-responsive-v26.log
+2026-12-02T12:31:18+03:30	workspace-responsive-v26	stage70	0	d710370	208	Scenarios: 11 passed, 0 failed	logs/stage70-workspace-responsive-v26.log
+2026-12-02T14:04:50+03:30	layout-selector-v26	headcheck	0	1cc7b4d	147	Scenarios: 15 passed, 0 failed	logs/headcheck-layout-selector-v26.log
+2026-12-02T14:05:48+03:30	activity-trace-logic-v26	headcheck	0	1cc7b4d	151	9/9 scenarios passed	logs/headcheck-activity-trace-logic-v26.log
+2026-12-02T14:06:35+03:30	activity-network-v26	headcheck	0	1cc7b4d	154	9/9 scenarios passed	logs/headcheck-activity-network-v26.log
+2026-12-02T14:07:41+03:30	workspace-window-tabs-v26	headcheck	0	1cc7b4d	157	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/headcheck-workspace-window-tabs-v26.log
+2026-12-02T14:08:31+03:30	progress-history-v26	headcheck	0	1cc7b4d	160	Progress history E2E: 8/8 scenarios passed	logs/headcheck-progress-history-v26.log
+2026-12-02T14:09:20+03:30	documents-binary-v26	headcheck	0	1cc7b4d	163	Scenarios: 8 passed, 0 failed	logs/headcheck-documents-binary-v26.log
+2026-12-02T14:09:53+03:30	activity-export-assign-v26	headcheck	0	1cc7b4d	166	4 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/headcheck-activity-export-assign-v26.log
+2026-12-02T14:10:53+03:30	workspace-responsive-v26	headcheck	0	1cc7b4d	169	Scenarios: 11 passed, 0 failed	logs/headcheck-workspace-responsive-v26.log
+2026-12-02T14:41:23+03:30	activity-filters-v26	localewave1	1	c6a2098	147	Error: ASSERTION_FAILED: preview line is missing: پیش‌نمایش: پارامتر و مقدار را انتخاب کنید تا شمار فعالیت‌ها	logs/localewave1-activity-filters-v26.log
+2026-12-02T14:41:51+03:30	activity-columns-v26	localewave1	1	c6a2098	151	Error: ASSERTION_FAILED: Copy From empty state is missing: هیچ چیدمان ذخیره‌شدهٔ دیگری برای رونوشت وجود ندارد.	logs/localewave1-activity-columns-v26.log
+2026-12-02T14:42:18+03:30	activity-group-sort-v26	localewave1	1	c6a2098	154	0 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/localewave1-activity-group-sort-v26.log
+2026-12-02T14:42:45+03:30	activity-table-font-v26	localewave1	1	c6a2098	157	0 scenario PASS lines, 1 FAIL lines in log (spec prints no aggregate line)	logs/localewave1-activity-table-font-v26.log
+2026-12-02T14:43:08+03:30	activity-wbs-collapse-v26	localewave1	1	c6a2098	160	Error: ASSERTION_FAILED: toggle title after collapse is بازکردن شاخهٔ ساختار شکست	logs/localewave1-activity-wbs-collapse-v26.log
+2026-12-02T14:55:02+03:30	activity-filters-v26	localewave2	0	c6a2098	168	All 14 activity filter scenarios passed	logs/localewave2-activity-filters-v26.log
+2026-12-02T14:55:29+03:30	activity-columns-v26	localewave2	1	c6a2098	171	(no verdict line in log)	logs/localewave2-activity-columns-v26.log
+2026-12-02T14:57:15+03:30	activity-group-sort-v26	localewave2	0	c6a2098	174	All 13 group and sort scenarios passed	logs/localewave2-activity-group-sort-v26.log
+2026-12-02T14:57:59+03:30	activity-table-font-v26	localewave2	0	c6a2098	177	All 5 table font scenarios passed	logs/localewave2-activity-table-font-v26.log
+2026-12-02T14:58:50+03:30	activity-wbs-collapse-v26	localewave2	0	c6a2098	180	All 9 WBS collapse scenarios passed	logs/localewave2-activity-wbs-collapse-v26.log
+2026-12-02T15:05:47+03:30	activity-columns-v26	localewave3	1	c6a2098	196	Error: pinWorkspaceLanguage(en): the workspace language control is absent	logs/localewave3-activity-columns-v26.log
+2026-12-02T15:06:38+03:30	activity-details-v26	localewave3	0	c6a2098	199	(no verdict line in log)	logs/localewave3-activity-details-v26.log
+2026-12-02T15:16:07+03:30	activity-details-behavior-v26	localewave3	124	c6a2098	202	10 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave3-activity-details-behavior-v26.log
+2026-12-02T15:16:54+03:30	activity-gantt-overlays-v26	localewave3	0	c6a2098	205	7/7 scenarios passed	logs/localewave3-activity-gantt-overlays-v26.log
+2026-12-02T15:18:42+03:30	gantt-calendar-nonworking-toggle-v26	localewave3	0	c6a2098	208	2 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave3-gantt-calendar-nonworking-toggle-v26.log
+2026-12-02T15:19:47+03:30	layout-undo-redo-v26	localewave3	0	c6a2098	211	Scenarios: 9 passed, 0 failed	logs/localewave3-layout-undo-redo-v26.log
+2026-12-02T15:20:27+03:30	calendars-v26	localewave3	1	c6a2098	214	FAILED: ASSERTION_FAILED: month title December 2026	logs/localewave3-calendars-v26.log
+2026-12-02T15:28:45+03:30	activity-columns-v26	localewave4	0	c6a2098	219	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave4-activity-columns-v26.log
+2026-12-02T15:30:12+03:30	activity-details-behavior-v26	localewave4	0	c6a2098	222	10 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave4-activity-details-behavior-v26.log
+2026-12-02T15:31:01+03:30	calendars-v26	localewave4	0	c6a2098	225	Scenarios: 10 passed, 0 failed	logs/localewave4-calendars-v26.log
+2026-12-02T15:33:09+03:30	activity-scope-v26	localewave4	0	c6a2098	228	Scenarios: 15 passed, 0 failed	logs/localewave4-activity-scope-v26.log
+2026-12-02T15:34:00+03:30	formula-columns-v26	localewave4	0	c6a2098	231	10 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave4-formula-columns-v26.log
+2026-12-02T15:34:44+03:30	activity-wbs-band-v26	localewave4	0	c6a2098	234	All 6 WBS band scenarios passed	logs/localewave4-activity-wbs-band-v26.log
+2026-12-02T15:35:27+03:30	table-layout-line-numbers-prefs-v26	localewave4	1	c6a2098	237	Error: ASSERTION_FAILED: WBS band fieldset is missing: قلم و رنگ جدول | ارتفاع ردیف | قالب باند WBS | نمایش	logs/localewave4-table-layout-line-numbers-prefs-v26.log
+2026-12-02T15:36:19+03:30	administration-v26	localewave4	0	c6a2098	240	Scenarios: 9/9 passed	logs/localewave4-administration-v26.log
+2026-12-02T15:36:57+03:30	exchange-v26	localewave4	1	c6a2098	243	FAILED: Error: ASSERTION_FAILED: read-only {"status":200,"body":{"contract_version":"p6-exchange-api.v1","dataset":"activities","format":"csv","columns":["activ	logs/localewave4-exchange-v26.log
+2026-12-02T15:41:57+03:30	probe-locale-state	localeprobe	1	c6a2098	246	Error: PREVIEW_DID_NOT_START: Unexpected token '<', "<!doctype "... is not valid JSON	logs/localeprobe-probe-locale-state.log
+2026-12-02T15:51:37+03:30	probe-locale-state	localeprobe	1	c6a2098	246	Error: PAGE_EVALUATION_FAILED: ReferenceError: label is not defined	logs/localeprobe-probe-locale-state.log
+2026-12-02T15:56:54+03:30	probe-locale-state	localeprobe	0	c6a2098	247	(no verdict line in log)	logs/localeprobe-probe-locale-state.log
+2026-12-02T16:28:22+03:30	table-layout-line-numbers-prefs-v26	localewave5	124	c6a2098	257	runner cap 540s reached before the spec exited (see logs/localewave5-table-layout-line-numbers-prefs-v26.log for the last scenario)	logs/localewave5-table-layout-line-numbers-prefs-v26.log
+2026-12-02T16:37:49+03:30	table-layout-line-numbers-prefs-v26	localewave6	0	c6a2098	260	7/7 scenarios passed; screenshots: 10	logs/localewave6-table-layout-line-numbers-prefs-v26.log
+2026-12-02T16:38:33+03:30	exchange-v26	localewave6	0	c6a2098	263	Scenarios: 8/8 passed	logs/localewave6-exchange-v26.log
+2026-12-02T16:39:19+03:30	activity-shortcuts-v26	localewave6	1	c6a2098	266	E2E FAILED: Error: ASSERTION_FAILED: Reset left "—"	logs/localewave6-activity-shortcuts-v26.log
+2026-12-02T16:39:58+03:30	workspace-shell-v26	localewave6	1	c6a2098	269	FAILED: Error: WAIT_TIMEOUT: deep link without session document	logs/localewave6-workspace-shell-v26.log
+2026-12-02T16:40:45+03:30	assignments-v26	localewave6	0	c6a2098	272	Scenarios: 15 passed, 0 failed	logs/localewave6-assignments-v26.log
+2026-12-02T16:41:35+03:30	activities-v26-scenarios	localewave6	1	c6a2098	275	Error: ASSERTION_FAILED: could not set [data-desktop-dialog="filters"] select[name="filter.field.1"] to activity_status	logs/localewave6-activities-v26-scenarios.log
+2026-12-02T17:18:46+03:30	activity-shortcuts-v26	localewave7	1	c6a2098	280	E2E FAILED: Error: WAIT_TIMEOUT: about dialog from the new chord	logs/localewave7-activity-shortcuts-v26.log
+2026-12-02T17:19:44+03:30	activities-v26-scenarios	localewave7	1	c6a2098	284	Error: ASSERTION_FAILED: could not set [data-desktop-dialog="group-sort"] select[name="groupBy"] to wbs	logs/localewave7-activities-v26-scenarios.log
+2026-12-02T17:20:03+03:30	workspace-shell-v26	localewave7	1	c6a2098	287	FAILED: Error: ASSERTION_FAILED: next is ?next=%2Fapp%3Fview%3Dlive	logs/localewave7-workspace-shell-v26.log
+2026-12-02T17:20:44+03:30	projects-v26	localewave7	1	c6a2098	292	Error: WAIT_TIMEOUT: authoritative record for preview-nse-02	logs/localewave7-projects-v26.log
+2026-12-02T17:21:39+03:30	project-register-v26	localewave7	1	c6a2098	295	Error: WAIT_TIMEOUT: register after switch	logs/localewave7-project-register-v26.log
+2026-12-02T17:37:09+03:30	activity-baseline-v26	localewave7	124	c6a2098	301	runner cap 900s reached before the spec exited (see logs/localewave7-activity-baseline-v26.log for the last scenario)	logs/localewave7-activity-baseline-v26.log
+2026-12-02T17:53:39+03:30	activity-shortcuts-v26	localewave8	0	c6a2098	309	8 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave8-activity-shortcuts-v26.log
+2026-12-02T17:55:03+03:30	activities-v26-scenarios	localewave8	1	c6a2098	320	Error: ASSERTION_FAILED: the Data Date fieldset must stay disabled without an authoritative date	logs/localewave8-activities-v26-scenarios.log
+2026-12-02T17:55:42+03:30	workspace-shell-v26	localewave8	1	c6a2098	323	FAILED: Error: ASSERTION_FAILED: the /preview/login compatibility alias is broken ([object Object])	logs/localewave8-workspace-shell-v26.log
+2026-12-02T17:56:27+03:30	projects-v26	localewave8	0	c6a2098	325	Scenarios: 6 passed, 0 failed	logs/localewave8-projects-v26.log
+2026-12-02T17:57:34+03:30	project-register-v26	localewave8	1	c6a2098	328	9 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave8-project-register-v26.log
+2026-12-02T17:58:21+03:30	activity-baseline-v26	localewave8	1	c6a2098	330	Error: WAIT_TIMEOUT: project selection	logs/localewave8-activity-baseline-v26.log
+2026-12-02T18:16:12+03:30	activities-v26-scenarios	localewave9	1	c6a2098	333	Error: ASSERTION_FAILED: Data Date fieldset disabled=false while the record exposes data_date=null	logs/localewave9-activities-v26-scenarios.log
+2026-12-02T18:16:48+03:30	workspace-shell-v26	localewave9	0	c6a2098	336	Scenarios: 7 passed, 0 failed	logs/localewave9-workspace-shell-v26.log
+2026-12-02T18:17:52+03:30	project-register-v26	localewave9	1	c6a2098	339	9 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave9-project-register-v26.log
+2026-12-02T18:18:20+03:30	activity-baseline-v26	localewave9	1	c6a2098	341	Error: ASSERTION_FAILED: the Gantt did not draw the stored baseline bars	logs/localewave9-activity-baseline-v26.log
+2026-12-02T18:19:18+03:30	activity-shortcuts-v26	localewave9	0	c6a2098	344	8 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave9-activity-shortcuts-v26.log
+2026-12-02T18:36:05+03:30	project-register-v26	localewave11	1	c6a2098	351	9 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave11-project-register-v26.log
+2026-12-02T18:36:08+03:30	activity-baseline-v26	localewave11	1	c6a2098	351	Error: ASSERTION_FAILED: the Gantt did not draw the stored baseline bars	logs/localewave11-activity-baseline-v26.log
+2026-12-02T19:21:29+03:30	activity-baseline-v26	localewave12	0	c6a2098	367	(no verdict line in log)	logs/localewave12-activity-baseline-v26.log
+2026-12-02T19:21:35+03:30	project-register-v26	localewave12	1	c6a2098	368	9 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/localewave12-project-register-v26.log
+2026-12-02T19:21:36+03:30	activities-v26-scenarios	localewave12	1	c6a2098	368	Error: Runtime.evaluate: DevTools socket closed	logs/localewave12-activities-v26-scenarios.log
+2026-12-02T19:26:41+03:30	project-register-v26	localewave13	0	c6a2098	369	All 48 project-register checks passed	logs/localewave13-project-register-v26.log
+2026-12-02T19:28:53+03:30	activities-v26-scenarios	localewave13	0	c6a2098	381	Scenarios: 18 passed, 0 failed	logs/localewave13-activities-v26-scenarios.log
+2026-12-02T20:43:56+03:30	toolbar-rails-v26	ch2fix1	1	c6a2098	391	Checks: 21; screenshots: 12	logs/ch2fix1-toolbar-rails-v26.log
+2026-12-02T21:02:09+03:30	toolbar-rails-v26	ch2fix2	1	c6a2098	396	Checks: 21; screenshots: 12	logs/ch2fix2-toolbar-rails-v26.log
+2026-12-02T21:06:16+03:30	toolbar-rails-v26	ch2fix3	1	c6a2098	400	Checks: 21; screenshots: 12	logs/ch2fix3-toolbar-rails-v26.log
+2026-12-02T21:09:57+03:30	toolbar-rails-v26	ch2fix4	1	c6a2098	404	Checks: 21; screenshots: 12	logs/ch2fix4-toolbar-rails-v26.log
+2026-12-02T21:14:09+03:30	toolbar-rails-v26	ch2fix5	1	c6a2098	408	Checks: 23; screenshots: 14	logs/ch2fix5-toolbar-rails-v26.log
+2026-12-02T21:18:57+03:30	toolbar-rails-v26	ch2fix6	0	c6a2098	412	Checks: 27; screenshots: 20	logs/ch2fix6-toolbar-rails-v26.log
+2026-12-02T21:51:27+03:30	toolbar-rails-v26	ch2confirm1	0	41c74b3	401	Checks: 27; screenshots: 20	logs/ch2confirm1-toolbar-rails-v26.log
+2026-12-03T03:25:38+03:30	assignments-v26	v3rate	1	42fda74	249	Error: ASSERTION_FAILED: planned cost cell 1,200.50	logs/v3rate-assignments-v26.log
+2026-12-03T03:29:00+03:30	assignments-v26	v3rate2	1	42fda74	254	Error: PAGE_EVALUATION_FAILED: ReferenceError: value is not defined	logs/v3rate2-assignments-v26.log
+2026-12-03T03:30:31+03:30	assignments-v26	v3rate3	1	42fda74	259	Error: ASSERTION_FAILED: Units/Time after the percentage preference reads NO_TABLE	logs/v3rate3-assignments-v26.log
+2026-12-03T03:33:12+03:30	assignments-v26	v3rate4	0	42fda74	263	Scenarios: 16 passed, 0 failed	logs/v3rate4-assignments-v26.log
+2026-12-03T03:37:05+03:30	assignments-v26	v3final	0	42fda74	267	Scenarios: 16 passed, 0 failed	logs/v3final-assignments-v26.log
+2026-12-03T03:38:15+03:30	table-layout-line-numbers-prefs-v26	v3prefs	1	42fda74	272	Error: ASSERTION_FAILED: default date sample is 2026-03-05T14:07:00	logs/v3prefs-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:47:57+03:30	table-layout-line-numbers-prefs-v26	v3prefs2	1	42fda74	276	Error: ASSERTION_FAILED: percentage sample without a calendar base reads 100%	logs/v3prefs2-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:51:35+03:30	table-layout-line-numbers-prefs-v26	v3prefs3	0	42fda74	280	8/8 scenarios passed; screenshots: 11	logs/v3prefs3-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:53:28+03:30	table-layout-line-numbers-prefs-v26	v3prefs4	0	42fda74	284	8/8 scenarios passed; screenshots: 11	logs/v3prefs4-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:54:54+03:30	resources-v26	v3resreg	1	42fda74	288	Error: ASSERTION_FAILED: first usage row ["2026-09-30","16","1,280.00","2","16h/d","day","8","8","Overallocated"]	logs/v3resreg-resources-v26.log
+2026-12-03T04:00:43+03:30	resources-v26	v3resreg2	0	42fda74	293	Scenarios: 14 passed, 0 failed	logs/v3resreg2-resources-v26.log
+2026-12-03T04:27:41+03:30	resources-v26	v4dates	1	2958781	216	Error: ASSERTION_FAILED: capacity after the preference: [] vs [["21/Sep/2026","14/Oct/2026"],["15/Oct/2026","Open-ended"]]	logs/v4dates-resources-v26.log
+2026-12-03T04:30:49+03:30	resources-v26	v4dates2	0	2958781	221	Scenarios: 15 passed, 0 failed	logs/v4dates2-resources-v26.log
+2026-12-03T04:31:54+03:30	assignments-v26	v4dates3	0	2958781	225	Scenarios: 16 passed, 0 failed	logs/v4dates3-assignments-v26.log
+2026-12-03T04:33:37+03:30	table-layout-line-numbers-prefs-v26	v4dates4	0	2958781	229	8/8 scenarios passed; screenshots: 11	logs/v4dates4-table-layout-line-numbers-prefs-v26.log
+2026-12-03T05:30:52+03:30	resources-v26	v5preserve	1	9f1c139	214	Error: WAIT_TIMEOUT: capacity rows after the apply	logs/v5preserve-resources-v26.log
+2026-12-03T05:41:23+03:30	tmp-v5-probe	v5probe	0	9f1c139	220	(no verdict line in log)	logs/v5probe-tmp-v5-probe.log
+2026-12-03T05:45:16+03:30	tmp-v5-probe	v5probe2	0	9f1c139	223	(no verdict line in log)	logs/v5probe2-tmp-v5-probe.log
+2026-12-03T05:47:06+03:30	tmp-v5-probe	v5probe3	0	9f1c139	226	(no verdict line in log)	logs/v5probe3-tmp-v5-probe.log
+2026-12-03T05:55:15+03:30	tmp-v5-probe	v5probe4	0	9f1c139	228	(no verdict line in log)	logs/v5probe4-tmp-v5-probe.log
+2026-12-03T05:58:46+03:30	tmp-v5-probe	v5probe5	0	9f1c139	230	(no verdict line in log)	logs/v5probe5-tmp-v5-probe.log
+2026-12-03T06:03:28+03:30	tmp-v5-probe	v5probe6	0	9f1c139	232	(no verdict line in log)	logs/v5probe6-tmp-v5-probe.log
+2026-12-03T06:09:48+03:30	tmp-v5-probe	v5probe7	0	9f1c139	234	(no verdict line in log)	logs/v5probe7-tmp-v5-probe.log
+2026-12-03T06:13:34+03:30	resources-v26	v5preserve2	0	9f1c139	236	Scenarios: 15 passed, 0 failed	logs/v5preserve2-resources-v26.log
+2026-12-03T06:14:55+03:30	assignments-v26	v5preserve2	0	9f1c139	240	Scenarios: 16 passed, 0 failed	logs/v5preserve2-assignments-v26.log
+2026-12-03T06:16:22+03:30	table-layout-line-numbers-prefs-v26	v5preserve2	0	9f1c139	244	8/8 scenarios passed; screenshots: 11	logs/v5preserve2-table-layout-line-numbers-prefs-v26.log
+2026-12-03T06:17:53+03:30	layout-undo-redo-v26	v5reg1	0	9f1c139	248	Scenarios: 9 passed, 0 failed	logs/v5reg1-layout-undo-redo-v26.log
+2026-12-03T06:18:48+03:30	activity-table-font-v26	v5reg2	0	9f1c139	252	All 5 table font scenarios passed	logs/v5reg2-activity-table-font-v26.log
+2026-12-03T06:20:27+03:30	activity-columns-v26	v5reg3	0	9f1c139	256	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/v5reg3-activity-columns-v26.log
+2026-12-03T08:32:36+03:30	table-layout-line-numbers-prefs-v26	v6prefs	1	cca1ae6	232	Error: ASSERTION_FAILED: command dict.activity-codes is not reachable from the menu or toolbar	logs/v6prefs-table-layout-line-numbers-prefs-v26.log
+2026-12-03T08:58:01+03:30	table-layout-line-numbers-prefs-v26	v6prefs2	1	cca1ae6	236	Error: ASSERTION_FAILED: the code write did not report a saved list: The project service rejected the change: P6_CODE_REQUEST_INVALID	logs/v6prefs2-table-layout-line-numbers-prefs-v26.log
+2026-12-03T09:06:50+03:30	table-layout-line-numbers-prefs-v26	v6prefs3	0	cca1ae6	240	9/9 scenarios passed; screenshots: 13	logs/v6prefs3-table-layout-line-numbers-prefs-v26.log
+2026-12-03T09:36:00+03:30	table-layout-line-numbers-prefs-v26	v6prefs4	0	5b5b287	222	9/9 scenarios passed; screenshots: 13	logs/v6prefs4-table-layout-line-numbers-prefs-v26.log
+2026-12-03T10:53:12+03:30	table-layout-line-numbers-prefs-v26	v7remove	0	1cf80e5	231	9/9 scenarios passed; screenshots: 14	logs/v7remove-table-layout-line-numbers-prefs-v26.log

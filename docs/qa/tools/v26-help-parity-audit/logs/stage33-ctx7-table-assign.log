@@ -1,0 +1,35 @@
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  building apps/web (tsc + esbuild) ...
+(node:6880) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  build ok in 25s, bundle 3782518 bytes, markers: edit.assign,tools.monitor-thresholds,project.thresholds
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:54431
+  booted: locale=fa/rtl rows=14
+--- phase ctxmenu ---
+  table-activity: menu kind=table-activity items=25 disabled=4 ran=20/25
+  table-header: carried from this stage (items=9 ran=9)
+  table-wbs: carried from this stage (items=6 ran=5)
+  gantt-activity: carried from this stage (items=17 ran=17)
+  gantt-wbs: menu kind=gantt-wbs items=6 disabled=0 ran=5/6
+  gantt-link: menu kind=gantt-link items=4 disabled=0 ran=3/4
+  gantt-timescale: menu kind=gantt-timescale items=7 disabled=0 ran=7/7
+  gantt-chart: menu kind=gantt-empty items=13 disabled=0 ran=13/13
+  activity-details: menu kind=activity-details items=1 disabled=0 ran=1/1
+  toolbar-rail: menu kind=button items=32 disabled=23 ran=5/32
+  toolbar-rail-multi: menu kind=button items=32 disabled=20 ran=8/32
+  toolbar-family: menu kind=family items=16 disabled=0 ran=14/16
+  toolbar-dock: menu kind=rail items=16 disabled=0 ran=14/16
+  risk-register: NO MENU ran=0/0
+  threshold-register: NO MENU ran=0/0
+  report-register: NO MENU ran=0/0
+  expense-register: NO MENU ran=0/0
+  cost-account-register: NO MENU ran=0/0
+--- phase assign ---
+  Alt-E, I, R: flyout=true rows=5 this=edit.assign.resources ran=active-window+surface+window-strip
+  Alt-E, I, O: flyout=true rows=5 this=edit.assign.roles ran=active-window+surface+window-strip+layout:detailsHidden:false->true,detailsCollapsed:false->true
+  Alt-E, I, C: flyout=true rows=5 this=edit.assign.activity-codes ran=active-window+admin-tab+surface+window-strip+layout:detailsHidden:true->false,detailsCollapsed:true->false
+  Alt-E, I, P: flyout=true rows=5 this=edit.assign.predecessors ran=active-window+surface+window-strip+drawer-open:tools
+  Alt-E, I, S: flyout=true rows=5 this=edit.assign.successors ran=drawer-open:tools
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage33
+EXIT=0

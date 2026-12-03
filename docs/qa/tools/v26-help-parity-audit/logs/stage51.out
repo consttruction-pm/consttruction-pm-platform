@@ -1,0 +1,5 @@
+SPEC_EXIT=0 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage51-activity-network-v26.log
+  captured activity-network-v26\07-network-en-1920.png
+  PASS 09. en at 1920 keeps the same projection and no overflow
+
+9/9 scenarios passed
