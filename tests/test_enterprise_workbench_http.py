@@ -98,44 +98,102 @@ class EnterpriseWorkbenchHttpTests(unittest.TestCase):
         self.assertTrue(status.startswith("401"))
         self.assertEqual(payload["code"], "SESSION_REQUIRED")
 
-    def test_reader_can_read_but_not_write(self):
+    def test_personal_owner_can_read_and_write_without_enterprise_account_role(self):
         status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="bob-session")
         self.assertTrue(status.startswith("200"))
-        self.assertIsInstance(payload["items"], list)
+        self.assertEqual(payload["items"], [])
 
         status, payload = _request(
             self.app,
             "POST",
             "/api/enterprise/teams",
-            body={"name": "Denied"},
+            body={"name": "Bob personal team"},
             session="bob-session",
         )
-        self.assertTrue(status.startswith("403"))
-        self.assertEqual(payload["code"], "ENTERPRISE_ADMIN_REQUIRED")
+        self.assertTrue(status.startswith("201"))
+        team_id = payload["record"]["record_id"]
+        status, payload = _request(self.app, "GET", f"/api/enterprise/teams/{team_id}", session="bob-session")
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(payload["record"]["created_by_user_id"], "bob")
 
-    def test_non_enterprise_role_has_no_access(self):
-        status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="dave-session")
-        self.assertTrue(status.startswith("403"))
-        self.assertEqual(payload["code"], "ENTERPRISE_ACCESS_DENIED")
-
-    def test_admin_kinds_require_enterprise_admin(self):
-        self.connection.execute(
-            "INSERT INTO enterprise_records (tenant_id, kind, record_id, revision, payload_json, "
-            "created_at, updated_at, created_by_user_id) VALUES (?,?,?,?,?,?,?,?)",
-            ("tenant-a", "teams", "team-existing", 1, json.dumps({"name": "Existing"}), "2026-01-01T00:00:00+00:00", None, "alice"),
-        )
-        self.connection.commit()
-        # Make bob a contributor (not admin) to prove admin kind separation.
-        self.app._lifecycle.sessions["bob-session"].roles = frozenset({"enterprise_user"})
+        # An account role does not expose another user's personal records.
         status, payload = _request(
-            self.app,
-            "PATCH",
-            "/api/enterprise/teams/team-existing",
-            body={"expected_revision": 1, "name": "Renamed"},
+            self.app, "GET", "/api/enterprise/teams/team-preview-delivery", session="bob-session"
+        )
+        self.assertTrue(status.startswith("403"))
+        self.assertEqual(payload["code"], "ENTERPRISE_RECORD_ACCESS_DENIED")
+
+    def test_user_without_enterprise_account_role_can_enter_personal_enterprise(self):
+        status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="dave-session")
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(payload["items"], [])
+        status, payload = _request(
+            self.app, "POST", "/api/enterprise/teams",
+            body={"name": "Dave private team"}, session="dave-session",
+        )
+        self.assertTrue(status.startswith("201"))
+        self.assertEqual(payload["record"]["created_by_user_id"], "dave")
+
+    def test_organization_membership_is_scoped_and_does_not_replace_personal_ownership(self):
+        organization_id = self.store.list("tenant-a", "organizations")[0]["record_id"]
+        status, payload = _request(
+            self.app, "POST", "/api/enterprise/memberships",
+            body={
+                "organization_id": organization_id,
+                "team_id": "team-preview-delivery",
+                "user_id": "bob",
+                "role": "viewer",
+            },
+            headers={"Idempotency-Key": "bob-org-viewer"},
+        )
+        self.assertTrue(status.startswith("201"), payload)
+
+        status, payload = _request(
+            self.app, "GET", f"/api/enterprise/organizations/{organization_id}", session="bob-session"
+        )
+        self.assertTrue(status.startswith("200"))
+        status, payload = _request(
+            self.app, "GET", "/api/enterprise/teams", session="bob-session"
+        )
+        self.assertIn("team-preview-delivery", {item["record_id"] for item in payload["items"]})
+
+        status, payload = _request(
+            self.app, "PATCH", "/api/enterprise/teams/team-preview-delivery",
+            body={"expected_revision": 1, "name": "Should remain read only"},
             session="bob-session",
         )
         self.assertTrue(status.startswith("403"))
-        self.assertEqual(payload["code"], "ENTERPRISE_ADMIN_REQUIRED")
+        self.assertEqual(payload["code"], "ENTERPRISE_RECORD_ACCESS_DENIED")
+
+        # The same limited organization role has no effect on Bob's private records.
+        status, payload = _request(
+            self.app, "POST", "/api/enterprise/risks",
+            body={"title": "Bob's personal risk"}, session="bob-session",
+        )
+        self.assertTrue(status.startswith("201"))
+        status, payload = _request(
+            self.app, "GET", f"/api/enterprise/risks/{payload['record']['record_id']}",
+            session="bob-session",
+        )
+        self.assertTrue(status.startswith("200"))
+
+    def test_admin_kinds_require_organization_owner_or_admin(self):
+        organization_id = self.store.list("tenant-a", "organizations")[0]["record_id"]
+        # Explicit project-manager membership can edit operational team data,
+        # but cannot manage organization identity/administration records.
+        membership = self.store.create(
+            "tenant-a", "memberships",
+            {"organization_id": organization_id, "user_id": "bob", "role": "project_manager"},
+            actor_id="alice", idempotency_key="bob-project-manager",
+        )
+        self.assertEqual(membership["role"], "project_manager")
+        status, payload = _request(
+            self.app, "POST", "/api/enterprise/settings",
+            body={"organization_id": organization_id, "key": "policy", "value": "locked"},
+            session="bob-session",
+        )
+        self.assertTrue(status.startswith("403"))
+        self.assertEqual(payload["code"], "ENTERPRISE_ORGANIZATION_ACCESS_DENIED")
 
     # -- create, read, update, delete, restore ----------------------------
     def test_crud_revisions_and_soft_delete_restore(self):
@@ -672,29 +730,35 @@ class EnterpriseWorkbenchHttpTests(unittest.TestCase):
         self.assertTrue(status.startswith("400"))
         self.assertEqual(payload["code"], "FORM_FIELD_INVALID")
 
-    def test_admin_register_kinds_reject_non_admins_but_stay_readable(self):
-        for kind in ("settings", "forms"):
+    def test_personal_owner_can_configure_private_settings_and_forms(self):
+        for kind, body in (
+            ("settings", {"key": "k", "value": "v"}),
+            ("forms", {"name": "My private form", "fields": [{"name": "reference", "type": "text"}]}),
+        ):
             with self.subTest(kind=kind):
                 status, payload = _request(
-                    self.app, "POST", f"/api/enterprise/{kind}",
-                    body={"key": "k", "value": "v", "name": "n", "fields": [{"name": "f"}]},
+                    self.app, "POST", f"/api/enterprise/{kind}", body=body,
                     session="dave-session",
                 )
-                self.assertTrue(status.startswith("403"))
-                self.assertEqual(payload["code"], "ENTERPRISE_ADMIN_REQUIRED")
-
-                status, payload = _request(
+                self.assertTrue(status.startswith("201"), payload)
+                self.assertEqual(payload["record"]["created_by_user_id"], "dave")
+                status, listed = _request(
+                    self.app, "GET", f"/api/enterprise/{kind}", session="dave-session"
+                )
+                self.assertIn(payload["record"]["record_id"], {item["record_id"] for item in listed["items"]})
+                status, hidden = _request(
                     self.app, "GET", f"/api/enterprise/{kind}", session="bob-session"
                 )
-                self.assertTrue(status.startswith("200"))
-                self.assertEqual(payload["items"], [])
+                self.assertEqual(status, "200 OK")
+                self.assertNotIn(payload["record"]["record_id"], {item["record_id"] for item in hidden["items"]})
 
-    def test_non_admin_registers_reject_viewers(self):
+    def test_each_personal_owner_can_write_private_register_records(self):
         status, payload = _request(
-            self.app, "POST", "/api/enterprise/risks", body={"title": "Viewer write"}, session="bob-session"
+            self.app, "POST", "/api/enterprise/risks",
+            body={"title": "Bob's own risk"}, session="bob-session",
         )
-        self.assertTrue(status.startswith("403"))
-        self.assertEqual(payload["code"], "ENTERPRISE_WRITE_DENIED")
+        self.assertTrue(status.startswith("201"))
+        self.assertEqual(payload["record"]["created_by_user_id"], "bob")
 
     def test_seed_is_idempotent(self):
         before = len(self.store.list("tenant-a", "teams"))
