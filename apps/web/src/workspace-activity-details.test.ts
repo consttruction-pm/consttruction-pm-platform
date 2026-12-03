@@ -19,6 +19,7 @@ import {
   writeDetailColumnVisibility,
 } from "./workspace-activity-details.js";
 import type { ActivityDetailsTabId } from "./workspace-activity-details.js";
+import type { DocumentRecord } from "./workspace-documents.js";
 import { DEFAULT_FORMATS, normalizeFormats, type DisplayFormats } from "./workspace-presentation.js";
 
 const ACTIVITIES: WorkspaceActivityRow[] = [
@@ -203,6 +204,29 @@ test("WPS & Docs reads real linked project documents", () => {
   assert.match(html, /Method statement/);
   assert.match(html, /DOC-1/);
   assert.match(html, /hash-1/);
+});
+
+test("WPS & Docs offers the Help pp.318, 813 Details command for a selected document", () => {
+  const render = (documents: readonly DocumentRecord[]): string => renderActivityDetailsPanel({
+    locale: "en", activities: ACTIVITIES, selectedActivityId: "act-1",
+    relationships: [], projectName: "project-1", dataDate: "2026-10-07",
+    calendarMode: "gregorian", visibleTabs: ["wps-docs"],
+    data: { documents: { status: "loaded", errorCode: null, records: documents } },
+  });
+  const html = render([{
+    documentId: "DOC-9", resourceType: "submittal", title: "Inspection plan",
+    status: "approved", storageRef: "object://doc-9", contentHash: "sha256:" + "c".repeat(64),
+    linkedEntityRefs: ["act-1"], revision: 2,
+  }]);
+  assert.match(html, /data-wps-doc-row data-wps-doc-index="0"/);
+  assert.match(html, /data-wps-doc-details disabled/);
+  assert.match(html, /data-wps-doc-detail="0"/);
+  assert.match(html, /<summary>Inspection plan<\/summary>/);
+
+  const empty = render([]);
+  assert.match(empty, /data-wps-doc-details disabled/);
+  assert.doesNotMatch(empty, /data-wps-doc-row/);
+  assert.doesNotMatch(empty, /data-wps-doc-detail=/);
 });
 
 test("WPS & Docs prefers the live document register and filters by activity link", () => {
