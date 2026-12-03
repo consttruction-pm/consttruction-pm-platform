@@ -1183,7 +1183,9 @@ class ProductionRuntime:
             except Exception as error:
                 self.pool.release(connection, healthy=False)
                 print(
-                    f"cubi: database initialization failed ({type(error).__name__}:{getattr(error, 'code', '')})",
+                    "cubi: database initialization failed "
+                    f"({type(error).__name__}:"
+                    f"{getattr(error, 'code', '') or getattr(error, 'sqlstate', '')})",
                     file=sys.stderr,
                 )
                 raise
