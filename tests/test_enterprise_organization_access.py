@@ -92,6 +92,19 @@ def test_team_creation_requires_active_pro_and_enterprise_admin():
         no_admin.create_team("owner-session", "No admin")
 
 
+def test_global_site_owner_can_create_and_administer_teams_without_org_tier_or_role():
+    app, repository = service(frozenset({"global_admin"}))
+    team = app.create_team("owner-session", "Platform-managed team")
+    assert team.owner_user_id == "owner"
+    member = app.add_member("owner-session", team.team_id, "member-1", "viewer")
+    assert member.role == "viewer"
+    removed = app.remove_member(
+        "owner-session", team.team_id, "member-1", expected_revision=member.revision
+    )
+    assert removed.status == "removed"
+    assert repository.get_membership("tenant-a", team.team_id, "member-1").status == "removed"
+
+
 def test_team_membership_is_explicit_and_does_not_grant_other_tenant_access():
     app, repository = service()
     team = app.create_team("owner-session", "Team A")
