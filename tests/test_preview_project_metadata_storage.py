@@ -370,3 +370,26 @@ def test_preview_store_does_not_treat_an_organization_bound_owner_as_personal_ow
         assert store.is_personal_owner("t1", "org-p1", "u1") is False
     finally:
         connection.close()
+
+
+
+def test_preview_store_platform_owner_lookup_sees_all_tenant_projects():
+    connection = sqlite3.connect(":memory:", check_same_thread=False)
+    try:
+        store = PreviewStore(connection)
+        for project_id, owner in (("p1", "u1"), ("p2", "u2")):
+            store.insert_project(
+                tenant_id="t1",
+                project_id=project_id,
+                name=project_id,
+                revision=0,
+                wbs_by_activity={},
+                demo=False,
+                created_at=datetime(2026, 12, 3, tzinfo=timezone.utc),
+            )
+            store.add_members("t1", project_id, (owner,), project_roles={owner: "owner"})
+        assert {item.project_id for item in store.list_all_for_tenant("t1")} == {"p1", "p2"}
+        assert store.get_for_tenant("t1", "p2").project_id == "p2"
+        assert store.get_for_tenant("t2", "p2") is None
+    finally:
+        connection.close()
