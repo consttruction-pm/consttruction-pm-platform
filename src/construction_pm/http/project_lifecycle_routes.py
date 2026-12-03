@@ -6,7 +6,7 @@ import logging
 import re
 from decimal import Decimal
 from urllib.parse import parse_qs, unquote, urlsplit
-from dataclasses import asdict, fields as dataclass_fields
+from dataclasses import asdict, fields as dataclass_fields, replace as dataclass_replace
 from datetime import date, datetime, time, timezone
 from typing import Callable, Mapping, Protocol
 
@@ -2003,6 +2003,144 @@ class ProjectLifecycleHttpRoutes:
                         _stable_error_code(exc, "P6_SCHEDULE_SNAPSHOT_REQUEST_INVALID"),
                         "error.request.invalid",
                     )
+            if (
+                method == "DELETE"
+                and path.startswith("/api/projects/")
+                and "/p6/activities/" in path
+                and self._p6_activity_master_api is not None
+            ):
+                # P6 Professional deletes an activity with Edit > Delete. The
+                # durable, audited, revision-checked delete path is the
+                # activity-operation journal (POST /p6/activity-operations); this
+                # REST DELETE delegates to exactly that engine for a single id
+                # instead of answering a silent ROUTE_NOT_FOUND.
+                delete_prefix, delete_rest = path.split("/p6/activities/", 1)
+                delete_project_id = delete_prefix[len("/api/projects/"):]
+                delete_activity_id = delete_rest.strip("/")
+                # Sub-resources (progress-history, steps) are not delete targets.
+                if (
+                    delete_project_id
+                    and delete_activity_id
+                    and "/" not in delete_activity_id
+                ):
+                    if self._p6_activity_operation_api is None:
+                        return self._error(
+                            503,
+                            "P6_ACTIVITY_OPERATION_UNAVAILABLE",
+                            "error.resource.unavailable",
+                        )
+                    try:
+                        delete_context = self._api.open_project(
+                            session_id, delete_project_id, now=now
+                        ).context
+                    except ProjectLifecycleError as exc:
+                        if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                            return self._error(
+                                403,
+                                _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                "error.authorization.denied",
+                            )
+                        raise
+                    delete_session = self._api.get_session(session_id, now=now)
+                    delete_auth = delete_context.authorization_context(
+                        delete_session.roles
+                    )
+                    delete_scope = BackendScope(
+                        delete_context.tenant_id,
+                        delete_context.project_id,
+                        delete_context.revision,
+                    )
+                    delete_confirm = False
+                    header_confirm = str(
+                        request_headers.get("X-Confirm-Dependencies", "")
+                    ).strip().lower()
+                    if header_confirm in {"1", "true", "yes"}:
+                        delete_confirm = True
+                    if body:
+                        try:
+                            delete_payload = json.loads(body.decode("utf-8") or "{}")
+                        except (UnicodeDecodeError, json.JSONDecodeError):
+                            delete_payload = {}
+                        if (
+                            isinstance(delete_payload, dict)
+                            and delete_payload.get("confirm_dependencies") is True
+                        ):
+                            delete_confirm = True
+                    try:
+                        delete_result = self._p6_activity_operation_api.execute(
+                            delete_scope,
+                            "delete",
+                            [delete_activity_id],
+                            auth_context=delete_auth,
+                            # The operation engine is idempotent by key. A REST
+                            # DELETE carries no natural body key, so a retry of
+                            # the same activity resolves to the same derived key
+                            # and replays instead of applying twice.
+                            idempotency_key=(
+                                request_headers.get("Idempotency-Key", "")
+                                or f"rest-delete-{delete_activity_id}"
+                            ),
+                            target_wbs_id=None,
+                            confirm_dependencies=delete_confirm,
+                            expected_revisions=None,
+                            now=now,
+                        )
+                        return self._json(200, delete_result)
+                    except AuthorizationError as exc:
+                        return self._error(
+                            403,
+                            _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                            "error.authorization.denied",
+                        )
+                    except ProjectCheckoutConflict as exc:
+                        return self._error(
+                            409, exc.code, "error.project.checkout_conflict"
+                        )
+                    except ActivityOperationError as exc:
+                        op_text = str(exc)
+                        op_code, _, op_detail = op_text.partition(":")
+                        if op_code in {
+                            "REVISION_CONFLICT",
+                            "IDEMPOTENCY_KEY_REUSED",
+                            "IDEMPOTENCY_KEY_IN_PROGRESS",
+                            "P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES",
+                            "P6_ACTIVITY_DELETE_CONFIRMATION_REQUIRED",
+                        }:
+                            op_status = 409
+                        elif op_code in {
+                            "P6_ACTIVITY_NOT_FOUND",
+                            "P6_ACTIVITY_TARGET_WBS_NOT_FOUND",
+                        }:
+                            op_status = 404
+                        else:
+                            op_status = 400
+                        op_message = {
+                            "P6_ACTIVITY_NOT_FOUND": "error.resource.not_found",
+                            "P6_ACTIVITY_TARGET_WBS_NOT_FOUND": "error.resource.not_found",
+                            "REVISION_CONFLICT": "error.revision.conflict",
+                            "IDEMPOTENCY_KEY_REUSED": "error.idempotency.reused",
+                            "IDEMPOTENCY_KEY_IN_PROGRESS": "error.idempotency.in_progress",
+                            "P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES": "error.activity.delete.blocked",
+                            "P6_ACTIVITY_DELETE_CONFIRMATION_REQUIRED": "error.activity.delete.confirmation_required",
+                        }.get(op_code, "error.request.invalid")
+                        op_response: dict[str, object] = {
+                            "code": op_code,
+                            "retryable": False,
+                            "message_key": op_message,
+                            "available_actions": [],
+                        }
+                        if op_detail:
+                            try:
+                                op_response["details"] = json.loads(op_detail)
+                            except ValueError:
+                                op_response["detail"] = op_detail
+                        return self._json(op_status, op_response)
+                    except (TypeError, ValueError, ArithmeticError):
+                        return self._error(
+                            400,
+                            "P6_ACTIVITY_DELETE_REQUEST_INVALID",
+                            "error.request.invalid",
+                        )
             if (
                 path.startswith("/api/projects/")
                 and "/p6/activities" in path
@@ -5611,6 +5749,162 @@ class ProjectLifecycleHttpRoutes:
                     return self._error(status, code, "error.p6.activity_period_actual.write_rejected")
                 except (TypeError, ValueError, ArithmeticError):
                     return self._error(400, "P6_ACTIVITY_PERIOD_ACTUAL_REQUEST_INVALID", "error.request.invalid")
+            if (
+                method == "PATCH"
+                and path.startswith("/api/projects/")
+                and "/p6/resource-assignments/" in path
+            ):
+                if (
+                    self._p6_resource_write_api is None
+                    or self._p6_resource_read_api is None
+                ):
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                patch_prefix, patch_raw_id = path.split("/p6/resource-assignments/", 1)
+                patch_project_id = patch_prefix[len("/api/projects/"):]
+                patch_assignment_id = patch_raw_id.strip("/")
+                if (
+                    patch_project_id
+                    and patch_assignment_id
+                    and "/" not in patch_assignment_id
+                ):
+                    assignment_service = getattr(
+                        self._p6_resource_write_api, "assignment_service", None
+                    )
+                    if assignment_service is None:
+                        return self._error(
+                            503,
+                            "P6_RESOURCE_ASSIGNMENT_UNAVAILABLE",
+                            "error.resource_assignment.unavailable",
+                        )
+                    try:
+                        patch_context = self._api.open_project(
+                            session_id, patch_project_id, now=now
+                        ).context
+                    except ProjectLifecycleError as exc:
+                        if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                            return self._error(
+                                403,
+                                _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                "error.authorization.denied",
+                            )
+                        raise
+                    patch_session = self._api.get_session(session_id, now=now)
+                    patch_auth = patch_context.authorization_context(
+                        patch_session.roles
+                    )
+                    patch_scope = BackendScope(
+                        patch_context.tenant_id,
+                        patch_context.project_id,
+                        patch_context.revision,
+                    )
+                    try:
+                        patch_payload = json.loads(body.decode("utf-8") or "{}")
+                    except (UnicodeDecodeError, json.JSONDecodeError):
+                        return self._error(
+                            400,
+                            "P6_RESOURCE_ASSIGNMENT_REQUEST_INVALID",
+                            "error.request.invalid",
+                        )
+                    if not isinstance(patch_payload, dict):
+                        return self._error(
+                            400,
+                            "P6_RESOURCE_ASSIGNMENT_REQUEST_INVALID",
+                            "error.request.invalid",
+                        )
+                    try:
+                        existing_assignment = assignment_service.read(
+                            patch_scope, patch_assignment_id
+                        )
+                    except (TypeError, ValueError, ArithmeticError):
+                        return self._error(
+                            400,
+                            "P6_RESOURCE_ASSIGNMENT_REQUEST_INVALID",
+                            "error.request.invalid",
+                        )
+                    if existing_assignment is None:
+                        return self._error(
+                            404,
+                            "P6_RESOURCE_ASSIGNMENT_NOT_FOUND",
+                            "error.p6.resource_assignment.not_found",
+                        )
+                    decimal_fields = {
+                        "units",
+                        "actual_units",
+                        "remaining_units",
+                        "planned_cost",
+                        "actual_cost",
+                        "remaining_cost",
+                        "units_per_time",
+                        "hours_per_units_time_period",
+                    }
+                    allowed_fields = {
+                        "activity_id",
+                        "resource_id",
+                        "role_id",
+                        "units",
+                        "actual_units",
+                        "remaining_units",
+                        "planned_cost",
+                        "actual_cost",
+                        "remaining_cost",
+                        "unit",
+                        "currency",
+                        "calendar_id",
+                        "note",
+                        "calendar_version",
+                        "is_driving",
+                        "units_per_time",
+                        "units_per_time_period",
+                        "hours_per_units_time_period",
+                    }
+                    overrides: dict[str, object] = {}
+                    for key in allowed_fields & set(patch_payload):
+                        value = patch_payload[key]
+                        if key in decimal_fields and value is not None:
+                            overrides[key] = Decimal(str(value))
+                        else:
+                            overrides[key] = value
+                    # Assignments are append-only by id: an identical PATCH is an
+                    # idempotent acknowledgement, and a content change is the same
+                    # IMMUTABLE_RESOURCE_ASSIGNMENT conflict POST already returns,
+                    # so the supported edit is to post a superseding assignment.
+                    merged = dataclass_replace(existing_assignment, **overrides)
+                    try:
+                        result = self._p6_resource_write_api.save_assignment(
+                            merged, auth_context=patch_auth
+                        )
+                    except AuthorizationError as exc:
+                        return self._error(
+                            403,
+                            _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                            "error.authorization.denied",
+                        )
+                    except ValueError as exc:
+                        code = str(exc)
+                        if code == "IMMUTABLE_RESOURCE_ASSIGNMENT":
+                            return self._error(
+                                409, code, "error.resource_assignment.immutable_conflict"
+                            )
+                        if code == "RESOURCE_ASSIGNMENT_WRITE_SERVICE_NOT_CONFIGURED":
+                            return self._error(
+                                503, code, "error.resource_assignment.unavailable"
+                            )
+                        if code in {"RESOURCE_NOT_FOUND", "RESOURCE_INACTIVE"}:
+                            return self._error(
+                                409, code, "error.resource_assignment.resource_unavailable"
+                            )
+                        return self._error(
+                            400,
+                            "P6_RESOURCE_ASSIGNMENT_REQUEST_INVALID",
+                            "error.request.invalid",
+                        )
+                    except (TypeError, ArithmeticError):
+                        return self._error(
+                            400,
+                            "P6_RESOURCE_ASSIGNMENT_REQUEST_INVALID",
+                            "error.request.invalid",
+                        )
+                    return self._json(200, result)
             if method == "POST" and path.startswith("/api/projects/") and path.endswith("/p6/resource-assignments"):
                 if self._p6_resource_write_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")

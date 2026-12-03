@@ -167,7 +167,9 @@ from ..p6_expense_repository import (
     P6ExpenseApplicationService,
     PostgresP6ExpenseRepository,
 )
+from ..p6_activity_period_actual_api import P6ActivityPeriodActualAPI
 from ..p6_activity_period_actual_repository import (
+    P6ActivityPeriodActualApplicationService,
     PostgresP6ActivityPeriodActualRepository,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI
@@ -1035,6 +1037,17 @@ class ProductionRuntime:
         # stored project calendar. Assignment decomposition stays disabled
         # because a baseline activity budget is not a priced assignment split.
         activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
+        # Period actuals are a first-class stored fact the Activities/Progress
+        # entry path writes and Earned Value measures against. The handler,
+        # repository and table (reference-engineering step) existed, but the API
+        # never reached the router, so POST/GET /p6/activity-period-actuals
+        # answered ROUTE_NOT_FOUND. The same repository backs the API and EVM.
+        p6_activity_period_actual_api = P6ActivityPeriodActualAPI(
+            P6ActivityPeriodActualApplicationService(
+                activity_period_actuals, transaction_manager
+            ),
+            policy,
+        )
         earned_value_service = P6EarnedValueReadModelService(
             baseline_activities=baseline_activity_repository,
             activities=activity_repository,
@@ -1227,6 +1240,10 @@ class ProductionRuntime:
             administration_api=administration_api,
             p6_earned_value_read_api=earned_value_read_api,
             p6_earned_value_period_api=earned_value_period_api,
+            # Period actuals written from the Activities/Progress surface are
+            # the same facts Earned Value measures; without this kwarg the
+            # /p6/activity-period-actuals routes answer ROUTE_NOT_FOUND.
+            p6_activity_period_actual_api=p6_activity_period_actual_api,
             # The Administration window's Periods tab and the profile Earned
             # Value series share the persistent period register; the same
             # repository backs both APIs above.
