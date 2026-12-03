@@ -482,11 +482,16 @@ class PostgresProjectRepository(ProjectRepository):
         membership_clause = (
             "TRUE"
             if platform_owner
-            else "EXISTS ("
+            else "(EXISTS ("
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
             "AND m.project_id=project_lifecycle_projects.project_id "
-            "AND m.user_id=%s)"
+            "AND m.user_id=%s) OR EXISTS ("
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND tm.user_id=%s AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id))"
         )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET name=%s, description=%s, "
@@ -535,7 +540,7 @@ class PostgresProjectRepository(ProjectRepository):
                 project_id,
                 expected_revision,
             )
-            + (() if platform_owner else (user_id,))
+            + (() if platform_owner else (user_id, user_id))
         ).fetchone()
         return None if row is None else _summary(row)
 
@@ -557,15 +562,20 @@ class PostgresProjectRepository(ProjectRepository):
         membership_clause = (
             "TRUE"
             if platform_owner
-            else "EXISTS ("
+            else "(EXISTS ("
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id "
-            "AND m.user_id=%s)"
+            "AND m.user_id=%s) OR EXISTS ("
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=%s "
+            "AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? p.project_id))"
         )
         current = self._connection.execute(
             "SELECT p.status, p.settings_revision FROM project_lifecycle_projects p "
             "WHERE p.tenant_id=%s AND p.project_id=%s AND " + membership_clause,
-            (tenant_id, project_id) + (() if platform_owner else (user_id,)),
+            (tenant_id, project_id) + (() if platform_owner else (user_id, user_id)),
         ).fetchone()
         if current is None:
             return None
@@ -580,11 +590,16 @@ class PostgresProjectRepository(ProjectRepository):
         write_membership_clause = (
             "TRUE"
             if platform_owner
-            else "EXISTS ("
+            else "(EXISTS ("
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
             "AND m.project_id=project_lifecycle_projects.project_id "
-            "AND m.user_id=%s)"
+            "AND m.user_id=%s) OR EXISTS ("
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND tm.user_id=%s AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id))"
         )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET status=%s, "
@@ -604,7 +619,7 @@ class PostgresProjectRepository(ProjectRepository):
                 project_id,
                 expected_revision,
             )
-            + (() if platform_owner else (user_id,)),
+            + (() if platform_owner else (user_id, user_id)),
         ).fetchone()
         if row is None:
             return None
@@ -659,11 +674,16 @@ class PostgresProjectRepository(ProjectRepository):
         membership_clause = (
             "TRUE"
             if platform_owner
-            else "EXISTS ("
+            else "(EXISTS ("
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
             "AND m.project_id=project_lifecycle_projects.project_id "
-            "AND m.user_id=%s)"
+            "AND m.user_id=%s) OR EXISTS ("
+            "SELECT 1 FROM enterprise_team_memberships tm "
+            "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND tm.user_id=%s AND tm.status='active' AND t.status='active' "
+            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id))"
         )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET checkout_state=%s, "
