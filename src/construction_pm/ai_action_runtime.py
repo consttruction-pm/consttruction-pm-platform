@@ -32,6 +32,8 @@ class AIActionRuntimeContext:
     project_id: str
     project_revision_id: str
     roles: frozenset[str] = frozenset()
+    # Resolved by ProjectLifecycleService for the exact source project.
+    personal_owner: bool = False
 
     def validate(self) -> None:
         for name, value in (
@@ -46,6 +48,8 @@ class AIActionRuntimeContext:
             not isinstance(role, str) or not role.strip() for role in self.roles
         ):
             raise AIActionRuntimeError("AI_ACTION_CONTEXT_ROLES_INVALID")
+        if not isinstance(self.personal_owner, bool):
+            raise AIActionRuntimeError("AI_ACTION_CONTEXT_PERSONAL_OWNER_INVALID")
 
 
 PayloadValidator = Callable[[Mapping[str, object]], Mapping[str, object]]
