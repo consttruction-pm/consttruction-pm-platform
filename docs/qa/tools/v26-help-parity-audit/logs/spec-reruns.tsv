@@ -125,3 +125,17 @@ when	spec	label	exit	head	dirty_files	summary	log
 2026-12-03T04:30:49+03:30	resources-v26	v4dates2	0	2958781	221	Scenarios: 15 passed, 0 failed	logs/v4dates2-resources-v26.log
 2026-12-03T04:31:54+03:30	assignments-v26	v4dates3	0	2958781	225	Scenarios: 16 passed, 0 failed	logs/v4dates3-assignments-v26.log
 2026-12-03T04:33:37+03:30	table-layout-line-numbers-prefs-v26	v4dates4	0	2958781	229	8/8 scenarios passed; screenshots: 11	logs/v4dates4-table-layout-line-numbers-prefs-v26.log
+2026-12-03T05:30:52+03:30	resources-v26	v5preserve	1	9f1c139	214	Error: WAIT_TIMEOUT: capacity rows after the apply	logs/v5preserve-resources-v26.log
+2026-12-03T05:41:23+03:30	tmp-v5-probe	v5probe	0	9f1c139	220	(no verdict line in log)	logs/v5probe-tmp-v5-probe.log
+2026-12-03T05:45:16+03:30	tmp-v5-probe	v5probe2	0	9f1c139	223	(no verdict line in log)	logs/v5probe2-tmp-v5-probe.log
+2026-12-03T05:47:06+03:30	tmp-v5-probe	v5probe3	0	9f1c139	226	(no verdict line in log)	logs/v5probe3-tmp-v5-probe.log
+2026-12-03T05:55:15+03:30	tmp-v5-probe	v5probe4	0	9f1c139	228	(no verdict line in log)	logs/v5probe4-tmp-v5-probe.log
+2026-12-03T05:58:46+03:30	tmp-v5-probe	v5probe5	0	9f1c139	230	(no verdict line in log)	logs/v5probe5-tmp-v5-probe.log
+2026-12-03T06:03:28+03:30	tmp-v5-probe	v5probe6	0	9f1c139	232	(no verdict line in log)	logs/v5probe6-tmp-v5-probe.log
+2026-12-03T06:09:48+03:30	tmp-v5-probe	v5probe7	0	9f1c139	234	(no verdict line in log)	logs/v5probe7-tmp-v5-probe.log
+2026-12-03T06:13:34+03:30	resources-v26	v5preserve2	0	9f1c139	236	Scenarios: 15 passed, 0 failed	logs/v5preserve2-resources-v26.log
+2026-12-03T06:14:55+03:30	assignments-v26	v5preserve2	0	9f1c139	240	Scenarios: 16 passed, 0 failed	logs/v5preserve2-assignments-v26.log
+2026-12-03T06:16:22+03:30	table-layout-line-numbers-prefs-v26	v5preserve2	0	9f1c139	244	8/8 scenarios passed; screenshots: 11	logs/v5preserve2-table-layout-line-numbers-prefs-v26.log
+2026-12-03T06:17:53+03:30	layout-undo-redo-v26	v5reg1	0	9f1c139	248	Scenarios: 9 passed, 0 failed	logs/v5reg1-layout-undo-redo-v26.log
+2026-12-03T06:18:48+03:30	activity-table-font-v26	v5reg2	0	9f1c139	252	All 5 table font scenarios passed	logs/v5reg2-activity-table-font-v26.log
+2026-12-03T06:20:27+03:30	activity-columns-v26	v5reg3	0	9f1c139	256	11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line)	logs/v5reg3-activity-columns-v26.log

@@ -1,0 +1,11 @@
+BEFORE APPLY {"rows":1,"selectedId":"RPS-CIVIL-CREW","activeTab":"capacity","capacityRows":[["8","day","8","1","2026-09-21","2026-10-14"],["12","day","8","1.5","2026-10-15","بدون پایان"]],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+200ms STATE {"rows":1,"selectedId":"RPS-CIVIL-CREW","activeTab":"capacity","capacityRows":[["8","day","8","1","21/Sep/2026","14/Oct/2026"],["12","day","8","1.5","15/Oct/2026","بدون پایان"]],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+200ms NEW-TRACE []
+T+700ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+700ms NEW-TRACE []
+T+1500ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+1500ms NEW-TRACE []
+T+2500ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+2500ms NEW-TRACE []
+T+4000ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+4000ms NEW-TRACE []

@@ -685,3 +685,6 @@
 127.0.0.1 - [02/Dec/2026 22:44:37] "GET /login?next=%2Fapp%3Fproject%3Dcubi-hq%26view%3Dlive HTTP/1.1" 200 2086
 127.0.0.1 - [02/Dec/2026 22:44:39] "GET /favicon.ico HTTP/1.1" 200 37264
 127.0.0.1 - [03/Dec/2026 03:24:50] "GET /preview/health HTTP/1.1" 200 821
+127.0.0.1 - [03/Dec/2026 04:45:49] "GET /app?project=cubi-hq&view=live HTTP/1.1" 302 0
+127.0.0.1 - [03/Dec/2026 05:21:15] "GET /app?project=cubi-hq HTTP/1.1" 302 0
+127.0.0.1 - [03/Dec/2026 05:36:33] "GET /dist/main.bundle.js HTTP/1.1" 200 3837064

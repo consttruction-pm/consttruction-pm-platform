@@ -8,7 +8,7 @@ test-side defects. Recorded in GitHub on PR #2215 and summarised on #2015 / #221
 
 | item | value |
 | --- | --- |
-| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380`, `490d201`, `d710370`, `1cc7b4d`, `c6a2098`, `41c74b3`, `42fda74`, `2958781`. The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head. |
+| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380`, `490d201`, `d710370`, `1cc7b4d`, `c6a2098`, `41c74b3`, `42fda74`, `2958781`, `9f1c139`. The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head. |
 | Evidence environment | **LOCAL_RUNTIME** only. The official Preview stays `BLOCKED` (served SHA unproven), so no row here is `OFFICIAL_PREVIEW` evidence |
 | Specs counted | 73 (72 `*-v26.mjs` + `activities-v26-scenarios.mjs`) out of the 87 `.mjs` files in `apps/web/e2e/`; the directive's "88 scripts" figure is not reproducible from this tree |
 | Pass A (batch) | `e2e-run/` - one shared long-lived preview runtime, specs inherit each other's state |
@@ -153,16 +153,16 @@ committed, so each of these is checkable against a file in the repository.
 | `activity-filters-v26` | localewave2 | 0 | yes - VERIFIED | All 14 activity filter scenarios passed |
 | `activity-columns-v26` | localewave2 | 1 | no | re-run exited non-zero, previous status kept |
 | `activity-group-sort-v26` | localewave2 | 0 | yes - VERIFIED | All 13 group and sort scenarios passed |
-| `activity-table-font-v26` | localewave2 | 0 | yes - VERIFIED | All 5 table font scenarios passed |
+| `activity-table-font-v26` | localewave2 | 0 | no | superseded by a later re-run of the same spec |
 | `activity-wbs-collapse-v26` | localewave2 | 0 | yes - VERIFIED | All 9 WBS collapse scenarios passed |
 | `activity-columns-v26` | localewave3 | 1 | no | re-run exited non-zero, previous status kept |
 | `activity-details-v26` | localewave3 | 0 | yes - VERIFIED | (no verdict line in log) |
 | `activity-details-behavior-v26` | localewave3 | 124 | no | re-run exited non-zero, previous status kept |
 | `activity-gantt-overlays-v26` | localewave3 | 0 | yes - VERIFIED | 7/7 scenarios passed |
 | `gantt-calendar-nonworking-toggle-v26` | localewave3 | 0 | yes - VERIFIED | 2 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line) |
-| `layout-undo-redo-v26` | localewave3 | 0 | yes - VERIFIED | Scenarios: 9 passed, 0 failed |
+| `layout-undo-redo-v26` | localewave3 | 0 | no | superseded by a later re-run of the same spec |
 | `calendars-v26` | localewave3 | 1 | no | re-run exited non-zero, previous status kept |
-| `activity-columns-v26` | localewave4 | 0 | yes - VERIFIED | 11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line) |
+| `activity-columns-v26` | localewave4 | 0 | no | superseded by a later re-run of the same spec |
 | `activity-details-behavior-v26` | localewave4 | 0 | yes - VERIFIED | 10 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line) |
 | `calendars-v26` | localewave4 | 0 | yes - VERIFIED | Scenarios: 10 passed, 0 failed |
 | `activity-scope-v26` | localewave4 | 0 | yes - VERIFIED | Scenarios: 15 passed, 0 failed |
@@ -221,9 +221,16 @@ committed, so each of these is checkable against a file in the repository.
 | `resources-v26` | v3resreg | 1 | no | re-run exited non-zero, previous status kept |
 | `resources-v26` | v3resreg2 | 0 | no | superseded by a later re-run of the same spec |
 | `resources-v26` | v4dates | 1 | no | re-run exited non-zero, previous status kept |
-| `resources-v26` | v4dates2 | 0 | yes - VERIFIED | Scenarios: 15 passed, 0 failed |
-| `assignments-v26` | v4dates3 | 0 | yes - VERIFIED | Scenarios: 16 passed, 0 failed |
-| `table-layout-line-numbers-prefs-v26` | v4dates4 | 0 | yes - VERIFIED | 8/8 scenarios passed; screenshots: 11 |
+| `resources-v26` | v4dates2 | 0 | no | superseded by a later re-run of the same spec |
+| `assignments-v26` | v4dates3 | 0 | no | superseded by a later re-run of the same spec |
+| `table-layout-line-numbers-prefs-v26` | v4dates4 | 0 | no | superseded by a later re-run of the same spec |
+| `resources-v26` | v5preserve | 1 | no | re-run exited non-zero, previous status kept |
+| `resources-v26` | v5preserve2 | 0 | yes - VERIFIED | Scenarios: 15 passed, 0 failed |
+| `assignments-v26` | v5preserve2 | 0 | yes - VERIFIED | Scenarios: 16 passed, 0 failed |
+| `table-layout-line-numbers-prefs-v26` | v5preserve2 | 0 | yes - VERIFIED | 8/8 scenarios passed; screenshots: 11 |
+| `layout-undo-redo-v26` | v5reg1 | 0 | yes - VERIFIED | Scenarios: 9 passed, 0 failed |
+| `activity-table-font-v26` | v5reg2 | 0 | yes - VERIFIED | All 5 table font scenarios passed |
+| `activity-columns-v26` | v5reg3 | 0 | yes - VERIFIED | 11 scenario PASS lines, 0 FAIL lines in log (spec prints no aggregate line) |
 
 The screenshots these runs wrote land in the specs' own dated evidence folders, whose names carry
 the original November capture date; the re-run head and time are the ones in the table above, and

@@ -1,0 +1,11 @@
+BEFORE APPLY {"rows":1,"selectedId":"RPS-CIVIL-CREW","activeTab":"capacity","capacityRows":[["8","day","8","1","2026-09-21","2026-10-14"],["12","day","8","1.5","2026-10-15","بدون پایان"]],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+200ms STATE {"rows":1,"selectedId":"RPS-CIVIL-CREW","activeTab":"capacity","capacityRows":[["8","day","8","1","21/Sep/2026","14/Oct/2026"],["12","day","8","1.5","15/Oct/2026","بدون پایان"]],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+200ms NEW-TRACE [{"index":15,"t":1796263873051,"phase":"render","repaint":true,"hadPrev":true,"live":true,"liveProject":"preview-rps-01","wantProject":"preview-rps-01","liveLocale":"fa","wantLocale":"fa"},{"index":16,"t":1796263873152,"phase":"preserve","selector":"[data-resources-page]","skip":null,"rows":1},{"index":17,"t":1796263873152,"phase":"done","preserved":1},{"index":18,"t":1796263873184,"phase":"respage","mode":"refresh"},{"index":19,"t":1796263873385,"phase":"render","repaint":true,"hadPrev":true,"live":true,"liveProject":"preview-rps-01","wantProject":"preview-rps-01","liveLocale":"fa","wantLocale":"fa"},{"index":20,"t":1796263873567,"phase":"preserve","selector":"[data-resources-page]","skip":null,"rows":1},{"index":21,"t":1796263873567,"phase":"done","preserved":1},{"index":22,"t":1796263873600,"phase":"respage","mode":"refresh"}]
+T+700ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+700ms NEW-TRACE [{"index":23,"t":1796263873790,"phase":"render","repaint":false,"hadPrev":true,"live":true,"liveProject":"preview-rps-01","wantProject":"preview-rps-01","liveLocale":"fa","wantLocale":"fa"},{"index":24,"t":1796263873875,"phase":"done","preserved":0},{"index":25,"t":1796263873900,"phase":"respage","mode":"mount"}]
+T+1500ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+1500ms NEW-TRACE []
+T+2500ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+2500ms NEW-TRACE []
+T+4000ms STATE {"rows":1,"selectedId":null,"activeTab":null,"capacityRows":[],"stamp":"preview-rps-01","stampLocale":"fa"}
+T+4000ms NEW-TRACE []
