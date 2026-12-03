@@ -7058,6 +7058,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=frozenset(context.project_roles or ()),
+                    personal_owner=context.personal_owner,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
