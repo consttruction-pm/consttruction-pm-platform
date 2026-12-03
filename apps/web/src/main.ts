@@ -258,7 +258,7 @@ let openWindowKeys: WorkspaceMenuKey[] | null = null;
 let activeWorkspaceProjectId: string | null = null;
 /** Signed-in user for browser-local preferences that must not leak between profiles. */
 let activeWorkspaceUserId = "";
-/** Roles from the authenticated session; administration menus are gated by these. */
+/** Server-resolved roles for the active project; never account-wide roles. */
 let activeWorkspaceRoles: readonly string[] = [];
 /** Active presentation skin; token-only, never part of project state. */
 let activeWorkspaceTheme: WorkspaceTheme = readWorkspaceTheme();
@@ -4677,7 +4677,7 @@ function renderApp(
       locale: state.locale,
       canWrite:
         canWriteProject(activeWorkspaceRoles),
-      canRestore: activeWorkspaceRoles.includes("project_admin"),
+      canRestore: canAdministerProject(activeWorkspaceRoles),
     });
   }
 
@@ -4709,7 +4709,7 @@ function renderApp(
       // PROJECT_WRITE is granted to planner and project_admin by the default
       // policy, so the register mirrors that server gate exactly.
       canWrite: canWriteProject(activeWorkspaceRoles),
-      canApprove: activeWorkspaceRoles.includes("project_admin"),
+      canApprove: canAdministerProject(activeWorkspaceRoles),
     });
   }
 
@@ -4721,7 +4721,7 @@ function renderApp(
       locale: state.locale,
       onNavigate: (menu) => activateWindow(menu),
       canWrite: canWriteProject(activeWorkspaceRoles),
-      canApprove: activeWorkspaceRoles.includes("project_admin"),
+      canApprove: canAdministerProject(activeWorkspaceRoles),
     });
   }
 
