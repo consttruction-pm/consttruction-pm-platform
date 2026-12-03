@@ -485,6 +485,18 @@ class PreviewStore:
                     REFERENCES preview_enterprise_team(tenant_id, team_id)
                     ON DELETE CASCADE
             );
+            CREATE TABLE IF NOT EXISTS enterprise_records (
+                tenant_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                record_id TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT,
+                created_by_user_id TEXT NOT NULL,
+                deleted_at TEXT,
+                PRIMARY KEY (tenant_id, kind, record_id)
+            );
             CREATE TABLE IF NOT EXISTS cubi_reference_project (
                 tenant_id TEXT NOT NULL,
                 project_id TEXT NOT NULL,
@@ -533,6 +545,20 @@ class PreviewStore:
         self.connection.execute(
             "CREATE INDEX IF NOT EXISTS preview_enterprise_membership_user "
             "ON preview_enterprise_team_membership(tenant_id,user_id,status)"
+        )
+        self.connection.execute(
+            """
+            CREATE VIEW IF NOT EXISTS preview_project_scoped_membership AS
+            SELECT
+                er.tenant_id AS tenant_id,
+                json_extract(er.payload_json, '$.user_id') AS user_id,
+                json_extract(er.payload_json, '$.role') AS role,
+                COALESCE(json_extract(er.payload_json, '$.status'), 'active') AS status,
+                scoped.value AS project_id
+            FROM enterprise_records er,
+                 json_each(COALESCE(json_extract(er.payload_json, '$.scope_project_ids'), '[]')) scoped
+            WHERE er.kind='memberships' AND er.deleted_at IS NULL
+            """
         )
         # Existing preview databases predate project metadata; add the columns in
         # place instead of discarding user-created projects.
@@ -745,6 +771,11 @@ class PreviewStore:
         self, tenant_id: str, project_id: str, user_id: str
     ) -> frozenset[str]:
         rows = self.connection.execute(
+            "SELECT role FROM preview_project_scoped_membership "
+            "WHERE tenant_id=? AND user_id=? AND status='active' AND project_id=?",
+            (tenant_id, user_id, project_id),
+        ).fetchall()
+        rows = tuple(rows) + tuple(self.connection.execute(
             "SELECT tm.role FROM preview_enterprise_team_membership tm "
             "JOIN preview_enterprise_team t "
             "ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
@@ -753,7 +784,7 @@ class PreviewStore:
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
             "WHERE value=?)",
             (tenant_id, user_id, project_id),
-        ).fetchall()
+        ).fetchall())
         mapping = {
             "owner": "project_admin", "admin": "project_admin",
             "project_manager": "planner", "approver": "viewer",
@@ -818,11 +849,15 @@ class PreviewStore:
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) WHERE value=p.project_id)) "
             "OR EXISTS ("
+            "SELECT 1 FROM preview_project_scoped_membership sm "
+            "WHERE sm.tenant_id=p.tenant_id AND sm.user_id=? "
+            "AND sm.status='active' AND sm.project_id=p.project_id) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id "
             "AND r.project_id <> 'CUBI-DAM-001')) "
             "ORDER BY p.name COLLATE NOCASE, p.project_id",
-            (tenant_id, user_id, user_id),
+            (tenant_id, user_id, user_id, user_id),
         ).fetchall()
         return tuple(_project_summary(row) for row in rows)
 
@@ -917,9 +952,13 @@ class PreviewStore:
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) WHERE value=p.project_id)) "
             "OR EXISTS ("
+            "SELECT 1 FROM preview_project_scoped_membership sm "
+            "WHERE sm.tenant_id=p.tenant_id AND sm.user_id=? "
+            "AND sm.status='active' AND sm.project_id=p.project_id) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id))",
-            (tenant_id, project_id, user_id, user_id),
+            (tenant_id, project_id, user_id, user_id, user_id),
         ).fetchone()
         if row is None:
             return None
