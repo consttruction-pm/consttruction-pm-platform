@@ -620,6 +620,59 @@ def _harden_public_data_api(connection: Any) -> None:
             """
         )
 
+def _initialize_personal_project_permissions(connection: Any) -> None:
+    """Persist project-scoped roles and protect the unique site-owner identity.
+
+    Legacy account/session roles are deliberately not copied into project
+    memberships. A single-member project is recovered as personal ownership
+    only when it is neither a shared reference nor assigned to an organization
+    team through an explicit project scope.
+    """
+    connection.execute(
+        "ALTER TABLE project_lifecycle_memberships "
+        "ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer'"
+    )
+    connection.execute(
+        "UPDATE project_lifecycle_memberships SET project_role='viewer' "
+        "WHERE project_role IS NULL OR project_role NOT IN "
+        "('owner','project_admin','planner','viewer')"
+    )
+    connection.execute(
+        """
+        UPDATE project_lifecycle_memberships m
+        SET project_role='owner'
+        WHERE m.project_role='viewer'
+          AND (
+              SELECT COUNT(*) FROM project_lifecycle_memberships same
+              WHERE same.tenant_id=m.tenant_id AND same.project_id=m.project_id
+          )=1
+          AND NOT EXISTS (
+              SELECT 1 FROM cubi_reference_project r
+              WHERE r.tenant_id=m.tenant_id AND r.project_id=m.project_id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM enterprise_team_memberships tm
+              JOIN enterprise_teams t
+                ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id
+              WHERE tm.tenant_id=m.tenant_id
+                AND tm.status='active' AND t.status='active'
+                AND tm.scope_project_ids ? m.project_id
+          )
+        """
+    )
+    owner_count = connection.execute(
+        "SELECT COUNT(*) FROM identity_users "
+        "WHERE COALESCE(roles_json::jsonb, '[]'::jsonb) ? 'global_admin'"
+    ).fetchone()
+    if owner_count is not None and int(owner_count[0]) > 1:
+        raise RuntimeError("GLOBAL_ADMIN_SINGLETON_VIOLATION")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS identity_single_global_admin "
+        "ON identity_users ((1)) "
+        "WHERE COALESCE(roles_json::jsonb, '[]'::jsonb) ? 'global_admin'"
+    )
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -654,6 +707,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         27, "project-administration", 1, _initialize_project_administration
     ),
     MigrationStep(28, "project-documents", 1, _initialize_documents),
+    MigrationStep(29, "personal-project-ownership-and-global-admin-singleton", 1, _initialize_personal_project_permissions),
 )
 
 
