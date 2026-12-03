@@ -245,6 +245,10 @@ class FakeLifecycle:
                 user_id="admin", tenant_id="tenant-a",
                 roles=frozenset({"enterprise_admin"}),
             ),
+            "platform-admin-session": SimpleNamespace(
+                user_id="platform-admin", tenant_id="tenant-a",
+                roles=frozenset({"global_admin"}),
+            ),
             "other-tenant-session": SimpleNamespace(
                 user_id="other", tenant_id="tenant-b",
                 roles=frozenset({"enterprise_user"}),
@@ -735,6 +739,34 @@ def test_eppm_layout_supports_narrow_wide_columns_and_rejects_overlap():
     ]
     with pytest.raises(EnterpriseDashboardError, match="LAYOUT_OVERLAP"):
         create_dashboard(service, payload=create_payload(portlets=overlapping))
+
+
+def test_global_platform_admin_keeps_global_dashboard_privileges():
+    service, _, _, _ = make_service()
+    dashboard = service.create_dashboard(
+        "platform-admin-session",
+        create_payload(title="Platform-admin global dashboard"),
+        idempotency_key="platform-admin-global-dashboard",
+    )
+    shared = service.assign_share(
+        "platform-admin-session",
+        dashboard.dashboard.dashboard_id,
+        target_type="all_users",
+        target_id="",
+        expected_revision=1,
+    )
+    assert shared.dashboard.visibility == "global"
+    assert service.get_dashboard(
+        "platform-admin-session", dashboard.dashboard.dashboard_id
+    ).dashboard.visibility == "global"
+    updated = service.update_dashboard(
+        "platform-admin-session",
+        dashboard.dashboard.dashboard_id,
+        {"title": "Platform-admin global dashboard updated"},
+        expected_revision=2,
+    )
+    assert updated.dashboard.title.endswith("updated")
+    assert service.set_dashboard_portlet_limit("platform-admin-session", 14) == 14
 
 
 def test_global_dashboard_access_is_all_users_and_admin_controlled():
