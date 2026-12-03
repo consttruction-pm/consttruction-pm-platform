@@ -829,7 +829,7 @@ test("a viewer's clipboard chords stay silent and explain the role", () => {
   );
 });
 
-test("typing in a field swallows every shell shortcut", () => {
+test("typing in a field swallows letter and command shortcuts", () => {
   const recorded = recordHost();
   const dispatched: string[] = [];
   renderDesktopShell(recorded.host, shellState(), {
@@ -842,6 +842,61 @@ test("typing in a field swallows every shell shortcut", () => {
     listener({ key: "F5", ctrlKey: false, target: input, preventDefault: () => {} } as unknown as Event);
   }
   assert.deepEqual(dispatched, []);
+});
+
+test("Help p.85: F1 answers for the active window while its search field has focus", () => {
+  const recorded = recordHost();
+  const opened: string[] = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    value: { open: (url: string) => opened.push(url) },
+    configurable: true,
+  });
+  try {
+    renderDesktopShell(recorded.host, { ...shellState(), activeWindow: "project" }, {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+    });
+    // The Projects register focuses [data-project-search] on open, and every
+    // register window may do the same; a focused input is not text for F1.
+    const input = { closest: (selector: string) => (selector.includes("input") ? input : null) };
+    let prevented = 0;
+    for (const listener of recorded.keydown) {
+      listener({ key: "F1", target: input, preventDefault: () => { prevented += 1; } } as unknown as Event);
+    }
+    assert.equal(prevented, 1, "F1 must claim the key instead of typing it");
+    assert.deepEqual(opened, [
+      "https://docs.oracle.com/cd/G48902_01/client_help/en_US/managing_projects_using_the_eps.htm",
+    ]);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("Help p.85: F1 in a modal dialog stays with the dialog", () => {
+  const keydown: Array<(event: Event) => void> = [];
+  const dialog = { tagName: "DIALOG" };
+  const host = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "keydown") keydown.push(listener);
+    },
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === "dialog[open]" ? dialog : null),
+    contains: () => true,
+  } as unknown as HTMLElement;
+  renderDesktopShell(host, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  let prevented = 0;
+  for (const listener of keydown) {
+    listener({ key: "F1", target: null, preventDefault: () => { prevented += 1; } } as unknown as Event);
+  }
+  assert.equal(prevented, 0, "an open modal keeps the keyboard");
 });
 
 test("toolbar families follow the closed family list and hidden families leave only the bar", () => {
