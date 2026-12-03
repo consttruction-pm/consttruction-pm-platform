@@ -39,6 +39,7 @@ from construction_pm.p6_formula_authority_api import P6FormulaAuthorityAPI
 from construction_pm.p6_formula_column import P6FormulaColumnAPI
 from construction_pm.p6_interchange_api import P6InterchangeAPI
 from construction_pm.p6_layout_definition_api import P6LayoutDefinitionAPI
+from construction_pm.p6_code_api import P6CodeAPI, P6CodeAssignmentAPI
 from construction_pm.p6_persisted_resource_leveling_resolver import build_persisted_resource_leveling_input_resolver
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from construction_pm.p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
@@ -140,6 +141,8 @@ def build_project_lifecycle_wsgi_app(
     p6_field_registry_api: P6FieldRegistryAPI | None = None,
     p6_udf_value_api: P6UserDefinedFieldValueAPI | None = None,
     p6_layout_definition_api: P6LayoutDefinitionAPI | None = None,
+    p6_code_api: P6CodeAPI | None = None,
+    p6_code_assignment_api: P6CodeAssignmentAPI | None = None,
     p6_formula_authority_api: P6FormulaAuthorityAPI | None = None,
     p6_formula_column_api: P6FormulaColumnAPI | None = None,
     p6_calendar_read_api: P6CalendarReadAPI | None = None,
@@ -432,6 +435,8 @@ def build_project_lifecycle_wsgi_app(
         p6_field_registry_api=p6_field_registry_api,
         p6_udf_value_api=p6_udf_value_api,
         p6_layout_definition_api=p6_layout_definition_api,
+        p6_code_api=p6_code_api,
+        p6_code_assignment_api=p6_code_assignment_api,
         p6_formula_authority_api=p6_formula_authority_api,
         p6_formula_column_api=p6_formula_column_api,
         p6_calendar_read_api=p6_calendar_read_api,
