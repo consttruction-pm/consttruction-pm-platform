@@ -478,7 +478,7 @@ class PreviewStore:
             CREATE TABLE IF NOT EXISTS project_org_binding (
                 tenant_id TEXT NOT NULL,
                 project_id TEXT NOT NULL,
-                organization TEXT NOT NULL,
+                organization_id TEXT NOT NULL,
                 eps_id TEXT NOT NULL DEFAULT '',
                 discipline TEXT NOT NULL DEFAULT '',
                 project_type TEXT NOT NULL DEFAULT '',
@@ -486,6 +486,8 @@ class PreviewStore:
                 created_at TEXT NOT NULL DEFAULT '',
                 PRIMARY KEY (tenant_id, project_id)
             );
+            CREATE INDEX IF NOT EXISTS idx_project_org_binding_organization
+                ON project_org_binding (tenant_id, organization_id);
             """
         )
         # Existing preview databases predate project metadata; add the columns in
