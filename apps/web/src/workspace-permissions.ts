@@ -21,6 +21,7 @@ export const PROJECT_WRITE_ROLES: readonly string[] = [
   PROJECT_ROLE.owner,
   PROJECT_ROLE.planner,
   PROJECT_ROLE.projectAdmin,
+  PROJECT_ROLE.globalAdmin,
 ];
 
 /**
@@ -28,11 +29,12 @@ export const PROJECT_WRITE_ROLES: readonly string[] = [
  *
  * `owner` is emitted only for the authenticated owner of a personal project;
  * `project_admin` is scoped to the current organization-owned project.
- * The platform-level `global_admin` is intentionally not a project grant.
+ * The unique `global_admin` site owner is the explicit platform-wide exception.
  */
 export const PROJECT_ADMIN_ROLES: readonly string[] = [
   PROJECT_ROLE.owner,
   PROJECT_ROLE.projectAdmin,
+  PROJECT_ROLE.globalAdmin,
 ];
 
 export function hasAnyRole(roles: readonly string[], wanted: readonly string[]): boolean {
