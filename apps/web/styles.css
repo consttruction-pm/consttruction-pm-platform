@@ -10621,3 +10621,19 @@ html[data-chrome-rails="false"] .cp-p6-shell {
 html[data-chrome-rails="false"] .cp-p6-shell .cp-tool-rail {
   display: none !important;
 }
+
+/* C6/C7 — Import Report dialog for the project Reports window (Help v26 p.612/p.787). */
+dialog.cp-report-import{width:min(430px,92vw);border:1px solid #cbd5e1;border-radius:6px;padding:0;background:#fff;color:#173d68;box-shadow:0 18px 48px rgba(15,34,56,.28)}
+dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
+.cp-report-import-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:12px}
+.cp-report-import-close{border:0;background:transparent;color:#52657a;font-size:16px;line-height:1;cursor:pointer}
+.cp-report-import [data-report-import-body]{padding:10px 14px}
+.cp-report-import-file{margin:0 0 8px;color:#52657a;font-size:11px}
+.cp-report-import-file code{overflow-wrap:anywhere}
+.cp-report-import-options{margin:0;border:1px solid #e2e8f0;border-radius:4px;padding:8px 10px}
+.cp-report-import-options legend{padding:0 4px;color:#52657a;font-size:11px}
+.cp-report-import-options label{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:11px}
+.cp-report-import-note{margin:6px 0 0;color:#66788c;font-size:10px}
+.cp-report-import-foot{display:flex;justify-content:flex-end;gap:6px;padding:10px 14px;border-top:1px solid #e2e8f0}
+.cp-report-import-foot button{min-height:26px;padding:0 12px;border:1px solid #cbd5e1;border-radius:3px;background:#f7f9fc;color:#173d68;font:inherit;font-size:11px;cursor:pointer}
+.cp-report-import-foot [data-report-import-confirm]{border-color:#1f5f9e;background:#1f5f9e;color:#fff}
