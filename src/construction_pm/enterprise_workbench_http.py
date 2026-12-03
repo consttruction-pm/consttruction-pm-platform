@@ -1101,6 +1101,19 @@ class EnterpriseWorkbenchHttpMiddleware:
             return False
         return record.get("created_by_user_id") == session.user_id
 
+    def _project_admin_access(self, session_id: str, project_id: str) -> bool:
+        from .application.authorization import AuthorizationError, Permission
+        try:
+            self._lifecycle.authorize_project(
+                session_id,
+                project_id,
+                Permission.PROJECT_ADMIN,
+                now=_now(),
+            )
+            return True
+        except (ProjectLifecycleError, SessionError, AuthorizationError):
+            return False
+
     def _authorize_new_record(
         self, session_id: str, session: object, kind: str, payload: Mapping[str, object]
     ) -> None:
@@ -1114,7 +1127,7 @@ class EnterpriseWorkbenchHttpMiddleware:
             for scoped_id in scoped_ids:
                 if not isinstance(scoped_id, str) or not scoped_id.strip():
                     raise EnterpriseApiError(400, "MEMBERSHIP_PROJECT_SCOPE_INVALID")
-                if not self._project_access(session_id, scoped_id, write=True):
+                if not self._project_admin_access(session_id, scoped_id):
                     raise EnterpriseApiError(403, "PROJECT_SCOPE_GRANT_NOT_AUTHORIZED")
         if isinstance(project_id, str) and project_id.strip():
             if not self._project_access(session_id, project_id.strip(), write=True):
