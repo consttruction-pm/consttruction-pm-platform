@@ -249,7 +249,11 @@ def build_project_plan_create_tool(
             now=datetime.now(timezone.utc),
         ).context
         source_roles = frozenset(source_context.project_roles or ())
-        if not (source_context.personal_owner or "project_admin" in source_roles):
+        if not (
+            source_context.personal_owner
+            or "project_admin" in source_roles
+            or "global_admin" in source_roles
+        ):
             raise PermissionError("AI_PROJECT_PLAN_ADMIN_REQUIRED")
 
         plan = _validated_plan(payload)
