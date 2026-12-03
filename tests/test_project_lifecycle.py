@@ -332,12 +332,14 @@ def test_expired_session_is_rejected_before_project_access():
         make_service(session).list_projects("session-a", now=now)
 
 
-def test_viewer_cannot_create_project():
+def test_authenticated_user_can_create_personal_project_without_project_admin():
     now, session = make_session(roles=frozenset({"viewer"}))
-    with pytest.raises(Exception, match="project.admin"):
-        make_service(session).create_project(
-            "session-a", "project-new", "New Project", now=now
-        )
+    context = make_service(session).create_project(
+        "session-a", "project-new", "New Project", now=now
+    )
+    assert context.project_id == "project-new"
+    assert context.project_roles == ("owner",)
+    assert context.personal_owner is True
 
 
 def test_project_admin_can_create_project():
