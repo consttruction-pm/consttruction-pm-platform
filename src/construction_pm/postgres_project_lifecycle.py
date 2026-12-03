@@ -522,7 +522,14 @@ class PostgresProjectRepository(ProjectRepository):
             "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
             "WHERE tm.tenant_id=project_lifecycle_projects.tenant_id "
             "AND tm.user_id=%s AND tm.status='active' AND t.status='active' "
-            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id))"
+            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id)" OR EXISTS ("
+            "SELECT 1 FROM enterprise_records er "
+            "WHERE er.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND er.kind='memberships' AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) "
+            "? project_lifecycle_projects.project_id))"
         )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET name=%s, description=%s, "
@@ -571,7 +578,7 @@ class PostgresProjectRepository(ProjectRepository):
                 project_id,
                 expected_revision,
             )
-            + (() if platform_owner else (user_id, user_id))
+            + (() if platform_owner else (user_id, user_id, user_id))
         ).fetchone()
         return None if row is None else _summary(row)
 
@@ -601,7 +608,12 @@ class PostgresProjectRepository(ProjectRepository):
             "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
             "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=%s "
             "AND tm.status='active' AND t.status='active' "
-            "AND tm.scope_project_ids ? p.project_id))"
+            "AND tm.scope_project_ids ? p.project_id) OR EXISTS ("
+            "SELECT 1 FROM enterprise_records er WHERE er.tenant_id=p.tenant_id "
+            "AND er.kind='memberships' AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? p.project_id))"
         )
         current = self._connection.execute(
             "SELECT p.status, p.settings_revision FROM project_lifecycle_projects p "
@@ -630,7 +642,14 @@ class PostgresProjectRepository(ProjectRepository):
             "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
             "WHERE tm.tenant_id=project_lifecycle_projects.tenant_id "
             "AND tm.user_id=%s AND tm.status='active' AND t.status='active' "
-            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id))"
+            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id)" OR EXISTS ("
+            "SELECT 1 FROM enterprise_records er "
+            "WHERE er.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND er.kind='memberships' AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) "
+            "? project_lifecycle_projects.project_id))"
         )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET status=%s, "
@@ -714,7 +733,14 @@ class PostgresProjectRepository(ProjectRepository):
             "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
             "WHERE tm.tenant_id=project_lifecycle_projects.tenant_id "
             "AND tm.user_id=%s AND tm.status='active' AND t.status='active' "
-            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id))"
+            "AND tm.scope_project_ids ? project_lifecycle_projects.project_id)" OR EXISTS ("
+            "SELECT 1 FROM enterprise_records er "
+            "WHERE er.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND er.kind='memberships' AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) "
+            "? project_lifecycle_projects.project_id))"
         )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET checkout_state=%s, "
@@ -772,10 +798,15 @@ class PostgresProjectRepository(ProjectRepository):
                 "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
                 "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=%s "
                 "AND tm.status='active' AND t.status='active' "
-                "AND tm.scope_project_ids ? e.project_id)) "
+                "AND tm.scope_project_ids ? e.project_id) OR EXISTS ("
+                "SELECT 1 FROM enterprise_records er WHERE er.tenant_id=e.tenant_id "
+                "AND er.kind='memberships' AND er.deleted_at IS NULL "
+                "AND er.payload_json::jsonb->>'user_id'=%s "
+                "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+                "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? e.project_id)) "
                 "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC"
             )
-            params = (tenant_id, project_id, user_id, user_id)
+            params = (tenant_id, project_id, user_id, user_id, user_id)
         rows = self._connection.execute(sql, params).fetchall()
         return tuple(
             ProjectStatusEvent(
@@ -883,7 +914,12 @@ class PostgresProjectRepository(ProjectRepository):
                 "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
                 "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=%s "
                 "AND tm.status='active' AND t.status='active' "
-                "AND tm.scope_project_ids ? e.project_id)) "
+                "AND tm.scope_project_ids ? e.project_id) OR EXISTS ("
+                "SELECT 1 FROM enterprise_records er WHERE er.tenant_id=e.tenant_id "
+                "AND er.kind='memberships' AND er.deleted_at IS NULL "
+                "AND er.payload_json::jsonb->>'user_id'=%s "
+                "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+                "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? e.project_id)) "
                 "ORDER BY e.recorded_at ASC, e.event_id ASC"
             )
             params = (tenant_id, project_id, user_id, user_id)
