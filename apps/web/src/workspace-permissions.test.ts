@@ -11,12 +11,23 @@ import {
   isProjectAdmin,
 } from "./workspace-permissions.js";
 
-test("project write requires a server-issued planner or project administrator role", () => {
-  assert.deepEqual(PROJECT_WRITE_ROLES, ["planner", "project_admin"]);
+test("personal owner and project-scoped planner/admin roles can write", () => {
+  assert.deepEqual(PROJECT_WRITE_ROLES, ["owner", "planner", "project_admin"]);
   assert.equal(canWriteProject([]), false);
   assert.equal(canWriteProject([PROJECT_ROLE.viewer]), false);
+  assert.equal(canWriteProject([PROJECT_ROLE.owner]), true);
   assert.equal(canWriteProject([PROJECT_ROLE.planner]), true);
   assert.equal(canWriteProject([PROJECT_ROLE.projectAdmin]), true);
+});
+
+test("the personal project owner administers only the active personal project", () => {
+  assert.deepEqual(
+    [...effectiveProjectRoles([PROJECT_ROLE.owner])],
+    ["owner", "project_admin"],
+  );
+  assert.equal(canWriteProject([PROJECT_ROLE.owner]), true);
+  assert.equal(canAdministerProject([PROJECT_ROLE.owner]), true);
+  assert.equal(canAdministerProject([PROJECT_ROLE.viewer]), false);
 });
 
 test("the platform owner writes and administers every project", () => {
