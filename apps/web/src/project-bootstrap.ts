@@ -23,7 +23,7 @@ export type ProjectBootstrapState =
   | { status: "selecting"; projects: readonly ProjectSummary[]; sharedProjects?: readonly ProjectSummary[] }
   | { status: "opening"; projectId: string }
   | { status: "creating"; projectId: string }
-  | { status: "ready"; context: ProjectContext; workspace: WorkspaceState; userId: string; roles: readonly string[]; sharedReference?: boolean }
+  | { status: "ready"; context: ProjectContext; workspace: WorkspaceState; userId: string; roles: readonly string[]; personalOwner: boolean; sharedReference?: boolean }
   | { status: "error"; error: ClientError };
 
 export type ProjectBootstrapDependencies = {
@@ -485,10 +485,12 @@ export class ProjectBootstrap {
       context,
       workspace: hydratedWorkspace,
       userId: projectContext.user_id,
-      roles: this.roles,
-      sharedReference: this.sharedReferenceProjects.some(
-        (project) => project.project_id === projectContext.project_id,
-      ),
+      roles: projectContext.project_roles ?? this.roles,
+      personalOwner: projectContext.personal_owner ?? false,
+      sharedReference: projectContext.shared_reference
+        ?? this.sharedReferenceProjects.some(
+          (project) => project.project_id === projectContext.project_id,
+        ),
     };
   }
 
