@@ -119,6 +119,27 @@ def test_team_membership_is_explicit_and_does_not_grant_other_tenant_access():
     assert [item.team_id for item in app.list_my_teams("owner-session")] == [team.team_id]
 
 
+def test_project_role_is_explicit_and_independent_from_organization_role():
+    app, repository = service()
+    team = app.create_team("owner-session", "Team A")
+    default_viewer = app.add_member(
+        "owner-session", team.team_id, "member-viewer", "owner",
+        scope_project_ids=("project-view",),
+    )
+    planner = app.add_member(
+        "owner-session", team.team_id, "member-planner", "field_worker",
+        scope_project_ids=("project-plan",), project_role="planner",
+    )
+    project_admin = app.add_member(
+        "owner-session", team.team_id, "member-admin", "viewer",
+        scope_project_ids=("project-admin",), project_role="project_admin",
+    )
+    assert default_viewer.role == "owner"
+    assert default_viewer.project_role == "viewer"
+    assert planner.role == "field_worker" and planner.project_role == "planner"
+    assert project_admin.role == "viewer" and project_admin.project_role == "project_admin"
+
+
 def test_non_manager_cannot_add_members_and_owner_cannot_be_removed():
     app, repository = service()
     team = app.create_team("owner-session", "Team A")
