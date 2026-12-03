@@ -236,16 +236,25 @@ def build_project_plan_create_tool(
         context: AIActionRuntimeContext,
     ) -> Mapping[str, object]:
         context.validate()
-        if "project_admin" not in context.roles:
-            raise PermissionError("AI_PROJECT_PLAN_ADMIN_REQUIRED")
         session = get_active_session_for_user(context.subject_id)
         if (
             session is None
             or session.user_id != context.subject_id
             or session.tenant_id != context.tenant_id
-            or "project_admin" not in session.roles
         ):
-            raise PermissionError("AI_PROJECT_PLAN_ADMIN_SESSION_REQUIRED")
+            raise PermissionError("AI_PROJECT_PLAN_SESSION_REQUIRED")
+        source_context = lifecycle_api.open_project(
+            session.session_id,
+            proposal.project_id,
+            now=datetime.now(timezone.utc),
+        ).context
+        source_roles = frozenset(source_context.project_roles or ())
+        if not (
+            source_context.personal_owner
+            or "project_admin" in source_roles
+            or "global_admin" in source_roles
+        ):
+            raise PermissionError("AI_PROJECT_PLAN_ADMIN_REQUIRED")
 
         plan = _validated_plan(payload)
         new_project_id = str(plan["project_id"])
@@ -263,7 +272,9 @@ def build_project_plan_create_tool(
             tenant_id=created.tenant_id,
             project_id=created.project_id,
             user_id=context.subject_id,
-            roles=context.roles,
+            roles=frozenset({"owner"}),
+            project_scoped=True,
+            personal_owner=True,
         )
 
         calendar_id = _project_calendar_id(new_project_id)
