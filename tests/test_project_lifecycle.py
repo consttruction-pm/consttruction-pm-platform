@@ -30,6 +30,33 @@ class Projects:
         }
         self.defaults_events = []
         self.shared_items = {}
+        self.project_roles = {}
+
+    def list_all_for_tenant(self, tenant_id):
+        rows = [
+            project for (tenant, _user, _project), project in self.items.items()
+            if tenant == tenant_id
+        ]
+        rows.extend(
+            project for (tenant, _project), project in self.shared_items.items()
+            if tenant == tenant_id
+        )
+        return tuple(rows)
+
+    def get_for_tenant(self, tenant_id, project_id):
+        for (tenant, _user, project), summary in self.items.items():
+            if tenant == tenant_id and project == project_id:
+                return summary
+        return self.shared_items.get((tenant_id, project_id))
+
+    def project_roles_for_user(self, tenant_id, project_id, user_id):
+        return self.project_roles.get((tenant_id, project_id, user_id), frozenset())
+
+    def is_personal_owner(self, tenant_id, project_id, user_id):
+        return (
+            self.project_roles_for_user(tenant_id, project_id, user_id) == frozenset({"owner"})
+            and (tenant_id, project_id) not in self.shared_items
+        )
 
     def list_shared_reference_for_user(self, tenant_id):
         return tuple(
@@ -97,6 +124,7 @@ class Projects:
             increment_activity_id=increment_activity_id,
         )
         self.items[(tenant_id, user_id, project_id)] = project
+        self.project_roles[(tenant_id, project_id, user_id)] = frozenset({"owner"})
         return project
 
     def update_for_user(
@@ -281,9 +309,22 @@ def make_session(*, roles=frozenset({"planner"}), expired=False):
 
 
 def make_service(session, cost_accounts=None, obs_nodes=None, projects=None):
+    repository = projects or Projects()
+    # Existing unit fixtures represent one explicit project membership. Resolve
+    # its test role into that row once; production never derives project access
+    # from account/session roles.
+    role_map = getattr(repository, "project_roles", None)
+    if isinstance(role_map, dict):
+        key = (session.tenant_id, "project-a", session.user_id)
+        if key not in role_map:
+            project_roles = frozenset(session.roles).intersection(
+                {"viewer", "planner", "project_admin", "owner"}
+            )
+            if project_roles:
+                role_map[key] = project_roles
     return ProjectLifecycleService(
         Sessions(session),
-        projects or Projects(),
+        repository,
         default_project_policy(),
         cost_accounts=cost_accounts,
         obs_nodes=obs_nodes,
@@ -297,6 +338,31 @@ def test_open_project_derives_context_from_session_not_browser_headers():
     assert context.project_id == "project-a"
     assert context.revision == 7
     assert context.user_id == "user-a"
+
+
+def test_unique_global_admin_has_full_authority_over_all_tenant_projects():
+    now, session = make_session(roles=frozenset({"global_admin"}))
+    projects = Projects()
+    projects.items[("tenant-a", "another-user", "organization-project")] = ProjectSummary(
+        "organization-project", "tenant-a", "Organization Project", 3
+    )
+    projects.shared_items[("tenant-a", "CUBI-DAM-001")] = ProjectSummary(
+        "CUBI-DAM-001", "tenant-a", "Shared Dam Project", 1
+    )
+    service = make_service(session, projects=projects)
+
+    listed = service.list_projects("session-a", now=now)
+    assert {project.project_id for project in listed} == {
+        "project-a", "organization-project", "CUBI-DAM-001"
+    }
+    context = service.authorize_project(
+        "session-a", "organization-project", Permission.PROJECT_ADMIN, now=now
+    )
+    assert "global_admin" in context.authorization_context(session.roles).roles
+    shared_context = service.authorize_project(
+        "session-a", "CUBI-DAM-001", Permission.PROJECT_WRITE, now=now
+    )
+    assert shared_context.shared_reference is True
 
 
 def test_shared_build_project_is_separate_from_personal_register_and_read_only_without_project_role():
