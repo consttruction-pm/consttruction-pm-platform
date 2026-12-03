@@ -461,6 +461,7 @@ class PreviewStore:
                 tenant_id TEXT NOT NULL,
                 project_id TEXT NOT NULL,
                 user_id TEXT NOT NULL,
+                project_role TEXT NOT NULL DEFAULT 'viewer',
                 PRIMARY KEY (tenant_id, project_id, user_id),
                 FOREIGN KEY (tenant_id, project_id)
                     REFERENCES preview_project(tenant_id, project_id)
@@ -567,6 +568,47 @@ class PreviewStore:
         ):
             if column not in existing_columns:
                 self.connection.execute(ddl)
+        member_columns = {
+            str(row[1])
+            for row in self.connection.execute("PRAGMA table_info(preview_project_member)")
+        }
+        if "project_role" not in member_columns:
+            self.connection.execute(
+                "ALTER TABLE preview_project_member "
+                "ADD COLUMN project_role TEXT NOT NULL DEFAULT 'viewer'"
+            )
+        # Recover an unambiguous single-member personal project as owned by
+        # that member. Organization-bound and shared-reference projects are
+        # deliberately excluded; existing multi-member grants remain read-only
+        # until their project roles are explicitly assigned.
+        org_binding_exists = self.connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_org_binding'"
+        ).fetchone() is not None
+        if org_binding_exists:
+            self.connection.execute(
+                "UPDATE preview_project_member SET project_role='owner' "
+                "WHERE project_role='viewer' "
+                "AND (SELECT COUNT(*) FROM preview_project_member same "
+                "WHERE same.tenant_id=preview_project_member.tenant_id "
+                "AND same.project_id=preview_project_member.project_id)=1 "
+                "AND NOT EXISTS (SELECT 1 FROM project_org_binding b "
+                "WHERE b.tenant_id=preview_project_member.tenant_id "
+                "AND b.project_id=preview_project_member.project_id) "
+                "AND NOT EXISTS (SELECT 1 FROM cubi_reference_project r "
+                "WHERE r.tenant_id=preview_project_member.tenant_id "
+                "AND r.project_id=preview_project_member.project_id)"
+            )
+        else:
+            self.connection.execute(
+                "UPDATE preview_project_member SET project_role='owner' "
+                "WHERE project_role='viewer' "
+                "AND (SELECT COUNT(*) FROM preview_project_member same "
+                "WHERE same.tenant_id=preview_project_member.tenant_id "
+                "AND same.project_id=preview_project_member.project_id)=1 "
+                "AND NOT EXISTS (SELECT 1 FROM cubi_reference_project r "
+                "WHERE r.tenant_id=preview_project_member.tenant_id "
+                "AND r.project_id=preview_project_member.project_id)"
+            )
         self.connection.commit()
 
     def project_exists(self, tenant_id: str, project_id: str) -> bool:
@@ -674,6 +716,40 @@ class PreviewStore:
             )
         if owns_transaction:
             self.connection.commit()
+
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        reference = self.connection.execute(
+            "SELECT 1 FROM cubi_reference_project WHERE tenant_id=? AND project_id=?",
+            (tenant_id, project_id),
+        ).fetchone()
+        if reference is not None:
+            return frozenset({"viewer"})
+        row = self.connection.execute(
+            "SELECT project_role FROM preview_project_member "
+            "WHERE tenant_id=? AND project_id=? AND user_id=?",
+            (tenant_id, project_id, user_id),
+        ).fetchone()
+        if row is None:
+            return frozenset()
+        role = str(row[0] or "viewer")
+        if role == "owner":
+            org_binding_exists = self.connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_org_binding'"
+            ).fetchone() is not None
+            if org_binding_exists:
+                bound = self.connection.execute(
+                    "SELECT 1 FROM project_org_binding WHERE tenant_id=? AND project_id=?",
+                    (tenant_id, project_id),
+                ).fetchone()
+                if bound is not None:
+                    role = "viewer"
+        return frozenset({role})
+
+    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
+        roles = self.project_roles_for_user(tenant_id, project_id, user_id)
+        return roles == frozenset({"owner"})
 
     def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
         rows = self.connection.execute(
@@ -1281,6 +1357,14 @@ class PreviewProjectRepository:
     def is_shared_reference_project(self, tenant_id: str, project_id: str) -> bool:
         return self.store.is_shared_reference_project(tenant_id, project_id)
 
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        return self.store.project_roles_for_user(tenant_id, project_id, user_id)
+
+    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
+        return self.store.is_personal_owner(tenant_id, project_id, user_id)
+
     def create_for_user(
         self,
         tenant_id: str,
@@ -1350,6 +1434,13 @@ class PreviewProjectRepository:
                 project_id,
                 (user_id, *self.member_user_ids),
                 commit=False,
+            )
+            # The creator owns this personal project. Other seeded/demo
+            # memberships retain their separately assigned (default viewer) role.
+            connection.execute(
+                "UPDATE preview_project_member SET project_role='owner' "
+                "WHERE tenant_id=? AND project_id=? AND user_id=?",
+                (tenant_id, project_id, user_id),
             )
             if not was_in_transaction:
                 connection.commit()
