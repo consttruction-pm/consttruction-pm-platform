@@ -1040,13 +1040,20 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
       const source: readonly (DocumentRecord | WorkspaceDocument)[] =
         live?.status === "loaded" ? live.records : (state?.documents ?? []);
       const docs = source.filter((document) => document.linkedEntityRefs.some((ref) => links.has(ref)));
-      const rows = docs.map((document) => [
-        document.title,
-        document.status,
-        document.resourceType,
-        `R${document.revision}`,
-      ]);
-      const details = docs.map((document) => `<details class="cp-detail-document"><summary>${esc(document.title)}</summary><div class="cp-detail-grid">
+      // Help pp.318, 813: select the work product or document in the WPs & Docs
+      // tab, then click Details to display its fields. Rows carry their index so
+      // the Details command opens the matching block without re-reading data.
+      const headers = [t(locale, "Title", "عنوان"), t(locale, "Status Code", "کد وضعیت"), t(locale, "Type", "نوع"), t(locale, "Revision", "ویرایش")];
+      const body = docs.length
+        ? docs.map((document, index) => `<tr data-wps-doc-row data-wps-doc-index="${index}" tabindex="0" role="button" aria-selected="false">
+            <td>${esc(document.title)}</td>
+            <td>${esc(document.status)}</td>
+            <td>${esc(document.resourceType)}</td>
+            <td>${esc(`R${document.revision}`)}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="${headers.length}" class="cp-detail-none">${esc(t(locale, "No project document is linked to this activity. Project documents are managed on the Documents page.", "هیچ سند پروژه‌ای به این فعالیت پیوند ندارد. اسناد پروژه در صفحهٔ اسناد مدیریت می‌شوند."))}</td></tr>`;
+      const table = `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+      const details = docs.map((document, index) => `<details class="cp-detail-document" data-wps-doc-detail="${index}"><summary>${esc(document.title)}</summary><div class="cp-detail-grid">
           ${field(locale, t(locale, "Document ID", "شناسهٔ سند"), document.documentId)}
           ${field(locale, t(locale, "Type", "نوع"), document.resourceType)}
           ${field(locale, t(locale, "Status", "وضعیت"), document.status)}
@@ -1054,13 +1061,11 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           ${field(locale, t(locale, "Content hash", "هش محتوا"), document.contentHash)}
         </div></details>`).join("");
       return `${liveNotice ?? ""}
-        ${gridTable(locale,
-        [t(locale, "Title", "عنوان"), t(locale, "Status Code", "کد وضعیت"), t(locale, "Type", "نوع"), t(locale, "Revision", "ویرایش")],
-        rows,
-        t(locale, "No project document is linked to this activity. Project documents are managed on the Documents page.", "هیچ سند پروژه‌ای به این فعالیت پیوند ندارد. اسناد پروژه در صفحهٔ اسناد مدیریت می‌شوند."))}
+        ${table}
         ${details}
         <p class="cp-detail-hint">${esc(t(locale, "Uploading, downloading and verifying file bytes happen on the Documents page; this tab shows the same authoritative linked records.", "بارگذاری، دانلود و تأیید بایت‌های فایل در صفحهٔ اسناد انجام می‌شود؛ این زبانه همان رکوردهای پیوندشدهٔ مرجع را نشان می‌دهد."))}</p>
         ${controlBar(locale, [
+          `<button type="button" class="cp-detail-action" data-wps-doc-details disabled title="${esc(t(locale, "Select a work product or document first.", "ابتدا یک محصول کاری یا سند انتخاب کنید."))}">${esc(t(locale, "Details", "جزئیات"))}</button>`,
           disabledControl(locale, t(locale, "Assign", "تخصیص"), notWritable),
           disabledControl(locale, t(locale, "Remove", "حذف"), notWritable),
         ].join(""))}`;
@@ -2274,6 +2279,40 @@ export function enhanceActivityDetails(
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
 
+    // Help pp.318, 813: select the row, then click Details. Selection is
+    // presentation-only here; the Details command reveals the authoritative
+    // fields already rendered under the table.
+    const docRow = target.closest<HTMLElement>("[data-wps-doc-row]");
+    if (docRow) {
+      const index = docRow.dataset.wpsDocIndex ?? "";
+      docRow.closest("tbody")?.querySelectorAll<HTMLElement>("[data-wps-doc-row]").forEach((row) => {
+        const selected = row === docRow;
+        row.classList.toggle("is-selected", selected);
+        row.setAttribute("aria-selected", selected ? "true" : "false");
+      });
+      const detailsButton = docRow
+        .closest<HTMLElement>("[data-detail-panel]")
+        ?.querySelector<HTMLButtonElement>("[data-wps-doc-details]");
+      if (detailsButton && index) {
+        detailsButton.disabled = false;
+        detailsButton.dataset.wpsDocSelected = index;
+        detailsButton.removeAttribute("title");
+      }
+      return;
+    }
+
+    const docDetails = target.closest<HTMLButtonElement>("[data-wps-doc-details]");
+    if (docDetails && !docDetails.disabled) {
+      const panel = docDetails.closest<HTMLElement>("[data-detail-panel]");
+      const index = docDetails.dataset.wpsDocSelected;
+      const block = index ? panel?.querySelector<HTMLDetailsElement>(`[data-wps-doc-detail="${index}"]`) : null;
+      if (!block) return;
+      block.open = true;
+      block.scrollIntoView?.({ block: "nearest" });
+      block.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+      return;
+    }
+
     const refresh = target.closest<HTMLElement>("[data-details-refresh]");
     if (refresh?.dataset.detailsRefresh) {
       const activityId = runtime.input.selectedActivityId;
@@ -2537,9 +2576,17 @@ export function enhanceActivityDetails(
   });
 
   host.addEventListener("keydown", (event) => {
-    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
+    if (event.key === "Enter" || event.key === " ") {
+      const row = target.closest<HTMLElement>("[data-wps-doc-row]");
+      if (row) {
+        event.preventDefault();
+        row.click();
+        return;
+      }
+    }
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
     if (target.closest("[data-details-customize-dialog]")) return;
     event.preventDefault();
     const anchor = target.closest<HTMLElement>("[data-detail-tab], .cp-details-head") ?? host;
