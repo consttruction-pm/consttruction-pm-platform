@@ -123,6 +123,7 @@ Help در p.108–109 دوازده تب را نام می‌برد؛ Engineering 
 - `docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-02-qoder-v6prefs3/` — `08-codes-displayed-by-value-en-1440.png` (فرمت مقدار) و `08-codes-displayed-by-description-en-1440.png` (فرمت توضیح) از همان پنجرهٔ زنده.
 - `logs/v6codes2.server.log` و `docs/qa/tools/v26-help-parity-audit/v6codes.sqlite3` — probe جدا روی پرت 4720 که فقط payload واقعی `/p6/codes` و `/p6/code-assignments` را گرفت؛ آن پاسخ‌ها fixtures آزمون واحد شدند (نه دادهٔ دست‌ساز).
 - سه سطر متوالی در `logs/spec-reruns.tsv` برای این صحنه با برچسب‌های v6prefs/v6prefs2/v6prefs3 و head `cca1ae6` — یعنی دو اجرای قرمز هم ثبت شده‌اند، نه فقط سبز آخر.
+- `logs/v6prefs4-table-layout-line-numbers-prefs-v26.log` (برچسب v6prefs4، head `5b5b287`، exit 0): «9/9 scenarios passed؛ screenshots: 13» — همان suite روی درخت commit‌شدهٔ موج ۶، تا شواهد با سرِ دقیق شاخه هم‌SHA باشد؛ پوشهٔ شواهد `docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-02-qoder-v6prefs4/`.
 
 ## ۷) وضعیت در Preview رسمی
 
@@ -135,6 +136,6 @@ Help در p.108–109 دوازده تب را نام می‌برد؛ Engineering 
 | ۱–۱۶ | `42fda74` + `2958781` (موج ۳) |
 | ۱۷–۲۱ | `968ace3` (موج ۴) |
 | ۱۶ دوباره (رفع نقص بازبارگذاری پنجره) | `9f1c139` + `5ffd4c9` (موج ۵) |
-| ۲۲–۲۷ | `cca1ae6` + change-set موج ۶ |
+| ۲۲–۲۷ | `cca1ae6` + change-set موج ۶ = `5b5b287` |
 
-نتایج v6prefs2 و v6prefs3 روی `cca1ae6` تولید شدند و `testedCodeSha` همان مقدار در گزارش JSON است؛ change-set موج ۶ (منابع `workspace-codes.ts`، `workspace-presentation.ts`، `workspace-dialogs.ts`، `workspace-activity-details.ts`، `workspace-toolbar-registry.ts`، `main.ts`، route بک‌اند و آزمون‌ها) در کامیت بعدی همین شاخه ثبت شد و SHA آن در Issue #2212 و `logs/spec-reruns.tsv` قابل ردگیری است. یعنی هیچ نتیجه‌ای روی کدی که commit نشده گزارش نشده است — اجرای v6prefs3 دقیقاً روی همان درختی انجام شد که commit می‌شود.
+نتایج v6prefs2 و v6prefs3 روی `cca1ae6` تولید شدند و `testedCodeSha` همان مقدار در گزارش JSON است؛ change-set موج ۶ (منابع `workspace-codes.ts`، `workspace-presentation.ts`، `workspace-dialogs.ts`، `workspace-activity-details.ts`، `workspace-toolbar-registry.ts`، `main.ts`، route بک‌اند و آزمون‌ها) در `5b5b287` ثبت شد و اجرای تأییدی همان درخت commit‌شده با برچسب v6prefs4 در `logs/spec-reruns.tsv` آمده است. یعنی هیچ نتیجه‌ای روی کدی که commit نشده گزارش نشده است — اجرای v6prefs3 دقیقاً روی همان درختی انجام شد که commit می‌شود.

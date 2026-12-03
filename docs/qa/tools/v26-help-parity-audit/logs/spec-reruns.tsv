@@ -142,3 +142,4 @@ when	spec	label	exit	head	dirty_files	summary	log
 2026-12-03T08:32:36+03:30	table-layout-line-numbers-prefs-v26	v6prefs	1	cca1ae6	232	Error: ASSERTION_FAILED: command dict.activity-codes is not reachable from the menu or toolbar	logs/v6prefs-table-layout-line-numbers-prefs-v26.log
 2026-12-03T08:58:01+03:30	table-layout-line-numbers-prefs-v26	v6prefs2	1	cca1ae6	236	Error: ASSERTION_FAILED: the code write did not report a saved list: The project service rejected the change: P6_CODE_REQUEST_INVALID	logs/v6prefs2-table-layout-line-numbers-prefs-v26.log
 2026-12-03T09:06:50+03:30	table-layout-line-numbers-prefs-v26	v6prefs3	0	cca1ae6	240	9/9 scenarios passed; screenshots: 13	logs/v6prefs3-table-layout-line-numbers-prefs-v26.log
+2026-12-03T09:36:00+03:30	table-layout-line-numbers-prefs-v26	v6prefs4	0	5b5b287	222	9/9 scenarios passed; screenshots: 13	logs/v6prefs4-table-layout-line-numbers-prefs-v26.log
