@@ -54,6 +54,8 @@ def test_project_creation_writes_project_then_membership():
     assert len(c.calls) == 2
     assert "INSERT INTO project_lifecycle_projects" in c.calls[0][0]
     assert "INSERT INTO project_lifecycle_memberships" in c.calls[1][0]
+    assert "project_role" in c.calls[1][0]
+    assert "'owner'" in c.calls[1][0]
 
 
 def test_project_creation_persists_metadata_columns():
@@ -336,3 +338,28 @@ def test_shared_reference_project_check_is_tenant_scoped():
     c.next_rows = [(1,)]
     assert PostgresProjectRepository(c).is_shared_reference_project("t1", "p1") is True
     assert c.calls[0][1] == ("t1", "p1")
+
+
+
+def test_project_roles_are_loaded_from_the_exact_membership_not_session_identity():
+    c = FakeConnection()
+    c.next_rows = [("viewer",)]
+    roles = PostgresProjectRepository(c).project_roles_for_user("t1", "p1", "u1")
+    assert roles == frozenset({"viewer"})
+    sql, params = c.calls[0]
+    assert "project_lifecycle_memberships" in sql
+    assert "project_org_binding" in sql
+    assert "cubi_reference_project" in sql
+    assert params == ("u1", "t1", "p1")
+
+
+def test_personal_owner_is_rejected_when_project_is_organization_bound_or_reference():
+    c = FakeConnection()
+    c.next_rows = [(1,)]
+    assert PostgresProjectRepository(c).is_personal_owner("t1", "p1", "u1") is True
+    sql, params = c.calls[0]
+    assert "project_role='owner'" in sql
+    assert "NOT EXISTS" in sql
+    assert "project_org_binding" in sql
+    assert "cubi_reference_project" in sql
+    assert params == ("t1", "p1", "u1")
