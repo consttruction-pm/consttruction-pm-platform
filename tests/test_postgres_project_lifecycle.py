@@ -6,7 +6,7 @@ from construction_pm.postgres_project_lifecycle import (
     PostgresProjectRepository,
     PostgresSessionRepository,
 )
-from construction_pm.deployment.migrations import _initialize_personal_project_ownership
+from construction_pm.deployment.migrations import _initialize_personal_project_permissions
 
 
 class Result:
@@ -367,45 +367,41 @@ def test_platform_owner_can_resolve_a_project_without_membership():
     assert "WHERE p.tenant_id=%s AND p.project_id=%s" in c.calls[0][0]
 
 
-def test_project_roles_are_loaded_from_the_exact_membership_not_session_identity():
+def test_project_roles_are_loaded_from_explicit_scoped_membership_fields():
     c = FakeConnection()
-    c.next_rows = [("viewer",)]
+    c.next_rows = [("planner",)]
     roles = PostgresProjectRepository(c).project_roles_for_user("t1", "p1", "u1")
-    assert roles == frozenset({"viewer"})
-    sql, params = c.calls[0]
-    assert "project_lifecycle_memberships" in sql
-    assert "project_org_binding" in sql
-    assert "cubi_reference_project" in sql
-    assert params == ("u1", "t1", "p1")
+    assert roles == frozenset({"planner"})
+    sqls = [sql for sql, _ in c.calls]
+    assert any("enterprise_team_memberships" in sql and "project_role" in sql for sql in sqls)
+    assert any("enterprise_records" in sql and "project_role" in sql for sql in sqls)
+    assert any("project_lifecycle_memberships" in sql for sql in sqls)
+    assert any("cubi_reference_project" in sql for sql in sqls)
 
 
-def test_personal_owner_is_rejected_when_project_is_organization_bound_or_reference():
+def test_personal_owner_is_only_derived_from_direct_owner_membership_without_org_scope():
     c = FakeConnection()
     c.next_rows = [(1,)]
     assert PostgresProjectRepository(c).is_personal_owner("t1", "p1", "u1") is True
     sql, params = c.calls[0]
     assert "project_role='owner'" in sql
-    assert "NOT EXISTS" in sql
-    assert "project_org_binding" in sql
+    assert "enterprise_team_memberships" in sql
+    assert "enterprise_records" in sql
     assert "cubi_reference_project" in sql
     assert params == ("t1", "p1", "u1")
 
 
-
-def test_project_lifecycle_schema_includes_scoped_memberships_and_org_binding():
+def test_project_lifecycle_schema_includes_scoped_project_roles():
     schema = "\\n".join(PROJECT_LIFECYCLE_SCHEMA_STATEMENTS)
     assert "project_role TEXT NOT NULL DEFAULT 'viewer'" in schema
-    assert "CREATE TABLE IF NOT EXISTS project_org_binding" in schema
-    assert "organization_id TEXT NOT NULL" in schema
 
 
-def test_personal_ownership_migration_creates_and_hardens_org_binding_before_backfill():
+def test_personal_project_permissions_migration_adds_scoped_role_and_singleton_owner_index():
     c = FakeConnection()
-    c.next_rows = [("anon",), ("authenticated",)]
-    _initialize_personal_project_ownership(c)
+    c.next_rows = [(0,)]
+    _initialize_personal_project_permissions(c)
     statements = [sql for sql, _ in c.calls]
-    binding_create = next(i for i, sql in enumerate(statements) if "CREATE TABLE IF NOT EXISTS project_org_binding" in sql)
-    role_backfill = next(i for i, sql in enumerate(statements) if "UPDATE project_lifecycle_memberships m" in sql)
-    hardening = next(i for i, sql in enumerate(statements) if "_harden" not in sql and "REVOKE ALL PRIVILEGES" in sql)
-    assert binding_create < role_backfill
-    assert any("project_org_binding" in sql for sql in statements[hardening:])
+    assert any("ALTER TABLE project_lifecycle_memberships" in sql for sql in statements)
+    assert any("ALTER TABLE enterprise_team_memberships" in sql for sql in statements)
+    assert any("identity_single_global_admin" in sql for sql in statements)
+    assert any("GLOBAL_ADMIN_SINGLETON_VIOLATION" in sql for sql in statements) is False
