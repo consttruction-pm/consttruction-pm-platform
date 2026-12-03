@@ -1499,6 +1499,14 @@ class PreviewProjectRepository:
     def is_shared_reference_project(self, tenant_id: str, project_id: str) -> bool:
         return self.store.is_shared_reference_project(tenant_id, project_id)
 
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        return self.store.project_roles_for_user(tenant_id, project_id, user_id)
+
+    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
+        return self.store.is_personal_owner(tenant_id, project_id, user_id)
+
     def create_for_user(
         self,
         tenant_id: str,
@@ -1623,6 +1631,7 @@ class PreviewProjectRepository:
         activity_id_suffix: str | None = None,
         activity_id_increment: int | None = None,
         increment_activity_id: bool | None = None,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         updated = self.store.update_project(
             tenant_id,
@@ -1646,6 +1655,7 @@ class PreviewProjectRepository:
             activity_id_suffix=activity_id_suffix,
             activity_id_increment=activity_id_increment,
             increment_activity_id=increment_activity_id,
+            platform_owner=platform_owner,
         )
         if not updated:
             return None
@@ -1661,6 +1671,7 @@ class PreviewProjectRepository:
         expected_revision: int,
         actor_user_id: str,
         recorded_at: datetime,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         updated = self.store.set_project_status(
             tenant_id,
@@ -1670,10 +1681,14 @@ class PreviewProjectRepository:
             expected_revision=expected_revision,
             actor_user_id=actor_user_id,
             recorded_at=recorded_at,
+            platform_owner=platform_owner,
         )
         if not updated:
             return None
-        return self.store.get_for_user(tenant_id, project_id, user_id)
+        return (
+            self.store.get_for_tenant(tenant_id, project_id)
+            if platform_owner else self.store.get_for_user(tenant_id, project_id, user_id)
+        )
 
     def set_checkout_for_user(
         self,
@@ -1685,6 +1700,7 @@ class PreviewProjectRepository:
         expected_revision: int,
         actor_user_id: str,
         changed_at: datetime,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         updated = self.store.set_project_checkout(
             tenant_id,
@@ -1694,15 +1710,21 @@ class PreviewProjectRepository:
             expected_revision=expected_revision,
             actor_user_id=actor_user_id,
             changed_at=changed_at,
+            platform_owner=platform_owner,
         )
         if not updated:
             return None
-        return self.store.get_for_user(tenant_id, project_id, user_id)
+        return (
+            self.store.get_for_tenant(tenant_id, project_id)
+            if platform_owner else self.store.get_for_user(tenant_id, project_id, user_id)
+        )
 
     def status_history_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
+        self, tenant_id: str, project_id: str, user_id: str, *, platform_owner: bool = False
     ) -> tuple[ProjectStatusEvent, ...]:
-        return self.store.project_status_history(tenant_id, project_id, user_id)
+        return self.store.project_status_history(
+            tenant_id, project_id, user_id, platform_owner=platform_owner
+        )
 
     def record_defaults_application_for_user(
         self,
@@ -1732,9 +1754,11 @@ class PreviewProjectRepository:
         )
 
     def defaults_history_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
+        self, tenant_id: str, project_id: str, user_id: str, *, platform_owner: bool = False
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
-        return self.store.project_defaults_history(tenant_id, project_id, user_id)
+        return self.store.project_defaults_history(
+            tenant_id, project_id, user_id, platform_owner=platform_owner
+        )
 
 
 __all__ = [
