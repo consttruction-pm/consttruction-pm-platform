@@ -504,6 +504,8 @@ class ProjectOBSLookup(Protocol):
 class ProjectRepository(Protocol):
     def list_for_user(self, tenant_id: str, user_id: str) -> tuple[ProjectSummary, ...]: ...
     def get_for_user(self, tenant_id: str, project_id: str, user_id: str) -> ProjectSummary | None: ...
+    def list_all_for_tenant(self, tenant_id: str) -> tuple[ProjectSummary, ...]: ...
+    def get_for_tenant(self, tenant_id: str, project_id: str) -> ProjectSummary | None: ...
     def list_shared_reference_for_user(self, tenant_id: str) -> tuple[ProjectSummary, ...]: ...
     def is_shared_reference_project(self, tenant_id: str, project_id: str) -> bool: ...
     def project_roles_for_user(self, tenant_id: str, project_id: str, user_id: str) -> frozenset[str]: ...
@@ -647,10 +649,13 @@ class ProjectLifecycleService:
         self, session_id: str, *, now: datetime
     ) -> tuple[ProjectSummary, ...]:
         session = self.session(session_id, now=now)
-        listed = self._projects.list_for_user(session.tenant_id, session.user_id)
-        # Repository membership filters which project rows may be returned;
-        # the role for each row is then resolved independently. Account/session
-        # roles must never become grants over organization-owned project data.
+        if PLATFORM_OWNER_ROLE in session.roles:
+            listed = self._projects.list_all_for_tenant(session.tenant_id)
+        else:
+            listed = self._projects.list_for_user(session.tenant_id, session.user_id)
+        # Ordinary accounts see only their own and explicitly shared projects.
+        # The unique platform owner is deliberately granted the tenant-wide
+        # project register, with the same server-side authorization audit path.
         return tuple(
             project
             for project in listed
@@ -672,8 +677,12 @@ class ProjectLifecycleService:
         project_roles = (
             frozenset(role_reader(session.tenant_id, project.project_id, session.user_id))
             if callable(role_reader)
-            else session.roles
+            else frozenset()
         )
+        # Carry only the reserved platform-owner token across the project
+        # boundary. No organization/project account role is inherited here.
+        if PLATFORM_OWNER_ROLE in session.roles:
+            project_roles = project_roles | frozenset({PLATFORM_OWNER_ROLE})
         owner_reader = getattr(self._projects, "is_personal_owner", None)
         personal_owner = bool(
             callable(owner_reader)
@@ -694,9 +703,12 @@ class ProjectLifecycleService:
     def _open_project_for_session(
         self, session: AuthenticatedSession, project_id: str
     ) -> ProjectContext:
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        if PLATFORM_OWNER_ROLE in session.roles:
+            project = self._projects.get_for_tenant(session.tenant_id, project_id)
+        else:
+            project = self._projects.get_for_user(
+                session.tenant_id, project_id, session.user_id
+            )
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         context = self._project_context_for_session(session, project)
