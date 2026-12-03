@@ -30,6 +30,33 @@ class Projects:
         }
         self.defaults_events = []
         self.shared_items = {}
+        self.project_roles = {}
+
+    def list_all_for_tenant(self, tenant_id):
+        rows = [
+            project for (tenant, _user, _project), project in self.items.items()
+            if tenant == tenant_id
+        ]
+        rows.extend(
+            project for (tenant, _project), project in self.shared_items.items()
+            if tenant == tenant_id
+        )
+        return tuple(rows)
+
+    def get_for_tenant(self, tenant_id, project_id):
+        for (tenant, _user, project), summary in self.items.items():
+            if tenant == tenant_id and project == project_id:
+                return summary
+        return self.shared_items.get((tenant_id, project_id))
+
+    def project_roles_for_user(self, tenant_id, project_id, user_id):
+        return self.project_roles.get((tenant_id, project_id, user_id), frozenset())
+
+    def is_personal_owner(self, tenant_id, project_id, user_id):
+        return (
+            self.project_roles_for_user(tenant_id, project_id, user_id) == frozenset({"owner"})
+            and (tenant_id, project_id) not in self.shared_items
+        )
 
     def list_shared_reference_for_user(self, tenant_id):
         return tuple(
@@ -97,6 +124,7 @@ class Projects:
             increment_activity_id=increment_activity_id,
         )
         self.items[(tenant_id, user_id, project_id)] = project
+        self.project_roles[(tenant_id, project_id, user_id)] = frozenset({"owner"})
         return project
 
     def update_for_user(
@@ -281,9 +309,22 @@ def make_session(*, roles=frozenset({"planner"}), expired=False):
 
 
 def make_service(session, cost_accounts=None, obs_nodes=None, projects=None):
+    repository = projects or Projects()
+    # Existing unit fixtures represent one explicit project membership. Resolve
+    # its test role into that row once; production never derives project access
+    # from account/session roles.
+    role_map = getattr(repository, "project_roles", None)
+    if isinstance(role_map, dict):
+        key = (session.tenant_id, "project-a", session.user_id)
+        if key not in role_map:
+            project_roles = frozenset(session.roles).intersection(
+                {"viewer", "planner", "project_admin", "owner"}
+            )
+            if project_roles:
+                role_map[key] = project_roles
     return ProjectLifecycleService(
         Sessions(session),
-        projects or Projects(),
+        repository,
         default_project_policy(),
         cost_accounts=cost_accounts,
         obs_nodes=obs_nodes,
@@ -297,6 +338,31 @@ def test_open_project_derives_context_from_session_not_browser_headers():
     assert context.project_id == "project-a"
     assert context.revision == 7
     assert context.user_id == "user-a"
+
+
+def test_unique_global_admin_has_full_authority_over_all_tenant_projects():
+    now, session = make_session(roles=frozenset({"global_admin"}))
+    projects = Projects()
+    projects.items[("tenant-a", "another-user", "organization-project")] = ProjectSummary(
+        "organization-project", "tenant-a", "Organization Project", 3
+    )
+    projects.shared_items[("tenant-a", "CUBI-DAM-001")] = ProjectSummary(
+        "CUBI-DAM-001", "tenant-a", "Shared Dam Project", 1
+    )
+    service = make_service(session, projects=projects)
+
+    listed = service.list_projects("session-a", now=now)
+    assert {project.project_id for project in listed} == {
+        "project-a", "organization-project", "CUBI-DAM-001"
+    }
+    context = service.authorize_project(
+        "session-a", "organization-project", Permission.PROJECT_ADMIN, now=now
+    )
+    assert "global_admin" in context.authorization_context(session.roles).roles
+    shared_context = service.authorize_project(
+        "session-a", "CUBI-DAM-001", Permission.PROJECT_WRITE, now=now
+    )
+    assert shared_context.shared_reference is True
 
 
 def test_shared_build_project_is_separate_from_personal_register_and_read_only_without_project_role():
@@ -332,12 +398,14 @@ def test_expired_session_is_rejected_before_project_access():
         make_service(session).list_projects("session-a", now=now)
 
 
-def test_viewer_cannot_create_project():
+def test_authenticated_user_can_create_personal_project_without_project_admin():
     now, session = make_session(roles=frozenset({"viewer"}))
-    with pytest.raises(Exception, match="project.admin"):
-        make_service(session).create_project(
-            "session-a", "project-new", "New Project", now=now
-        )
+    context = make_service(session).create_project(
+        "session-a", "project-new", "New Project", now=now
+    )
+    assert context.project_id == "project-new"
+    assert context.project_roles == ("owner",)
+    assert context.personal_owner is True
 
 
 def test_project_admin_can_create_project():
@@ -374,7 +442,7 @@ def test_authorize_project_uses_one_validated_session_snapshot():
 
     now, session = make_session(roles=frozenset({"viewer"}))
     sessions = CountingSessions(session)
-    service = ProjectLifecycleService(sessions, Projects(), default_project_policy())
+    service = make_service(session)
 
     with pytest.raises(AuthorizationError, match="permission=project.write"):
         service.authorize_project(
@@ -387,9 +455,7 @@ def test_authorize_project_uses_one_validated_session_snapshot():
 def test_project_admin_can_create_project_with_persisted_metadata():
     now, session = make_session(roles=frozenset({"project_admin"}))
     projects = Projects()
-    service = ProjectLifecycleService(
-        Sessions(session), projects, default_project_policy()
-    )
+    service = make_service(session, projects=projects)
     context = service.create_project(
         "session-a",
         "project-new",
@@ -1062,3 +1128,69 @@ def test_defaults_history_rejects_non_members():
         make_service(session).project_defaults_history(
             "session-a", "project-other", now=now
         )
+
+
+class ScopedProjects(Projects):
+    """Project grants are independent from the authenticated account roles."""
+
+    def __init__(self):
+        super().__init__()
+        self.project_roles = {}
+        self.personal_owners = set()
+
+    def project_roles_for_user(self, tenant_id, project_id, user_id):
+        return self.project_roles.get(
+            (tenant_id, project_id, user_id), frozenset()
+        )
+
+    def is_personal_owner(self, tenant_id, project_id, user_id):
+        return (tenant_id, project_id, user_id) in self.personal_owners
+
+
+def test_global_admin_overrides_limited_project_membership_as_site_owner():
+    now, session = make_session(roles=frozenset({"global_admin"}))
+    projects = ScopedProjects()
+    key = ("tenant-a", "project-a", "user-a")
+    projects.project_roles[key] = frozenset({"viewer"})
+    service = make_service(session, projects=projects)
+
+    # global_admin is the unique site-owner exception; even if this account
+    # has a viewer membership in the project, it retains full project rights.
+    assert service.open_project("session-a", "project-a", now=now).project_id == "project-a"
+    service.authorize_project(
+        "session-a", "project-a", Permission.PROJECT_WRITE, now=now
+    )
+    service.authorize_project(
+        "session-a", "project-a", Permission.PROJECT_ADMIN, now=now
+    )
+
+
+def test_personal_owner_has_full_project_access_without_any_account_role():
+    now, session = make_session(roles=frozenset())
+    projects = ScopedProjects()
+    key = ("tenant-a", "project-a", "user-a")
+    projects.project_roles[key] = frozenset({"owner"})
+    projects.personal_owners.add(key)
+    service = make_service(session, projects=projects)
+
+    context = service.authorize_project(
+        "session-a", "project-a", Permission.PROJECT_ADMIN, now=now
+    )
+    auth = context.authorization_context(session.roles)
+    assert auth.personal_owner is True
+    assert auth.project_scoped is True
+    assert auth.roles == frozenset({"owner"})
+
+
+def test_authenticated_user_can_create_personal_project_without_organization_role():
+    now, session = make_session(roles=frozenset())
+    projects = ScopedProjects()
+    service = make_service(session, projects=projects)
+
+    created = service.create_project(
+        "session-a", "personal-project", "My personal project", now=now
+    )
+
+    assert created.project_id == "personal-project"
+    assert created.project_roles == ("owner",)
+    assert created.personal_owner is True
