@@ -1,7 +1,12 @@
 from datetime import datetime, timezone
 import json
 
-from construction_pm.postgres_project_lifecycle import PostgresProjectRepository, PostgresSessionRepository
+from construction_pm.postgres_project_lifecycle import (
+    PROJECT_LIFECYCLE_SCHEMA_STATEMENTS,
+    PostgresProjectRepository,
+    PostgresSessionRepository,
+)
+from construction_pm.deployment.migrations import _initialize_personal_project_ownership
 
 
 class Result:
@@ -54,6 +59,8 @@ def test_project_creation_writes_project_then_membership():
     assert len(c.calls) == 2
     assert "INSERT INTO project_lifecycle_projects" in c.calls[0][0]
     assert "INSERT INTO project_lifecycle_memberships" in c.calls[1][0]
+    assert "project_role" in c.calls[1][0]
+    assert "'owner'" in c.calls[1][0]
 
 
 def test_project_creation_persists_metadata_columns():
@@ -336,3 +343,69 @@ def test_shared_reference_project_check_is_tenant_scoped():
     c.next_rows = [(1,)]
     assert PostgresProjectRepository(c).is_shared_reference_project("t1", "p1") is True
     assert c.calls[0][1] == ("t1", "p1")
+
+
+
+def test_platform_owner_can_list_all_projects_within_a_tenant():
+    c = FakeConnection()
+    c.next_rows = [
+        ("p1", "t1", "Project 1", 1, "", None, "gregorian", None),
+        ("p2", "t1", "Project 2", 2, "", None, "gregorian", None),
+    ]
+    projects = PostgresProjectRepository(c).list_all_for_tenant("t1")
+    assert [item.project_id for item in projects] == ["p1", "p2"]
+    assert c.calls[0][1] == ("t1",)
+    assert "WHERE p.tenant_id=%s ORDER BY p.project_id" in c.calls[0][0]
+
+
+def test_platform_owner_can_resolve_a_project_without_membership():
+    c = FakeConnection()
+    c.next_rows = [("p1", "t1", "Project 1", 1, "", None, "gregorian", None)]
+    project = PostgresProjectRepository(c).get_for_tenant("t1", "p1")
+    assert project is not None and project.project_id == "p1"
+    assert c.calls[0][1] == ("t1", "p1")
+    assert "WHERE p.tenant_id=%s AND p.project_id=%s" in c.calls[0][0]
+
+
+def test_project_roles_are_loaded_from_the_exact_membership_not_session_identity():
+    c = FakeConnection()
+    c.next_rows = [("viewer",)]
+    roles = PostgresProjectRepository(c).project_roles_for_user("t1", "p1", "u1")
+    assert roles == frozenset({"viewer"})
+    sql, params = c.calls[0]
+    assert "project_lifecycle_memberships" in sql
+    assert "project_org_binding" in sql
+    assert "cubi_reference_project" in sql
+    assert params == ("u1", "t1", "p1")
+
+
+def test_personal_owner_is_rejected_when_project_is_organization_bound_or_reference():
+    c = FakeConnection()
+    c.next_rows = [(1,)]
+    assert PostgresProjectRepository(c).is_personal_owner("t1", "p1", "u1") is True
+    sql, params = c.calls[0]
+    assert "project_role='owner'" in sql
+    assert "NOT EXISTS" in sql
+    assert "project_org_binding" in sql
+    assert "cubi_reference_project" in sql
+    assert params == ("t1", "p1", "u1")
+
+
+
+def test_project_lifecycle_schema_includes_scoped_memberships_and_org_binding():
+    schema = "\\n".join(PROJECT_LIFECYCLE_SCHEMA_STATEMENTS)
+    assert "project_role TEXT NOT NULL DEFAULT 'viewer'" in schema
+    assert "CREATE TABLE IF NOT EXISTS project_org_binding" in schema
+    assert "organization_id TEXT NOT NULL" in schema
+
+
+def test_personal_ownership_migration_creates_and_hardens_org_binding_before_backfill():
+    c = FakeConnection()
+    c.next_rows = [("anon",), ("authenticated",)]
+    _initialize_personal_project_ownership(c)
+    statements = [sql for sql, _ in c.calls]
+    binding_create = next(i for i, sql in enumerate(statements) if "CREATE TABLE IF NOT EXISTS project_org_binding" in sql)
+    role_backfill = next(i for i, sql in enumerate(statements) if "UPDATE project_lifecycle_memberships m" in sql)
+    hardening = next(i for i, sql in enumerate(statements) if "_harden" not in sql and "REVOKE ALL PRIVILEGES" in sql)
+    assert binding_create < role_backfill
+    assert any("project_org_binding" in sql for sql in statements[hardening:])
