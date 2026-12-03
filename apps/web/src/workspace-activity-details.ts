@@ -17,6 +17,7 @@ import { formatAssignedRate, loadAssignments, saveAssignment, type AssignmentRec
 import { formatCostValue } from "./workspace-formats.js";
 import { DEFAULT_FORMATS, TIME_UNITS, type DisplayFormats } from "./workspace-presentation.js";
 import { EXPENSE_CATEGORIES, loadExpenses, saveExpense, type ExpenseRecord } from "./workspace-expenses.js";
+import type { WorkspaceIconName } from "./workspace-icons.js";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, loadIssues, saveIssue, type IssueRecord } from "./workspace-issues.js";
 import { loadActivitySteps, type ActivityStepRecord } from "./workspace-activity-steps.js";
 import {
@@ -101,6 +102,122 @@ export const ACTIVITY_DETAILS_TABS: readonly ActivityTabLabel[] = [
 
 /** Tabs removed from the display set still have to be listed by Customize. */
 const OFFICIAL_ACTIVITY_TABS = ACTIVITY_DETAILS_TABS.filter((tab) => tab.id !== "calendar");
+
+/**
+ * Help pp.258/260, 215/216/218/802 and 251 document a column chooser per detail
+ * tab. `DETAIL_TAB_COLUMNS` is the single list the renderer and the chooser
+ * share, so a hidden column cannot drift from the dialog that hides it.
+ */
+export type DetailColumnTab = "steps" | "predecessors" | "successors" | "expenses";
+
+export type DetailColumnDefinition = { id: string; en: string; fa: string };
+
+export const DETAIL_TAB_COLUMNS: Readonly<Record<DetailColumnTab, readonly DetailColumnDefinition[]>> = Object.freeze({
+  steps: [
+    { id: "sequence", en: "Sequence", fa: "ترتیب" },
+    { id: "name", en: "Step Name", fa: "نام گام" },
+    { id: "weight", en: "Step Weight", fa: "وزن گام" },
+    { id: "start", en: "Start", fa: "شروع" },
+    { id: "finish", en: "Finish", fa: "پایان" },
+    { id: "udfs", en: "Step UDFs", fa: "فیلدهای سفارشی گام" },
+  ],
+  predecessors: [
+    { id: "project", en: "Project ID", fa: "شناسهٔ پروژه" },
+    { id: "wbs", en: "WBS", fa: "ساختار شکست" },
+    { id: "activityId", en: "Activity ID", fa: "شناسهٔ فعالیت" },
+    { id: "activityName", en: "Activity Name", fa: "نام فعالیت" },
+    { id: "type", en: "Relationship Type", fa: "نوع رابطه" },
+    { id: "lag", en: "Lag", fa: "وقفه" },
+    { id: "status", en: "Activity Status", fa: "وضعیت فعالیت" },
+    { id: "resource", en: "Primary Resource", fa: "منبع اصلی" },
+  ],
+  successors: [
+    { id: "project", en: "Project ID", fa: "شناسهٔ پروژه" },
+    { id: "wbs", en: "WBS", fa: "ساختار شکست" },
+    { id: "activityId", en: "Activity ID", fa: "شناسهٔ فعالیت" },
+    { id: "activityName", en: "Activity Name", fa: "نام فعالیت" },
+    { id: "type", en: "Relationship Type", fa: "نوع رابطه" },
+    { id: "lag", en: "Lag", fa: "وقفه" },
+    { id: "status", en: "Activity Status", fa: "وضعیت فعالیت" },
+    { id: "resource", en: "Primary Resource", fa: "منبع اصلی" },
+  ],
+  expenses: [
+    { id: "name", en: "Expense Item", fa: "قلم هزینه" },
+    { id: "costAccount", en: "Cost Account", fa: "حساب هزینه" },
+    { id: "category", en: "Expense Category", fa: "دستهٔ هزینه" },
+    { id: "accrual", en: "Accrual Type", fa: "نوع تعهد" },
+    { id: "planned", en: "Budgeted or Planned Cost", fa: "هزینهٔ بودجه‌ای" },
+    { id: "actual", en: "Actual Cost", fa: "هزینهٔ واقعی" },
+    { id: "remaining", en: "Remaining Cost", fa: "هزینهٔ باقی‌مانده" },
+    { id: "atCompletion", en: "At Completion Cost", fa: "هزینهٔ پایان کار" },
+    { id: "vendor", en: "Vendor", fa: "فروشنده" },
+    { id: "autoCompute", en: "Auto Compute Actuals", fa: "محاسبهٔ خودکار واقعی" },
+  ],
+});
+
+const DETAIL_COLUMN_COMMANDS: Readonly<Record<DetailColumnTab, { command: string; label: { en: string; fa: string } }>> = Object.freeze({
+  steps: { command: "customize-steps-columns", label: { en: "Customize Steps Columns…", fa: "تنظیم ستون‌های گام‌ها…" } },
+  predecessors: { command: "customize-predecessor-columns", label: { en: "Customize Predecessor Columns…", fa: "تنظیم ستون‌های پیش‌نیازها…" } },
+  successors: { command: "customize-successor-columns", label: { en: "Customize Successor Columns…", fa: "تنظیم ستون‌های پس‌نیازها…" } },
+  expenses: { command: "customize-expense-columns", label: { en: "Customize Expense Columns…", fa: "تنظیم ستون‌های هزینه‌ها…" } },
+});
+
+export const ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX = "cubi:activity-details-columns:v1:";
+
+export function isDetailColumnTab(id: string): id is DetailColumnTab {
+  return id === "steps" || id === "predecessors" || id === "successors" || id === "expenses";
+}
+
+/** Visible columns for a tab, in registry order; all columns when nothing is stored. */
+export function readDetailColumnVisibility(tab: DetailColumnTab, storage?: Storage): string[] {
+  const all = DETAIL_TAB_COLUMNS[tab].map((column) => column.id);
+  try {
+    const raw = (storage ?? window.localStorage).getItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}${tab}`);
+    if (!raw) return all;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return all;
+    const chosen = new Set(parsed.filter((value): value is string => typeof value === "string"));
+    const visible = all.filter((id) => chosen.has(id));
+    return visible.length ? visible : all;
+  } catch {
+    return all;
+  }
+}
+
+export function writeDetailColumnVisibility(tab: DetailColumnTab, ids: readonly string[], storage?: Storage): void {
+  try {
+    (storage ?? window.localStorage).setItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}${tab}`, JSON.stringify(ids));
+  } catch {
+    // Persisting the column choice is a convenience, never a requirement.
+  }
+}
+
+/** Menu rows for one tab: Customize Activity Details plus its column chooser. */
+export function activityDetailsContextCommands(tab: string | null): Array<{ command: string; label: { en: string; fa: string }; icon: WorkspaceIconName }> {
+  const items: Array<{ command: string; label: { en: string; fa: string }; icon: WorkspaceIconName }> = [
+    { command: "customize-details", label: { en: "Customize Activity Details…", fa: "تنظیم جزئیات فعالیت…" }, icon: "settings" },
+  ];
+  if (tab && isDetailColumnTab(tab)) {
+    items.push({ ...DETAIL_COLUMN_COMMANDS[tab], icon: "columns" });
+  }
+  return items;
+}
+
+export function renderColumnChooserBody(locale: string, tab: DetailColumnTab, selected: readonly string[]): string {
+  const chosen = new Set(selected);
+  const options = DETAIL_TAB_COLUMNS[tab]
+    .map((column) => `<li><label><input type="checkbox" data-column-option="${column.id}"${chosen.has(column.id) ? " checked" : ""}> ${esc(t(locale, column.en, column.fa))}</label></li>`)
+    .join("");
+  const title = DETAIL_COLUMN_COMMANDS[tab].label;
+  return `<h3 id="cp-details-columns-title">${esc(t(locale, title.en, title.fa))}</h3>
+    <ul class="cp-detail-columns">${options}</ul>
+    <footer>
+      <button type="button" class="cp-detail-action" data-columns-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
+      <button type="button" class="cp-detail-action" data-columns-cancel>${esc(t(locale, "Cancel", "انصراف"))}</button>
+      <button type="button" class="cp-detail-action" data-columns-ok>OK</button>
+    </footer>`;
+}
+
 
 const PROJECT_DETAILS_TABS: readonly TabLabel[] = [
   { id: "general", en: "General", fa: "عمومی" },
@@ -514,6 +631,7 @@ function lagText(value: string, unit: string): string {
 
 function relationshipRows(
   input: ActivityDetailsInput,
+  tab: "predecessors" | "successors",
   rows: Array<{ other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }>,
 ): string {
   const locale = input.locale;
@@ -523,28 +641,29 @@ function relationshipRows(
     const node = input.state?.wbsNodes.find((item) => item.id === row.wbsId);
     return node?.localCode ?? cell(row, "wbs") ?? row.wbsId;
   };
+  const values = (row: { other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }): Record<string, string> => ({
+    project: projectId || "—",
+    wbs: wbsCode(row.other),
+    activityId: row.other?.code ?? "—",
+    activityName: row.other?.name ?? "—",
+    type: row.type,
+    lag: lagText(row.lag, row.unit),
+    status: cell(row.other ?? null, "status", "activity_status") || "—",
+    resource: cell(row.other ?? null, "primary_resource", "resource_name") || "—",
+  });
+  const visible = new Set(readDetailColumnVisibility(tab));
+  const columns = DETAIL_TAB_COLUMNS[tab].filter((column) => visible.has(column.id));
   const body = rows.length
-    ? rows.map((row) => `<tr>
-        <td>${esc(projectId || "—")}</td>
-        <td>${esc(wbsCode(row.other))}</td>
-        <td>${esc(row.other?.code ?? "—")}</td>
-        <td>${esc(row.other?.name ?? "—")}</td>
-        <td>${esc(row.type)}</td>
-        <td>${esc(lagText(row.lag, row.unit))}</td>
-        <td>${esc(cell(row.other ?? null, "status", "activity_status") || "—")}</td>
-        <td>${esc(cell(row.other ?? null, "primary_resource", "resource_name") || "—")}</td>
+    ? rows.map((row) => {
+      const cells = values(row);
+      return `<tr>
+        ${columns.map((column) => `<td>${esc(cells[column.id] ?? "—")}</td>`).join("")}
         <td>${row.other ? `<button type="button" class="cp-detail-action" data-details-goto="${esc(row.other.id)}">${esc(t(locale, "Go To", "رفتن به"))}</button>` : "—"}</td>
-      </tr>`).join("")
-    : `<tr><td colspan="9" class="cp-detail-none">${esc(t(locale, "No relationships are loaded for this activity.", "برای این فعالیت رابطه‌ای بارگذاری نشده است."))}</td></tr>`;
+      </tr>`;
+    }).join("")
+    : `<tr><td colspan="${columns.length + 1}" class="cp-detail-none">${esc(t(locale, "No relationships are loaded for this activity.", "برای این فعالیت رابطه‌ای بارگذاری نشده است."))}</td></tr>`;
   return `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>
-    <th>${esc(t(locale, "Project ID", "شناسهٔ پروژه"))}</th>
-    <th>${esc(t(locale, "WBS", "ساختار شکست"))}</th>
-    <th>${esc(t(locale, "Activity ID", "شناسهٔ فعالیت"))}</th>
-    <th>${esc(t(locale, "Activity Name", "نام فعالیت"))}</th>
-    <th>${esc(t(locale, "Relationship Type", "نوع رابطه"))}</th>
-    <th>${esc(t(locale, "Lag", "وقفه"))}</th>
-    <th>${esc(t(locale, "Activity Status", "وضعیت فعالیت"))}</th>
-    <th>${esc(t(locale, "Primary Resource", "منبع اصلی"))}</th>
+    ${columns.map((column) => `<th>${esc(t(locale, column.en, column.fa))}</th>`).join("")}
     <th>${esc(t(locale, "Action", "کنش"))}</th>
   </tr></thead><tbody>${body}</tbody></table></div>
   ${controlBar(locale, `${disabledControl(locale, t(locale, "Assign", "تخصیص"), t(locale, "Relationship editing is available from the Relationships view; this details pane is read-only.", "ویرایش روابط از نمای روابط در دسترس است؛ این پنل فقط‌خواندنی است."))}${disabledControl(locale, t(locale, "Remove", "حذف"), t(locale, "Removing relationships from the details pane is not wired to the project service.", "حذف رابطه از پنل جزئیات به سرویس پروژه متصل نیست."))}`)}`;
@@ -777,9 +896,9 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         <p class="cp-detail-hint">${esc(t(locale, "Assignments are read from the project resource service and filtered by activity ID. The editor records a new assignment for this activity and reloads the authoritative list; it does not edit existing assignments or respect by role here.", "تخصیص‌ها از سرویس منابع پروژه خوانده و بر اساس شناسهٔ فعالیت فیلتر می‌شوند. ویرایشگر یک تخصیص جدید برای این فعالیت ثبت می‌کند و فهرست مرجع را دوباره بارگذاری می‌کند؛ تخصیص‌های موجود یا تخصیص بر اساس نقش را ویرایش نمی‌کند."))}</p>`;
     }
     case "predecessors":
-      return relationshipRows(input, predecessors);
+      return relationshipRows(input, "predecessors", predecessors);
     case "successors":
-      return relationshipRows(input, successors);
+      return relationshipRows(input, "successors", successors);
     case "codes": {
       const data = loadStateOf(input.data?.codes);
       const dictionary = loadStateOf(input.data?.codeDictionary);
@@ -880,19 +999,25 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
     }
     case "steps": {
       const data = loadStateOf(input.data?.steps);
+      const visible = new Set(readDetailColumnVisibility("steps"));
+      const columns = DETAIL_TAB_COLUMNS.steps.filter((column) => visible.has(column.id));
+      const stepValue = (step: ActivityStepRecord): Record<string, string> => ({
+        sequence: String(step.sequence),
+        name: step.description,
+        weight: step.weight ?? "—",
+        start: step.startDate ?? "—",
+        finish: step.finishDate ?? "—",
+        udfs: Object.entries(step.udfValues).map(([key, value]) => `${key}=${value}`).join(", ") || "—",
+      });
       const rows = data.records
         .filter((step) => step.activityId === activity?.id)
-        .map((step) => [
-          String(step.sequence),
-          step.description,
-          step.weight ?? "—",
-          step.startDate ?? "—",
-          step.finishDate ?? "—",
-          Object.entries(step.udfValues).map(([key, value]) => `${key}=${value}`).join(", ") || "—",
-        ]);
+        .map((step) => {
+          const cells = stepValue(step);
+          return columns.map((column) => cells[column.id] ?? "—");
+        });
       const table = data.status === "loaded"
         ? gridTable(locale,
-          [t(locale, "Sequence", "ترتیب"), t(locale, "Step Name", "نام گام"), t(locale, "Step Weight", "وزن گام"), t(locale, "Start", "شروع"), t(locale, "Finish", "پایان"), t(locale, "Step UDFs", "فیلدهای سفارشی گام")],
+          columns.map((column) => t(locale, column.en, column.fa)),
           rows,
           t(locale, "No steps are stored for this activity.", "هیچ گامی برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Activity steps have not been read yet.", "گام‌های فعالیت هنوز خوانده نشده‌اند."));
@@ -942,23 +1067,29 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
     }
     case "expenses": {
       const data = loadStateOf(input.data?.expenses);
+      const visible = new Set(readDetailColumnVisibility("expenses"));
+      const columns = DETAIL_TAB_COLUMNS.expenses.filter((column) => visible.has(column.id));
+      const expenseValue = (record: ExpenseRecord): Record<string, string> => ({
+        name: record.name,
+        costAccount: record.costAccountId ?? "—",
+        category: record.category,
+        accrual: record.accrualType ?? "—",
+        planned: record.plannedCost ?? "—",
+        actual: record.actualCost ?? "—",
+        remaining: record.remainingCost ?? "—",
+        atCompletion: "—",
+        vendor: "—",
+        autoCompute: "—",
+      });
       const rows = data.records
         .filter((record) => !record.activityId || record.activityId === activity?.id)
-        .map((record) => [
-          record.name,
-          record.costAccountId ?? "—",
-          record.category,
-          record.accrualType ?? "—",
-          record.plannedCost ?? "—",
-          record.actualCost ?? "—",
-          record.remainingCost ?? "—",
-          "—",
-          "—",
-          "—",
-        ]);
+        .map((record) => {
+          const cells = expenseValue(record);
+          return columns.map((column) => cells[column.id] ?? "—");
+        });
       const table = data.status === "loaded"
         ? gridTable(locale,
-          [t(locale, "Expense Item", "قلم هزینه"), t(locale, "Cost Account", "حساب هزینه"), t(locale, "Expense Category", "دستهٔ هزینه"), t(locale, "Accrual Type", "نوع تعهد"), t(locale, "Budgeted or Planned Cost", "هزینهٔ بودجه‌ای"), t(locale, "Actual Cost", "هزینهٔ واقعی"), t(locale, "Remaining Cost", "هزینهٔ باقی‌مانده"), t(locale, "At Completion Cost", "هزینهٔ پایان کار"), t(locale, "Vendor", "فروشنده"), t(locale, "Auto Compute Actuals", "محاسبهٔ خودکار واقعی")],
+          columns.map((column) => t(locale, column.en, column.fa)),
           rows,
           t(locale, "No expense records are stored for this activity.", "هیچ رکورد هزینه‌ای برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Activity expenses have not been read yet.", "هزینه‌های فعالیت هنوز خوانده نشده‌اند."));
@@ -1034,8 +1165,8 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         <p class="cp-detail-hint">${esc(t(locale, "Unit and cost summaries are calculated by the shared core; missing values stay empty instead of being estimated.", "خلاصهٔ واحدها و هزینه‌ها توسط هستهٔ مشترک محاسبه می‌شود؛ مقادیر ناموجود به‌جای برآورد خالی می‌مانند."))}</p>`;
     }
     case "relationships":
-      return `${section(t(locale, "Predecessors", "پیش‌نیازها"), relationshipRows(input, predecessors))}
-        ${section(t(locale, "Successors", "پس‌نیازها"), relationshipRows(input, successors))}
+      return `${section(t(locale, "Predecessors", "پیش‌نیازها"), relationshipRows(input, "predecessors", predecessors))}
+        ${section(t(locale, "Successors", "پس‌نیازها"), relationshipRows(input, "successors", successors))}
         ${gantt ? `<div class="cp-detail-grid">${field(locale, t(locale, "Gantt start", "شروع گانت"), gantt.start)}${field(locale, t(locale, "Gantt finish", "پایان گانت"), gantt.finish)}${field(locale, t(locale, "Gantt progress", "پیشرفت گانت"), `${gantt.progressPercent}%`)}</div>` : ""}`;
     case "issues": {
       const data = loadStateOf(input.data?.issues);
@@ -1576,6 +1707,10 @@ function customizeDialogBody(locale: string, state: CustomizeState): string {
     </footer>`;
 }
 
+function renderColumnsDialog(locale: string): string {
+  return `<dialog class="cp-activity-details-options cp-details-customize" data-details-columns-dialog aria-labelledby="cp-details-columns-title" dir="${locale === "fa" ? "rtl" : "ltr"}"><div data-columns-dialog-body></div></dialog>`;
+}
+
 function renderCustomizeDialog(locale: string, display: readonly ActivityDetailsTabId[]): string {
   return `<dialog class="cp-activity-details-options cp-details-customize" data-details-customize-dialog aria-labelledby="cp-details-customize-title" dir="${locale === "fa" ? "rtl" : "ltr"}">${customizeDialogBody(locale, {
     display: [...display],
@@ -1623,7 +1758,8 @@ export function renderActivityDetailsPanel(input: ActivityDetailsInput): string 
     ${tabs.map((tab) => `<div class="cp-detail-panel" role="tabpanel" data-detail-panel="${tab.id}"${tab.id === active ? "" : " hidden"}>
       ${tab.id === active ? activeBody(tab.id, input) : ""}
     </div>`).join("")}
-    ${activityMode ? renderCustomizeDialog(locale, visibleActivityTabIds(input)) : ""}`;
+    ${activityMode ? renderCustomizeDialog(locale, visibleActivityTabIds(input)) : ""}
+    ${activityMode ? renderColumnsDialog(locale) : ""}`;
 }
 
 /**
@@ -1789,8 +1925,10 @@ function redrawDetailsPanel(host: HTMLElement): void {
   const runtime = detailsRuntime.get(host);
   if (!runtime) return;
   const openDialog = host.querySelector<HTMLDialogElement>("[data-details-customize-dialog][open]");
-  // A background read must never discard an in-progress Customize Tabs edit.
-  if (openDialog) return;
+  const openColumns = host.querySelector<HTMLDialogElement>("[data-details-columns-dialog][open]");
+  // A background read must never discard an in-progress Customize Tabs or
+  // column-choice edit.
+  if (openDialog || openColumns) return;
   host.innerHTML = renderActivityDetailsPanel(runtime.input);
 }
 
@@ -1919,6 +2057,47 @@ export function enhanceActivityDetails(
     customizeRuntime.set(host, { display: ids, selectedAvailable: null, selectedDisplay: null });
     host.innerHTML = renderActivityDetailsPanel(nextInput);
     if (keepOpen) openDialog();
+  };
+
+  let columnsTab: DetailColumnTab = "steps";
+  let columnsSelection = new Set<string>();
+
+  const columnsDialogFor = (): HTMLDialogElement | null =>
+    host.querySelector<HTMLDialogElement>("[data-details-columns-dialog]");
+
+  const syncColumnsOk = (): void => {
+    const ok = columnsDialogFor()?.querySelector<HTMLButtonElement>("[data-columns-ok]");
+    if (ok) ok.disabled = columnsSelection.size === 0;
+  };
+
+  const redrawColumnsDialog = (): void => {
+    const runtime = detailsRuntime.get(host);
+    const body = columnsDialogFor()?.querySelector<HTMLElement>("[data-columns-dialog-body]");
+    if (!runtime || !body) return;
+    body.innerHTML = renderColumnChooserBody(runtime.input.locale, columnsTab, [...columnsSelection]);
+    syncColumnsOk();
+  };
+
+  const openColumnsDialog = (tab: DetailColumnTab): void => {
+    const dialog = columnsDialogFor();
+    if (!dialog) return;
+    columnsTab = tab;
+    columnsSelection = new Set(readDetailColumnVisibility(tab));
+    redrawColumnsDialog();
+    if (!dialog.open) dialog.showModal?.();
+  };
+
+  const closeColumnsDialog = (): void => {
+    const dialog = columnsDialogFor();
+    if (dialog?.open) dialog.close();
+  };
+
+  const applyColumns = (): void => {
+    const runtime = detailsRuntime.get(host);
+    if (!runtime || columnsSelection.size === 0) return;
+    writeDetailColumnVisibility(columnsTab, [...columnsSelection]);
+    closeColumnsDialog();
+    host.innerHTML = renderActivityDetailsPanel(runtime.input);
   };
 
   const moveDisplay = (offset: number): void => {
@@ -2278,10 +2457,25 @@ export function enhanceActivityDetails(
     }
   });
 
-  const openDetailsContextMenu = (x: number, y: number, anchor: HTMLElement | null, focusFirst = true): void => {
+  const contextTabFor = (target: HTMLElement | null): string | null => {
+    const panel = target?.closest<HTMLElement>("[data-detail-panel]");
+    const button = target?.closest<HTMLElement>("[data-detail-tab]");
+    return panel?.dataset.detailPanel ?? button?.dataset.detailTab ?? null;
+  };
+
+  const openDetailsContextMenu = (x: number, y: number, anchor: HTMLElement | null, tab: string | null, focusFirst = true): void => {
     const runtime = detailsRuntime.get(host);
     if (!runtime) return;
     const locale = runtime.input.locale;
+    const commandTab = (command: string): DetailColumnTab | null => {
+      switch (command) {
+        case "customize-steps-columns": return "steps";
+        case "customize-predecessor-columns": return "predecessors";
+        case "customize-successor-columns": return "successors";
+        case "customize-expense-columns": return "expenses";
+        default: return null;
+      }
+    };
     openContextMenu({
       x,
       y,
@@ -2290,18 +2484,46 @@ export function enhanceActivityDetails(
       kind: "activity-details",
       label: t(locale, "Activity Details", "جزئیات فعالیت"),
       direction: locale === "fa" ? "rtl" : "ltr",
-      items: [
-        {
-          command: "customize-details",
-          label: t(locale, "Customize Activity Details…", "تنظیم جزئیات فعالیت…"),
-          icon: "settings",
-        },
-      ],
+      items: activityDetailsContextCommands(tab).map((item) => ({
+        command: item.command,
+        label: t(locale, item.label.en, item.label.fa),
+        icon: item.icon,
+      })),
       onCommand: (command) => {
-        if (command === "customize-details") openDialog();
+        if (command === "customize-details") {
+          openDialog();
+          return;
+        }
+        const columnTab = commandTab(command);
+        if (columnTab) openColumnsDialog(columnTab);
       },
     });
   };
+
+  host.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.closest("[data-columns-default]")) {
+      columnsSelection = new Set(DETAIL_TAB_COLUMNS[columnsTab].map((column) => column.id));
+      redrawColumnsDialog();
+      return;
+    }
+    if (target.closest("[data-columns-cancel]")) {
+      closeColumnsDialog();
+      return;
+    }
+    if (target.closest("[data-columns-ok]")) {
+      applyColumns();
+    }
+  });
+
+  host.addEventListener("change", (event) => {
+    const option = (event.target as HTMLElement | null)?.closest<HTMLInputElement>("[data-column-option]");
+    if (!option?.dataset.columnOption) return;
+    if (option.checked) columnsSelection.add(option.dataset.columnOption);
+    else columnsSelection.delete(option.dataset.columnOption);
+    syncColumnsOk();
+  });
 
   // Version 26 documents right-clicking the Activity Details tab area to open
   // Customize Activity Details. The menu is a viewport portal so it appears at
@@ -2311,7 +2533,7 @@ export function enhanceActivityDetails(
     if (!target || typeof target.closest !== "function") return;
     if (target.closest("[data-details-customize-dialog]")) return;
     event.preventDefault();
-    openDetailsContextMenu(event.clientX, event.clientY, target.closest<HTMLElement>("[data-detail-tab]") ?? host, false);
+    openDetailsContextMenu(event.clientX, event.clientY, target.closest<HTMLElement>("[data-detail-tab]") ?? host, contextTabFor(target), false);
   });
 
   host.addEventListener("keydown", (event) => {
@@ -2322,6 +2544,6 @@ export function enhanceActivityDetails(
     event.preventDefault();
     const anchor = target.closest<HTMLElement>("[data-detail-tab], .cp-details-head") ?? host;
     const point = anchorPoint(anchor);
-    openDetailsContextMenu(point.x, point.y, anchor);
+    openDetailsContextMenu(point.x, point.y, anchor, contextTabFor(target));
   });
 }
