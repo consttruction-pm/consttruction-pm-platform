@@ -168,20 +168,21 @@ def test_idempotent_create_retry_returns_original_task(service):
     assert second == first
 
 
-def test_enterprise_access_requires_explicit_session_entitlement(service):
+def test_personal_enterprise_tasks_do_not_require_an_enterprise_or_project_account_role(service):
     service._lifecycle.sessions["unentitled-session"] = SimpleNamespace(
         user_id="unentitled",
         tenant_id="tenant-a",
-        roles=frozenset({"project_admin"}),
+        roles=frozenset(),
     )
-    with pytest.raises(EnterpriseTaskAuthorizationError, match="ENTERPRISE_ACCESS_DENIED"):
-        service.list_tasks("unentitled-session")
-    with pytest.raises(EnterpriseTaskAuthorizationError, match="ENTERPRISE_ACCESS_DENIED"):
-        service.create_task(
-            "unentitled-session",
-            {"title": "Must not enter Enterprise"},
-            idempotency_key="unentitled-create",
-        )
+    created = service.create_task(
+        "unentitled-session",
+        {"title": "Personal Enterprise task"},
+        idempotency_key="personal-owner-create",
+    )
+    assert created.task.created_by_user_id == "unentitled"
+    assert [item.task.task_id for item in service.list_tasks("unentitled-session")] == [
+        created.task.task_id
+    ]
 
 
 def test_platform_owner_can_read_and_write_enterprise_tasks(service):
@@ -201,10 +202,13 @@ def test_platform_owner_can_read_and_write_enterprise_tasks(service):
     ]
 
 
-def test_enterprise_viewer_can_read_but_cannot_write_personal_tasks(service):
-    with pytest.raises(EnterpriseTaskAuthorizationError, match="ENTERPRISE_WRITE_DENIED"):
-        service.create_task(
-            "bob-session",
-            {"title": "Read-only role cannot create"},
-            idempotency_key="viewer-create",
-        )
+def test_organization_viewer_role_does_not_limit_personal_enterprise_tasks(service):
+    stored = service.create_task(
+        "bob-session",
+        {"title": "Personal task despite organization viewer grant"},
+        idempotency_key="viewer-personal-create",
+    )
+    assert stored.task.created_by_user_id == "bob"
+    assert [item.task.task_id for item in service.list_tasks("bob-session")] == [
+        stored.task.task_id
+    ]
