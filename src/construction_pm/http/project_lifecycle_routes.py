@@ -273,6 +273,7 @@ from ..p6_code_api import (
     P6_CODE_ASSIGNMENT_API_VERSION,
 )
 from ..p6_code_repository import P6CodeDefinition, P6CodeValue
+from ..p6_code_assignment_repository import P6CodeAssignment
 from ..p6_mapping_registry import P6MappingDefinition, P6MappingFormat, P6MappingStatus, PersistedP6Mapping
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI, P6_LAYOUT_DEFINITION_API_VERSION
 from ..p6_layout_definition_repository import (
@@ -6880,6 +6881,36 @@ class ProjectLifecycleHttpRoutes:
                     auth_context=auth,
                 )
                 return self._json(200, {"contract_version": P6_CODE_ASSIGNMENT_API_VERSION, "assignments": list(result)})
+            if method == "POST" and path.startswith("/api/projects/") and urlsplit(path).path.endswith("/p6/code-assignments"):
+                # Activity Details > Codes > Assign. The reference stores the pair
+                # (code value, owner) as its own record, so the write goes through
+                # the same canonical assignment service the dictionary read uses.
+                if self._p6_code_assignment_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                project_id = urlsplit(path).path[len("/api/projects/"):-len("/p6/code-assignments")].rstrip("/")
+                if not project_id:
+                    return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                    if not isinstance(payload, dict): raise ValueError
+                    # P6CodeAssignment stores metadata as text, and the persistence
+                    # layer rejects anything else, so an empty object from the editor
+                    # is normalised to "no metadata" instead of being forwarded.
+                    metadata = payload.get("metadata")
+                    if isinstance(metadata, dict):
+                        metadata = json.dumps(metadata, sort_keys=True) if metadata else None
+                    if metadata is not None and not isinstance(metadata, str): raise ValueError
+                    assignment = P6CodeAssignment(BackendScope(context.tenant_id, context.project_id, context.revision), payload.get("code_id", ""), payload.get("value_id", ""), payload.get("owner_type", ""), payload.get("owner_id", ""), metadata)
+                    result = self._p6_code_assignment_api.create(assignment, auth_context=auth)
+                except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
             if path.startswith("/api/projects/") and "/ai/assistant/turn" in path:
                 parts = path[len("/api/projects/"):].split("/")
                 if len(parts) != 4 or not parts[0] or parts[1:] != ["ai", "assistant", "turn"]:

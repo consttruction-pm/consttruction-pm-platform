@@ -62,8 +62,13 @@ const knownGaps = [
   },
   {
     id: "preferences-scope",
-    detail: "Version 26 User Preferences carries Time Units, Dates, Currency, Email, Assistance, Application, Password, Resource Analysis, Calculations, Startup Filters and Personal Information. CUBI User Preferences now holds the layout set (table, WBS band, Gantt) plus the Time Units, Dates and Currency tabs (Help p.108-112), and those formats are read by the activity grid, the assignment register, the Resource Usage profile and the Activity Details panes. The account-level tabs (Email, Assistance, Application, Password, Personal Information) stay outside this runtime's preference set, and the wizard, calculation and startup-filter options are measured by their own specs.",
+    detail: "Version 26 User Preferences carries Time Units, Dates, Currency, Email, Assistance, Application, Password, Resource Analysis, Calculations, Startup Filters and Personal Information. CUBI User Preferences now holds the layout set (table, WBS band, Gantt), the Time Units, Dates and Currency tabs (Help p.108-112) and the Application tab's 'specify how to display code values' choice (Help p.81); those formats are read by the activity grid, the assignment register, the Resource Usage profile and the Activity Details panes. The remaining Application options in Help (Startup Window, Job Alert Polling, financial-period columns) have no stored counterpart in this deployment, and the account-level tabs (Email, Assistance, Password, Personal Information) plus the wizard, calculation and startup-filter options are measured by their own specs.",
     owner: "documented",
+  },
+  {
+    id: "code-dictionary-scope",
+    detail: "Activity codes are read and written through the canonical /p6/codes and /p6/code-assignments services. That contract stores assignment pairs only and exposes no delete, so the Details pane's Remove control stays disabled and states the reason; the Resource Codes and Project Codes dictionaries have no stored contract, so their rail buttons stay disabled too. Recorded as PARTIAL, not hidden, in the preferences matrix.",
+    owner: "product",
   },
 ];
 
@@ -121,14 +126,34 @@ const fontDialog = "dialog[data-desktop-dialog=font-row]";
 const prefsDialog = "dialog[data-desktop-dialog=user-preferences]";
 
 async function openCommand(page, command) {
-  const clicked = await page.evaluate(`(() => {
-    const element = [...document.querySelectorAll('[data-desktop-command=${JSON.stringify(command)}]')]
-      .find((item) => item.getClientRects().length > 0 && !item.disabled);
-    if (!element) return false;
+  /* A rail button is keyed by its catalogue id in data-tool-command-id and points at the
+     desktop command it runs in data-desktop-command. Those two differ for wrappers such as
+     dict.activity-codes → tools.activity-codes, so matching only the target value reported a
+     visible, enabled button as unreachable (test-side:command-id-lookup). The lookup now
+     accepts either key and, on failure, returns why the control is not clickable. */
+  const result = await page.evaluate(`(() => {
+    const selector = '[data-desktop-command=${JSON.stringify(command)}], [data-tool-command-id=${JSON.stringify(command)}][data-desktop-command]';
+    const nodes = [...document.querySelectorAll(selector)];
+    const element = nodes.find((item) => item.getClientRects().length > 0 && !item.disabled);
+    if (!element) {
+      const rail = document.querySelector('[data-tool-command-id=${JSON.stringify(command)}]');
+      return {
+        ok: false,
+        matched: nodes.length,
+        rail: rail
+          ? {
+            visible: rail.getClientRects().length > 0,
+            disabled: rail.getAttribute("data-tool-disabled") ?? null,
+            reason: rail.querySelector(".cp-tool-reason")?.textContent?.trim() ?? rail.getAttribute("title") ?? null,
+          }
+          : null,
+      };
+    }
     element.click();
-    return true;
+    return { ok: true, id: element.getAttribute("data-tool-command-id") ?? null, target: element.getAttribute("data-desktop-command") };
   })()`);
-  assert(clicked, `command ${command} is not reachable from the menu or toolbar`);
+  assert(result.ok, `command ${command} is not reachable from the menu or toolbar: ${JSON.stringify(result)}`);
+  return result;
 }
 
 async function openFontRow(page) {
@@ -265,6 +290,17 @@ function readLayout(page, projectId, scope) {
   })()`, { awaitPromise: true });
 }
 
+/** Reads the canonical code assignments for one activity straight from the service. */
+function readCodeAssignments(page, projectId, ownerId) {
+  const path = `/api/projects/${projectId}/p6/code-assignments?owner_type=ACTIVITY&owner_id=${encodeURIComponent(ownerId)}`;
+  return page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(path)});
+    let body = null;
+    try { body = await response.json(); } catch (error) { body = null; }
+    return { status: response.status, body };
+  })()`, { awaitPromise: true });
+}
+
 async function waitForTable(page, predicate) {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     await sleep(200);
@@ -282,6 +318,17 @@ function assertSequential(numbers, expectedCount, label) {
   numbers.forEach((value, index) => {
     assert(value === String(index + 1), `${label}: row ${index + 1} shows "${value}"`);
   });
+}
+
+async function selectActivity(page, id) {
+  const clicked = await page.evaluate(`(() => {
+    const row = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")].find((item) => item.dataset.activityId === ${JSON.stringify(id)});
+    if (!row) return false;
+    row.click();
+    return true;
+  })()`);
+  assert(clicked, `activity ${id} is not in the grid`);
+  await sleep(1600);
 }
 
 async function toggleLineNumbersFromMenu(page) {
@@ -712,7 +759,136 @@ async function main() {
       };
     });
 
-    await scenario("08", "the run stays clean: no exception, console error or 5xx", async () => {
+    await scenario("08", "the Application tab's code display drives the Activity Details code table from the project code dictionary", async () => {
+      // Help p.81 ("Define how to display codes") makes the user choose between the
+      // stored code value and its description. The dictionary is project data served
+      // by /p6/codes and /p6/code-assignments, so the Details pane has to follow the
+      // preference instead of printing a fixed label.
+      const codes = async () => page.evaluate(`(() => {
+        const panel = document.querySelector('#cp-details [data-detail-panel="codes"]');
+        if (!panel || panel.hidden) return { visible: false, headers: [], rows: [] };
+        return {
+          visible: true,
+          headers: [...panel.querySelectorAll("thead th")].map((node) => node.textContent.trim()),
+          rows: [...panel.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent.trim())),
+        };
+      })()`);
+      // The fixture assigns codes to only some activities, so the scenario walks the
+      // rendered rows until the dictionary answers; it never asserts on a row it
+      // could not read.
+      const candidates = await page.evaluate(`[...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")].slice(0, 8).map((row) => row.dataset.activityId)`);
+      assert(candidates.length > 0, "no activity rows are rendered for the code dictionary check");
+      let picked = null;
+      let byValue = { visible: false, headers: [], rows: [] };
+      for (const id of candidates) {
+        await selectActivity(page, id);
+        await page.evaluate(`(() => { document.querySelector('#cp-details [data-detail-tab="codes"]')?.click(); return true; })()`);
+        await sleep(1400);
+        const read = await codes();
+        if (read.visible && read.rows.length && !String(read.rows[0][1] ?? "").startsWith("This activity has no")) {
+          picked = id;
+          byValue = read;
+          break;
+        }
+      }
+      assert(picked, `no rendered activity carries a code assignment: ${candidates.join(", ")}`);
+
+      // The right-rail dictionary button is the command under audit: it must move the
+      // pane to its Codes tab rather than stay parked on an unrelated handler.
+      const railCommand = await openCommand(page, "dict.activity-codes");
+      await sleep(700);
+      const activeTab = await page.evaluate(`document.querySelector('#cp-details [data-detail-tab="codes"]')?.getAttribute("aria-selected") ?? "missing"`);
+      assert(activeTab === "true", `the dictionary command left the Codes tab at ${activeTab}`);
+      assert(byValue.headers.join("|") === "Activity Code|Code Value", `value-form headers ${JSON.stringify(byValue.headers)}`);
+      assert(byValue.rows.every((row) => /^[A-Z0-9_]+$/.test(row[1] ?? "")), `the value form printed something other than a stored code value: ${JSON.stringify(byValue.rows)}`);
+      await capture(page, "08-codes-displayed-by-value-en-1440");
+
+      // The service, not the DOM, decides what is already assigned. Picking a pair
+      // the assignment read does not yet list keeps the write observable.
+      let afterAssign = byValue;
+      const beforeAssign = await readCodeAssignments(page, "preview-rps-01", picked);
+      const assignedPairs = (beforeAssign?.body?.assignments ?? []).map((record) => {
+        const row = record?.assignment ?? {};
+        return `${row.code_id ?? ""}::${row.value_id ?? ""}`;
+      });
+      const submitted = await page.evaluate(`(() => {
+        const form = document.querySelector('#cp-details [data-details-form="codes"]');
+        const select = form?.querySelector('select[name="codeValue"]');
+        if (!select) return { state: "no-editor" };
+        const taken = new Set(${JSON.stringify(assignedPairs)});
+        const option = [...select.options].find((item) => item.value.includes("::") && !taken.has(item.value));
+        if (!option) return { state: "no-option" };
+        const value = option.value;
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        form.querySelector('button[type="submit"]').click();
+        return { state: "submitted", value };
+      })()`);
+      assert(submitted?.state === "submitted", `the Assign editor offered nothing to write: ${JSON.stringify(submitted)}`);
+      await page.waitFor(
+        `(() => { const slot = document.querySelector('#cp-details [data-details-form="codes"] [data-details-form-message]'); return (slot?.textContent ?? "").trim().length > 0 && !(slot?.textContent ?? "").includes("Saving"); })()`,
+        "code assignment response",
+        12000,
+      );
+      await sleep(900);
+      afterAssign = await codes();
+      const message = await page.evaluate(`document.querySelector('#cp-details [data-details-form="codes"] [data-details-form-message]')?.textContent?.trim() ?? ""`);
+      assert(message.startsWith("Saved"), `the code write did not report a saved list: ${message}`);
+      assert(afterAssign.rows.length >= byValue.rows.length, `the assignment was not read back: ${JSON.stringify(afterAssign.rows)}`);
+      const afterWrite = await readCodeAssignments(page, "preview-rps-01", picked);
+      const persisted = (afterWrite?.body?.assignments ?? []).some((record) => {
+        const row = record?.assignment ?? {};
+        return `${row.code_id}::${row.value_id}` === submitted.value;
+      });
+      assert(persisted, `the pane reported a save the assignment service does not list: ${JSON.stringify(afterWrite)}`);
+
+      // Application tab: flip the display form and watch the same table change.
+      await openPreferences(page);
+      const tabs = await page.evaluate(`[...document.querySelectorAll('${prefsDialog} [data-preference-tab]')].map((node) => node.dataset.preferenceTab)`);
+      assert(tabs.includes("application"), `preferences is missing the Application tab: ${tabs.join(" | ")}`);
+      await setControl(page, prefsDialog, 'input[name="formats.codeDisplay"][value="description"]', "description", "radio");
+      await submit(page, prefsDialog);
+      await sleep(600);
+      const byDescription = await codes();
+      assert(byDescription.visible, "applying the preference closed the Codes panel");
+      assert(byDescription.headers.join("|") === "Activity Code|Code Description", `description-form headers ${JSON.stringify(byDescription.headers)}`);
+      assert(
+        byDescription.rows.some((row) => /[a-z]/.test(row[1] ?? "") && !/^[A-Z0-9_]+$/.test(row[1] ?? "")),
+        `the description form still prints raw values: ${JSON.stringify(byDescription.rows)}`,
+      );
+      const saved = await readLayout(page, "preview-rps-01", "project");
+      assert(
+        saved.body?.metadata?.presentation?.formats?.codeDisplay === "description",
+        `saved layout formats ${JSON.stringify(saved.body?.metadata?.presentation?.formats ?? null)}`,
+      );
+      await capture(page, "08-codes-displayed-by-description-en-1440");
+
+      // Restoring the default form must reach both the table and the saved layout, the
+      // same round trip the other preference tabs are held to.
+      await openPreferences(page);
+      const reopened = await dialogState(page, prefsDialog, ["formats.codeDisplay"]);
+      assert(reopened["formats.codeDisplay"] === "description", `reopened code display ${reopened["formats.codeDisplay"]}`);
+      await setControl(page, prefsDialog, 'input[name="formats.codeDisplay"][value="value"]', "value", "radio");
+      await submit(page, prefsDialog);
+      await sleep(600);
+      const restored = await codes();
+      assert(restored.headers.join("|") === "Activity Code|Code Value", `restored headers ${JSON.stringify(restored.headers)}`);
+      assert(restored.rows.every((row) => /^[A-Z0-9_]+$/.test(row[1] ?? "")), `restored rows ${JSON.stringify(restored.rows)}`);
+      const afterRestore = await readLayout(page, "preview-rps-01", "project");
+      assert(afterRestore.body?.metadata?.presentation?.formats?.codeDisplay === "value", "restoring the code display did not reach the saved layout");
+      return {
+        activity: picked,
+        railCommand,
+        byValue: byValue.rows,
+        assign: submitted.value,
+        assignedBefore: assignedPairs.length,
+        assignRows: afterAssign.rows.length,
+        byDescription: byDescription.rows,
+        savedCodeDisplay: saved.body?.metadata?.presentation?.formats?.codeDisplay ?? null,
+      };
+    });
+
+    await scenario("09", "the run stays clean: no exception, console error or 5xx", async () => {
       await sleep(800);
       assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);
       assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join(" | ")}`);

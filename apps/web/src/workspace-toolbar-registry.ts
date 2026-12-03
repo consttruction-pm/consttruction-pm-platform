@@ -140,7 +140,8 @@ const R = {
   currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
   audit: reason("The audit log is read by Global Administration (/api/admin/audit); the workspace renders no audit surface", "گزارش عملیات توسط مدیریت جهانی خوانده می‌شود؛ محیط کار سطح نمایش ممیزی ندارد"),
   udfs: reason("Activity Details reads and saves the project's user-defined field values; defining new field columns has no workspace contract", "جزئیات فعالیت مقادیر فیلدهای سفارشی پروژه را می‌خواند و ذخیره می‌کند؛ تعریف ستون جدید قرارداد محیط کار ندارد"),
-  codes: reason("CUBI dictionaries store cost, risk, issue, document and expense categories; P6 activity/resource/project code dictionaries have no server contract", "فهرست‌های CUBI دسته‌های هزینه، ریسک، مسئله، سند و هزینه را نگه می‌دارند؛ واژه‌نامه‌های کد فعالیت/منبع/پروژه قرارداد سمت سرور ندارند"),
+  resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
+  projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   reports: reason("Report generation is not available in this workspace yet", "ساخت گزارش هنوز در این محیط کار در دسترس نیست"),
   publish: reason("Publishing requires the report renderer, which is not connected", "انتشار به موتور گزارش نیاز دارد که متصل نیست"),
   pageSetup: reason("Printing uses the browser print dialog; a separate page-setup surface is not implemented", "چاپ از دیالوگ چاپ مرورگر استفاده می‌کند؛ سطح تنظیم صفحه جداگانه پیاده‌سازی نشده است"),
@@ -333,10 +334,13 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // no activities to step through.
   cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
 
-  // Right rail — Dictionaries.
-  cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("admin.language"), { disabledReason: always(R.codes) }),
-  cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("admin.language"), { disabledReason: always(R.codes) }),
-  cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("admin.language"), { disabledReason: always(R.codes) }),
+  // Right rail — Dictionaries. Activity codes have a canonical service in this
+  // deployment (/p6/codes plus /p6/code-assignments) and are maintained in the
+  // Details pane, so the button runs a real command. Resource and project code
+  // dictionaries have no stored contract yet and stay disabled with that reason.
+  cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("tools.activity-codes"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("admin.language"), { disabledReason: always(R.resourceCodes) }),
+  cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("admin.language"), { disabledReason: always(R.projectCodes) }),
 
   // Right rail — Publish.
   cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),

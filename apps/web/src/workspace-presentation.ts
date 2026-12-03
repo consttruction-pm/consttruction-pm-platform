@@ -222,6 +222,14 @@ export const UNITS_TIME_DISPLAYS = ["percent", "units-duration"] as const;
 export type UnitsTimeDisplay = (typeof UNITS_TIME_DISPLAYS)[number];
 
 /**
+ * Edit > User Preferences > Application: "Specify how to display code values".
+ * The reference offers the stored code value or its description, and applies the
+ * choice to every window that prints a user-defined code.
+ */
+export const CODE_DISPLAYS = ["value", "description"] as const;
+export type CodeDisplay = (typeof CODE_DISPLAYS)[number];
+
+/**
  * Edit > User Preferences values that change how numbers and dates read on
  * screen. They never convert stored data: a cost keeps its ledger currency and
  * a duration keeps its stored unit unless the project's own calendar supplies
@@ -250,6 +258,8 @@ export type DisplayFormats = {
   showMinutes: boolean;
   /** Currency tab: ISO-4217 code of the view currency, or "" for none. */
   currency: string;
+  /** Application tab > Specify how to display code values. */
+  codeDisplay: CodeDisplay;
   /** Currency tab > Show Currency Symbol. */
   showCurrencySymbol: boolean;
   /** Currency tab > Show Decimal Digits. */
@@ -400,6 +410,7 @@ export const DEFAULT_FORMATS: DisplayFormats = {
   currency: "",
   showCurrencySymbol: false,
   showCurrencyDecimals: true,
+  codeDisplay: "value",
 };
 
 export const DEFAULT_PRESENTATION: WorkspacePresentation = {
@@ -639,6 +650,7 @@ export function normalizeFormats(value: unknown, fallback: DisplayFormats = DEFA
     units: timeFormat(input.units, fallback.units),
     durations: timeFormat(input.durations, fallback.durations),
     unitsTime: oneOf(UNITS_TIME_DISPLAYS, input.unitsTime, fallback.unitsTime),
+    codeDisplay: oneOf(CODE_DISPLAYS, input.codeDisplay, fallback.codeDisplay),
     dateOrder: oneOf(DATE_ORDERS, input.dateOrder, fallback.dateOrder),
     timeDisplay: oneOf(TIME_DISPLAYS, input.timeDisplay, fallback.timeDisplay),
     monthName: boolean(input.monthName, fallback.monthName),

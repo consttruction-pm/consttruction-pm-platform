@@ -73,12 +73,14 @@ import {
   type ActivityFilterPreview,
 } from "./workspace-activity-filters.js";
 import {
+  CODE_DISPLAYS,
   DATE_ORDERS,
   DATE_SEPARATORS,
   TIME_DISPLAYS,
   TIME_UNITS,
   UNITS_TIME_DISPLAYS,
   normalizeFormats,
+  type CodeDisplay,
   type DateOrder,
   type DisplayFormats,
   type TimeUnit,
@@ -771,6 +773,10 @@ const UNITS_TIME_LABELS: Record<UnitsTimeDisplay, Label> = {
   percent: ["Show as a percentage", "نمایش به‌صورت درصد"],
   "units-duration": ["Show as units/duration", "نمایش واحد/مدت"],
 };
+const CODE_DISPLAY_LABELS: Record<CodeDisplay, Label> = {
+  value: ["Code Value", "مقدار کد"],
+  description: ["Code Description", "توضیح کد"],
+};
 const SEPARATOR_LABELS: Record<string, Label> = {
   "-": ["Dash (-)", "خط تیره (-)"],
   "/": ["Slash (/)", "اسلش (/)"],
@@ -834,6 +840,7 @@ function formatsFromFormData(data: FormData, fallback: DisplayFormats): DisplayF
     units: block("formats.units"),
     durations: block("formats.durations"),
     unitsTime: data.get("formats.unitsTime"),
+    codeDisplay: data.get("formats.codeDisplay"),
     dateOrder: data.get("formats.dateOrder"),
     timeDisplay: data.get("formats.timeDisplay"),
     monthName: flag("formats.monthName"),
@@ -974,6 +981,25 @@ function formatsEditor(optionsInput: DialogOptions): string {
         locale,
         "CUBI stores one amount per cost record and keeps no exchange-rate table, so the view currency labels and rounds a value; it never converts it.",
         "CUBI برای هر رکورد هزینه فقط یک مبلغ ذخیره می‌کند و جدول نرخ تبدیل ندارد؛ بنابراین ارز نمایش فقط برچسب و گردکردن است، نه تبدیل.",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-preference-tab="application">
+      <legend>${esc(t(locale, "Application", "برنامه"))}</legend>
+      <div class="cp-dialog-subgroup">
+        <h4>${esc(t(locale, "Specify how to display code values", "مشخص کنید مقدار کد چگونه نمایش داده شود"))}</h4>
+        <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Code display", "نمایش کد"))}">
+          ${CODE_DISPLAYS.map((option) => `<label><input type="radio" name="formats.codeDisplay" value="${option}"${formats.codeDisplay === option ? " checked" : ""}> ${esc(t(locale, ...CODE_DISPLAY_LABELS[option]))}</label>`).join("")}
+        </div>
+      </div>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "The choice controls the code values the project service returns: the Activity Codes tab of the details pane prints the stored value (IP) or its description (In Progress). Codes not stored for an activity are not invented here.",
+        "این انتخاب مقادیر کدی را که سرویس پروژه برمی‌گرداند کنترل می‌کند: تب «کدها» در پنل جزئیات، مقدار ذخیره‌شده (IP) یا توضیح آن (In Progress) را نمایش می‌دهد. کدی که برای فعالیتی ذخیره نشده در اینجا ساخته نمی‌شود.",
+      ))}</p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Startup Window, Job Alert Polling and the financial-period columns are not offered: this deployment stores no job-alert queue, no period totals and opens the schedule directly, so a control for them would change nothing.",
+        "پنجرهٔ شروع، هشدار کار و ستون‌های دورهٔ مالی ارائه نمی‌شوند: این استقرار صف هشدار کار و جمع دورهٔ مالی ندارد و زمان‌بندی را مستقیم باز می‌کند، بنابراین کنترل آن‌ها هیچ تغییری ایجاد نمی‌کند.",
       ))}</p>
     </fieldset>
   </div>`;

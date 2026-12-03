@@ -2352,6 +2352,18 @@ function renderApp(
         pendingDesktopFocusSelector = "[data-activity-filter]";
         activateWindow("schedule");
         return;
+      case "tools.activity-codes": {
+        // Help's right-rail "Activity Codes" dictionary. CUBI reads the code
+        // dictionary through the project code service and shows it in the
+        // Details pane, so the command selects that tab and moves focus into it
+        // instead of standing on a placeholder target.
+        const tab = container.querySelector<HTMLElement>('[data-detail-tab="codes"]');
+        if (!tab) return;
+        tab.click();
+        tab.focus();
+        tab.scrollIntoView({ block: "nearest" });
+        return;
+      }
       case "admin.dictionaries":
         // Organization opens the project's dictionary tab directly instead of
         // dropping the user on an unrelated administration page.
