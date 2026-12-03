@@ -1061,7 +1061,7 @@ class EnterpriseDashboardApplicationService:
     def set_dashboard_portlet_limit(self, session_id: str, max_dashboard_portlets: int) -> int:
         session = self._session(session_id)
         self._require_enterprise(session, write=True)
-        if "enterprise_admin" not in frozenset(getattr(session, "roles", ())):
+        if not frozenset(getattr(session, "roles", ())).intersection({"enterprise_admin", "global_admin"}):
             raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ADMIN_REQUIRED")
         if (
             isinstance(max_dashboard_portlets, bool)
