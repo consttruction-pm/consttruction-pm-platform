@@ -255,6 +255,20 @@ class PostgresProjectRepository(ProjectRepository):
         ).fetchall()
         return tuple(_summary(r) for r in rows)
 
+    def list_all_for_tenant(self, tenant_id: str) -> tuple[ProjectSummary, ...]:
+        rows = self._connection.execute(
+            self._SELECT + "WHERE p.tenant_id=%s ORDER BY p.project_id",
+            (tenant_id,),
+        ).fetchall()
+        return tuple(_summary(row) for row in rows)
+
+    def get_for_tenant(self, tenant_id: str, project_id: str) -> ProjectSummary | None:
+        row = self._connection.execute(
+            self._SELECT + "WHERE p.tenant_id=%s AND p.project_id=%s",
+            (tenant_id, project_id),
+        ).fetchone()
+        return None if row is None else _summary(row)
+
     def project_roles_for_user(
         self, tenant_id: str, project_id: str, user_id: str
     ) -> frozenset[str]:
