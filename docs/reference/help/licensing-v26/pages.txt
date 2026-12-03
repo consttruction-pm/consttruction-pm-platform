@@ -1,0 +1,703 @@
+Primavera P6 Professional
+
+Licensing Information User Manual
+
+               G57533-01
+               October 2026
+Primavera P6 Professional Licensing Information User Manual,
+
+G57533-01
+
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+
+Primary Author: Oracle Corporation
+
+This software and related documentation are provided under a license agreement containing restrictions on use and
+disclosure and are protected by intellectual property laws. Except as expressly permitted in your license agreement or
+allowed by law, you may not use, copy, reproduce, translate, broadcast, modify, license, transmit, distribute, exhibit,
+perform, publish, or display any part, in any form, or by any means. Reverse engineering, disassembly, or decompilation
+of this software, unless required by law for interoperability, is prohibited.
+
+The information contained herein is subject to change without notice and is not warranted to be error-free. If you find
+any errors, please report them to us in writing.
+
+If this is software, software documentation, data (as defined in the Federal Acquisition Regulation), or related
+documentation that is delivered to the U.S. Government or anyone licensing it on behalf of the U.S. Government, then
+the following notice is applicable:
+
+U.S. GOVERNMENT END USERS: Oracle programs (including any operating system, integrated software, any
+programs embedded, installed, or activated on delivered hardware, and modifications of such programs) and Oracle
+computer documentation or other Oracle data delivered to or accessed by U.S. Government end users are "commercial
+computer software," "commercial computer software documentation," or "limited rights data" pursuant to the applicable
+Federal Acquisition Regulation and agency-specific supplemental regulations. As such, the use, reproduction,
+duplication, release, display, disclosure, modification, preparation of derivative works, and/or adaptation of i) Oracle
+programs (including any operating system, integrated software, any programs embedded, installed, or activated on
+delivered hardware, and modifications of such programs), ii) Oracle computer documentation and/or iii) other Oracle
+data, is subject to the rights and limitations specified in the license contained in the applicable contract. The terms
+governing the U.S. Government's use of Oracle cloud services are defined by the applicable contract for such services.
+No other rights are granted to the U.S. Government.
+
+This software or hardware is developed for general use in a variety of information management applications. It is not
+developed or intended for use in any inherently dangerous applications, including applications that may create a risk of
+personal injury. If you use this software or hardware in dangerous applications, then you shall be responsible to take all
+appropriate fail-safe, backup, redundancy, and other measures to ensure its safe use. Oracle Corporation and its
+affiliates disclaim any liability for any damages caused by use of this software or hardware in dangerous applications.
+
+Oracle®, Java, MySQL, and NetSuite are registered trademarks of Oracle and/or its affiliates. Other names may be
+trademarks of their respective owners.
+
+Intel and Intel Inside are trademarks or registered trademarks of Intel Corporation. All SPARC trademarks are used
+under license and are trademarks or registered trademarks of SPARC International, Inc. AMD, Epyc, and the AMD logo
+are trademarks or registered trademarks of Advanced Micro Devices. UNIX is a registered trademark of The Open
+Group.
+
+This software or hardware and documentation may provide access to or information about content, products, and
+services from third parties. Oracle Corporation and its affiliates are not responsible for and expressly disclaim all
+warranties of any kind with respect to third-party content, products, and services unless otherwise set forth in an
+applicable agreement between you and Oracle. Oracle Corporation and its affiliates will not be responsible for any loss,
+costs, or damages incurred due to your access to or use of third-party content, products, or services, except as set forth
+in an applicable agreement between you and Oracle.
+
+For information about Oracle's commitment to accessibility, visit the Oracle Accessibility Program website at http://
+www.oracle.com/pls/topic/lookup?ctx=acc&id=docacc.
+
+Oracle customer access to and use of Oracle support services will be pursuant to the terms and conditions specified in
+their Oracle order for the applicable services.
+Contents
+
+1 About This Guide
+
+2 Licensed Products, Restricted Use Licenses, and Prerequisite Products
+
+Primavera Virtual Desktop Cloud Service                                  1
+
+Primavera P6 Professional Project Management                             1
+
+3 Third Party Notices and/or Licenses
+
+MailKit                                                                  1
+
+Microsoft.Web.WebView2                                                   4
+
+NewtonSoft.Json                                                          5
+
+NLog                                                                     5
+
+Open XML SDK                                                             6
+
+Polly                                                                    8
+
+Prism for WPF                                                            9
+
+Sentry Spelling Checker                                                  10
+
+SQLite                                                                   10
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                      Page i of i
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+1
+
+About This Guide
+
+                       This Licensing Information document is a part of the product or program documentation under
+                       the terms of your Oracle license agreement and is intended to help you understand the
+                       program editions, entitlements, restrictions, prerequisites, special license rights, and/or
+                       separately licensed third party technology terms associated with the Oracle software
+                       program(s) covered by this document (the "Program(s)"). Entitled or restricted use products or
+                       components identified in this document that are not provided with the particular Program may
+                       be obtained from the Oracle Software Delivery Cloud website (https://edelivery.oracle.com) or
+                       from media Oracle may provide. If you have a question about your license rights and
+                       obligations, please contact your Oracle sales representative, review the information provided in
+                       Oracle's Software Investment Guide (http://www.oracle.com/us/corporate/pricing/software-
+                       investment-guide/index.html), and/or contact the applicable Oracle License Management
+                       Services representative listed on http://www.oracle.com/us/corporate/license-management-
+                       services/index.html.
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                    Page 1 of 1
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+2
+
+Licensed Products, Restricted Use Licenses,
+and Prerequisite Products
+
+                       Certain Oracle licensed products require valid licenses for other Oracle products; licenses for
+                       these other Oracle products are included with your core license. Included licenses give you the
+                       rights to functionality limited to what is needed for your core licensed product; these are
+                       referred to as Restricted Use Licenses. In addition, some products require that you install other
+                       Oracle products; these are referred to as Prerequisite Products. The following topics identify
+                       what technologies are included within each core product license and also any other products
+                       you need to install in order to fully use the core product. Please see you Oracle Sales
+                       Representative for details.
+
+                              Note
+                                 As part of any Cloud Service, Oracle may, at its discretion, compile statistical and
+                                 other information related to your use of the Service and share such information and
+                                 subsequent analysis with you.
+
+Primavera Virtual Desktop Cloud Service
+
+                       Prerequisite Product
+                       Primavera P6 Enterprise Project Portfolio Management Cloud Service
+
+Primavera P6 Professional Project Management
+
+                       Restricted Use Licenses
+                       Oracle's Java Platform Standard Edition (Java SE) is only for use in running Primavera P6
+                       Professional Project Management.
+
+                       Prerequisite Products
+                       None.
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                    Page 1 of 1
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+3
+
+Third Party Notices and/or Licenses
+
+MailKit  Required notices for open source and commercial software products or components distributed
+         in P6 Professional are identified below, along with the applicable licensing information.
+         Additional notices and/or licenses may be found in the included documentation or readme files
+         of the individual third party open source software.
+
+         Licensing Information
+         MailKit
+         MIT License
+         Copyright (C) 2013-2024 .NET Foundation and Contributors
+         Permission is hereby granted, free of charge, to any person obtaining a copy
+         of this software and associated documentation files (the "Software"), to deal
+         in the Software without restriction, including without limitation the rights
+         to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+         copies of the Software, and to permit persons to whom the Software is
+         furnished to do so, subject to the following conditions:
+         The above copyright notice and this permission notice shall be included in
+         all copies or substantial portions of the Software.
+         THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+         OR
+         IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+         FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+         THE
+         AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+         OTHER
+         LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+         FROM,
+         OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+         DEALINGS IN
+         THE SOFTWARE.
+         ----------------------------------------------------------------------------------------------------------------------
+         Fourth-Party dependencies
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 1 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                  Chapter 3
+                                                                                                                        MailKit
+
+----------------------------------------------------------------------------------------------------------------------
+Dependency 1 - MimeKit
+MIT License
+Copyright (C) 2012-2024 .NET Foundation and Contributors
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN
+THE SOFTWARE.
+----------------------------------------------------------------------------------------------------------------------
+Dependency 2 - System.Formats.Asn1
+The MIT License (MIT)
+Copyright (c) .NET Foundation and Contributors
+All rights reserved.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 2 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                  Chapter 3
+                                                                                                                        MailKit
+
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR
+
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE
+
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER
+
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM,
+
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE
+
+SOFTWARE.
+
+----------------------------------------------------------------------------------------------------------------------
+
+Dependency 3 - System.Security.Cryptography.Pkcs
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+
+of this software and associated documentation files (the "Software"), to deal
+
+in the Software without restriction, including without limitation the rights
+
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+
+copies of the Software, and to permit persons to whom the Software is
+
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR
+
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE
+
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER
+
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM,
+
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE
+
+SOFTWARE.
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 3 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                                            Chapter 3
+                                                                                                                          Microsoft.Web.WebView2
+
+                       ----------------------------------------------------------------------------------------------------------------------
+
+                       Dependency 4 - BouncyCastle.Cryptography
+
+                       MIT
+
+                       Copyright (c) 2000-2024 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).
+
+                       Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+                       and associated documentation files (the "Software"), to deal in the Software without restriction,
+                       including without limitation the rights to use, copy, modify, merge, publish, distribute, sub
+                       license, and/or sell copies of the Software, and to permit persons to whom the Software is
+                       furnished to do so, subject to the following conditions: The above copyright notice and this
+                       permission notice shall be included in all copies or substantial portions of the Software.
+
+                       THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+                       OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+                       MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+                       IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+                       CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+                       TORT OR OTHERWISE, ARISING FROM, OUT
+
+                       OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+                       THE SOFTWARE.
+
+                       ------------------------------------------------------------------------------------------------------------------------------
+                       ----
+
+Microsoft.Web.WebView2
+
+                       Licensing Information
+
+                       Copyright (C) Microsoft Corporation. All rights reserved.
+
+                       Redistribution and use in source and binary forms, with or without
+
+                       modification, are permitted provided that the following conditions are
+
+                       met:
+
+                       * Redistributions of source code must retain the above copyright
+
+                       notice, this list of conditions and the following disclaimer.
+
+                       * Redistributions in binary form must reproduce the above
+
+                       copyright notice, this list of conditions and the following disclaimer
+
+                       in the documentation and/or other materials provided with the
+
+                       distribution.
+
+                       * The name of Microsoft Corporation, or the names of its contributors
+
+                       may not be used to endorse or promote products derived from this
+
+                       software without specific prior written permission.
+
+                       THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+
+                       "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 4 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                Chapter 3
+                                                       NewtonSoft.Json
+
+                       LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+                       A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+                       OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+                       SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+                       LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+                       DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+                       THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+                       (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+                       OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+NewtonSoft.Json
+
+      Licensing Information
+
+      The MIT License (MIT)
+
+      Copyright (c) 2007 James Newton-King
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+      and associated documentation files (the "Software"), to deal in the Software without restriction,
+      including without limitation the rights to use, copy, modify, merge, publish, distribute,
+      sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+      furnished to do so, subject to the following conditions:
+
+      The above copyright notice and this permission notice shall be included in all copies or
+      substantial portions of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+      OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+      MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+      IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+      CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+      TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+      SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+NLog
+
+      Licensing Information
+      Copyright (c) 2004-2024 Jaroslaw Kowalski <jaak@jkowalski.net>, Kim Christensen, Julian
+      Verdurmen
+      All rights reserved.
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      * Redistributions of source code must retain the above copyright notice,
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 5 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                                            Chapter 3
+                                                                                                                                     Open XML SDK
+
+                       this list of conditions and the following disclaimer.
+                       * Redistributions in binary form must reproduce the above copyright notice,
+                       this list of conditions and the following disclaimer in the documentation
+                       and/or other materials provided with the distribution.
+                       * Neither the name of Jaroslaw Kowalski nor the names of its
+                       contributors may be used to endorse or promote products derived from this
+                       software without specific prior written permission.
+                       THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+                       "AS IS"
+                       AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+                       IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+                       PURPOSE
+                       ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+                       BE
+                       LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+                       CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+                       SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+                       INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+                       CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+                       ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+                       THE POSSIBILITY OF SUCH DAMAGE.
+
+Open XML SDK
+
+                       Licensing Information
+                       ------------------------------- Top-level license --------------------------
+                       The MIT License (MIT)
+                       Copyright (c) .NET Foundation and Contributors
+                       All rights reserved.
+                       Permission is hereby granted, free of charge, to any person obtaining a copy
+                       of this software and associated documentation files (the "Software"), to deal
+                       in the Software without restriction, including without limitation the rights
+                       to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+                       copies of the Software, and to permit persons to whom the Software is
+                       furnished to do so, subject to the following conditions:
+                       The above copyright notice and this permission notice shall be included in all
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 6 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                  Chapter 3
+                                                                                                             Open XML SDK
+
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE
+SOFTWARE.
+.
+.
+.
+------------------------------- Copyright notices --------------------------
+# Notices and Information
+This software incorporates material from third parties.
+## Newtonsoft.Json
+Source: [https://github.com/JamesNK/Newtonsoft.Json](https://github.com/JamesNK/
+Newtonsoft.Json)
+The MIT License (MIT)
+Copyright (c) 2007 James Newton-King
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 7 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+Polly                                                                                                                                    Chapter 3
+                                                                                                                                 Polly
+
+       FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+       AUTHORS OR
+       COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+       WHETHER
+       IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+       CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+       SOFTWARE.
+       ## StyleCopAnalyzers
+       Source: [https://github.com/DotNetAnalyzers/StyleCopAnalyzers](https://github.com/
+       DotNetAnalyzers/StyleCopAnalyzers)
+       MIT License
+       Copyright (c) Tunnel Vision Laboratories, LLC
+       Permission is hereby granted, free of charge, to any person obtaining a copy
+       of this software and associated documentation files (the "Software"), to deal
+       in the Software without restriction, including without limitation the rights
+       to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+       copies of the Software, and to permit persons to whom the Software is
+       furnished to do so, subject to the following conditions:
+       The above copyright notice and this permission notice shall be included in all
+       copies or substantial portions of the Software.
+       THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+       OR
+       IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+       FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+       THE
+       AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+       OTHER
+       LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+       FROM,
+       OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+       DEALINGS IN THE
+       SOFTWARE.
+
+       Licensing Information
+       BSD 3-Clause License
+       Copyright (c) 2015-2025, App vNext
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 8 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                                            Chapter 3
+                                                                                                                                      Prism for WPF
+
+                       Redistribution and use in source and binary forms, with or without
+
+                       modification, are permitted provided that the following conditions are met:
+
+                       1. Redistributions of source code must retain the above copyright notice, this
+
+                       list of conditions and the following disclaimer.
+
+                       2. Redistributions in binary form must reproduce the above copyright notice,
+
+                       this list of conditions and the following disclaimer in the documentation
+
+                       and/or other materials provided with the distribution.
+
+                       3. Neither the name of the copyright holder nor the names of its
+
+                       contributors may be used to endorse or promote products derived from
+
+                       this software without specific prior written permission.
+
+                       THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+                       "AS IS"
+
+                       AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+
+                       IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+                       PURPOSE ARE
+
+                       DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+                       LIABLE
+
+                       FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+                       CONSEQUENTIAL
+
+                       DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+                       GOODS OR
+
+                       SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+                       HOWEVER
+
+                       CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+                       LIABILITY,
+
+                       OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF
+                       THE USE
+
+                       OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Prism for WPF
+
+                       Licensing Information
+
+                       The MIT License (MIT)
+
+                       Copyright (c) .NET Foundation
+
+                       All rights reserved. Permission is hereby granted, free of charge, to any person obtaining a
+                       copy of this software and associated documentation files (the "Software"), to deal in the
+                       Software without restriction, including without limitation the rights to use, copy, modify, merge,
+                       publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to
+                       whom the Software is furnished to do so, subject to the following conditions:
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                  Page 9 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                     Chapter 3
+                                                                                   Sentry Spelling Checker
+
+                       The above copyright notice and this permission notice shall be included in all copies or
+                       substantial portions of the Software.
+
+                       THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+                       OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+                       MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+                       IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+                       CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+                       TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+                       SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Sentry Spelling Checker
+
+        The Sentry Spelling-Checker Engine Copyright © 1994-2003 Wintertree Software Inc.
+
+SQLite
+
+        Licensing Information
+        All source files contain the following header (with different dates)
+        **
+        ** The author disclaims copyright to this source code. In place of
+        ** a legal notice, here is a blessing:
+        **
+        ** May you do good and not evil.
+        ** May you find forgiveness for yourself and forgive others.
+        ** May you share freely, never taking more than you give.
+        **
+        *************************************************************************
+        SQLite Is Public Domain
+        -----------------------
+        The SQLite source code, including all of the files in the directories
+        listed in the bullets below are
+        [Public Domain](https://sqlite.org/copyright.html).
+        The authors have submitted written affidavits releasing their work to
+        the public for any use. Every byte of the public-domain code can be
+        traced back to the original authors. The files of this repository
+        that are public domain include the following:
+        * All of the primary SQLite source code files found in the
+        [src/ directory](https://sqlite.org/src/tree/src?type=tree&expand)
+
+Licensing Information User Manual                                                  October 9, 2026
+G57533-01                                                                             Page 10 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+                                                                                                                                  Chapter 3
+                                                                                                                       SQLite
+
+* All of the test cases and testing code in the
+[test/ directory](https://sqlite.org/src/tree/test?type=tree&expand)
+* All of the SQLite extension source code and test cases in the
+[ext/ directory](https://sqlite.org/src/tree/ext?type=tree&expand)
+* All code that ends up in the "sqlite3.c" and "sqlite3.h" build products
+that actually implement the SQLite RDBMS.
+* All of the code used to compile the
+[command-line interface](https://sqlite.org/cli.html)
+* All of the code used to build various utility programs such as
+"sqldiff", "sqlite3_rsync", and "sqlite3_analyzer".
+The public domain source files usually contain a header comment
+similar to the following to make it clear that the software is
+public domain.
+> ~~~
+The author disclaims copyright to this source code. In place of
+a legal notice, here is a blessing:
+* May you do good and not evil.
+* May you find forgiveness for yourself and forgive others.
+* May you share freely, never taking more than you give.
+~~~
+Almost every file you find in this source repository will be
+public domain. But there are a small number of exceptions:
+Non-Public-Domain Code Included With This Source Repository AS A Convenience
+
+Licensing Information User Manual                      October 9, 2026
+G57533-01                                                 Page 11 of 11
+Copyright © 1999, 2026, Oracle and/or its affiliates.
+

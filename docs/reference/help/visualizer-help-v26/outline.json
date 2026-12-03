@@ -1,0 +1,253 @@
+{
+ "document": "P6 Visualizer Help",
+ "edition": "V26",
+ "pdf": "p6-visualizer-help.pdf",
+ "pages": 77,
+ "entries": [
+  {
+   "depth": 0,
+   "title": "Contents",
+   "page": 3
+  },
+  {
+   "depth": 0,
+   "title": "1 About P6 Visualizer",
+   "page": 5
+  },
+  {
+   "depth": 0,
+   "title": "2 About Consent Notices",
+   "page": 7
+  },
+  {
+   "depth": 1,
+   "title": "Cookies Policy P6 Visualizer",
+   "page": 7
+  },
+  {
+   "depth": 0,
+   "title": "3 About P6 Visualizer Layouts",
+   "page": 8
+  },
+  {
+   "depth": 1,
+   "title": "Working with P6 Visualizer Layouts",
+   "page": 8
+  },
+  {
+   "depth": 2,
+   "title": "Creating a New Layout",
+   "page": 9
+  },
+  {
+   "depth": 2,
+   "title": "Opening an Existing Layout",
+   "page": 10
+  },
+  {
+   "depth": 2,
+   "title": "Modifying a Gantt or TSLD Layout",
+   "page": 11
+  },
+  {
+   "depth": 2,
+   "title": "Modifying a Schedule Comparison Layout",
+   "page": 12
+  },
+  {
+   "depth": 2,
+   "title": "Saving a Layout",
+   "page": 12
+  },
+  {
+   "depth": 2,
+   "title": "Saving a Layout As",
+   "page": 13
+  },
+  {
+   "depth": 2,
+   "title": "Managing a Layout",
+   "page": 13
+  },
+  {
+   "depth": 2,
+   "title": "Exporting a Layout",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Importing a Layout",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Printing a Layout",
+   "page": 15
+  },
+  {
+   "depth": 1,
+   "title": "Working with P6 Visualizer Reports",
+   "page": 16
+  },
+  {
+   "depth": 2,
+   "title": "Run and Automate Reports from the Command Line",
+   "page": 16
+  },
+  {
+   "depth": 1,
+   "title": "Admin and User Preferences",
+   "page": 19
+  },
+  {
+   "depth": 2,
+   "title": "Admin Preferences",
+   "page": 19
+  },
+  {
+   "depth": 2,
+   "title": "User Preferences",
+   "page": 19
+  },
+  {
+   "depth": 0,
+   "title": "4 P6 Visualizer Options",
+   "page": 20
+  },
+  {
+   "depth": 1,
+   "title": "Gantt and TSLD Options",
+   "page": 20
+  },
+  {
+   "depth": 2,
+   "title": "About Charts and Grids (Gantt Only)",
+   "page": 20
+  },
+  {
+   "depth": 3,
+   "title": "Working with Charts and Grids (Gantt Only)",
+   "page": 20
+  },
+  {
+   "depth": 4,
+   "title": "Defining Charts and Grids (Gantt Only)",
+   "page": 21
+  },
+  {
+   "depth": 2,
+   "title": "About the Timescale",
+   "page": 22
+  },
+  {
+   "depth": 3,
+   "title": "Working with Timescale Formats",
+   "page": 23
+  },
+  {
+   "depth": 4,
+   "title": "Defining the Timescale",
+   "page": 24
+  },
+  {
+   "depth": 2,
+   "title": "About Formatting Bars",
+   "page": 25
+  },
+  {
+   "depth": 3,
+   "title": "Working with Bar Formats",
+   "page": 26
+  },
+  {
+   "depth": 4,
+   "title": "Defining Bar Formats",
+   "page": 26
+  },
+  {
+   "depth": 2,
+   "title": "About Lines",
+   "page": 27
+  },
+  {
+   "depth": 3,
+   "title": "Working with Lines",
+   "page": 28
+  },
+  {
+   "depth": 4,
+   "title": "Defining Lines",
+   "page": 28
+  },
+  {
+   "depth": 2,
+   "title": "About Grouping and Sorting",
+   "page": 30
+  },
+  {
+   "depth": 3,
+   "title": "Working with Group and Sort",
+   "page": 30
+  },
+  {
+   "depth": 4,
+   "title": "Defining Grouping and Sorting",
+   "page": 30
+  },
+  {
+   "depth": 2,
+   "title": "About Filtering",
+   "page": 31
+  },
+  {
+   "depth": 3,
+   "title": "Working with Filtering",
+   "page": 32
+  },
+  {
+   "depth": 4,
+   "title": "Defining Filtering",
+   "page": 32
+  },
+  {
+   "depth": 2,
+   "title": "About Page Setup",
+   "page": 33
+  },
+  {
+   "depth": 3,
+   "title": "Working with Page Setup",
+   "page": 34
+  },
+  {
+   "depth": 4,
+   "title": "Defining Page Setup",
+   "page": 34
+  },
+  {
+   "depth": 1,
+   "title": "Schedule Comparison Options",
+   "page": 36
+  },
+  {
+   "depth": 2,
+   "title": "Defining Projects",
+   "page": 36
+  },
+  {
+   "depth": 2,
+   "title": "Defining General options",
+   "page": 37
+  },
+  {
+   "depth": 2,
+   "title": "Defining Advanced Options",
+   "page": 37
+  },
+  {
+   "depth": 0,
+   "title": "5 Installing Local Copies of Visualizer Help",
+   "page": 39
+  }
+ ]
+}
