@@ -40,6 +40,8 @@ class PostgresEnterpriseOrganizationAccessRepository:
                 role TEXT NOT NULL CHECK (role IN ('owner','admin','project_manager','approver','field_worker','member','viewer')),
                 status TEXT NOT NULL CHECK (status IN ('active','suspended','removed')),
                 scope_project_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+                project_role TEXT NOT NULL DEFAULT 'viewer'
+                    CHECK (project_role IN ('viewer','planner','project_admin')),
                 revision BIGINT NOT NULL CHECK (revision >= 1),
                 created_at TIMESTAMPTZ NOT NULL,
                 revoked_at TIMESTAMPTZ,
@@ -52,6 +54,10 @@ class PostgresEnterpriseOrganizationAccessRepository:
             """
             CREATE INDEX IF NOT EXISTS enterprise_team_memberships_user_active
             ON enterprise_team_memberships (tenant_id, user_id, status, team_id)
+            """,
+            """
+            ALTER TABLE enterprise_team_memberships
+            ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer'
             """,
             """
             CREATE TABLE IF NOT EXISTS enterprise_access_audit (
@@ -124,7 +130,7 @@ class PostgresEnterpriseOrganizationAccessRepository:
 
     def get_membership(self, tenant_id: str, team_id: str, user_id: str) -> EnterpriseTeamMembership | None:
         row = self._connection.execute(
-            "SELECT tenant_id,team_id,user_id,role,status,scope_project_ids,revision,created_at,revoked_at "
+            "SELECT tenant_id,team_id,user_id,role,status,scope_project_ids,project_role,revision,created_at,revoked_at "
             "FROM enterprise_team_memberships WHERE tenant_id=%s AND team_id=%s AND user_id=%s",
             (tenant_id, team_id, user_id),
         ).fetchone()
@@ -175,7 +181,7 @@ class PostgresEnterpriseOrganizationAccessRepository:
             "UPDATE enterprise_team_memberships SET status='removed', "
             "revision=revision+1, revoked_at=%s "
             "WHERE tenant_id=%s AND team_id=%s AND user_id=%s AND revision=%s "
-            "RETURNING tenant_id,team_id,user_id,role,status,scope_project_ids,revision,created_at,revoked_at",
+            "RETURNING tenant_id,team_id,user_id,role,status,scope_project_ids,project_role,revision,created_at,revoked_at",
             (occurred_at, tenant_id, team_id, user_id, expected_revision),
         ).fetchone()
         if row is None:
@@ -199,11 +205,11 @@ class PostgresEnterpriseOrganizationAccessRepository:
     def _insert_membership(self, membership: EnterpriseTeamMembership) -> None:
         self._connection.execute(
             "INSERT INTO enterprise_team_memberships "
-            "(tenant_id,team_id,user_id,role,status,scope_project_ids,revision,created_at,revoked_at) "
-            "VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)",
+            "(tenant_id,team_id,user_id,role,status,scope_project_ids,project_role,revision,created_at,revoked_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s)",
             (membership.tenant_id, membership.team_id, membership.user_id,
              membership.role, membership.status, json.dumps(list(membership.scope_project_ids)),
-             membership.revision, membership.created_at, membership.revoked_at),
+             membership.project_role, membership.revision, membership.created_at, membership.revoked_at),
         )
 
     def _audit(self, tenant_id: str, team_id: str, actor_id: str, target_id: str | None,
@@ -226,7 +232,7 @@ class PostgresEnterpriseOrganizationAccessRepository:
     def _membership_json(item: EnterpriseTeamMembership) -> dict:
         return {"team_id": item.team_id, "user_id": item.user_id, "role": item.role,
                 "status": item.status, "scope_project_ids": list(item.scope_project_ids),
-                "revision": item.revision}
+                "project_role": item.project_role, "revision": item.revision}
 
     @staticmethod
     def _team(row: Any) -> EnterpriseTeam:
@@ -244,5 +250,6 @@ class PostgresEnterpriseOrganizationAccessRepository:
         return EnterpriseTeamMembership(
             tenant_id=str(row[0]), team_id=str(row[1]), user_id=str(row[2]),
             role=str(row[3]), status=str(row[4]), scope_project_ids=tuple(scopes or ()),
-            revision=int(row[6]), created_at=row[7], revoked_at=row[8],
+            project_role=str(row[6] or "viewer"), revision=int(row[7]),
+            created_at=row[8], revoked_at=row[9],
         )
