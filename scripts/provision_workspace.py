@@ -117,7 +117,26 @@ def command_user(args: argparse.Namespace) -> None:
     user_id = args.user_id.strip() or f"user-{email.split('@')[0][:32]}"
     with _connect(args) as connection:
         initialize_production_schema(connection)
-        PostgresIdentityStore(connection).upsert_user(
+        identity_store = PostgresIdentityStore(connection)
+        existing = connection.execute(
+            "SELECT user_id, roles_json FROM identity_users "
+            "WHERE lower(email)=%s OR user_id=%s",
+            (email, user_id),
+        ).fetchall()
+        current_owner = next(
+            (
+                (str(row[0]), frozenset(json.loads(row[1] or "[]")))
+                for row in existing
+                if "global_admin" in frozenset(json.loads(row[1] or "[]"))
+            ),
+            None,
+        )
+        if "global_admin" in roles:
+            if current_owner is not None and current_owner[0] != user_id:
+                raise SystemExit("GLOBAL_ADMIN_SINGLETON_ALREADY_PROVISIONED")
+        elif current_owner is not None:
+            raise SystemExit("GLOBAL_ADMIN_ROLE_IMMUTABLE")
+        identity_store.upsert_user(
             IdentityUser(
                 user_id=user_id,
                 tenant_id=tenant,
@@ -213,8 +232,9 @@ def command_project(args: argparse.Namespace) -> None:
             ),
         )
         connection.execute(
-            "INSERT INTO project_lifecycle_memberships (tenant_id, project_id, user_id) "
-            "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+            "INSERT INTO project_lifecycle_memberships "
+            "(tenant_id, project_id, user_id, project_role) "
+            "VALUES (%s, %s, %s, 'owner') ON CONFLICT DO NOTHING",
             (tenant, project_id, str(user[0])),
         )
         if args.seed_presentation:
