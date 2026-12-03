@@ -1062,3 +1062,71 @@ def test_defaults_history_rejects_non_members():
         make_service(session).project_defaults_history(
             "session-a", "project-other", now=now
         )
+
+
+class ScopedProjects(Projects):
+    """Project grants are independent from the authenticated account roles."""
+
+    def __init__(self):
+        super().__init__()
+        self.project_roles = {}
+        self.personal_owners = set()
+
+    def project_roles_for_user(self, tenant_id, project_id, user_id):
+        return self.project_roles.get(
+            (tenant_id, project_id, user_id), frozenset()
+        )
+
+    def is_personal_owner(self, tenant_id, project_id, user_id):
+        return (tenant_id, project_id, user_id) in self.personal_owners
+
+
+def test_global_admin_does_not_override_an_organization_project_role():
+    now, session = make_session(roles=frozenset({"global_admin"}))
+    projects = ScopedProjects()
+    key = ("tenant-a", "project-a", "user-a")
+    projects.project_roles[key] = frozenset({"viewer"})
+    service = make_service(session, projects=projects)
+
+    # Read access is granted by the project membership, but platform identity
+    # authority does not become an implicit write grant on this project.
+    assert service.open_project("session-a", "project-a", now=now).project_id == "project-a"
+    with pytest.raises(AuthorizationError):
+        service.authorize_project(
+            "session-a", "project-a", Permission.PROJECT_WRITE, now=now
+        )
+    with pytest.raises(AuthorizationError):
+        service.authorize_project(
+            "session-a", "project-a", Permission.PROJECT_ADMIN, now=now
+        )
+
+
+def test_personal_owner_has_full_project_access_without_any_account_role():
+    now, session = make_session(roles=frozenset())
+    projects = ScopedProjects()
+    key = ("tenant-a", "project-a", "user-a")
+    projects.project_roles[key] = frozenset({"owner"})
+    projects.personal_owners.add(key)
+    service = make_service(session, projects=projects)
+
+    context = service.authorize_project(
+        "session-a", "project-a", Permission.PROJECT_ADMIN, now=now
+    )
+    auth = context.authorization_context(session.roles)
+    assert auth.personal_owner is True
+    assert auth.project_scoped is True
+    assert auth.roles == frozenset({"owner"})
+
+
+def test_authenticated_user_can_create_personal_project_without_organization_role():
+    now, session = make_session(roles=frozenset())
+    projects = ScopedProjects()
+    service = make_service(session, projects=projects)
+
+    created = service.create_project(
+        "session-a", "personal-project", "My personal project", now=now
+    )
+
+    assert created.project_id == "personal-project"
+    assert created.project_roles == ("owner",)
+    assert created.personal_owner is True
