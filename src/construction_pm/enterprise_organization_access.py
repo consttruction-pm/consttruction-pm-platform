@@ -54,6 +54,7 @@ class EnterpriseTeamMembership:
     scope_project_ids: tuple[str, ...]
     revision: int
     created_at: datetime
+    project_role: str = "viewer"
     revoked_at: datetime | None = None
 
     def validate(self) -> None:
@@ -62,6 +63,8 @@ class EnterpriseTeamMembership:
                 raise OrganizationAccessError(f"MEMBERSHIP_{key.upper()}_INVALID")
         if self.role not in TEAM_ROLES or self.status not in MEMBERSHIP_STATUSES:
             raise OrganizationAccessError("MEMBERSHIP_STATE_INVALID")
+        if self.project_role not in {"viewer", "planner", "project_admin"}:
+            raise OrganizationAccessError("MEMBERSHIP_PROJECT_ROLE_INVALID")
         if len(set(self.scope_project_ids)) != len(self.scope_project_ids) or any(
             not isinstance(item, str) or not item.strip() for item in self.scope_project_ids
         ):
@@ -115,7 +118,7 @@ class EnterpriseOrganizationAccessService:
 
     def add_member(
         self, session_id: str, team_id: str, user_id: str, role: str,
-        *, scope_project_ids: Sequence[str] = (),
+        *, scope_project_ids: Sequence[str] = (), project_role: str = "viewer",
     ) -> EnterpriseTeamMembership:
         session = self._session(session_id)
         team = self._team(team_id, session.tenant_id)
@@ -135,6 +138,7 @@ class EnterpriseOrganizationAccessService:
             scope_project_ids=scopes,
             revision=1,
             created_at=now,
+            project_role=project_role,
         )
         membership.validate()
         self._repository.add_member(membership, actor_id=session.user_id)
