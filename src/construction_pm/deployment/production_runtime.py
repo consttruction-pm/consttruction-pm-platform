@@ -65,6 +65,9 @@ from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
+from ..exchange_api import ExchangeAPI
+from ..exchange_application import ExchangeService
+from ..exchange_persistence import PostgresExchangeStore
 from ..cost_expense_store import P6ExpenseCostStore, sql_link_predicate
 from ..cost_postgres import PostgresCostAccountStore
 from ..p6_cash_flow_api import P6CashFlowAPI
@@ -77,6 +80,7 @@ from ..global_administration_http import GlobalAdministrationHttpMiddleware
 from ..knowledge.postgres_store import PostgresKnowledgeStore
 from ..knowledge.runtime import build_knowledge_runtime
 from ..p6_activity_master_api import P6ActivityMasterAPI
+from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
@@ -163,7 +167,9 @@ from ..p6_expense_repository import (
     P6ExpenseApplicationService,
     PostgresP6ExpenseRepository,
 )
+from ..p6_activity_period_actual_api import P6ActivityPeriodActualAPI
 from ..p6_activity_period_actual_repository import (
+    P6ActivityPeriodActualApplicationService,
     PostgresP6ActivityPeriodActualRepository,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI
@@ -198,6 +204,7 @@ from ..report_schedules import (
     ReportScheduleService,
 )
 from ..p6_field_registry_api import P6FieldRegistryAPI
+from ..p6_workspace_presentation import ensure_project_presentation
 from ..p6_field_registry_repository import (
     P6FieldRegistryApplicationService,
     PostgresP6FieldRegistryRepository,
@@ -756,6 +763,14 @@ class ProductionRuntime:
         field_service = P6FieldRegistryApplicationService(
             repository=field_repository,
             transaction_manager=transaction_manager,
+            # A project created through this lifecycle (or imported before the
+            # field catalogue was versioned) has no registry rows, so the
+            # Activity Grid and CSV export render empty. Materialize the
+            # canonical catalogue and default layout on first read, exactly once
+            # per project scope.
+            presentation_initializer=lambda scope: ensure_project_presentation(
+                field_repository, layout_repository, scope
+            ),
         )
         # Formula columns are a persisted product surface: the saved list and
         # validation endpoints answer ROUTE_NOT_FOUND unless the services are
@@ -812,10 +827,10 @@ class ProductionRuntime:
         # baseline capture rolls its activity-linked planned cost into the
         # immutable baseline window. It must be the same repository instance the
         # HTTP route writes, never a test-only table.
-        p6_expense_api = P6ExpenseAPI(
-            P6ExpenseApplicationService(expense_repository, transaction_manager),
-            policy,
+        expense_service = P6ExpenseApplicationService(
+            expense_repository, transaction_manager
         )
+        p6_expense_api = P6ExpenseAPI(expense_service, policy)
         # The budget register is the sanctioned plan side of cost: original
         # budget, approved changes and funding are stored facts. The same
         # PostgreSQL store is passed to the threshold reader so a budget
@@ -943,6 +958,31 @@ class ProductionRuntime:
         risk_api = RiskAPI(
             RiskApplicationService(risk_store, policy, transaction_manager)
         )
+        # Project exchange (dataset catalogue, CSV/xlsx export and validated
+        # import) is a persisted product surface, not a preview-only adapter.
+        # Its datasets are the same canonical registers the rest of this graph
+        # writes, so an export is a stored query and an import round-trips
+        # through the identical application services. Without this API the
+        # router answers ROUTE_NOT_FOUND for every /exchange route.
+        wbs_api = P6WBSMasterAPI(
+            wbs_repository, policy, checkout_lease=checkout_lease
+        )
+        exchange_api = ExchangeAPI(
+            ExchangeService(
+                PostgresExchangeStore(connection),
+                activity_repository,
+                resource_repository,
+                resource_api,
+                risk_store,
+                policy,
+                wbs_repository=wbs_repository,
+                activity_api=activity_api,
+                wbs_api=wbs_api,
+                assignment_service=resource_assignment_service,
+                expense_service=expense_service,
+                transaction_manager=transaction_manager,
+            )
+        )
         # The report register, its immutable run snapshots and its schedules
         # are durable rows. The dataset builder reads the same activity,
         # resource and risk repositories the rest of the surface writes, so a
@@ -997,6 +1037,17 @@ class ProductionRuntime:
         # stored project calendar. Assignment decomposition stays disabled
         # because a baseline activity budget is not a priced assignment split.
         activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
+        # Period actuals are a first-class stored fact the Activities/Progress
+        # entry path writes and Earned Value measures against. The handler,
+        # repository and table (reference-engineering step) existed, but the API
+        # never reached the router, so POST/GET /p6/activity-period-actuals
+        # answered ROUTE_NOT_FOUND. The same repository backs the API and EVM.
+        p6_activity_period_actual_api = P6ActivityPeriodActualAPI(
+            P6ActivityPeriodActualApplicationService(
+                activity_period_actuals, transaction_manager
+            ),
+            policy,
+        )
         earned_value_service = P6EarnedValueReadModelService(
             baseline_activities=baseline_activity_repository,
             activities=activity_repository,
@@ -1189,6 +1240,10 @@ class ProductionRuntime:
             administration_api=administration_api,
             p6_earned_value_read_api=earned_value_read_api,
             p6_earned_value_period_api=earned_value_period_api,
+            # Period actuals written from the Activities/Progress surface are
+            # the same facts Earned Value measures; without this kwarg the
+            # /p6/activity-period-actuals routes answer ROUTE_NOT_FOUND.
+            p6_activity_period_actual_api=p6_activity_period_actual_api,
             # The Administration window's Periods tab and the profile Earned
             # Value series share the persistent period register; the same
             # repository backs both APIs above.
@@ -1198,6 +1253,7 @@ class ProductionRuntime:
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.
             cost_api=cost_api,
             p6_cash_flow_api=cash_flow_api,
+            exchange_api=exchange_api,
             # Durable rescheduling: submit/status/result/cancel plus a
             # token-guarded worker that runs the one shared scheduling engine.
             scheduling_job_repository=scheduling_job_repository,
