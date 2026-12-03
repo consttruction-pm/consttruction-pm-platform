@@ -520,10 +520,10 @@ class PreviewStore:
                       SELECT 1 FROM preview_enterprise_team_membership tm
                       JOIN preview_enterprise_team t
                         ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id
+                      JOIN json_each(tm.scope_project_ids_json) scoped
+                        ON scoped.value=m.project_id
                       WHERE tm.tenant_id=m.tenant_id AND tm.status='active'
                         AND t.status='active'
-                        AND json_each.value = m.project_id
-                        AND tm.scope_project_ids_json LIKE '%'
                   )
                 """
             )
@@ -1423,7 +1423,7 @@ class PreviewProjectRepository:
         store: PreviewStore,
         *,
         initializer: Callable[[BackendScope, str], None],
-        member_user_ids: Iterable[str] = DEMO_USER_IDS,
+        member_user_ids: Iterable[str] = (),
     ) -> None:
         self.store = store
         self.initializer = initializer
@@ -1521,6 +1521,7 @@ class PreviewProjectRepository:
                 tenant_id,
                 project_id,
                 (user_id, *self.member_user_ids),
+                project_roles={user_id: "owner"},
                 commit=False,
             )
             if not was_in_transaction:
