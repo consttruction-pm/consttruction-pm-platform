@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from construction_pm.application.authorization import AuthorizationError, Permission
 from construction_pm.enterprise_organization_access import (
     EnterpriseOrganizationAccessService,
     EnterpriseTeam,
@@ -18,6 +19,12 @@ NOW = datetime(2026, 11, 15, 16, 0, tzinfo=timezone.utc)
 class Lifecycle:
     def __init__(self, roles=frozenset({"enterprise_admin", "pro_monthly_active"})):
         self.roles = roles
+        self.project_admin_grants = {
+            ("owner-session", "project-1"),
+            ("owner-session", "project-view"),
+            ("owner-session", "project-plan"),
+            ("owner-session", "project-admin"),
+        }
 
     def get_session(self, session_id, *, now):
         if session_id == "owner-session":
@@ -25,6 +32,13 @@ class Lifecycle:
         if session_id == "viewer-session":
             return SimpleNamespace(user_id="viewer", tenant_id="tenant-a", roles=frozenset({"enterprise_user"}))
         raise ValueError("SESSION_REQUIRED")
+
+    def authorize_project(self, session_id, project_id, permission, *, now):
+        if "global_admin" in self.roles:
+            return SimpleNamespace(context=SimpleNamespace(project_id=project_id))
+        if permission is Permission.PROJECT_ADMIN and (session_id, project_id) in self.project_admin_grants:
+            return SimpleNamespace(context=SimpleNamespace(project_id=project_id))
+        raise AuthorizationError("PROJECT_ADMIN_REQUIRED")
 
 
 class Repository:
@@ -138,6 +152,19 @@ def test_project_role_is_explicit_and_independent_from_organization_role():
     assert default_viewer.project_role == "viewer"
     assert planner.role == "field_worker" and planner.project_role == "planner"
     assert project_admin.role == "viewer" and project_admin.project_role == "project_admin"
+
+
+def test_organization_admin_cannot_grant_project_scope_without_project_admin_authority():
+    app, _ = service()
+    team = app.create_team("owner-session", "Team A")
+    # The team owner may manage this team, but has no project admin grant on
+    # an arbitrary personal project ID.
+    with pytest.raises(OrganizationAccessDenied, match="PROJECT_SCOPE_GRANT_NOT_AUTHORIZED"):
+        app.add_member(
+            "owner-session", team.team_id, "member-1", "viewer",
+            scope_project_ids=("unrelated-personal-project",),
+            project_role="project_admin",
+        )
 
 
 def test_non_manager_cannot_add_members_and_owner_cannot_be_removed():
