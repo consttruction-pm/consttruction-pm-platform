@@ -119,22 +119,22 @@ def command_user(args: argparse.Namespace) -> None:
         initialize_production_schema(connection)
         identity_store = PostgresIdentityStore(connection)
         existing = connection.execute(
-            "SELECT user_id, roles_json FROM identity_users "
-            "WHERE lower(email)=%s OR user_id=%s",
+            "SELECT user_id, COALESCE(roles_json::jsonb, '[]'::jsonb)::text "
+            "FROM identity_users WHERE lower(email)=%s OR user_id=%s",
             (email, user_id),
         ).fetchall()
-        current_owner = next(
-            (
-                (str(row[0]), frozenset(json.loads(row[1] or "[]")))
-                for row in existing
-                if "global_admin" in frozenset(json.loads(row[1] or "[]"))
-            ),
-            None,
-        )
+        current_target = next((row for row in existing if str(row[0]) == user_id), None)
+        current_owners = connection.execute(
+            "SELECT user_id FROM identity_users "
+            "WHERE COALESCE(roles_json::jsonb, '[]'::jsonb) ? 'global_admin'"
+        ).fetchall()
+        owner_ids = {str(row[0]) for row in current_owners}
+        if len(owner_ids) > 1:
+            raise SystemExit("GLOBAL_ADMIN_SINGLETON_VIOLATION")
         if "global_admin" in roles:
-            if current_owner is not None and current_owner[0] != user_id:
+            if owner_ids and user_id not in owner_ids:
                 raise SystemExit("GLOBAL_ADMIN_SINGLETON_ALREADY_PROVISIONED")
-        elif current_owner is not None:
+        elif user_id in owner_ids:
             raise SystemExit("GLOBAL_ADMIN_ROLE_IMMUTABLE")
         identity_store.upsert_user(
             IdentityUser(
