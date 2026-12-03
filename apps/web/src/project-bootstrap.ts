@@ -485,10 +485,11 @@ export class ProjectBootstrap {
       context,
       workspace: hydratedWorkspace,
       userId: projectContext.user_id,
-      roles: this.roles,
-      sharedReference: this.sharedReferenceProjects.some(
-        (project) => project.project_id === projectContext.project_id,
-      ),
+      roles: projectContext.project_roles ?? this.roles,
+      sharedReference: projectContext.shared_reference
+        ?? this.sharedReferenceProjects.some(
+          (project) => project.project_id === projectContext.project_id,
+        ),
     };
   }
 
