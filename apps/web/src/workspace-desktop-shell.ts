@@ -110,6 +110,11 @@ export type DesktopCommand =
   // opens that canonical surface and moves focus into its period form instead of
   // standing up a second period dialog.
   | "tools.period-performance"
+  // Help's right-rail dictionary button. CUBI reads the activity code dictionary
+  // from the project code service and presents it in the Details pane, so this
+  // command moves that pane to its Codes tab instead of staying permanently
+  // greyed over a placeholder target.
+  | "tools.activity-codes"
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"

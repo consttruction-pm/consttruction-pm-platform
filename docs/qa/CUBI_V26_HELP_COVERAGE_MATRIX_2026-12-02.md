@@ -15,12 +15,12 @@ need work stay visible instead of disappearing into a summary.
 | class | meaning | topics |
 | --- | --- | --- |
 | AUDITED_ROW | a committed matrix row states this exact Help command and carries its verdict | 59 |
-| AREA_REVIEWED | a committed spec measures this area, but no row names this topic | 708 |
+| AREA_REVIEWED | a committed spec measures this area, but no row names this topic | 709 |
 | OUT_OF_SCOPE | the topic belongs to another product surface or is prose; the rule is named per row in `audit_evidence` | 55 |
-| NOT_AUDITED | nothing committed covers it - this is the remaining audit queue | 152 |
+| NOT_AUDITED | nothing committed covers it - this is the remaining audit queue | 151 |
 
 Total topics: **974** across 12 chapters (the Contents tree is excluded).
-Topics that need work: **152** at full depth, of which **113** are chapter-level or section-level entries listed below.
+Topics that need work: **151** at full depth, of which **112** are chapter-level or section-level entries listed below.
 Excluded topics by product scope: ENTERPRISE 40, OTHER_PRODUCT 3, INFORMATIONAL 13; every remaining topic is Engineering scope (918).
 
 ## Per chapter
@@ -28,7 +28,7 @@ Excluded topics by product scope: ENTERPRISE 40, OTHER_PRODUCT 3, INFORMATIONAL 
 | chapter | starts p. | topics | AUDITED_ROW | AREA_REVIEWED | OUT_OF_SCOPE | NOT_AUDITED |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 Welcome | 27 | 4 | 0 | 0 | 4 | 0 |
-| 2 Getting Started | 30 | 103 | 4 | 63 | 14 | 22 |
+| 2 Getting Started | 30 | 103 | 4 | 64 | 14 | 21 |
 | 3 Structuring Projects | 123 | 173 | 11 | 143 | 1 | 18 |
 | 4 Working with the EPS | 189 | 18 | 0 | 15 | 0 | 3 |
 | 5 Developing Projects | 195 | 124 | 6 | 90 | 2 | 26 |
@@ -72,7 +72,6 @@ Depth 1-2 entries only, so the list is a work plan and not the full TSV; every d
 | 2 Getting Started | Workspace Basics | Select and assign information | 37 | audit this topic: no committed artifact covers it |
 | 2 Getting Started | Workspace Basics | Quickly enter the same text in multiple table rows | 38 | audit this topic: no committed artifact covers it |
 | 2 Getting Started | Workspace Basics | Using the HTML editor | 41 | audit this topic: no committed artifact covers it |
-| 2 Getting Started | Setting User Preferences | Define how to display codes | 111 | audit this topic: no committed artifact covers it |
 | 2 Getting Started | Setting User Preferences | Enter email settings | 111 | audit this topic: no committed artifact covers it |
 | 2 Getting Started | Setting User Preferences | Set wizard options | 111 | audit this topic: no committed artifact covers it |
 | 2 Getting Started | Setting User Preferences | Change my password | 112 | audit this topic: no committed artifact covers it |
