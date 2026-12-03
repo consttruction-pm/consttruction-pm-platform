@@ -28,6 +28,9 @@ class FakeLifecycle:
             "dave-session": SimpleNamespace(
                 user_id="dave", tenant_id="tenant-a", roles=frozenset({"project_manager"})
             ),
+            "global-admin-session": SimpleNamespace(
+                user_id="site-owner", tenant_id="tenant-a", roles=frozenset({"global_admin"})
+            ),
         }
 
     def get_session(self, session_id, *, now):
@@ -176,6 +179,46 @@ class EnterpriseWorkbenchHttpTests(unittest.TestCase):
             session="bob-session",
         )
         self.assertTrue(status.startswith("200"))
+
+    def test_global_admin_has_full_access_to_organization_and_other_users_personal_records(self):
+        organization_id = self.store.list("tenant-a", "organizations")[0]["record_id"]
+        # Read another user's personal record.
+        status, payload = _request(
+            self.app, "POST", "/api/enterprise/risks",
+            body={"title": "Bob private risk"}, session="bob-session",
+        )
+        self.assertTrue(status.startswith("201"))
+        risk_id = payload["record"]["record_id"]
+
+        status, payload = _request(
+            self.app, "GET", f"/api/enterprise/risks/{risk_id}",
+            session="global-admin-session",
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(payload["record"]["created_by_user_id"], "bob")
+
+        # The platform owner can administer a record inside an organization
+        # without an organization membership row.
+        status, payload = _request(
+            self.app, "POST", "/api/enterprise/settings",
+            body={"organization_id": organization_id, "key": "platform-policy", "value": "managed"},
+            session="global-admin-session",
+        )
+        self.assertTrue(status.startswith("201"), payload)
+        record_id = payload["record"]["record_id"]
+        status, payload = _request(
+            self.app, "PATCH", f"/api/enterprise/settings/{record_id}",
+            body={"expected_revision": 1, "value": "updated-by-site-owner"},
+            session="global-admin-session",
+        )
+        self.assertTrue(status.startswith("200"), payload)
+        self.assertEqual(payload["record"]["value"], "updated-by-site-owner")
+
+        status, payload = _request(
+            self.app, "GET", "/api/enterprise/audit", session="global-admin-session"
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertTrue(any(item.get("actor_id") == "alice" for item in payload["items"]))
 
     def test_admin_kinds_require_organization_owner_or_admin(self):
         organization_id = self.store.list("tenant-a", "organizations")[0]["record_id"]
