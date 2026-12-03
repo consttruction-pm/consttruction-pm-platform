@@ -411,7 +411,23 @@ class PostgresProjectCheckoutLease:
 
 
 class PostgresConnectionPool:
-    """Small, bounded pool. Vercel reuses a warm instance across requests."""
+    """Small, bounded pool. Vercel reuses a warm instance across requests.
+
+    A warm serverless instance is frozen between requests. Its PostgreSQL
+    socket can be closed by the peer while frozen (Supabase/Supavisor idle
+    reaping, a network drop, a database restart), yet psycopg only reports a
+    closed connection after the next I/O. Handing such a socket to a request
+    makes its very first statement raise ``OperationalError`` and the request
+    boundary answers the generic ``503 SERVICE_UNAVAILABLE`` — the failure the
+    Administration window saw on ``GET .../administration/preferences``. The
+    pool therefore proves an idle connection is still usable before reuse and
+    replaces it otherwise; the next request after an idle gap then recovers
+    instead of taking a 503.
+    """
+
+    # One round trip on a reused connection is far cheaper than a 503, and a
+    # fresh connection pays it only once.
+    _VALIDATION_SQL = "SELECT 1"
 
     def __init__(
         self, dsn: str, *, max_size: int, connect_timeout: int, schema: str = ""
@@ -442,25 +458,58 @@ class PostgresConnectionPool:
             prepare_threshold=None,
         )
 
+    @classmethod
+    def _is_usable(cls, connection: Any) -> bool:
+        """Prove the peer still answers; never raise from this check."""
+
+        try:
+            if getattr(connection, "closed", False) or getattr(
+                connection, "broken", False
+            ):
+                return False
+            connection.execute(cls._VALIDATION_SQL).fetchone()
+            connection.rollback()
+            return True
+        except Exception:  # noqa: BLE001 - a dead socket is a normal outcome
+            return False
+
+    @staticmethod
+    def _close_quietly(connection: Any) -> None:
+        try:
+            connection.close()
+        except Exception:  # pragma: no cover - best effort
+            pass
+
     def acquire(self) -> Any:
-        with self._lock:
-            while self._idle:
-                connection = self._idle.pop()
-                try:
-                    if not getattr(connection, "closed", False):
-                        return connection
-                except Exception:  # pragma: no cover - defensive
-                    pass
-            if self._created < self._max_size:
-                self._created += 1
+        # The liveness probe is network I/O, so it runs outside the pool lock:
+        # a hung peer must not serialize unrelated requests.
+        while True:
+            spawn = False
+            with self._lock:
+                connection = self._idle.pop() if self._idle else None
+                if connection is None and self._created < self._max_size:
+                    self._created += 1
+                    spawn = True
+            if connection is not None:
+                if self._is_usable(connection):
+                    return connection
+                # The peer closed this socket while it sat idle: drop it and
+                # free its slot so the request gets a live connection.
+                self._close_quietly(connection)
+                with self._lock:
+                    self._created = max(0, self._created - 1)
+                continue
+            if spawn:
                 try:
                     return self._connect()
                 except Exception:
-                    self._created -= 1
+                    with self._lock:
+                        self._created -= 1
                     raise
-        # The pool is bounded by the number of concurrent requests the platform
-        # sends to one instance; a cold fallback keeps the request from failing.
-        return self._connect()
+            # The pool is bounded by the number of concurrent requests the
+            # platform sends to one instance; a cold fallback keeps the request
+            # from failing.
+            return self._connect()
 
     def release(self, connection: Any, *, healthy: bool) -> None:
         try:
