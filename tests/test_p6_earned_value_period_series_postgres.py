@@ -32,7 +32,10 @@ from construction_pm.p6_earned_value_period_series import (
 from construction_pm.p6_earned_value_read_model import (
     P6EarnedValueReadModelService,
 )
-from construction_pm.p6_expense_repository import PostgresP6ExpenseRepository
+from construction_pm.p6_expense_repository import (
+    P6Expense,
+    PostgresP6ExpenseRepository,
+)
 from construction_pm.p6_financial_period_repository import (
     P6FinancialPeriod,
     PostgresP6FinancialPeriodRepository,
@@ -134,6 +137,18 @@ def test_postgres_period_series_matches_the_sqlite_read_model(connection):
     actuals.upsert(
         P6ActivityPeriodActual(
             scope, "PB-P2", "B", "P2", actual_cost=Decimal("500"), currency="USD"
+        )
+    )
+    # The default ETC method needs the in-progress activity's remaining cost.
+    expenses.upsert(
+        P6Expense(
+            scope,
+            "E-A",
+            "Activity expense",
+            "cost",
+            activity_id="A",
+            remaining_cost=Decimal("400"),
+            currency="USD",
         )
     )
 
