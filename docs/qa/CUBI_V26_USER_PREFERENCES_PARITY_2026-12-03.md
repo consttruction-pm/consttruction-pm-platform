@@ -124,6 +124,7 @@ Help در p.108–109 دوازده تب را نام می‌برد؛ Engineering 
 - `logs/v6codes2.server.log` و `docs/qa/tools/v26-help-parity-audit/v6codes.sqlite3` — probe جدا روی پرت 4720 که فقط payload واقعی `/p6/codes` و `/p6/code-assignments` را گرفت؛ آن پاسخ‌ها fixtures آزمون واحد شدند (نه دادهٔ دست‌ساز).
 - سه سطر متوالی در `logs/spec-reruns.tsv` برای این صحنه با برچسب‌های v6prefs/v6prefs2/v6prefs3 و head `cca1ae6` — یعنی دو اجرای قرمز هم ثبت شده‌اند، نه فقط سبز آخر.
 - `logs/v6prefs4-table-layout-line-numbers-prefs-v26.log` (برچسب v6prefs4، head `5b5b287`، exit 0): «9/9 scenarios passed؛ screenshots: 13» — همان suite روی درخت commit‌شدهٔ موج ۶، تا شواهد با سرِ دقیق شاخه هم‌SHA باشد؛ پوشهٔ شواهد `docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-02-qoder-v6prefs4/`.
+- بدهی ثبت‌شده برای موج بعد (نه نقص پنهان): `dict.resource-codes` و `dict.project-codes` همچنان هدف `admin.language` را حمل می‌کنند و فقط به‌خاطر `disabledReason: always(...)` هرگز اجرا نمی‌شوند (`workspace-toolbar-registry.ts:342-343`، دلیل‌ها در `:143-144`). این دو سطر در `help-toolbar-parity.tsv:28-29` با وضعیت **GAP** و ریشهٔ دقیق («`DICTIONARY_CODES` در `src/construction_pm/administration_persistence.py:29` هیچ نوع کد منبعی ندارد و هیچ route مقداری ذخیره نمی‌کند») باز مانده‌اند و در ماتریس پوشش هم به‌صورت `AUDITED_ROW … =GAP` دیده می‌شوند؛ رفعشان همان «قرارداد ذخیرهٔ فرهنگ کد منبع/پروژه» را می‌خواهد که طبق §9 بدون تأیید ساخته نمی‌شود. به‌جای ساختن پنجرهٔ نمایشی، نقص در همان صف GAP نگه داشته شده است.
 
 ## ۷) وضعیت در Preview رسمی
 
