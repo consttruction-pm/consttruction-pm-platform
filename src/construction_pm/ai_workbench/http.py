@@ -204,7 +204,7 @@ class AIWorkbenchHttpMiddleware:
         data_date = self._resolve_data_date(scope)
         can_propose = bool(
             set(scope.roles).intersection(
-                {"owner", "project_admin", "planner", "scheduler"}
+                {"owner", "project_admin", "planner", "scheduler", "global_admin"}
             )
         )
         return {
