@@ -7,6 +7,7 @@
  */
 export const PROJECT_ROLE = {
   viewer: "viewer",
+  owner: "owner",
   planner: "planner",
   projectAdmin: "project_admin",
   /** Platform owner role issued by the session service, not a project membership. */
@@ -17,6 +18,7 @@ export type ProjectRole = (typeof PROJECT_ROLE)[keyof typeof PROJECT_ROLE];
 
 /** Roles that may write project data; the server enforces PROJECT_WRITE. */
 export const PROJECT_WRITE_ROLES: readonly string[] = [
+  PROJECT_ROLE.owner,
   PROJECT_ROLE.planner,
   PROJECT_ROLE.projectAdmin,
 ];
@@ -24,13 +26,13 @@ export const PROJECT_WRITE_ROLES: readonly string[] = [
 /**
  * Roles that may open project administration.
  *
- * `project_admin` is the project-scoped administrator; `global_admin` is the
- * platform owner the session service issues. Both are server-issued roles, so
- * recognizing the platform owner here does not widen any server permission.
+ * `owner` is emitted only for the authenticated owner of a personal project;
+ * `project_admin` is scoped to the current organization-owned project.
+ * The platform-level `global_admin` is intentionally not a project grant.
  */
 export const PROJECT_ADMIN_ROLES: readonly string[] = [
+  PROJECT_ROLE.owner,
   PROJECT_ROLE.projectAdmin,
-  PROJECT_ROLE.globalAdmin,
 ];
 
 export function hasAnyRole(roles: readonly string[], wanted: readonly string[]): boolean {
