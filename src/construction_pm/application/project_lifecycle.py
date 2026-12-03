@@ -460,14 +460,18 @@ class ProjectContext:
     revision: int
     user_id: str
     shared_reference: bool = False
-    project_roles: frozenset[str] | None = None
+    project_roles: tuple[str, ...] | None = None
     personal_owner: bool = False
 
     def authorization_context(self, session_roles: frozenset[str]) -> AuthorizationContext:
         # Project roles are supplied by the authoritative membership repository.
         # The session role fallback is retained only for legacy repository
         # adapters; production and Preview repositories always supply a scope.
-        effective_roles = self.project_roles if self.project_roles is not None else session_roles
+        effective_roles = (
+            frozenset(self.project_roles)
+            if self.project_roles is not None
+            else session_roles
+        )
         return AuthorizationContext(
             tenant_id=self.tenant_id,
             project_id=self.project_id,
@@ -683,7 +687,7 @@ class ProjectLifecycleService:
             revision=project.revision,
             user_id=session.user_id,
             shared_reference=shared_reference,
-            project_roles=project_roles,
+            project_roles=tuple(sorted(project_roles)),
             personal_owner=personal_owner,
         )
 
@@ -816,7 +820,7 @@ class ProjectLifecycleService:
             project_id=project.project_id,
             revision=project.revision,
             user_id=session.user_id,
-            project_roles=frozenset({"owner"}),
+            project_roles=("owner",),
             personal_owner=True,
         )
 
