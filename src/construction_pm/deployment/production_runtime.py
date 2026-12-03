@@ -65,6 +65,9 @@ from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
+from ..exchange_api import ExchangeAPI
+from ..exchange_application import ExchangeService
+from ..exchange_persistence import PostgresExchangeStore
 from ..cost_expense_store import P6ExpenseCostStore, sql_link_predicate
 from ..cost_postgres import PostgresCostAccountStore
 from ..p6_cash_flow_api import P6CashFlowAPI
@@ -77,6 +80,7 @@ from ..global_administration_http import GlobalAdministrationHttpMiddleware
 from ..knowledge.postgres_store import PostgresKnowledgeStore
 from ..knowledge.runtime import build_knowledge_runtime
 from ..p6_activity_master_api import P6ActivityMasterAPI
+from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
@@ -812,10 +816,10 @@ class ProductionRuntime:
         # baseline capture rolls its activity-linked planned cost into the
         # immutable baseline window. It must be the same repository instance the
         # HTTP route writes, never a test-only table.
-        p6_expense_api = P6ExpenseAPI(
-            P6ExpenseApplicationService(expense_repository, transaction_manager),
-            policy,
+        expense_service = P6ExpenseApplicationService(
+            expense_repository, transaction_manager
         )
+        p6_expense_api = P6ExpenseAPI(expense_service, policy)
         # The budget register is the sanctioned plan side of cost: original
         # budget, approved changes and funding are stored facts. The same
         # PostgreSQL store is passed to the threshold reader so a budget
@@ -942,6 +946,31 @@ class ProductionRuntime:
         risk_store = PostgresRiskStore(connection)
         risk_api = RiskAPI(
             RiskApplicationService(risk_store, policy, transaction_manager)
+        )
+        # Project exchange (dataset catalogue, CSV/xlsx export and validated
+        # import) is a persisted product surface, not a preview-only adapter.
+        # Its datasets are the same canonical registers the rest of this graph
+        # writes, so an export is a stored query and an import round-trips
+        # through the identical application services. Without this API the
+        # router answers ROUTE_NOT_FOUND for every /exchange route.
+        wbs_api = P6WBSMasterAPI(
+            wbs_repository, policy, checkout_lease=checkout_lease
+        )
+        exchange_api = ExchangeAPI(
+            ExchangeService(
+                PostgresExchangeStore(connection),
+                activity_repository,
+                resource_repository,
+                resource_api,
+                risk_store,
+                policy,
+                wbs_repository=wbs_repository,
+                activity_api=activity_api,
+                wbs_api=wbs_api,
+                assignment_service=resource_assignment_service,
+                expense_service=expense_service,
+                transaction_manager=transaction_manager,
+            )
         )
         # The report register, its immutable run snapshots and its schedules
         # are durable rows. The dataset builder reads the same activity,
@@ -1198,6 +1227,7 @@ class ProductionRuntime:
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.
             cost_api=cost_api,
             p6_cash_flow_api=cash_flow_api,
+            exchange_api=exchange_api,
             # Durable rescheduling: submit/status/result/cancel plus a
             # token-guarded worker that runs the one shared scheduling engine.
             scheduling_job_repository=scheduling_job_repository,

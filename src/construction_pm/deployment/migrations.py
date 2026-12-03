@@ -174,6 +174,25 @@ def _initialize_documents(connection: Any) -> None:
     PostgresDocumentContentRepository(connection).initialize()
 
 
+def _initialize_exchange(connection: Any) -> None:
+    """Create the project-exchange run and idempotency registers.
+
+    The Exchange API is mounted in production from this step onward, so its
+    import-run history and idempotency ledger must exist before any request can
+    list imports or apply one. The store never commits here; the migration
+    runner owns the transaction. The tables are additive and receive the same
+    Revoke + restrictive-RLS hardening as every post-16 table.
+    """
+
+    from ..exchange_persistence import PostgresExchangeStore
+
+    PostgresExchangeStore(connection).initialize()
+    _harden_tables(
+        connection,
+        ("project_exchange_import_run", "project_exchange_idempotency"),
+    )
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -654,6 +673,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         27, "project-administration", 1, _initialize_project_administration
     ),
     MigrationStep(28, "project-documents", 1, _initialize_documents),
+    MigrationStep(29, "project-exchange", 1, _initialize_exchange),
 )
 
 
