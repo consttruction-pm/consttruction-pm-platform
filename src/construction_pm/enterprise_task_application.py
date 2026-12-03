@@ -228,6 +228,10 @@ class EnterpriseTaskApplicationService:
             raise EnterpriseTaskAuthorizationError("CROSS_SCOPE_ACCESS")
 
     def _authorize_task(self, session_id: str, session: object, task: EnterpriseTask, *, write: bool) -> None:
+        # The unique platform owner has full authority over tasks in this
+        # tenant, including another user's private Enterprise task records.
+        if "global_admin" in frozenset(getattr(session, "roles", ())):
+            return
         if task.project_id is not None:
             try:
                 self._authorize_project(
