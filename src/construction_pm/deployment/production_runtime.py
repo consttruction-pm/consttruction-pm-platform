@@ -60,6 +60,9 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..form_builder_repository import PostgresFormBuilderRepository
+from ..administration_api import AdministrationAPI
+from ..administration_application import AdministrationApplicationService
+from ..administration_persistence import PostgresAdministrationStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
 from ..cost_expense_store import P6ExpenseCostStore, sql_link_predicate
@@ -847,6 +850,16 @@ class ProductionRuntime:
             ),
         )
 
+        # Project Administration (preferences, dictionary, audit and the
+        # permission matrix) is a product surface. Without this kwarg the admin
+        # branch stays disabled and every /administration route answers
+        # ROUTE_NOT_FOUND; the tables come from migration step 26.
+        administration_api = AdministrationAPI(
+            AdministrationApplicationService(
+                PostgresAdministrationStore(connection), policy, transaction_manager
+            )
+        )
+
         def _evm_resolver(scope):
             """Resolve the persisted project calendar for one measurement."""
 
@@ -1023,6 +1036,7 @@ class ProductionRuntime:
             # report branch is disabled and both routes answer ROUTE_NOT_FOUND.
             report_api=report_api,
             closeout_api=closeout_api,
+            administration_api=administration_api,
             p6_earned_value_read_api=earned_value_read_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these

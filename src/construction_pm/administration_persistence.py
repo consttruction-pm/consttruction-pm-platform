@@ -775,3 +775,546 @@ class SQLiteAdministrationStore:
                 details,
             ),
         )
+
+
+class PostgresAdministrationStore:
+    """PostgreSQL twin of :class:`SQLiteAdministrationStore`.
+
+    The store uses ``%s`` placeholders and never commits implicitly: the
+    application's transaction manager owns the transaction, so a preference or
+    dictionary change, its idempotency record and its audit row either all
+    become visible or all roll back together. Writes carry their expected
+    revision into the statement so a stale editor cannot overwrite a newer
+    record.
+    """
+
+    def __init__(self, connection: object) -> None:
+        self.connection = connection
+
+    def initialize(self) -> None:
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_preferences (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                unit_of_measure TEXT NOT NULL,
+                date_display TEXT NOT NULL,
+                decimal_places INTEGER NOT NULL,
+                fiscal_year_start_month INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_dictionary (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                dictionary_code TEXT NOT NULL,
+                entry_id TEXT NOT NULL,
+                label TEXT NOT NULL,
+                sequence INTEGER NOT NULL,
+                is_active INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, dictionary_code, entry_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_audit (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                entity_kind TEXT NOT NULL,
+                entity_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                details TEXT NOT NULL
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_idempotency (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                request_hash TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, idempotency_key)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE INDEX IF NOT EXISTS idx_admin_audit_scope
+               ON project_administration_audit
+                  (tenant_id, project_id, occurred_at DESC)"""
+        )
+
+    def read_preferences(
+        self, tenant_id: str, project_id: str
+    ) -> AdministrationPreferences:
+        row = self.connection.execute(
+            """SELECT currency, unit_of_measure, date_display, decimal_places,
+                      fiscal_year_start_month, revision, updated_at, updated_by
+               FROM project_administration_preferences
+               WHERE tenant_id = %s AND project_id = %s""",
+            (tenant_id, project_id),
+        ).fetchone()
+        if row is None:
+            return AdministrationPreferences(
+                tenant_id=tenant_id, project_id=project_id
+            )
+        return AdministrationPreferences(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            currency=row[0],
+            unit_of_measure=row[1],
+            date_display=row[2],
+            decimal_places=row[3],
+            fiscal_year_start_month=row[4],
+            revision=row[5],
+            updated_at=row[6],
+            updated_by=row[7],
+        )
+
+    def write_preferences(
+        self,
+        preferences: AdministrationPreferences,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdministrationPreferences:
+        preferences.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        revision = expected_revision + 1
+        result = self.connection.execute(
+            """INSERT INTO project_administration_preferences
+                   (tenant_id, project_id, currency, unit_of_measure,
+                    date_display, decimal_places, fiscal_year_start_month,
+                    revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id) DO UPDATE SET
+                   currency = EXCLUDED.currency,
+                   unit_of_measure = EXCLUDED.unit_of_measure,
+                   date_display = EXCLUDED.date_display,
+                   decimal_places = EXCLUDED.decimal_places,
+                   fiscal_year_start_month = EXCLUDED.fiscal_year_start_month,
+                   revision = EXCLUDED.revision,
+                   updated_at = EXCLUDED.updated_at,
+                   updated_by = EXCLUDED.updated_by
+               WHERE project_administration_preferences.revision = %s""",
+            (
+                preferences.tenant_id,
+                preferences.project_id,
+                preferences.currency,
+                preferences.unit_of_measure,
+                preferences.date_display,
+                preferences.decimal_places,
+                preferences.fiscal_year_start_month,
+                revision,
+                stamp,
+                actor,
+                expected_revision,
+            ),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict(
+                "ADMIN_PREFERENCES_REVISION_CONFLICT"
+            )
+        self._append_audit(
+            preferences.tenant_id,
+            preferences.project_id,
+            "preferences",
+            "project-preferences",
+            "updated",
+            actor,
+            stamp,
+            revision,
+            "",
+        )
+        return AdministrationPreferences(
+            tenant_id=preferences.tenant_id,
+            project_id=preferences.project_id,
+            currency=preferences.currency,
+            unit_of_measure=preferences.unit_of_measure,
+            date_display=preferences.date_display,
+            decimal_places=preferences.decimal_places,
+            fiscal_year_start_month=preferences.fiscal_year_start_month,
+            revision=revision,
+            updated_at=stamp,
+            updated_by=actor,
+        )
+
+    def list_dictionary(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        dictionary_code: str | None = None,
+        search: str | None = None,
+        include_inactive: bool = True,
+    ) -> tuple[DictionaryEntry, ...]:
+        if dictionary_code is not None and dictionary_code not in DICTIONARY_CODES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_DICTIONARY_CODE")
+        query = (
+            """SELECT dictionary_code, entry_id, label, sequence, is_active,
+                      revision, updated_at, updated_by
+               FROM project_administration_dictionary
+               WHERE tenant_id = %s AND project_id = %s"""
+        )
+        params: list[object] = [tenant_id, project_id]
+        if dictionary_code:
+            query += " AND dictionary_code = %s"
+            params.append(dictionary_code)
+        if not include_inactive:
+            query += " AND is_active = 1"
+        if search:
+            pattern = f"%{search}%"
+            query += " AND (entry_id LIKE %s OR label LIKE %s)"
+            params.extend([pattern, pattern])
+        query += " ORDER BY dictionary_code, sequence, entry_id"
+        return tuple(
+            DictionaryEntry(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                dictionary_code=row[0],
+                entry_id=row[1],
+                label=row[2],
+                sequence=row[3],
+                is_active=bool(row[4]),
+                revision=row[5],
+                updated_at=row[6],
+                updated_by=row[7],
+            )
+            for row in self.connection.execute(query, tuple(params)).fetchall()
+        )
+
+    def read_dictionary_entry(
+        self, tenant_id: str, project_id: str, dictionary_code: str, entry_id: str
+    ) -> DictionaryEntry:
+        row = self.connection.execute(
+            """SELECT label, sequence, is_active, revision, updated_at, updated_by
+               FROM project_administration_dictionary
+               WHERE tenant_id = %s AND project_id = %s
+                 AND dictionary_code = %s AND entry_id = %s""",
+            (tenant_id, project_id, dictionary_code, entry_id),
+        ).fetchone()
+        if row is None:
+            raise AdministrationPersistenceError("ADMIN_DICTIONARY_NOT_FOUND")
+        return DictionaryEntry(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            dictionary_code=dictionary_code,
+            entry_id=entry_id,
+            label=row[0],
+            sequence=row[1],
+            is_active=bool(row[2]),
+            revision=row[3],
+            updated_at=row[4],
+            updated_by=row[5],
+        )
+
+    def create_dictionary_entry(
+        self,
+        entry: DictionaryEntry,
+        *,
+        idempotency_key: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> DictionaryEntry:
+        entry.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        key = _required_text(
+            idempotency_key, "ADMIN_IDEMPOTENCY_KEY_REQUIRED", 120
+        )
+        request_hash = hashlib.sha256(
+            json.dumps(
+                {
+                    "dictionary_code": entry.dictionary_code,
+                    "entry_id": entry.entry_id,
+                    "label": entry.label,
+                    "sequence": entry.sequence,
+                    "is_active": entry.is_active,
+                },
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()
+        cached = self.connection.execute(
+            """SELECT request_hash, response_json
+               FROM project_administration_idempotency
+               WHERE tenant_id = %s AND project_id = %s
+                 AND idempotency_key = %s""",
+            (entry.tenant_id, entry.project_id, key),
+        ).fetchone()
+        if cached is not None:
+            if cached[0] != request_hash:
+                raise AdministrationIdempotencyReuse("ADMIN_IDEMPOTENCY_KEY_REUSE")
+            payload = json.loads(cached[1])
+            return DictionaryEntry(
+                tenant_id=entry.tenant_id,
+                project_id=entry.project_id,
+                dictionary_code=payload["dictionary_code"],
+                entry_id=payload["entry_id"],
+                label=payload["label"],
+                sequence=payload["sequence"],
+                is_active=payload["is_active"],
+                revision=payload["revision"],
+                updated_at=payload["updated_at"],
+                updated_by=payload["updated_by"],
+            )
+        revision = 1
+        result = self.connection.execute(
+            """INSERT INTO project_administration_dictionary
+                   (tenant_id, project_id, dictionary_code, entry_id, label,
+                    sequence, is_active, revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, dictionary_code, entry_id)
+               DO NOTHING""",
+            (
+                entry.tenant_id,
+                entry.project_id,
+                entry.dictionary_code,
+                entry.entry_id,
+                entry.label,
+                entry.sequence,
+                1 if entry.is_active else 0,
+                revision,
+                stamp,
+                actor,
+            ),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationPersistenceError(
+                "ADMIN_DICTIONARY_ID_ALREADY_EXISTS"
+            )
+        stored = DictionaryEntry(
+            tenant_id=entry.tenant_id,
+            project_id=entry.project_id,
+            dictionary_code=entry.dictionary_code,
+            entry_id=entry.entry_id,
+            label=entry.label,
+            sequence=entry.sequence,
+            is_active=entry.is_active,
+            revision=revision,
+            updated_at=stamp,
+            updated_by=actor,
+        )
+        self.connection.execute(
+            """INSERT INTO project_administration_idempotency
+                   (tenant_id, project_id, idempotency_key, request_hash,
+                    response_json)
+               VALUES (%s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, idempotency_key) DO NOTHING""",
+            (
+                entry.tenant_id,
+                entry.project_id,
+                key,
+                request_hash,
+                json.dumps(stored.as_dict(), sort_keys=True),
+            ),
+        )
+        self._append_audit(
+            entry.tenant_id,
+            entry.project_id,
+            "dictionary",
+            f"{entry.dictionary_code}/{entry.entry_id}",
+            "created",
+            actor,
+            stamp,
+            revision,
+            stored.label,
+        )
+        return stored
+
+    def update_dictionary_entry(
+        self,
+        entry: DictionaryEntry,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> DictionaryEntry:
+        entry.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_dictionary_entry(
+            entry.tenant_id,
+            entry.project_id,
+            entry.dictionary_code,
+            entry.entry_id,
+        )
+        if current.revision != expected_revision:
+            raise AdministrationRevisionConflict(
+                "ADMIN_DICTIONARY_REVISION_CONFLICT"
+            )
+        revision = current.revision + 1
+        result = self.connection.execute(
+            """UPDATE project_administration_dictionary
+               SET label = %s, sequence = %s, is_active = %s, revision = %s,
+                   updated_at = %s, updated_by = %s
+               WHERE tenant_id = %s AND project_id = %s
+                 AND dictionary_code = %s AND entry_id = %s
+                 AND revision = %s""",
+            (
+                entry.label,
+                entry.sequence,
+                1 if entry.is_active else 0,
+                revision,
+                stamp,
+                actor,
+                entry.tenant_id,
+                entry.project_id,
+                entry.dictionary_code,
+                entry.entry_id,
+                expected_revision,
+            ),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict(
+                "ADMIN_DICTIONARY_REVISION_CONFLICT"
+            )
+        stored = DictionaryEntry(
+            tenant_id=entry.tenant_id,
+            project_id=entry.project_id,
+            dictionary_code=entry.dictionary_code,
+            entry_id=entry.entry_id,
+            label=entry.label,
+            sequence=entry.sequence,
+            is_active=entry.is_active,
+            revision=revision,
+            updated_at=stamp,
+            updated_by=actor,
+        )
+        self._append_audit(
+            entry.tenant_id,
+            entry.project_id,
+            "dictionary",
+            f"{entry.dictionary_code}/{entry.entry_id}",
+            "updated",
+            actor,
+            stamp,
+            revision,
+            stored.label,
+        )
+        return stored
+
+    def delete_dictionary_entry(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        entry_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_dictionary_entry(
+            tenant_id, project_id, dictionary_code, entry_id
+        )
+        if current.revision != expected_revision:
+            raise AdministrationRevisionConflict(
+                "ADMIN_DICTIONARY_REVISION_CONFLICT"
+            )
+        result = self.connection.execute(
+            """DELETE FROM project_administration_dictionary
+               WHERE tenant_id = %s AND project_id = %s
+                 AND dictionary_code = %s AND entry_id = %s
+                 AND revision = %s""",
+            (
+                tenant_id,
+                project_id,
+                dictionary_code,
+                entry_id,
+                expected_revision,
+            ),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict(
+                "ADMIN_DICTIONARY_REVISION_CONFLICT"
+            )
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "dictionary",
+            f"{dictionary_code}/{entry_id}",
+            "deleted",
+            actor,
+            stamp,
+            current.revision + 1,
+            current.label,
+        )
+
+    def audit_history(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[AdministrationAuditEvent, ...]:
+        rows = self.connection.execute(
+            """SELECT entity_kind, entity_id, action, actor_id, occurred_at,
+                      revision, details
+               FROM project_administration_audit
+               WHERE tenant_id = %s AND project_id = %s
+               ORDER BY occurred_at DESC, revision DESC""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(
+            AdministrationAuditEvent(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                entity_kind=row[0],
+                entity_id=row[1],
+                action=row[2],
+                actor_id=row[3],
+                occurred_at=row[4],
+                revision=row[5],
+                details=row[6],
+            )
+            for row in rows
+        )
+
+    def _append_audit(
+        self,
+        tenant_id: str,
+        project_id: str,
+        entity_kind: str,
+        entity_id: str,
+        action: str,
+        actor_id: str,
+        occurred_at: str,
+        revision: int,
+        details: str,
+    ) -> None:
+        self.connection.execute(
+            """INSERT INTO project_administration_audit
+                   (tenant_id, project_id, entity_kind, entity_id, action,
+                    actor_id, occurred_at, revision, details)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (
+                tenant_id,
+                project_id,
+                entity_kind,
+                entity_id,
+                action,
+                actor_id,
+                occurred_at,
+                revision,
+                details,
+            ),
+        )
