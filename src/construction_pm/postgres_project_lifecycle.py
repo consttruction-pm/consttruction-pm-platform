@@ -733,12 +733,18 @@ class PostgresProjectRepository(ProjectRepository):
                 "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
                 "e.recorded_at, e.settings_revision "
                 "FROM project_lifecycle_status_event e "
-                "JOIN project_lifecycle_memberships m "
-                "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
-                "WHERE e.tenant_id=%s AND e.project_id=%s AND m.user_id=%s "
+                "WHERE e.tenant_id=%s AND e.project_id=%s AND (EXISTS ("
+                "SELECT 1 FROM project_lifecycle_memberships m "
+                "WHERE m.tenant_id=e.tenant_id AND m.project_id=e.project_id AND m.user_id=%s) "
+                "OR EXISTS ("
+                "SELECT 1 FROM enterprise_team_memberships tm "
+                "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+                "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=%s "
+                "AND tm.status='active' AND t.status='active' "
+                "AND tm.scope_project_ids ? e.project_id)) "
                 "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC"
             )
-            params = (tenant_id, project_id, user_id)
+            params = (tenant_id, project_id, user_id, user_id)
         rows = self._connection.execute(sql, params).fetchall()
         return tuple(
             ProjectStatusEvent(
@@ -838,12 +844,18 @@ class PostgresProjectRepository(ProjectRepository):
                 "e.applied_percent_complete_type, e.applied_duration_type, "
                 "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
                 "FROM project_lifecycle_defaults_event e "
-                "JOIN project_lifecycle_memberships m "
-                "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
-                "WHERE e.tenant_id=%s AND e.project_id=%s AND m.user_id=%s "
+                "WHERE e.tenant_id=%s AND e.project_id=%s AND (EXISTS ("
+                "SELECT 1 FROM project_lifecycle_memberships m "
+                "WHERE m.tenant_id=e.tenant_id AND m.project_id=e.project_id AND m.user_id=%s) "
+                "OR EXISTS ("
+                "SELECT 1 FROM enterprise_team_memberships tm "
+                "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+                "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=%s "
+                "AND tm.status='active' AND t.status='active' "
+                "AND tm.scope_project_ids ? e.project_id)) "
                 "ORDER BY e.recorded_at ASC, e.event_id ASC"
             )
-            params = (tenant_id, project_id, user_id)
+            params = (tenant_id, project_id, user_id, user_id)
         rows = self._connection.execute(sql, params).fetchall()
         return tuple(
             ProjectDefaultsApplicationEvent(
