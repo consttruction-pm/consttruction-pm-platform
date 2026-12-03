@@ -377,6 +377,22 @@ def test_preview_store_organization_scope_overrides_personal_project_role_only_f
         connection.execute(
             "INSERT INTO preview_enterprise_team_membership "
             "(tenant_id,team_id,user_id,role,project_role,status,scope_project_ids_json) "
+            "VALUES ('t1','team-a','u1','owner','planner','active','[\"org-p2\"]')"
+        )
+        assert store.project_roles_for_user("t1", "org-p2", "u1") == frozenset({"planner"})
+
+        store.insert_project(
+            tenant_id="t1",
+            project_id="org-p2",
+            name="Organization planner project",
+            revision=0,
+            wbs_by_activity={},
+            demo=False,
+            created_at=datetime(2026, 12, 3, tzinfo=timezone.utc),
+        )
+        connection.execute(
+            "INSERT INTO preview_enterprise_team_membership "
+            "(tenant_id,team_id,user_id,role,project_role,status,scope_project_ids_json) "
             "VALUES ('t1','team-a','u1','viewer','planner','active','[\"org-p2\"]')"
         )
         assert store.project_roles_for_user("t1", "org-p2", "u1") == frozenset({"planner"})
