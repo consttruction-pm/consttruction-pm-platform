@@ -755,9 +755,11 @@ async function main() {
       };
       await focusShell();
       const focusInside = await page.evaluate(`Boolean(document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-desktop-shell]"))`);
-      await dispatchKey(page, "F1", "F1", 112);
+      // Help v26 (p.85) binds F1 to the active window's Help topic; the shortcut
+      // list is opened from the Help toolbar entry.
+      await page.click('[data-toolbar-command="toolbar.help"]');
       const shortcutsOpen = await page.evaluate(`Boolean(document.querySelector('[data-desktop-dialog="shortcuts"][open]'))`);
-      assert(shortcutsOpen, "F1 did not open the shortcuts dialog");
+      assert(shortcutsOpen, "the Help toolbar entry did not open the shortcuts dialog");
       const shortcutRows = await page.evaluate(`(() => [...document.querySelectorAll('[data-desktop-dialog="shortcuts"] tbody tr')].map((row) => row.textContent.replace(/\\s+/g, " ").trim()))()`);
       report.screenshots.push(await capture(page, "19-shortcuts-dialog-en-1280", 92));
       await dispatchKey(page, "Escape", "Escape", 27);

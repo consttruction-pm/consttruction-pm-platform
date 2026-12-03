@@ -194,6 +194,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "admin.recovery": "backup",
   // Help
   "help.shortcuts": "help",
+  "help.context": "help",
   "help.about": "help",
 };
 
