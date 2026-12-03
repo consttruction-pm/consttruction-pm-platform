@@ -1079,7 +1079,6 @@ class PreviewStore:
                 user_id,
                 user_id,
                 user_id,
-                user_id,
             ),
         )
         updated = cursor.rowcount == 1
@@ -1272,6 +1271,7 @@ class PreviewStore:
                 expected_revision,
                 *lease_values,
                 1 if platform_owner else 0,
+                user_id,
                 user_id,
                 user_id,
             ),
@@ -1557,14 +1557,6 @@ class PreviewProjectRepository:
 
     def is_shared_reference_project(self, tenant_id: str, project_id: str) -> bool:
         return self.store.is_shared_reference_project(tenant_id, project_id)
-
-    def project_roles_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
-    ) -> frozenset[str]:
-        return self.store.project_roles_for_user(tenant_id, project_id, user_id)
-
-    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
-        return self.store.is_personal_owner(tenant_id, project_id, user_id)
 
     def project_roles_for_user(
         self, tenant_id: str, project_id: str, user_id: str
