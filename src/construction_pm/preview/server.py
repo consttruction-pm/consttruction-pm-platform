@@ -734,26 +734,10 @@ class PreviewApplication:
                 },
                 b"",
             )
-        # The Enterprise data area is not a project surface. A session without
-        # an Enterprise entitlement leaves it for the Personal Workbench, where
-        # both environments are explained; the API also answers 403.
-        if (
-            session is not None
-            and path.startswith("/cubi/enterprise")
-            and not frozenset(session.roles).intersection(
-                {"enterprise_admin", "enterprise_user", "enterprise_viewer"}
-            )
-            and not frozenset(session.roles).intersection({"global_admin"})
-        ):
-            return (
-                303,
-                {
-                    "Content-Type": "text/html; charset=utf-8",
-                    "Location": "/workbench/",
-                    "Cache-Control": "no-store",
-                },
-                b"",
-            )
+        # A signed-in user can always enter their personal Enterprise
+        # workspace. Organization- and project-backed records are checked by
+        # the Enterprise API against that exact membership/scope; no account
+        # role is used to deny the personal shell.
         shell_path = self.frontend.resolve("/cubi/")
         if shell_path is None or not shell_path.is_file():
             return _json(503, {"code": "ENTERPRISE_SHELL_MISSING"})
