@@ -256,6 +256,7 @@ class EnterpriseWorkbenchStore:
                         "display_name": str(user.get("display_name") or user["user_id"]),
                         "email": user.get("email"),
                         "user_id": str(user["user_id"]),
+                        "organization_id": personal_organization_id,
                         "roles": list(user.get("roles") or ()),
                         "status": "active",
                         "demo": True,
@@ -272,7 +273,7 @@ class EnterpriseWorkbenchStore:
                     "roles",
                     f"role-{role_id}",
                     name,
-                    {"name": name, "role_id": role_id, "scope": scope, "permissions": permissions, "status": "active", "demo": True},
+                    {"name": name, "role_id": role_id, "organization_id": personal_organization_id, "scope": scope, "permissions": permissions, "status": "active", "demo": True},
                 )
             )
         rows.append(
