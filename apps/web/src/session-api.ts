@@ -192,6 +192,11 @@ export type ProjectContext = {
   project_id: string;
   revision: number;
   user_id: string;
+  /** Server-resolved role for this exact project, never the account role. */
+  project_roles?: string[];
+  /** True only when this project is personally owned and not organization-bound. */
+  personal_owner?: boolean;
+  shared_reference?: boolean;
 };
 
 export type SessionApi = {
