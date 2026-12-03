@@ -352,7 +352,7 @@ def test_platform_owner_can_list_all_projects_within_a_tenant():
         ("p1", "t1", "Project 1", 1, "", None, "gregorian", None),
         ("p2", "t1", "Project 2", 2, "", None, "gregorian", None),
     ]
-    projects = PostgresProjectRepository(c).list_all_for_tenant("t1")
+    projects = PostgresProjectRepository(c).list_for_platform_owner("t1")
     assert [item.project_id for item in projects] == ["p1", "p2"]
     assert c.calls[0][1] == ("t1",)
     assert "WHERE p.tenant_id=%s ORDER BY p.project_id" in c.calls[0][0]
@@ -361,22 +361,23 @@ def test_platform_owner_can_list_all_projects_within_a_tenant():
 def test_platform_owner_can_resolve_a_project_without_membership():
     c = FakeConnection()
     c.next_rows = [("p1", "t1", "Project 1", 1, "", None, "gregorian", None)]
-    project = PostgresProjectRepository(c).get_for_tenant("t1", "p1")
+    project = PostgresProjectRepository(c).get_for_platform_owner("t1", "p1")
     assert project is not None and project.project_id == "p1"
     assert c.calls[0][1] == ("t1", "p1")
     assert "WHERE p.tenant_id=%s AND p.project_id=%s" in c.calls[0][0]
 
 
-def test_project_roles_are_loaded_from_explicit_scoped_membership_fields():
+def test_project_roles_are_loaded_from_explicit_scoped_project_roles():
     c = FakeConnection()
-    c.next_rows = [("planner",)]
+    c.next_rows = [(1,), ("planner",), ("planner",), ("viewer",)]
     roles = PostgresProjectRepository(c).project_roles_for_user("t1", "p1", "u1")
     assert roles == frozenset({"planner"})
-    sqls = [sql for sql, _ in c.calls]
-    assert any("enterprise_team_memberships" in sql and "project_role" in sql for sql in sqls)
-    assert any("enterprise_records" in sql and "project_role" in sql for sql in sqls)
-    assert any("project_lifecycle_memberships" in sql for sql in sqls)
-    assert any("cubi_reference_project" in sql for sql in sqls)
+    assert "enterprise_team_memberships" in c.calls[1][0]
+    assert "project_role" in c.calls[1][0]
+    assert "enterprise_records" in c.calls[2][0]
+    assert "project_role" in c.calls[2][0]
+    assert c.calls[1][1] == ("t1", "u1", "p1")
+    assert c.calls[2][1] == ("t1", "u1", "p1")
 
 
 def test_personal_owner_is_only_derived_from_direct_owner_membership_without_org_scope():
@@ -396,7 +397,7 @@ def test_project_lifecycle_schema_includes_scoped_project_roles():
     assert "project_role TEXT NOT NULL DEFAULT 'viewer'" in schema
 
 
-def test_personal_project_permissions_migration_adds_scoped_role_and_singleton_owner_index():
+def test_personal_project_permissions_migration_adds_project_roles_and_site_owner_singleton():
     c = FakeConnection()
     c.next_rows = [(0,)]
     _initialize_personal_project_permissions(c)
@@ -404,4 +405,4 @@ def test_personal_project_permissions_migration_adds_scoped_role_and_singleton_o
     assert any("ALTER TABLE project_lifecycle_memberships" in sql for sql in statements)
     assert any("ALTER TABLE enterprise_team_memberships" in sql for sql in statements)
     assert any("identity_single_global_admin" in sql for sql in statements)
-    assert any("GLOBAL_ADMIN_SINGLETON_VIOLATION" in sql for sql in statements) is False
+    assert any("enterprise_team_memberships_project_role_check" in sql for sql in statements)
