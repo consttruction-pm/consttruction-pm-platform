@@ -23,8 +23,8 @@ export function renderRoles(ctx: PageContext, host: HTMLElement): void {
   const overview = el("div", { class: "cubi-grid cubi-grid-3" });
   overview.append(
     accessCard("CUBI Engineering", access.engineering.allowed, "Project role required", access.engineering.reason, "engineering"),
-    accessCard("CUBI Enterprise", access.enterprise.allowed, tier ? `Enterprise ${tier}` : "No Enterprise entitlement", access.enterprise.reason, "enterprise"),
-    accessCard("Personal workbench", true, "Signed-in account", "The workbench is a personal coordination surface. It does not grant access to any project or environment by itself.", "personal"),
+    accessCard("CUBI Enterprise", access.enterprise.allowed, tier ? `Enterprise ${tier}` : "Personal workspace", access.enterprise.reason, "enterprise"),
+    accessCard("Personal workbench", true, "Signed-in account", "The personal Enterprise workspace is available to every signed-in user. Organization records and projects still require their own membership grants.", "personal"),
   );
   sectionBody(intro, overview);
   testId(intro, "roles-access");
