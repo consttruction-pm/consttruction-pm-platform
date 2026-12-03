@@ -716,18 +716,26 @@ class PreviewStore:
         project_id: str,
         user_ids: Iterable[str],
         *,
+        project_roles: Mapping[str, str] | None = None,
         commit: bool = True,
     ) -> None:
         owns_transaction = not self.connection.in_transaction
+        role_map = dict(project_roles or {})
+        allowed_roles = {"owner", "project_admin", "planner", "viewer"}
         for user_id in sorted(set(user_ids)):
             if not isinstance(user_id, str) or not user_id.strip():
                 continue
+            role = role_map.get(user_id, "viewer")
+            if role not in allowed_roles:
+                raise ValueError("PROJECT_MEMBERSHIP_ROLE_INVALID")
             self.connection.execute(
-                "INSERT OR IGNORE INTO preview_project_member "
-                "(tenant_id, project_id, user_id) VALUES (?,?,?)",
-                (tenant_id, project_id, user_id),
+                "INSERT INTO preview_project_member "
+                "(tenant_id, project_id, user_id, project_role) VALUES (?,?,?,?) "
+                "ON CONFLICT(tenant_id, project_id, user_id) DO UPDATE "
+                "SET project_role=excluded.project_role",
+                (tenant_id, project_id, user_id, role),
             )
-        if owns_transaction:
+        if owns_transaction and commit:
             self.connection.commit()
 
     def project_roles_for_user(
@@ -1348,7 +1356,7 @@ class PreviewProjectRepository:
         store: PreviewStore,
         *,
         initializer: Callable[[BackendScope, str], None],
-        member_user_ids: Iterable[str] = DEMO_USER_IDS,
+        member_user_ids: Iterable[str] = (),
     ) -> None:
         self.store = store
         self.initializer = initializer
