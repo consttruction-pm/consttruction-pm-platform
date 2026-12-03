@@ -166,7 +166,11 @@ from ..p6_expense_repository import (
 from ..p6_activity_period_actual_repository import (
     PostgresP6ActivityPeriodActualRepository,
 )
-from ..p6_financial_period_repository import PostgresP6FinancialPeriodRepository
+from ..p6_financial_period_api import P6FinancialPeriodAPI
+from ..p6_financial_period_repository import (
+    P6FinancialPeriodApplicationService,
+    PostgresP6FinancialPeriodRepository,
+)
 from ..p6_earned_value_read_model import (
     P6EarnedValueReadModelError,
     P6EarnedValueReadModelService,
@@ -957,10 +961,24 @@ class ProductionRuntime:
             earned_value_service,
             policy,
         )
+        # The financial-period register is a product surface in its own right:
+        # the Administration window lists and creates periods and the profile
+        # Earned Value series measures against them. One repository instance
+        # backs both so the register and the series read exactly the same rows.
+        # Without this API the router answers ROUTE_NOT_FOUND for the register.
+        financial_period_repository = PostgresP6FinancialPeriodRepository(
+            connection
+        )
+        p6_financial_period_api = P6FinancialPeriodAPI(
+            P6FinancialPeriodApplicationService(
+                financial_period_repository, transaction_manager
+            ),
+            policy,
+        )
         earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
             P6EarnedValuePeriodSeriesService(
                 earned_value=earned_value_service,
-                periods=PostgresP6FinancialPeriodRepository(connection),
+                periods=financial_period_repository,
                 actuals=activity_period_actuals,
             ),
             policy,
@@ -1122,6 +1140,10 @@ class ProductionRuntime:
             administration_api=administration_api,
             p6_earned_value_read_api=earned_value_read_api,
             p6_earned_value_period_api=earned_value_period_api,
+            # The Administration window's Periods tab and the profile Earned
+            # Value series share the persistent period register; the same
+            # repository backs both APIs above.
+            p6_financial_period_api=p6_financial_period_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.
