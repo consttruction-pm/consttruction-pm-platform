@@ -82,7 +82,7 @@ export function renderRoles(ctx: PageContext, host: HTMLElement): void {
     el("div", { class: "cubi-form-grid" },
       el("label", { class: "cubi-field" }, el("span", { class: "cubi-field-label", text: "Entry view" }), select),
     ),
-    note("Administrators grant Enterprise roles. If a role is missing, request it through your access process; this page cannot add it.", "warning"),
+    note("Enterprise account roles govern organization-wide administration and contribution. They do not control entry to your personal Enterprise workspace; organization data remains protected by its own membership rules.", "info"),
   );
   testId(viewCard, "roles-preference");
   host.append(viewCard);
