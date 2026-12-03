@@ -236,11 +236,18 @@ class PostgresProjectRepository(ProjectRepository):
             "AND tm.status='active' AND t.status='active' "
             "AND tm.scope_project_ids ? p.project_id) "
             "OR EXISTS ("
+            "SELECT 1 FROM enterprise_records er "
+            "WHERE er.tenant_id=p.tenant_id AND er.kind='memberships' "
+            "AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? p.project_id) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id "
             "AND r.project_id <> 'CUBI-DAM-001')) "
             "ORDER BY p.project_id",
-            (tenant_id, user_id, user_id),
+            (tenant_id, user_id, user_id, user_id),
         ).fetchall()
         return tuple(_summary(r) for r in rows)
 
@@ -257,9 +264,16 @@ class PostgresProjectRepository(ProjectRepository):
             "AND tm.status='active' AND t.status='active' "
             "AND tm.scope_project_ids ? p.project_id) "
             "OR EXISTS ("
+            "SELECT 1 FROM enterprise_records er "
+            "WHERE er.tenant_id=p.tenant_id AND er.kind='memberships' "
+            "AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? p.project_id) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id))",
-            (tenant_id, project_id, user_id, user_id),
+            (tenant_id, project_id, user_id, user_id, user_id),
         ).fetchone()
         return None if row is None else _summary(row)
 
@@ -276,6 +290,15 @@ class PostgresProjectRepository(ProjectRepository):
             "AND tm.scope_project_ids ? %s",
             (tenant_id, user_id, project_id),
         ).fetchall()
+        record_rows = self._connection.execute(
+            "SELECT er.payload_json::jsonb->>'role' FROM enterprise_records er "
+            "WHERE er.tenant_id=%s AND er.kind='memberships' AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? %s",
+            (tenant_id, user_id, project_id),
+        ).fetchall()
+        org_rows = tuple(org_rows) + tuple(record_rows)
         if org_rows:
             mapped = {
                 "owner": "project_admin",
@@ -310,7 +333,15 @@ class PostgresProjectRepository(ProjectRepository):
             "AND tm.scope_project_ids ? %s LIMIT 1",
             (tenant_id, user_id, project_id),
         ).fetchone()
-        if org_row is not None:
+        record_org_row = self._connection.execute(
+            "SELECT 1 FROM enterprise_records er "
+            "WHERE er.tenant_id=%s AND er.kind='memberships' AND er.deleted_at IS NULL "
+            "AND er.payload_json::jsonb->>'user_id'=%s "
+            "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
+            "AND COALESCE(er.payload_json::jsonb->'scope_project_ids','[]'::jsonb) ? %s LIMIT 1",
+            (tenant_id, user_id, project_id),
+        ).fetchone()
+        if org_row is not None or record_org_row is not None:
             return False
         row = self._connection.execute(
             "SELECT 1 FROM project_lifecycle_memberships "
