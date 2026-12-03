@@ -442,7 +442,7 @@ def test_authorize_project_uses_one_validated_session_snapshot():
 
     now, session = make_session(roles=frozenset({"viewer"}))
     sessions = CountingSessions(session)
-    service = ProjectLifecycleService(sessions, Projects(), default_project_policy())
+    service = make_service(session)
 
     with pytest.raises(AuthorizationError, match="permission=project.write"):
         service.authorize_project(
@@ -455,9 +455,7 @@ def test_authorize_project_uses_one_validated_session_snapshot():
 def test_project_admin_can_create_project_with_persisted_metadata():
     now, session = make_session(roles=frozenset({"project_admin"}))
     projects = Projects()
-    service = ProjectLifecycleService(
-        Sessions(session), projects, default_project_policy()
-    )
+    service = make_service(session, projects=projects)
     context = service.create_project(
         "session-a",
         "project-new",
