@@ -1,0 +1,31 @@
+{
+  "contract": "cubi-activity-columns-v26.v1",
+  "baseUrl": "http://127.0.0.1:4504",
+  "gitHead": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:01:20.922Z",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: Copy From empty state is missing: هیچ چیدمان ذخیره‌شدهٔ دیگری برای رونوشت وجود ندارد.\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:64:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:382:9\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:75:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:311:5)",
+      "id": "01",
+      "name": "The Columns dialog lists the registry and the saved layout, and filters the available pane",
+      "status": "fail",
+      "at": "2026-12-01T09:01:30.314Z"
+    }
+  ],
+  "screenshots": [
+    "01-dialog-initial.png",
+    "02-dialog-filtered.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "interactionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4504/api/projects/preview-rps-01/open"
+    }
+  ],
+  "failure": "Error: ASSERTION_FAILED: Copy From empty state is missing: هیچ چیدمان ذخیره‌شدهٔ دیگری برای رونوشت وجود ندارد.\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:64:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:382:9\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:75:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-columns-v26.mjs:311:5)"
+}

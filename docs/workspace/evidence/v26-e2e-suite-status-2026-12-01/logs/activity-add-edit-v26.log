@@ -1,0 +1,33 @@
+[01] Add activity opens the create drawer with a suggested ID and the WBS options, and writes nothing
+  captured activity-add-edit-v26\01-add-drawer-en-1440.png
+  PASS 01. Add activity opens the create drawer with a suggested ID and the WBS options, and writes nothing
+[02] Submitting the form creates the activity through the real POST and the grid and read API agree
+  captured activity-add-edit-v26\02-created-en-1440.png
+  PASS 02. Submitting the form creates the activity through the real POST and the grid and read API agree
+[03] A duplicate activity ID is refused with a visible error and no second row
+  captured activity-add-edit-v26\03-duplicate-refused-en-1440.png
+  PASS 03. A duplicate activity ID is refused with a visible error and no second row
+[04] The row Edit command loads the stored record into an inline form
+  captured activity-add-edit-v26\04-edit-form-en-1440.png
+  PASS 04. The row Edit command loads the stored record into an inline form
+[05] Saving the edit form PATCHes with the stored revision and the grid and read API agree
+  captured activity-add-edit-v26\05-edit-saved-en-1440.png
+  PASS 05. Saving the edit form PATCHes with the stored revision and the grid and read API agree
+[06] A form opened before a concurrent write is refused and never overwrites the newer value
+  captured activity-add-edit-v26\06-stale-refused-en-1440.png
+  PASS 06. A form opened before a concurrent write is refused and never overwrites the newer value
+[07] Changing the WBS in the edit form moves the activity to the new element
+  captured activity-add-edit-v26\07-wbs-move-en-1440.png
+  PASS 07. Changing the WBS in the edit form moves the activity to the new element
+[08] Persian RTL at 1280x720 localizes the drawer and the inline editor without overflow
+  captured activity-add-edit-v26\08-fa-rtl-1280.png
+  PASS 08. Persian RTL at 1280x720 localizes the drawer and the inline editor without overflow
+[09] English at 1920x1080 keeps the drawer and editor usable without overflow
+  captured activity-add-edit-v26\09-en-1920.png
+  PASS 09. English at 1920x1080 keeps the drawer and editor usable without overflow
+
+Activity add/edit suite: 9/9 passed
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\activity-add-edit-v26-audit-2026-12-01-qoder-iso
+
+9/9 scenarios passed
+evidence: docs/workspace/evidence/activity-add-edit-v26-audit-2026-12-01-qoder-iso/activity-add-edit-v26.json

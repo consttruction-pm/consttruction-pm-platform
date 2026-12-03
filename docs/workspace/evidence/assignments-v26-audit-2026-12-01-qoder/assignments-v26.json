@@ -1,0 +1,19 @@
+{
+  "contract": "cubi-assignments-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:13:04.342Z",
+  "createdAssignmentIds": [
+    "AS-D2B-MX4D16VQ-A",
+    "AS-D2B-MX4D16VQ-B",
+    "AS-D2B-MX4D16VQ-C"
+  ],
+  "scenarios": [],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:13:16.284Z"
+}

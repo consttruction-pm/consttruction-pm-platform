@@ -1,0 +1,11 @@
+
+[01] the pane exposes seventeen tabs in the canonical order with one materialized panel
+  captured activity-details-behavior-v26\01-tabs-en-1440.png
+  PASS 01
+
+[02] the pane follows the selected activity and shows its authoritative values
+Error: ASSERTION_FAILED: Status did not show the stored percent complete: مدت اصلی یا برنامه‌ای 1 واقعی در دسترس نیست باقی‌مانده 0 در پایان در دسترس نیست شناوری کل 12 شناوری آزاد 1 وضعیت شروع‌شده بله شروع واقعی 2026-09-21 پایان‌یافته 
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:52:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:218:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:58:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-details-behavior-v26.mjs:205:5)

@@ -1,0 +1,12 @@
+
+[01] کاتالوگ مجموعه‌های داده و خروجی منابع از مخزن مرجع خوانده می‌شود
+  FAIL 01. کاتالوگ مجموعه‌های داده و خروجی منابع از مخزن مرجع خوانده می‌شود
+
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\exchange-v26-audit-2026-12-01-qoder-iso
+Scenarios: 0/1 passed
+
+FAILED: Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:72:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:308:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:83:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:304:5)

@@ -1,0 +1,68 @@
+
+[01] The open project has one tab and no close control
+  PASS prj3-single-tab one tab exists for the opened project
+  PASS prj3-single-active that tab is active and named from the session list
+  PASS prj3-single-no-close the last project tab has no close control
+  PASS prj3-single-title the title bar names the same project
+  captured project-tabs-v26\01-single-project-tab.png
+  PASS 01
+
+[02] Opening a second project adds an active tab
+  PASS prj3-second-tab the strip now holds both projects
+  PASS prj3-second-active the opened project is the active tab and the title
+  PASS prj3-second-close both tabs are closable
+  PASS prj3-second-open-write the switch went through the server open endpoint
+  captured project-tabs-v26\02-two-project-tabs.png
+  PASS 02
+
+[03] Each project tab restores its own desktop window set
+  PASS prj3-windows-first-closed the first project lost its Projects window
+  PASS prj3-windows-second-default a project opened for the first time gets the default window set
+  PASS prj3-windows-restored switching back restores the first project's window set
+  captured project-tabs-v26\03-per-project-windows.png
+  PASS 03
+
+[04] Unsaved project work asks before a switch and survives cancel
+  PASS prj3-dirty-cancel a cancelled switch keeps the current project and its editor
+  PASS prj3-dirty-confirm accepting the prompt switches projects
+  PASS prj3-dirty-discarded the discarded editor is not left on the new project
+  captured project-tabs-v26\04-dirty-switch.png
+  PASS 04
+
+[05] Closing an inactive tab keeps context; closing the active tab switches
+  PASS prj3-close-inactive closing an inactive tab keeps the open project
+  PASS prj3-close-inactive-no-open closing a tab issues no project open transition
+  PASS prj3-close-active closing the active tab opens its neighbour
+  PASS prj3-close-active-authorized the neighbour was re-authorized through the server
+  captured project-tabs-v26\05-close-active-tab.png
+  PASS 05
+
+[06] A reload restores the open tabs and the active project
+  PASS prj3-reload-tabs the same two tabs return after a full reload
+  PASS prj3-reload-active the active project is restored
+  captured project-tabs-v26\06-reload-restores-tabs.png
+  PASS 06
+
+[07] Switching re-reads the project record and rejects a stale revision
+  PASS prj3-revision-saved an external save advances the project revision
+  PASS prj3-revision-refreshed the register shows the record saved by the other writer
+  PASS prj3-revision-visible the selection card shows the advanced configuration revision
+  PASS prj3-revision-stale a stale revision cannot overwrite the newer record
+  captured project-tabs-v26\07-revision-refresh.png
+  PASS 07
+
+[08] Persian renders the project tabs right-to-left at 1280x720
+  PASS prj3-fa-rtl the Persian workspace is right-to-left
+  PASS prj3-fa-tabs both project tabs remain and one is active
+  PASS prj3-fa-label the tab strip is labelled in Persian
+  PASS prj3-fa-overflow the strip does not overflow the 1280 viewport
+  captured project-tabs-v26\08-project-tabs-fa-rtl-1280.png
+  PASS 08
+
+[09] A Viewer can only switch among the session's projects
+  PASS prj3-viewer-tabs every open tab belongs to the Viewer's own list
+  PASS prj3-viewer-denied opening a project the session does not list is denied
+  captured project-tabs-v26\09-viewer-project-tabs.png
+  PASS 09
+
+30 of 30 project-tab checks passed

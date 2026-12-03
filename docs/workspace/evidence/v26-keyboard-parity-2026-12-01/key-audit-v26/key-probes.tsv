@@ -1,0 +1,8 @@
+probe	locale	input	before	after	verdict
+cascade:Alt-F	fa	Alt+f	BUTTON:workspace:فایل	BUTTON::پروژهٔ جدید…	popups:[]->["workspace"] expanded:[]->["workspace"] active:"BUTTON:workspace:فایل"->"BUTTON::پروژهٔ جدید…"
+cascade:Alt-T	fa	Alt+t	BUTTON:workspace:فایل	BUTTON:forms.open:فرم‌ها و گردش‌کار…	popups:[]->["tools"] expanded:[]->["tools"] active:"BUTTON:workspace:فایل"->"BUTTON:forms.open:فرم‌ها و گردش‌کار…"
+cascade:Alt-T then S (Help: Schedule)	fa	Alt+t then s	BUTTON:workspace:فایل	BUTTON:forms.open:فرم‌ها و گردش‌کار…	popups:[]->["tools"] expanded:[]->["tools"] active:"BUTTON:workspace:فایل"->"BUTTON:forms.open:فرم‌ها و گردش‌کار…"
+cascade:Alt-T then L (Help: Level Resources)	fa	Alt+t then l	BUTTON:workspace:فایل	BUTTON:forms.open:فرم‌ها و گردش‌کار…	popups:[]->["tools"] expanded:[]->["tools"] active:"BUTTON:workspace:فایل"->"BUTTON:forms.open:فرم‌ها و گردش‌کار…"
+cascade:Alt-E then L (Help: Delete)	fa	Alt+e then l	BUTTON:workspace:فایل	BUTTON:edit.undo:بازگردانی تغییر چیدمان	popups:[]->["edit"] expanded:[]->["edit"] active:"BUTTON:workspace:فایل"->"BUTTON:edit.undo:بازگردانی تغییر چیدمان"
+cascade:Alt-V then N (Help: Table Font and Row)	fa	Alt+v then n	BUTTON:workspace:فایل	BUTTON:view.fields:ستون‌ها…	popups:[]->["view"] expanded:[]->["view"] active:"BUTTON:workspace:فایل"->"BUTTON:view.fields:ستون‌ها…"
+cascade:Alt-F then E (Help: Export)	fa	Alt+f then e	BUTTON:workspace:فایل	BUTTON::پروژهٔ جدید…	popups:[]->["workspace"] expanded:[]->["workspace"] active:"BUTTON:workspace:فایل"->"BUTTON::پروژهٔ جدید…"

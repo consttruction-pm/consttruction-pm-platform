@@ -1,0 +1,54 @@
+{
+  "contract": "cubi-field-chooser-v26.v1",
+  "baseUrl": "http://127.0.0.1:4515",
+  "gitHead": "1a67c02a07eba29da3ad84a06e2296c7e7b287c4",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:13:40.876Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "پس از حذف یک فیلد، دکمهٔ افزودن همه با برچسب فارسی و در جهت RTL دیده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T09:13:48.569Z",
+      "removed": "activity.id",
+      "available": 1,
+      "visible": 7,
+      "label": "افزودن همه"
+    },
+    {
+      "id": "02",
+      "name": "افزودن همه، همهٔ فیلدهای موجود را در یک گذار چیدمان اضافه می‌کند",
+      "status": "pass",
+      "at": "2026-12-01T09:13:50.256Z",
+      "added": 1,
+      "columns": 20,
+      "revision": 3
+    },
+    {
+      "id": "03",
+      "name": "پس از بارگذاری کامل، ستون‌ها از سرور بازمی‌گردند و دکمهٔ افزودن همه دیگر وجود ندارد",
+      "status": "pass",
+      "at": "2026-12-01T09:13:54.616Z",
+      "visible": 8
+    },
+    {
+      "id": "04",
+      "name": "در چیدمان انگلیسی و 1920×1080 انتخاب‌گر فیلد بدون سرریز افقی نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T09:13:56.840Z",
+      "heading": "Fields",
+      "visible": 8,
+      "direction": "ltr"
+    }
+  ],
+  "screenshots": [
+    "01-chooser-before-fa-1280x720.png",
+    "02-chooser-after-fa-1280x720.png",
+    "03-chooser-en-1920x1080.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T09:13:56.840Z"
+}

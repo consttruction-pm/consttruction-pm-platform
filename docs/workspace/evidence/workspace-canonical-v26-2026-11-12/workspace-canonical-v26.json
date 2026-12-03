@@ -1,10 +1,10 @@
 {
   "contract": "cubi-workspace-canonical-v26.v1",
-  "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "60370c40d5e93c5268b17e19471d6da1c2aec994",
-  "testedCodeSha": "60370c40d5e93c5268b17e19471d6da1c2aec994",
+  "baseUrl": "http://127.0.0.1:4611",
+  "gitHead": "203ea5cfa0d8037577c32d1bee1d18fd0651f650",
+  "testedCodeSha": "203ea5c+working",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-11-12T05:36:04.065Z",
+  "capturedAt": "2026-12-01T16:18:47.103Z",
   "scenarios": [
     {
       "tools": 10,
@@ -12,7 +12,7 @@
       "id": "01",
       "name": "منوی Tools گزارش‌ها، ورود/خروجی و پشتیبان‌گیری را بدون دلیل غیرفعالی باز می‌کند",
       "status": "pass",
-      "at": "2026-11-12T05:36:08.101Z"
+      "at": "2026-12-01T16:18:52.981Z"
     },
     {
       "heading": "Import / Export",
@@ -24,7 +24,7 @@
       "id": "02",
       "name": "Tools / Project CSV Import / Export پنجرهٔ واقعی تبادل را باز می‌کند",
       "status": "pass",
-      "at": "2026-11-12T05:36:08.918Z"
+      "at": "2026-12-01T16:18:53.939Z"
     },
     {
       "heading": "Backup / Recovery",
@@ -36,15 +36,15 @@
       "id": "03",
       "name": "Tools / Project Backup / Recovery پنجرهٔ پشتیبان‌گیری را باز می‌کند",
       "status": "pass",
-      "at": "2026-11-12T05:36:09.736Z"
+      "at": "2026-12-01T16:18:54.978Z"
     },
     {
       "administrationTabs": 6,
       "active": "backup",
       "id": "04",
-      "name": "منوی Administration ماتریس دسترسی، دسته‌ها، دوره‌ها و بازیابی را به پنجره‌های واقعی می‌رساند",
+      "name": "منوی Administration هر فرمان را به تب واقعی خودش می‌رساند و کلید دسترسی همان ردیف هم کار می‌کند",
       "status": "pass",
-      "at": "2026-11-12T05:36:12.986Z"
+      "at": "2026-12-01T16:18:59.780Z"
     },
     {
       "tabs": [
@@ -58,7 +58,7 @@
       "id": "05",
       "name": "تمام چهار پنجره هم‌زمان در نوار زبانه‌ها می‌مانند و با زبانه جابه‌جا می‌شوند",
       "status": "pass",
-      "at": "2026-11-12T05:36:14.852Z"
+      "at": "2026-12-01T16:19:02.112Z"
     },
     {
       "menus": [
@@ -74,7 +74,7 @@
       "id": "06",
       "name": "بازبین منوی مدیریت را نمی‌بیند اما پنجره‌های پروژه را فقط خواندنی باز می‌کند",
       "status": "pass",
-      "at": "2026-11-12T05:36:18.844Z"
+      "at": "2026-12-01T16:19:07.121Z"
     },
     {
       "direction": "rtl",
@@ -82,7 +82,7 @@
       "id": "07",
       "name": "چیدمان فارسی راست‌به‌چپ در ۱۲۸۰×۷۲۰ از منوی کانونیک بدون نشان تجاری بیرونی",
       "status": "pass",
-      "at": "2026-11-12T05:36:24.140Z"
+      "at": "2026-12-01T16:19:14.401Z"
     }
   ],
   "screenshots": [
@@ -92,6 +92,7 @@
     "04-backup-window.png",
     "05-administration-menu.png",
     "06-administration-window.png",
+    "06b-administration-hotkeys.png",
     "07-administration-recovery.png",
     "08-four-windows.png",
     "09-viewer-canonical.png",

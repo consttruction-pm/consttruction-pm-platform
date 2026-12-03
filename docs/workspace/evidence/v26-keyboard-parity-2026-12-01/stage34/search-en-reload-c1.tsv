@@ -1,0 +1,8 @@
+pass	locale	query	visible_count	row_ids
+en-reload-c1	en	save	1	shortcut.save-layout
+en-reload-c1	en	ذخیره	1	shortcut.save-layout
+en-reload-c1	en	ctrl+s	1	shortcut.save-layout
+en-reload-c1	en	Ctrl+S	1	shortcut.save-layout
+en-reload-c1	en	f9	2	shortcut.schedule,shortcut.schedule-options
+en-reload-c1	en	schedule	3	shortcut.window.schedule,shortcut.schedule,shortcut.schedule-options
+en-reload-c1	en	زمان	2	shortcut.schedule,shortcut.schedule-options

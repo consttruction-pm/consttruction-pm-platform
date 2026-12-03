@@ -1,0 +1,47 @@
+
+[01] Read model, table, Gantt and counters agree before any selection
+  captured activity-scope-v26\01-baseline-counts.png
+  PASS 01. Read model, table, Gantt and counters agree before any selection
+
+[02] Select All selects the full 250+ project, not just painted rows
+  captured activity-scope-v26\02-select-all-full-project.png
+  PASS 02. Select All selects the full 250+ project, not just painted rows
+
+[03] A Shift range selects the inclusive displayed interval and sets one primary row
+  captured activity-scope-v26\03-range-selection.png
+  PASS 03. A Shift range selects the inclusive displayed interval and sets one primary row
+
+[04] Ctrl subtracts one activity without clearing the rest of the selection
+  PASS 04. Ctrl subtracts one activity without clearing the rest of the selection
+
+[05] Search after Select All keeps the selection but narrows the scope count
+  captured activity-scope-v26\04-search-after-selection.png
+  PASS 05. Search after Select All keeps the selection but narrows the scope count
+
+[06] A Filters-dialog change after selection keeps it and recomputes the in-scope count
+  captured activity-scope-v26\05-filter-after-selection.png
+  PASS 06. A Filters-dialog change after selection keeps it and recomputes the in-scope count
+
+[07] Collapse and expand during Select All never narrows the selection
+  captured activity-scope-v26\06-collapse-during-selection.png
+  PASS 07. Collapse and expand during Select All never narrows the selection
+
+[08] Table and Gantt counts match under search and collapse
+  PASS 08. Table and Gantt counts match under search and collapse
+
+[09] Export All writes the complete read model with an API-derived id set
+  FAIL 09. Export All writes the complete read model with an API-derived id set
+
+FAILED: Error: ASSERTION_FAILED: scope summary is missing: همهٔ فعالیت‌ها: 254 ردیف از مدل خواندنی مرجع خروجی گرفته می‌شود
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:64:25)
+    at downloadExport (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:568:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:913:28
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:75:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:906:5)
+
+Error: ASSERTION_FAILED: scope summary is missing: همهٔ فعالیت‌ها: 254 ردیف از مدل خواندنی مرجع خروجی گرفته می‌شود
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:64:25)
+    at downloadExport (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:568:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:913:28
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:75:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-scope-v26.mjs:906:5)

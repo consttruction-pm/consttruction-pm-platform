@@ -1,0 +1,33 @@
+
+[01] The seeded population is persisted and readable without a row cap
+  PASS 01. The seeded population is persisted and readable without a row cap
+
+[02] The table draws every persisted activity and the last row is reachable
+  captured activity-scale-v26\01-full-population.png
+  PASS 02. The table draws every persisted activity and the last row is reachable
+
+[03] The Gantt renders one bar per visible activity in the same population
+  PASS 03. The Gantt renders one bar per visible activity in the same population
+
+[04] A quick filter narrows the rows while the authoritative snapshot keeps every activity
+  captured activity-scale-v26\02-filter-narrows.png
+  PASS 04. A quick filter narrows the rows while the authoritative snapshot keeps every activity
+
+[05] Collapsing every WBS branch hides rows without changing the authoritative snapshot
+  captured activity-scale-v26\03-collapsed-wbs.png
+  PASS 05. Collapsing every WBS branch hides rows without changing the authoritative snapshot
+
+[06] Hiding a column keeps every row and the schedule facts intact
+  captured activity-scale-v26\04-hidden-column.png
+  PASS 06. Hiding a column keeps every row and the schedule facts intact
+
+[07] A reload returns the whole population from the server
+  captured activity-scale-v26\05-after-reload.png
+  PASS 07. A reload returns the whole population from the server
+
+[08] The full population renders in a Persian RTL cell without overflow
+  captured activity-scale-v26\06-rtl-1366x768.png
+  PASS 08. The full population renders in a Persian RTL cell without overflow
+
+Scenarios: 8 passed, 0 failed
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\activity-scale-v26-audit-2026-12-01-qoder-iso\activity-scale-v26.json

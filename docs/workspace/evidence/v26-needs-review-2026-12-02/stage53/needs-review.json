@@ -1,0 +1,950 @@
+{
+  "contract": "cubi-needs-review-attribution.v1",
+  "baseUrl": "http://127.0.0.1:4767",
+  "gitHead": "490d201ee231ac4beca0012d420ea9e5966c2f60",
+  "testedCodeSha": "490d201ee231ac4beca0012d420ea9e5966c2f60",
+  "at": "2026-12-02T06:17:13.564Z",
+  "phases": [
+    "progress",
+    "documents",
+    "responsive"
+  ],
+  "steps": [
+    {
+      "name": "download_channel_probe_setup",
+      "at": "2026-12-02T06:17:14.436Z",
+      "page": {
+        "ok": true,
+        "result": {}
+      },
+      "browser": null,
+      "browserViaPageSession": {
+        "ok": true,
+        "result": {}
+      }
+    },
+    {
+      "name": "progress_before",
+      "at": "2026-12-02T06:17:20.266Z",
+      "form": true,
+      "statusSelect": true,
+      "selectedRow": "A130",
+      "historyRows": 0,
+      "detailHeader": "A130",
+      "editorText": "Activity StatusNot StartedIn ProgressCompleted % Complete Actual Start Actual Finish Remaining Duration Save progressRel"
+    },
+    {
+      "name": "progress_submit_timeline",
+      "at": "2026-12-02T06:17:29.503Z",
+      "samples": 56,
+      "formNeverMissing": false,
+      "statusSelectNeverMissing": false,
+      "missingWindows": [
+        [
+          260,
+          0,
+          0,
+          0
+        ]
+      ],
+      "firstWithHistory": [
+        464,
+        1,
+        1,
+        1
+      ],
+      "last": [
+        9029,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "progress_after_submit_settled",
+      "at": "2026-12-02T06:17:29.507Z",
+      "form": true,
+      "statusSelect": true,
+      "selectedRow": "A130",
+      "rowCount": 14,
+      "historyRows": 1,
+      "detailHeader": "A130",
+      "notice": null,
+      "noticeState": null,
+      "editorText": "Activity StatusNot StartedIn ProgressCompleted % Complete Actual Start Actual Finish Remaining Duration Save progressReload stored values"
+    },
+    {
+      "name": "progress_after_reselect",
+      "at": "2026-12-02T06:17:30.789Z",
+      "rowStillPresent": true,
+      "form": true,
+      "statusSelect": true,
+      "historyRows": 1,
+      "selectedRow": "A130"
+    },
+    {
+      "name": "login_button_text",
+      "at": "2026-12-02T06:17:31.060Z",
+      "label": "admin",
+      "found": "Project administrator مدیر پروژه\nPlanner",
+      "buttons": [
+        "Sign out"
+      ]
+    },
+    {
+      "name": "documents_login",
+      "at": "2026-12-02T06:17:34.166Z",
+      "role": "admin",
+      "ok": true
+    },
+    {
+      "name": "documents_register",
+      "at": "2026-12-02T06:17:36.773Z",
+      "opened": true,
+      "status": "loaded",
+      "rows": [],
+      "versionRows": [],
+      "downloadButtons": [],
+      "anchors": [],
+      "apiRequests": 4
+    },
+    {
+      "name": "documents_create_form_filled",
+      "at": "2026-12-02T06:17:37.512Z",
+      "id": true,
+      "title": true,
+      "file": "assigned"
+    },
+    {
+      "name": "documents_hash_state",
+      "at": "2026-12-02T06:17:37.707Z",
+      "hashed": true,
+      "expectedSha": "sha256:938e25dac639ea73fe1b3ad75465f8e85b93436f5b8ac0ea5300024257841993",
+      "chosen": "Selected probe-evidence.pdf · 58 B · sha256:938e25dac639ea73fe1b3ad75465f8e85b93436f5b8ac0",
+      "hashField": "sha256:938e25dac639ea73fe1b3ad75465f8e85b93436f5b8ac0ea5300024257841993",
+      "uploadDisabled": null,
+      "submitLabel": "Create document"
+    },
+    {
+      "name": "documents_after_create",
+      "at": "2026-12-02T06:17:52.732Z",
+      "rowPresent": false,
+      "status": "loaded",
+      "selected": "",
+      "notice": null,
+      "versionRows": [],
+      "downloadButtons": []
+    },
+    {
+      "name": "documents_product_download_click",
+      "at": "2026-12-02T06:17:58.879Z",
+      "rowSelectedForVersions": false,
+      "buttonClicked": false,
+      "filesBefore": [],
+      "filesAfter": [],
+      "downloadEvents": []
+    },
+    {
+      "name": "documents_after_download_click",
+      "at": "2026-12-02T06:17:58.882Z",
+      "notice": null,
+      "noticeState": null
+    },
+    {
+      "name": "blob_download_on_page_session",
+      "at": "2026-12-02T06:17:59.115Z",
+      "created": "clicked:probe-page-session.txt",
+      "landed": true,
+      "dir": [
+        "probe-page-session.txt"
+      ]
+    },
+    {
+      "name": "downloads_seen_via_cdp",
+      "at": "2026-12-02T06:17:59.116Z",
+      "count": 12,
+      "sample": [
+        {
+          "via": "Browser.downloadWillBegin",
+          "frameId": "90B9F71E858160FCB11DE54709077127",
+          "guid": "6487bdbb-1ffd-464d-9a65-c8cea69635bc",
+          "url": "blob:http://127.0.0.1:4767/dac31126-0b6f-4425-86fd-ae4ce7e932d5",
+          "suggestedFilename": "probe-page-session.txt"
+        },
+        {
+          "via": "Page.downloadWillBegin",
+          "frameId": "90B9F71E858160FCB11DE54709077127",
+          "guid": "6487bdbb-1ffd-464d-9a65-c8cea69635bc",
+          "url": "blob:http://127.0.0.1:4767/dac31126-0b6f-4425-86fd-ae4ce7e932d5",
+          "suggestedFilename": "probe-page-session.txt"
+        },
+        {
+          "via": "Browser.downloadProgress",
+          "guid": "6487bdbb-1ffd-464d-9a65-c8cea69635bc",
+          "totalBytes": 32,
+          "receivedBytes": 0,
+          "state": "inProgress"
+        },
+        {
+          "via": "Page.downloadProgress",
+          "guid": "6487bdbb-1ffd-464d-9a65-c8cea69635bc",
+          "totalBytes": 32,
+          "receivedBytes": 0,
+          "state": "inProgress"
+        }
+      ]
+    },
+    {
+      "name": "blob_download_on_browser_session",
+      "at": "2026-12-02T06:17:59.585Z",
+      "endpoint": "ws://127.0.0.1:64675/devtools/browser/<id>",
+      "set": {
+        "ok": true,
+        "result": {}
+      },
+      "attempt": {
+        "created": "clicked:probe-browser-session.txt",
+        "landed": true,
+        "dir": [
+          "probe-browser-session.txt",
+          "probe-page-session.txt"
+        ]
+      }
+    },
+    {
+      "name": "responsive_1280x720",
+      "at": "2026-12-02T06:18:03.021Z",
+      "viewport": [
+        1280,
+        720
+      ],
+      "workspace": {
+        "overflowY": "auto",
+        "scrollHeight": 540,
+        "clientHeight": 521,
+        "maxScrollTop": 19,
+        "rectTop": 139,
+        "rectBottom": 660
+      },
+      "parts": [
+        {
+          "sel": ".cp-p6",
+          "top": 0,
+          "bottom": 674,
+          "height": 674,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-workspace",
+          "top": 139,
+          "bottom": 679,
+          "height": 540,
+          "minHeight": "540px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 0 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-shell",
+          "top": 139,
+          "bottom": 679,
+          "height": 540,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 1 auto",
+          "display": "grid"
+        },
+        null,
+        {
+          "sel": ".cp-menubar",
+          "top": 23,
+          "bottom": 47,
+          "height": 24,
+          "minHeight": "24px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-toolbar",
+          "top": 47,
+          "bottom": 73,
+          "height": 26,
+          "minHeight": "26px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        null,
+        {
+          "sel": ".cp-main",
+          "top": 139,
+          "bottom": 679,
+          "height": 540,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "grid"
+        },
+        {
+          "sel": "#cp-activity-grid",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-details",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-p6-module-stage",
+          "top": 139,
+          "bottom": 679,
+          "height": 540,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "auto",
+          "flex": "1 1 auto",
+          "display": "flex"
+        }
+      ],
+      "overflowers": [
+        {
+          "path": "section.cp-workspace.cp-p6-workspace",
+          "bottom": 679,
+          "height": 540
+        },
+        {
+          "path": "div.cp-p6-shell",
+          "bottom": 679,
+          "height": 540
+        },
+        {
+          "path": "nav.cp-menu.cp-p6-rail",
+          "bottom": 679,
+          "height": 540
+        },
+        {
+          "path": "div.cp-tool-rail-scroll",
+          "bottom": 675,
+          "height": 532
+        },
+        {
+          "path": "div.cp-tool-family",
+          "bottom": 896,
+          "height": 753
+        },
+        {
+          "path": "div.cp-tool-family-buttons",
+          "bottom": 879,
+          "height": 725
+        },
+        {
+          "path": "button.cp-tool-btn.cp-rail-button",
+          "bottom": 681,
+          "height": 32
+        },
+        {
+          "path": "span.cp-tool-grip",
+          "bottom": 681,
+          "height": 32
+        },
+        {
+          "path": "svg.cp-icon",
+          "bottom": 670,
+          "height": 9
+        },
+        {
+          "path": "path",
+          "bottom": 667,
+          "height": 5
+        }
+      ],
+      "details": {
+        "top": 0,
+        "bottom": 0,
+        "fullyInside": true
+      },
+      "documentScroll": 0,
+      "bodyScroll": 0
+    },
+    {
+      "name": "responsive_1366x768",
+      "at": "2026-12-02T06:18:04.373Z",
+      "viewport": [
+        1366,
+        768
+      ],
+      "workspace": {
+        "overflowY": "auto",
+        "scrollHeight": 569,
+        "clientHeight": 569,
+        "maxScrollTop": 0,
+        "rectTop": 139,
+        "rectBottom": 708
+      },
+      "parts": [
+        {
+          "sel": ".cp-p6",
+          "top": 0,
+          "bottom": 722,
+          "height": 722,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-workspace",
+          "top": 139,
+          "bottom": 708,
+          "height": 569,
+          "minHeight": "540px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 0 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-shell",
+          "top": 139,
+          "bottom": 708,
+          "height": 569,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 1 auto",
+          "display": "grid"
+        },
+        null,
+        {
+          "sel": ".cp-menubar",
+          "top": 23,
+          "bottom": 47,
+          "height": 24,
+          "minHeight": "24px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-toolbar",
+          "top": 47,
+          "bottom": 73,
+          "height": 26,
+          "minHeight": "26px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        null,
+        {
+          "sel": ".cp-main",
+          "top": 139,
+          "bottom": 708,
+          "height": 569,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "grid"
+        },
+        {
+          "sel": "#cp-activity-grid",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-details",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-p6-module-stage",
+          "top": 139,
+          "bottom": 708,
+          "height": 569,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "auto",
+          "flex": "1 1 auto",
+          "display": "flex"
+        }
+      ],
+      "overflowers": [
+        {
+          "path": "div.cp-tool-family",
+          "bottom": 896,
+          "height": 753
+        },
+        {
+          "path": "div.cp-tool-family-buttons",
+          "bottom": 879,
+          "height": 725
+        },
+        {
+          "path": "button.cp-tool-btn.cp-rail-button",
+          "bottom": 714,
+          "height": 32
+        },
+        {
+          "path": "span.cp-tool-grip",
+          "bottom": 714,
+          "height": 32
+        },
+        {
+          "path": "button.cp-tool-btn.cp-rail-button",
+          "bottom": 747,
+          "height": 32
+        },
+        {
+          "path": "span.cp-tool-grip",
+          "bottom": 747,
+          "height": 32
+        },
+        {
+          "path": "svg.cp-icon",
+          "bottom": 736,
+          "height": 9
+        },
+        {
+          "path": "path",
+          "bottom": 733,
+          "height": 5
+        },
+        {
+          "path": "svg.cp-icon",
+          "bottom": 740,
+          "height": 18
+        },
+        {
+          "path": "path",
+          "bottom": 738,
+          "height": 14
+        }
+      ],
+      "details": {
+        "top": 0,
+        "bottom": 0,
+        "fullyInside": true
+      },
+      "documentScroll": 0,
+      "bodyScroll": 0
+    },
+    {
+      "name": "responsive_1920x1080",
+      "at": "2026-12-02T06:18:05.746Z",
+      "viewport": [
+        1920,
+        1080
+      ],
+      "workspace": {
+        "overflowY": "auto",
+        "scrollHeight": 881,
+        "clientHeight": 881,
+        "maxScrollTop": 0,
+        "rectTop": 139,
+        "rectBottom": 1020
+      },
+      "parts": [
+        {
+          "sel": ".cp-p6",
+          "top": 0,
+          "bottom": 1034,
+          "height": 1034,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-workspace",
+          "top": 139,
+          "bottom": 1020,
+          "height": 881,
+          "minHeight": "540px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 0 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-shell",
+          "top": 139,
+          "bottom": 1020,
+          "height": 881,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 1 auto",
+          "display": "grid"
+        },
+        null,
+        {
+          "sel": ".cp-menubar",
+          "top": 23,
+          "bottom": 47,
+          "height": 24,
+          "minHeight": "24px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-toolbar",
+          "top": 47,
+          "bottom": 73,
+          "height": 26,
+          "minHeight": "26px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        null,
+        {
+          "sel": ".cp-main",
+          "top": 139,
+          "bottom": 1020,
+          "height": 881,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "grid"
+        },
+        {
+          "sel": "#cp-activity-grid",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-details",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-p6-module-stage",
+          "top": 139,
+          "bottom": 1020,
+          "height": 881,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "auto",
+          "flex": "1 1 auto",
+          "display": "flex"
+        }
+      ],
+      "overflowers": [
+        {
+          "path": "div.cp-tool-family",
+          "bottom": 1025,
+          "height": 126
+        },
+        {
+          "path": "button.cp-tool-add-remove",
+          "bottom": 1023,
+          "height": 14
+        },
+        {
+          "path": "svg.cp-icon",
+          "bottom": 1022,
+          "height": 11
+        },
+        {
+          "path": "div.cp-tool-family",
+          "bottom": 1187,
+          "height": 159
+        },
+        {
+          "path": "div.cp-tool-family-head",
+          "bottom": 1038,
+          "height": 10
+        },
+        {
+          "path": "button.cp-tool-family-handle",
+          "bottom": 1038,
+          "height": 10
+        },
+        {
+          "path": "svg.cp-icon",
+          "bottom": 1040,
+          "height": 12
+        },
+        {
+          "path": "path",
+          "bottom": 1037,
+          "height": 6
+        },
+        {
+          "path": "div.cp-tool-family-buttons",
+          "bottom": 1170,
+          "height": 131
+        },
+        {
+          "path": "button.cp-tool-btn.cp-rail-button",
+          "bottom": 1071,
+          "height": 32
+        }
+      ],
+      "details": {
+        "top": 0,
+        "bottom": 0,
+        "fullyInside": true
+      },
+      "documentScroll": 0,
+      "bodyScroll": 0
+    },
+    {
+      "name": "responsive_844x390",
+      "at": "2026-12-02T06:18:07.120Z",
+      "viewport": [
+        844,
+        390
+      ],
+      "workspace": {
+        "overflowY": "auto",
+        "scrollHeight": 520,
+        "clientHeight": 191,
+        "maxScrollTop": 329,
+        "rectTop": 139,
+        "rectBottom": 330
+      },
+      "parts": [
+        {
+          "sel": ".cp-p6",
+          "top": 0,
+          "bottom": 344,
+          "height": 344,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-workspace",
+          "top": 139,
+          "bottom": 659,
+          "height": 520,
+          "minHeight": "520px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 0 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-p6-shell",
+          "top": 139,
+          "bottom": 659,
+          "height": 520,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "1 1 auto",
+          "display": "grid"
+        },
+        null,
+        {
+          "sel": ".cp-menubar",
+          "top": 23,
+          "bottom": 47,
+          "height": 24,
+          "minHeight": "24px",
+          "maxHeight": "none",
+          "overflowY": "auto",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        {
+          "sel": ".cp-toolbar",
+          "top": 47,
+          "bottom": 73,
+          "height": 26,
+          "minHeight": "26px",
+          "maxHeight": "none",
+          "overflowY": "visible",
+          "flex": "0 1 auto",
+          "display": "flex"
+        },
+        null,
+        {
+          "sel": ".cp-main",
+          "top": 139,
+          "bottom": 659,
+          "height": 520,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "grid"
+        },
+        {
+          "sel": "#cp-activity-grid",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-details",
+          "top": 0,
+          "bottom": 0,
+          "height": 0,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "hidden",
+          "flex": "0 1 auto",
+          "display": "none"
+        },
+        {
+          "sel": "#cp-p6-module-stage",
+          "top": 139,
+          "bottom": 659,
+          "height": 520,
+          "minHeight": "0px",
+          "maxHeight": "none",
+          "overflowY": "auto",
+          "flex": "1 1 auto",
+          "display": "flex"
+        }
+      ],
+      "overflowers": [
+        {
+          "path": "section.cp-workspace.cp-p6-workspace",
+          "bottom": 659,
+          "height": 520
+        },
+        {
+          "path": "div.cp-p6-shell",
+          "bottom": 659,
+          "height": 520
+        },
+        {
+          "path": "nav.cp-menu.cp-p6-rail",
+          "bottom": 659,
+          "height": 520
+        },
+        {
+          "path": "div.cp-tool-rail-scroll",
+          "bottom": 655,
+          "height": 512
+        },
+        {
+          "path": "div.cp-tool-family",
+          "bottom": 896,
+          "height": 753
+        },
+        {
+          "path": "div.cp-tool-family-buttons",
+          "bottom": 879,
+          "height": 725
+        },
+        {
+          "path": "button.cp-tool-btn.cp-rail-button",
+          "bottom": 351,
+          "height": 32
+        },
+        {
+          "path": "span.cp-tool-grip",
+          "bottom": 351,
+          "height": 32
+        },
+        {
+          "path": "svg.cp-icon",
+          "bottom": 340,
+          "height": 9
+        },
+        {
+          "path": "path",
+          "bottom": 337,
+          "height": 5
+        }
+      ],
+      "details": {
+        "top": 0,
+        "bottom": 0,
+        "fullyInside": true
+      },
+      "documentScroll": 0,
+      "bodyScroll": 0
+    },
+    {
+      "name": "writes_seen",
+      "at": "2026-12-02T06:18:07.163Z",
+      "writes": [
+        "POST http://127.0.0.1:4767/api/projects/preview-rps-01/open",
+        "PATCH http://127.0.0.1:4767/api/projects/preview-rps-01/p6/activities/A130",
+        "POST http://127.0.0.1:4767/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:4767/api/projects/preview-rps-01/open"
+      ]
+    },
+    {
+      "name": "exceptions",
+      "at": "2026-12-02T06:18:07.164Z",
+      "count": 0,
+      "sample": []
+    },
+    {
+      "name": "artifacts",
+      "at": "2026-12-02T06:18:07.166Z",
+      "outDir": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage53",
+      "downloadsDir": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage53\\downloads",
+      "exists": true
+    }
+  ]
+}

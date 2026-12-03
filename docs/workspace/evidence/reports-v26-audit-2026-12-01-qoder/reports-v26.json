@@ -1,0 +1,24 @@
+{
+  "contract": "cubi-reports-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:39:30.035Z",
+  "activityReportId": "E2E-RPT-ACT-MX4DZ5KS",
+  "resourceReportId": "E2E-RPT-RES-MX4DZ5KS",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: register starts with 2 reports\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/reports-v26.mjs:62:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/reports-v26.mjs:299:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/reports-v26.mjs:73:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/reports-v26.mjs:295:5)",
+      "id": "01",
+      "name": "فهرست گزارش خالی است و کاتالوگ سه موضوع و کنترل ساخت دارد",
+      "status": "fail",
+      "at": "2026-12-01T07:39:46.794Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:39:46.794Z"
+}
