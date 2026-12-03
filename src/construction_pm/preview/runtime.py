@@ -1639,8 +1639,18 @@ class PreviewAIPermissionAdapter:
             or active_session.tenant_id != proposal.tenant_id
         ):
             return False
-        project = self.store.get_for_user(proposal.tenant_id, proposal.project_id, subject_id)
-        if project is None or str(project.revision) != proposal.project_revision_id:
+        try:
+            project_context = self.lifecycle_api.open_project(
+                active_session.session_id,
+                proposal.project_id,
+                now=datetime.now(timezone.utc),
+            )
+        except (ProjectLifecycleError, SessionError):
+            return False
+        if (
+            project_context.tenant_id != proposal.tenant_id
+            or str(project_context.revision) != proposal.project_revision_id
+        ):
             return False
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
