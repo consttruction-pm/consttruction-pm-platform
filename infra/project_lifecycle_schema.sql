@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS project_lifecycle_memberships (
     tenant_id TEXT NOT NULL,
     project_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
+    project_role TEXT NOT NULL DEFAULT 'viewer',
     PRIMARY KEY (tenant_id, project_id, user_id),
     FOREIGN KEY (tenant_id, project_id)
         REFERENCES project_lifecycle_projects(tenant_id, project_id)
@@ -100,6 +101,22 @@ CREATE TABLE IF NOT EXISTS project_lifecycle_memberships (
 
 CREATE INDEX IF NOT EXISTS idx_project_lifecycle_memberships_user
     ON project_lifecycle_memberships (tenant_id, user_id);
+ALTER TABLE project_lifecycle_memberships
+    ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer';
+
+CREATE TABLE IF NOT EXISTS project_org_binding (
+    tenant_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL,
+    linked_by_user_id TEXT NOT NULL DEFAULT '',
+    linked_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, project_id),
+    FOREIGN KEY (tenant_id, project_id)
+        REFERENCES project_lifecycle_projects(tenant_id, project_id)
+        ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_project_org_binding_organization
+    ON project_org_binding (tenant_id, organization_id);
 
 CREATE TABLE IF NOT EXISTS project_lifecycle_status_event (
     tenant_id TEXT NOT NULL,
