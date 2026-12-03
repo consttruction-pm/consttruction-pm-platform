@@ -1,0 +1,503 @@
+{
+ "document": "P6 Professional Reporting Guide",
+ "edition": "V26",
+ "pdf": "p6-professional-reporting-guide.pdf",
+ "pages": 47,
+ "entries": [
+  {
+   "depth": 0,
+   "title": "Contents",
+   "page": 3
+  },
+  {
+   "depth": 0,
+   "title": "1 About This Guide",
+   "page": 5
+  },
+  {
+   "depth": 0,
+   "title": "2 Producing Reports and Graphics",
+   "page": 6
+  },
+  {
+   "depth": 1,
+   "title": "Report Basics",
+   "page": 6
+  },
+  {
+   "depth": 2,
+   "title": "Reporting features",
+   "page": 6
+  },
+  {
+   "depth": 2,
+   "title": "Report Wizard",
+   "page": 7
+  },
+  {
+   "depth": 2,
+   "title": "Create a new report with the Report Wizard",
+   "page": 7
+  },
+  {
+   "depth": 2,
+   "title": "Modify a report with the Report Wizard",
+   "page": 8
+  },
+  {
+   "depth": 2,
+   "title": "Report Editor",
+   "page": 8
+  },
+  {
+   "depth": 2,
+   "title": "Preview a report",
+   "page": 9
+  },
+  {
+   "depth": 2,
+   "title": "Print a report",
+   "page": 10
+  },
+  {
+   "depth": 2,
+   "title": "Copy a report",
+   "page": 12
+  },
+  {
+   "depth": 2,
+   "title": "Import a report",
+   "page": 12
+  },
+  {
+   "depth": 2,
+   "title": "Export a report",
+   "page": 12
+  },
+  {
+   "depth": 2,
+   "title": "Delete a report",
+   "page": 13
+  },
+  {
+   "depth": 2,
+   "title": "Format numbers in reports",
+   "page": 13
+  },
+  {
+   "depth": 2,
+   "title": "Create default headers, footers, and custom labels for reports (P6 EPPM Only)",
+   "page": 13
+  },
+  {
+   "depth": 1,
+   "title": "Working with Report Groups",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Create a report group",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Edit a report group",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Add a report to a report group",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Remove a report from a report group",
+   "page": 14
+  },
+  {
+   "depth": 2,
+   "title": "Delete report groups",
+   "page": 15
+  },
+  {
+   "depth": 1,
+   "title": "Working with Report Batches",
+   "page": 15
+  },
+  {
+   "depth": 2,
+   "title": "Create a report batch",
+   "page": 15
+  },
+  {
+   "depth": 2,
+   "title": "Add a report to a report batch",
+   "page": 15
+  },
+  {
+   "depth": 2,
+   "title": "Remove a report from a report batch",
+   "page": 16
+  },
+  {
+   "depth": 2,
+   "title": "Delete a report batch",
+   "page": 16
+  },
+  {
+   "depth": 2,
+   "title": "Print a report batch",
+   "page": 16
+  },
+  {
+   "depth": 2,
+   "title": "Run a report batch from the command line",
+   "page": 18
+  },
+  {
+   "depth": 1,
+   "title": "Using the Report Editor to Modify Reports",
+   "page": 21
+  },
+  {
+   "depth": 2,
+   "title": "Report Editor window",
+   "page": 22
+  },
+  {
+   "depth": 2,
+   "title": "Basic Procedures",
+   "page": 26
+  },
+  {
+   "depth": 3,
+   "title": "Copy and paste cells",
+   "page": 26
+  },
+  {
+   "depth": 3,
+   "title": "Cut and paste cells",
+   "page": 26
+  },
+  {
+   "depth": 3,
+   "title": "Add a report title",
+   "page": 26
+  },
+  {
+   "depth": 3,
+   "title": "Define default text styles for reports",
+   "page": 27
+  },
+  {
+   "depth": 3,
+   "title": "Define a report header and footer",
+   "page": 27
+  },
+  {
+   "depth": 3,
+   "title": "Define page setup options for a report",
+   "page": 29
+  },
+  {
+   "depth": 3,
+   "title": "Change report margins",
+   "page": 29
+  },
+  {
+   "depth": 3,
+   "title": "Add a background image to a report",
+   "page": 29
+  },
+  {
+   "depth": 3,
+   "title": "Remove a background image from a report",
+   "page": 30
+  },
+  {
+   "depth": 3,
+   "title": "Add comments to reports",
+   "page": 30
+  },
+  {
+   "depth": 3,
+   "title": "Add comments when running a report",
+   "page": 30
+  },
+  {
+   "depth": 3,
+   "title": "Indicate hierarchy levels in reports",
+   "page": 31
+  },
+  {
+   "depth": 3,
+   "title": "Specify a timeperiod for a report",
+   "page": 31
+  },
+  {
+   "depth": 2,
+   "title": "Advanced Procedures",
+   "page": 32
+  },
+  {
+   "depth": 3,
+   "title": "Working with Data Sources",
+   "page": 32
+  },
+  {
+   "depth": 4,
+   "title": "Data sources in reports",
+   "page": 32
+  },
+  {
+   "depth": 4,
+   "title": "Add a data source to a report",
+   "page": 32
+  },
+  {
+   "depth": 4,
+   "title": "Add an embedded data source to a report",
+   "page": 33
+  },
+  {
+   "depth": 4,
+   "title": "Copy a data source",
+   "page": 33
+  },
+  {
+   "depth": 4,
+   "title": "Cut and paste a data source",
+   "page": 33
+  },
+  {
+   "depth": 4,
+   "title": "Define layout options for a data source",
+   "page": 34
+  },
+  {
+   "depth": 4,
+   "title": "Sort report records",
+   "page": 34
+  },
+  {
+   "depth": 4,
+   "title": "Change the sort order of report records",
+   "page": 34
+  },
+  {
+   "depth": 4,
+   "title": "Filter a data source",
+   "page": 34
+  },
+  {
+   "depth": 4,
+   "title": "Delete a data source filter",
+   "page": 35
+  },
+  {
+   "depth": 4,
+   "title": "Delete a data source from a report",
+   "page": 35
+  },
+  {
+   "depth": 4,
+   "title": "Delete a data source that contains embedded data sources",
+   "page": 35
+  },
+  {
+   "depth": 3,
+   "title": "Working with Rows",
+   "page": 36
+  },
+  {
+   "depth": 4,
+   "title": "Add a row to a report",
+   "page": 36
+  },
+  {
+   "depth": 4,
+   "title": "Copy a row",
+   "page": 37
+  },
+  {
+   "depth": 4,
+   "title": "Cut and paste a row",
+   "page": 37
+  },
+  {
+   "depth": 4,
+   "title": "Filter a report row",
+   "page": 37
+  },
+  {
+   "depth": 4,
+   "title": "Delete a row filter",
+   "page": 37
+  },
+  {
+   "depth": 4,
+   "title": "Delete a row from a report",
+   "page": 37
+  },
+  {
+   "depth": 3,
+   "title": "Working with Text Cells",
+   "page": 37
+  },
+  {
+   "depth": 4,
+   "title": "Text cell types",
+   "page": 38
+  },
+  {
+   "depth": 4,
+   "title": "Add a field data or field title cell to a report",
+   "page": 38
+  },
+  {
+   "depth": 4,
+   "title": "Show time distributions in a report",
+   "page": 38
+  },
+  {
+   "depth": 4,
+   "title": "Add a variable cell to a report",
+   "page": 39
+  },
+  {
+   "depth": 4,
+   "title": "Add a custom text cell to a report",
+   "page": 39
+  },
+  {
+   "depth": 4,
+   "title": "Format text in a text cell",
+   "page": 39
+  },
+  {
+   "depth": 4,
+   "title": "Specify text cell width and alignment in a row",
+   "page": 39
+  },
+  {
+   "depth": 4,
+   "title": "Change text cell color",
+   "page": 40
+  },
+  {
+   "depth": 4,
+   "title": "Add a border to a text cell",
+   "page": 40
+  },
+  {
+   "depth": 4,
+   "title": "Remove borders from a text cell",
+   "page": 40
+  },
+  {
+   "depth": 4,
+   "title": "Add HTML links to a text cell",
+   "page": 40
+  },
+  {
+   "depth": 4,
+   "title": "Disable HTML links in a text cell",
+   "page": 41
+  },
+  {
+   "depth": 4,
+   "title": "Filter a text cell",
+   "page": 41
+  },
+  {
+   "depth": 4,
+   "title": "Delete a text cell filter",
+   "page": 41
+  },
+  {
+   "depth": 4,
+   "title": "Delete a text cell from a report",
+   "page": 41
+  },
+  {
+   "depth": 3,
+   "title": "Working with Line Cells",
+   "page": 42
+  },
+  {
+   "depth": 4,
+   "title": "Add a line cell to a report",
+   "page": 42
+  },
+  {
+   "depth": 4,
+   "title": "Specify line cell width and position in a row",
+   "page": 42
+  },
+  {
+   "depth": 4,
+   "title": "Delete a line cell from a report",
+   "page": 42
+  },
+  {
+   "depth": 3,
+   "title": "Working with Image Cells",
+   "page": 42
+  },
+  {
+   "depth": 4,
+   "title": "Add an image cell to a report",
+   "page": 42
+  },
+  {
+   "depth": 4,
+   "title": "Specify image cell width and position in a row",
+   "page": 43
+  },
+  {
+   "depth": 4,
+   "title": "Add HTML links to an image cell",
+   "page": 43
+  },
+  {
+   "depth": 4,
+   "title": "Disable HTML links in image cells",
+   "page": 44
+  },
+  {
+   "depth": 4,
+   "title": "Define HTML print settings for an image cell",
+   "page": 44
+  },
+  {
+   "depth": 4,
+   "title": "Delete an image cell from a report",
+   "page": 44
+  },
+  {
+   "depth": 1,
+   "title": "Producing Graphics",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Print features",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Print a layout or window data",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Change page setup options",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Select a specific printer to print a layout",
+   "page": 46
+  }
+ ]
+}

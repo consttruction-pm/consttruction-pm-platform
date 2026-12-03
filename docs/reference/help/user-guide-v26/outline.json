@@ -1,0 +1,2798 @@
+{
+ "document": "P6 Professional User Guide",
+ "edition": "V26",
+ "pdf": "p6-professional-user-guide.pdf",
+ "pages": 266,
+ "entries": [
+  {
+   "depth": 0,
+   "title": "Contents",
+   "page": 3
+  },
+  {
+   "depth": 0,
+   "title": "1 Welcome",
+   "page": 17
+  },
+  {
+   "depth": 1,
+   "title": "Using the P6 Professional User's Guide",
+   "page": 17
+  },
+  {
+   "depth": 1,
+   "title": "Introducing P6 Professional",
+   "page": 17
+  },
+  {
+   "depth": 1,
+   "title": "About P6 Professional Standalone",
+   "page": 18
+  },
+  {
+   "depth": 0,
+   "title": "2 Understanding Project Management",
+   "page": 20
+  },
+  {
+   "depth": 1,
+   "title": "Why Use P6 Professional?",
+   "page": 20
+  },
+  {
+   "depth": 2,
+   "title": "Why Use P6 Professional in an P6 EPPM environment?",
+   "page": 20
+  },
+  {
+   "depth": 1,
+   "title": "Your Role in the Organization",
+   "page": 21
+  },
+  {
+   "depth": 1,
+   "title": "P6 Professional Process Overview",
+   "page": 23
+  },
+  {
+   "depth": 1,
+   "title": "Planning, Controlling, and Managing Projects",
+   "page": 23
+  },
+  {
+   "depth": 0,
+   "title": "3 Getting Started",
+   "page": 26
+  },
+  {
+   "depth": 1,
+   "title": "About Consent Notices",
+   "page": 26
+  },
+  {
+   "depth": 2,
+   "title": "Viewing Your PI Data in P6 Professional",
+   "page": 26
+  },
+  {
+   "depth": 1,
+   "title": "Workspace Basics",
+   "page": 26
+  },
+  {
+   "depth": 2,
+   "title": "Symbols",
+   "page": 26
+  },
+  {
+   "depth": 2,
+   "title": "Using main windows",
+   "page": 29
+  },
+  {
+   "depth": 2,
+   "title": "Using Hint Help",
+   "page": 31
+  },
+  {
+   "depth": 2,
+   "title": "Using the Status Bar and Layout Options bar",
+   "page": 31
+  },
+  {
+   "depth": 2,
+   "title": "Display window details",
+   "page": 32
+  },
+  {
+   "depth": 2,
+   "title": "Tile windows horizontally or vertically",
+   "page": 32
+  },
+  {
+   "depth": 2,
+   "title": "Wizards",
+   "page": 33
+  },
+  {
+   "depth": 2,
+   "title": "Navigate wizards",
+   "page": 33
+  },
+  {
+   "depth": 2,
+   "title": "Select and assign information",
+   "page": 33
+  },
+  {
+   "depth": 2,
+   "title": "Global data vs. project-specific data",
+   "page": 34
+  },
+  {
+   "depth": 2,
+   "title": "Use shortcut menus",
+   "page": 34
+  },
+  {
+   "depth": 2,
+   "title": "Select multiple items",
+   "page": 35
+  },
+  {
+   "depth": 2,
+   "title": "Quickly enter the same text in multiple table rows",
+   "page": 35
+  },
+  {
+   "depth": 2,
+   "title": "Copy and paste a range of cells",
+   "page": 35
+  },
+  {
+   "depth": 2,
+   "title": "Using the HTML editor",
+   "page": 37
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 39
+  },
+  {
+   "depth": 2,
+   "title": "Using Shortcut Keys",
+   "page": 39
+  },
+  {
+   "depth": 1,
+   "title": "Setting User Preferences",
+   "page": 40
+  },
+  {
+   "depth": 2,
+   "title": "Define user preferences",
+   "page": 40
+  },
+  {
+   "depth": 2,
+   "title": "Define how to display time information",
+   "page": 41
+  },
+  {
+   "depth": 2,
+   "title": "Specify a format for dates",
+   "page": 42
+  },
+  {
+   "depth": 2,
+   "title": "Select a view currency",
+   "page": 42
+  },
+  {
+   "depth": 2,
+   "title": "Specify a format for currency",
+   "page": 42
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 42
+  },
+  {
+   "depth": 2,
+   "title": "Enter email settings",
+   "page": 42
+  },
+  {
+   "depth": 2,
+   "title": "Set wizard options",
+   "page": 43
+  },
+  {
+   "depth": 2,
+   "title": "Change my password",
+   "page": 43
+  },
+  {
+   "depth": 2,
+   "title": "Set startup options",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Define the range of financial periods to display in columns",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Set resource analysis options",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Select startup filters",
+   "page": 46
+  },
+  {
+   "depth": 2,
+   "title": "Load resource summary data at startup",
+   "page": 46
+  },
+  {
+   "depth": 2,
+   "title": "Select calculation options for resource and role assignments",
+   "page": 47
+  },
+  {
+   "depth": 0,
+   "title": "4 Structuring Projects",
+   "page": 48
+  },
+  {
+   "depth": 1,
+   "title": "Understanding Project Management",
+   "page": 48
+  },
+  {
+   "depth": 2,
+   "title": "Enterprise Project Structure overview",
+   "page": 48
+  },
+  {
+   "depth": 2,
+   "title": "Defining the Enterprise Project Structure",
+   "page": 48
+  },
+  {
+   "depth": 2,
+   "title": "Set up the EPS structure",
+   "page": 49
+  },
+  {
+   "depth": 2,
+   "title": "Add a project to the EPS hierarchy",
+   "page": 49
+  },
+  {
+   "depth": 2,
+   "title": "Show or hide details in the EPS hierarchy",
+   "page": 49
+  },
+  {
+   "depth": 2,
+   "title": "Use status for filtering projects in the EPS",
+   "page": 50
+  },
+  {
+   "depth": 2,
+   "title": "Delete an EPS node or project",
+   "page": 50
+  },
+  {
+   "depth": 2,
+   "title": "Copy an EPS node or project",
+   "page": 50
+  },
+  {
+   "depth": 1,
+   "title": "Working with and defining the OBS",
+   "page": 51
+  },
+  {
+   "depth": 2,
+   "title": "Organizational breakdown structure (OBS) overview",
+   "page": 51
+  },
+  {
+   "depth": 2,
+   "title": "Setting up the OBS",
+   "page": 51
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 52
+  },
+  {
+   "depth": 2,
+   "title": "Add an OBS element",
+   "page": 52
+  },
+  {
+   "depth": 2,
+   "title": "Assign an OBS element to a WBS element",
+   "page": 52
+  },
+  {
+   "depth": 2,
+   "title": "Edit an OBS element",
+   "page": 53
+  },
+  {
+   "depth": 2,
+   "title": "Delete an OBS element",
+   "page": 53
+  },
+  {
+   "depth": 2,
+   "title": "View the OBS chart display",
+   "page": 53
+  },
+  {
+   "depth": 2,
+   "title": "Change the OBS chart display",
+   "page": 53
+  },
+  {
+   "depth": 1,
+   "title": "Defining Resources and Roles",
+   "page": 54
+  },
+  {
+   "depth": 2,
+   "title": "Resources",
+   "page": 54
+  },
+  {
+   "depth": 3,
+   "title": "Resources",
+   "page": 54
+  },
+  {
+   "depth": 3,
+   "title": "Add a resource",
+   "page": 54
+  },
+  {
+   "depth": 3,
+   "title": "Adding resources using a wizard",
+   "page": 56
+  },
+  {
+   "depth": 3,
+   "title": "View resources",
+   "page": 56
+  },
+  {
+   "depth": 3,
+   "title": "Define resource shifts",
+   "page": 56
+  },
+  {
+   "depth": 3,
+   "title": "Display resource details",
+   "page": 57
+  },
+  {
+   "depth": 3,
+   "title": "Calculating cost when using multiple resource rates",
+   "page": 57
+  },
+  {
+   "depth": 3,
+   "title": "Having a discussion with team members",
+   "page": 58
+  },
+  {
+   "depth": 2,
+   "title": "Roles",
+   "page": 58
+  },
+  {
+   "depth": 3,
+   "title": "Roles",
+   "page": 58
+  },
+  {
+   "depth": 3,
+   "title": "Add a role",
+   "page": 59
+  },
+  {
+   "depth": 3,
+   "title": "Define price/unit rates for roles over time",
+   "page": 59
+  },
+  {
+   "depth": 3,
+   "title": "Define role limits over time",
+   "page": 60
+  },
+  {
+   "depth": 3,
+   "title": "Assign roles to activities",
+   "page": 60
+  },
+  {
+   "depth": 3,
+   "title": "Assign roles to resources from the Resources window",
+   "page": 61
+  },
+  {
+   "depth": 3,
+   "title": "Assign roles to resources from the Roles dialog box",
+   "page": 61
+  },
+  {
+   "depth": 3,
+   "title": "View roles",
+   "page": 61
+  },
+  {
+   "depth": 3,
+   "title": "Edit resource information",
+   "page": 62
+  },
+  {
+   "depth": 1,
+   "title": "Defining Resource Curves",
+   "page": 62
+  },
+  {
+   "depth": 2,
+   "title": "Resource curves",
+   "page": 62
+  },
+  {
+   "depth": 2,
+   "title": "Add a resource curve",
+   "page": 63
+  },
+  {
+   "depth": 2,
+   "title": "Delete a resource curve",
+   "page": 64
+  },
+  {
+   "depth": 1,
+   "title": "Defining the WBS",
+   "page": 64
+  },
+  {
+   "depth": 2,
+   "title": "Work Breakdown Structure",
+   "page": 64
+  },
+  {
+   "depth": 2,
+   "title": "Using a WBS for top-down planning",
+   "page": 64
+  },
+  {
+   "depth": 2,
+   "title": "Using weighted milestones in the work breakdown structure",
+   "page": 64
+  },
+  {
+   "depth": 2,
+   "title": "WBS status types",
+   "page": 65
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 65
+  },
+  {
+   "depth": 2,
+   "title": "Display work breakdown structure details",
+   "page": 65
+  },
+  {
+   "depth": 2,
+   "title": "Add a WBS element",
+   "page": 65
+  },
+  {
+   "depth": 2,
+   "title": "Edit a work breakdown structure element",
+   "page": 66
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 66
+  },
+  {
+   "depth": 2,
+   "title": "Assign WBS Category values (P6 Professional Only)",
+   "page": 66
+  },
+  {
+   "depth": 2,
+   "title": "Change the work breakdown structure chart display",
+   "page": 66
+  },
+  {
+   "depth": 2,
+   "title": "Change the work breakdown structure table display",
+   "page": 67
+  },
+  {
+   "depth": 2,
+   "title": "Copy and paste a work breakdown structure element",
+   "page": 67
+  },
+  {
+   "depth": 2,
+   "title": "Define earned value settings for a specific work breakdown structure element",
+   "page": 68
+  },
+  {
+   "depth": 2,
+   "title": "Delete a work breakdown structure element",
+   "page": 68
+  },
+  {
+   "depth": 1,
+   "title": "Defining Project, Resource, and Activity Codes",
+   "page": 68
+  },
+  {
+   "depth": 2,
+   "title": "Project Codes",
+   "page": 68
+  },
+  {
+   "depth": 3,
+   "title": "Project codes and values",
+   "page": 68
+  },
+  {
+   "depth": 3,
+   "title": "Create project codes",
+   "page": 69
+  },
+  {
+   "depth": 3,
+   "title": "Create project code values",
+   "page": 69
+  },
+  {
+   "depth": 3,
+   "title": "Assign project codes and values",
+   "page": 70
+  },
+  {
+   "depth": 2,
+   "title": "Resource Codes",
+   "page": 70
+  },
+  {
+   "depth": 3,
+   "title": "Resource codes",
+   "page": 70
+  },
+  {
+   "depth": 3,
+   "title": "Create resource codes",
+   "page": 70
+  },
+  {
+   "depth": 3,
+   "title": "Create resource code values",
+   "page": 71
+  },
+  {
+   "depth": 3,
+   "title": "Assign resource codes and values",
+   "page": 71
+  },
+  {
+   "depth": 2,
+   "title": "Activity Codes",
+   "page": 71
+  },
+  {
+   "depth": 3,
+   "title": "Activity codes and values",
+   "page": 71
+  },
+  {
+   "depth": 3,
+   "title": "Understanding Project Management",
+   "page": 72
+  },
+  {
+   "depth": 4,
+   "title": "Create global activity codes",
+   "page": 72
+  },
+  {
+   "depth": 4,
+   "title": "Create global activity code values",
+   "page": 72
+  },
+  {
+   "depth": 3,
+   "title": "Defining Project Activity Codes and Values and Values Colors",
+   "page": 73
+  },
+  {
+   "depth": 4,
+   "title": "Create project-level activity codes",
+   "page": 73
+  },
+  {
+   "depth": 4,
+   "title": "Create project-level activity code values",
+   "page": 73
+  },
+  {
+   "depth": 4,
+   "title": "Promote project-level activity codes and values",
+   "page": 74
+  },
+  {
+   "depth": 3,
+   "title": "Defining EPS-level Activity Codes and Values and Values Colors",
+   "page": 74
+  },
+  {
+   "depth": 4,
+   "title": "Create EPS-level activity codes",
+   "page": 74
+  },
+  {
+   "depth": 4,
+   "title": "Create EPS-level activity code values",
+   "page": 75
+  },
+  {
+   "depth": 4,
+   "title": "Promote EPS-level activity codes and values",
+   "page": 75
+  },
+  {
+   "depth": 1,
+   "title": "Defining Custom Fields",
+   "page": 75
+  },
+  {
+   "depth": 2,
+   "title": "User-defined fields",
+   "page": 75
+  },
+  {
+   "depth": 2,
+   "title": "Define custom user fields",
+   "page": 76
+  },
+  {
+   "depth": 2,
+   "title": "Choosing data types for user-defined fields",
+   "page": 77
+  },
+  {
+   "depth": 2,
+   "title": "Indicator user-defined fields",
+   "page": 78
+  },
+  {
+   "depth": 1,
+   "title": "Defining Calendars",
+   "page": 78
+  },
+  {
+   "depth": 2,
+   "title": "Calendars",
+   "page": 78
+  },
+  {
+   "depth": 2,
+   "title": "Defining default hours per time period in calendars",
+   "page": 80
+  },
+  {
+   "depth": 2,
+   "title": "Project Calendars",
+   "page": 81
+  },
+  {
+   "depth": 3,
+   "title": "Understanding Project Management",
+   "page": 81
+  },
+  {
+   "depth": 3,
+   "title": "Edit a project calendar",
+   "page": 81
+  },
+  {
+   "depth": 3,
+   "title": "Delete a project calendar",
+   "page": 82
+  },
+  {
+   "depth": 3,
+   "title": "View project calendar assignments",
+   "page": 83
+  },
+  {
+   "depth": 2,
+   "title": "Global Calendars",
+   "page": 83
+  },
+  {
+   "depth": 3,
+   "title": "Create a global calendar",
+   "page": 83
+  },
+  {
+   "depth": 3,
+   "title": "Edit a global calendar",
+   "page": 83
+  },
+  {
+   "depth": 3,
+   "title": "Delete a global calendar",
+   "page": 84
+  },
+  {
+   "depth": 3,
+   "title": "Specify a default global calendar",
+   "page": 84
+  },
+  {
+   "depth": 3,
+   "title": "View global calendar assignments",
+   "page": 85
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 85
+  },
+  {
+   "depth": 3,
+   "title": "Create a shared resource calendar",
+   "page": 85
+  },
+  {
+   "depth": 3,
+   "title": "Create a personal resource calendar",
+   "page": 85
+  },
+  {
+   "depth": 3,
+   "title": "Edit a resource calendar",
+   "page": 86
+  },
+  {
+   "depth": 3,
+   "title": "Edit your personal resource calendar",
+   "page": 87
+  },
+  {
+   "depth": 3,
+   "title": "Delete a resource calendar",
+   "page": 88
+  },
+  {
+   "depth": 3,
+   "title": "View resource calendar assignments",
+   "page": 88
+  },
+  {
+   "depth": 0,
+   "title": "5 Working with the EPS",
+   "page": 89
+  },
+  {
+   "depth": 1,
+   "title": "Managing projects using the EPS",
+   "page": 89
+  },
+  {
+   "depth": 1,
+   "title": "Defining project details",
+   "page": 89
+  },
+  {
+   "depth": 1,
+   "title": "Enter project dates",
+   "page": 89
+  },
+  {
+   "depth": 1,
+   "title": "Specify a fiscal start month",
+   "page": 89
+  },
+  {
+   "depth": 1,
+   "title": "Set project resource options",
+   "page": 89
+  },
+  {
+   "depth": 1,
+   "title": "Understanding Project Management",
+   "page": 90
+  },
+  {
+   "depth": 1,
+   "title": "Change a project ID",
+   "page": 90
+  },
+  {
+   "depth": 1,
+   "title": "Change the project leveling priority",
+   "page": 90
+  },
+  {
+   "depth": 1,
+   "title": "Change a project's status",
+   "page": 90
+  },
+  {
+   "depth": 0,
+   "title": "6 Developing Projects",
+   "page": 92
+  },
+  {
+   "depth": 1,
+   "title": "Adding Activities to a Project",
+   "page": 92
+  },
+  {
+   "depth": 2,
+   "title": "Activities",
+   "page": 92
+  },
+  {
+   "depth": 2,
+   "title": "Activity types",
+   "page": 92
+  },
+  {
+   "depth": 2,
+   "title": "Activity dates",
+   "page": 93
+  },
+  {
+   "depth": 2,
+   "title": "Synchronizing activity duration, units, and resource units/time",
+   "page": 95
+  },
+  {
+   "depth": 2,
+   "title": "Define general activity information",
+   "page": 96
+  },
+  {
+   "depth": 2,
+   "title": "Add activities in the Activity Table",
+   "page": 96
+  },
+  {
+   "depth": 2,
+   "title": "Add activities in the Activity Network",
+   "page": 96
+  },
+  {
+   "depth": 2,
+   "title": "Define activity types",
+   "page": 97
+  },
+  {
+   "depth": 2,
+   "title": "Define activity duration types",
+   "page": 97
+  },
+  {
+   "depth": 2,
+   "title": "Define activity percent complete types",
+   "page": 98
+  },
+  {
+   "depth": 2,
+   "title": "Assign a calendar to an activity",
+   "page": 98
+  },
+  {
+   "depth": 2,
+   "title": "Enter activity durations",
+   "page": 98
+  },
+  {
+   "depth": 2,
+   "title": "Enter activity start and finish dates",
+   "page": 99
+  },
+  {
+   "depth": 2,
+   "title": "Enter a physical percent complete for activities",
+   "page": 100
+  },
+  {
+   "depth": 2,
+   "title": "Enter unit information for resource assignments",
+   "page": 100
+  },
+  {
+   "depth": 2,
+   "title": "Enter cost information for resource assignments",
+   "page": 101
+  },
+  {
+   "depth": 2,
+   "title": "Dissolve an activity",
+   "page": 101
+  },
+  {
+   "depth": 2,
+   "title": "Define milestones",
+   "page": 102
+  },
+  {
+   "depth": 2,
+   "title": "View activity float values",
+   "page": 103
+  },
+  {
+   "depth": 2,
+   "title": "View activity summaries",
+   "page": 103
+  },
+  {
+   "depth": 2,
+   "title": "Copy and paste activities in the Activity Table",
+   "page": 103
+  },
+  {
+   "depth": 2,
+   "title": "Copy and paste activities in the Activity Network",
+   "page": 104
+  },
+  {
+   "depth": 2,
+   "title": "Renumber activity IDs in the Activity Table",
+   "page": 104
+  },
+  {
+   "depth": 1,
+   "title": "Linking Activities with Relationships",
+   "page": 105
+  },
+  {
+   "depth": 2,
+   "title": "Relationships",
+   "page": 105
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 106
+  },
+  {
+   "depth": 2,
+   "title": "Add predecessor relationships",
+   "page": 106
+  },
+  {
+   "depth": 2,
+   "title": "Add successor relationships",
+   "page": 107
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 107
+  },
+  {
+   "depth": 2,
+   "title": "Create relationships in the Activity Network",
+   "page": 107
+  },
+  {
+   "depth": 2,
+   "title": "Viewing activity relationships",
+   "page": 108
+  },
+  {
+   "depth": 3,
+   "title": "View activity relationships in Activity Details",
+   "page": 108
+  },
+  {
+   "depth": 3,
+   "title": "View activity relationships in the Gantt Chart",
+   "page": 108
+  },
+  {
+   "depth": 3,
+   "title": "View activity relationships in the Activity Network",
+   "page": 109
+  },
+  {
+   "depth": 3,
+   "title": "View activity relationships in Trace logic",
+   "page": 109
+  },
+  {
+   "depth": 2,
+   "title": "View activity relationships in the Activity Table",
+   "page": 109
+  },
+  {
+   "depth": 1,
+   "title": "Assigning Resources and Roles to Activities",
+   "page": 110
+  },
+  {
+   "depth": 2,
+   "title": "Assign resources to activities",
+   "page": 110
+  },
+  {
+   "depth": 2,
+   "title": "Assign resources to activities by role",
+   "page": 110
+  },
+  {
+   "depth": 2,
+   "title": "Assign a rate type to a resource assignment",
+   "page": 110
+  },
+  {
+   "depth": 2,
+   "title": "Choose the rate source for an assignment",
+   "page": 111
+  },
+  {
+   "depth": 2,
+   "title": "Change the resource's role assignments for an activity",
+   "page": 112
+  },
+  {
+   "depth": 2,
+   "title": "Recalculate resource and role assignment costs",
+   "page": 112
+  },
+  {
+   "depth": 2,
+   "title": "Assign roles to activities",
+   "page": 113
+  },
+  {
+   "depth": 1,
+   "title": "Assigning Resource Curves",
+   "page": 113
+  },
+  {
+   "depth": 2,
+   "title": "Assign a curve to a resource or role assignment",
+   "page": 113
+  },
+  {
+   "depth": 2,
+   "title": "Remove a curve from a resource or role assignment",
+   "page": 114
+  },
+  {
+   "depth": 1,
+   "title": "Budgeting",
+   "page": 115
+  },
+  {
+   "depth": 2,
+   "title": "Defining Budgeting",
+   "page": 115
+  },
+  {
+   "depth": 2,
+   "title": "Establishing budgets",
+   "page": 115
+  },
+  {
+   "depth": 2,
+   "title": "Tracking and analyzing budgets",
+   "page": 115
+  },
+  {
+   "depth": 2,
+   "title": "Establish budgets",
+   "page": 116
+  },
+  {
+   "depth": 2,
+   "title": "Enter budget changes",
+   "page": 116
+  },
+  {
+   "depth": 2,
+   "title": "Define funding sources",
+   "page": 116
+  },
+  {
+   "depth": 2,
+   "title": "Assign funding sources",
+   "page": 117
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 117
+  },
+  {
+   "depth": 2,
+   "title": "View budget and spending plan totals",
+   "page": 117
+  },
+  {
+   "depth": 2,
+   "title": "Compare budgets and variances",
+   "page": 117
+  },
+  {
+   "depth": 1,
+   "title": "Manually Planning Future Period Assignments",
+   "page": 118
+  },
+  {
+   "depth": 2,
+   "title": "Future period bucket planning",
+   "page": 118
+  },
+  {
+   "depth": 2,
+   "title": "Create a future period bucket planning layout",
+   "page": 119
+  },
+  {
+   "depth": 2,
+   "title": "Manually enter future period assignment values",
+   "page": 121
+  },
+  {
+   "depth": 1,
+   "title": "Adding Expenses and Entering Cost Information for Activities",
+   "page": 123
+  },
+  {
+   "depth": 2,
+   "title": "Expenses",
+   "page": 123
+  },
+  {
+   "depth": 3,
+   "title": "Expenses",
+   "page": 123
+  },
+  {
+   "depth": 3,
+   "title": "Add expenses",
+   "page": 123
+  },
+  {
+   "depth": 3,
+   "title": "Add expenses from the Activities window",
+   "page": 124
+  },
+  {
+   "depth": 3,
+   "title": "Assign an expense category",
+   "page": 124
+  },
+  {
+   "depth": 3,
+   "title": "Assign expense categories from the Activities window",
+   "page": 124
+  },
+  {
+   "depth": 3,
+   "title": "Understanding Project Management",
+   "page": 125
+  },
+  {
+   "depth": 3,
+   "title": "Enter cost information for expenses",
+   "page": 125
+  },
+  {
+   "depth": 3,
+   "title": "Change an expense's activity assignment",
+   "page": 125
+  },
+  {
+   "depth": 2,
+   "title": "Cost Accounts",
+   "page": 125
+  },
+  {
+   "depth": 3,
+   "title": "Cost accounts",
+   "page": 125
+  },
+  {
+   "depth": 3,
+   "title": "Create a cost account hierarchy",
+   "page": 126
+  },
+  {
+   "depth": 3,
+   "title": "Edit a cost account",
+   "page": 126
+  },
+  {
+   "depth": 3,
+   "title": "Delete a cost account",
+   "page": 126
+  },
+  {
+   "depth": 3,
+   "title": "Copy and paste cost accounts",
+   "page": 126
+  },
+  {
+   "depth": 3,
+   "title": "Cut and paste cost accounts",
+   "page": 127
+  },
+  {
+   "depth": 3,
+   "title": "Set the project default cost account",
+   "page": 127
+  },
+  {
+   "depth": 1,
+   "title": "Performing Top-down Estimation (P6 Professional Only)",
+   "page": 127
+  },
+  {
+   "depth": 2,
+   "title": "Performing top-down estimations using prior experience (P6 Professional Only)",
+   "page": 128
+  },
+  {
+   "depth": 2,
+   "title": "Performing top-down estimations using function points (P6 Professional Only)",
+   "page": 128
+  },
+  {
+   "depth": 2,
+   "title": "Applying Saved Top-Down Estimations To a Project (P6 Professional Only)",
+   "page": 129
+  },
+  {
+   "depth": 1,
+   "title": "Adding Activity Steps",
+   "page": 130
+  },
+  {
+   "depth": 2,
+   "title": "Activity steps",
+   "page": 130
+  },
+  {
+   "depth": 2,
+   "title": "Add steps to activities",
+   "page": 130
+  },
+  {
+   "depth": 2,
+   "title": "Update activity steps",
+   "page": 131
+  },
+  {
+   "depth": 2,
+   "title": "Add weights to steps",
+   "page": 132
+  },
+  {
+   "depth": 2,
+   "title": "Creating and Assigning Activity Step Templates",
+   "page": 132
+  },
+  {
+   "depth": 3,
+   "title": "Activity step templates",
+   "page": 132
+  },
+  {
+   "depth": 3,
+   "title": "Create activity step templates manually",
+   "page": 133
+  },
+  {
+   "depth": 3,
+   "title": "Convert steps into an activity step template",
+   "page": 133
+  },
+  {
+   "depth": 3,
+   "title": "Assign activity step templates to activities",
+   "page": 134
+  },
+  {
+   "depth": 1,
+   "title": "Assigning Notebooks to Activities",
+   "page": 134
+  },
+  {
+   "depth": 2,
+   "title": "Assign notebooks to activities",
+   "page": 134
+  },
+  {
+   "depth": 1,
+   "title": "Global Change",
+   "page": 135
+  },
+  {
+   "depth": 2,
+   "title": "Global change",
+   "page": 135
+  },
+  {
+   "depth": 2,
+   "title": "Global change conditions",
+   "page": 136
+  },
+  {
+   "depth": 2,
+   "title": "Change data globally",
+   "page": 137
+  },
+  {
+   "depth": 2,
+   "title": "Add an If statement",
+   "page": 138
+  },
+  {
+   "depth": 2,
+   "title": "Add Then and Else statements",
+   "page": 139
+  },
+  {
+   "depth": 2,
+   "title": "Edit a statement",
+   "page": 139
+  },
+  {
+   "depth": 2,
+   "title": "Rearrange Global change statements",
+   "page": 140
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 140
+  },
+  {
+   "depth": 2,
+   "title": "Preview Global Change in a report",
+   "page": 140
+  },
+  {
+   "depth": 2,
+   "title": "Combine text fields",
+   "page": 140
+  },
+  {
+   "depth": 2,
+   "title": "Use arithmetic with Global change",
+   "page": 141
+  },
+  {
+   "depth": 0,
+   "title": "7 Managing Projects",
+   "page": 142
+  },
+  {
+   "depth": 1,
+   "title": "Creating Baselines",
+   "page": 142
+  },
+  {
+   "depth": 2,
+   "title": "Baselines",
+   "page": 142
+  },
+  {
+   "depth": 2,
+   "title": "Create a baseline",
+   "page": 143
+  },
+  {
+   "depth": 2,
+   "title": "Assign baselines to projects",
+   "page": 143
+  },
+  {
+   "depth": 3,
+   "title": "Assign the baseline to use for summarization or earned value",
+   "page": 144
+  },
+  {
+   "depth": 3,
+   "title": "Assign the baselines to use for the current project",
+   "page": 144
+  },
+  {
+   "depth": 3,
+   "title": "Assign baselines for comparison",
+   "page": 145
+  },
+  {
+   "depth": 2,
+   "title": "Comparing Current and Baseline Schedules",
+   "page": 145
+  },
+  {
+   "depth": 3,
+   "title": "Setting preferences for baseline values",
+   "page": 145
+  },
+  {
+   "depth": 2,
+   "title": "Copy a baseline",
+   "page": 146
+  },
+  {
+   "depth": 2,
+   "title": "Update a baseline",
+   "page": 146
+  },
+  {
+   "depth": 2,
+   "title": "Modify a baseline manually",
+   "page": 149
+  },
+  {
+   "depth": 2,
+   "title": "Delete a baseline",
+   "page": 150
+  },
+  {
+   "depth": 1,
+   "title": "Updating Projects",
+   "page": 150
+  },
+  {
+   "depth": 2,
+   "title": "The Update Process",
+   "page": 150
+  },
+  {
+   "depth": 2,
+   "title": "Updating the schedule",
+   "page": 152
+  },
+  {
+   "depth": 2,
+   "title": "Update progress for all activities",
+   "page": 152
+  },
+  {
+   "depth": 2,
+   "title": "Update progress for individual activities",
+   "page": 153
+  },
+  {
+   "depth": 2,
+   "title": "Progress Spotlight",
+   "page": 153
+  },
+  {
+   "depth": 2,
+   "title": "Update progress for spotlighted activities",
+   "page": 154
+  },
+  {
+   "depth": 2,
+   "title": "Estimate progress automatically",
+   "page": 155
+  },
+  {
+   "depth": 2,
+   "title": "Highlight activities for updating",
+   "page": 156
+  },
+  {
+   "depth": 2,
+   "title": "Update progress for the project",
+   "page": 156
+  },
+  {
+   "depth": 2,
+   "title": "Remove progress from an activity",
+   "page": 157
+  },
+  {
+   "depth": 2,
+   "title": "Suspend or resume an activity's progress",
+   "page": 157
+  },
+  {
+   "depth": 2,
+   "title": "Apply actuals",
+   "page": 158
+  },
+  {
+   "depth": 2,
+   "title": "Earned Value",
+   "page": 159
+  },
+  {
+   "depth": 3,
+   "title": "Analyze costs",
+   "page": 159
+  },
+  {
+   "depth": 2,
+   "title": "Calculating earned value using resource curves or manual future period buckets",
+   "page": 160
+  },
+  {
+   "depth": 2,
+   "title": "Updating progress",
+   "page": 160
+  },
+  {
+   "depth": 2,
+   "title": "Timesheets overview",
+   "page": 160
+  },
+  {
+   "depth": 3,
+   "title": "Understanding Project Management",
+   "page": 161
+  },
+  {
+   "depth": 3,
+   "title": "Assigning a project manager delegate for timesheets",
+   "page": 161
+  },
+  {
+   "depth": 3,
+   "title": "Assigning a resource manager delegate for timesheets",
+   "page": 162
+  },
+  {
+   "depth": 3,
+   "title": "Adding notes to a timesheet",
+   "page": 162
+  },
+  {
+   "depth": 1,
+   "title": "Store Period Performance",
+   "page": 162
+  },
+  {
+   "depth": 2,
+   "title": "Store Period Performance",
+   "page": 162
+  },
+  {
+   "depth": 2,
+   "title": "Link actual to date and actual this period units and costs",
+   "page": 162
+  },
+  {
+   "depth": 2,
+   "title": "Post actual amounts for a period",
+   "page": 163
+  },
+  {
+   "depth": 2,
+   "title": "Edit past period actual data",
+   "page": 164
+  },
+  {
+   "depth": 2,
+   "title": "View past period actual data in spreadsheets",
+   "page": 165
+  },
+  {
+   "depth": 1,
+   "title": "Creating and Using Reflections",
+   "page": 166
+  },
+  {
+   "depth": 2,
+   "title": "What is a reflection",
+   "page": 166
+  },
+  {
+   "depth": 2,
+   "title": "Creating and using reflections",
+   "page": 166
+  },
+  {
+   "depth": 2,
+   "title": "Create a Reflection",
+   "page": 167
+  },
+  {
+   "depth": 2,
+   "title": "Merging a Reflection with the Source project",
+   "page": 167
+  },
+  {
+   "depth": 1,
+   "title": "Working with remote projects",
+   "page": 170
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 170
+  },
+  {
+   "depth": 2,
+   "title": "Check out a project to XML",
+   "page": 170
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 170
+  },
+  {
+   "depth": 2,
+   "title": "View the check-out status of a project",
+   "page": 170
+  },
+  {
+   "depth": 2,
+   "title": "Modify check in update options for an XML file",
+   "page": 171
+  },
+  {
+   "depth": 2,
+   "title": "Check in a project from XML",
+   "page": 171
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 172
+  },
+  {
+   "depth": 1,
+   "title": "Scheduling Projects",
+   "page": 172
+  },
+  {
+   "depth": 2,
+   "title": "Scheduling projects",
+   "page": 172
+  },
+  {
+   "depth": 2,
+   "title": "Calculate multiple float paths",
+   "page": 172
+  },
+  {
+   "depth": 2,
+   "title": "Showing activity critical paths",
+   "page": 173
+  },
+  {
+   "depth": 2,
+   "title": "Schedule a project",
+   "page": 174
+  },
+  {
+   "depth": 2,
+   "title": "Schedule a project automatically",
+   "page": 175
+  },
+  {
+   "depth": 2,
+   "title": "Schedule project data as a service (P6 Professional Only)",
+   "page": 176
+  },
+  {
+   "depth": 1,
+   "title": "Checking Schedules",
+   "page": 176
+  },
+  {
+   "depth": 2,
+   "title": "Checking schedules",
+   "page": 176
+  },
+  {
+   "depth": 2,
+   "title": "Check a schedule",
+   "page": 177
+  },
+  {
+   "depth": 1,
+   "title": "Leveling Resources",
+   "page": 178
+  },
+  {
+   "depth": 2,
+   "title": "Leveling resources",
+   "page": 178
+  },
+  {
+   "depth": 2,
+   "title": "Leveling priority definitions",
+   "page": 179
+  },
+  {
+   "depth": 2,
+   "title": "Specify leveling priorities",
+   "page": 179
+  },
+  {
+   "depth": 2,
+   "title": "Level resources",
+   "page": 180
+  },
+  {
+   "depth": 2,
+   "title": "Level resources automatically",
+   "page": 180
+  },
+  {
+   "depth": 1,
+   "title": "Adding and Assigning Issues",
+   "page": 181
+  },
+  {
+   "depth": 2,
+   "title": "Issues",
+   "page": 181
+  },
+  {
+   "depth": 2,
+   "title": "Add an issue",
+   "page": 181
+  },
+  {
+   "depth": 2,
+   "title": "Assign responsibility for an issue",
+   "page": 182
+  },
+  {
+   "depth": 2,
+   "title": "Assign a tracking layout to an issue",
+   "page": 182
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 182
+  },
+  {
+   "depth": 2,
+   "title": "View or add to an issue's history",
+   "page": 182
+  },
+  {
+   "depth": 2,
+   "title": "Use the issue navigator",
+   "page": 182
+  },
+  {
+   "depth": 1,
+   "title": "Adding and Assigning Thresholds",
+   "page": 183
+  },
+  {
+   "depth": 2,
+   "title": "Thresholds",
+   "page": 183
+  },
+  {
+   "depth": 2,
+   "title": "Threshold parameter definitions",
+   "page": 183
+  },
+  {
+   "depth": 2,
+   "title": "Add a threshold",
+   "page": 184
+  },
+  {
+   "depth": 2,
+   "title": "Assign responsibility for threshold-generated issues",
+   "page": 185
+  },
+  {
+   "depth": 2,
+   "title": "Assign a tracking layout to a threshold",
+   "page": 185
+  },
+  {
+   "depth": 2,
+   "title": "Monitor a threshold",
+   "page": 185
+  },
+  {
+   "depth": 2,
+   "title": "View threshold issue details",
+   "page": 186
+  },
+  {
+   "depth": 1,
+   "title": "Adding and Assigning Risks (P6 Professional Only)",
+   "page": 186
+  },
+  {
+   "depth": 2,
+   "title": "Risks (P6 Professional Only)",
+   "page": 186
+  },
+  {
+   "depth": 2,
+   "title": "Creating Risks (P6 Professional Only)",
+   "page": 189
+  },
+  {
+   "depth": 2,
+   "title": "Assigning a risk to an activity (P6 Professional Only)",
+   "page": 190
+  },
+  {
+   "depth": 2,
+   "title": "Responding to a risk (P6 Professional Only)",
+   "page": 191
+  },
+  {
+   "depth": 1,
+   "title": "Adding and Assigning Work Products and Documents",
+   "page": 191
+  },
+  {
+   "depth": 2,
+   "title": "Work Products and Documents",
+   "page": 191
+  },
+  {
+   "depth": 2,
+   "title": "View a project's document library",
+   "page": 192
+  },
+  {
+   "depth": 2,
+   "title": "Add a work product or document record",
+   "page": 192
+  },
+  {
+   "depth": 2,
+   "title": "Assign a document status or category",
+   "page": 192
+  },
+  {
+   "depth": 2,
+   "title": "Specify work product and document location references",
+   "page": 192
+  },
+  {
+   "depth": 2,
+   "title": "Identify a document as a work product",
+   "page": 193
+  },
+  {
+   "depth": 2,
+   "title": "Display work product and document details in the WPs and Docs window",
+   "page": 193
+  },
+  {
+   "depth": 2,
+   "title": "Display work product and document details in the Activities window",
+   "page": 193
+  },
+  {
+   "depth": 2,
+   "title": "Display work product and document details in the Work Breakdown Structure window",
+   "page": 194
+  },
+  {
+   "depth": 2,
+   "title": "Assign work products and documents from the WPs and Docs window",
+   "page": 194
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 195
+  },
+  {
+   "depth": 2,
+   "title": "Delete work product or document records",
+   "page": 195
+  },
+  {
+   "depth": 0,
+   "title": "8 Customizing Activity Layouts",
+   "page": 196
+  },
+  {
+   "depth": 1,
+   "title": "Overview",
+   "page": 196
+  },
+  {
+   "depth": 2,
+   "title": "Open a layout",
+   "page": 196
+  },
+  {
+   "depth": 2,
+   "title": "Create a new activity layout",
+   "page": 196
+  },
+  {
+   "depth": 2,
+   "title": "Save a layout as a project layout",
+   "page": 197
+  },
+  {
+   "depth": 2,
+   "title": "Exporting and Importing Layouts",
+   "page": 197
+  },
+  {
+   "depth": 2,
+   "title": "Copying Data to External Applications",
+   "page": 198
+  },
+  {
+   "depth": 2,
+   "title": "Copy and paste data from Microsoft Excel into P6 Professional",
+   "page": 199
+  },
+  {
+   "depth": 1,
+   "title": "Activity Table",
+   "page": 199
+  },
+  {
+   "depth": 2,
+   "title": "The Activity Table",
+   "page": 199
+  },
+  {
+   "depth": 2,
+   "title": "Define Activity Table columns",
+   "page": 200
+  },
+  {
+   "depth": 2,
+   "title": "Customize activity column titles",
+   "page": 201
+  },
+  {
+   "depth": 2,
+   "title": "Change activity information in the Activity Table",
+   "page": 201
+  },
+  {
+   "depth": 2,
+   "title": "Sort activity information in the Activity Table",
+   "page": 201
+  },
+  {
+   "depth": 2,
+   "title": "Change group row fonts and colors",
+   "page": 201
+  },
+  {
+   "depth": 2,
+   "title": "Change Activity Table font, color, and row height",
+   "page": 202
+  },
+  {
+   "depth": 1,
+   "title": "Gantt Chart",
+   "page": 202
+  },
+  {
+   "depth": 2,
+   "title": "The Gantt Chart",
+   "page": 202
+  },
+  {
+   "depth": 2,
+   "title": "Display the Gantt Chart",
+   "page": 203
+  },
+  {
+   "depth": 2,
+   "title": "Change a layout's timescale format",
+   "page": 203
+  },
+  {
+   "depth": 2,
+   "title": "Move around a Gantt Chart",
+   "page": 204
+  },
+  {
+   "depth": 2,
+   "title": "Add a bar to the Gantt Chart",
+   "page": 204
+  },
+  {
+   "depth": 2,
+   "title": "Change a bar in the Gantt Chart",
+   "page": 205
+  },
+  {
+   "depth": 2,
+   "title": "Apply Gantt Chart settings from another layout",
+   "page": 205
+  },
+  {
+   "depth": 2,
+   "title": "Position a bar in the Gantt Chart",
+   "page": 205
+  },
+  {
+   "depth": 2,
+   "title": "Change the background lines in the Gantt Chart",
+   "page": 206
+  },
+  {
+   "depth": 2,
+   "title": "Applying curtains to a Gantt Chart",
+   "page": 206
+  },
+  {
+   "depth": 2,
+   "title": "Show or hide the Gantt Chart legend",
+   "page": 206
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 206
+  },
+  {
+   "depth": 2,
+   "title": "Customize the data date line",
+   "page": 206
+  },
+  {
+   "depth": 2,
+   "title": "Change a Gantt Chart bar's filter - under Gantt Chart",
+   "page": 207
+  },
+  {
+   "depth": 2,
+   "title": "Change a Gantt Chart bar's label - under Gantt Chart",
+   "page": 207
+  },
+  {
+   "depth": 2,
+   "title": "Change a Gantt Chart bar's settings",
+   "page": 207
+  },
+  {
+   "depth": 2,
+   "title": "Customize collapsed bars in the Gantt Chart",
+   "page": 208
+  },
+  {
+   "depth": 2,
+   "title": "Change a Gantt Chart bar's style - under Gantt Chart",
+   "page": 208
+  },
+  {
+   "depth": 2,
+   "title": "Change a Gantt Chart bar's timescale - under Gantt Chart",
+   "page": 209
+  },
+  {
+   "depth": 2,
+   "title": "Change an activity's start and finish dates in the Gantt Chart",
+   "page": 209
+  },
+  {
+   "depth": 2,
+   "title": "Delete a bar from the Gantt Chart",
+   "page": 209
+  },
+  {
+   "depth": 2,
+   "title": "Change an activity's duration in the Gantt Chart",
+   "page": 210
+  },
+  {
+   "depth": 2,
+   "title": "Add a curtain attachment in a Gantt Chart",
+   "page": 210
+  },
+  {
+   "depth": 2,
+   "title": "Hide a curtain attachment in a Gantt Chart",
+   "page": 211
+  },
+  {
+   "depth": 2,
+   "title": "Add a text attachment to a Gantt Chart",
+   "page": 211
+  },
+  {
+   "depth": 2,
+   "title": "Remove a text attachment from a Gantt Chart",
+   "page": 211
+  },
+  {
+   "depth": 2,
+   "title": "Attach notebook items to bars in a Gantt Chart",
+   "page": 212
+  },
+  {
+   "depth": 2,
+   "title": "Hide all curtain attachments in the Gantt Chart",
+   "page": 212
+  },
+  {
+   "depth": 2,
+   "title": "Delete a curtain attachment from a Gantt Chart",
+   "page": 212
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 212
+  },
+  {
+   "depth": 1,
+   "title": "Activity Network",
+   "page": 212
+  },
+  {
+   "depth": 2,
+   "title": "Activity Network",
+   "page": 213
+  },
+  {
+   "depth": 2,
+   "title": "Display the Activity Network",
+   "page": 214
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 214
+  },
+  {
+   "depth": 2,
+   "title": "Customize the Activity Network layout",
+   "page": 214
+  },
+  {
+   "depth": 2,
+   "title": "Customize the activity box layout",
+   "page": 215
+  },
+  {
+   "depth": 2,
+   "title": "Select the activity box layout",
+   "page": 215
+  },
+  {
+   "depth": 2,
+   "title": "Save and Open an Activity Network Layout",
+   "page": 216
+  },
+  {
+   "depth": 2,
+   "title": "Create a future period bucket planning layout",
+   "page": 216
+  },
+  {
+   "depth": 1,
+   "title": "Trace Logic",
+   "page": 217
+  },
+  {
+   "depth": 2,
+   "title": "Trace Logic",
+   "page": 217
+  },
+  {
+   "depth": 2,
+   "title": "Display Trace Logic",
+   "page": 218
+  },
+  {
+   "depth": 2,
+   "title": "Move around in Trace Logic",
+   "page": 218
+  },
+  {
+   "depth": 2,
+   "title": "Set Trace Logic preferences",
+   "page": 218
+  },
+  {
+   "depth": 1,
+   "title": "Activity Usage and Resource Usage Profiles",
+   "page": 219
+  },
+  {
+   "depth": 2,
+   "title": "Activity Usage Profile",
+   "page": 219
+  },
+  {
+   "depth": 3,
+   "title": "The Activity Usage Profile",
+   "page": 219
+  },
+  {
+   "depth": 3,
+   "title": "Display the Activity Usage Profile",
+   "page": 220
+  },
+  {
+   "depth": 3,
+   "title": "Define the Activity Usage Profile",
+   "page": 220
+  },
+  {
+   "depth": 3,
+   "title": "Show or hide the profile legend in the histogram",
+   "page": 221
+  },
+  {
+   "depth": 2,
+   "title": "Resource Usage Profile",
+   "page": 222
+  },
+  {
+   "depth": 3,
+   "title": "The Resource Usage Profile",
+   "page": 222
+  },
+  {
+   "depth": 3,
+   "title": "Display the Resource Usage Profile",
+   "page": 223
+  },
+  {
+   "depth": 3,
+   "title": "Define the Resource Usage Profile",
+   "page": 224
+  },
+  {
+   "depth": 3,
+   "title": "Define the Resource Usage Profile - Regular Histogram",
+   "page": 224
+  },
+  {
+   "depth": 3,
+   "title": "Define the Resource Usage Profile - Stacked Histogram",
+   "page": 225
+  },
+  {
+   "depth": 1,
+   "title": "Activity Usage and Resource Usage Spreadsheets",
+   "page": 226
+  },
+  {
+   "depth": 2,
+   "title": "Activity Usage Spreadsheet",
+   "page": 226
+  },
+  {
+   "depth": 3,
+   "title": "The Activity Usage Spreadsheet",
+   "page": 226
+  },
+  {
+   "depth": 3,
+   "title": "Display the Activity Usage Spreadsheet",
+   "page": 227
+  },
+  {
+   "depth": 2,
+   "title": "Resource Usage Spreadsheet",
+   "page": 228
+  },
+  {
+   "depth": 3,
+   "title": "The Resource Usage Spreadsheet",
+   "page": 228
+  },
+  {
+   "depth": 3,
+   "title": "Display the Resource Usage Spreadsheet",
+   "page": 230
+  },
+  {
+   "depth": 3,
+   "title": "Group and sort Resource Usage Spreadsheet columns in the Activities window",
+   "page": 231
+  },
+  {
+   "depth": 3,
+   "title": "Group and sort Resource Usage Spreadsheet columns in the Resource Assignments window",
+   "page": 231
+  },
+  {
+   "depth": 3,
+   "title": "Copy and paste data from Microsoft Excel into P6 Professional",
+   "page": 231
+  },
+  {
+   "depth": 0,
+   "title": "9 Tracking Projects",
+   "page": 233
+  },
+  {
+   "depth": 1,
+   "title": "Overview",
+   "page": 233
+  },
+  {
+   "depth": 2,
+   "title": "Tracking",
+   "page": 233
+  },
+  {
+   "depth": 2,
+   "title": "Tracking layouts",
+   "page": 233
+  },
+  {
+   "depth": 3,
+   "title": "Understanding Project Management",
+   "page": 234
+  },
+  {
+   "depth": 4,
+   "title": "Customize a Project Table",
+   "page": 234
+  },
+  {
+   "depth": 4,
+   "title": "Customize a Project Bar Chart",
+   "page": 234
+  },
+  {
+   "depth": 4,
+   "title": "Customize a Project Gantt/Profile",
+   "page": 234
+  },
+  {
+   "depth": 4,
+   "title": "Customize a Resource Analysis layout",
+   "page": 234
+  },
+  {
+   "depth": 3,
+   "title": "Grouping, Sorting, and Filtering Tracking Layouts",
+   "page": 234
+  },
+  {
+   "depth": 4,
+   "title": "Group and sort data in tracking layouts",
+   "page": 235
+  },
+  {
+   "depth": 4,
+   "title": "Understanding Project Management",
+   "page": 235
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 235
+  },
+  {
+   "depth": 2,
+   "title": "Open a tracking layout",
+   "page": 235
+  },
+  {
+   "depth": 2,
+   "title": "Types of tracking layouts",
+   "page": 235
+  },
+  {
+   "depth": 2,
+   "title": "Share a layout with other users",
+   "page": 235
+  },
+  {
+   "depth": 2,
+   "title": "Save a tracking layout",
+   "page": 236
+  },
+  {
+   "depth": 2,
+   "title": "Export a tracking layout",
+   "page": 236
+  },
+  {
+   "depth": 2,
+   "title": "Import a tracking layout",
+   "page": 236
+  },
+  {
+   "depth": 2,
+   "title": "Delete a tracking layout",
+   "page": 236
+  },
+  {
+   "depth": 2,
+   "title": "Filter a tracking layout",
+   "page": 236
+  },
+  {
+   "depth": 2,
+   "title": "Group and sort a tracking layout using standard settings",
+   "page": 237
+  },
+  {
+   "depth": 2,
+   "title": "Group and sort a tracking layout using custom settings",
+   "page": 237
+  },
+  {
+   "depth": 1,
+   "title": "Project Table",
+   "page": 238
+  },
+  {
+   "depth": 2,
+   "title": "Customize a Project Table",
+   "page": 238
+  },
+  {
+   "depth": 1,
+   "title": "Project Bar Chart",
+   "page": 238
+  },
+  {
+   "depth": 2,
+   "title": "Customize a Project Bar Chart",
+   "page": 238
+  },
+  {
+   "depth": 1,
+   "title": "Project Gantt/Profile and Resource Analysis",
+   "page": 239
+  },
+  {
+   "depth": 2,
+   "title": "Customize a Project Gantt/Profile",
+   "page": 239
+  },
+  {
+   "depth": 2,
+   "title": "Group and sort resources in the Resource Explorer window",
+   "page": 239
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 239
+  },
+  {
+   "depth": 2,
+   "title": "Working with the Gantt Chart",
+   "page": 239
+  },
+  {
+   "depth": 3,
+   "title": "Change a Gantt Chart bar's timescale",
+   "page": 239
+  },
+  {
+   "depth": 3,
+   "title": "Change a Gantt Chart bar's label",
+   "page": 240
+  },
+  {
+   "depth": 3,
+   "title": "Change a Gantt Chart bar's style",
+   "page": 240
+  },
+  {
+   "depth": 3,
+   "title": "Change a Gantt Chart's background lines",
+   "page": 241
+  },
+  {
+   "depth": 3,
+   "title": "Customize the data date line",
+   "page": 241
+  },
+  {
+   "depth": 2,
+   "title": "Working with the Profile and Spreadsheet",
+   "page": 241
+  },
+  {
+   "depth": 3,
+   "title": "Change a profile's background lines",
+   "page": 241
+  },
+  {
+   "depth": 0,
+   "title": "10 Grouping, Filtering, and Summarizing Data",
+   "page": 243
+  },
+  {
+   "depth": 1,
+   "title": "Grouping and Sorting",
+   "page": 243
+  },
+  {
+   "depth": 2,
+   "title": "Grouping activities by field",
+   "page": 243
+  },
+  {
+   "depth": 2,
+   "title": "Grouping by hierarchy",
+   "page": 243
+  },
+  {
+   "depth": 2,
+   "title": "Grouping activities by WBS path",
+   "page": 243
+  },
+  {
+   "depth": 2,
+   "title": "Sorting",
+   "page": 244
+  },
+  {
+   "depth": 2,
+   "title": "Group activities by field",
+   "page": 244
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 245
+  },
+  {
+   "depth": 2,
+   "title": "Group activities by WBS path",
+   "page": 245
+  },
+  {
+   "depth": 2,
+   "title": "Sort activities",
+   "page": 245
+  },
+  {
+   "depth": 2,
+   "title": "Format grouping bands",
+   "page": 246
+  },
+  {
+   "depth": 2,
+   "title": "Set Page Breaks by Group Band",
+   "page": 246
+  },
+  {
+   "depth": 2,
+   "title": "Show or hide empty title bands",
+   "page": 246
+  },
+  {
+   "depth": 2,
+   "title": "Show field titles in grouping bands",
+   "page": 247
+  },
+  {
+   "depth": 2,
+   "title": "Group and sort resource assignments",
+   "page": 247
+  },
+  {
+   "depth": 2,
+   "title": "Set as a user preference",
+   "page": 247
+  },
+  {
+   "depth": 2,
+   "title": "Auto-Reorganization",
+   "page": 247
+  },
+  {
+   "depth": 3,
+   "title": "Reorganizing window data automatically",
+   "page": 247
+  },
+  {
+   "depth": 3,
+   "title": "Enable or disable auto-reorganization",
+   "page": 248
+  },
+  {
+   "depth": 1,
+   "title": "Filtering",
+   "page": 248
+  },
+  {
+   "depth": 2,
+   "title": "Filtering data",
+   "page": 249
+  },
+  {
+   "depth": 2,
+   "title": "Default filter criteria",
+   "page": 249
+  },
+  {
+   "depth": 2,
+   "title": "Understanding Project Management",
+   "page": 250
+  },
+  {
+   "depth": 2,
+   "title": "Apply a filter",
+   "page": 250
+  },
+  {
+   "depth": 2,
+   "title": "Combine filters",
+   "page": 250
+  },
+  {
+   "depth": 2,
+   "title": "Change a Gantt Chart bar's filter",
+   "page": 250
+  },
+  {
+   "depth": 2,
+   "title": "Create a lookahead filter",
+   "page": 250
+  },
+  {
+   "depth": 2,
+   "title": "Filter by project status",
+   "page": 252
+  },
+  {
+   "depth": 2,
+   "title": "Remove filters",
+   "page": 252
+  },
+  {
+   "depth": 2,
+   "title": "Delete filters",
+   "page": 252
+  },
+  {
+   "depth": 1,
+   "title": "Summarizing",
+   "page": 252
+  },
+  {
+   "depth": 2,
+   "title": "How data is summarized",
+   "page": 252
+  },
+  {
+   "depth": 2,
+   "title": "Viewing summary project information",
+   "page": 255
+  },
+  {
+   "depth": 2,
+   "title": "Summarize project data",
+   "page": 255
+  },
+  {
+   "depth": 2,
+   "title": "Summarize project data as a distributed job service",
+   "page": 256
+  },
+  {
+   "depth": 0,
+   "title": "11 Publishing Project Web sites",
+   "page": 258
+  },
+  {
+   "depth": 1,
+   "title": "Project Web Site Publisher",
+   "page": 258
+  },
+  {
+   "depth": 1,
+   "title": "Project Web sites",
+   "page": 258
+  },
+  {
+   "depth": 1,
+   "title": "Publishing activity and tracking layouts",
+   "page": 259
+  },
+  {
+   "depth": 1,
+   "title": "Publish projects as Web sites",
+   "page": 259
+  },
+  {
+   "depth": 1,
+   "title": "Publish activity and tracking layouts on a Project Website",
+   "page": 260
+  },
+  {
+   "depth": 1,
+   "title": "Publish reports on a Project Website",
+   "page": 260
+  },
+  {
+   "depth": 1,
+   "title": "Customize a Project Website",
+   "page": 261
+  },
+  {
+   "depth": 1,
+   "title": "Publish Activity layouts",
+   "page": 261
+  },
+  {
+   "depth": 1,
+   "title": "Publish tracking layouts",
+   "page": 261
+  },
+  {
+   "depth": 0,
+   "title": "12 Linking Primavera Unifier data (P6 EPPM only)",
+   "page": 262
+  },
+  {
+   "depth": 1,
+   "title": "Link a project with a Primavera Unifier Project (P6 EPPM Only)",
+   "page": 262
+  },
+  {
+   "depth": 1,
+   "title": "Exchanging data with Primavera Unifier using Schedule Sheet Integration",
+   "page": 264
+  },
+  {
+   "depth": 1,
+   "title": "Exchanging data with Primavera Unifier using Summary Sheet Integration",
+   "page": 264
+  },
+  {
+   "depth": 1,
+   "title": "Exchanging data with Primavera Unifier using Activity Sheet Integration",
+   "page": 265
+  },
+  {
+   "depth": 0,
+   "title": "13 P6 Visualizer",
+   "page": 266
+  },
+  {
+   "depth": 1,
+   "title": "P6 Visualizer overview",
+   "page": 266
+  },
+  {
+   "depth": 1,
+   "title": "Launching P6 Visualizer from P6 Professional",
+   "page": 266
+  }
+ ]
+}
