@@ -93,11 +93,15 @@ for (const entry of trail) {
     ? (original.get(spec).note.match(/Original finding: ([\s\S]*)$/)?.[1] ?? "")
     : (original.get(spec)?.note ?? "");
   const blocked = PARTIAL_AFTER_RERUN[spec] ?? null;
+  /* " (fixed)" is a claim that a recorded defect was repaired. A row whose stored label is already a
+     plain verification (resources-v26: "verified-isolated") never carried a defect, so appending the
+     suffix would state a repair the trail does not show. */
+  const attribution = /^verified/i.test(cause) ? cause : cause ? cause + " (fixed)" : "verified-rerun";
   row.status = blocked ? blocked.status : "VERIFIED";
   row.evidence_source = "spec re-run (isolated runtime)";
   row.root_cause = blocked
-    ? `${cause ? cause + " (fixed)" : "verified-rerun"} — ${blocked.cause}: ${blocked.detail}`
-    : cause ? cause + " (fixed)" : "verified-rerun";
+    ? `${attribution} — ${blocked.cause}: ${blocked.detail}`
+    : attribution;
   row.note = `Harness fix re-run ${label} on ${when} at head ${head} (${dirty} files dirty in the worktree): exit ${code}, "${summary}" from ${log}. Previous status ${was}.`
     /* Keep the finding the re-run settles next to the run that settles it: §7 needs the BEFORE statement
        beside the AFTER evidence, otherwise a promoted row cannot be audited for whether the expectation

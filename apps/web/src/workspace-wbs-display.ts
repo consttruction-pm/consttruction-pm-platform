@@ -29,6 +29,12 @@ export type WorkspaceWbsGroupSummary = {
   finishMs: number | null;
   /** Sum of persisted child durations when every child reports one. */
   duration: number | null;
+  /**
+   * The unit the band total is expressed in, taken from the child activities
+   * themselves. Null when the children report no unit or mix units, in which
+   * case ``duration`` is null too and the band prints no rollup.
+   */
+  durationUnit: string | null;
   /** Duration-weighted child progress for display only. */
   progressPercent: number | null;
   /** Number of activities in this node and every descendant node. */
@@ -245,6 +251,7 @@ function summarize(activities: readonly WorkspaceActivityRow[]): WorkspaceWbsGro
   let finishMs: number | null = null;
   let durationTotal = 0;
   let durationKnown = activities.length > 0;
+  let durationUnit: string | null = null;
   let weightTotal = 0;
   let progressWeighted = 0;
   for (const activity of activities) {
@@ -254,11 +261,25 @@ function summarize(activities: readonly WorkspaceActivityRow[]): WorkspaceWbsGro
     if (Number.isFinite(finish)) finishMs = finishMs === null ? finish : Math.max(finishMs, finish);
 
     const rawDuration = activity.cells?.duration;
-    const duration = typeof rawDuration === "number" && Number.isFinite(rawDuration) ? rawDuration : null;
-    if (duration === null) durationKnown = false;
-    else durationTotal += duration;
+    // The read model sends a persisted Planned Duration as decimal text and the
+    // scheduled fact as an integer; both are the same quantity.
+    const duration = typeof rawDuration === "number"
+      ? rawDuration
+      : typeof rawDuration === "string" && rawDuration.trim() !== ""
+        ? Number(rawDuration)
+        : Number.NaN;
+    const unit = typeof activity.cells?.duration_unit === "string" ? activity.cells.duration_unit : null;
+    if (!Number.isFinite(duration)) {
+      durationKnown = false;
+    } else {
+      // A band only sums durations that share one unit; mixing hours with days
+      // would print a total the project never scheduled.
+      if (durationUnit === null) durationUnit = unit;
+      else if (unit !== null && durationUnit !== null && unit !== durationUnit) durationKnown = false;
+      durationTotal += duration;
+    }
 
-    const weight = duration !== null && duration > 0 ? duration : 1;
+    const weight = Number.isFinite(duration) && duration > 0 ? duration : 1;
     const progress = activity.gantt ? activity.gantt.progressPercent : 0;
     if (Number.isFinite(progress)) {
       weightTotal += weight;
@@ -269,6 +290,7 @@ function summarize(activities: readonly WorkspaceActivityRow[]): WorkspaceWbsGro
     startMs,
     finishMs,
     duration: durationKnown ? Math.round(durationTotal * 100) / 100 : null,
+    durationUnit: durationKnown ? durationUnit : null,
     progressPercent: weightTotal > 0 ? Math.round(progressWeighted / weightTotal) : null,
     activityCount: activities.length,
   };

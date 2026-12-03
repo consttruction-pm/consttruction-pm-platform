@@ -13,6 +13,10 @@
  *   - User Preferences shares that table block, toggles line numbers, and its
  *     "Reset band format" action resets the band only instead of committing
  *     unrelated table edits typed in the same form;
+ *   - the same dialog carries the Version 26 Time Units, Dates and Currency tabs,
+ *     previews each choice through the formatter the table itself uses, refuses a
+ *     percentage that has no calendar-declared base, and publishes the choice with
+ *     the saved layout;
  *   - both dialogs localise in fa/RTL at 1280x720 without overflow and fit at
  *     en/LTR 1920x1080.
  *
@@ -58,7 +62,7 @@ const knownGaps = [
   },
   {
     id: "preferences-scope",
-    detail: "Version 26 User Preferences also carries Time Units, Dates, Currency, Email, Assistance, Application, Password, Resource Analysis, Calculations, Startup Filters and Personal Information. CUBI User Preferences is the layout preference set (table and WBS band) for this web runtime; account-level formats live outside the Activities window.",
+    detail: "Version 26 User Preferences carries Time Units, Dates, Currency, Email, Assistance, Application, Password, Resource Analysis, Calculations, Startup Filters and Personal Information. CUBI User Preferences now holds the layout set (table, WBS band, Gantt) plus the Time Units, Dates and Currency tabs (Help p.108-112), and those formats are read by the activity grid, the assignment register, the Resource Usage profile and the Activity Details panes. The account-level tabs (Email, Assistance, Application, Password, Personal Information) stay outside this runtime's preference set, and the wizard, calculation and startup-filter options are measured by their own specs.",
     owner: "documented",
   },
 ];
@@ -164,13 +168,32 @@ async function setControl(page, selector, controlSelector, value, kind = "select
     if (!control) return false;
     ${kind === "check"
       ? "control.checked = " + JSON.stringify(Boolean(value)) + ";"
-      : "control.value = " + JSON.stringify(String(value)) + "; if (control.value !== " + JSON.stringify(String(value)) + ") return false;"}
+      : kind === "radio"
+        // A radio only submits when it is checked; assigning .value alone leaves the
+        // group's FormData on whatever was checked before.
+        ? "if (control.value !== " + JSON.stringify(String(value)) + ") return false; control.checked = true;"
+        : "control.value = " + JSON.stringify(String(value)) + "; if (control.value !== " + JSON.stringify(String(value)) + ") return false;"}
     control.dispatchEvent(new Event("change", { bubbles: true }));
     control.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   })()`);
   assert(changed, `${controlSelector} inside ${selector} did not accept ${value}`);
   await sleep(150);
+}
+
+/** The live preview strings the preferences form prints next to each tab. */
+async function preferenceSamples(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(prefsDialog)});
+    const out = {};
+    for (const node of dialog?.querySelectorAll("[data-preference-sample]") ?? []) {
+      out[node.dataset.preferenceSample] = (node.textContent || "").trim();
+    }
+    out.notes = [...(dialog?.querySelectorAll("[data-preference-note]") ?? [])]
+      .filter((node) => !node.hidden)
+      .map((node) => node.dataset.preferenceNote);
+    return out;
+  })()`);
 }
 
 async function submit(page, selector, buttonSelector = "[data-dialog-ok]") {
@@ -572,7 +595,136 @@ async function main() {
       return { faDirection: faPrefs.dir, wideRows: wide.activityCount, menuState: menuToggle };
     });
 
-    await scenario("07", "the run stays clean: no exception, console error or 5xx", async () => {
+    await scenario("07", "User Preferences carries the Time Units, Dates and Currency tabs and previews them through the grid's own formatters", async () => {
+      await setViewport(page, 1440, 900);
+      await openPreferences(page);
+      const tabs = await page.evaluate(`[...document.querySelectorAll('${prefsDialog} [data-preference-tab]')].map((node) => node.dataset.preferenceTab)`);
+      for (const tab of ["time-units", "dates", "currency"]) {
+        assert(tabs.includes(tab), `preferences is missing the ${tab} tab: ${tabs.join(" | ")}`);
+      }
+      const defaults = await preferenceSamples(page);
+      assert(defaults.date === "2026-03-05", `default date sample is ${defaults.date}`);
+      assert(defaults.currency === "1,234,567.89", `default currency sample is ${defaults.currency}`);
+      // Units/Time reads as hours per duration unit; the percentage form needs the
+      // Hours per Time Period this project's calendar never declared.
+      assert(defaults.rate === "8h/d", `default rate sample is ${defaults.rate}`);
+      await capture(page, "07-user-preferences-format-tabs-en-1440");
+
+      // Dates tab: order and the month-name option change how the sample reads, never the day.
+      await setControl(page, prefsDialog, 'input[name="formats.dateOrder"][value="day-first"]', "day-first", "radio");
+      await setControl(page, prefsDialog, 'input[name="formats.monthName"]', true, "check");
+      const dayFirst = await preferenceSamples(page);
+      assert(dayFirst.date === "05-Mar-2026", `day-first with month name reads ${dayFirst.date}`);
+
+      // Time is a second radio group in the same tab and the grid's datetime
+      // cells read it, so the preview has to move with it. The sample carries a
+      // 14:07 clock; "None" is what the schedule columns already show.
+      await setControl(page, prefsDialog, 'input[name="formats.timeDisplay"][value="24h"]', "24h", "radio");
+      const withClock = await preferenceSamples(page);
+      assert(withClock.date === "05-Mar-2026 14:07", `24-hour sample reads ${withClock.date}`);
+      await setControl(page, prefsDialog, 'input[name="formats.timeDisplay"][value="am-pm"]', "am-pm", "radio");
+      const twelve = await preferenceSamples(page);
+      assert(twelve.date === "05-Mar-2026 02:07 PM", `12-hour sample reads ${twelve.date}`);
+      await setControl(page, prefsDialog, 'input[name="formats.timeDisplay"][value="none"]', "none", "radio");
+      const noClock = await preferenceSamples(page);
+      assert(noClock.date === "05-Mar-2026", `time-off sample reads ${noClock.date}`);
+
+      // Time Units tab: the label option and the decimal count come from the same
+      // formatter the register uses, so the preview cannot disagree with the table.
+      await setControl(page, prefsDialog, 'input[name="formats.durations.showLabel"]', true, "check");
+      await setControl(page, prefsDialog, 'select[name="formats.units.decimals"]', "1");
+      const labelled = await preferenceSamples(page);
+      assert(labelled.durations === "10 d", `durations sample with label reads ${labelled.durations}`);
+
+      // Currency tab: the view currency labels the amount, and dropping decimals rounds it.
+      await setControl(page, prefsDialog, 'select[name="formats.currency"]', "USD");
+      await setControl(page, prefsDialog, 'input[name="formats.showCurrencySymbol"]', true, "check");
+      const withSymbol = await preferenceSamples(page);
+      assert(withSymbol.currency === "$ 1,234,567.89", `USD sample reads ${withSymbol.currency}`);
+      await setControl(page, prefsDialog, 'input[name="formats.showCurrencyDecimals"]', false, "check");
+      const rounded = await preferenceSamples(page);
+      assert(rounded.currency === "$ 1,234,568", `rounded USD sample reads ${rounded.currency}`);
+
+      // Percentage is only honest when the assigned calendar declares the hours that
+      // make one period full-time (Help p.109 step 13, p.110 Options). The dialog hands
+      // those factors to the same formatter the grid uses, so the preview has to equal
+      // example/hours on a project whose calendar states a base and read "—" with the
+      // explanation where it does not. Both branches are measured, never assumed.
+      await setControl(page, prefsDialog, 'input[name="formats.unitsTime"][value="percent"]', "percent", "radio");
+      const base = await page.evaluate(`(() => {
+        const dialog = document.querySelector(${JSON.stringify(prefsDialog)});
+        const editor = dialog.querySelector(".cp-formats-editor");
+        const form = dialog.querySelector("[data-dialog-form]");
+        let factors = null;
+        try {
+          factors = JSON.parse(editor?.dataset.calendarFactors ?? "null");
+        } catch {
+          factors = null;
+        }
+        const unit = form.querySelector('select[name="formats.durations.unit"]')?.value ?? "day";
+        const hours = Number(factors?.[\`hours_per_\${unit === "working-day" ? "day" : unit}\`]);
+        return {
+          factors,
+          unit,
+          hours: Number.isFinite(hours) && hours > 0 ? hours : null,
+          example: Number(form.querySelector('input[name="formats.rate.example"]')?.value),
+          decimals: Number(form.querySelector('select[name="formats.units.decimals"]')?.value),
+        };
+      })()`);
+      const percentage = await preferenceSamples(page);
+      const noteVisible = percentage.notes.includes("unitsTime");
+      if (base.hours === null) {
+        assert(percentage.rate === "—", `a calendar with no hours per ${base.unit} produced ${percentage.rate}`);
+        assert(noteVisible, "the missing-base note stayed hidden although no base exists");
+      } else {
+        const expected = `${Number(((base.example / base.hours) * 100).toFixed(base.decimals))}%`;
+        assert(percentage.rate === expected, `percentage of ${base.example}h over a ${base.hours}h ${base.unit} reads ${percentage.rate}, expected ${expected}`);
+        assert(!noteVisible, "the missing-base note appeared although the calendar states a base");
+      }
+
+      await submit(page, prefsDialog);
+      const saved = await readLayout(page, "preview-rps-01", "project");
+      const savedFormats = saved.body?.metadata?.presentation?.formats ?? null;
+      assert(savedFormats, `applying formats saved no formats block: status ${saved.status}`);
+      assert(
+        savedFormats.dateOrder === "day-first" && savedFormats.monthName === true
+          && savedFormats.unitsTime === "percent" && savedFormats.currency === "USD"
+          && savedFormats.showCurrencyDecimals === false,
+        `saved formats ${JSON.stringify(savedFormats)}`,
+      );
+
+      // The choice survives a reload of the dialog, then goes back to the defaults.
+      await openPreferences(page);
+      const reopened = await dialogState(page, prefsDialog, ["formats.dateOrder", "formats.unitsTime", "formats.currency", "formats.showCurrencyDecimals"]);
+      assert(reopened["formats.dateOrder"] === "day-first", `reopened date order ${reopened["formats.dateOrder"]}`);
+      assert(reopened["formats.unitsTime"] === "percent", `reopened units/time ${reopened["formats.unitsTime"]}`);
+      assert(reopened["formats.currency"] === "USD", `reopened currency ${reopened["formats.currency"]}`);
+      await setControl(page, prefsDialog, 'input[name="formats.dateOrder"][value="year-first"]', "year-first", "radio");
+      await setControl(page, prefsDialog, 'input[name="formats.monthName"]', false, "check");
+      await setControl(page, prefsDialog, 'input[name="formats.unitsTime"][value="units-duration"]', "units-duration", "radio");
+      await setControl(page, prefsDialog, 'select[name="formats.currency"]', "");
+      await setControl(page, prefsDialog, 'input[name="formats.showCurrencySymbol"]', false, "check");
+      await setControl(page, prefsDialog, 'input[name="formats.showCurrencyDecimals"]', true, "check");
+      await setControl(page, prefsDialog, 'input[name="formats.durations.showLabel"]', false, "check");
+      await setControl(page, prefsDialog, 'select[name="formats.units.decimals"]', "2");
+      const restored = await preferenceSamples(page);
+      assert(restored.date === "2026-03-05" && restored.currency === "1,234,567.89" && restored.rate === "8h/d", `defaults not restored: ${JSON.stringify(restored)}`);
+      await submit(page, prefsDialog);
+      const afterRestore = await readLayout(page, "preview-rps-01", "project");
+      assert(afterRestore.body?.metadata?.presentation?.formats?.dateOrder === "year-first", "restoring the formats did not reach the saved layout");
+      return {
+        tabs,
+        defaults,
+        dayFirst: dayFirst.date,
+        timePreviews: { h24: withClock.date, amPm: twelve.date, off: noClock.date },
+        currencyPreviews: { symbol: withSymbol.currency, rounded: rounded.currency },
+        calendarBase: base,
+        percentage: percentage.rate,
+        savedFormats,
+      };
+    });
+
+    await scenario("08", "the run stays clean: no exception, console error or 5xx", async () => {
       await sleep(800);
       assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);
       assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join(" | ")}`);

@@ -8,7 +8,7 @@ test-side defects. Recorded in GitHub on PR #2215 and summarised on #2015 / #221
 
 | item | value |
 | --- | --- |
-| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380`, `490d201`, `d710370`, `1cc7b4d`, `c6a2098`, `41c74b3`. The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head. |
+| Code under test | `c7d356ee0a2d6d6ff6232a145c11da17a0a71d02` (`origin/main` at audit time) for both passes; the re-runs that set a row to VERIFIED below ran on `159f380`, `490d201`, `d710370`, `1cc7b4d`, `c6a2098`, `41c74b3`, `42fda74`. The dirty-path count in each re-run note is the worktree state at that moment: it contains audit-local artifacts (evidence directories, run logs, the built `apps/web/dist` bundle) and, for runs taken before a fix was committed, the fix under test itself. The recorded confirmation runs after each commit reproduce the committed state at the named head. |
 | Evidence environment | **LOCAL_RUNTIME** only. The official Preview stays `BLOCKED` (served SHA unproven), so no row here is `OFFICIAL_PREVIEW` evidence |
 | Specs counted | 73 (72 `*-v26.mjs` + `activities-v26-scenarios.mjs`) out of the 87 `.mjs` files in `apps/web/e2e/`; the directive's "88 scripts" figure is not reproducible from this tree |
 | Pass A (batch) | `e2e-run/` - one shared long-lived preview runtime, specs inherit each other's state |
@@ -172,11 +172,11 @@ committed, so each of these is checkable against a file in the repository.
 | `administration-v26` | localewave4 | 0 | yes - VERIFIED | Scenarios: 9/9 passed |
 | `exchange-v26` | localewave4 | 1 | no | re-run exited non-zero, previous status kept |
 | `table-layout-line-numbers-prefs-v26` | localewave5 | 124 | no | re-run exited non-zero, previous status kept |
-| `table-layout-line-numbers-prefs-v26` | localewave6 | 0 | yes - VERIFIED | 7/7 scenarios passed; screenshots: 10 |
+| `table-layout-line-numbers-prefs-v26` | localewave6 | 0 | no | superseded by a later re-run of the same spec |
 | `exchange-v26` | localewave6 | 0 | yes - VERIFIED | Scenarios: 8/8 passed |
 | `activity-shortcuts-v26` | localewave6 | 1 | no | re-run exited non-zero, previous status kept |
 | `workspace-shell-v26` | localewave6 | 1 | no | re-run exited non-zero, previous status kept |
-| `assignments-v26` | localewave6 | 0 | yes - VERIFIED | Scenarios: 15 passed, 0 failed |
+| `assignments-v26` | localewave6 | 0 | no | superseded by a later re-run of the same spec |
 | `activities-v26-scenarios` | localewave6 | 1 | no | re-run exited non-zero, previous status kept |
 | `activity-shortcuts-v26` | localewave7 | 1 | no | re-run exited non-zero, previous status kept |
 | `activities-v26-scenarios` | localewave7 | 1 | no | re-run exited non-zero, previous status kept |
@@ -209,6 +209,17 @@ committed, so each of these is checkable against a file in the repository.
 | `toolbar-rails-v26` | ch2fix5 | 1 | no | re-run exited non-zero, previous status kept |
 | `toolbar-rails-v26` | ch2fix6 | 0 | no | superseded by a later re-run of the same spec |
 | `toolbar-rails-v26` | ch2confirm1 | 0 | yes - VERIFIED | Checks: 27; screenshots: 20 |
+| `assignments-v26` | v3rate | 1 | no | re-run exited non-zero, previous status kept |
+| `assignments-v26` | v3rate2 | 1 | no | re-run exited non-zero, previous status kept |
+| `assignments-v26` | v3rate3 | 1 | no | re-run exited non-zero, previous status kept |
+| `assignments-v26` | v3rate4 | 0 | no | superseded by a later re-run of the same spec |
+| `assignments-v26` | v3final | 0 | yes - VERIFIED | Scenarios: 16 passed, 0 failed |
+| `table-layout-line-numbers-prefs-v26` | v3prefs | 1 | no | re-run exited non-zero, previous status kept |
+| `table-layout-line-numbers-prefs-v26` | v3prefs2 | 1 | no | re-run exited non-zero, previous status kept |
+| `table-layout-line-numbers-prefs-v26` | v3prefs3 | 0 | no | superseded by a later re-run of the same spec |
+| `table-layout-line-numbers-prefs-v26` | v3prefs4 | 0 | yes - VERIFIED | 8/8 scenarios passed; screenshots: 11 |
+| `resources-v26` | v3resreg | 1 | no | re-run exited non-zero, previous status kept |
+| `resources-v26` | v3resreg2 | 0 | yes - VERIFIED | Scenarios: 14 passed, 0 failed |
 
 The screenshots these runs wrote land in the specs' own dated evidence folders, whose names carry
 the original November capture date; the re-run head and time are the ones in the table above, and
@@ -276,7 +287,7 @@ replace an older dated artifact.
 | `register-context-menus-v26` | VERIFIED | 9+0 | 0/0 | 0/0 | artifact-json | verified-isolated | - |
 | `relationships-v26` | VERIFIED | 1+0 | 1/1 | - | batch-log | verified-isolated | E2E FAILED: Error: ASSERTION_FAILED: logic drawer did not open |
 | `reports-v26` | VERIFIED | 9+0 | 0/1 | 9/9 | isolated-log | verified-isolated | - |
-| `resources-v26` | VERIFIED | 14+0 | 0/0 | 14/14 | isolated-log | verified-isolated | - |
+| `resources-v26` | VERIFIED | 14+0 | 0/0 | 14/14 | spec re-run (isolate | verified-isolated | - |
 | `risks-v26` | VERIFIED | 11+0 | 0/1 | 11/11 | isolated-log | verified-isolated | - |
 | `roles-v26` | VERIFIED | 11+0 | 4/5 | 11/11 | isolated-log | verified-isolated | - |
 | `table-layout-line-numbers-prefs-v26` | VERIFIED | 4+0 | 3/4 | 4/5 | spec re-run (isolate | test-side:unpinned-locale (fixed) | - |

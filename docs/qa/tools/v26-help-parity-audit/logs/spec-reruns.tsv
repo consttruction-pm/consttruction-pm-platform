@@ -110,3 +110,14 @@ when	spec	label	exit	head	dirty_files	summary	log
 2026-12-02T21:14:09+03:30	toolbar-rails-v26	ch2fix5	1	c6a2098	408	Checks: 23; screenshots: 14	logs/ch2fix5-toolbar-rails-v26.log
 2026-12-02T21:18:57+03:30	toolbar-rails-v26	ch2fix6	0	c6a2098	412	Checks: 27; screenshots: 20	logs/ch2fix6-toolbar-rails-v26.log
 2026-12-02T21:51:27+03:30	toolbar-rails-v26	ch2confirm1	0	41c74b3	401	Checks: 27; screenshots: 20	logs/ch2confirm1-toolbar-rails-v26.log
+2026-12-03T03:25:38+03:30	assignments-v26	v3rate	1	42fda74	249	Error: ASSERTION_FAILED: planned cost cell 1,200.50	logs/v3rate-assignments-v26.log
+2026-12-03T03:29:00+03:30	assignments-v26	v3rate2	1	42fda74	254	Error: PAGE_EVALUATION_FAILED: ReferenceError: value is not defined	logs/v3rate2-assignments-v26.log
+2026-12-03T03:30:31+03:30	assignments-v26	v3rate3	1	42fda74	259	Error: ASSERTION_FAILED: Units/Time after the percentage preference reads NO_TABLE	logs/v3rate3-assignments-v26.log
+2026-12-03T03:33:12+03:30	assignments-v26	v3rate4	0	42fda74	263	Scenarios: 16 passed, 0 failed	logs/v3rate4-assignments-v26.log
+2026-12-03T03:37:05+03:30	assignments-v26	v3final	0	42fda74	267	Scenarios: 16 passed, 0 failed	logs/v3final-assignments-v26.log
+2026-12-03T03:38:15+03:30	table-layout-line-numbers-prefs-v26	v3prefs	1	42fda74	272	Error: ASSERTION_FAILED: default date sample is 2026-03-05T14:07:00	logs/v3prefs-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:47:57+03:30	table-layout-line-numbers-prefs-v26	v3prefs2	1	42fda74	276	Error: ASSERTION_FAILED: percentage sample without a calendar base reads 100%	logs/v3prefs2-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:51:35+03:30	table-layout-line-numbers-prefs-v26	v3prefs3	0	42fda74	280	8/8 scenarios passed; screenshots: 11	logs/v3prefs3-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:53:28+03:30	table-layout-line-numbers-prefs-v26	v3prefs4	0	42fda74	284	8/8 scenarios passed; screenshots: 11	logs/v3prefs4-table-layout-line-numbers-prefs-v26.log
+2026-12-03T03:54:54+03:30	resources-v26	v3resreg	1	42fda74	288	Error: ASSERTION_FAILED: first usage row ["2026-09-30","16","1,280.00","2","16h/d","day","8","8","Overallocated"]	logs/v3resreg-resources-v26.log
+2026-12-03T04:00:43+03:30	resources-v26	v3resreg2	0	42fda74	293	Scenarios: 14 passed, 0 failed	logs/v3resreg2-resources-v26.log

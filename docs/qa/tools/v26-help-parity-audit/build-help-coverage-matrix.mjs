@@ -134,6 +134,10 @@ for (const row of readMdTable(CTX, ["id", "label", "disposition"], "^\\|? *ENG-C
  * area was exercised, not that this Help line was executed.
  */
 const AREAS = [
+  /* Patterns match the lower-cased topic title. They stay narrow on purpose: "Select a view
+     currency" is the Chapter 2 preference, while "Add a view currency (P6 Professional Only)"
+     belongs to Chapter 12 Administration and must not inherit this area's evidence. */
+  { area: "user display formats", topics: [/display time information/, /format for dates/, /select a view currency/, /format for currency/, /^setting user preferences$/, /define user preferences/], specs: /^(table-layout-line-numbers-prefs|assignments|resources)-v26$/ },
   { area: "toolbars and menus", topics: [/toolbar/, /menu bar/, /customiz/, /lock tool/, /add or remove/, /factory default/], specs: /^(toolbars|toolbar-rails)-v26$/ },
   { area: "shortcut menus", topics: [/shortcut menu/, /right-?click/, /context menu/], specs: /(context-menus)-v26$/ },
   { area: "shell, windows and layout state", topics: [/workspace/, /window/, /status bar/, /symbol/, /tile/, /hint/, /dock/, /layout options/, /full screen/], specs: /^workspace-(shell|window-tabs|canonical|responsive|visual-acceptance)-v26$|^project-tabs-v26$/ },
