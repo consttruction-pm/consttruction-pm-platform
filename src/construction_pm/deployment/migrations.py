@@ -621,6 +621,7 @@ def _initialize_personal_project_ownership(connection: Any) -> None:
         "CREATE INDEX IF NOT EXISTS idx_project_org_binding_organization "
         "ON project_org_binding (tenant_id, organization_id)"
     )
+    _harden_tables(connection, ("project_org_binding",))
     # Preserve pre-migration project access only where an explicit project
     # membership already exists. Organization-bound projects start as viewers;
     # no account role is imported into an organization scope.
