@@ -45,7 +45,7 @@ test("the platform owner writes and administers every project", () => {
 });
 
 test("administration recognizes the project administrator and the platform owner", () => {
-  assert.deepEqual(PROJECT_ADMIN_ROLES, ["project_admin", "global_admin"]);
+  assert.deepEqual(PROJECT_ADMIN_ROLES, ["owner", "project_admin", "global_admin"]);
   assert.equal(canAdministerProject([]), false);
   assert.equal(canAdministerProject([PROJECT_ROLE.planner]), false);
   assert.equal(canAdministerProject([PROJECT_ROLE.viewer]), false);
