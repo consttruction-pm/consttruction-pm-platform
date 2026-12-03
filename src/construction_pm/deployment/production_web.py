@@ -59,9 +59,6 @@ CUBI_ENTERPRISE_PREFIX = CUBI_PATH + "/enterprise"
 # Administration document (/admin); every other authenticated account is sent
 # back to the Personal Workbench, where the environment is chosen.
 PLATFORM_OWNER_ROLE = "global_admin"
-ENTERPRISE_ACCESS_ROLES = frozenset(
-    {"enterprise_admin", "enterprise_user", "enterprise_viewer", PLATFORM_OWNER_ROLE}
-)
 API_PREFIX = "/api/"
 LOGIN_BODY_LIMIT = 8_192
 API_BODY_LIMIT = 1_048_576
@@ -874,17 +871,10 @@ class ProductionWebApp:
                     ("Location", f"{LOGIN_PATH}?{quote('next')}={quote(target)}"),
                     ("Cache-Control", "no-store"),
                 ], b""
-            roles = frozenset(getattr(session, "roles", ()) or ())
-            if path.startswith(CUBI_ENTERPRISE_PREFIX) and not roles.intersection(
-                ENTERPRISE_ACCESS_ROLES
-            ):
-                # The Enterprise data area requires an Enterprise entitlement.
-                # The Workbench explains both environments and never pretends
-                # the environment is available.
-                return 303, [
-                    ("Location", f"{WORKBENCH_PATH}/"),
-                    ("Cache-Control", "no-store"),
-                ], b""
+            # The authenticated user always owns the personal Enterprise
+            # shell. Individual records and organization projects are gated
+            # by their own personal-owner / organization / project grants at
+            # the API boundary, never by an account-wide Enterprise role.
         page = self.site.resolve(CUBI_PATH + "/")
         if page is None:
             return _json(503, {"code": "ENTERPRISE_SHELL_MISSING"}, cache="no-store")
