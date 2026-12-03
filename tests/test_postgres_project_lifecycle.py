@@ -24,10 +24,12 @@ class FakeConnection:
     def __init__(self):
         self.calls = []
         self.next_rows = []
+        self.response_queue = []
 
     def execute(self, sql, params=()):
         self.calls.append((sql, params))
-        return Result(self.next_rows)
+        rows = self.response_queue.pop(0) if self.response_queue else self.next_rows
+        return Result(rows)
 
 
 def test_session_repository_maps_persisted_session():
@@ -369,7 +371,7 @@ def test_platform_owner_can_resolve_a_project_without_membership():
 
 def test_project_roles_are_loaded_from_explicit_scoped_project_roles():
     c = FakeConnection()
-    c.next_rows = [(1,), ("planner",), ("planner",), ("viewer",)]
+    c.response_queue = [[], [("planner",)], [("viewer",)], []]
     roles = PostgresProjectRepository(c).project_roles_for_user("t1", "p1", "u1")
     assert roles == frozenset({"planner"})
     assert "enterprise_team_memberships" in c.calls[1][0]
@@ -382,7 +384,7 @@ def test_project_roles_are_loaded_from_explicit_scoped_project_roles():
 
 def test_personal_owner_is_only_derived_from_direct_owner_membership_without_org_scope():
     c = FakeConnection()
-    c.next_rows = [(1,)]
+    c.response_queue = [[], [], [], [(1,)]]
     assert PostgresProjectRepository(c).is_personal_owner("t1", "p1", "u1") is True
     sql, params = c.calls[0]
     assert "project_role='owner'" in sql
