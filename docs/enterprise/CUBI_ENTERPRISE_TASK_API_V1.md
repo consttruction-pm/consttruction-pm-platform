@@ -5,10 +5,11 @@
 
 ## Authentication and trust boundary
 
-- Every route requires the existing authenticated `cp_session` session **and an explicit server-issued Enterprise environment role**. `enterprise_viewer` grants read-only access; `enterprise_user` and `enterprise_admin` grant Task API read/write access. A project role such as `project_admin` or `planner` alone does not grant Enterprise access.
+- Every route requires a valid authenticated `cp_session`; there is no separate account-wide Enterprise role for the user's personal Enterprise workspace.
+- Personal tasks are owned by the authenticated user and can be created, read and updated in that user's personal workspace without organization membership.
 - State-changing requests pass through `ProductionWebApp` origin and CSRF verification before reaching the task middleware.
 - Tenant and actor IDs are derived from the authenticated session. Client-supplied identity fields are ignored and never establish authority.
-- Project task reads require `PROJECT_READ`; creates and updates require `PROJECT_WRITE`, in addition to the Enterprise environment role.
+- Project task reads require `PROJECT_READ`; creates and updates require `PROJECT_WRITE` from the exact project's membership role. Organization membership in another project or organization is not an implicit grant.
 - Personal tasks are visible only to their authenticated creator/owner.
 - Team assignment and Engineering object references are rejected until organization membership and cross-environment reference authorization are available.
 
