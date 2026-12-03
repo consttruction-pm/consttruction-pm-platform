@@ -33,6 +33,8 @@ def test_catalogue_has_the_eleven_required_roles() -> None:
     assert keys[0] == "global_admin"
     payload = role_catalog_payload()
     assert all(item["label_en"] and item["label_fa"] for item in payload)
+    owner_role = next(item for item in payload if item["key"] == "global_admin")
+    assert owner_role["assignable"] == "false"
 
 
 def test_catalogue_reuses_existing_role_tokens() -> None:
@@ -45,7 +47,15 @@ def test_tokens_for_maps_labels_onto_policy_tokens() -> None:
     assert tokens_for(["engineering_planner"]) == frozenset({"planner"})
     assert tokens_for(["organization_admin"]) == frozenset({"project_admin"})
     assert tokens_for(["test_user"]) == frozenset({"viewer", "test_user"})
-    assert tokens_for(["global_admin"]) == frozenset({"global_admin"})
+    with pytest.raises(GlobalAdministrationError) as exc:
+        tokens_for(["global_admin"])
+    assert exc.value.code == "GLOBAL_ADMIN_ROLE_RESERVED"
+
+
+def test_global_admin_is_a_reserved_singleton_not_an_assignable_catalogue_role() -> None:
+    with pytest.raises(GlobalAdministrationError) as exc:
+        tokens_for(["global_admin", "engineering_admin"])
+    assert exc.value.code == "GLOBAL_ADMIN_ROLE_RESERVED"
 
 
 def test_tokens_for_rejects_unknown_and_empty() -> None:
@@ -141,6 +151,23 @@ def test_live_global_administration_flow() -> None:
             },
         )
         child = created["user"]
+        with pytest.raises(GlobalAdministrationError) as exc:
+            service.create_user(
+                issued.token,
+                {
+                    "email": f"second-owner-{suffix}@cubisite.test",
+                    "tenant_id": "platform-owner",
+                    "display_name": "Second Platform Owner",
+                    "roles": ["global_admin"],
+                },
+            )
+        assert exc.value.code == "GLOBAL_ADMIN_ROLE_RESERVED"
+        with pytest.raises(GlobalAdministrationError) as exc:
+            service.update_user(issued.token, child["user_id"], {"roles": ["global_admin"]})
+        assert exc.value.code == "GLOBAL_ADMIN_ROLE_RESERVED"
+        with pytest.raises(GlobalAdministrationError) as exc:
+            service.update_user(issued.token, admin.user_id, {"roles": ["engineering_admin"]})
+        assert exc.value.code == "GLOBAL_ADMIN_ROLE_IMMUTABLE"
         assert child["is_test_user"] is True
         assert child["roles"] == ["viewer"]
         temp = created["temporary_password"]
