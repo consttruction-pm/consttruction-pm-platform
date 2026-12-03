@@ -603,8 +603,49 @@ def _initialize_personal_project_ownership(connection: Any) -> None:
         "ADD COLUMN IF NOT EXISTS project_role TEXT"
     )
     connection.execute(
-        "UPDATE project_lifecycle_memberships SET project_role='viewer' "
-        "WHERE project_role IS NULL"
+        """
+        CREATE TABLE IF NOT EXISTS project_org_binding (
+            tenant_id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            organization_id TEXT NOT NULL,
+            linked_by_user_id TEXT NOT NULL DEFAULT '',
+            linked_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (tenant_id, project_id),
+            FOREIGN KEY (tenant_id, project_id)
+                REFERENCES project_lifecycle_projects(tenant_id, project_id)
+                ON DELETE CASCADE
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_project_org_binding_organization "
+        "ON project_org_binding (tenant_id, organization_id)"
+    )
+    # Preserve pre-migration project access only where an explicit project
+    # membership already exists. Organization-bound projects start as viewers;
+    # no account role is imported into an organization scope.
+    connection.execute(
+        """
+        UPDATE project_lifecycle_memberships m
+        SET project_role = CASE
+            WHEN EXISTS (
+                SELECT 1 FROM project_org_binding b
+                WHERE b.tenant_id=m.tenant_id AND b.project_id=m.project_id
+            ) THEN 'viewer'
+            WHEN EXISTS (
+                SELECT 1 FROM identity_users u
+                WHERE u.user_id=m.user_id
+                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'project_admin'
+            ) THEN 'project_admin'
+            WHEN EXISTS (
+                SELECT 1 FROM identity_users u
+                WHERE u.user_id=m.user_id
+                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'planner'
+            ) THEN 'planner'
+            ELSE 'viewer'
+        END
+        WHERE m.project_role IS NULL
+        """
     )
     connection.execute(
         """
