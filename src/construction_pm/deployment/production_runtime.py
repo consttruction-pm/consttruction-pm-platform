@@ -201,6 +201,17 @@ from ..p6_formula_definition_repository import (
     P6FormulaDefinitionApplicationService,
     PostgresP6FormulaDefinitionRepository,
 )
+from ..document_api import DocumentAPI
+from ..document_application import DocumentApplicationService
+from ..document_content_repository import PostgresDocumentContentRepository
+from ..document_object_storage import (
+    DocumentStorageConfigurationError,
+    build_document_storage_from_environment,
+)
+from ..document_persistence import (
+    PostgresDocumentStore,
+    RolePermissionDocumentLifecycleAuthorizer,
+)
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI
 from ..p6_layout_definition_repository import PostgresP6LayoutRepository
 from ..p6_user_defined_field_values_repository import (
@@ -587,6 +598,31 @@ class ProductionRuntime:
             connection
         )
         transaction_manager = _RequestTransactionManager(connection)
+        # The Documents window is a persisted production surface. Without this
+        # API the router answers ROUTE_NOT_FOUND for every /documents request
+        # even though the metadata tables and handlers exist. Bytes stay behind
+        # the configured object storage: when no bucket is configured the
+        # metadata surface stays usable and an upload fails with
+        # DOCUMENT_STORAGE_UNAVAILABLE instead of a missing route.
+        document_store = PostgresDocumentStore(connection)
+        document_content_repository = PostgresDocumentContentRepository(connection)
+        try:
+            document_storage = build_document_storage_from_environment(
+                local_root="/tmp/cubi-documents",
+                production=True,
+            )
+        except DocumentStorageConfigurationError:
+            document_storage = None
+        document_api = DocumentAPI(
+            DocumentApplicationService(
+                document_store,
+                policy,
+                RolePermissionDocumentLifecycleAuthorizer(),
+                transaction_manager,
+                storage=document_storage,
+                content_repository=document_content_repository,
+            )
+        )
         # The editable Cost surface is a production surface, not a preview
         # adapter: expenses are written to the same canonical ``p6_expense``
         # register Earned Value and baseline capture read, and accounts to the
@@ -1055,6 +1091,7 @@ class ProductionRuntime:
             # control; the API is built above, so it must reach the router or
             # /p6/issues stays unreachable (ROUTE_NOT_FOUND) in production.
             p6_issue_api=issue_api,
+            document_api=document_api,
             form_builder_api=form_builder_api,
             # Baselines and Schedule Variance are product surfaces, not test
             # fixtures: capture writes immutable rows from published facts and

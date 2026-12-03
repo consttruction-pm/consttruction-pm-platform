@@ -166,6 +166,18 @@ def _initialize_formula_columns(connection: Any) -> None:
     PostgresP6FormulaDefinitionRepository(connection).initialize()
 
 
+def _initialize_documents(connection: Any) -> None:
+    from ..document_content_repository import PostgresDocumentContentRepository
+    from ..document_ocr import PostgresDocumentOcrRepository
+    from ..document_persistence import PostgresDocumentStore
+    from ..document_retention import PostgresDocumentRetentionStore
+
+    PostgresDocumentStore(connection).initialize()
+    PostgresDocumentContentRepository(connection).initialize()
+    PostgresDocumentOcrRepository(connection).initialize()
+    PostgresDocumentRetentionStore(connection).initialize()
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -620,6 +632,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(24, "cost-expense-register", 1, _initialize_cost_expense_register),
     MigrationStep(25, "cost-account-register", 1, _initialize_cost_account_register),
     MigrationStep(26, "p6-formula-columns", 1, _initialize_formula_columns),
+    MigrationStep(27, "project-documents", 1, _initialize_documents),
 )
 
 
