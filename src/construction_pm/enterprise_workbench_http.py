@@ -236,11 +236,12 @@ class EnterpriseWorkbenchStore:
             return
         now = _iso(_now())
         actor = str(users[0]["user_id"]) if users else "preview-admin"
+        personal_organization_id = f"org-{hashlib.sha256(tenant_id.encode()).hexdigest()[:12]}"
         rows: list[tuple[str, str, str, dict[str, object]]] = []
         rows.append(
             (
                 "organizations",
-                f"org-{hashlib.sha256(tenant_id.encode()).hexdigest()[:12]}",
+                personal_organization_id,
                 "CUBI Preview Organization",
                 {"name": "CUBI Preview Organization", "kind": "tenant", "status": "active", "demo": True},
             )
@@ -279,7 +280,7 @@ class EnterpriseWorkbenchStore:
                 "teams",
                 "team-preview-delivery",
                 "Preview Delivery",
-                {"name": "Preview Delivery", "status": "active", "demo": True},
+                {"name": "Preview Delivery", "organization_id": personal_organization_id, "status": "active", "demo": True},
             )
         )
         for kind, record_id, _label, payload in rows:
