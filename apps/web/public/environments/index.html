@@ -146,7 +146,8 @@
       locale: "English",
     },
   };
-  var ENTERPRISE_ROLES = ["enterprise_viewer", "enterprise_user", "enterprise_admin"];
+  // Any signed-in account can enter its personal Enterprise workspace.
+  // Account roles only determine organization-wide capabilities inside it.
   var params = new URLSearchParams(window.location.search);
   var locale = params.get("lang") === "fa" ? "fa"
     : params.get("lang") === "en" ? "en"
@@ -213,7 +214,7 @@
     if (!response.ok) { showError(copy.error); return; }
     var session = await response.json();
     var roles = Array.isArray(session.roles) ? session.roles : [];
-    var enterprise = roles.some(function (role) { return ENTERPRISE_ROLES.indexOf(role) !== -1; });
+    var enterprise = true;
 
     var projects = [];
     try {
