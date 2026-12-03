@@ -86,6 +86,14 @@ import {
   type ActivityUsageSource,
 } from "./workspace-activity-usage.js";
 import {
+  PROFILE_OPTIONS_DEFAULTS,
+  openProfileOptionsDialog,
+  profileOptionsMenuItems,
+  readProfileOptions,
+  storeProfileOptions,
+  type ProfileOptions,
+} from "./workspace-profile-options.js";
+import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
   activityBarFacts,
@@ -1689,6 +1697,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
   container.addEventListener("contextmenu", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
+    // The Activity Usage Profile carries its own Profile Options menu (Help p.350, p.396).
+    if (target.closest('[data-usage-view="profile"]')) {
+      event.preventDefault();
+      openActivityUsageProfileOptions(container, event);
+      return;
+    }
     // The details pane is a separate surface with its own Customize menu.
     if (target.closest("#cp-details")) return;
     const context = workspaceContextAt(target);
@@ -2422,6 +2436,43 @@ function openWorkspaceContextMenu(
   });
 }
 
+function openActivityUsageProfileOptions(container: HTMLElement, event: MouseEvent): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  const anchor = (event.target as HTMLElement | null) ?? null;
+  const fallback = anchorPoint(anchor);
+  openContextMenu({
+    x: Number.isFinite(event.clientX) ? event.clientX : fallback.x,
+    y: Number.isFinite(event.clientY) ? event.clientY : fallback.y,
+    anchor,
+    focusFirst: false,
+    kind: "usage-profile",
+    label: uiText(record.state.locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"),
+    direction: record.state.direction === "rtl" ? "rtl" : "ltr",
+    items: profileOptionsMenuItems("activity-usage", record.state.locale),
+    onCommand: () => {
+      openProfileOptionsDialog({
+        host: container,
+        surface: "activity-usage",
+        locale: record.state.locale,
+        options: profileOptions(record.state),
+        metric: usagePrefs(record.state).metric,
+        onApply: ({ options, metric }) => {
+          try {
+            storeProfileOptions(window.localStorage, record.state.context, "activity-usage", options);
+            if (metric) {
+              storeActivityUsagePrefs(window.localStorage, record.state.context, { ...usagePrefs(record.state), metric });
+            }
+          } catch {
+            // Presentation-only preferences; the choice still applies to this render.
+          }
+          renderBottomSurface(container, record.state, record.options);
+        },
+      });
+    },
+  });
+}
+
 function openRelationshipEditor(container: HTMLElement, relationshipId: string): void {
   openToolsDrawer(container);
   const escaped = relationshipId.replace(/["\\]/g, "\\$&");
@@ -2646,6 +2697,14 @@ function usagePrefs(state: WorkspaceState) {
   }
 }
 
+function profileOptions(state: WorkspaceState): ProfileOptions {
+  try {
+    return readProfileOptions(window.localStorage, state.context, "activity-usage");
+  } catch {
+    return { ...PROFILE_OPTIONS_DEFAULTS };
+  }
+}
+
 function bottomLayoutHeading(layout: WorkspaceBottomLayout): string {
   if (layout === "trace-logic") return "cp-trace-heading";
   if (layout === "usage-profile" || layout === "usage-spreadsheet") return "cp-usage-heading";
@@ -2674,6 +2733,7 @@ function renderBottomPaneContent(state: WorkspaceState, t: WorkspaceLabels, cont
       selectedIds: selectedActivityIdList(state),
       locale: state.locale,
       prefs: usagePrefs(state),
+      profileOptions: profileOptions(state),
     });
   }
   return renderWindowDetailsPanel(state, t, container, options);
