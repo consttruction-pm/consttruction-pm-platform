@@ -23,8 +23,13 @@ A system-level surface for the product owner, distinct from organization or proj
 
 ## Roles
 
-Eleven catalogue roles map onto the four existing role tokens (`global_admin`, `project_admin`,
-`planner`, `viewer`). No parallel permission model is introduced:
+The catalogue describes eleven role labels, but `global_admin` is **not assignable**.
+It is the single, pre-provisioned site-owner identity and cannot be granted by the
+Global Administration UI or by an organization administrator. The initial owner is
+created only by the protected provisioning procedure; a second owner or demotion
+of the existing owner is rejected. All remaining catalogue roles map onto the
+existing project/organization role tokens (`project_admin`, `planner`, `viewer`).
+No parallel permission model is introduced:
 
 | Catalogue role | Token |
 | --- | --- |
