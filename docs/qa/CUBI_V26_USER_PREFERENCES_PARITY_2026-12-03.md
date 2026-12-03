@@ -144,3 +144,25 @@ Help در p.108–109 دوازده تب را نام می‌برد؛ Engineering 
 | ۲۶ + ۲۸ (Remove activity codes) | `1ab87fa` (موج ۷) |
 
 نتایج v6prefs2 و v6prefs3 روی `cca1ae6` تولید شدند و `testedCodeSha` همان مقدار در گزارش JSON است؛ change-set موج ۶ (منابع `workspace-codes.ts`، `workspace-presentation.ts`، `workspace-dialogs.ts`، `workspace-activity-details.ts`، `workspace-toolbar-registry.ts`، `main.ts`، route بک‌اند و آزمون‌ها) در `5b5b287` ثبت شد و اجرای تأییدی همان درخت commit‌شده با برچسب v6prefs4 در `logs/spec-reruns.tsv` آمده است. یعنی هیچ نتیجه‌ای روی کدی که commit نشده گزارش نشده است — اجرای v6prefs3 دقیقاً روی همان درختی انجام شد که commit می‌شود.
+
+## ۸) به‌روزرسانی ۲۰۲۶-۱۲-۰۳ — اجرا روی main و بستن شکاف شاهد موج ۷
+
+- **این کدها اکنون روی `main` هستند** (#2222 کد موج‌ها، #2220 دفترها، #2221 شواهد،
+  #2219 ایندکس پنج سند). جدول SHA بند ۷ (و جملهٔ «هیچ‌کدام در main نیست») فقط تاریخ
+  شاخهٔ ممیزی را ثبت می‌کند و دیگر وضع فعلی نیست. شاخه دست‌نخورده حفظ می‌شود؛ PR #2215
+  منسوخ است و merge as-is نمی‌شود.
+- **شکاف شاهد موج ۷ بسته شد**: فایل `logs/v7remove-…` هرگز commit نشده بود. در
+  ۲۰۲۶-۱۲-۰۳ همان spec روی `main @ 9a1e2f6` با برچسب `mainv7` اجرا شد:
+  `9/9 scenarios passed`، exit 0، ۱۴ اسکرین‌شات،
+  `logs/mainv7-table-layout-line-numbers-prefs-v26.log`،
+  شاهد `docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-03-qoder-mainv7/`.
+  گزارش JSON صحنهٔ ۰۸ (`testedCodeSha: 9a1e2f6c…`): `railCommand.target="tools.activity-codes"`،
+  `assign="ACTIVITY_STATUS::IP"`، `removedCode="ACTIVITY_STATUS::IP"`، `assignRows=3`، جدول
+  هم با `value` و هم با `description`.
+- **دفتر parity اصلاح شد**: سطر Assign Toolbar › Activity Codes از GAP به MATCH و سطر
+  Dictionaries Toolbar › Activity Codes از GAP به PARTIAL تغییر کرد (دلیل PARTIAL:
+  `POST /p6/codes` هست ولی ویرایشگر دیکشنری در UI نیست). شمارش کل: MATCH ۷۱، GAP ۳۲،
+  PARTIAL ۱۹.
+- **بند ۷ (BLOCKED) بازنگری**: با land شدن کد روی main، مانع «merge نشدن شاخه» برداشته شد،
+  اما پذیرش روی Preview رسمی در این نشست دوباره اجرا نشد؛ باید SHA استقرار Vercel با
+  `9a1e2f6` یا بعد از آن تطبیق داده شود. این یک قدم باز است، نه ادعای پذیرش.

@@ -144,3 +144,4 @@ when	spec	label	exit	head	dirty_files	summary	log
 2026-12-03T09:06:50+03:30	table-layout-line-numbers-prefs-v26	v6prefs3	0	cca1ae6	240	9/9 scenarios passed; screenshots: 13	logs/v6prefs3-table-layout-line-numbers-prefs-v26.log
 2026-12-03T09:36:00+03:30	table-layout-line-numbers-prefs-v26	v6prefs4	0	5b5b287	222	9/9 scenarios passed; screenshots: 13	logs/v6prefs4-table-layout-line-numbers-prefs-v26.log
 2026-12-03T10:53:12+03:30	table-layout-line-numbers-prefs-v26	v7remove	0	1cf80e5	231	9/9 scenarios passed; screenshots: 14	logs/v7remove-table-layout-line-numbers-prefs-v26.log
+2026-12-03T22:20:00+03:30	table-layout-line-numbers-prefs-v26	mainv7	0	9a1e2f6	1	9/9 scenarios passed; screenshots: 14	logs/mainv7-table-layout-line-numbers-prefs-v26.log

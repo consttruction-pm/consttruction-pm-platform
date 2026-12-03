@@ -40,6 +40,7 @@ const TOOLBAR = join(HERE, "help-toolbar-parity.tsv");
 const KEYS = join(REPO, "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md");
 const CTX = join(REPO, "docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md");
 const SUITE = join(REPO, "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv");
+const TOPICS = join(HERE, "help-topic-verdicts.tsv");
 const OUT_TSV = join(HERE, "help-coverage-matrix.tsv");
 const OUT_MD = join(REPO, "docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md");
 const CHECK = process.argv.includes("--check");
@@ -123,6 +124,26 @@ for (const row of readMdTable(KEYS, ["row_id", "Help command", "Status"], "^\\|?
 for (const row of readMdTable(CTX, ["id", "label", "disposition"], "^\\|? *ENG-CTX")) {
   addHit(row.label, { source: "context", id: row.id.replace(/[`*]/g, ""), status: row.disposition, page: row.surface, detail: row.command });
 }
+
+/*
+ * Explicit topic verdicts for Help procedures that no command matrix can name (the Help tree is organised
+ * by procedure while the toolbar/keyboard/context matrices record command wording). Each row must match
+ * exactly one bookmark by normalised title and printed page; an orphan or duplicate row fails the build,
+ * so a verdict can never credit a topic that is not in the document. This is the mechanism the remaining
+ * audit queue is worked through - the class is AUDITED_ROW because a committed row carries the verdict.
+ */
+const TOPIC_STATUSES = new Set(["MATCH", "PARTIAL", "GAP", "DOCUMENTED_DIVERGENCE"]);
+const topicRows = existsSync(TOPICS) ? readTsv(TOPICS) : [];
+const topicByKey = new Map();
+for (const row of topicRows) {
+  const status = String(row.verdict ?? "").trim();
+  if (!TOPIC_STATUSES.has(status)) throw new Error(`topic verdict "${row.help_title}" has unknown status ${status}`);
+  if (!String(row.evidence ?? "").trim()) throw new Error(`topic verdict "${row.help_title}" carries no evidence`);
+  const key = `${stem(row.help_title)}|${String(row.printed_page ?? "").trim()}`;
+  if (topicByKey.has(key)) throw new Error(`topic verdict "${row.help_title}" p.${row.printed_page} is listed twice`);
+  topicByKey.set(key, { ...row, verdict: status });
+}
+const matchedTopics = new Set();
 
 /* ---- areas a spec measures, so a topic can be credited without pretending a command row covers it ---- */
 
@@ -244,11 +265,23 @@ for (const entry of outline) {
   const scope = (INFORMATIONAL_TITLES.has(title.toLowerCase()) && SCOPE_RULES[0])
     || SCOPE_RULES.find((rule) => rule.pattern && rule.pattern.test(haystack));
   const hits = byStem.get(stem(title)) ?? [];
+  const topicKey = `${stem(title)}|${String(entry.page ?? "").trim()}`;
+  const topic = topicByKey.get(topicKey);
+  if (topic) matchedTopics.add(topicKey);
   const area = AREAS.find((candidate) => candidate.topics.some((pattern) => pattern.test(title.toLowerCase())));
   let coverage;
   let evidence = "";
   let rollup = "";
-  if (hits.length) {
+  if (topic) {
+    coverage = "AUDITED_ROW";
+    evidence = `topic:${title}=${topic.verdict} - ${topic.evidence}`
+      + (scope ? ` | scope note: ${scope.scope} - ${scope.reason}` : "");
+    rollup = topic.verdict === "GAP"
+      ? "has blocked or gap rows"
+      : topic.verdict === "PARTIAL"
+        ? "has partial rows"
+        : "all rows clean";
+  } else if (hits.length) {
     /* A committed verdict outranks an exclusion: if a matrix row already carries this topic, the ledger says
        so and notes the scope rather than hiding the finding behind a product-boundary rule. */
     coverage = "AUDITED_ROW";
@@ -293,6 +326,12 @@ for (const entry of outline) {
 }
 
 const counts = rows.reduce((acc, row) => ((acc[row.coverage] = (acc[row.coverage] ?? 0) + 1), acc), {});
+for (const key of topicByKey.keys()) {
+  if (!matchedTopics.has(key)) {
+    const row = topicByKey.get(key);
+    throw new Error(`topic verdict "${row.help_title}" p.${row.printed_page} matches no bookmark (title+page); fix the row or remove it`);
+  }
+}
 const scopeCounts = rows.reduce((acc, row) => ((acc[row.product_scope] = (acc[row.product_scope] ?? 0) + 1), acc), {});
 const chapters = [...new Set(rows.map((row) => row.help_chapter))];
 const perChapter = chapters.map((name) => {
@@ -341,6 +380,8 @@ const md = [
   "artifacts: `help-toolbar-parity.tsv` (139 Chapter 2 toolbar rows), `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md`",
   "(136 keys), `CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md` (193 right-click rows) and",
   "`CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` (73 behaviour specs).",
+  `Explicit procedure verdicts come from \`help-topic-verdicts.tsv\` (${topicRows.length} rows); a row must match one bookmark`,
+  "by normalised title and printed page, and names the code/test evidence behind its verdict.",
   "",
   "This is the audit's denominator. Mission section 1 forbids skipping a section because it is hidden, disabled",
   "or hard to test, so every topic in the document is listed here with a coverage class, and the classes that",

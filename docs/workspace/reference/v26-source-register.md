@@ -73,6 +73,12 @@ inferring an area-specific requirement from a document that does not cover it, a
 inconvenient: the blocker is the missing source file, so the remedy is to add
 G57530-01 to the reference folder and re-run the indexer, not to relabel the rows.
 
+The complete dependent-capability register, with the ledger row of each item and its
+closure criterion, is
+[`CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md`](../../qa/CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md).
+It confirms the file is also absent from the local source folder (`D:/کنترل پروژه`
+holds the same five v26 PDFs), so the gap cannot be closed from this environment.
+
 ## 2. Source authority and precedence
 
 1. Use the current Version 26 English Help as the primary source for window, menu, toolbar, dialog, command and interaction inventory.
