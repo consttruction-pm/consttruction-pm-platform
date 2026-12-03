@@ -1053,6 +1053,7 @@ class PreviewStore:
         expected_revision: int,
         actor_user_id: str,
         recorded_at: datetime,
+        platform_owner: bool = False,
     ) -> bool:
         """Apply a status change and append its event in one transaction.
 
@@ -1077,7 +1078,7 @@ class PreviewStore:
         try:
             row = self.connection.execute(
                 "SELECT p.status, p.settings_revision FROM preview_project p "
-                "WHERE p.tenant_id=? AND p.project_id=? AND (EXISTS ("
+                "WHERE p.tenant_id=? AND p.project_id=? AND (?=1 OR (EXISTS ("
                 "SELECT 1 FROM preview_project_member m "
                 "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id "
                 "AND m.user_id=?) OR EXISTS ("
@@ -1086,8 +1087,8 @@ class PreviewStore:
                 "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=? "
                 "AND tm.status='active' AND t.status='active' "
                 "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-                "WHERE value=p.project_id)))",
-                (tenant_id, project_id, user_id, user_id),
+                "WHERE value=p.project_id))))",
+                (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id),
             ).fetchone()
             if row is None:
                 if owns_transaction:
@@ -1106,7 +1107,7 @@ class PreviewStore:
             cursor = self.connection.execute(
                 "UPDATE preview_project SET status=?, settings_revision=settings_revision+1 "
                 "WHERE tenant_id=? AND project_id=? AND settings_revision=? AND "
-                "(EXISTS (SELECT 1 FROM preview_project_member m "
+                "(?=1 OR (EXISTS (SELECT 1 FROM preview_project_member m "
                 "WHERE m.tenant_id=preview_project.tenant_id "
                 "AND m.project_id=preview_project.project_id AND m.user_id=?) "
                 "OR EXISTS (SELECT 1 FROM preview_enterprise_team_membership tm "
@@ -1114,8 +1115,8 @@ class PreviewStore:
                 "WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=? "
                 "AND tm.status='active' AND t.status='active' "
                 "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-                "WHERE value=preview_project.project_id)))",
-                (status, tenant_id, project_id, expected_revision, user_id, user_id),
+                "WHERE value=preview_project.project_id))))",
+                (status, tenant_id, project_id, expected_revision, 1 if platform_owner else 0, user_id, user_id),
             )
             if cursor.rowcount != 1:
                 if owns_transaction:
@@ -1164,6 +1165,7 @@ class PreviewStore:
         expected_revision: int,
         actor_user_id: str,
         changed_at: datetime,
+        platform_owner: bool = False,
     ) -> bool:
         """Apply an exclusive checkout lease under the configuration revision.
 
@@ -1198,7 +1200,7 @@ class PreviewStore:
             "UPDATE preview_project SET checkout_state=?, checked_out_by=?, "
             "checked_out_at=?, settings_revision=settings_revision+1 "
             "WHERE tenant_id=? AND project_id=? AND settings_revision=? "
-            "AND " + lease_condition + " AND (EXISTS ("
+            "AND " + lease_condition + " AND (?=1 OR (EXISTS ("
             "SELECT 1 FROM preview_project_member m "
             "WHERE m.tenant_id=preview_project.tenant_id "
             "AND m.project_id=preview_project.project_id AND m.user_id=?) "
@@ -1207,7 +1209,7 @@ class PreviewStore:
             "WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=preview_project.project_id)))",
+            "WHERE value=preview_project.project_id))))",
             (
                 next_state,
                 next_owner,
@@ -1216,6 +1218,7 @@ class PreviewStore:
                 project_id,
                 expected_revision,
                 *lease_values,
+                1 if platform_owner else 0,
                 user_id,
                 user_id,
             ),
@@ -1226,13 +1229,13 @@ class PreviewStore:
         return updated
 
     def project_status_history(
-        self, tenant_id: str, project_id: str, user_id: str
+        self, tenant_id: str, project_id: str, user_id: str, *, platform_owner: bool = False
     ) -> tuple[ProjectStatusEvent, ...]:
         rows = self.connection.execute(
             "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
             "e.recorded_at, e.settings_revision "
             "FROM preview_project_status_event e "
-            "WHERE e.tenant_id=? AND e.project_id=? AND (EXISTS ("
+            "WHERE e.tenant_id=? AND e.project_id=? AND (?=1 OR (EXISTS ("
             "SELECT 1 FROM preview_project_member m "
             "WHERE m.tenant_id=e.tenant_id AND m.project_id=e.project_id AND m.user_id=?) "
             "OR EXISTS (SELECT 1 FROM preview_enterprise_team_membership tm "
@@ -1240,9 +1243,9 @@ class PreviewStore:
             "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=e.project_id))) "
+            "WHERE value=e.project_id)))) "
             "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, user_id, user_id),
+            (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id),
         ).fetchall()
         return tuple(
             ProjectStatusEvent(
@@ -1344,14 +1347,14 @@ class PreviewStore:
         )
 
     def project_defaults_history(
-        self, tenant_id: str, project_id: str, user_id: str
+        self, tenant_id: str, project_id: str, user_id: str, *, platform_owner: bool = False
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
         rows = self.connection.execute(
             "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
             "e.applied_percent_complete_type, e.applied_duration_type, "
             "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
             "FROM preview_project_defaults_event e "
-            "WHERE e.tenant_id=? AND e.project_id=? AND (EXISTS ("
+            "WHERE e.tenant_id=? AND e.project_id=? AND (?=1 OR (EXISTS ("
             "SELECT 1 FROM preview_project_member m "
             "WHERE m.tenant_id=e.tenant_id AND m.project_id=e.project_id AND m.user_id=?) "
             "OR EXISTS (SELECT 1 FROM preview_enterprise_team_membership tm "
@@ -1359,9 +1362,9 @@ class PreviewStore:
             "WHERE tm.tenant_id=e.tenant_id AND tm.user_id=? "
             "AND tm.status='active' AND t.status='active' "
             "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
-            "WHERE value=e.project_id))) "
+            "WHERE value=e.project_id)))) "
             "ORDER BY e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, user_id, user_id),
+            (tenant_id, project_id, 1 if platform_owner else 0, user_id, user_id),
         ).fetchall()
         return tuple(
             ProjectDefaultsApplicationEvent(
