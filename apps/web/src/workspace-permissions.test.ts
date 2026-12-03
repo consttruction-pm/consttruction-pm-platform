@@ -9,25 +9,25 @@ import {
   hasAnyRole,
 } from "./workspace-permissions.js";
 
-test("project write requires a server-issued planner or project administrator role", () => {
-  assert.deepEqual(PROJECT_WRITE_ROLES, ["planner", "project_admin"]);
+test("personal project owner and scoped planner/admin grants may write project data", () => {
+  assert.deepEqual(PROJECT_WRITE_ROLES, ["owner", "planner", "project_admin"]);
   assert.equal(canWriteProject([]), false);
   assert.equal(canWriteProject([PROJECT_ROLE.viewer]), false);
+  assert.equal(canWriteProject([PROJECT_ROLE.owner]), true);
   assert.equal(canWriteProject([PROJECT_ROLE.planner]), true);
   assert.equal(canWriteProject([PROJECT_ROLE.projectAdmin]), true);
-  // The platform owner role is an administrator but not a project writer on
-  // its own: project membership still decides writes.
+  // Platform identity roles do not become project grants.
   assert.equal(canWriteProject([PROJECT_ROLE.globalAdmin]), false);
 });
 
-test("administration recognizes the project administrator and the platform owner", () => {
-  assert.deepEqual(PROJECT_ADMIN_ROLES, ["project_admin", "global_admin"]);
+test("only personal owner and project administrator can open project administration", () => {
+  assert.deepEqual(PROJECT_ADMIN_ROLES, ["owner", "project_admin"]);
   assert.equal(canAdministerProject([]), false);
   assert.equal(canAdministerProject([PROJECT_ROLE.planner]), false);
   assert.equal(canAdministerProject([PROJECT_ROLE.viewer]), false);
+  assert.equal(canAdministerProject([PROJECT_ROLE.owner]), true);
   assert.equal(canAdministerProject([PROJECT_ROLE.projectAdmin]), true);
-  assert.equal(canAdministerProject([PROJECT_ROLE.globalAdmin]), true);
-  assert.equal(canAdministerProject([PROJECT_ROLE.planner, PROJECT_ROLE.projectAdmin]), true);
+  assert.equal(canAdministerProject([PROJECT_ROLE.globalAdmin]), false);
 });
 
 test("role matching is exact and never accepts a loose substring", () => {
