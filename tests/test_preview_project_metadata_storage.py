@@ -337,14 +337,9 @@ def test_preview_store_recovers_solo_personal_owner_but_not_organization_or_shar
         connection.close()
 
 
-def test_preview_store_does_not_treat_an_organization_bound_owner_as_personal_owner():
+def test_preview_store_organization_scope_overrides_personal_project_role_only_for_that_project():
     connection = sqlite3.connect(":memory:", check_same_thread=False)
     try:
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute(
-            "CREATE TABLE project_org_binding "
-            "(tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, organization TEXT NOT NULL)"
-        )
         store = PreviewStore(connection)
         store.insert_project(
             tenant_id="t1",
@@ -355,19 +350,33 @@ def test_preview_store_does_not_treat_an_organization_bound_owner_as_personal_ow
             demo=False,
             created_at=datetime(2026, 12, 3, tzinfo=timezone.utc),
         )
-        store.add_members("t1", "org-p1", ("u1",))
+        store.add_members("t1", "org-p1", ("u1",), project_roles={"u1": "owner"})
         connection.execute(
-            "UPDATE preview_project_member SET project_role='owner' "
-            "WHERE tenant_id='t1' AND project_id='org-p1' AND user_id='u1'"
+            "INSERT INTO preview_enterprise_team (tenant_id,team_id,status) "
+            "VALUES ('t1','team-a','active')"
         )
         connection.execute(
-            "INSERT INTO project_org_binding "
-            "(tenant_id, project_id, organization) VALUES ('t1','org-p1','Org A')"
+            "INSERT INTO preview_enterprise_team_membership "
+            "(tenant_id,team_id,user_id,role,status,scope_project_ids_json) "
+            "VALUES ('t1','team-a','u1','viewer','active','[\"org-p1\"]')"
         )
         connection.commit()
 
         assert store.project_roles_for_user("t1", "org-p1", "u1") == frozenset({"viewer"})
         assert store.is_personal_owner("t1", "org-p1", "u1") is False
+
+        store.insert_project(
+            tenant_id="t1",
+            project_id="personal-p1",
+            name="Personal project",
+            revision=0,
+            wbs_by_activity={},
+            demo=False,
+            created_at=datetime(2026, 12, 3, tzinfo=timezone.utc),
+        )
+        store.add_members("t1", "personal-p1", ("u1",), project_roles={"u1": "owner"})
+        assert store.project_roles_for_user("t1", "personal-p1", "u1") == frozenset({"owner"})
+        assert store.is_personal_owner("t1", "personal-p1", "u1") is True
     finally:
         connection.close()
 
