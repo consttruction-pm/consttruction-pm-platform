@@ -123,6 +123,23 @@ PROJECT_LIFECYCLE_SCHEMA_STATEMENTS = (
     # union this table in, so it must exist wherever the lifecycle schema is
     # created, not only after the reference-engineering migration runs.
     """
+    CREATE TABLE IF NOT EXISTS project_org_binding (
+        tenant_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        organization_id TEXT NOT NULL,
+        linked_by_user_id TEXT NOT NULL DEFAULT '',
+        linked_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, project_id),
+        FOREIGN KEY (tenant_id, project_id)
+            REFERENCES project_lifecycle_projects(tenant_id, project_id)
+            ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_project_org_binding_organization
+        ON project_org_binding (tenant_id, organization_id)
+    """,
+    """
     CREATE TABLE IF NOT EXISTS cubi_reference_project (
         tenant_id TEXT NOT NULL,
         project_id TEXT NOT NULL,
