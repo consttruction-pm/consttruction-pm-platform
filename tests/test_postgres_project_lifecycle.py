@@ -346,6 +346,27 @@ def test_shared_reference_project_check_is_tenant_scoped():
 
 
 
+def test_platform_owner_can_list_all_projects_within_a_tenant():
+    c = FakeConnection()
+    c.next_rows = [
+        ("p1", "t1", "Project 1", 1, "", None, "gregorian", None),
+        ("p2", "t1", "Project 2", 2, "", None, "gregorian", None),
+    ]
+    projects = PostgresProjectRepository(c).list_all_for_tenant("t1")
+    assert [item.project_id for item in projects] == ["p1", "p2"]
+    assert c.calls[0][1] == ("t1",)
+    assert "WHERE p.tenant_id=%s ORDER BY p.project_id" in c.calls[0][0]
+
+
+def test_platform_owner_can_resolve_a_project_without_membership():
+    c = FakeConnection()
+    c.next_rows = [("p1", "t1", "Project 1", 1, "", None, "gregorian", None)]
+    project = PostgresProjectRepository(c).get_for_tenant("t1", "p1")
+    assert project is not None and project.project_id == "p1"
+    assert c.calls[0][1] == ("t1", "p1")
+    assert "WHERE p.tenant_id=%s AND p.project_id=%s" in c.calls[0][0]
+
+
 def test_project_roles_are_loaded_from_the_exact_membership_not_session_identity():
     c = FakeConnection()
     c.next_rows = [("viewer",)]
