@@ -44,13 +44,16 @@ export function environmentAccess(session: SessionInfo | null): EnvironmentAcces
       allowed: true,
       reason: "Project permissions are checked by the Engineering server on every request.",
     },
-    enterprise: tier
-      ? { allowed: true, tier, reason: `Enterprise ${tier} entitlement is present on this server session.` }
-      : {
-          allowed: false,
-          tier: null,
-          reason: "This session carries project roles only. Enterprise requires enterprise_viewer, enterprise_user or enterprise_admin, granted by an administrator.",
-        },
+    // The signed-in account always has its own personal Enterprise workspace.
+    // The optional tier controls organization-wide capabilities only; it does
+    // not decide whether the personal environment can be opened.
+    enterprise: {
+      allowed: true,
+      tier,
+      reason: tier
+        ? `Personal workspace plus ${tier} organization capabilities from this server session.`
+        : "Personal Enterprise workspace is available. Organization and project data require their own membership grants.",
+    },
   };
 }
 
