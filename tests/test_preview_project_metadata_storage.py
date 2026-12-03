@@ -361,7 +361,8 @@ def test_preview_store_does_not_treat_an_organization_bound_owner_as_personal_ow
             "WHERE tenant_id='t1' AND project_id='org-p1' AND user_id='u1'"
         )
         connection.execute(
-            "INSERT INTO project_org_binding VALUES ('t1','org-p1','Org A')"
+            "INSERT INTO project_org_binding "
+            "(tenant_id, project_id, organization) VALUES ('t1','org-p1','Org A')"
         )
         connection.commit()
 
