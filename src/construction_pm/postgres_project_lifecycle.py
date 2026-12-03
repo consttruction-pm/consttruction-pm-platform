@@ -111,8 +111,13 @@ PROJECT_LIFECYCLE_SCHEMA_STATEMENTS = (
         tenant_id TEXT NOT NULL,
         project_id TEXT NOT NULL,
         user_id TEXT NOT NULL,
+        project_role TEXT NOT NULL DEFAULT 'viewer',
         PRIMARY KEY (tenant_id, project_id, user_id)
     )
+    """,
+    """
+    ALTER TABLE project_lifecycle_memberships
+        ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer'
     """,
     # Registry of shared reference projects. The project list/get queries
     # union this table in, so it must exist wherever the lifecycle schema is
