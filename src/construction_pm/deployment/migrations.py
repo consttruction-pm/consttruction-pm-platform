@@ -590,6 +590,72 @@ def _harden_public_data_api(connection: Any) -> None:
             """
         )
 
+def _initialize_personal_project_ownership(connection: Any) -> None:
+    """Add project-scoped roles and conservatively recover existing personal owners.
+
+    Existing memberships are retained. The migration never creates a new
+    membership or broadens an organization-bound project: legacy project
+    administrator/planner tokens are mapped only to memberships that already
+    exist, and a solo unbound project gets its sole member as owner.
+    """
+    connection.execute(
+        "ALTER TABLE project_lifecycle_memberships "
+        "ADD COLUMN IF NOT EXISTS project_role TEXT"
+    )
+    connection.execute(
+        """
+        UPDATE project_lifecycle_memberships m
+        SET project_role = CASE
+            WHEN EXISTS (
+                SELECT 1 FROM identity_users u
+                WHERE u.user_id=m.user_id
+                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'project_admin'
+            ) THEN 'project_admin'
+            WHEN EXISTS (
+                SELECT 1 FROM identity_users u
+                WHERE u.user_id=m.user_id
+                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'planner'
+            ) THEN 'planner'
+            ELSE 'viewer'
+        END
+        WHERE m.project_role IS NULL
+        """
+    )
+    connection.execute(
+        """
+        UPDATE project_lifecycle_memberships m
+        SET project_role='owner'
+        WHERE m.project_role IN ('project_admin', 'planner', 'viewer')
+          AND NOT EXISTS (
+              SELECT 1 FROM project_org_binding b
+              WHERE b.tenant_id=m.tenant_id AND b.project_id=m.project_id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM cubi_reference_project r
+              WHERE r.tenant_id=m.tenant_id AND r.project_id=m.project_id
+          )
+          AND (
+              SELECT COUNT(*) FROM project_lifecycle_memberships same_project
+              WHERE same_project.tenant_id=m.tenant_id
+                AND same_project.project_id=m.project_id
+          ) = 1
+        """
+    )
+    connection.execute(
+        "UPDATE project_lifecycle_memberships SET project_role='viewer' "
+        "WHERE project_role IS NULL OR project_role NOT IN "
+        "('owner','project_admin','planner','viewer')"
+    )
+    connection.execute(
+        "ALTER TABLE project_lifecycle_memberships "
+        "ALTER COLUMN project_role SET DEFAULT 'viewer'"
+    )
+    connection.execute(
+        "ALTER TABLE project_lifecycle_memberships "
+        "ALTER COLUMN project_role SET NOT NULL"
+    )
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -620,6 +686,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(24, "cost-expense-register", 1, _initialize_cost_expense_register),
     MigrationStep(25, "cost-account-register", 1, _initialize_cost_account_register),
     MigrationStep(26, "p6-formula-columns", 1, _initialize_formula_columns),
+    MigrationStep(27, "personal-project-ownership-and-scoped-roles", 1, _initialize_personal_project_ownership),
 )
 
 
