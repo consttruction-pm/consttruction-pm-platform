@@ -37,8 +37,13 @@ class _Session:
 
 
 class _Lifecycle:
-    def __init__(self, roles: tuple[str, ...] = ("planner", "project_admin")):
+    def __init__(
+        self,
+        roles: tuple[str, ...] = ("planner", "project_admin"),
+        project_roles: tuple[str, ...] | None = None,
+    ):
         self.roles = roles
+        self.project_roles = project_roles if project_roles is not None else roles
         self.opened: list[str] = []
 
     def open_project(self, session_id: str, project_id: str, *, now: datetime):
@@ -49,7 +54,10 @@ class _Lifecycle:
         self.opened.append(project_id)
         return SimpleNamespace(
             context=SimpleNamespace(
-                tenant_id="tenant-a", project_id=project_id, revision=7
+                tenant_id="tenant-a",
+                project_id=project_id,
+                revision=7,
+                project_roles=self.project_roles,
             )
         )
 
@@ -215,11 +223,22 @@ def test_data_date_provider_failure_reports_no_date():
     assert payload["data_date"] is None
 
 
-def test_viewer_cannot_propose():
-    app, _ = _app(lifecycle=_Lifecycle(roles=("viewer",)))
+def test_organization_viewer_cannot_propose_even_if_account_has_admin_role():
+    app, _ = _app(
+        lifecycle=_Lifecycle(roles=("global_admin",), project_roles=("viewer",))
+    )
     status, payload = _call(app, "GET", "/api/projects/alpha/workbench/context")
     assert status == 200
+    assert payload["actor"]["roles"] == ["viewer"]
     assert payload["permissions"] == {"can_read": True, "can_propose": False}
+
+
+def test_personal_project_owner_can_use_ai_without_account_level_roles():
+    app, _ = _app(lifecycle=_Lifecycle(roles=(), project_roles=("owner",)))
+    status, payload = _call(app, "GET", "/api/projects/alpha/workbench/context")
+    assert status == 200
+    assert payload["actor"]["roles"] == ["owner"]
+    assert payload["permissions"] == {"can_read": True, "can_propose": True}
 
 
 def test_decision_studio_reports_the_canonical_contract_when_mounted():
