@@ -101,7 +101,7 @@ def test_project_update_is_guarded_by_expected_revision_and_returns_fresh_row():
     assert params == (
         "Renamed", "Updated", "2026-12-01", "gregorian", "CAL-2", None,
         None, None, None, None, None, None, None, None, None, None, None,
-        "t1", "p2", 2, "u1",
+        "t1", "p2", 2, "u1", "u1", "u1",
     )
 
 
@@ -386,7 +386,7 @@ def test_personal_owner_is_only_derived_from_direct_owner_membership_without_org
     c = FakeConnection()
     c.response_queue = [[], [], [], [(1,)]]
     assert PostgresProjectRepository(c).is_personal_owner("t1", "p1", "u1") is True
-    sql, params = c.calls[0]
+    sql, params = c.calls[3]
     assert "project_role='owner'" in sql
     assert "enterprise_team_memberships" in sql
     assert "enterprise_records" in sql
