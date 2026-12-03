@@ -75,7 +75,7 @@ async function main() {
     }))()`))}`);
 
     // Rebind through the product UI, exactly as the spec does.
-    await press(page, "F1", "F1", 112);
+    await page.click('[data-toolbar-command="toolbar.help"]');
     await sleep(400);
     say(`after F1 ${JSON.stringify(await snapshot(page, "after-f1"))}`);
     await page.evaluate(`(() => { document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-change="shortcut.about"]')?.click(); return true; })()`);
@@ -107,7 +107,7 @@ async function main() {
     await sleep(300);
 
     // Does the catalogue show the override after reload?
-    await press(page, "F1", "F1", 112);
+    await page.click('[data-toolbar-command="toolbar.help"]');
     await sleep(500);
     say(`catalogue after reload ${JSON.stringify(await snapshot(page, "reload-catalogue"))}`);
     await page.evaluate(`(() => { document.querySelector('[data-desktop-dialog="shortcuts"][open]')?.close(); return true; })()`);
@@ -126,9 +126,9 @@ async function main() {
     say(`after rebound chord ${JSON.stringify(await snapshot(page, "after-chord"))}`);
 
     // Control: a default chord still works after reload.
-    await press(page, "F1", "F1", 112);
+    await page.click('[data-toolbar-command="toolbar.help"]');
     await sleep(500);
-    say(`F1 still opens the catalogue ${JSON.stringify(await snapshot(page, "f1-control"))}`);
+    say(`the Help toolbar entry still opens the catalogue ${JSON.stringify(await snapshot(page, "f1-control"))}`);
   } catch (error) {
     say(`PROBE_ERROR ${error && error.message ? error.message : error}`);
   } finally {

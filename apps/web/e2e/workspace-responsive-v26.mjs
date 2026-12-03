@@ -434,9 +434,11 @@ async function main() {
       assert((await menuState(page, "workspace")).hidden, "Escape did not close the File menu");
       await capture(page, "06-keyboard-body");
 
-      await press(page, { key: "F1", code: "F1", vk: 112 });
+      // Help v26 (p.85) makes F1 the active window's Help topic, so the shortcut
+      // list opens from the Help toolbar entry.
+      await page.click('[data-toolbar-command="toolbar.help"]');
       const shortcutDialog = await page.evaluate(`(() => ({ open: [...document.querySelectorAll("dialog")].filter((dialog) => dialog.open).map((dialog) => dialog.dataset.desktopDialog ?? dialog.className) }))()`);
-      assert(shortcutDialog.open.includes("shortcuts"), `F1 opened ${JSON.stringify(shortcutDialog.open)}`);
+      assert(shortcutDialog.open.includes("shortcuts"), `the Help toolbar entry opened ${JSON.stringify(shortcutDialog.open)}`);
       await press(page, { key: "Escape", code: "Escape", vk: 27 });
       const closedDialog = await page.evaluate(`[...document.querySelectorAll("dialog")].filter((dialog) => dialog.open).length`);
       assert(closedDialog === 0, "Escape did not close the shortcuts dialog");

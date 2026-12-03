@@ -6,6 +6,7 @@ import {
   getDesktopShortcuts,
   getDesktopToolbar,
   getDesktopToolbarGroups,
+  contextHelpTopic,
   matchDesktopShortcut,
   normalizeShortcutSearchText,
   renderDesktopShell,
@@ -1173,12 +1174,28 @@ test("File's Print Preview and Help's Local Help answer the letters Help documen
   const f1 = getDesktopShortcuts(["schedule"]).filter((entry) => /f1\b/i.test(entry.chord.key ?? ""));
   assert.deepEqual(
     f1.map((entry) => [entry.keys, entry.command]),
-    [["F1", "help.shortcuts"], ["Ctrl+F1", "help.documentation"]],
+    [["F1", "help.context"], ["Ctrl+F1", "help.documentation"]],
   );
   assert.equal(
     getDesktopShortcuts(["schedule"]).some((entry) => /f12/i.test(entry.chord.key ?? "") || /f12/i.test(entry.keys)),
     false,
     "Shift+F12 stays free for Help's Tools menu",
+  );
+});
+
+test("Help p.85: F1 resolves the topic of the active window, with a list fallback", () => {
+  const schedule = contextHelpTopic("schedule");
+  assert.equal(schedule?.topic.title, "Scheduling Projects");
+  assert.match(schedule?.topic.url ?? "", /\/schedulingprojects\.htm$/);
+
+  const issues = contextHelpTopic("issues");
+  assert.ok(issues?.topic.url, "issues has a traceability topic");
+  assert.notEqual(issues?.topic.url, schedule?.topic.url, "the topic follows the window");
+
+  assert.equal(
+    contextHelpTopic("backup"),
+    null,
+    "CUBI backup has no P6 Professional topic, so F1 falls back to the shortcut list",
   );
 });
 

@@ -21,7 +21,7 @@ import {
   withoutShortcutOverride,
   type ShortcutOverrides,
 } from "./workspace-shortcut-preferences.js";
-import { commandHelp, windowHelp } from "./workspace-command-help.js";
+import { commandHelp, windowHelp, type CommandHelp } from "./workspace-command-help.js";
 
 /**
  * Desktop chrome for the professional workspace: the application menu bar, the
@@ -134,6 +134,8 @@ export type DesktopCommand =
   | "dialog.user-preferences"
   | "help.shortcuts"
   | "help.about"
+  // Help p.85: F1 opens the topic for the window that is currently active.
+  | "help.context"
   // Help's Local Help row: CUBI ships one documentation surface, served by this
   // same build at /<locale>/documentation/, so the row opens that page.
   | "help.documentation"
@@ -1035,7 +1037,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
         { id: "tools.generate-report", label: { en: "Report wizard…", fa: "جادوگر گزارش…" }, disabledReason: unavailable(REASONS.reports, locale) },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
-        { id: "tools.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts", shortcut: "F1" },
+        { id: "tools.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts" },
       ],
     },
   ];
@@ -1069,7 +1071,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     accessKey: "h",
     label: { en: "Help", fa: "راهنما" },
     items: [
-      { id: "help.shortcuts", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts", shortcut: "F1" },
+      { id: "help.shortcuts", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts" },
       // Help v26 documents Local Help (Alt+H, L) and Online Help (Alt+H, O). CUBI
       // ships one documentation surface, served by this build for every interface
       // language, so the documented Alt+H, L opens it; Alt+H, O is recorded as a
@@ -1149,7 +1151,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.collapse-to", label: { en: "Collapse To", fa: "بستن تا" }, title: { en: "Pick the WBS branch that stays open", fa: "انتخاب شاخهٔ WBS که باز می‌ماند" }, command: "view.collapse-to", disabledReason: caps.hasWbs && caps.groupByWbs ? undefined : why(REASONS.noWbsGroup), icon: "collapseTo", group: "view", windows: ["schedule", "wbs"] },
     { id: "toolbar.panels", label: { en: "Panels", fa: "پنل‌ها" }, title: { en: "Show or hide the details panel", fa: "نمایش یا پنهان‌کردن پنل جزئیات" }, command: "view.toggle-details", active: state.detailsVisible !== false, icon: "panels", group: "view" },
     { id: "toolbar.fullscreen", label: { en: "Full Screen", fa: "تمام‌صفحه" }, title: { en: "Enter full screen", fa: "ورود به تمام‌صفحه" }, fullscreen: true, icon: "fullscreen", group: "view" },
-    { id: "toolbar.help", label: { en: "Help", fa: "راهنما" }, title: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts", shortcut: "F1", icon: "help", group: "view" },
+    { id: "toolbar.help", label: { en: "Help", fa: "راهنما" }, title: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts", icon: "help", group: "view" },
 
     // Project: the Version 26 project toolbar opens the project windows.
     { id: "toolbar.properties", label: { en: "Properties", fa: "مشخصات" }, title: { en: "Project properties", fa: "مشخصات پروژه" }, command: "project.settings", icon: "project", group: "project" },
@@ -1389,7 +1391,7 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, keys: "F10", chord: { key: "F10" }, unavailable: REASONS.commit },
   { id: "shortcut.expand-all", label: { en: "Expand all WBS bands", fa: "بازکردن همهٔ باندهای WBS" }, keys: "Ctrl+Num +", chord: { code: "NumpadAdd", ctrlOrMeta: true }, command: "view.expand-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
   { id: "shortcut.collapse-all", label: { en: "Collapse all WBS bands", fa: "بستن همهٔ باندهای WBS" }, keys: "Ctrl+Num -", chord: { code: "NumpadSubtract", ctrlOrMeta: true }, command: "view.collapse-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
-  { id: "shortcut.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, keys: "F1", chord: { key: "F1" }, command: "help.shortcuts" },
+  { id: "shortcut.help", label: { en: "Help for this window", fa: "راهنما برای این پنجره" }, keys: "F1", chord: { key: "F1" }, command: "help.context" },
   // Help v26 binds Ctrl+F1 to Local Help. CUBI's documentation page answers it, so
   // the chord is real rather than reserved.
   { id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, keys: "Ctrl+F1", chord: { key: "F1", ctrlOrMeta: true }, command: "help.documentation" },
@@ -2026,6 +2028,24 @@ export function openDesktopDialog(host: HTMLElement, name: DesktopDialogName): v
   openDialog(host, name);
 }
 
+/**
+ * Help pp.85-86 and 462-463: F1 opens the topic for the currently active
+ * window, so the answer follows the window instead of always being the
+ * shortcut list. Windows with no traceability topic fall back to that list.
+ */
+export function contextHelpTopic(activeWindow: WorkspaceMenuKey): CommandHelp | null {
+  return windowHelp(activeWindow);
+}
+
+function openContextHelp(host: HTMLElement, state: DesktopShellState): void {
+  const topic = contextHelpTopic(state.activeWindow)?.topic;
+  if (!topic) {
+    openDialog(host, "shortcuts");
+    return;
+  }
+  window.open(topic.url, "_blank", "noopener,noreferrer");
+}
+
 function dialogNameForCommand(command: string): DesktopDialogName | null {
   switch (command) {
     case "dialog.filters": return "filters";
@@ -2347,6 +2367,7 @@ function bindHost(host: HTMLElement): void {
       if (commandTarget.hasAttribute("disabled")) return;
       const { command, window: windowKey } = commandForTarget(target);
       closeMenus(host);
+      if (command === "help.context") { openContextHelp(host, runtime.state); return; }
       if (command === "help.shortcuts") { openDialog(host, "shortcuts"); return; }
       if (command === "help.about") { openDialog(host, "about"); return; }
       const dialogName = command ? dialogNameForCommand(command) : null;
@@ -2611,6 +2632,7 @@ function bindHost(host: HTMLElement): void {
       return;
     }
     if (!shortcut.command) return;
+    if (shortcut.command === "help.context") { openContextHelp(host, runtime.state); return; }
     if (shortcut.command === "help.shortcuts") { openDialog(host, "shortcuts"); return; }
     if (shortcut.command === "help.about") { openDialog(host, "about"); return; }
     const dialogName = dialogNameForCommand(shortcut.command);
