@@ -203,7 +203,7 @@ function entityCard(
 }
 
 function adminSection(ctx: PageContext): HTMLElement {
-  const card = section("Access administration", "Writes are accepted only from an enterprise administrator session. Each write is revision-checked and audited.");
+  const card = section("Access administration", "Organization role manages the organization. Engineering project role is assigned separately and applies only to the listed project IDs; the server verifies the actor is a project administrator for every project before granting it.");
   const grid = el("div", { class: "cubi-form-grid" });
 
   const teamName = testId(textInput({ placeholder: "Team name" }), "access-team-name");
@@ -236,6 +236,48 @@ function adminSection(ctx: PageContext): HTMLElement {
       .finally(() => { invite.disabled = false; });
   });
 
+  const membershipTeam = testId(textInput({ placeholder: "team id" }), "access-membership-team");
+  const membershipUser = testId(textInput({ placeholder: "user id" }), "access-membership-user");
+  const membershipOrgRole = testId(selectControl([
+    { value: "viewer", label: "Viewer" },
+    { value: "member", label: "Member" },
+    { value: "field_worker", label: "Field worker" },
+    { value: "approver", label: "Approver" },
+    { value: "project_manager", label: "Project manager" },
+    { value: "admin", label: "Organization admin" },
+  ], "viewer", () => {}), "access-membership-org-role");
+  const membershipProjectRole = testId(selectControl([
+    { value: "viewer", label: "Viewer (read only)" },
+    { value: "planner", label: "Planner (project write)" },
+    { value: "project_admin", label: "Project administrator" },
+  ], "viewer", () => {}), "access-membership-project-role");
+  const membershipProjects = testId(textInput({
+    placeholder: "Project IDs separated by commas",
+  }), "access-membership-projects");
+  const addMembership = el("button", { class: "cubi-btn cubi-btn-primary", text: "Add scoped membership", attrs: { type: "button" } });
+  addMembership.addEventListener("click", () => {
+    const teamId = membershipTeam.value.trim();
+    const userId = membershipUser.value.trim();
+    const projectIds = [...new Set(membershipProjects.value.split(",").map((item) => item.trim()).filter(Boolean))];
+    if (!teamId || !userId) return;
+    addMembership.disabled = true;
+    void api.enterpriseCreate("memberships", {
+      team_id: teamId,
+      user_id: userId,
+      role: membershipOrgRole.value,
+      project_role: membershipProjectRole.value,
+      scope_project_ids: projectIds,
+      status: "active",
+    }, newKey())
+      .then(() => {
+        ctx.toast("Membership saved. Engineering access applies only to the listed project IDs.", "info");
+        membershipUser.value = "";
+        membershipProjects.value = "";
+      })
+      .catch((error: unknown) => ctx.toast(String(error), "error"))
+      .finally(() => { addMembership.disabled = false; });
+  });
+
   const subject = testId(textInput({ placeholder: "user or team id" }), "access-grant-subject");
   const resource = testId(textInput({ placeholder: "project id" }), "access-grant-resource");
   const grantRole = testId(selectControl([
@@ -261,6 +303,9 @@ function adminSection(ctx: PageContext): HTMLElement {
   grid.append(
     labelled("Team", teamName), labelled("", createTeam),
     labelled("Invitation email", email), labelled("Invitation role", role), labelled("", invite),
+    labelled("Membership team ID", membershipTeam), labelled("Membership user ID", membershipUser),
+    labelled("Organization role", membershipOrgRole), labelled("Engineering project role", membershipProjectRole),
+    labelled("Project scope IDs (comma-separated)", membershipProjects), labelled("", addMembership),
     labelled("Grant subject", subject), labelled("Grant resource", resource), labelled("Grant role", grantRole), labelled("", grant),
   );
   sectionBody(card, grid, note("Deleting a record is a soft delete with a revision check; the audit register keeps the event. Demo fixture rows cannot be deleted.", "warning"));
