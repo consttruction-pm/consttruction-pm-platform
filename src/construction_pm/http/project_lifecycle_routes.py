@@ -10,7 +10,12 @@ from dataclasses import asdict, fields as dataclass_fields, replace as dataclass
 from datetime import date, datetime, time, timezone
 from typing import Callable, Mapping, Protocol
 
-from ..application.authorization import AuthorizationContext, AuthorizationError, Permission
+from ..application.authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    Permission,
+    is_platform_owner,
+)
 from ..change_claim_api import (
     ChangeClaimAPI, ChangeClaimCreateRequest, ChangeClaimReadRequest,
     P0_CHANGE_CLAIM_API_VERSION,
@@ -177,6 +182,7 @@ from ..report_schedules import ReportSchedule, ReportScheduleError
 from ..project_closeout import ProjectCloseoutAPI
 from ..administration_api import AdministrationAPI
 from ..exchange_api import ExchangeAPI
+from ..central_audit import CentralAuditAPI, CentralAuditRecorder
 from ..backup_api import BackupAPI
 from ..administration_persistence import AdministrationPreferences, DictionaryEntry
 from ..threshold_api import ThresholdAPI
@@ -333,6 +339,18 @@ def _stable_error_code(exc: BaseException, fallback: str) -> str:
     return fallback
 
 
+def _parse_audit_limit(raw: str | None) -> int:
+    """Clamp the ``?limit=`` query to the central-audit read bound."""
+
+    if raw is None or raw == "":
+        return 50
+    try:
+        value = int(raw, 10)
+    except (TypeError, ValueError):
+        return 50
+    return max(1, min(500, value))
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 
@@ -393,6 +411,8 @@ class ProjectLifecycleHttpRoutes:
         closeout_api: ProjectCloseoutAPI | None = None,
         administration_api: AdministrationAPI | None = None,
         exchange_api: ExchangeAPI | None = None,
+        central_audit_api: CentralAuditAPI | None = None,
+        central_audit_recorder: CentralAuditRecorder | None = None,
         backup_api: BackupAPI | None = None,
         p6_activity_period_actual_api: P6ActivityPeriodActualAPI | None = None,
         p6_activity_master_api: P6ActivityMasterAPI | None = None,
@@ -463,6 +483,8 @@ class ProjectLifecycleHttpRoutes:
         self._closeout_api = closeout_api
         self._administration_api = administration_api
         self._exchange_api = exchange_api
+        self._central_audit_api = central_audit_api
+        self._central_audit_recorder = central_audit_recorder
         self._backup_api = backup_api
         self._p6_activity_period_actual_api = p6_activity_period_actual_api
         self._p6_activity_master_api = p6_activity_master_api
@@ -575,6 +597,93 @@ class ProjectLifecycleHttpRoutes:
                     "roles": sorted(response.roles),
                     "expires_at": response.expires_at.isoformat(),
                 })
+            if method == "GET" and urlsplit(path).path == "/api/audit":
+                # Tenant-wide central audit, platform owner only (the "global"
+                # audit view). Project-scoped readers use the project endpoint.
+                if self._central_audit_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                audit_session = self._api.get_session(session_id, now=now)
+                if not is_platform_owner(audit_session.roles):
+                    return self._error(
+                        403, "AUTHORIZATION_DENIED", "error.authorization.denied"
+                    )
+                audit_query = {
+                    key: values[-1]
+                    for key, values in parse_qs(
+                        urlsplit(path).query, keep_blank_values=True
+                    ).items()
+                }
+                audit_limit = _parse_audit_limit(audit_query.get("limit"))
+                return self._json(
+                    200,
+                    {
+                        "contract_version": "cubi-central-audit.v1",
+                        "events": list(
+                            self._central_audit_api.list_tenant(
+                                audit_session.tenant_id, limit=audit_limit
+                            )
+                        ),
+                    },
+                )
+            if (
+                method == "GET"
+                and path.startswith("/api/projects/")
+                and urlsplit(path).path.endswith("/audit")
+            ):
+                audit_project_id = urlsplit(path).path[
+                    len("/api/projects/") : -len("/audit")
+                ].rstrip("/")
+                if audit_project_id and "/" not in audit_project_id:
+                    if self._central_audit_api is None:
+                        return self._error(
+                            404, "ROUTE_NOT_FOUND", "error.route.not_found"
+                        )
+                    try:
+                        audit_context = self._api.open_project(
+                            session_id, audit_project_id, now=now
+                        ).context
+                    except ProjectLifecycleError as exc:
+                        if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                            return self._error(
+                                403,
+                                _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                "error.authorization.denied",
+                            )
+                        raise
+                    audit_session = self._api.get_session(session_id, now=now)
+                    audit_auth = audit_context.authorization_context(
+                        audit_session.roles
+                    )
+                    audit_query = {
+                        key: values[-1]
+                        for key, values in parse_qs(
+                            urlsplit(path).query, keep_blank_values=True
+                        ).items()
+                    }
+                    audit_limit = _parse_audit_limit(audit_query.get("limit"))
+                    try:
+                        events = self._central_audit_api.list_project(
+                            BackendScope(
+                                audit_context.tenant_id,
+                                audit_context.project_id,
+                                audit_context.revision,
+                            ),
+                            auth_context=audit_auth,
+                            limit=audit_limit,
+                        )
+                    except AuthorizationError as exc:
+                        return self._error(
+                            403,
+                            _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                            "error.authorization.denied",
+                        )
+                    return self._json(
+                        200,
+                        {
+                            "contract_version": "cubi-central-audit.v1",
+                            "events": list(events),
+                        },
+                    )
             if method == "GET" and path == "/api/projects":
                 response = self._api.list_projects(session_id, now=now)
                 return self._json(200, {
@@ -2085,6 +2194,19 @@ class ProjectLifecycleHttpRoutes:
                             expected_revisions=None,
                             now=now,
                         )
+                        self._record_audit(
+                            tenant_id=delete_context.tenant_id,
+                            project_id=delete_context.project_id,
+                            actor_user_id=delete_session.user_id,
+                            action="activity.delete",
+                            entity_kind="activity",
+                            entity_id=delete_activity_id,
+                            detail={
+                                "project_id": delete_context.project_id,
+                                "activity_id": delete_activity_id,
+                                "operation": "delete",
+                            },
+                        )
                         return self._json(200, delete_result)
                     except AuthorizationError as exc:
                         return self._error(
@@ -2413,6 +2535,18 @@ class ProjectLifecycleHttpRoutes:
                                 now=now,
                                 **applied_defaults,
                             )
+                        self._record_audit(
+                            tenant_id=context.tenant_id,
+                            project_id=context.project_id,
+                            actor_user_id=session.user_id,
+                            action="activity.create",
+                            entity_kind="activity",
+                            entity_id=activity_id,
+                            detail={
+                                "project_id": context.project_id,
+                                "activity_id": activity_id,
+                            },
+                        )
                         return self._json(201, result)
                     if (
                         method == "GET"
@@ -2477,6 +2611,19 @@ class ProjectLifecycleHttpRoutes:
                                 expected_revision=expected_revision,
                                 auth_context=auth,
                             )
+                        self._record_audit(
+                            tenant_id=context.tenant_id,
+                            project_id=context.project_id,
+                            actor_user_id=session.user_id,
+                            action="activity.update",
+                            entity_kind="activity",
+                            entity_id=parts[0],
+                            detail={
+                                "project_id": context.project_id,
+                                "activity_id": parts[0],
+                                "revision": expected_revision,
+                            },
+                        )
                         return self._json(200, result)
                 except AuthorizationError as exc:
                     return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
@@ -2564,6 +2711,25 @@ class ProjectLifecycleHttpRoutes:
                         confirm_dependencies=confirm_dependencies,
                         expected_revisions=payload.get("expected_revisions"),
                         now=now,
+                    )
+                    self._record_audit(
+                        tenant_id=context.tenant_id,
+                        project_id=context.project_id,
+                        actor_user_id=session.user_id,
+                        action=f"activity.{payload.get('operation', 'operation')}",
+                        entity_kind="activity",
+                        entity_id=(
+                            str(activity_ids[0])
+                            if isinstance(activity_ids, list) and activity_ids
+                            else None
+                        ),
+                        detail={
+                            "project_id": context.project_id,
+                            "activity_ids": list(activity_ids)
+                            if isinstance(activity_ids, list)
+                            else [],
+                            "operation": payload.get("operation", ""),
+                        },
                     )
                     return self._json(200, result)
                 except AuthorizationError as exc:
@@ -7739,6 +7905,18 @@ class ProjectLifecycleHttpRoutes:
                     increment_activity_id=payload.get("increment_activity_id", False),
                     now=now,
                 )
+                self._record_audit(
+                    tenant_id=response.context.tenant_id,
+                    project_id=response.context.project_id,
+                    actor_user_id=response.context.user_id,
+                    action="project.create",
+                    entity_kind="project",
+                    entity_id=response.context.project_id,
+                    detail={
+                        "project_id": response.context.project_id,
+                        "name": str(payload.get("name", "")),
+                    },
+                )
                 return self._json(201, {"context": asdict(response.context)})
             if method == "PATCH" and path.startswith("/api/projects/") and path.count("/") == 3:
                 project_id = path[len("/api/projects/"):]
@@ -7813,6 +7991,20 @@ class ProjectLifecycleHttpRoutes:
                     ),
                     expected_revision=payload.get("expected_revision"),
                     now=now,
+                )
+                self._record_audit(
+                    tenant_id=project.tenant_id,
+                    project_id=project.project_id,
+                    actor_user_id=self._api.get_session(
+                        session_id, now=now
+                    ).user_id,
+                    action="project.update",
+                    entity_kind="project",
+                    entity_id=project.project_id,
+                    detail={
+                        "project_id": project.project_id,
+                        "revision": project.revision,
+                    },
                 )
                 return self._json(200, {"project": asdict(project)})
             return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
@@ -8538,6 +8730,22 @@ class ProjectLifecycleHttpRoutes:
             }:
                 return self._error(409, code, "error.p6.baseline.capture.conflict")
             return self._error(400, code, "error.p6.baseline.capture.invalid")
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="baseline.capture",
+            entity_kind="baseline",
+            entity_id=str(result.get("baseline_id", payload.get("baseline_id", ""))),
+            detail={
+                "project_id": context.project_id,
+                "baseline_id": result.get(
+                    "baseline_id", payload.get("baseline_id", "")
+                ),
+                "name": payload.get("name", ""),
+                "replayed": bool(result.get("replayed", False)),
+            },
+        )
         return self._json(200 if result["replayed"] else 201, result)
 
     @classmethod
@@ -9225,6 +9433,32 @@ class ProjectLifecycleHttpRoutes:
             status,
             {"Content-Type": "application/json; charset=utf-8"},
             json.dumps(payload, separators=(",", ":"), default=str).encode("utf-8"),
+        )
+
+    def _record_audit(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str | None,
+        actor_user_id: str,
+        action: str,
+        entity_kind: str,
+        entity_id: str | None = None,
+        detail: dict[str, object] | None = None,
+    ) -> None:
+        """Best-effort central audit emission; never fails the mutation."""
+
+        recorder = self._central_audit_recorder
+        if recorder is None:
+            return
+        recorder.record(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            actor_user_id=actor_user_id,
+            action=action,
+            entity_kind=entity_kind,
+            entity_id=entity_id,
+            detail=detail,
         )
 
     @classmethod

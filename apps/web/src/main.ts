@@ -265,7 +265,7 @@ let activeWorkspaceTheme: WorkspaceTheme = readWorkspaceTheme();
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
-let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | null = null;
+let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | "audit" | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -2384,18 +2384,22 @@ function renderApp(
       case "admin.preferences":
       case "admin.permissions":
       case "admin.categories":
-      case "admin.periods": {
-        // Help's Admin menu names four windows. CUBI keeps one Administration
-        // page with four tabs, so each command selects its tab instead of
-        // opening the page on whatever tab the user left behind. The menu row,
-        // the toolbar icon and the hot key all dispatch this one command.
+      case "admin.periods":
+      case "admin.audit": {
+        // Help's Admin menu names several surfaces. CUBI keeps one
+        // Administration page with one tab per surface, so each command selects
+        // its tab instead of opening the page on whatever tab the user left
+        // behind. The menu row, the toolbar icon and the hot key all dispatch
+        // this one command.
         const tab = command === "admin.permissions"
           ? "matrix"
           : command === "admin.categories"
             ? "dictionaries"
             : command === "admin.periods"
               ? "periods"
-              : "preferences";
+              : command === "admin.audit"
+                ? "audit"
+                : "preferences";
         pendingAdminTab = tab;
         activateWindow("administration");
         return;

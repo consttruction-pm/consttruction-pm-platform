@@ -68,6 +68,7 @@ from ..cost_application import CostApplicationService
 from ..exchange_api import ExchangeAPI
 from ..exchange_application import ExchangeService
 from ..exchange_persistence import PostgresExchangeStore
+from ..central_audit import CentralAuditAPI, CentralAuditRecorder, PostgresCentralAuditStore
 from ..cost_expense_store import P6ExpenseCostStore, sql_link_predicate
 from ..cost_postgres import PostgresCostAccountStore
 from ..p6_cash_flow_api import P6CashFlowAPI
@@ -1016,6 +1017,15 @@ class ProductionRuntime:
             )
         )
 
+        # Central audit: one append-only register for project, activity and
+        # baseline mutations, written best-effort beside the durable change and
+        # read through GET /api/projects/{id}/audit (project scope) or
+        # GET /api/audit (tenant-wide, platform owner). The table is created by
+        # migration step 30.
+        central_audit_store = PostgresCentralAuditStore(connection)
+        central_audit_api = CentralAuditAPI(central_audit_store, policy)
+        central_audit_recorder = CentralAuditRecorder(central_audit_store)
+
         def _evm_resolver(scope):
             """Resolve the persisted project calendar for one measurement."""
 
@@ -1238,6 +1248,10 @@ class ProductionRuntime:
             report_api=report_api,
             closeout_api=closeout_api,
             administration_api=administration_api,
+            # Central audit reads and best-effort writes for project, activity
+            # and baseline mutations.
+            central_audit_api=central_audit_api,
+            central_audit_recorder=central_audit_recorder,
             p6_earned_value_read_api=earned_value_read_api,
             p6_earned_value_period_api=earned_value_period_api,
             # Period actuals written from the Activities/Progress surface are

@@ -73,6 +73,7 @@ from construction_pm.project_closeout import ProjectCloseoutAPI
 from construction_pm.administration_api import AdministrationAPI
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
+from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
 from construction_pm.threshold_api import ThresholdAPI
 from construction_pm.p6_activity_period_actual_api import P6ActivityPeriodActualAPI
 from construction_pm.p6_schedule_snapshot_publication_api import P6ScheduleSnapshotPublicationAPI
@@ -184,6 +185,8 @@ def build_project_lifecycle_wsgi_app(
     closeout_api: ProjectCloseoutAPI | None = None,
     administration_api: AdministrationAPI | None = None,
     exchange_api: ExchangeAPI | None = None,
+    central_audit_api: CentralAuditAPI | None = None,
+    central_audit_recorder: CentralAuditRecorder | None = None,
     backup_api: BackupAPI | None = None,
     clock: Clock | None = None,
     scheduling_job_repository: SchedulingJobRepository | None = None,
@@ -477,6 +480,8 @@ def build_project_lifecycle_wsgi_app(
         closeout_api=closeout_api,
         administration_api=administration_api,
         exchange_api=exchange_api,
+        central_audit_api=central_audit_api,
+        central_audit_recorder=central_audit_recorder,
         backup_api=backup_api,
         p6_resource_read_api=resource_read_api,
         p6_resource_write_api=resource_write_api,

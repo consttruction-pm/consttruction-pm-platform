@@ -193,6 +193,20 @@ def _initialize_exchange(connection: Any) -> None:
     )
 
 
+def _initialize_central_audit(connection: Any) -> None:
+    """Create the append-only central audit register.
+
+    Project creation, activity mutations and baseline capture write a bounded
+    event here so the global audit is no longer empty. The table is additive,
+    append-only (trigger-enforced) and gets the standard Revoke + RLS hardening.
+    """
+
+    from ..central_audit import PostgresCentralAuditStore
+
+    PostgresCentralAuditStore(connection).initialize()
+    _harden_tables(connection, ("cubi_audit_event",))
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -674,6 +688,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     ),
     MigrationStep(28, "project-documents", 1, _initialize_documents),
     MigrationStep(29, "project-exchange", 1, _initialize_exchange),
+    MigrationStep(30, "central-audit-register", 1, _initialize_central_audit),
 )
 
 
