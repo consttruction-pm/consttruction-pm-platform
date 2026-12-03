@@ -10405,6 +10405,24 @@ dialog.cp-profile-options::backdrop{background:rgba(15,34,56,.32)}
 .cp-profile-options-foot button{min-height:26px;padding:0 12px;border:1px solid #cbd5e1;border-radius:3px;background:#f7f9fc;color:#173d68;font:inherit;font-size:11px;cursor:pointer}
 .cp-profile-options-foot [data-profile-options-ok]{border-color:#1f5f9e;background:#1f5f9e;color:#fff}
 
+dialog.cp-project-details{width:min(460px,94vw);border:1px solid #cbd5e1;border-radius:6px;padding:0;background:#fff;color:#173d68;box-shadow:0 18px 48px rgba(15,34,56,.28)}
+dialog.cp-project-details::backdrop{background:rgba(15,34,56,.32)}
+.cp-project-details-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:12px}
+.cp-project-details-close{border:0;background:transparent;color:#52657a;font-size:16px;line-height:1;cursor:pointer}
+.cp-project-details-tabs{display:flex;gap:4px;padding:8px 14px 0}
+.cp-project-details-tabs [role="tab"]{border:1px solid #cbd5e1;border-bottom:0;border-radius:4px 4px 0 0;background:#f1f5f9;padding:4px 12px;color:#3d556e;font:inherit;font-size:11px;cursor:pointer}
+.cp-project-details-tabs [role="tab"][aria-selected="true"]{background:#fff;color:#173d68;font-weight:600}
+.cp-project-details [data-project-details-panel]{padding:10px 14px}
+.cp-project-details [data-project-details-panel][hidden]{display:none}
+.cp-project-details-grid{display:grid;gap:4px;margin:0}
+.cp-project-details-field{display:grid;grid-template-columns:minmax(110px,.6fr) minmax(0,1.4fr);gap:8px;padding:3px 0;border-bottom:1px solid #eef2f7;font-size:11px}
+.cp-project-details-field dt{color:#52657a}
+.cp-project-details-field dd{margin:0;color:#173d68;overflow-wrap:anywhere}
+.cp-project-details-field code{font-size:10px}
+.cp-project-details-note{margin:8px 0 0;color:#66788c;font-size:10px;line-height:1.5}
+.cp-project-details-foot{display:flex;justify-content:flex-end;padding:10px 14px;border-top:1px solid #e2e8f0}
+.cp-project-details-foot button{min-height:26px;padding:0 12px;border:1px solid #cbd5e1;border-radius:3px;background:#f7f9fc;color:#173d68;font:inherit;font-size:11px;cursor:pointer}
+
 
 /* CUBI Enterprise Task Center — isolated environment surface. */
 .ce-shell { min-height:100vh; padding:0 clamp(1rem,3vw,3rem) 3rem; color:#17202a; background:#f5f7fa; }

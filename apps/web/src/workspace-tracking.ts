@@ -1,4 +1,10 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import { anchorPoint, openContextMenu } from "./workspace-context-menu.js";
+import {
+  openProjectDetailsDialog,
+  projectDetailsMenuItems,
+  type ProjectDetailsData,
+} from "./workspace-project-details.js";
 
 /**
  * Project tracking read client.
@@ -768,7 +774,7 @@ export function mountWorkspaceTrackingPage(
 
   function renderAside(data: TrackingRead): string {
     const identity = data.source.calculationRunIdentity;
-    return `<aside><strong>${escapeHtml(say("Project", "پروژه"))}</strong><p data-tracking-project>${escapeHtml(data.scope.projectId)}</p><dl><dt>${escapeHtml(say("Revision", "نسخه"))}</dt><dd data-tracking-revision>${data.scope.projectRevision}</dd><dt>${escapeHtml(say("Tenant", "مستأجر"))}</dt><dd>${escapeHtml(data.scope.tenantId)}</dd><dt>${escapeHtml(say("Calculation run", "اجرای محاسبه"))}</dt><dd data-tracking-run title="${escapeHtml(identity ?? "")}">${identity ? escapeHtml(identity.slice(0, 12)) : display(null, locale)}</dd><dt>${escapeHtml(say("Projection", "تصویر داده"))}</dt><dd><code>${escapeHtml(data.source.scheduleProjection)}</code></dd></dl><p class="cp-tracking-hint">${escapeHtml(say("Read-only: every value is a stored schedule or assignment fact. This window never runs CPM or edits data.", "فقط‌خواندنی: همه مقادیر، واقعیت‌های ذخیره‌شده زمان‌بندی یا تخصیص هستند. این پنجره CPM اجرا نمی‌کند و داده‌ای را ویرایش نمی‌کند."))}</p></aside>`;
+    return `<aside data-tracking-project-card tabindex="0" aria-label="${escapeHtml(say("Project details", "جزئیات پروژه"))}"><strong>${escapeHtml(say("Project", "پروژه"))}</strong><p data-tracking-project>${escapeHtml(data.scope.projectId)}</p><dl><dt>${escapeHtml(say("Revision", "نسخه"))}</dt><dd data-tracking-revision>${data.scope.projectRevision}</dd><dt>${escapeHtml(say("Tenant", "مستأجر"))}</dt><dd>${escapeHtml(data.scope.tenantId)}</dd><dt>${escapeHtml(say("Calculation run", "اجرای محاسبه"))}</dt><dd data-tracking-run title="${escapeHtml(identity ?? "")}">${identity ? escapeHtml(identity.slice(0, 12)) : display(null, locale)}</dd><dt>${escapeHtml(say("Projection", "تصویر داده"))}</dt><dd><code>${escapeHtml(data.source.scheduleProjection)}</code></dd></dl><p class="cp-tracking-hint">${escapeHtml(say("Read-only: every value is a stored schedule or assignment fact. This window never runs CPM or edits data.", "فقط‌خواندنی: همه مقادیر، واقعیت‌های ذخیره‌شده زمان‌بندی یا تخصیص هستند. این پنجره CPM اجرا نمی‌کند و داده‌ای را ویرایش نمی‌کند."))}</p></aside>`;
   }
 
   function render(): void {
@@ -788,6 +794,44 @@ export function mountWorkspaceTrackingPage(
     const summary = state.status === "loaded" && data ? renderSummary(data) : "";
     host.innerHTML = `${controls}${summary}${body}`;
     host.dataset.trackingStatus = state.status;
+  }
+
+  function detailsData(data: TrackingRead): ProjectDetailsData {
+    return {
+      projectId: data.scope.projectId,
+      tenantId: data.scope.tenantId,
+      projectRevision: data.scope.projectRevision,
+      calculationRunIdentity: data.source.calculationRunIdentity,
+      scheduleProjection: data.source.scheduleProjection,
+      authoritative: data.source.authoritative,
+      summary: data.summary,
+    };
+  }
+
+  function openProjectMenu(card: HTMLElement, point: { x: number; y: number }, focusFirst: boolean): void {
+    const data = state.data;
+    if (!data) return;
+    openContextMenu({
+      x: point.x,
+      y: point.y,
+      label: say("Project", "پروژه"),
+      kind: "tracking-project",
+      items: projectDetailsMenuItems(locale),
+      anchor: card,
+      focusFirst,
+      onCommand: (command) => {
+        if (command === "project-details") {
+          openProjectDetailsDialog({ host, locale, data: detailsData(data) });
+        }
+      },
+    });
+  }
+
+  function projectCard(target: EventTarget | null): HTMLElement | null {
+    const element = target as HTMLElement | null;
+    if (!element || typeof element.closest !== "function") return null;
+    const card = element.closest<HTMLElement>("[data-tracking-project-card]");
+    return card && host.contains(card) ? card : null;
   }
 
   async function reload(): Promise<void> {
@@ -847,6 +891,22 @@ export function mountWorkspaceTrackingPage(
       default:
         break;
     }
+  });
+
+  host.addEventListener("contextmenu", (event) => {
+    const card = projectCard(event.target);
+    if (!card) return;
+    event.preventDefault();
+    const keyboard = event.clientX === 0 && event.clientY === 0;
+    openProjectMenu(card, keyboard ? anchorPoint(card) : { x: event.clientX, y: event.clientY }, keyboard);
+  });
+
+  host.addEventListener("keydown", (event) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    const card = projectCard(event.target);
+    if (!card) return;
+    event.preventDefault();
+    openProjectMenu(card, anchorPoint(card), true);
   });
 
   void reload();
