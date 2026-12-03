@@ -604,6 +604,21 @@ class PreviewStore:
                 "ALTER TABLE preview_project_member "
                 "ADD COLUMN project_role TEXT NOT NULL DEFAULT 'viewer'"
             )
+            # Existing Preview membership rows were explicit project grants;
+            # preserve the matching persona's former capability only within
+            # those rows. This is a one-time migration, not a runtime role
+            # fallback, and shared reference projects remain read-only below.
+            for demo_user in DEMO_USERS:
+                legacy_role = (
+                    "project_admin" if "project_admin" in demo_user.roles
+                    else "planner" if "planner" in demo_user.roles
+                    else "viewer"
+                )
+                self.connection.execute(
+                    "UPDATE preview_project_member SET project_role=? "
+                    "WHERE user_id=?",
+                    (legacy_role, demo_user.user_id),
+                )
         # Recover an unambiguous single-member personal project as owned by
         # that member. Organization-bound and shared-reference projects are
         # deliberately excluded; existing multi-member grants remain read-only
