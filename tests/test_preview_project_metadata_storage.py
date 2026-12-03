@@ -324,3 +324,48 @@ def test_preview_store_appends_defaults_application_events_immutably():
         assert store.project_defaults_history("t1", "p1", "u2") == ()
     finally:
         connection.close()
+
+
+def test_preview_store_recovers_solo_personal_owner_but_not_organization_or_shared_projects():
+    connection = _legacy_connection()
+    try:
+        # Legacy migration preserves the sole member as the personal owner.
+        store = PreviewStore(connection)
+        assert store.project_roles_for_user("t1", "p1", "u1") == frozenset({"owner"})
+        assert store.is_personal_owner("t1", "p1", "u1") is True
+    finally:
+        connection.close()
+
+
+def test_preview_store_does_not_treat_an_organization_bound_owner_as_personal_owner():
+    connection = sqlite3.connect(":memory:", check_same_thread=False)
+    try:
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(
+            "CREATE TABLE project_org_binding "
+            "(tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, organization TEXT NOT NULL)"
+        )
+        store = PreviewStore(connection)
+        store.insert_project(
+            tenant_id="t1",
+            project_id="org-p1",
+            name="Organization project",
+            revision=0,
+            wbs_by_activity={},
+            demo=False,
+            created_at=datetime(2026, 12, 3, tzinfo=timezone.utc),
+        )
+        store.add_members("t1", "org-p1", ("u1",))
+        connection.execute(
+            "UPDATE preview_project_member SET project_role='owner' "
+            "WHERE tenant_id='t1' AND project_id='org-p1' AND user_id='u1'"
+        )
+        connection.execute(
+            "INSERT INTO project_org_binding VALUES ('t1','org-p1','Org A')"
+        )
+        connection.commit()
+
+        assert store.project_roles_for_user("t1", "org-p1", "u1") == frozenset({"viewer"})
+        assert store.is_personal_owner("t1", "org-p1", "u1") is False
+    finally:
+        connection.close()
