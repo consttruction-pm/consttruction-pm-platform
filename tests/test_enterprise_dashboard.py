@@ -766,6 +766,7 @@ def test_global_platform_admin_keeps_global_dashboard_privileges():
         expected_revision=2,
     )
     assert updated.dashboard.title.endswith("updated")
+    assert service.set_dashboard_portlet_limit("platform-admin-session", 14) == 14
 
 
 def test_global_dashboard_access_is_all_users_and_admin_controlled():
