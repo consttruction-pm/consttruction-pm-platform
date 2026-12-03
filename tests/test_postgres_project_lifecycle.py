@@ -1,7 +1,12 @@
 from datetime import datetime, timezone
 import json
 
-from construction_pm.postgres_project_lifecycle import PostgresProjectRepository, PostgresSessionRepository
+from construction_pm.postgres_project_lifecycle import (
+    PROJECT_LIFECYCLE_SCHEMA_STATEMENTS,
+    PostgresProjectRepository,
+    PostgresSessionRepository,
+)
+from construction_pm.deployment.migrations import _initialize_personal_project_ownership
 
 
 class Result:
@@ -363,3 +368,22 @@ def test_personal_owner_is_rejected_when_project_is_organization_bound_or_refere
     assert "project_org_binding" in sql
     assert "cubi_reference_project" in sql
     assert params == ("t1", "p1", "u1")
+
+
+
+def test_project_lifecycle_schema_includes_scoped_memberships_and_org_binding():
+    schema = "\\n".join(PROJECT_LIFECYCLE_SCHEMA_STATEMENTS)
+    assert "project_role TEXT NOT NULL DEFAULT 'viewer'" in schema
+    assert "CREATE TABLE IF NOT EXISTS project_org_binding" in schema
+    assert "organization_id TEXT NOT NULL" in schema
+
+
+def test_personal_ownership_migration_creates_and_hardens_org_binding_before_backfill():
+    c = FakeConnection()
+    _initialize_personal_project_ownership(c)
+    statements = [sql for sql, _ in c.calls]
+    binding_create = next(i for i, sql in enumerate(statements) if "CREATE TABLE IF NOT EXISTS project_org_binding" in sql)
+    role_backfill = next(i for i, sql in enumerate(statements) if "UPDATE project_lifecycle_memberships m" in sql)
+    hardening = next(i for i, sql in enumerate(statements) if "_harden" not in sql and "REVOKE ALL PRIVILEGES" in sql)
+    assert binding_create < role_backfill
+    assert any("project_org_binding" in sql for sql in statements[hardening:])
