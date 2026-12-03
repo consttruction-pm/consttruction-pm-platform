@@ -88,6 +88,7 @@ def role_catalog_payload() -> list[dict[str, str]]:
             "token": role.token,
             "scope": role.scope,
             "description": role.description,
+            "assignable": "false" if role.key == "global_admin" else "true",
         }
         for role in ROLE_CATALOG
     ]
@@ -101,6 +102,11 @@ def tokens_for(role_keys: Any) -> frozenset[str]:
     for key in role_keys:
         if not isinstance(key, str) or key not in ROLE_BY_KEY:
             raise GlobalAdministrationError("ROLE_NOT_IN_CATALOG")
+        # global_admin is the one reserved site-owner identity. It is
+        # provisioned outside user/organization role assignment and cannot
+        # be granted to a second account, even by the current owner.
+        if key == "global_admin":
+            raise GlobalAdministrationError("GLOBAL_ADMIN_ROLE_RESERVED")
         tokens.add(ROLE_BY_KEY[key].token)
         if key == "test_user":
             tokens.add("test_user")
@@ -542,8 +548,8 @@ class GlobalAdministrationService:
             raise GlobalAdministrationError("TEST_USER_REQUIRES_TEST_TENANT")
         if is_test and expires is None:
             raise GlobalAdministrationError("TEST_USER_REQUIRES_EXPIRY")
-        if GLOBAL_ADMIN_ROLE in tokens and not actor.is_global_admin:
-            raise GlobalAdministrationError("GLOBAL_ADMIN_REQUIRED")
+        if GLOBAL_ADMIN_ROLE in tokens:
+            raise GlobalAdministrationError("GLOBAL_ADMIN_ROLE_RESERVED")
         password = self._temporary_password()
         user_id = f"usr-{secrets.token_hex(8)}"
         self._store.create(
@@ -596,12 +602,8 @@ class GlobalAdministrationService:
             fields["expires_at"] = _parse(payload.get("expires_at")) if payload.get("expires_at") else None
         if "roles" in payload:
             tokens = tokens_for(payload.get("roles"))
-            if GLOBAL_ADMIN_ROLE in tokens and GLOBAL_ADMIN_ROLE not in target.roles:
-                self._reauth(actor, str(payload.get("confirm_password") or ""))
             if GLOBAL_ADMIN_ROLE in target.roles and GLOBAL_ADMIN_ROLE not in tokens:
-                if target.user_id == actor.user_id:
-                    raise GlobalAdministrationError("CANNOT_DEMOTE_SELF")
-                self._reauth(actor, str(payload.get("confirm_password") or ""))
+                raise GlobalAdministrationError("GLOBAL_ADMIN_ROLE_IMMUTABLE")
             fields["roles_json"] = json.dumps(sorted(tokens), separators=(",", ":"))
             fields["role_keys_json"] = json.dumps(
                 sorted({str(key) for key in payload.get("roles")}), separators=(",", ":")
