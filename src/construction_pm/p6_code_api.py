@@ -176,6 +176,38 @@ class P6CodeAssignmentAPI:
             for item in self.service.list(scope, owner_type=owner_type, owner_id=owner_id)
         )
 
+    def delete(
+        self,
+        scope: BackendScope,
+        code_id: str,
+        value_id: str,
+        owner_type: str,
+        owner_id: str,
+        *,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Remove one code value from one owner (Help v26 p.145 "Remove activity codes").
+
+        The write needs the same PROJECT_WRITE privilege as the assignment itself,
+        and the result reports the exact key that was removed so a client can
+        confirm its own row disappeared instead of trusting a bare 200.
+        """
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        removed = self.service.delete(scope, code_id, value_id, owner_type, owner_id)
+        return {
+            "contract_version": P6_CODE_ASSIGNMENT_API_VERSION,
+            "kind": "p6_code_assignment_removal",
+            "scope": _scope_dto(scope),
+            "removed": removed,
+            "assignment": {
+                "code_id": code_id,
+                "value_id": value_id,
+                "owner_type": owner_type,
+                "owner_id": owner_id,
+            },
+        }
+
 
 __all__ = [
     "P6_CODE_API_VERSION",

@@ -9,6 +9,7 @@ import {
   loadActivityCodes,
   parseP6CodeAssignments,
   parseP6CodeDefinitions,
+  removeActivityCode,
 } from "./workspace-codes.js";
 import { renderActivityDetailsPanel } from "./workspace-activity-details.js";
 import type { WorkspaceActivityRow } from "./workspace-model.js";
@@ -91,6 +92,22 @@ function transport(responses: Record<string, unknown>) {
         return { ok: false, error: { code: "ROUTE_NOT_FOUND", retryable: false, message_key: "error.route.not_found", available_actions: [] } };
       }
       return { ok: true, data: responses[key] as T };
+    },
+  };
+}
+
+/**
+ * A transport that records writes: the removal contract is a DELETE with a body.
+ * `removeActivityCode` has to name the full key it deletes and report the
+ * service's own "nothing was removed" answer instead of a bare success.
+ */
+function writeTransport(response: unknown) {
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  return {
+    writes,
+    async delete<T>(path: string, body: unknown): Promise<{ ok: true; data: T }> {
+      writes.push({ method: "DELETE", path, body });
+      return { ok: true, data: response as T };
     },
   };
 }
@@ -253,4 +270,76 @@ test("loadActivityCodes reads both endpoints and reports a failed read instead o
   const rejected = await loadActivityCodes(junk as never, { project_id: "p1" } as never, ["A130"]);
   assert.equal(rejected.ok, false);
   if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_P6_CODE_LIST");
+});
+
+test("removeActivityCode deletes exactly the pair the row carries", async () => {
+  const writer = writeTransport({
+    contract_version: "p6-code-assignment-api.v1",
+    kind: "p6_code_assignment_removal",
+    removed: true,
+    assignment: { code_id: "ACTIVITY_STATUS", value_id: "IP", owner_type: "ACTIVITY", owner_id: "A130" },
+  });
+  const result = await removeActivityCode(writer as never, { project_id: "preview-rps-01" } as never, {
+    codeId: "ACTIVITY_STATUS", valueId: "IP", ownerId: "A130",
+  });
+  assert.ok(result.ok);
+  assert.equal(result.ok && result.data.removed, true);
+  assert.deepEqual(writer.writes, [{
+    method: "DELETE",
+    path: "/api/projects/preview-rps-01/p6/code-assignments",
+    body: { code_id: "ACTIVITY_STATUS", value_id: "IP", owner_type: "ACTIVITY", owner_id: "A130" },
+  }]);
+});
+
+test("removeActivityCode refuses an incomplete key and reports a removal that changed nothing", async () => {
+  const writer = writeTransport({ removed: false });
+  const incomplete = await removeActivityCode(writer as never, { project_id: "p1" } as never, {
+    codeId: "ACTIVITY_STATUS", valueId: "  ", ownerId: "A130",
+  });
+  assert.equal(incomplete.ok, false);
+  if (!incomplete.ok) assert.equal(incomplete.error.code, "P6_CODE_ASSIGNMENT_FIELDS_REQUIRED");
+  assert.deepEqual(writer.writes, []);
+
+  const noop = await removeActivityCode(writer as never, { project_id: "p1" } as never, {
+    codeId: "ACTIVITY_STATUS", valueId: "IP", ownerId: "A130",
+  });
+  assert.ok(noop.ok);
+  assert.equal(noop.ok && noop.data.removed, false);
+  assert.equal(writer.writes.length, 1);
+
+  const noDeleteMethod = await removeActivityCode(transport({}) as never, { project_id: "p1" } as never, {
+    codeId: "ACTIVITY_STATUS", valueId: "IP", ownerId: "A130",
+  });
+  assert.equal(noDeleteMethod.ok, false);
+  if (!noDeleteMethod.ok) assert.equal(noDeleteMethod.error.code, "TRANSPORT_DELETE_UNAVAILABLE");
+});
+
+test("the Codes pane puts a removal control on each assigned row only for a writable role", () => {
+  const assigned = joinActivityCodes(
+    parseP6CodeDefinitions(CODES_PAYLOAD),
+    parseP6CodeAssignments(ASSIGNMENTS_PAYLOAD),
+    ["A130"],
+  );
+  const render = (canWrite: boolean, codeDisplay: "value" | "description") => renderActivityDetailsPanel({
+    locale: "en",
+    activities: ACTIVITIES,
+    selectedActivityId: "act-2",
+    relationships: [],
+    projectName: "RPS 01",
+    dataDate: "2026-11-01",
+    calendarMode: "gregorian",
+    visibleTabs: ["codes"],
+    formats: { ...DEFAULT_FORMATS, codeDisplay },
+    canWrite,
+    data: { codes: { status: "loaded", errorCode: null, records: assigned } },
+  });
+  const writable = render(true, "value");
+  assert.match(writable, /data-code-delete="ACTIVITY_STATUS::IP"/);
+  assert.match(writable, /data-code-delete="DISCIPLINE::CW"/);
+  assert.match(writable, /Remove: Activity Status — IP/);
+  const described = render(true, "description");
+  assert.match(described, /Remove: Activity Status — In Progress/);
+  const readOnly = render(false, "value");
+  assert.doesNotMatch(readOnly, /data-code-delete=/);
+  assert.match(readOnly, /data-details-refresh="codes"/);
 });

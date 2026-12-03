@@ -23,6 +23,7 @@ import {
   codeCellText,
   loadActivityCodes,
   loadCodeDictionary,
+  removeActivityCode,
   saveActivityCode,
   type ActivityCodeRow,
   type P6CodeDefinitionRecord,
@@ -787,6 +788,15 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         record.codeName,
         codeCellText(record, display),
       ]);
+      // Help p.145 removes the code that is assigned to this activity, so the
+      // control names the exact pair it deletes instead of acting on a selection
+      // the table does not keep.
+      const removals = input.canWrite && data.records.length
+        ? `<div class="cp-detail-form-actions" data-details-code-removals>${data.records.map((record) => {
+          const key = `${record.codeId}::${record.valueId}`;
+          return `<button type="button" class="cp-detail-action" data-code-delete="${esc(key)}">${esc(t(locale, "Remove", "حذف"))}: ${esc(`${record.codeName} — ${codeCellText(record, display)}`)}</button>`;
+        }).join("")}</div>`
+        : "";
       const choices = dictionary.records
         .flatMap((code) => code.values.map((value) => ({
           key: `${code.codeId}::${value.valueId}`,
@@ -810,6 +820,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         rows,
         t(locale, "This activity has no code value assigned in the project dictionary.", "هیچ مقدار کدی برای این فعالیت در فرهنگ واژگان کد تخصیص نیافته است."))}
       ${notice ?? ""}
+      ${removals}
       ${input.canWrite && dictionary.records.length
         ? `<form class="cp-detail-form" data-details-form="codes" novalidate>
           <div class="cp-detail-form-grid">
@@ -828,7 +839,9 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
             !input.canWrite
               ? notWritable
               : t(locale, "The project has no code definitions to assign.", "پروژه هیچ تعریف کدی برای تخصیص ندارد.")),
-          disabledControl(locale, t(locale, "Remove", "حذف"), t(locale, "The code assignment contract stores assignments only; it exposes no delete, so removal is not offered rather than pretending to work.", "قرارداد تخصیص کد فقط ذخیرهٔ تخصیص را تعریف کرده و حذفی ندارد؛ بنابراین حذف پیشنهاد نمی‌شود تا وانمود به کارکرد نکند.")),
+          disabledControl(locale, t(locale, "Remove", "حذف"), !input.canWrite
+            ? notWritable
+            : t(locale, "Assign a code value first; removal is offered on the rows this activity already carries.", "ابتدا یک مقدار کد تخصیص دهید؛ حذف روی سطرهایی پیشنهاد می‌شود که این فعالیت همین حالا دارد.")),
         ].join(""))}
       ${controlBar(locale, [reloadControl(locale, "codes")].join(""))}
       <p class="cp-detail-hint">${esc(t(
@@ -2116,6 +2129,37 @@ export function enhanceActivityDetails(
           removeConstraint.textContent = result.error.code;
           return;
         }
+        detailsDataCache.delete(key);
+        await loadDetailsInto(host, key, activityId, true);
+      })();
+      return;
+    }
+
+    const removeCode = target.closest<HTMLButtonElement>("[data-code-delete]");
+    if (removeCode?.dataset.codeDelete) {
+      const transport = input.transport;
+      const context = input.state?.context;
+      const activityId = input.selectedActivityId;
+      const key = detailsDataKey(input);
+      if (!transport || !context || !activityId || !key) return;
+      const [codeId, valueId] = removeCode.dataset.codeDelete.split("::");
+      if (!codeId || !valueId) return;
+      removeCode.disabled = true;
+      void (async () => {
+        const result = await removeActivityCode(transport, context, { codeId, valueId, ownerId: activityId });
+        if (!result.ok) {
+          removeCode.disabled = false;
+          removeCode.textContent = result.error.code;
+          return;
+        }
+        if (!result.data.removed) {
+          removeCode.disabled = false;
+          removeCode.textContent = "P6_CODE_ASSIGNMENT_NOT_FOUND";
+          return;
+        }
+        // The pane reloads the authoritative assignment read rather than splicing
+        // the row out locally, so a removal the service did not apply cannot look
+        // like a success in the table.
         detailsDataCache.delete(key);
         await loadDetailsInto(host, key, activityId, true);
       })();

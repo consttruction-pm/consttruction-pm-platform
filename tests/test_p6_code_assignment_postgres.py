@@ -73,6 +73,21 @@ def test_postgres_immutable_metadata_and_revision_isolation():
         connection.rollback()
 
 
+def test_postgres_delete_removes_exactly_the_keyed_assignment():
+    with _connection() as connection:
+        repo = PostgresP6CodeAssignmentRepository(connection)
+        repo.initialize()
+        repo.upsert(_assignment())
+        owner = f"activity-{RUN_ID}"
+
+        assert repo.delete(_scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", owner) is True
+        assert repo.list(_scope(), owner_type="ACTIVITY", owner_id=owner) == ()
+        assert repo.delete(_scope(), "ACTIVITY_TYPE", "a", "ACTIVITY", owner) is False
+        with pytest.raises(P6CodeAssignmentPersistenceError, match="INVALID_VALUE_ID"):
+            repo.delete(_scope(), "ACTIVITY_TYPE", "", "ACTIVITY", owner)
+        connection.rollback()
+
+
 def test_postgres_atomic_replay_from_independent_connections():
     first = _connection()
     second = _connection()

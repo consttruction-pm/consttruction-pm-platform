@@ -876,11 +876,43 @@ async function main() {
       assert(restored.rows.every((row) => /^[A-Z0-9_]+$/.test(row[1] ?? "")), `restored rows ${JSON.stringify(restored.rows)}`);
       const afterRestore = await readLayout(page, "preview-rps-01", "project");
       assert(afterRestore.body?.metadata?.presentation?.formats?.codeDisplay === "value", "restoring the code display did not reach the saved layout");
+
+      // Help p.145 "Remove activity codes and values from activities": the row this
+      // scenario assigned has to be removable through the same service, which also
+      // leaves the seeded fixture as it was found.
+      const removal = await page.evaluate(`(() => {
+        const key = ${JSON.stringify(submitted.value)};
+        const nodes = [...document.querySelectorAll('#cp-details [data-code-delete]')];
+        const button = nodes.find((node) => node.dataset.codeDelete === key);
+        if (!button) return { state: "no-control", key, offered: nodes.map((node) => node.dataset.codeDelete) };
+        button.click();
+        return { state: "clicked" };
+      })()`);
+      assert(removal?.state === "clicked", `the Codes pane offered no removal control for the row it assigned: ${JSON.stringify(removal)}`);
+      await sleep(1200);
+      const afterRemove = await readCodeAssignments(page, "preview-rps-01", picked);
+      const listed = afterRemove?.body?.assignments ?? [];
+      const stillListed = listed.some((record) => {
+        const row = record?.assignment ?? {};
+        return `${row.code_id}::${row.value_id}` === submitted.value;
+      });
+      assert(!stillListed, `the service still lists the assignment the pane removed: ${JSON.stringify(afterRemove)}`);
+      assert(
+        listed.length === (beforeAssign?.body?.assignments ?? []).length,
+        `removal changed the row count of the fixture: ${listed.length} after vs ${(beforeAssign?.body?.assignments ?? []).length} before`,
+      );
+      const tableAfterRemove = await codes();
+      assert(
+        tableAfterRemove.rows.length === listed.length,
+        `the Codes table shows ${tableAfterRemove.rows.length} rows while the service lists ${listed.length}`,
+      );
+      await capture(page, "08-code-removed-en-1440");
       return {
         activity: picked,
         railCommand,
         byValue: byValue.rows,
         assign: submitted.value,
+        removedCode: submitted.value,
         assignedBefore: assignedPairs.length,
         assignRows: afterAssign.rows.length,
         byDescription: byDescription.rows,

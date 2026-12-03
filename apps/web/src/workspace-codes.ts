@@ -214,6 +214,33 @@ export async function saveActivityCode(
 }
 
 /**
+ * Detaches one code value from one activity (Help v26 p.145 "Remove activity codes
+ * and values from activities"). The removal names the full key, and the caller
+ * reloads the assignment read afterwards, so the table can only report a row as
+ * gone once the project service agrees it is gone.
+ */
+export async function removeActivityCode(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: { codeId: string; valueId: string; ownerId: string },
+): Promise<ApiResult<{ removed: boolean }>> {
+  const codeId = input.codeId.trim();
+  const valueId = input.valueId.trim();
+  const ownerId = input.ownerId.trim();
+  if (!codeId || !valueId || !ownerId) return localError("P6_CODE_ASSIGNMENT_FIELDS_REQUIRED");
+  if (!transport.delete) return localError("TRANSPORT_DELETE_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    assignmentsCollectionPath(context),
+    { code_id: codeId, value_id: valueId, owner_type: "ACTIVITY", owner_id: ownerId },
+    context,
+  );
+  if (!result.ok) return result;
+  const data = result.data;
+  const removed = isRecord(data) && data.removed === true;
+  return { ok: true, data: { removed } };
+}
+
+/**
  * Picks the text a code cell prints. The reference offers exactly two forms, so
  * an empty description falls back to the stored value instead of rendering a
  * blank cell.

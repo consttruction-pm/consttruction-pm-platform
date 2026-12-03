@@ -273,7 +273,7 @@ from ..p6_code_api import (
     P6_CODE_ASSIGNMENT_API_VERSION,
 )
 from ..p6_code_repository import P6CodeDefinition, P6CodeValue
-from ..p6_code_assignment_repository import P6CodeAssignment
+from ..p6_code_assignment_repository import P6CodeAssignment, P6CodeAssignmentPersistenceError
 from ..p6_mapping_registry import P6MappingDefinition, P6MappingFormat, P6MappingStatus, PersistedP6Mapping
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI, P6_LAYOUT_DEFINITION_API_VERSION
 from ..p6_layout_definition_repository import (
@@ -6910,6 +6910,58 @@ class ProjectLifecycleHttpRoutes:
                     assignment = P6CodeAssignment(BackendScope(context.tenant_id, context.project_id, context.revision), payload.get("code_id", ""), payload.get("value_id", ""), payload.get("owner_type", ""), payload.get("owner_id", ""), metadata)
                     result = self._p6_code_assignment_api.create(assignment, auth_context=auth)
                 except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
+            if method == "DELETE" and path.startswith("/api/projects/") and urlsplit(path).path.endswith("/p6/code-assignments"):
+                # Activity Details > Codes > Remove (Help v26 p.145). The key is the
+                # full primary key of the assignment, so an incomplete request is a
+                # client bug and must not degrade into "remove every value of code X".
+                if self._p6_code_assignment_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                route = urlsplit(path)
+                project_id = route.path[len("/api/projects/"):-len("/p6/code-assignments")].rstrip("/")
+                if not project_id:
+                    return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                params = parse_qs(route.query)
+                # The browser transport sends a JSON body on DELETE, so the key may
+                # arrive either way. Both sources are read; neither is invented.
+                body_fields: dict[str, object] = {}
+                if body:
+                    try:
+                        decoded = json.loads(body.decode("utf-8") or "{}")
+                    except (UnicodeDecodeError, json.JSONDecodeError):
+                        return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                    if not isinstance(decoded, dict):
+                        return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                    body_fields = decoded
+
+                def removal_field(name: str) -> str:
+                    from_body = body_fields.get(name)
+                    if isinstance(from_body, str) and from_body.strip():
+                        return from_body
+                    return (params.get(name) or [""])[0]
+
+                try:
+                    result = self._p6_code_assignment_api.delete(
+                        BackendScope(context.tenant_id, context.project_id, context.revision),
+                        removal_field("code_id"),
+                        removal_field("value_id"),
+                        removal_field("owner_type"),
+                        removal_field("owner_id"),
+                        auth_context=auth,
+                    )
+                except P6CodeAssignmentPersistenceError as exc:
+                    if str(exc).startswith("INVALID_"):
+                        return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                    raise
+                if not result.get("removed"):
+                    return self._error(404, "P6_CODE_ASSIGNMENT_NOT_FOUND", "error.p6_code_assignment.not_found")
                 return self._json(200, result)
             if path.startswith("/api/projects/") and "/ai/assistant/turn" in path:
                 parts = path[len("/api/projects/"):].split("/")
