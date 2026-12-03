@@ -874,17 +874,10 @@ class ProductionWebApp:
                     ("Location", f"{LOGIN_PATH}?{quote('next')}={quote(target)}"),
                     ("Cache-Control", "no-store"),
                 ], b""
-            roles = frozenset(getattr(session, "roles", ()) or ())
-            if path.startswith(CUBI_ENTERPRISE_PREFIX) and not roles.intersection(
-                ENTERPRISE_ACCESS_ROLES
-            ):
-                # The Enterprise data area requires an Enterprise entitlement.
-                # The Workbench explains both environments and never pretends
-                # the environment is available.
-                return 303, [
-                    ("Location", f"{WORKBENCH_PATH}/"),
-                    ("Cache-Control", "no-store"),
-                ], b""
+            # The authenticated user always owns the personal Enterprise
+            # shell. Individual records and organization projects are gated
+            # by their own personal-owner / organization / project grants at
+            # the API boundary, never by an account-wide Enterprise role.
         page = self.site.resolve(CUBI_PATH + "/")
         if page is None:
             return _json(503, {"code": "ENTERPRISE_SHELL_MISSING"}, cache="no-store")
