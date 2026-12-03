@@ -79,7 +79,7 @@ ROLE_TOKENS = frozenset(role.token for role in ROLE_CATALOG) | {GLOBAL_ADMIN_ROL
 ROLE_BY_KEY = {role.key: role for role in ROLE_CATALOG}
 
 
-def role_catalog_payload() -> list[dict[str, str]]:
+def role_catalog_payload() -> list[dict[str, object]]:
     return [
         {
             "key": role.key,
@@ -88,7 +88,7 @@ def role_catalog_payload() -> list[dict[str, str]]:
             "token": role.token,
             "scope": role.scope,
             "description": role.description,
-            "assignable": "false" if role.key == "global_admin" else "true",
+            "assignable": role.key != "global_admin",
         }
         for role in ROLE_CATALOG
     ]
