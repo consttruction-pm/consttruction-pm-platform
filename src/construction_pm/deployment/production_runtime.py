@@ -202,6 +202,7 @@ from ..report_schedules import (
     ReportScheduleService,
 )
 from ..p6_field_registry_api import P6FieldRegistryAPI
+from ..p6_workspace_presentation import ensure_project_presentation
 from ..p6_field_registry_repository import (
     P6FieldRegistryApplicationService,
     PostgresP6FieldRegistryRepository,
@@ -760,6 +761,14 @@ class ProductionRuntime:
         field_service = P6FieldRegistryApplicationService(
             repository=field_repository,
             transaction_manager=transaction_manager,
+            # A project created through this lifecycle (or imported before the
+            # field catalogue was versioned) has no registry rows, so the
+            # Activity Grid and CSV export render empty. Materialize the
+            # canonical catalogue and default layout on first read, exactly once
+            # per project scope.
+            presentation_initializer=lambda scope: ensure_project_presentation(
+                field_repository, layout_repository, scope
+            ),
         )
         # Formula columns are a persisted product surface: the saved list and
         # validation endpoints answer ROUTE_NOT_FOUND unless the services are
