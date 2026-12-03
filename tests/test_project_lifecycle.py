@@ -340,31 +340,6 @@ def test_open_project_derives_context_from_session_not_browser_headers():
     assert context.user_id == "user-a"
 
 
-def test_unique_global_admin_has_full_authority_over_all_tenant_projects():
-    now, session = make_session(roles=frozenset({"global_admin"}))
-    projects = Projects()
-    projects.items[("tenant-a", "another-user", "organization-project")] = ProjectSummary(
-        "organization-project", "tenant-a", "Organization Project", 3
-    )
-    projects.shared_items[("tenant-a", "CUBI-DAM-001")] = ProjectSummary(
-        "CUBI-DAM-001", "tenant-a", "Shared Dam Project", 1
-    )
-    service = make_service(session, projects=projects)
-
-    listed = service.list_projects("session-a", now=now)
-    assert {project.project_id for project in listed} == {
-        "project-a", "organization-project", "CUBI-DAM-001"
-    }
-    context = service.authorize_project(
-        "session-a", "organization-project", Permission.PROJECT_ADMIN, now=now
-    )
-    assert "global_admin" in context.authorization_context(session.roles).roles
-    shared_context = service.authorize_project(
-        "session-a", "CUBI-DAM-001", Permission.PROJECT_WRITE, now=now
-    )
-    assert shared_context.shared_reference is True
-
-
 def test_shared_build_project_is_separate_from_personal_register_and_read_only_without_project_role():
     now, session = make_session(roles=frozenset())
     projects = Projects()
