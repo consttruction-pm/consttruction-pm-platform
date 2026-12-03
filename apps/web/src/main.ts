@@ -47,6 +47,7 @@ import {
   type WorkspaceState,
 } from "./workspace-model.js";
 import {
+  beginWorkspaceRepaint,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
@@ -1724,6 +1725,11 @@ function renderAppPreservingDrafts(
   restoreWorkspaceDrafts(container, drafts);
 }
 
+// The repaint a layout revision refetch queues. It is tracked outside renderApp
+// because that render is re-entrant: a layout write has to wait for a repaint its
+// own nested render queued, and both live in different invocations.
+let pendingLayoutRevisionRepaint: Promise<unknown> | null = null;
+
 function renderApp(
   container: HTMLElement,
   state: WorkspaceState,
@@ -3061,21 +3067,31 @@ function renderApp(
     applyDesktopVisuals();
     if (presentationChanged) {
       // Show the change immediately, then publish it with the saved layout so a
-      // reload or another session reads the same table and bar presentation.
+      // reload or another session reads the same table and bar presentation. The
+      // two renders are one user action, so the sequence keeps the mounted
+      // register windows alive across the save round trip instead of reloading
+      // the window the user is looking at.
+      const endRepaint = beginWorkspaceRepaint(workspace);
       renderApp(container, next, persistence);
-      if (next.p6Layout && next.p6FieldRegistry) {
-        const base = next.p6Layout;
-        const bumped: LayoutDefinition = {
-          ...base,
-          revision: base.revision + 1,
-          metadata: {
-            ...(base.metadata ?? {}),
-            presentation: visualPreferences.presentation,
-            presentationUpdatedAt: visualPreferences.updatedAt,
-          },
-        };
-        void commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
-      }
+      const publishPreference = async (): Promise<void> => {
+        if (next.p6Layout && next.p6FieldRegistry) {
+          const base = next.p6Layout;
+          const bumped: LayoutDefinition = {
+            ...base,
+            revision: base.revision + 1,
+            metadata: {
+              ...(base.metadata ?? {}),
+              presentation: visualPreferences.presentation,
+              presentationUpdatedAt: visualPreferences.updatedAt,
+            },
+          };
+          await commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
+        }
+        // A render before or during the write can already have started the
+        // revision refetch; its repaint belongs to the same apply.
+        await pendingLayoutRevisionRepaint;
+      };
+      void publishPreference().finally(endRepaint);
       return;
     }
     if (next !== state) renderApp(container, next, persistence);
@@ -3255,6 +3271,9 @@ function renderApp(
       savedHistory.noticeKey = null;
       invalidateLayoutRevisions(savedHistory);
       renderApp(container, setP6Presentation(next, next.p6FieldRegistry, saved), persistence);
+      // Wait for the revision repaint this render queued (or one it inherited),
+      // so callers treat the write as published only after the workspace settled.
+      await pendingLayoutRevisionRepaint;
       return saved;
     } catch (error) {
       await reportLayoutFailure(error);
@@ -4365,7 +4384,10 @@ function renderApp(
     && !layoutHistory.revisionRequest
     && !layoutHistory.revisionLoadFailed
   ) {
-    void requestLayoutRevisions(state.p6Layout)
+    // Publishing a layout invalidates its revision list, so the write is only
+    // finished once the refetch has repainted. commitLayout waits on that repaint
+    // to keep a preference apply's repaint sequence open across it.
+    pendingLayoutRevisionRepaint = requestLayoutRevisions(state.p6Layout)
       .then(() => {
         renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
       })

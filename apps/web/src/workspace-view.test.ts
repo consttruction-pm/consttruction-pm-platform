@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
+import { beginWorkspaceRepaint, isWorkspaceRepaint, isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
@@ -3389,8 +3389,25 @@ test("a preference repaint keeps the mounted register windows instead of reloadi
   windowIsPlaceholder = false;
   mounted.isConnected = true;
   mounted.dataset.pageProject = "project-2";
-  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
-    presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "month-first" }) },
-  });
+  const monthFirst = { presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "month-first" }) } };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, monthFirst);
   assert.deepEqual(reattached, [], "a window from another project must not be reused");
+
+  // Publishing the applied preference bumps the layout revision and renders a
+  // second time with the same presentation object. The sequence main.ts opens
+  // for the apply keeps the window through that round trip, and closing it puts
+  // every later rebuild back on the mount-fresh path.
+  mounted.dataset.pageProject = "project-1";
+  const workspaceContainer = container as unknown as HTMLElement;
+  const endRepaint = beginWorkspaceRepaint(workspaceContainer);
+  reattached.length = 0;
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+  renderMainWorkspace(workspaceContainer, { ...base, activeMenu: "resources" }, monthFirst);
+  assert.deepEqual(reattached, [mounted], "the save render of the same apply must keep the window too");
+  assert.equal(isWorkspaceRepaint(workspaceContainer), true, "the sequence stays open until the apply is published");
+  endRepaint();
+  assert.equal(isWorkspaceRepaint(workspaceContainer), false, "a released sequence must not keep preserving windows");
+  endRepaint();
+  assert.equal(isWorkspaceRepaint(workspaceContainer), false, "releasing twice must not close another sequence");
 });
