@@ -163,11 +163,18 @@ from ..p6_expense_repository import (
 from ..p6_activity_period_actual_repository import (
     PostgresP6ActivityPeriodActualRepository,
 )
+from ..p6_financial_period_repository import PostgresP6FinancialPeriodRepository
 from ..p6_earned_value_read_model import (
     P6EarnedValueReadModelError,
     P6EarnedValueReadModelService,
 )
 from ..p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from ..p6_earned_value_period_series import (
+    P6EarnedValuePeriodSeriesService,
+)
+from ..p6_earned_value_period_series_api import (
+    P6EarnedValuePeriodSeriesAPI,
+)
 from ..report_api import ReportAPI
 from ..project_closeout import (
     PostgresProjectCloseoutStore,
@@ -187,6 +194,12 @@ from ..p6_field_registry_api import P6FieldRegistryAPI
 from ..p6_field_registry_repository import (
     P6FieldRegistryApplicationService,
     PostgresP6FieldRegistryRepository,
+)
+from ..p6_formula_authority_api import P6FormulaAuthorityAPI
+from ..p6_formula_column import P6FormulaColumnAPI, P6FormulaColumnService
+from ..p6_formula_definition_repository import (
+    P6FormulaDefinitionApplicationService,
+    PostgresP6FormulaDefinitionRepository,
 )
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI
 from ..p6_layout_definition_repository import PostgresP6LayoutRepository
@@ -652,6 +665,19 @@ class ProductionRuntime:
             repository=field_repository,
             transaction_manager=transaction_manager,
         )
+        # Formula columns are a persisted product surface: the saved list and
+        # validation endpoints answer ROUTE_NOT_FOUND unless the services are
+        # built here, and the workspace read needs them to project computed
+        # values from the same definitions the editor saves.
+        formula_definition_repository = PostgresP6FormulaDefinitionRepository(
+            connection
+        )
+        formula_definition_service = P6FormulaDefinitionApplicationService(
+            formula_definition_repository, transaction_manager
+        )
+        formula_column_service = P6FormulaColumnService(
+            field_service, formula_definition_service
+        )
         udf_service = P6UserDefinedFieldApplicationService(
             repository=udf_field_repository,
             transaction_manager=transaction_manager,
@@ -736,6 +762,7 @@ class ProductionRuntime:
             activity_repository=activity_repository,
             field_service=field_service,
             layout_repository=layout_repository,
+            formula_column_service=formula_column_service,
             schedule_facts_provider=PublishedScheduleFactsProvider(
                 snapshot_repository, schedule_query_provider
             ),
@@ -867,15 +894,25 @@ class ProductionRuntime:
         # baseline window, current progress, period actuals, expenses and the
         # stored project calendar. Assignment decomposition stays disabled
         # because a baseline activity budget is not a priced assignment split.
+        activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
+        earned_value_service = P6EarnedValueReadModelService(
+            baseline_activities=baseline_activity_repository,
+            activities=activity_repository,
+            actuals=activity_period_actuals,
+            expenses=expense_repository,
+            resolver_provider=_evm_resolver,
+            wbs_repository=wbs_repository,
+            resource_assignments=None,
+        )
         earned_value_read_api = P6EarnedValueReadModelAPI(
-            P6EarnedValueReadModelService(
-                baseline_activities=baseline_activity_repository,
-                activities=activity_repository,
-                actuals=PostgresP6ActivityPeriodActualRepository(connection),
-                expenses=expense_repository,
-                resolver_provider=_evm_resolver,
-                wbs_repository=wbs_repository,
-                resource_assignments=None,
+            earned_value_service,
+            policy,
+        )
+        earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
+            P6EarnedValuePeriodSeriesService(
+                earned_value=earned_value_service,
+                periods=PostgresP6FinancialPeriodRepository(connection),
+                actuals=activity_period_actuals,
             ),
             policy,
         )
@@ -962,6 +999,15 @@ class ProductionRuntime:
                 udf_service=udf_service,
                 authorization_policy=policy,
             ),
+            # The formula editor validates against the shared authority and
+            # reads/writes persisted columns; both routers stay unreachable in
+            # production without these two kwargs.
+            p6_formula_authority_api=P6FormulaAuthorityAPI(
+                field_service, policy, formula_column_service
+            ),
+            p6_formula_column_api=P6FormulaColumnAPI(
+                formula_column_service, policy
+            ),
             p6_cost_account_api=P6CostAccountAPI(
                 P6CostAccountApplicationService(
                     cost_account_repository, transaction_manager
@@ -1024,6 +1070,7 @@ class ProductionRuntime:
             report_api=report_api,
             closeout_api=closeout_api,
             p6_earned_value_read_api=earned_value_read_api,
+            p6_earned_value_period_api=earned_value_period_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.

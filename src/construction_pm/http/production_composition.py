@@ -32,6 +32,9 @@ from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from construction_pm.p6_earned_value_period_series_api import (
+    P6EarnedValuePeriodSeriesAPI,
+)
 from construction_pm.p6_cash_flow_api import P6CashFlowAPI
 from construction_pm.p6_field_registry_api import P6FieldRegistryAPI
 from construction_pm.p6_udf_value_api import P6UserDefinedFieldValueAPI
@@ -156,6 +159,7 @@ def build_project_lifecycle_wsgi_app(
     p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
     p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
     p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
+    p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
     p6_cash_flow_api: P6CashFlowAPI | None = None,
     p6_activity_period_actual_api: P6ActivityPeriodActualAPI | None = None,
     p6_interchange_api: P6InterchangeAPI | None = None,
@@ -450,6 +454,7 @@ def build_project_lifecycle_wsgi_app(
         p6_baseline_conversion_api=p6_baseline_conversion_api,
         p6_baseline_capture_api=p6_baseline_capture_api,
         p6_earned_value_read_api=p6_earned_value_read_api,
+        p6_earned_value_period_api=p6_earned_value_period_api,
         p6_cash_flow_api=p6_cash_flow_api,
         p6_activity_period_actual_api=p6_activity_period_actual_api,
         p6_interchange_api=p6_interchange_api,

@@ -158,6 +158,14 @@ def _initialize_presentation(connection: Any) -> None:
     PostgresP6UserDefinedFieldValueRepository(connection).initialize()
 
 
+def _initialize_formula_columns(connection: Any) -> None:
+    from ..p6_formula_definition_repository import (
+        PostgresP6FormulaDefinitionRepository,
+    )
+
+    PostgresP6FormulaDefinitionRepository(connection).initialize()
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -611,6 +619,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(23, "activity-operations", 1, _initialize_activity_operations),
     MigrationStep(24, "cost-expense-register", 1, _initialize_cost_expense_register),
     MigrationStep(25, "cost-account-register", 1, _initialize_cost_account_register),
+    MigrationStep(26, "p6-formula-columns", 1, _initialize_formula_columns),
 )
 
 
