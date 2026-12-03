@@ -767,6 +767,44 @@ class PreviewStore:
         if owns_transaction and commit:
             self.connection.commit()
 
+    def list_all_for_tenant(self, tenant_id: str) -> tuple[ProjectSummary, ...]:
+        rows = self.connection.execute(
+            "SELECT p.project_id, p.tenant_id, p.name, p.project_revision, "
+            "p.description, p.start_date, p.date_system, p.primary_calendar_id, "
+            "p.settings_revision, p.status, p.business_domain, "
+            "p.obs_responsible_manager, p.website_url, "
+            "p.default_activity_type, p.default_percent_complete_type, "
+            "p.activity_id_prefix, p.activity_id_suffix, p.activity_id_increment, "
+            "p.increment_activity_id, p.checkout_state, "
+            "p.checked_out_by, p.checked_out_at, p.default_duration_type, "
+            "p.default_cost_account_id, p.obs_id "
+            "FROM preview_project p WHERE p.tenant_id=? ORDER BY p.name COLLATE NOCASE, p.project_id",
+            (tenant_id,),
+        ).fetchall()
+        return tuple(_project_summary(row) for row in rows)
+
+    def get_for_tenant(self, tenant_id: str, project_id: str) -> ProjectSummary | None:
+        row = self.connection.execute(
+            "SELECT p.project_id, p.tenant_id, p.name, p.project_revision, "
+            "p.description, p.start_date, p.date_system, p.primary_calendar_id, "
+            "p.settings_revision, p.status, p.business_domain, "
+            "p.obs_responsible_manager, p.website_url, "
+            "p.default_activity_type, p.default_percent_complete_type, "
+            "p.activity_id_prefix, p.activity_id_suffix, p.activity_id_increment, "
+            "p.increment_activity_id, p.checkout_state, "
+            "p.checked_out_by, p.checked_out_at, p.default_duration_type, "
+            "p.default_cost_account_id, p.obs_id "
+            "FROM preview_project p WHERE p.tenant_id=? AND p.project_id=?",
+            (tenant_id, project_id),
+        ).fetchone()
+        return None if row is None else _project_summary(row)
+
+    def list_all_for_tenant(self, tenant_id: str) -> tuple[ProjectSummary, ...]:
+        return self.store.list_all_for_tenant(tenant_id)
+
+    def get_for_tenant(self, tenant_id: str, project_id: str) -> ProjectSummary | None:
+        return self.store.get_for_tenant(tenant_id, project_id)
+
     def project_roles_for_user(
         self, tenant_id: str, project_id: str, user_id: str
     ) -> frozenset[str]:
