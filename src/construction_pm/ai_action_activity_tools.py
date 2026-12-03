@@ -336,6 +336,8 @@ def build_activity_create_tool(
             project_id=context.project_id,
             user_id=context.subject_id,
             roles=context.roles,
+            project_scoped=True,
+            personal_owner=context.personal_owner,
         )
         request_fingerprint = fingerprint({
             "operation": "activity.create",
