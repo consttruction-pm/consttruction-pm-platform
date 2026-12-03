@@ -23,8 +23,8 @@ export function renderRoles(ctx: PageContext, host: HTMLElement): void {
   const overview = el("div", { class: "cubi-grid cubi-grid-3" });
   overview.append(
     accessCard("CUBI Engineering", access.engineering.allowed, "Project role required", access.engineering.reason, "engineering"),
-    accessCard("CUBI Enterprise", access.enterprise.allowed, tier ? `Enterprise ${tier}` : "No Enterprise entitlement", access.enterprise.reason, "enterprise"),
-    accessCard("Personal workbench", true, "Signed-in account", "The workbench is a personal coordination surface. It does not grant access to any project or environment by itself.", "personal"),
+    accessCard("CUBI Enterprise", access.enterprise.allowed, tier ? `Enterprise ${tier}` : "Personal workspace", access.enterprise.reason, "enterprise"),
+    accessCard("Personal workbench", true, "Signed-in account", "The personal Enterprise workspace is available to every signed-in user. Organization records and projects still require their own membership grants.", "personal"),
   );
   sectionBody(intro, overview);
   testId(intro, "roles-access");
@@ -82,7 +82,7 @@ export function renderRoles(ctx: PageContext, host: HTMLElement): void {
     el("div", { class: "cubi-form-grid" },
       el("label", { class: "cubi-field" }, el("span", { class: "cubi-field-label", text: "Entry view" }), select),
     ),
-    note("Administrators grant Enterprise roles. If a role is missing, request it through your access process; this page cannot add it.", "warning"),
+    note("Enterprise account roles govern organization-wide administration and contribution. They do not control entry to your personal Enterprise workspace; organization data remains protected by its own membership rules.", "info"),
   );
   testId(viewCard, "roles-preference");
   host.append(viewCard);
