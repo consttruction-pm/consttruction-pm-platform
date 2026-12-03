@@ -36,8 +36,10 @@ from construction_pm.application.authorization import (
     default_project_policy,
 )
 from construction_pm.application.project_lifecycle import (
+    ProjectLifecycleError,
     ProjectLifecycleService,
     ProjectSummary,
+    SessionError,
 )
 from construction_pm.application.project_lifecycle_api import ProjectLifecycleAPI
 from construction_pm.authoritative_schedule_input_composer import (
@@ -1309,7 +1311,24 @@ def seed_demo_project(
         primary_calendar_id=fixture.calendar_id,
         business_domain=fixture.business_domain,
     )
-    store.add_members(PREVIEW_TENANT_ID, fixture.project_id, DEMO_PROJECT_MEMBER_USER_IDS)
+    # Preview persona roles are copied into explicit membership rows only for
+    # these seeded demo fixtures. Runtime authorization thereafter reads only
+    # the project membership; account-wide session roles are not consulted.
+    fixture_roles = {
+        user.user_id: (
+            "project_admin" if "project_admin" in user.roles
+            else "planner" if "planner" in user.roles
+            else "viewer"
+        )
+        for user in DEMO_USERS
+        if user.user_id in DEMO_PROJECT_MEMBER_USER_IDS
+    }
+    store.add_members(
+        PREVIEW_TENANT_ID,
+        fixture.project_id,
+        DEMO_PROJECT_MEMBER_USER_IDS,
+        project_roles=fixture_roles,
+    )
 
 
 def _date_based_mode():
@@ -1603,9 +1622,12 @@ class PreviewWorkspaceReadProvider:
 class PreviewAIPermissionAdapter:
     """Default-deny preview grant adapter bound to an active server-side session."""
 
-    def __init__(self, sessions: object, store: PreviewStore) -> None:
+    def __init__(
+        self, sessions: object, store: PreviewStore, lifecycle_api: ProjectLifecycleAPI
+    ) -> None:
         self.sessions = sessions
         self.store = store
+        self.lifecycle_api = lifecycle_api
 
     def allowed(self, proposal: AIActionProposal, *, subject_id: str | None = None) -> bool:
         if not isinstance(subject_id, str) or not subject_id.strip():
@@ -1617,18 +1639,42 @@ class PreviewAIPermissionAdapter:
             or active_session.tenant_id != proposal.tenant_id
         ):
             return False
-        project = self.store.get_for_user(proposal.tenant_id, proposal.project_id, subject_id)
-        if project is None or str(project.revision) != proposal.project_revision_id:
+        try:
+            project_context = self.lifecycle_api.open_project(
+                active_session.session_id,
+                proposal.project_id,
+                now=datetime.now(timezone.utc),
+            )
+        except (ProjectLifecycleError, SessionError):
+            return False
+        if (
+            project_context.tenant_id != proposal.tenant_id
+            or str(project_context.revision) != proposal.project_revision_id
+        ):
             return False
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
+        from .application.authorization import AuthorizationError, Permission
         if proposal.tool_name == "activity.create":
-            return proposal.resource_domain == "activities" and bool(
-                {"planner", "project_admin"} & set(active_session.roles)
+            permission = Permission.ASSISTANT_ACTION
+            expected_domain = "activities"
+        elif proposal.tool_name == "project.plan.create":
+            permission = Permission.PROJECT_ADMIN
+            expected_domain = "projects"
+        else:
+            return False
+        if proposal.resource_domain != expected_domain:
+            return False
+        try:
+            self.lifecycle_api.authorize_project(
+                active_session.session_id,
+                proposal.project_id,
+                permission,
+                now=datetime.now(timezone.utc),
             )
-        if proposal.tool_name == "project.plan.create":
-            return proposal.resource_domain == "projects" and "project_admin" in active_session.roles
-        return False
+        except (AuthorizationError, ProjectLifecycleError, SessionError):
+            return False
+        return True
 
 
 @dataclass
@@ -1756,15 +1802,12 @@ def open_preview_runtime(
     seed_organization_library(form_repository, PREVIEW_TENANT_ID, "preview-admin")
     sessions = PreviewSessionRepository()
     policy = default_project_policy()
-    public_demo = os.environ.get("CUBI_PREVIEW_PUBLIC_DEMO", "").strip().lower() in {
-        "1", "true", "yes",
-    }
     project_repository = PreviewProjectRepository(
         store,
         initializer=PreviewProjectInitializer(repositories),
-        # On the hosted public demo, newly-created projects belong only to their
-        # creator. The seeded fixture projects remain shared and read-only.
-        member_user_ids=() if public_demo else DEMO_PROJECT_MEMBER_USER_IDS,
+        # New projects are personal by default in both local and hosted Preview.
+        # Shared demo access is seeded explicitly on the fixture projects only.
+        member_user_ids=(),
     )
     lifecycle_service = ProjectLifecycleService(
         sessions,
@@ -1986,7 +2029,7 @@ def open_preview_runtime(
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
-        permission_adapter = PreviewAIPermissionAdapter(sessions, store)
+        permission_adapter = PreviewAIPermissionAdapter(sessions, store, lifecycle_api)
         activity_api = P6ActivityMasterAPI(
             repositories.activities, policy, checkout_lease=checkout_lease
         )
