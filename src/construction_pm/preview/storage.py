@@ -782,7 +782,7 @@ class PreviewStore:
         self, tenant_id: str, project_id: str, user_id: str
     ) -> frozenset[str]:
         rows = self.connection.execute(
-            "SELECT role FROM preview_project_scoped_membership "
+            "SELECT project_role FROM preview_project_scoped_membership "
             "WHERE tenant_id=? AND user_id=? AND status='active' AND project_id=?",
             (tenant_id, user_id, project_id),
         ).fetchall()
