@@ -11,7 +11,11 @@ import {
   parseCatalogue,
   parseReportDefinition,
   parseReportList,
+  parseReportImport,
   parseReportRun,
+  exportReportDefinition,
+  renderImportReportDialog,
+  REPORT_IMPORT_FORMAT,
   runReport,
   saveReport,
   type ReportInput,
@@ -290,4 +294,85 @@ test("deleteReport sends the expected revision", async () => {
   const result = await deleteReport(stub.transport, context, "RPT-ACT", 4);
   assert.equal(result.ok, true);
   if (result.ok) assert.equal(result.data.deleted, true);
+});
+
+test("a report definition exports as a versioned JSON file without the stored revision", () => {
+  const parsedCatalogue = parseCatalogue(catalogue);
+  const item = parseReportDefinition(definition(), parsedCatalogue);
+  const file = exportReportDefinition(item);
+  assert.equal(file.filename, "RPT-ACT.report.json");
+  const payload = JSON.parse(file.content) as Record<string, unknown>;
+  assert.equal(payload.format, REPORT_IMPORT_FORMAT);
+  assert.equal(payload.report_id, "RPT-ACT");
+  assert.equal(payload.name, "Activity register");
+  assert.equal(payload.description, "Stored activities.");
+  assert.equal(payload.subject, "activities");
+  assert.deepEqual(payload.columns, ["activity_id", "name", "duration"]);
+  assert.ok(!("record_revision" in payload));
+  assert.ok(file.content.endsWith("\n"));
+});
+
+test("exported definitions round-trip through the import parser", () => {
+  const parsedCatalogue = parseCatalogue(catalogue);
+  const item = parseReportDefinition(definition(), parsedCatalogue);
+  const result = parseReportImport(exportReportDefinition(item).content, parsedCatalogue);
+  assert.ok(result.ok);
+  if (!result.ok) return;
+  assert.deepEqual(result.data, input());
+});
+
+test("the import parser fails closed on the file envelope and the catalogue", () => {
+  const parsedCatalogue = parseCatalogue(catalogue);
+  assert.deepEqual(parseReportImport("{not json", parsedCatalogue), {
+    ok: false,
+    code: "REPORT_IMPORT_INVALID_JSON",
+  });
+  assert.deepEqual(
+    parseReportImport(JSON.stringify({ format: "other/v9" }), parsedCatalogue),
+    { ok: false, code: "REPORT_IMPORT_UNSUPPORTED_FORMAT" },
+  );
+  assert.deepEqual(
+    parseReportImport(JSON.stringify({ format: REPORT_IMPORT_FORMAT, name: "x" }), parsedCatalogue),
+    { ok: false, code: "REPORT_IMPORT_INVALID_FILE" },
+  );
+  assert.deepEqual(
+    parseReportImport(
+      JSON.stringify({ format: REPORT_IMPORT_FORMAT, report_id: "R", name: "x", subject: "budgets", columns: ["a"] }),
+      parsedCatalogue,
+    ),
+    { ok: false, code: "REPORT_IMPORT_INVALID_SUBJECT" },
+  );
+  assert.deepEqual(
+    parseReportImport(
+      JSON.stringify({ format: REPORT_IMPORT_FORMAT, report_id: "R", name: "x", subject: "activities", columns: ["not_a_field"] }),
+      parsedCatalogue,
+    ),
+    { ok: false, code: "REPORT_IMPORT_INVALID_COLUMNS" },
+  );
+  assert.deepEqual(
+    parseReportImport(
+      JSON.stringify({ format: REPORT_IMPORT_FORMAT, report_id: "R", name: "x", subject: "activities", columns: ["name", "name"] }),
+      parsedCatalogue,
+    ),
+    { ok: false, code: "REPORT_IMPORT_INVALID_COLUMNS" },
+  );
+  assert.deepEqual(parseReportImport(
+    JSON.stringify({ format: REPORT_IMPORT_FORMAT, report_id: "R", name: "x", subject: "activities", columns: ["name"] }),
+    [],
+  ), { ok: false, code: "REPORT_IMPORT_SUBJECT_UNAVAILABLE" });
+});
+
+test("the Import Report dialog offers create and replace, like Help p.612", () => {
+  const dialog = renderImportReportDialog({ locale: "en", fileName: "plan.report.json", selectedId: null });
+  assert.match(dialog, /<dialog class="cp-report-import" data-report-import-dialog data-report-import-file="plan\.report\.json"/);
+  assert.match(dialog, /value="create" checked/);
+  assert.match(dialog, /value="replace" disabled/);
+  assert.match(dialog, /Select a report to enable replacing it\./);
+  assert.match(dialog, /data-report-import-confirm/);
+  const replace = renderImportReportDialog({ locale: "en", fileName: "plan.report.json", selectedId: "RPT-ACT" });
+  assert.match(replace, /value="replace">/);
+  assert.match(replace, /<code>RPT-ACT<\/code>/);
+  const persian = renderImportReportDialog({ locale: "fa-IR", fileName: "x.json", selectedId: null });
+  assert.match(persian, /ورود گزارش/);
+  assert.match(persian, /ورود و ایجاد گزارش جدید/);
 });
