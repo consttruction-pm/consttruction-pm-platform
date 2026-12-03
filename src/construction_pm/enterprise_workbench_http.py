@@ -1107,6 +1107,15 @@ class EnterpriseWorkbenchHttpMiddleware:
         if "global_admin" in frozenset(getattr(session, "roles", ())):
             return
         project_id = payload.get("project_id")
+        if kind == "memberships":
+            scoped_ids = payload.get("scope_project_ids", [])
+            if not isinstance(scoped_ids, list):
+                raise EnterpriseApiError(400, "MEMBERSHIP_PROJECT_SCOPE_INVALID")
+            for scoped_id in scoped_ids:
+                if not isinstance(scoped_id, str) or not scoped_id.strip():
+                    raise EnterpriseApiError(400, "MEMBERSHIP_PROJECT_SCOPE_INVALID")
+                if not self._project_access(session_id, scoped_id, write=True):
+                    raise EnterpriseApiError(403, "PROJECT_SCOPE_GRANT_NOT_AUTHORIZED")
         if isinstance(project_id, str) and project_id.strip():
             if not self._project_access(session_id, project_id.strip(), write=True):
                 raise EnterpriseApiError(403, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
