@@ -132,7 +132,7 @@ import { mountFormulaEditorPanel } from "./p6-formula-panel.js";
 import { mountInterchangePanel } from "./p6-interchange-panel.js";
 import { mountCapacityPanel } from "./p6-capacity-panel.js";
 import { openDesktopDialog, renderDesktopShell, WINDOW_TITLES, type DesktopCommand } from "./workspace-desktop-shell.js";
-import { canAdministerProject, canWriteProject } from "./workspace-permissions.js";
+import { canAdministerProject, canWriteProject, isProjectAdmin } from "./workspace-permissions.js";
 import { renderStatusBar, type ChromeLayoutState } from "./workspace-chrome.js";
 import { enhanceActivityDetails } from "./workspace-activity-details.js";
 import { enhanceWorkspaceComments, openWorkspaceComments } from "./workspace-comments.js";
@@ -4662,7 +4662,7 @@ function renderApp(
       locale: state.locale,
       canWrite:
         canWriteProject(activeWorkspaceRoles),
-      canRestore: activeWorkspaceRoles.includes("project_admin"),
+      canRestore: isProjectAdmin(activeWorkspaceRoles),
     });
   }
 
@@ -4694,7 +4694,7 @@ function renderApp(
       // PROJECT_WRITE is granted to planner and project_admin by the default
       // policy, so the register mirrors that server gate exactly.
       canWrite: canWriteProject(activeWorkspaceRoles),
-      canApprove: activeWorkspaceRoles.includes("project_admin"),
+      canApprove: isProjectAdmin(activeWorkspaceRoles),
     });
   }
 
@@ -4706,7 +4706,7 @@ function renderApp(
       locale: state.locale,
       onNavigate: (menu) => activateWindow(menu),
       canWrite: canWriteProject(activeWorkspaceRoles),
-      canApprove: activeWorkspaceRoles.includes("project_admin"),
+      canApprove: isProjectAdmin(activeWorkspaceRoles),
     });
   }
 
