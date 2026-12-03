@@ -5,7 +5,13 @@ from datetime import date, datetime
 from typing import Protocol
 from urllib.parse import urlsplit
 
-from .authorization import AuthorizationContext, AuthorizationError, Permission, RoleBasedAuthorizationPolicy
+from .authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    Permission,
+    RoleBasedAuthorizationPolicy,
+    is_platform_owner,
+)
 
 
 class SessionError(ValueError):
@@ -633,7 +639,11 @@ class ProjectLifecycleService:
         self, session_id: str, *, now: datetime
     ) -> tuple[ProjectSummary, ...]:
         session = self.session(session_id, now=now)
-        listed = self._projects.list_for_user(session.tenant_id, session.user_id)
+        list_owner = getattr(self._projects, "list_for_platform_owner", None)
+        if is_platform_owner(session.roles) and callable(list_owner):
+            listed = list_owner(session.tenant_id)
+        else:
+            listed = self._projects.list_for_user(session.tenant_id, session.user_id)
         # Membership decides which rows the query may return; the role policy
         # decides whether this session may read a project at all. Both gates
         # apply, so a membership row alone cannot surface a project to a role
@@ -652,12 +662,34 @@ class ProjectLifecycleService:
             )
         )
 
+    def _project_for_session(
+        self, session: AuthenticatedSession, project_id: str
+    ) -> ProjectSummary | None:
+        """Resolve a project without letting a missing membership hide it from
+        the platform owner, whose effective role is project administrator in
+        every project of its tenant."""
+        if is_platform_owner(session.roles):
+            lookup = getattr(self._projects, "get_for_platform_owner", None)
+            if callable(lookup):
+                project = lookup(session.tenant_id, project_id)
+                if project is not None:
+                    return project
+        return self._projects.get_for_user(
+            session.tenant_id, project_id, session.user_id
+        )
+
+    def _project_write_scope(self, session: AuthenticatedSession) -> dict[str, bool]:
+        """Repository flag that applies the owner's project-wide write scope.
+
+        Kept out of the call for ordinary sessions so every repository keeps
+        enforcing its membership predicate unchanged.
+        """
+        return {"platform_owner": True} if is_platform_owner(session.roles) else {}
+
     def _open_project_for_session(
         self, session: AuthenticatedSession, project_id: str
     ) -> ProjectContext:
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         shared_check = getattr(self._projects, "is_shared_reference_project", None)
@@ -805,9 +837,7 @@ class ProjectLifecycleService:
     ) -> ProjectSummary:
         session = self.session(session_id, now=now)
         self._open_project_for_session(session, project_id)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         return project
@@ -846,9 +876,7 @@ class ProjectLifecycleService:
         resolve by reloading.
         """
         session = self.session(session_id, now=now)
-        existing = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        existing = self._project_for_session(session, project_id)
         if existing is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
@@ -981,11 +1009,10 @@ class ProjectLifecycleService:
             activity_id_suffix=normalized_activity_id_suffix,
             activity_id_increment=normalized_activity_id_increment,
             increment_activity_id=normalized_increment_activity_id,
+            **self._project_write_scope(session),
         )
         if updated is None:
-            if self._projects.get_for_user(
-                session.tenant_id, project_id, session.user_id
-            ) is None:
+            if self._project_for_session(session, project_id) is None:
                 raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
             raise ProjectLifecycleError("PROJECT_REVISION_CONFLICT")
         return updated
@@ -1006,9 +1033,7 @@ class ProjectLifecycleService:
         retried request cannot create duplicate history.
         """
         session = self.session(session_id, now=now)
-        existing = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        existing = self._project_for_session(session, project_id)
         if existing is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
@@ -1038,11 +1063,10 @@ class ProjectLifecycleService:
             expected_revision=revision,
             actor_user_id=session.user_id,
             recorded_at=now,
+            **self._project_write_scope(session),
         )
         if updated is None:
-            if self._projects.get_for_user(
-                session.tenant_id, project_id, session.user_id
-            ) is None:
+            if self._project_for_session(session, project_id) is None:
                 raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
             raise ProjectLifecycleError("PROJECT_REVISION_CONFLICT")
         return updated
@@ -1067,9 +1091,7 @@ class ProjectLifecycleService:
         session = self.session(session_id, now=now)
         if not isinstance(checked_out, bool):
             raise ProjectLifecycleError("PROJECT_CHECKOUT_STATE_INVALID")
-        existing = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        existing = self._project_for_session(session, project_id)
         if existing is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
@@ -1100,11 +1122,10 @@ class ProjectLifecycleService:
             expected_revision=revision,
             actor_user_id=session.user_id,
             changed_at=now,
+            **self._project_write_scope(session),
         )
         if updated is None:
-            current = self._projects.get_for_user(
-                session.tenant_id, project_id, session.user_id
-            )
+            current = self._project_for_session(session, project_id)
             if current is None:
                 raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
             if current.settings_revision != revision:
@@ -1116,9 +1137,7 @@ class ProjectLifecycleService:
         self, session_id: str, project_id: str, *, now: datetime
     ) -> tuple[ProjectStatusEvent, ...]:
         session = self.session(session_id, now=now)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
@@ -1131,7 +1150,10 @@ class ProjectLifecycleService:
             Permission.PROJECT_READ,
         )
         return self._projects.status_history_for_user(
-            session.tenant_id, project_id, session.user_id
+            session.tenant_id,
+            project_id,
+            session.user_id,
+            **self._project_write_scope(session),
         )
 
     def record_defaults_application(
@@ -1154,9 +1176,7 @@ class ProjectLifecycleService:
         duplicate the history row.
         """
         session = self.session(session_id, now=now)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
@@ -1198,9 +1218,7 @@ class ProjectLifecycleService:
         self, session_id: str, project_id: str, *, now: datetime
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
         session = self.session(session_id, now=now)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
@@ -1213,5 +1231,8 @@ class ProjectLifecycleService:
             Permission.PROJECT_READ,
         )
         return self._projects.defaults_history_for_user(
-            session.tenant_id, project_id, session.user_id
+            session.tenant_id,
+            project_id,
+            session.user_id,
+            **self._project_write_scope(session),
         )

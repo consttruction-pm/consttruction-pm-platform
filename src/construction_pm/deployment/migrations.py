@@ -449,6 +449,28 @@ def _initialize_cost_account_register(connection: Any) -> None:
     _harden_tables(connection, ("project_cost_account", "project_cost_audit"))
 
 
+def _initialize_project_administration(connection: Any) -> None:
+    """Create the durable store behind the project Administration surface.
+
+    The Administration API is mounted in production from this step onward; its
+    preferences, dictionary, audit and idempotency tables did not exist before,
+    so the routes answered with a database error once they were reachable.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+    _harden_tables(
+        connection,
+        (
+            "project_administration_preferences",
+            "project_administration_dictionary",
+            "project_administration_audit",
+            "project_administration_idempotency",
+        ),
+    )
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -628,7 +650,10 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(24, "cost-expense-register", 1, _initialize_cost_expense_register),
     MigrationStep(25, "cost-account-register", 1, _initialize_cost_account_register),
     MigrationStep(26, "p6-formula-columns", 1, _initialize_formula_columns),
-    MigrationStep(27, "project-documents", 1, _initialize_documents),
+    MigrationStep(
+        27, "project-administration", 1, _initialize_project_administration
+    ),
+    MigrationStep(28, "project-documents", 1, _initialize_documents),
 )
 
 
