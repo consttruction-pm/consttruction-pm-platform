@@ -1,7 +1,8 @@
-import type { WorkspaceActivityRow, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
+import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
+import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -269,6 +270,13 @@ export type DesktopShellState = {
    * canonical path the project tab strip uses.
    */
   recentProjects?: readonly { id: string; name: string }[];
+  /**
+   * Calendar context for Edit > User Preferences: the project's date system and
+   * the Hours per Time Period its calendar snapshot declares. The preferences
+   * dialog previews its Example and Sample values from these.
+   */
+  calendarMode?: WorkspaceCalendarMode;
+  calendarFactors?: CalendarFactorSet | null;
 };
 
 export type DesktopShellHandlers = {
@@ -1635,6 +1643,8 @@ export function renderDesktopShell(
     presentation: state.presentation ?? DEFAULT_PRESENTATION,
     dataAvailability: state.dataAvailability ?? { actual: false, baseline: false },
     dataDate: state.dataDate ?? null,
+    calendarMode: state.calendarMode ?? "gregorian",
+    calendarFactors: state.calendarFactors ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -2001,6 +2011,9 @@ function openDialog(host: HTMLElement, name: DesktopDialogName): void {
   closeMenus(host);
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");
+  // The preferences dialog previews its Examples and Samples live, so it has to
+  // be rendered from the current controls the moment it opens.
+  if (name === "user-preferences") syncPreferenceSamples(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -2351,6 +2364,13 @@ function bindHost(host: HTMLElement): void {
       if (optionDialog) syncRowHeightInput(optionDialog);
       return;
     }
+    // Time Units / Dates / Currency: the Example and Sample lines follow the
+    // control that changed, the same way the reference dialog's do.
+    if (target.name.startsWith("formats.")) {
+      const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
+      if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
+      return;
+    }
     const dialog = target.closest<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
     if (dialog) {
       if (target instanceof HTMLInputElement && target.name === "filterAllActivities") {
@@ -2392,6 +2412,13 @@ function bindHost(host: HTMLElement): void {
   // bindings stay disabled while the modal owns the keyboard.
   host.addEventListener("input", (event) => {
     const target = event.target;
+    // Typing an Example on the Time Units tab reformats the preview immediately;
+    // a "change" event would only arrive when the field loses focus.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
+      const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
+      if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
+      return;
+    }
     if (!(target instanceof HTMLInputElement) || !target.matches("[data-shortcut-search]")) return;
     const dialog = target.closest<HTMLDialogElement>('[data-desktop-dialog="shortcuts"]');
     if (!dialog) return;

@@ -1,6 +1,6 @@
-import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
+import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
 import { computeNextActivityId } from "./activity-id.js";
-import { selectedActivityIdList } from "./workspace-model.js";
+import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
 import type { ProjectSummary } from "./session-api.js";
 import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
@@ -35,6 +35,7 @@ import {
   type WorkspaceDisplayRow,
   type WorkspaceFieldGroupRow,
   type WorkspaceWbsGroupRow,
+  type WorkspaceWbsGroupSummary,
 } from "./workspace-wbs-display.js";
 import {
   WORKSPACE_GROUP_FIELDS,
@@ -43,6 +44,19 @@ import {
   type WorkspaceGroupField,
 } from "./workspace-grouping.js";
 import { formatWorkspaceCalendarDate } from "./workspace-calendar-display.js";
+import {
+  formatCostValue,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  formatDurationQuantity,
+  formatUnitCount,
+  isCostColumn,
+  isDurationColumn,
+  isWorkUnitColumn,
+  storedTimeUnit,
+  timeFactorsFromCalendar,
+  type TimeFactorSet,
+} from "./workspace-formats.js";
 import { getWorkspaceNavigation, getWorkspaceNavigationLabel, getWorkspaceNavigationStatusLabel, getWorkspaceNavigationSubmenuLabel } from "./workspace-navigation.js";
 import { localizeWorkspaceLabel, translateWorkspaceText, translateWorkspaceUiText } from "./workspace-localization.js";
 import { SCHEDULING_REFERENCE_CATALOG } from "./scheduling-reference-catalog.generated.js";
@@ -87,6 +101,7 @@ import {
   type GanttBarKind,
   type GanttBarStyle,
   type GanttLabelFormat,
+  type DisplayFormats,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 
@@ -1292,7 +1307,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       activityDetailsTabByContainer.set(container, nextTab);
       const record = workspaceRenderRecords.get(container);
       const details = container.querySelector<HTMLElement>("#cp-details");
-      if (record && details) details.innerHTML = renderActivityDetailsPanel(record.state, getWorkspaceLabels(record.state.locale), nextTab, selected);
+      if (record && details) details.innerHTML = renderActivityDetailsPanel(record.state, getWorkspaceLabels(record.state.locale), nextTab, selected, record.options);
       const optionsDialog = container.querySelector<HTMLDialogElement>("[data-activity-details-options-dialog]");
       if (optionsDialog && typeof optionsDialog.close === "function") optionsDialog.close();
       else optionsDialog?.removeAttribute("open");
@@ -5036,8 +5051,9 @@ function renderActivityRow(
     ? state.columns.find((column) => column.id === "activity_id" || column.id === "activity.id")?.id ?? null
     : null;
   const rowIcon = showIcons ? activityTypeIcon(activity) : "";
+  const formatContext = cellFormatContext(state, presentation);
   const cells = state.columns.map((column) => {
-    const value = renderCell(column, activity, state.calendarMode);
+    const value = renderCell(column, activity, state.calendarMode, formatContext);
     const isTree = column.id === treeColumnId;
     const content = isTree
       ? treeCellMarkup(
@@ -5076,8 +5092,8 @@ function renderFieldGroupRow(
     ?? nameColumnId
     ?? state.columns[0]?.id
     ?? null;
-  const formatMs = (ms: number): string =>
-    formatWorkspaceCalendarDate(new Date(ms).toISOString().slice(0, 10), state.calendarMode);
+  const formatContext = cellFormatContext(state, presentation);
+  const formatMs = (ms: number): string => bandDateText(ms, formatContext, state.calendarMode);
   const rollupTitle = uiText(
     state.locale,
     `Derived for display from ${row.summary.activityCount} persisted child activities`,
@@ -5114,7 +5130,7 @@ function renderFieldGroupRow(
       content = escapeHtml(formatMs(row.summary.finishMs));
       derived = true;
     } else if (isDuration && row.summary.duration !== null) {
-      content = escapeHtml(String(row.summary.duration));
+      content = escapeHtml(bandDurationText(row.summary, formatContext));
       derived = true;
     } else if (isProgress && row.summary.progressPercent !== null) {
       content = `${row.summary.progressPercent}%`;
@@ -5152,8 +5168,8 @@ function renderWbsGroupRow(
     ?? state.columns.find((column) => column.id === "activity_name" || column.id === "activity.name")?.id
     ?? state.columns[0]?.id
     ?? null;
-  const formatMs = (ms: number): string =>
-    formatWorkspaceCalendarDate(new Date(ms).toISOString().slice(0, 10), state.calendarMode);
+  const formatContext = cellFormatContext(state, presentation);
+  const formatMs = (ms: number): string => bandDateText(ms, formatContext, state.calendarMode);
   const rollupTitle = uiText(
     state.locale,
     `Derived for display from ${row.summary.activityCount} persisted child activities`,
@@ -5191,7 +5207,7 @@ function renderWbsGroupRow(
       content = escapeHtml(formatMs(row.summary.finishMs));
       derived = true;
     } else if (isDuration && row.summary.duration !== null) {
-      content = escapeHtml(String(row.summary.duration));
+      content = escapeHtml(bandDurationText(row.summary, formatContext));
       derived = true;
     } else if (isProgress && row.summary.progressPercent !== null) {
       content = `${row.summary.progressPercent}%`;
@@ -5223,21 +5239,164 @@ function activityTypeIcon(activity: WorkspaceActivityRow): string {
   return `<span class="cp-p6-activity-icon is-${kind}" aria-hidden="true">${workspaceIcon(icon)}</span>`;
 }
 
-function renderCell(column: WorkspaceColumn, activity: WorkspaceActivityRow, calendarMode: WorkspaceState["calendarMode"]): string {
+/**
+ * Edit > User Preferences context for one render pass. The factors come from
+ * the project's own calendar snapshot; when it declares none, no time unit is
+ * restated.
+ */
+type CellFormatContext = {
+  formats: DisplayFormats;
+  factors: TimeFactorSet | null;
+};
+
+function cellFormatContext(state: WorkspaceState, presentation: WorkspacePresentation): CellFormatContext {
+  return cellFormatContextFrom(presentation.formats, state.projectCalendar?.factors ?? null);
+}
+
+/** The same context for a render path that holds the calendar, not the state. */
+function cellFormatContextFrom(
+  formats: DisplayFormats,
+  factors: WorkspaceProjectCalendar["factors"] | null | undefined,
+): CellFormatContext {
+  return { formats, factors: timeFactorsFromCalendar(factors ?? null) };
+}
+
+/**
+ * A band's duration rollup is printed with the Durations Format in the unit its
+ * own children report, so a summary row never reads in a different unit than
+ * the activities under it. Children with mixed units leave the rollup empty.
+ */
+function bandDurationText(summary: WorkspaceWbsGroupSummary, context: CellFormatContext): string {
+  if (summary.duration === null) return "";
+  const formatted = formatDurationQuantity(
+    summary.duration,
+    storedTimeUnit(summary.durationUnit),
+    context.formats,
+    context.factors,
+  );
+  return formatted ?? String(summary.duration);
+}
+
+/** Rollup dates follow the Dates Format, the same preference the activity cells use. */
+function bandDateText(ms: number, context: CellFormatContext, calendarMode: WorkspaceState["calendarMode"]): string {
+  return formatDisplayDate(new Date(ms).toISOString().slice(0, 10), calendarMode, context.formats);
+}
+
+/**
+ * Bar labels read the same preferences as the grid: the Durations Format for a
+ * duration value. The reference's short date (16-Aug-26) stays for the label
+ * the Bar Styles dialog defines that way, because the Timescale dialog owns a
+ * separate date-format control for chart dates.
+ */
+function ganttLabelFormat(
+  calendarMode: WorkspaceCalendarMode,
+  locale: string,
+  context: CellFormatContext | null,
+): GanttLabelFormat {
+  return {
+    calendarMode,
+    locale,
+    formatDuration: context
+      ? (value, storedUnit) =>
+        formatDurationQuantity(value, storedTimeUnit(storedUnit), context.formats, context.factors)
+      : undefined,
+  };
+}
+
+/**
+ * The planned-duration column is the only cell whose unit the read model
+ * states (`cells.duration_unit`, from activity_master.duration_unit or the
+ * scheduled day count). Other duration-typed fields carry no unit of their own,
+ * so they print as stored instead of borrowing this one.
+ */
+function durationCellUnit(columnId: string, cells: Readonly<Record<string, WorkspaceCellValue>> | undefined): string | null {
+  if (columnId !== "duration" && columnId !== "activity.duration" && columnId !== "activity.planned_duration") return null;
+  const unit = cells?.duration_unit ?? cells?.["activity.duration_unit"];
+  return typeof unit === "string" ? unit : null;
+}
+
+/**
+ * Field metadata for a Details-panel key: the grid column when the field is in
+ * the layout, otherwise the registry row under the bare key or its "activity."
+ * subject area. A key neither source types stays text and prints as stored —
+ * the panel never reformats a value on a guessed type.
+ */
+function detailCellField(state: WorkspaceState, key: string): CellField {
+  const column = state.columns.find((item) => item.id === key || item.id === `activity.${key}`);
+  if (column) return { id: column.id, dataType: column.dataType, unit: column.unit ?? null };
+  const field = state.p6FieldRegistry?.fields.find((item) => item.field_id === key || item.field_id === `activity.${key}`);
+  if (!field) return { id: key, dataType: "text", unit: null };
+  return { id: field.field_id, dataType: toWorkspaceColumnDataType(field.data_type), unit: field.unit ?? null };
+}
+
+function renderCell(
+  column: WorkspaceColumn,
+  activity: WorkspaceActivityRow,
+  calendarMode: WorkspaceState["calendarMode"],
+  context: CellFormatContext,
+): string {
   if (column.id === "activity_id") return escapeHtml(activity.id);
   if (column.id === "activity_code") return escapeHtml(activity.code);
   if (column.id === "activity_name") return escapeHtml(activity.name);
-  return renderCellValue(column, activity.cells?.[column.id] ?? null, calendarMode);
+  return renderCellValue(
+    column,
+    activity.cells?.[column.id] ?? null,
+    calendarMode,
+    context,
+    durationCellUnit(column.id, activity.cells),
+  );
 }
 
-function renderCellValue(column: WorkspaceColumn, value: WorkspaceCellValue, calendarMode: WorkspaceState["calendarMode"]): string {
+/**
+ * The subset of a column the formatters need. The grid has full columns; the
+ * Details panel only has a field key, so it resolves the same metadata from the
+ * layout or the field registry and passes this.
+ */
+type CellField = Pick<WorkspaceColumn, "id" | "dataType"> & { unit?: string | null };
+
+/** Plain-text value for a cell under the current preferences (never escaped). */
+function formatCellText(
+  column: CellField,
+  value: WorkspaceCellValue,
+  calendarMode: WorkspaceState["calendarMode"],
+  context: CellFormatContext,
+  storedDurationUnit: string | null = null,
+): string {
   if (value === null || value === undefined) return "—";
   if (column.id === "progress" && typeof value === "number") return `${value}%`;
   if (typeof value === "boolean") return value ? "✓" : "—";
   if (column.dataType === "date" && typeof value === "string") {
-    return escapeHtml(formatWorkspaceCalendarDate(value, calendarMode));
+    return formatDisplayDate(value, calendarMode, context.formats);
   }
-  return escapeHtml(String(value));
+  if (column.dataType === "datetime" && typeof value === "string") {
+    return formatDisplayDateTime(value, calendarMode, context.formats);
+  }
+  const numeric = typeof value === "number" ? value : (typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN);
+  if (isDurationColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
+    const formatted = formatDurationQuantity(numeric, storedTimeUnit(storedDurationUnit), context.formats, context.factors);
+    if (formatted !== null) return formatted;
+  }
+  if (isWorkUnitColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
+    // A unit-typed column declares no time dimension, so only the decimal count
+    // and label rules of the Units Format apply to it.
+    const formatted = formatUnitCount(numeric, context.formats.units, null);
+    if (formatted !== null) return formatted;
+  }
+  if (isCostColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
+    const formatted = formatCostValue(numeric, context.formats);
+    if (formatted !== null) return formatted;
+  }
+  return String(value);
+}
+
+function renderCellValue(
+  column: CellField,
+  value: WorkspaceCellValue,
+  calendarMode: WorkspaceState["calendarMode"],
+  context: CellFormatContext,
+  storedDurationUnit: string | null = null,
+): string {
+  return escapeHtml(formatCellText(column, value, calendarMode, context, storedDurationUnit));
 }
 
 const GANTT_KIND_LABELS: Record<GanttBarKind, readonly [string, string]> = {
@@ -5363,6 +5522,9 @@ function renderGantt(
   // under a neutral axis instead of being replaced by a "no schedule" claim.
   const hasTimeline = scale !== null;
   const viewScale: GanttScale = scale ?? { startMs: 0, endMs: 1, rangeMs: 1 };
+  // Every derived value on the chart — band rollups, bar duration labels — is
+  // printed with the same preferences the table uses.
+  const formatContext = cellFormatContextFrom(presentation.formats, projectCalendar?.factors ?? null);
 
   const activities = rows
     .filter((row): row is Extract<WorkspaceDisplayRow, { kind: "activity" }> => row.kind === "activity")
@@ -5563,7 +5725,7 @@ function renderGantt(
     : "";
   const legendTop = gantt.legend.visible && gantt.legend.position === "top" ? legend : "";
   const legendBottom = gantt.legend.visible && gantt.legend.position === "bottom" ? legend : "";
-  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships);
+  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext);
 
   return `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
 }
@@ -5582,7 +5744,9 @@ function renderGanttRows(
   calendarMode: WorkspaceCalendarMode,
   selectedIds: ReadonlySet<string> | null = null,
   showRelationships = false,
+  formatContext: CellFormatContext | null = null,
 ): string {
+  const labelFormat = ganttLabelFormat(calendarMode, locale, formatContext);
   return rows.map((row, index) => {
     const next = rows[index + 1];
     // The reference rules a dashed line only where a group branch finishes, not
@@ -5590,16 +5754,16 @@ function renderGanttRows(
     const groupEnd = !next || next.depth < row.depth || (isWorkspaceBandRow(row) && next.depth <= row.depth);
     const metric = rowMetrics[index];
     if (row.kind === "wbs") {
-      return renderGanttWbsRow(row, presentation, t, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1));
+      return renderGanttWbsRow(row, presentation, t, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat);
     }
     if (row.kind === "fieldGroup") {
-      return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1));
+      return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat);
     }
-    return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships);
+    return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships, labelFormat);
   }).join("");
 }
 
-function summaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceWbsGroupRow, format: { calendarMode?: WorkspaceCalendarMode; locale?: string } = {}): string {
+function summaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceWbsGroupRow, format: GanttLabelFormat = {}): string {
   switch (field) {
     case "activity-id": return row.node.localCode;
     case "activity-name": return row.node.name;
@@ -5607,10 +5771,19 @@ function summaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceWbsG
       const finish = row.summary.finishMs === null ? "" : new Date(row.summary.finishMs).toISOString().slice(0, 10);
       return ganttFinishIdName(finish, row.node.localCode, row.node.name, format);
     }
-    case "duration": return row.summary.duration === null ? "" : String(row.summary.duration);
+    case "duration": return bandLabelDuration(row.summary, format);
     case "progress": return row.summary.progressPercent === null ? "" : `${Math.round(row.summary.progressPercent)}%`;
     default: return "";
   }
+}
+
+/** A band label prints the rollup in the Durations Format, or as stored. */
+function bandLabelDuration(summary: WorkspaceWbsGroupSummary, format: GanttLabelFormat): string {
+  if (summary.duration === null) return "";
+  const formatted = format.formatDuration
+    ? format.formatDuration(summary.duration, summary.durationUnit)
+    : null;
+  return formatted ?? String(summary.duration);
 }
 
 function renderGanttWbsRow(
@@ -5622,6 +5795,7 @@ function renderGanttWbsRow(
   calendarMode: WorkspaceCalendarMode,
   groupEnd: boolean,
   rowHeight: number,
+  labelFormat: GanttLabelFormat = {},
 ): string {
   const style = presentation.bars.summary;
   const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
@@ -5641,7 +5815,7 @@ function renderGanttWbsRow(
   const caps = style.startShape === "bar" && style.finishShape === "bar"
     ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
     : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = summaryLabelText(style.labelField, row, { calendarMode, locale });
+  const labelText = summaryLabelText(style.labelField, row, labelFormat);
   const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
   const label = labelText
     ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
@@ -5655,7 +5829,7 @@ function renderGanttWbsRow(
   return `<div class="cp-gantt-row cp-gantt-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }
 
-function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceFieldGroupRow, format: { calendarMode?: WorkspaceCalendarMode; locale?: string } = {}): string {
+function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceFieldGroupRow, format: GanttLabelFormat = {}): string {
   switch (field) {
     case "activity-id":
     case "activity-name": return row.label;
@@ -5663,7 +5837,7 @@ function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: Wor
       const finish = row.summary.finishMs === null ? "" : new Date(row.summary.finishMs).toISOString().slice(0, 10);
       return ganttFinishIdName(finish, "", row.label, format);
     }
-    case "duration": return row.summary.duration === null ? "" : String(row.summary.duration);
+    case "duration": return bandLabelDuration(row.summary, format);
     case "progress": return row.summary.progressPercent === null ? "" : `${Math.round(row.summary.progressPercent)}%`;
     default: return "";
   }
@@ -5682,6 +5856,7 @@ function renderGanttFieldGroupRow(
   calendarMode: WorkspaceCalendarMode,
   groupEnd: boolean,
   rowHeight: number,
+  labelFormat: GanttLabelFormat = {},
 ): string {
   const style = presentation.bars.summary;
   const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
@@ -5725,6 +5900,7 @@ function renderGanttActivityRow(
   groupEnd: boolean,
   selectedIds: ReadonlySet<string> | null = null,
   showRelationships = false,
+  labelFormat: GanttLabelFormat = {},
 ): string {
   const selected = selectedIds ? selectedIds.has(activity.id) : activity.id === selectedActivityId;
   const rowTitle = `${activity.id}${activity.name ? " — " + activity.name : ""}`;
@@ -5790,7 +5966,7 @@ function renderGanttActivityRow(
 
   const layerMarkup = layers.map((layer, index) => {
     const height = heights[index];
-    const markup = renderGanttBar(layer, top, height, layer.kind === primaryKind ? overlay : "", resolved, bar, t, locale, { calendarMode, locale }, layer.kind === primaryKind && layer.style.necking ? weekDividers : [], layer.kind === primaryKind, showRelationships);
+    const markup = renderGanttBar(layer, top, height, layer.kind === primaryKind ? overlay : "", resolved, bar, t, locale, labelFormat, layer.kind === primaryKind && layer.style.necking ? weekDividers : [], layer.kind === primaryKind, showRelationships);
     top += height + gap;
     return markup;
   }).join("");
@@ -5979,7 +6155,7 @@ const PROJECT_DETAIL_TABS = [
 
 function renderWindowDetailsPanel(state: WorkspaceState, t: WorkspaceLabels, container: HTMLElement, options: WorkspaceRendererOptions = {}): string {
   if (state.activeMenu === "schedule") {
-    return renderActivityDetailsPanel(state, t, activityDetailsTabByContainer.get(container) ?? "general", getActivityDetailsVisibleTabs(container));
+    return renderActivityDetailsPanel(state, t, activityDetailsTabByContainer.get(container) ?? "general", getActivityDetailsVisibleTabs(container), options);
   }
   if (state.activeMenu === "project") {
     const activeTab = projectDetailsTabByContainer.get(container) ?? "general";
@@ -6092,12 +6268,44 @@ const ACTIVITY_DETAIL_TABS = [
   ["calendar", "Calendar (CUBI)", "تقویم (CUBI)"],
 ] as const;
 
-function renderActivityDetailsPanel(state: WorkspaceState, t: WorkspaceLabels, activeTab: string, visibleTabs: ReadonlySet<string>): string {
+function renderActivityDetailsPanel(
+  state: WorkspaceState,
+  t: WorkspaceLabels,
+  activeTab: string,
+  visibleTabs: ReadonlySet<string>,
+  options: WorkspaceRendererOptions = {},
+): string {
   const activity = state.activities.find((item) => item.id === state.selectedActivityId);
+  // Edit > User Preferences applies to the Details panel exactly as it does to
+  // the grid: same Durations/Dates/Currency formats, same calendar factors.
+  const formatContext = cellFormatContext(state, options.presentation ?? DEFAULT_PRESENTATION);
+  const detailText = (key: string, raw: WorkspaceCellValue): string =>
+    formatCellText(detailCellField(state, key), raw, state.calendarMode, formatContext, durationCellUnit(key, activity?.cells));
+  /**
+   * The read model keys a cell by its canonical registry id, so a short field
+   * name is also looked up under the "activity." subject area. Nothing is
+   * inferred here: when neither spelling is stored the field reports no value.
+   */
+  const detailEntry = (key: string): [string, WorkspaceCellValue | undefined] => {
+    const cells = activity?.cells ?? {};
+    for (const candidate of [key, `activity.${key}`]) {
+      const value = cells[candidate];
+      if (value !== undefined && value !== null && value !== "") return [candidate, value];
+    }
+    return [key, undefined];
+  };
+  /** Field caption from the same canonical metadata: layout label, then registry display name. */
+  const detailLabel = (key: string): string => {
+    const column = state.columns.find((item) => item.id === key || item.id === `activity.${key}`);
+    if (column) return localizeWorkspaceLabel(state.locale, column.label);
+    const field = state.p6FieldRegistry?.fields.find((item) => item.field_id === key || item.field_id === `activity.${key}`);
+    if (field) return localizeWorkspaceLabel(state.locale, field.display_name);
+    return key.replaceAll("_", " ");
+  };
   const value = (key: string): string => {
     if (!activity) return "—";
-    const raw = activity.cells?.[key];
-    if (raw !== undefined && raw !== null && raw !== "") return String(raw);
+    const [resolved, raw] = detailEntry(key);
+    if (raw !== undefined && raw !== null && raw !== "") return detailText(resolved, raw);
     if (key === "activity_id" || key === "id") return activity.id;
     if (key === "activity_name" || key === "name") return activity.name;
     if (key === "wbs_id" || key === "wbs") return activity.wbsId;
@@ -6125,18 +6333,25 @@ function renderActivityDetailsPanel(state: WorkspaceState, t: WorkspaceLabels, a
       ];
       const mapped = state.columns.map((column) => {
         const raw = activity.cells?.[column.id];
-        return raw === undefined || raw === null || raw === "" ? "" : field(localizeWorkspaceLabel(state.locale, column.label), String(raw));
+        return raw === undefined || raw === null || raw === ""
+          ? ""
+          : field(localizeWorkspaceLabel(state.locale, column.label), detailText(column.id, raw));
       }).filter(Boolean);
       return `<div class="cp-activity-detail-fields">${coreFields.join("")}${mapped.join("")}</div>`;
     }
     if (tab === "status") {
       const keys = ["status", "percent_complete", "duration", "remaining_duration", "actual_duration", "actual_start", "actual_finish", "early_start", "early_finish", "late_start", "late_finish", "total_float", "free_float"];
-      return `<div class="cp-activity-detail-fields">${keys.map((key) => field(key.replaceAll("_", " "), value(key))).join("")}</div>`;
+      return `<div class="cp-activity-detail-fields">${keys.map((key) => field(detailLabel(key), value(key))).join("")}</div>`;
     }
     if (tab === "predecessors" || tab === "successors" || tab === "relationships") return relationshipRows(tab);
     if (tab === "summary") {
       const facts = activity.gantt;
-      return facts ? `<div class="cp-activity-detail-fields">${field(uiText(state.locale, "Start", "شروع"), String(facts.start ?? "—"))}${field(uiText(state.locale, "Finish", "پایان"), String(facts.finish ?? "—"))}${field(uiText(state.locale, "Critical", "بحرانی"), facts.critical ? uiText(state.locale, "Yes", "بله") : uiText(state.locale, "No", "خیر"))}</div>` : empty(uiText(state.locale, "No authoritative schedule summary is available for this activity.", "خلاصه زمان‌بندی مرجع برای این فعالیت موجود نیست."));
+      // The Summary tab prints the schedule window through the Dates Format, the
+      // same preference the Start/Finish columns use, so a project never shows one
+      // date twice in two different shapes.
+      const dateText = (iso: string | null | undefined): string =>
+        iso ? formatDisplayDate(iso, state.calendarMode, formatContext.formats) : "—";
+      return facts ? `<div class="cp-activity-detail-fields">${field(uiText(state.locale, "Start", "شروع"), dateText(facts.start))}${field(uiText(state.locale, "Finish", "پایان"), dateText(facts.finish))}${field(uiText(state.locale, "Critical", "بحرانی"), facts.critical ? uiText(state.locale, "Yes", "بله") : uiText(state.locale, "No", "خیر"))}</div>` : empty(uiText(state.locale, "No authoritative schedule summary is available for this activity.", "خلاصه زمان‌بندی مرجع برای این فعالیت موجود نیست."));
     }
     const tabLabel = ACTIVITY_DETAIL_TABS.find(([key]) => key === tab);
     return empty(uiText(state.locale, `No ${tabLabel?.[1] ?? "detail"} records are loaded for this activity.`, `برای این فعالیت هنوز سابقه‌ای در بخش «${tabLabel?.[2] ?? "جزئیات"}» بارگذاری نشده است.`));

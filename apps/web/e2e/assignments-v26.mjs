@@ -34,6 +34,9 @@ const stamp = Date.now().toString(36).toUpperCase();
 const ID_A = `AS-D2B-${stamp}-A`;
 const ID_B = `AS-D2B-${stamp}-B`;
 const ID_C = `AS-D2B-${stamp}-C`;
+// Scenario 16 stores a Units/Time fact, so it needs its own assignment rather than
+// rewriting one the earlier scenarios assert against.
+const ID_D = `AS-D2B-${stamp}-D`;
 const RESOURCE = "RPS-CIVIL-CREW";
 const ROLE = "RPS-ROLE-CIVIL";
 
@@ -86,6 +89,25 @@ function exactSum(values) {
   const whole = scale ? digits.slice(0, digits.length - scale) : digits;
   const fraction = scale ? digits.slice(digits.length - scale).replace(/0+$/, "") : "";
   return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
+}
+
+/**
+ * The cost form the register prints.
+ *
+ * Help fixes the application's number format at a dot decimal and a comma
+ * thousands separator (p.370), and the Currency preference decides the decimal
+ * digits, so a stored "1800.75" reads "1,800.75" on screen while the service keeps
+ * the text it was given. The spec derives the display form from the stored decimal
+ * instead of hard-coding one, so a changed fixture still produces a real expectation.
+ */
+function displayCost(value) {
+  if (typeof value !== "string" || value.trim() === "") return "—";
+  const text = value.trim();
+  const negative = text.startsWith("-");
+  const [whole = "0", fraction = ""] = (negative ? text.slice(1) : text).split(".");
+  const digits = `${fraction}00`.slice(0, 2);
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${negative ? "-" : ""}${grouped}.${digits}`;
 }
 
 const assignmentsState = `(() => {
@@ -244,6 +266,14 @@ async function fillAssignmentForm(page, spec) {
   await page.setInput('[data-assignment-form] input[name="planned-cost"]', spec.plannedCost);
   await page.setInput('[data-assignment-form] input[name="currency"]', spec.currency ?? "USD");
   await page.setInput('[data-assignment-form] input[name="note"]', spec.note ?? "");
+  // Units/Time is one stored fact (Help p.694): the rate, the time basis it is quoted
+  // in and the hours that basis carries. Specs that do not exercise a rate leave the
+  // triple untouched, so the earlier scenarios still write exactly what they wrote.
+  if (spec.unitsPerTime !== undefined) {
+    await page.setInput('[data-assignment-form] input[name="units-per-time"]', spec.unitsPerTime);
+    await page.setSelect('[data-assignment-form] select[name="units-per-time-period"]', spec.unitsPerTimePeriod);
+    await page.setInput('[data-assignment-form] input[name="hours-per-units-time-period"]', spec.hoursPerUnitsTimePeriod);
+  }
   return activityId;
 }
 
@@ -287,6 +317,77 @@ async function addPeriod(page, periodStart, units, cost) {
   await sleep(300);
 }
 
+const prefsDialog = "dialog[data-desktop-dialog=user-preferences]";
+
+/** Opens Edit > User Preferences through the command surface the menu item carries. */
+async function openPreferences(page) {
+  const clicked = await page.evaluate(`(() => {
+    const element = document.querySelector('[data-desktop-command="dialog.user-preferences"]');
+    if (!element) return false;
+    element.click();
+    return true;
+  })()`);
+  assert(clicked, "Edit > User Preferences has no command element to invoke");
+  await page.waitForSelector(`${prefsDialog}[open]`, "user preferences dialog", 10000);
+  await sleep(300);
+}
+
+/** Sets one control inside the open preferences dialog, firing the events the dialog listens for. */
+async function setPreference(page, controlSelector, value) {
+  const changed = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(prefsDialog)});
+    const control = dialog ? dialog.querySelector(${JSON.stringify(controlSelector)}) : null;
+    if (!control) return false;
+    if (control.type === "radio") {
+      if (control.value !== ${JSON.stringify(String(value))}) return false;
+      control.checked = true;
+    } else if (control.type === "checkbox") {
+      control.checked = ${JSON.stringify(Boolean(value))};
+    } else {
+      control.value = ${JSON.stringify(String(value))};
+      if (control.value !== ${JSON.stringify(String(value))}) return false;
+    }
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  assert(changed, `preferences control ${controlSelector} did not accept ${value}`);
+  await sleep(200);
+}
+
+/** Applies the dialog through its own OK button and waits for it to close. */
+async function applyPreferences(page) {
+  await page.click(`${prefsDialog} [data-dialog-ok]`);
+  await page.waitFor(`!document.querySelector(${JSON.stringify(prefsDialog)})?.open`, "preferences dialog closed", 10000);
+  await sleep(500);
+}
+
+/** One register cell read by assignment id and the visible column header text. */
+async function cellText(page, assignmentId, columnHeader) {
+  return page.evaluate(`(() => {
+    const wrap = document.querySelector('[data-assignments-page] .cp-register-table-wrap');
+    if (!wrap) return "NO_TABLE";
+    const headers = [...wrap.querySelectorAll("thead th")].map((cell) => (cell.textContent || "").trim());
+    const index = headers.indexOf(${JSON.stringify(columnHeader)});
+    if (index < 0) return "NO_HEADER:" + headers.join("|");
+    const row = wrap.querySelector('[data-assignment-row][data-assignment-id="' + ${JSON.stringify(assignmentId)} + '"]');
+    if (!row) return "NO_ROW";
+    return (row.querySelectorAll("td")[index]?.textContent || "").trim();
+  })()`);
+}
+
+/** Turns one column of the register on or off through the column chooser checkbox. */
+async function toggleColumn(page, key) {
+  const toggled = await page.evaluate(`(() => {
+    const input = document.querySelector('[data-assignment-column="${key}"]');
+    if (!input) return false;
+    input.click();
+    return true;
+  })()`);
+  assert(toggled, `column chooser has no ${key} checkbox`);
+  await sleep(350);
+}
+
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
@@ -315,7 +416,14 @@ async function main() {
     testedCodeSha,
     evidenceCommitSha,
     capturedAt: new Date().toISOString(),
-    createdAssignmentIds: [ID_A, ID_B, ID_C],
+    createdAssignmentIds: [ID_A, ID_B, ID_C, ID_D],
+    knownGaps: [
+      {
+        id: "preferences-remount-window",
+        detail: "Applying Edit > User Preferences repaints through renderApp, which rebuilds the window body (apps/web/src/workspace-view.ts:3213), so the assignment register re-reads its rows from the service and loses the current selection. The format itself reaches the live window without a browser reload, which scenario 16 measures; keeping the loaded rows and selection across a preference apply is a separate state-preservation gap that affects every layout preference, not only the formats.",
+        owner: "backlog",
+      },
+    ],
     scenarios,
     screenshots,
     exceptions,
@@ -381,7 +489,9 @@ async function main() {
       assert(row.cells[2] === RESOURCE, `resource cell ${row.cells[2]}`);
       assert(row.cells[3] === ROLE, `role cell ${row.cells[3]}`);
       assert(row.cells[4] === "8", `units cell ${row.cells[4]}`);
-      assert(row.cells[6] === "1200.50", `planned cost cell ${row.cells[6]}`);
+      // The grid shows the Currency form; the API assertions below prove the stored
+      // decimal itself is still exactly what the form was given.
+      assert(row.cells[6] === displayCost("1200.50"), `planned cost cell ${row.cells[6]}`);
       assert(row.cells[7] === "USD", `currency cell ${row.cells[7]}`);
 
       api = await readApi(page);
@@ -470,12 +580,14 @@ async function main() {
       assert(roleGroup, `the ${ROLE} group is missing from ${state.groups.map((group) => group.label)}`);
       assert(roleGroup.count === "(2)", `role group count ${roleGroup.count}`);
       const roleRows = byRole[ROLE];
-      const expectedRoleTotals = `Units: ${exactSum(roleRows.map((row) => row.units))} · Planned Cost: ${exactSum(roleRows.map((row) => row.planned_cost))} · Actual Cost: —`;
+      // The group footer adds the two cost sums exactly (exactSum), then the Currency
+      // form decides how the total reads, so the sum and the display are checked separately.
+      const expectedRoleTotals = `Units: ${exactSum(roleRows.map((row) => row.units))} · Planned Cost: ${displayCost(exactSum(roleRows.map((row) => row.planned_cost)))} · Actual Cost: —`;
       assert(roleGroup.totals === expectedRoleTotals, `role totals ${roleGroup.totals} vs ${expectedRoleTotals}`);
       const unassigned = state.groups.find((group) => group.label === "Unassigned");
       assert(unassigned, `the Unassigned group is missing from ${state.groups.map((group) => group.label)}`);
       assert(unassigned.count === "(1)", `unassigned count ${unassigned.count}`);
-      assert(unassigned.totals === "Units: 2 · Planned Cost: 100 · Actual Cost: —", `unassigned totals ${unassigned.totals}`);
+      assert(unassigned.totals === `Units: 2 · Planned Cost: ${displayCost("100")} · Actual Cost: —`, `unassigned totals ${unassigned.totals}`);
 
       await page.click(`[data-assignment-group-toggle="${ROLE}"]`);
       await sleep(250);
@@ -499,7 +611,7 @@ async function main() {
       assert(state.groupBy === "resource", `group-by value ${state.groupBy}`);
       assert(state.groups.length === 1, `resource groups ${state.groups.map((group) => group.label)}`);
       assert(state.groups[0].label === RESOURCE, `resource group label ${state.groups[0].label}`);
-      const expected = `Units: ${exactSum(api.assignments.map((row) => row.units))} · Planned Cost: ${exactSum(api.assignments.map((row) => row.planned_cost))} · Actual Cost: —`;
+      const expected = `Units: ${exactSum(api.assignments.map((row) => row.units))} · Planned Cost: ${displayCost(exactSum(api.assignments.map((row) => row.planned_cost)))} · Actual Cost: —`;
       assert(state.groups[0].totals === expected, `resource totals ${state.groups[0].totals} vs ${expected}`);
       assert(state.rows.length === 3, `resource group rows ${state.rows.length}`);
       await capture(page, "06-resource-group");
@@ -742,8 +854,81 @@ async function main() {
       return layout;
     });
 
+    await scenario("16", "واحد/زمان از فرم ذخیره می‌شود و Edit > User Preferences همان شبکه را بدون بارگذاری مجدد صفحه بازمی‌گرداند", async () => {
+      // The rate triple is written through the create form, so the fact has to come
+      // back from the service before any display claim means anything.
+      await createAssignment(page, {
+        assignmentId: ID_D,
+        activityIndex: 1,
+        resourceId: RESOURCE,
+        roleId: ROLE,
+        units: "8",
+        unit: "hour",
+        plannedCost: "1900.75",
+        currency: "USD",
+        note: "Units/Time acceptance",
+        unitsPerTime: "8",
+        unitsPerTimePeriod: "day",
+        hoursPerUnitsTimePeriod: "8",
+      });
+      let apiState = await readApi(page);
+      const stored = apiState.assignments.find((item) => item.assignment_id === ID_D);
+      assert(stored, `${ID_D} is missing from the service after the form write`);
+      assert(
+        stored.units_per_time === "8" && stored.units_per_time_period === "day" && stored.hours_per_units_time_period === "8",
+        `stored rate ${JSON.stringify([stored.units_per_time, stored.units_per_time_period, stored.hours_per_units_time_period])}`,
+      );
+
+      await toggleColumn(page, "unitsPerTime");
+      const asDuration = await cellText(page, ID_D, "Units / Time");
+      assert(asDuration === "8h/d", `Units/Time column reads ${asDuration}`);
+      const costBefore = await cellText(page, ID_D, "Planned Cost");
+      assert(costBefore === "1,900.75", `planned cost reads ${costBefore} with the default number format`);
+
+      // Percentage resolves against the hours this record itself declares (8h per day),
+      // so 8h/d is 100% of the basis without assuming a working-day length.
+      await openPreferences(page);
+      await setPreference(page, 'input[name="formats.unitsTime"][value="percent"]', "percent");
+      await setPreference(page, 'select[name="formats.currency"]', "USD");
+      await setPreference(page, 'input[name="formats.showCurrencySymbol"]', true);
+      await applyPreferences(page);
+      const afterApply = await page.evaluate(`(() => {
+        const host = document.querySelector("[data-assignments-page]");
+        return {
+          host: Boolean(host),
+          table: Boolean(host?.querySelector(".cp-register-table-wrap")),
+          empty: host?.querySelector(":scope > .cp-calendar-empty")?.textContent?.trim() ?? null,
+          rows: document.querySelectorAll("[data-assignment-row]").length,
+          activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+        };
+      })()`);
+      log(`  register right after apply: ${JSON.stringify(afterApply)}`);
+      await waitForRegister(page);
+      const asPercent = await cellText(page, ID_D, "Units / Time");
+      assert(asPercent === "100%", `Units/Time after the percentage preference reads ${asPercent}`);
+      const costWithSymbol = await cellText(page, ID_D, "Planned Cost");
+      assert(costWithSymbol === "$ 1,900.75", `planned cost with the USD preference reads ${costWithSymbol}`);
+      await capture(page, "16-preference-percentage-units-time");
+
+      // The stored fact is untouched by its display form: the same row still carries the
+      // original rate, so switching back must restore "8h/d" rather than a converted number.
+      await openPreferences(page);
+      await setPreference(page, 'input[name="formats.unitsTime"][value="units-duration"]', "units-duration");
+      await applyPreferences(page);
+      await waitForRegister(page);
+      const backToDuration = await cellText(page, ID_D, "Units / Time");
+      assert(backToDuration === "8h/d", `Units/Time after switching back reads ${backToDuration}`);
+      apiState = await readApi(page);
+      const unchanged = apiState.assignments.find((item) => item.assignment_id === ID_D);
+      assert(
+        unchanged?.units_per_time === "8" && unchanged?.units_per_time_period === "day",
+        `preference changed stored rate: ${JSON.stringify([unchanged?.units_per_time, unchanged?.units_per_time_period])}`,
+      );
+      return { storedRate: [stored.units_per_time, stored.units_per_time_period, stored.hours_per_units_time_period], asDuration, asPercent, costBefore, costWithSymbol, backToDuration };
+    });
+
     api = await readApi(page);
-    assert(api.assignments.length === 4, `final API assignments ${api.assignments.length}`);
+    assert(api.assignments.length === 5, `final API assignments ${api.assignments.length}`);
     assert(api.periods.length === 2, `final API periods ${api.periods.length}`);
     report.finalApi = api;
 

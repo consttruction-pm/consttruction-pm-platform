@@ -1,5 +1,10 @@
-import type { AssignmentPeriod, AssignmentRecord } from "./workspace-assignments.js";
-import { addDecimalText, compareDecimalText } from "./workspace-assignments.js";
+import type { AssignmentPeriod, AssignmentRate, AssignmentRecord, ResourceRateBasis } from "./workspace-assignments.js";
+import {
+  addDecimalText,
+  compareDecimalText,
+  parseAssignmentRate,
+  RESOURCE_RATE_BASES,
+} from "./workspace-assignments.js";
 
 /**
  * Resource usage is a read-only comparison of stored facts:
@@ -14,16 +19,10 @@ import { addDecimalText, compareDecimalText } from "./workspace-assignments.js";
  * in different time bases are never combined.
  */
 
-export const RESOURCE_RATE_BASES = ["hour", "day", "week", "month", "year"] as const;
-
-export type ResourceRateBasis = (typeof RESOURCE_RATE_BASES)[number];
-
-export type AssignmentRate = {
-  assignmentId: string;
-  unitsPerTime: string;
-  basis: ResourceRateBasis;
-  hoursPerTimePeriod: string;
-};
+// The Units/Time fact belongs to the assignment record, so its vocabulary and
+// parser live in workspace-assignments and are re-exported for usage consumers.
+export { parseAssignmentRate, RESOURCE_RATE_BASES };
+export type { AssignmentRate, ResourceRateBasis };
 
 export type CapacityResolution = {
   status: "resolved" | "not-registered" | "conflict" | "error";
@@ -92,8 +91,6 @@ export type ResourceUsageEntry = {
   errorCode: string | null;
 };
 
-const DECIMAL = /^-?\d+(\.\d+)?$/;
-
 /** Trim a stored decimal to a canonical form without changing its value. */
 export function normalizeDecimalText(value: string): string {
   const trimmed = value.trim();
@@ -113,21 +110,6 @@ export function resourceUsageResolveKey(
   hoursPerTimePeriod: string,
 ): string {
   return `${periodStart}|${basis.toLowerCase()}|${normalizeDecimalText(hoursPerTimePeriod)}`;
-}
-
-export function parseAssignmentRate(record: AssignmentRecord): AssignmentRate | null {
-  const units = record.unitsPerTime?.trim() ?? "";
-  const basis = record.unitsPerTimePeriod?.trim().toLowerCase() ?? "";
-  const hours = record.hoursPerUnitsTimePeriod?.trim() ?? "";
-  if (!units || !DECIMAL.test(units)) return null;
-  if (!hours || !DECIMAL.test(hours) || compareDecimalText(hours, "0") <= 0) return null;
-  if (!(RESOURCE_RATE_BASES as readonly string[]).includes(basis)) return null;
-  return {
-    assignmentId: record.assignmentId,
-    unitsPerTime: units,
-    basis: basis as ResourceRateBasis,
-    hoursPerTimePeriod: hours,
-  };
 }
 
 /** Group stored assignment-period values by their period start for one resource. */

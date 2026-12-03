@@ -13,7 +13,9 @@
  * permanently empty. Calendar is a CUBI addition and follows the official tabs.
  */
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { loadAssignments, saveAssignment, type AssignmentRecord } from "./workspace-assignments.js";
+import { formatAssignedRate, loadAssignments, saveAssignment, type AssignmentRecord } from "./workspace-assignments.js";
+import { formatCostValue } from "./workspace-formats.js";
+import { DEFAULT_FORMATS, TIME_UNITS, type DisplayFormats } from "./workspace-presentation.js";
 import { EXPENSE_CATEGORIES, loadExpenses, saveExpense, type ExpenseRecord } from "./workspace-expenses.js";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, loadIssues, saveIssue, type IssueRecord } from "./workspace-issues.js";
 import { loadActivitySteps, type ActivityStepRecord } from "./workspace-activity-steps.js";
@@ -240,6 +242,11 @@ export type ActivityDetailsInput = {
   state?: WorkspaceState;
   /** Display order from Customize Activity Details; defaults to all tabs. */
   visibleTabs?: readonly ActivityDetailsTabId[];
+  /**
+   * Format preferences from Edit > User Preferences. Only the display form uses
+   * them; every value stays the number the project service stored.
+   */
+  formats?: DisplayFormats;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -712,16 +719,19 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
     }
     case "resources": {
       const data = loadStateOf(input.data?.assignments);
+      const formats = input.formats ?? DEFAULT_FORMATS;
       const rows = data.records
         .filter((record) => record.activityId === activity?.id)
         .map((record) => [
           record.resourceId,
           record.roleId ?? "—",
-          record.unitsPerTime ?? "—",
+          formatAssignedRate(record, formats) ?? "—",
           record.units ?? "—",
           record.actualUnits ?? "—",
           record.remainingUnits ?? "—",
-          record.plannedCost ?? "—",
+          record.plannedCost === null
+            ? "—"
+            : formatCostValue(record.plannedCost, formats) ?? record.plannedCost,
         ]);
       const table = data.status === "loaded"
         ? gridTable(locale,
@@ -735,6 +745,9 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
             { name: "resourceId", label: t(locale, "Resource ID", "شناسهٔ منبع"), required: true },
             { name: "roleId", label: t(locale, "Role ID", "شناسهٔ نقش") },
             { name: "units", label: t(locale, "Budgeted units", "واحد بودجه‌ای"), placeholder: "0" },
+            { name: "unitsPerTime", label: t(locale, "Units/Time", "واحد در زمان"), placeholder: "8" },
+            { name: "unitsPerTimePeriod", label: t(locale, "Time Basis", "مبنای زمان"), options: [...TIME_UNITS] },
+            { name: "hoursPerUnitsTimePeriod", label: t(locale, "Hours per Time Period", "ساعت در هر دوره"), placeholder: "8" },
             { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
             { name: "currency", label: t(locale, "Currency", "ارز"), placeholder: "USD" },
             { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
@@ -1939,6 +1952,9 @@ export function enhanceActivityDetails(
           calendarId: null,
           calendarVersion: null,
           note: optional("note"),
+          unitsPerTime: optional("unitsPerTime"),
+          unitsPerTimePeriod: optional("unitsPerTimePeriod"),
+          hoursPerUnitsTimePeriod: optional("hoursPerUnitsTimePeriod"),
         });
         await finish(saved.ok ? null : saved.error.code);
         return;

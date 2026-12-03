@@ -183,6 +183,79 @@ export type ChromeVisibility = {
   toolRails: boolean;
 };
 
+/**
+ * Time units the reference product offers in Edit > User Preferences >
+ * Time Units. The stored vocabulary is the one the scheduling core persists
+ * (`working-hour` / `working-day` in activity_master.duration_unit); week,
+ * month and year are display units that require calendar time-period factors.
+ */
+export const TIME_UNITS = ["hour", "day", "week", "month", "year"] as const;
+export type TimeUnit = (typeof TIME_UNITS)[number];
+
+/** One "Units Format" / "Durations Format" block of the Time Units tab. */
+export type TimeUnitFormat = {
+  unit: TimeUnit;
+  /** Show the remainder in the next smaller unit (1w 3d). */
+  subUnit: boolean;
+  /** Decimal digits for the value; the reference allows 0-4. */
+  decimals: number;
+  /** Print the unit abbreviation after the value. */
+  showLabel: boolean;
+};
+
+/** Date order for every displayed date (Dates tab > Date Format). */
+export const DATE_ORDERS = ["year-first", "day-first", "month-first"] as const;
+export type DateOrder = (typeof DATE_ORDERS)[number];
+
+/** Dates tab > Time: whether and how a time-of-day is printed. */
+export const TIME_DISPLAYS = ["none", "am-pm", "24h"] as const;
+export type TimeDisplay = (typeof TIME_DISPLAYS)[number];
+
+/** Dates tab > Options > Separator: the characters the reference offers. */
+export const DATE_SEPARATORS = ["-", "/", ".", ",", " "] as const;
+
+/**
+ * Time Units tab > Units/Time Format. The reference offers the two forms only;
+ * a value can be shown as a percentage when the data states the full-time base.
+ */
+export const UNITS_TIME_DISPLAYS = ["percent", "units-duration"] as const;
+export type UnitsTimeDisplay = (typeof UNITS_TIME_DISPLAYS)[number];
+
+/**
+ * Edit > User Preferences values that change how numbers and dates read on
+ * screen. They never convert stored data: a cost keeps its ledger currency and
+ * a duration keeps its stored unit unless the project's own calendar supplies
+ * the factors needed to restate it.
+ */
+export type DisplayFormats = {
+  /** Units Format: work, resource availability and unit-typed columns. */
+  units: TimeUnitFormat;
+  /** Durations Format: activity duration columns and bar duration labels. */
+  durations: TimeUnitFormat;
+  /** Units/Time Format: percentage or units per duration. */
+  unitsTime: UnitsTimeDisplay;
+  /** Dates tab > Date Format order. */
+  dateOrder: DateOrder;
+  /** Dates tab > Time. */
+  timeDisplay: TimeDisplay;
+  /** Dates tab > Options > Month name. */
+  monthName: boolean;
+  /** Dates tab > Options > 4-digit year. */
+  fourDigitYear: boolean;
+  /** Dates tab > Options > Leading zeroes. */
+  leadingZeroes: boolean;
+  /** Dates tab > Options > Separator between day, month and year. */
+  separator: string;
+  /** Dates tab > Options > Show minutes. */
+  showMinutes: boolean;
+  /** Currency tab: ISO-4217 code of the view currency, or "" for none. */
+  currency: string;
+  /** Currency tab > Show Currency Symbol. */
+  showCurrencySymbol: boolean;
+  /** Currency tab > Show Decimal Digits. */
+  showCurrencyDecimals: boolean;
+};
+
 export type WorkspacePresentation = {
   table: TablePresentation;
   /** V26 View menu: show or hide the desktop chrome bars and tool rails. */
@@ -191,6 +264,8 @@ export type WorkspacePresentation = {
   timescale: GanttTimescale;
   wbs: WbsPresentation;
   gantt: GanttChartSettings;
+  /** Edit > User Preferences: Time Units, Dates and Currency display settings. */
+  formats: DisplayFormats;
   /** Saved activity filters and the currently applied filter. */
   filters: ActivityFilterState;
 };
@@ -305,12 +380,39 @@ const DEFAULT_GANTT: GanttChartSettings = {
   progressLine: { visible: false, color: "#7030a0", thickness: 1 },
 };
 
+/**
+ * Defaults that reproduce the values this runtime already printed: ISO
+ * year-first dates, no unit label, two decimal places with trailing zeros
+ * trimmed and no currency symbol. Changing a preference is what alters the
+ * grid, not the presence of the preference.
+ */
+export const DEFAULT_FORMATS: DisplayFormats = {
+  units: { unit: "day", subUnit: false, decimals: 2, showLabel: false },
+  durations: { unit: "day", subUnit: false, decimals: 2, showLabel: false },
+  unitsTime: "units-duration",
+  dateOrder: "year-first",
+  timeDisplay: "none",
+  monthName: false,
+  fourDigitYear: true,
+  leadingZeroes: true,
+  separator: "-",
+  showMinutes: true,
+  currency: "",
+  showCurrencySymbol: false,
+  showCurrencyDecimals: true,
+};
+
 export const DEFAULT_PRESENTATION: WorkspacePresentation = {
   table: { ...DEFAULT_TABLE },
   chrome: { ...DEFAULT_CHROME },
   filters: EMPTY_ACTIVITY_FILTERS,
   timescale: { ...DEFAULT_TIMESCALE },
   wbs: { ...DEFAULT_WBS, levelColors: [...DEFAULT_WBS_LEVEL_COLORS], labels: { ...DEFAULT_WBS.labels } },
+  formats: {
+    ...DEFAULT_FORMATS,
+    units: { ...DEFAULT_FORMATS.units },
+    durations: { ...DEFAULT_FORMATS.durations },
+  },
   gantt: {
     ...DEFAULT_GANTT,
     sightLines: { ...DEFAULT_GANTT.sightLines },
@@ -511,6 +613,45 @@ export function wbsBandInk(wbs: WbsPresentation, depth: number): string {
   return wbs.inkMode === "custom" ? wbs.textColor : wbsLevelInk(wbs, depth);
 }
 
+function timeFormat(value: unknown, fallback: TimeUnitFormat): TimeUnitFormat {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return {
+    unit: oneOf(TIME_UNITS, input.unit, fallback.unit),
+    subUnit: boolean(input.subUnit, fallback.subUnit),
+    decimals: clampInteger(input.decimals, 0, 4, fallback.decimals),
+    showLabel: boolean(input.showLabel, fallback.showLabel),
+  };
+}
+
+/**
+ * Edit > User Preferences display settings. A stored currency code is kept only
+ * when it is a three-letter ISO-4217 token, the same rule the administration
+ * preferences apply; anything else falls back rather than printing a stray
+ * symbol in front of a cost.
+ */
+export function normalizeFormats(value: unknown, fallback: DisplayFormats = DEFAULT_FORMATS): DisplayFormats {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "";
+  // The reference offers a fixed separator list; an unknown stored character is
+  // ignored rather than rendering a date with a separator no preference chose.
+  const separator = typeof input.separator === "string" ? input.separator : "";
+  return {
+    units: timeFormat(input.units, fallback.units),
+    durations: timeFormat(input.durations, fallback.durations),
+    unitsTime: oneOf(UNITS_TIME_DISPLAYS, input.unitsTime, fallback.unitsTime),
+    dateOrder: oneOf(DATE_ORDERS, input.dateOrder, fallback.dateOrder),
+    timeDisplay: oneOf(TIME_DISPLAYS, input.timeDisplay, fallback.timeDisplay),
+    monthName: boolean(input.monthName, fallback.monthName),
+    fourDigitYear: boolean(input.fourDigitYear, fallback.fourDigitYear),
+    leadingZeroes: boolean(input.leadingZeroes, fallback.leadingZeroes),
+    separator: (DATE_SEPARATORS as readonly string[]).includes(separator) ? separator : fallback.separator,
+    showMinutes: boolean(input.showMinutes, fallback.showMinutes),
+    currency: /^[A-Z]{3}$/.test(currency) ? currency : "",
+    showCurrencySymbol: boolean(input.showCurrencySymbol, fallback.showCurrencySymbol),
+    showCurrencyDecimals: boolean(input.showCurrencyDecimals, fallback.showCurrencyDecimals),
+  };
+}
+
 export function normalizePresentation(value: unknown): WorkspacePresentation {
   const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const tableInput = input.table && typeof input.table === "object" ? input.table as Record<string, unknown> : {};
@@ -541,6 +682,7 @@ export function normalizePresentation(value: unknown): WorkspacePresentation {
     timescale: normalizeTimescale(input.timescale),
     wbs: normalizeWbs(input.wbs),
     gantt: normalizeGanttSettings(input.gantt),
+    formats: normalizeFormats(input.formats),
     filters: normalizeActivityFilterState(input.filters),
   };
 }
@@ -629,6 +771,12 @@ export function activityBarFacts(activity: WorkspaceActivityRow, bar: { critical
 export type GanttLabelFormat = {
   calendarMode?: WorkspaceCalendarMode;
   locale?: string;
+  /**
+   * Restate an activity duration with the Time Units preference. The view
+   * supplies it because the factors come from the project calendar; when it is
+   * absent, or refuses the value, the label keeps the stored text.
+   */
+  formatDuration?: (value: number, storedUnit: string | null) => string | null;
 };
 
 /**
@@ -678,7 +826,13 @@ export function barLabelText(
     case "finish-id-name": return ganttFinishIdName(activity?.gantt?.finish, bar.activityId, activity?.name ?? "", format);
     case "duration": {
       const value = activity?.cells?.duration;
-      return value === undefined || value === null ? "" : String(value);
+      if (value === undefined || value === null) return "";
+      const numeric = typeof value === "number" ? value : Number(value);
+      const unit = activity?.cells?.duration_unit;
+      const formatted = Number.isFinite(numeric) && format.formatDuration
+        ? format.formatDuration(numeric, typeof unit === "string" ? unit : null)
+        : null;
+      return formatted ?? String(value);
     }
     case "progress": return `${bar.progressPercent}%`;
     default: return "";

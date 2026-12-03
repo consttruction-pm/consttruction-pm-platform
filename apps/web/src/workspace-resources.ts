@@ -6,6 +6,8 @@ import {
   type AssignmentRecord,
 } from "./workspace-assignments.js";
 import { loadCalendarCatalogue } from "./workspace-calendars.js";
+import { formatCostValue, formatStoredRate } from "./workspace-formats.js";
+import { DEFAULT_PRESENTATION, type DisplayFormats, type WorkspacePresentation } from "./workspace-presentation.js";
 import type { WorkspaceCalendarRecord } from "./workspace-model.js";
 import {
   buildResourceUsage,
@@ -113,6 +115,8 @@ export type ResourcePageOptions = {
   transport: ApiTransport;
   context: ProjectContext;
   locale: string;
+  /** User preferences that govern the usage profile's rate and cost forms. */
+  presentation?: WorkspacePresentation;
 };
 
 function text(locale: string, en: string, fa: string): string {
@@ -669,10 +673,36 @@ function draftFromMaster(master: ResourceMasterRecord): ResourceInput {
   };
 }
 
+/**
+ * Repaint hooks for mounted Resource Activity Pages, so a preference change
+ * reaches the live usage profile without dropping the selected resource.
+ */
+const resourcePageRefreshers = new WeakMap<HTMLElement, (options: ResourcePageOptions) => void>();
+
+/**
+ * Apply fresh page options to an already mounted page, mounting it when this is
+ * the first call.
+ */
+export function updateWorkspaceResourcesPage(host: HTMLElement, options: ResourcePageOptions): void {
+  const refresh = resourcePageRefreshers.get(host);
+  if (!refresh) {
+    mountWorkspaceResourcesPage(host, options);
+    return;
+  }
+  refresh(options);
+}
+
 export function mountWorkspaceResourcesPage(host: HTMLElement, options: ResourcePageOptions): void {
   if (host.dataset.resourcesMounted === "true") return;
   host.dataset.resourcesMounted = "true";
   const { transport, context, locale } = options;
+  let pagePresentation = options.presentation ?? DEFAULT_PRESENTATION;
+  const rateFormats = (): DisplayFormats => pagePresentation.formats;
+  // One money form for the whole window: the register's cost columns and the Usage
+  // profile print the same stored decimal through the Currency preference, so the
+  // table cannot disagree with the tab beneath it.
+  const money = (value: string | null): string =>
+    value === null ? "—" : formatCostValue(value, rateFormats()) ?? value;
   const state: PageState = {
     status: "loading",
     errorCode: null,
@@ -741,7 +771,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
         : `<span class="cp-resource-tree-spacer" aria-hidden="true"></span>`}<span class="cp-resource-tree-label">${row.name
         ? `<strong>${escapeHtml(row.name)}</strong><br><span>${escapeHtml(row.resourceId)}</span>`
         : `<strong>${escapeHtml(row.resourceId)}</strong><br><span>${escapeHtml(say("No master record", "بدون رکورد مستر"))}</span>`}</span></div>`;
-      return `<tr data-resource-row data-resource-id="${escapeHtml(row.resourceId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td>${tree}</td><td>${escapeHtml(row.resourceType ? typeLabel(row.resourceType) : "—")}</td><td>${row.assignments.length}</td><td>${escapeHtml(row.budgetedUnits ?? "—")}</td><td>${escapeHtml(row.plannedCost ?? "—")}</td><td>${escapeHtml(row.actualCost ?? "—")}</td><td>${escapeHtml(row.latestMaxUnits ?? "—")}</td><td>${row.rates.length}</td></tr>`;
+      return `<tr data-resource-row data-resource-id="${escapeHtml(row.resourceId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td>${tree}</td><td>${escapeHtml(row.resourceType ? typeLabel(row.resourceType) : "—")}</td><td>${row.assignments.length}</td><td>${escapeHtml(row.budgetedUnits ?? "—")}</td><td>${escapeHtml(money(row.plannedCost))}</td><td>${escapeHtml(money(row.actualCost))}</td><td>${escapeHtml(row.latestMaxUnits ?? "—")}</td><td>${row.rates.length}</td></tr>`;
     }).join("");
     return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Resource", "منبع"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Assignments", "تخصیص‌ها"))}</th><th>${escapeHtml(say("Budgeted Units", "واحد بودجه"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Latest Max Units", "آخرین حداکثر واحد"))}</th><th>${escapeHtml(say("Rates", "نرخ‌ها"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
@@ -880,7 +910,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     if (!row.assignments.length) {
       return `<section class="cp-calendar-editor-panel" data-resource-panel="assignments"><div class="cp-calendar-empty">${escapeHtml(say("No assignment is stored for this resource.", "هیچ تخصیصی برای این منبع ذخیره نشده است."))}</div></section>`;
     }
-    const rows = row.assignments.map((item) => `<tr><td>${escapeHtml(item.assignmentId)}</td><td>${escapeHtml(item.activityId)}</td><td>${escapeHtml(item.roleId ?? "—")}</td><td>${escapeHtml(item.units ?? "—")}</td><td>${escapeHtml(item.unit ?? "—")}</td><td>${escapeHtml(item.plannedCost ?? "—")}</td><td>${escapeHtml(item.actualCost ?? "—")}</td><td>${escapeHtml(item.isDriving === null ? "—" : item.isDriving ? say("Yes", "بله") : say("No", "خیر"))}</td></tr>`).join("");
+    const rows = row.assignments.map((item) => `<tr><td>${escapeHtml(item.assignmentId)}</td><td>${escapeHtml(item.activityId)}</td><td>${escapeHtml(item.roleId ?? "—")}</td><td>${escapeHtml(item.units ?? "—")}</td><td>${escapeHtml(item.unit ?? "—")}</td><td>${escapeHtml(money(item.plannedCost))}</td><td>${escapeHtml(money(item.actualCost))}</td><td>${escapeHtml(item.isDriving === null ? "—" : item.isDriving ? say("Yes", "بله") : say("No", "خیر"))}</td></tr>`).join("");
     return `<section class="cp-calendar-editor-panel" data-resource-panel="assignments"><div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Assignment", "تخصیص"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Role", "نقش"))}</th><th>${escapeHtml(say("Budgeted Units", "واحد بودجه"))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Driving", "تعیین‌کننده"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
@@ -904,7 +934,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
   function renderRates(row: ResourceRow): string {
     const draft = state.rateDraft;
     const table = row.rates.length
-      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Rate", "نرخ"))}</th><th>${escapeHtml(say("Basis", "مبنا"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say("Effective From", "اعتبار از"))}</th><th>${escapeHtml(say("Effective To", "اعتبار تا"))}</th></tr></thead><tbody>${row.rates.map((rate) => `<tr><td>${escapeHtml(rate.rate)}</td><td>${escapeHtml(rate.basis)}</td><td>${escapeHtml(rate.currency)}</td><td>${escapeHtml(rate.unit)}</td><td>${escapeHtml(rate.effectiveFrom)}</td><td>${escapeHtml(rate.effectiveTo ?? say("Open-ended", "بدون پایان"))}</td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Rate", "نرخ"))}</th><th>${escapeHtml(say("Basis", "مبنا"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say("Effective From", "اعتبار از"))}</th><th>${escapeHtml(say("Effective To", "اعتبار تا"))}</th></tr></thead><tbody>${row.rates.map((rate) => `<tr><td>${escapeHtml(money(rate.rate))}</td><td>${escapeHtml(rate.basis)}</td><td>${escapeHtml(rate.currency)}</td><td>${escapeHtml(rate.unit)}</td><td>${escapeHtml(rate.effectiveFrom)}</td><td>${escapeHtml(rate.effectiveTo ?? say("Open-ended", "بدون پایان"))}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="cp-calendar-empty">${escapeHtml(say("No rate fact is stored for this resource.", "هیچ نرخ ذخیره‌شده‌ای برای این منبع وجود ندارد."))}</div>`;
     const basisOptions = RESOURCE_RATE_BASES.map((basis) => `<option value="${basis}" ${draft.basis === basis ? "selected" : ""}>${escapeHtml(rateBasisLabel(basis))}</option>`).join("");
     const form = `<form data-resource-rate-form class="cp-calendar-fields cp-resource-rate-form">
@@ -1046,7 +1076,15 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       return `<section class="cp-calendar-editor-panel" data-resource-panel="usage">${heading}<div class="cp-calendar-empty" data-resource-usage-empty>${escapeHtml(say("No assignment period is stored for this resource, so usage and availability cannot be compared.", "هیچ دورهٔ تخصیصی برای این منبع ذخیره نشده است، بنابراین استفاده و دسترس‌پذیری قابل مقایسه نیستند."))}</div></section>`;
     }
     const entries: readonly ResourceUsageEntry[] = buildResourceUsage(groups, assignmentsById(), state.usageResolutions);
-    const rows = entries.map((entry) => `<tr data-resource-usage-row data-period-start="${escapeHtml(entry.periodStart)}" data-status="${escapeHtml(entry.status)}"><td>${escapeHtml(entry.periodStart)}</td><td>${escapeHtml(entry.demandUnits ?? "—")}</td><td>${escapeHtml(entry.demandCost ?? "—")}</td><td>${entry.assignmentIds.length}</td><td>${escapeHtml(entry.unitsPerTime ?? "—")}</td><td>${escapeHtml(entry.basis ?? "—")}</td><td>${escapeHtml(entry.capacity ?? "—")}</td><td>${escapeHtml(entry.excess ?? "—")}</td><td>${escapeHtml(usageStatusLabel(entry.status))}</td></tr>`).join("");
+    const usageRow = (entry: ResourceUsageEntry): string => {
+      // The stored rate keeps its own basis and hours; the preference supplies
+      // only the form, and the demand cost the Currency form.
+      const formats = rateFormats();
+      const rate = formatStoredRate(entry.unitsPerTime, entry.basis, entry.hoursPerTimePeriod, formats);
+      const cost = entry.demandCost === null ? null : formatCostValue(entry.demandCost, formats);
+      return `<tr data-resource-usage-row data-period-start="${escapeHtml(entry.periodStart)}" data-status="${escapeHtml(entry.status)}"><td>${escapeHtml(entry.periodStart)}</td><td>${escapeHtml(entry.demandUnits ?? "—")}</td><td>${escapeHtml(cost ?? entry.demandCost ?? "—")}</td><td>${entry.assignmentIds.length}</td><td>${escapeHtml(rate ?? "—")}</td><td>${escapeHtml(entry.basis ?? "—")}</td><td>${escapeHtml(entry.capacity ?? "—")}</td><td>${escapeHtml(entry.excess ?? "—")}</td><td>${escapeHtml(usageStatusLabel(entry.status))}</td></tr>`;
+    };
+    const rows = entries.map(usageRow).join("");
     const overallocated = entries.filter((entry) => entry.status === "overallocated").length;
     const compared = entries.filter((entry) => entry.status === "overallocated" || entry.status === "within").length;
     const overallocatedStarts = new Set(
@@ -1131,6 +1169,13 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
           : state.tab === "rates" ? renderRates(row) : renderUsage(row);
     return `<div class="cp-calendar-editor-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" data-resource-tab="${key}" aria-selected="${state.tab === key}" class="${state.tab === key ? "is-active" : ""}">${escapeHtml(label)}</button>`).join("")}</div><div class="cp-calendar-editor-content">${panel}</div>`;
   }
+
+  resourcePageRefreshers.set(host, (next) => {
+    const presentation = next.presentation ?? DEFAULT_PRESENTATION;
+    if (presentation.formats === pagePresentation.formats) return;
+    pagePresentation = presentation;
+    render();
+  });
 
   function render(): void {
     const row = selected();

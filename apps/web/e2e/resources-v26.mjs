@@ -86,6 +86,22 @@ function exactSum(values) {
   return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
 }
 
+/**
+ * The Currency form of a stored money decimal: grouped thousands, two decimals,
+ * and no symbol while the view currency is unset. Deriving the expected text from
+ * the API string keeps the assertion about the display form rather than a number
+ * the test invented.
+ */
+function displayCost(value) {
+  if (typeof value !== "string" || value.trim() === "") return "—";
+  const text = value.trim();
+  const negative = text.startsWith("-");
+  const [whole = "0", fraction = ""] = (negative ? text.slice(1) : text).split(".");
+  const digits = `${fraction}00`.slice(0, 2);
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${negative ? "-" : ""}${grouped}.${digits}`;
+}
+
 const resourcesState = `(() => {
   const page = document.querySelector("[data-resources-page]");
   const rows = [...document.querySelectorAll("[data-resource-row]")].map((row) => {
@@ -504,8 +520,14 @@ async function main() {
       const state = await page.evaluate(resourcesState);
       assert(state.activeTab === "rates", `active tab is ${state.activeTab}`);
       assert(state.panels.rates.length === 2, `rate rows ${state.panels.rates.length}`);
-      assert(JSON.stringify(state.panels.rates[0]) === JSON.stringify(["480", "per_day", "USD", "crew-day", "2026-09-21", "2026-10-14"]), `first rate is ${state.panels.rates[0]}`);
-      assert(JSON.stringify(state.panels.rates[1]) === JSON.stringify(["525", "per_day", "USD", "crew-day", "2026-10-15", "Open-ended"]), `second rate is ${state.panels.rates[1]}`);
+      // Prices are money, so the panel prints them in the Currency form while the
+      // basis, currency code and unit stay the stored enum and text (Help p.109 lists
+      // "resource prices" among the values a display format governs). Deriving every
+      // cell from the API record proves the number is the stored one.
+      const expectedRates = [...crewRates]
+        .sort((left, right) => left.effective_from.localeCompare(right.effective_from))
+        .map((item) => [displayCost(item.rate), item.basis, item.currency, item.unit, item.effective_from, item.effective_to ?? "Open-ended"]);
+      assert(JSON.stringify(state.panels.rates) === JSON.stringify(expectedRates), `rates ${JSON.stringify(state.panels.rates)} vs API ${JSON.stringify(expectedRates)}`);
       await capture(page, "04-resource-rates");
       return { rates: state.panels.rates };
     });
@@ -523,9 +545,9 @@ async function main() {
       await sleep(600);
       state = await page.evaluate(resourcesState);
       assert(JSON.stringify(state.panels.rates) === JSON.stringify([
-        ["480", "per_day", "USD", "crew-day", "2026-09-21", "2026-10-14"],
-        ["525", "per_day", "USD", "crew-day", "2026-10-15", "2026-10-31"],
-        ["610", "per_day", "USD", "crew-day", "2026-11-01", "Open-ended"],
+        ["480.00", "per_day", "USD", "crew-day", "2026-09-21", "2026-10-14"],
+        ["525.00", "per_day", "USD", "crew-day", "2026-10-15", "2026-10-31"],
+        ["610.00", "per_day", "USD", "crew-day", "2026-11-01", "Open-ended"],
       ]), `rates after change ${JSON.stringify(state.panels.rates)}`);
       assert(/Rate 610 stored effective 2026-11-01/.test(state.notice?.text ?? ""), `notice ${state.notice?.text}`);
       assert(/previous open-ended rate now ends 2026-10-31/.test(state.notice?.text ?? ""), `superseded notice ${state.notice?.text}`);
@@ -648,9 +670,14 @@ async function main() {
       let state = await page.evaluate(resourcesState);
       assert(state.activeTab === "usage", `active tab is ${state.activeTab}`);
       assert(state.usageRows.length === 2, `usage rows ${state.usageRows.length}`);
-      assert(JSON.stringify(state.usageRows[0].cells) === JSON.stringify(["2026-09-30", "16", "1280", "2", "16", "day", "8", "8", "Overallocated"]), `first usage row ${JSON.stringify(state.usageRows[0].cells)}`);
+      // The row prints the same stored facts the seed above wrote (12+4 units per day
+      // over an 8-hour basis, 960+320 cost), in the forms the reference prescribes:
+      // Units/Time as hours per duration and cost grouped with two decimals and no
+      // symbol until a view currency is chosen. Demand units and capacity stay the
+      // stored decimals; they are not cost amounts.
+      assert(JSON.stringify(state.usageRows[0].cells) === JSON.stringify(["2026-09-30", "16", "1,280.00", "2", "16h/d", "day", "8", "8", "Overallocated"]), `first usage row ${JSON.stringify(state.usageRows[0].cells)}`);
       assert(state.usageRows[0].status === "overallocated", `first usage status ${state.usageRows[0].status}`);
-      assert(JSON.stringify(state.usageRows[1].cells) === JSON.stringify(["2026-10-16", "4", "320", "1", "4", "day", "12", "—", "Within capacity"]), `second usage row ${JSON.stringify(state.usageRows[1].cells)}`);
+      assert(JSON.stringify(state.usageRows[1].cells) === JSON.stringify(["2026-10-16", "4", "320.00", "1", "4h/d", "day", "12", "—", "Within capacity"]), `second usage row ${JSON.stringify(state.usageRows[1].cells)}`);
       assert(state.usageRows[1].status === "within", `second usage status ${state.usageRows[1].status}`);
       assert(state.usageSummary === "2 stored period(s) · 2 compared · 1 overallocated.", `usage summary ${state.usageSummary}`);
       assert(/no scheduler or leveling pass runs here/.test(state.usageHint ?? ""), `usage hint ${state.usageHint}`);

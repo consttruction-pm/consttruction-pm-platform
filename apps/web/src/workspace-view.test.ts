@@ -5,7 +5,9 @@ import { isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWork
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
-import { DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";import type { ProjectSummary } from "./session-api.js";
+import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
+import type { DisplayFormats } from "./workspace-presentation.js";
+import type { ProjectSummary } from "./session-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 
 type RenderContainer = {
@@ -1546,6 +1548,51 @@ test("activity grid date cells follow the selected display calendar without chan
   assert.doesNotMatch(container.innerHTML, />2026-10-07<\/td>/);
 });
 
+test("the Dates tab of User Preferences repaints a live grid cell", () => {
+  const base = createWorkspaceState(
+    { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+    "en",
+    "gregorian",
+  );
+  const dateColumn = {
+    id: "start",
+    label: "Start",
+    dataType: "date" as const,
+    editable: false,
+    formula: null,
+    width: 120,
+    alignment: "center" as const,
+    pinned: false,
+    frozen: false,
+  };
+  const row = {
+    id: "A130",
+    wbsId: "civil",
+    code: "A130",
+    name: "Earthworks",
+    cells: { start: "2026-10-07" },
+  };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  const renderWith = (formats: DisplayFormats): string => {
+    renderMainWorkspace(
+      container as unknown as HTMLElement,
+      { ...base, columns: [dateColumn], activities: [row] },
+      { presentation: { ...DEFAULT_PRESENTATION, formats } },
+    );
+    return container.innerHTML;
+  };
+
+  // Order, month name and separator are three controls of one saved preference
+  // set, and the grid is the surface the reference shows them on.
+  const preferred = renderWith(normalizeFormats({ dateOrder: "day-first", monthName: true, separator: "/" }));
+  assert.match(preferred, /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?07\/Oct\/2026/);
+  assert.doesNotMatch(preferred, /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?2026-10-07/);
+
+  // The record keeps its ISO day, so going back to the defaults restores the
+  // canonical reading without any repair to the stored date.
+  assert.match(renderWith(DEFAULT_PRESENTATION.formats), /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?2026-10-07/);
+});
+
 test("Activity Grid exposes a localized edit action for persisted activity rows", () => {
   const state = {
     ...createWorkspaceState(
@@ -1865,6 +1912,8 @@ test("Gantt shades non-working periods from the persisted project calendar", () 
       holidays: ["2026-09-03"],
       workingDates: [],
       nonWorkingDates: [],
+      // No declared Hours per Time Period: the calendar offers no conversion basis.
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -1891,6 +1940,7 @@ test("Gantt applies persisted exception overrides over the snapshot shading", ()
       holidays: [],
       workingDates: ["2026-09-05"],
       nonWorkingDates: ["2026-09-04"],
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -1917,6 +1967,8 @@ test("Bars dialog can hide calendar non-working shading without touching bars or
       holidays: ["2026-09-03"],
       workingDates: [],
       nonWorkingDates: [],
+      // No declared Hours per Time Period: the calendar offers no conversion basis.
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },

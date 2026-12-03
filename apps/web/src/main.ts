@@ -97,8 +97,8 @@ import { mountAIActionPanel } from "./ai-action-panel.js";
 import { mountAIAssistantChatPanel } from "./ai-assistant-chat.js";
 import { mountScheduleCyclePanels } from "./schedule-cycle.js";
 import { mountWorkspaceCalendarPage } from "./workspace-calendars.js";
-import { loadAssignmentPeriods, mountWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
-import { mountWorkspaceResourcesPage } from "./workspace-resources.js";
+import { loadAssignmentPeriods, updateWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
+import { updateWorkspaceResourcesPage } from "./workspace-resources.js";
 import {
   LAYOUT_SELECTION_STORAGE_PREFIX,
   layoutDisplayName,
@@ -3142,6 +3142,10 @@ function renderApp(
       dataDate: projectDataDate,
       activities: state.activities,
       wbsNodes: state.wbsNodes,
+      // Edit > User Preferences previews on the project's own calendar: its date
+      // system and the Hours per Time Period the snapshot declares.
+      calendarMode: state.calendarMode,
+      calendarFactors: state.projectCalendar?.factors ?? null,
       shortcutOverrides: activeWorkspaceUserId ? readShortcutOverrides(activeWorkspaceUserId) : {},
     },
     {
@@ -3712,6 +3716,8 @@ function renderApp(
           transport: getDetailsTransport(),
           state: detailsState,
           canWrite: canWriteProject(activeWorkspaceRoles),
+          // The resources tab prints stored rates and costs in the preferred form.
+          formats: visualPreferences.presentation.formats,
         },
         (activityId) => renderApp(container, selectActivity(detailsState, activityId), persistence),
       );
@@ -4503,7 +4509,7 @@ function renderApp(
 
   const assignmentsPage = workspace.querySelector<HTMLElement>("[data-assignments-page]");
   if (assignmentsPage) {
-    mountWorkspaceAssignmentsPage(assignmentsPage, {
+    updateWorkspaceAssignmentsPage(assignmentsPage, {
       transport: aiTransport,
       context: state.context,
       locale: state.locale,
@@ -4513,15 +4519,19 @@ function renderApp(
         code: activity.code,
         name: activity.name,
       })),
+      // Edit > User Preferences governs the Units/Time and cost display form.
+      presentation: visualPreferences.presentation,
     });
   }
 
   const resourcesPage = workspace.querySelector<HTMLElement>("[data-resources-page]");
   if (resourcesPage) {
-    mountWorkspaceResourcesPage(resourcesPage, {
+    updateWorkspaceResourcesPage(resourcesPage, {
       transport: aiTransport,
       context: state.context,
       locale: state.locale,
+      // The usage profile prints the stored rate in the preferred form.
+      presentation: visualPreferences.presentation,
     });
   }
 
