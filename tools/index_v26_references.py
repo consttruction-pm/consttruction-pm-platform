@@ -23,6 +23,13 @@ For each document it writes ``docs/reference/help/<slug>/`` containing:
 ``DOCUMENTS`` records each committed copy's text encoding and JSON indent, so a
 rebuild is byte-comparable; ``--out`` writes elsewhere and leaves the tree alone.
 
+The committed text layer was produced with xpdf ``pdftotext`` 4.06: ``-layout``,
+``-enc Latin1`` for the four companion guides and ``-enc UTF-8`` for the Help,
+with CRLF folded to LF. Extraction therefore defaults to ``-layout`` and LF and
+both are settable (``--no-layout``, ``--line-endings``). Other builds (poppler,
+xpdf 3.x) indent and reflow the companion guides differently, so only xpdf 4.06
+reproduces those ``pages.txt`` files byte-for-byte.
+
 Nothing here is invented: an outline entry only records a title the PDF itself
 carries and the page that PDF destination points at. A document whose outline
 cannot be resolved is still indexed, but ``outline.json`` records the reason
@@ -92,6 +99,13 @@ DOCUMENTS: dict[str, dict[str, object]] = {
 }
 
 PDFTOTEXT_ENCODING = {"utf-8": "UTF-8", "latin1": "Latin1"}
+
+# The committed pages.txt files were produced with xpdf's pdftotext 4.06. Other
+# builds (poppler, xpdf 3.x) lay the same text out differently, so a rebuild on
+# another build is comparable per page but not byte-for-byte.
+REFERENCE_PDFTOTEXT = {"vendor": "xpdf", "version": "4.06"}
+
+LINE_ENDINGS = ("lf", "native")
 
 OBJ_RE = re.compile(rb"(\d+)\s+(\d+)\s+obj\b(.*?)endobj", re.DOTALL)
 OUTLINES_REF_RE = re.compile(rb"/Outlines\s+(\d+)\s+\d+\s+R")
@@ -455,6 +469,84 @@ def count_pages(pages_txt: str) -> int:
     return pages_txt.count("\f") or (1 if pages_txt.strip() else 0)
 
 
+def normalize_line_endings(data: bytes) -> bytes:
+    """Return ``data`` with CRLF and lone CR folded to LF.
+
+    pdftotext writes the platform line separator, so an unnormalized rebuild on
+    Windows would differ from the committed (LF) pages.txt for every document.
+    """
+    return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def pdftotext_command(
+    pdf: Path, out: Path, text_encoding: str, *, layout: bool = True
+) -> list[str]:
+    """The pdftotext invocation for one document, ``-layout`` first."""
+    command = ["pdftotext", "-q"]
+    if layout:
+        command.append("-layout")
+    command += ["-enc", PDFTOTEXT_ENCODING[text_encoding], str(pdf), str(out)]
+    return command
+
+
+def extract_pages_text(
+    pdf: Path,
+    out: Path,
+    *,
+    text_encoding: str,
+    layout: bool = True,
+    line_endings: str = "lf",
+) -> bytes:
+    """Run pdftotext into ``out`` and return its bytes, LF-normalized by default."""
+    subprocess.run(
+        pdftotext_command(pdf, out, text_encoding, layout=layout),
+        check=True,
+        capture_output=True,
+    )
+    data = out.read_bytes()
+    if line_endings == "lf":
+        normalized = normalize_line_endings(data)
+        if normalized != data:
+            out.write_bytes(normalized)
+        return normalized
+    return data
+
+
+def pdftotext_toolchain() -> dict:
+    """Identify the installed pdftotext build.
+
+    The reproduction gate can only demand byte-identical pages.txt from the
+    build that produced them (xpdf 4.06); poppler reports the same option set
+    but indents and reflows differently.
+    """
+    try:
+        completed = subprocess.run(
+            ["pdftotext", "-v"], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return {"available": False, "vendor": None, "version": None}
+    output = f"{completed.stdout or ''}{completed.stderr or ''}"
+    version_match = re.search(r"pdftotext version ([\w.]+)", output)
+    if "Poppler" in output:
+        vendor = "poppler"
+    elif "xpdf" in output.lower() or "Glyph & Cog" in output:
+        vendor = "xpdf"
+    else:
+        vendor = "unknown"
+    return {
+        "available": True,
+        "vendor": vendor,
+        "version": version_match.group(1) if version_match else None,
+    }
+
+
+def is_reference_extractor(toolchain: dict) -> bool:
+    return (
+        toolchain.get("vendor") == REFERENCE_PDFTOTEXT["vendor"]
+        and toolchain.get("version") == REFERENCE_PDFTOTEXT["version"]
+    )
+
+
 CHAPTER_RE = re.compile(r"^Chapter\s+(\d+)$")
 DIVIDER_RE = re.compile(r"^\d+$")
 
@@ -510,6 +602,8 @@ def index_document(
     text_encoding: str,
     json_indent: int,
     page_index: bool,
+    layout: bool = True,
+    line_endings: str = "lf",
 ) -> dict:
     filename = str(spec["pdf"])
     src = source / filename
@@ -522,20 +616,14 @@ def index_document(
         shutil.copy2(src, copied)
 
     text_out = target / "pages.txt"
-    subprocess.run(
-        [
-            "pdftotext",
-            "-q",
-            "-layout",
-            "-enc",
-            PDFTOTEXT_ENCODING[text_encoding],
-            str(copied),
-            str(text_out),
-        ],
-        check=True,
-        capture_output=True,
+    pages_bytes = extract_pages_text(
+        copied,
+        text_out,
+        text_encoding=text_encoding,
+        layout=layout,
+        line_endings=line_endings,
     )
-    pages_txt = text_out.read_text(encoding=text_encoding, errors="replace")
+    pages_txt = pages_bytes.decode(text_encoding, errors="replace")
     pages = count_pages(pages_txt)
 
     entries, outline_error = build_outline(copied)
@@ -594,6 +682,17 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         help="Override the per-document outline.json/index.json indent",
     )
+    parser.add_argument(
+        "--no-layout",
+        action="store_true",
+        help="Drop pdftotext -layout and keep the raw reading order",
+    )
+    parser.add_argument(
+        "--line-endings",
+        choices=LINE_ENDINGS,
+        default="lf",
+        help="Normalize pages.txt line endings (default lf, matching the committed files)",
+    )
     args = parser.parse_args(argv)
 
     source = Path(args.source)
@@ -614,6 +713,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.json_indent is not None
             else int(DOCUMENTS[slug]["json_indent"]),
             page_index=bool(DOCUMENTS[slug]["page_index"]),
+            layout=not args.no_layout,
+            line_endings=args.line_endings,
         )
         for slug in wanted
     ]

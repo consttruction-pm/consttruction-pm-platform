@@ -49,3 +49,25 @@ writes `outline.json` from the PDF's own bookmark tree. It never invents a title
 or a page: an entry that cannot be resolved is recorded without a `page` key. The
 parser was checked by reproducing the already-committed Help outline exactly
 (988/988 titles, depths and pages) before any other document was indexed.
+
+### Toolchain of these copies
+
+These exact flags produced the committed files; changing them changes the bytes:
+
+- **Extractor:** `pdftotext` from **xpdf 4.06** (the poppler build is not
+  byte-identical — see below), run with `-layout`.
+- **Encoding:** `-enc Latin1` for the four companion guides, `-enc UTF-8` for the
+  Help (recorded per document in `DOCUMENTS`).
+- **Line endings:** CRLF folded to LF. Extraction defaults to `--line-endings lf`
+  and `-layout`; `--no-layout` and `--line-endings native` exist only for
+  inspection.
+- **Page/bookmark counts:** `pdfinfo` is not installed on the reference machine,
+  so the page count is the form-feed count of `pages.txt` and bookmark counts come
+  from the PDF's own outline tree (`outline.json`); `qpdf` was used to inspect the
+  page tree where a count needed checking.
+
+`python3 tests/test_v26_reference_reproduction.py` re-extracts all five documents
+from the committed PDFs and compares their SHA-256 with the recorded values. A
+mismatch under poppler is reported as an environment limitation; a mismatch under
+xpdf 4.06 is a failure.
+

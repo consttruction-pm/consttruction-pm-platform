@@ -82,9 +82,13 @@
 | `visualizer-help-v26` | متفاوت (`a7dd8824…` vs `194985b7…`) | یکسان (`7812f465…`) | – |
 | `licensing-v26` | متفاوت (`9ce3af22…` vs `da035375…`) | یکسان (`7b021d99…`) | – |
 
-علت اختلاف pages.txt سندهای همراه: نسخهٔ pdftotext سازندهٔ فایل‌های commit‌شده
-همان poppler محلی نیست (خروجی poppler 21.09 و 22.02 محلی یکسان است، ولی
-فایل‌های commit‌شده indentation و بازچینش TOC متفاوت و انکودینگ Latin-1 دارند).
+علت اختلاف pages.txt سندهای همراه: سازندهٔ فایل‌های commit‌شده **xpdf 4.06** است
+(`-layout`، `-enc Latin1`، CRLF→LF)، نه poppler. با xpdf 4.06 روی ماشین محلی هر
+پنج سند بایت‌به‌بایت بازتولید شد (شاهد، ۲۰۲۶-۱۲-۰۳). poppler 22.02 همان flagها را
+می‌پذیرد ولی فقط `engineering-v26` را بایت‌به‌بایت می‌سازد و چهار سند همراه را با
+indentation و بازچینش TOC متفاوت برمی‌گرداند؛ این یک **محدودیت محیط** است، نه شکست
+بازتولید. تست `tests/test_v26_reference_reproduction.py` همین را اجرا می‌کند: با
+xpdf 4.06 عدم تطابق fail است و با build دیگر warning.
 
 ## GAPها
 
@@ -94,7 +98,9 @@
    `src/construction_pm/administration_persistence.py` هیچ نوع کد منبعی ندارد.
 3. **Administration Guide `G57530-01`** (۸۴ صفحه) در مخزن نیست؛ رجیستری آن را
    authoritative می‌داند ولی کپی محلی ندارد.
-4. **`pages.txt` چهار سند همراه** با ابزار محلی بایت‌به‌بایت بازتولید نمی‌شود.
+4. **`pages.txt` چهار سند همراه فقط با xpdf 4.06 بازتولید می‌شود** — با poppler
+   22.02 بایت‌به‌بایت نیست (محدودیت محیط؛ تست بازتولید آن را warning می‌کند و فقط
+   با xpdf 4.06 نامطابق را fail می‌داند).
 5. **`index.json` مهندسی** پیش از این هیچ سازنده‌ای در مخزن نداشت؛ اکنون
    `tools/index_v26_references.py` آن را می‌سازد (این patch).
 6. **اعداد bookmark رجیستری** (555/558، 94/99، 44/49، 10/15) با فایل‌های
@@ -124,7 +130,12 @@ cp docs/reference/help/*/*.pdf /tmp/v26-pdfs/
 python tools/index_v26_references.py --source /tmp/v26-pdfs --out /tmp/v26-repro
 sha256sum docs/reference/help/*/{pages.txt,outline.json,index.json} \
         /tmp/v26-repro/*/{pages.txt,outline.json,index.json}
+python3 tests/test_v26_reference_reproduction.py
 ```
 
-محیط مرجع این بازتولید: Python 3.12.16، poppler/pdftotext 22.02.0، qpdf 10.6.3.
-`--text-encoding` و `--json-indent` هر سند را می‌توان از خط فرمان override کرد.
+محیط مرجع بازتولید: Python 3.12.16 و **xpdf pdftotext 4.06** با `-layout`،
+`-enc Latin1` برای چهار سند همراه و `-enc UTF-8` برای Help، و CRLF→LF. `pdfinfo` در
+آن محیط نصب نیست؛ تعداد صفحه از شمارش form-feed در `pages.txt` و تعداد bookmark از
+outline خود PDF (و `qpdf` برای بررسی page tree) گرفته می‌شود. `--text-encoding`،
+`--json-indent`، `--no-layout` و `--line-endings` را می‌توان از خط فرمان override کرد.
+تست بازتولید: `python3 tests/test_v26_reference_reproduction.py`.
