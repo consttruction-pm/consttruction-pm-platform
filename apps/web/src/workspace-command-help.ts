@@ -169,6 +169,7 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "find.next": "Find Next is CUBI's activity search; no traceability topic names it",
   "forms.open": "CUBI forms catalogue; not a P6 Professional command",
   "help.about": "CUBI About dialog; not a P6 Professional window",
+  "help.context": "CUBI's F1 entry point; the topic it opens comes from the active window's traceability row",
   "help.documentation": "Opens CUBI's own documentation page, which is the destination rather than a P6 Professional command",
   "help.shortcuts": "CUBI shortcut dialog; not a P6 Professional window",
   "layout.line-numbers": "CUBI table option; no P6 Professional topic",

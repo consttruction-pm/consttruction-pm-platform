@@ -209,7 +209,9 @@ async function pressFor(page, { key, code, keyCode, modifiers = 0, selector, lab
 
 async function openShortcuts(page) {
   await focusShell(page);
-  await press(page, "F1", "F1", 112);
+  // Help v26 (p.85) makes F1 the active window's Help topic, so the shortcut
+  // list moved to the Help toolbar entry; this spec still exercises the dialog.
+  await page.click('[data-toolbar-command="toolbar.help"]');
   await page.waitForSelector('[data-desktop-dialog="shortcuts"][open]', "shortcuts dialog");
   await sleep(300);
 }

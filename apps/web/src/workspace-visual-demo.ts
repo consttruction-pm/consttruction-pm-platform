@@ -1263,7 +1263,7 @@ const MENUS: Array<{ id: string; label: Label; items: Array<{ label: Label; shor
     { label: { en: "Dictionaries…", fa: "واژه‌نامه‌ها…" }, action: { dialog: "dictionaries" } },
   ] },
   { id: "help", label: { en: "Help", fa: "راهنما" }, items: [
-    { label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, shortcut: "F1", action: { dialog: "shortcuts" } },
+    { label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, action: { dialog: "shortcuts" } },
     { label: { en: "Activity Network", fa: "شبکه فعالیت" }, action: { window: "network" } },
     { label: { en: "Trace Logic", fa: "ردیابی منطق" }, action: { window: "trace" } },
     { label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, action: { dialog: "about" } },
