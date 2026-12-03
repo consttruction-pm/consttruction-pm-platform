@@ -4,6 +4,7 @@ import test from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   ISSUE_API_VERSION,
+  ISSUE_REGISTER_MENUS,
   addIssueComment,
   buildIssuePayload,
   deleteIssue,
@@ -252,4 +253,22 @@ test("issue delete sends the revision and requires a truthful response", async (
   );
   assert.equal(bad.ok, false);
   assert.equal((bad as { ok: false; error: { code: string } }).error.code, "INVALID_ISSUE_DELETE_RESPONSE");
+});
+
+test("the issue row menu offers the Help p.89 Issue History command", () => {
+  const [menu] = ISSUE_REGISTER_MENUS;
+  assert.ok(menu);
+  assert.equal(menu.kind, "issue");
+  assert.equal(menu.rowSelector, "[data-issue-row]");
+  assert.equal(menu.rowIdAttribute, "data-issue-id");
+  assert.deepEqual(menu.commands.map((command) => command.command), ["issue.history"]);
+  const [history] = menu.commands;
+  assert.equal(history?.label.en, "Issue History");
+  assert.equal(history?.label.fa, "تاریخچهٔ مسئله");
+  // The command activates the History tab the details pane already renders.
+  assert.equal(history?.control, '[data-issue-tab="history"]');
+  assert.equal(history?.scope, "host");
+  assert.equal(history?.requiresWrite, undefined);
+  // Notify needs a notification transport, so no inert row is offered.
+  assert.equal(menu.commands.some((command) => command.command === "issue.notify"), false);
 });
