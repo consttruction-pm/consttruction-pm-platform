@@ -478,6 +478,8 @@ class PreviewStore:
                 team_id TEXT NOT NULL,
                 user_id TEXT NOT NULL,
                 role TEXT NOT NULL,
+                project_role TEXT NOT NULL DEFAULT 'viewer'
+                    CHECK (project_role IN ('viewer','planner','project_admin')),
                 status TEXT NOT NULL DEFAULT 'active',
                 scope_project_ids_json TEXT NOT NULL DEFAULT '[]',
                 PRIMARY KEY (tenant_id, team_id, user_id),
@@ -539,6 +541,15 @@ class PreviewStore:
                   )
                 """
             )
+        team_columns = {
+            str(row[1])
+            for row in self.connection.execute("PRAGMA table_info(preview_enterprise_team_membership)")
+        }
+        if "project_role" not in team_columns:
+            self.connection.execute(
+                "ALTER TABLE preview_enterprise_team_membership "
+                "ADD COLUMN project_role TEXT NOT NULL DEFAULT 'viewer'"
+            )
         # Older Preview deployments did not persist enterprise team rows.
         # These tables are the SQLite counterpart to the PostgreSQL membership
         # contract; account roles are never copied into project grants.
@@ -552,7 +563,7 @@ class PreviewStore:
             SELECT
                 er.tenant_id AS tenant_id,
                 json_extract(er.payload_json, '$.user_id') AS user_id,
-                json_extract(er.payload_json, '$.role') AS role,
+                COALESCE(json_extract(er.payload_json, '$.project_role'), 'viewer') AS project_role,
                 COALESCE(json_extract(er.payload_json, '$.status'), 'active') AS status,
                 scoped.value AS project_id
             FROM enterprise_records er,
@@ -776,7 +787,7 @@ class PreviewStore:
             (tenant_id, user_id, project_id),
         ).fetchall()
         rows = tuple(rows) + tuple(self.connection.execute(
-            "SELECT tm.role FROM preview_enterprise_team_membership tm "
+            "SELECT tm.project_role FROM preview_enterprise_team_membership tm "
             "JOIN preview_enterprise_team t "
             "ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
             "WHERE tm.tenant_id=? AND tm.user_id=? "
@@ -785,12 +796,14 @@ class PreviewStore:
             "WHERE value=?)",
             (tenant_id, user_id, project_id),
         ).fetchall())
-        mapping = {
-            "owner": "project_admin", "admin": "project_admin",
-            "project_manager": "planner", "approver": "viewer",
-            "field_worker": "viewer", "member": "viewer", "viewer": "viewer",
+        # Enterprise role and project role are distinct. Only the explicit
+        # project_role field grants Engineering project capabilities.
+        roles = {
+            str(row[0] or "viewer")
+            if str(row[0] or "viewer") in {"viewer", "planner", "project_admin"}
+            else "viewer"
+            for row in rows
         }
-        roles = {mapping.get(str(row[0]), "viewer") for row in rows}
         if "project_admin" in roles:
             return frozenset({"project_admin"})
         if "planner" in roles:
