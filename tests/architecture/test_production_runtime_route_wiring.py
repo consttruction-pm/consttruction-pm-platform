@@ -34,6 +34,11 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     "p6_financial_period_api": "financial-period register (Administration Periods tab)",
     "p6_formula_authority_api": "Formula editor validation authority",
     "p6_formula_column_api": "persisted formula columns",
+    # Project exchange is a persisted product surface: its catalogue, CSV/xlsx
+    # export, import preview/apply and run history are reachable only when the
+    # Exchange API reaches the router. Before this was required the deployed app
+    # answered ROUTE_NOT_FOUND for every /exchange route.
+    "exchange_api": "project exchange (dataset catalogue, export, import, run history)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -82,7 +87,6 @@ NO_COMPOSITION_KEYWORD = frozenset(
 KNOWN_UNMOUNTED_SURFACES = {
     "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
     "backup_api": "project backup/restore is preview-only",
-    "exchange_api": "project exchange (import/export bundle) is preview-only",
     "p6_activity_period_actual_api": "period actuals are written by the EVM path, not the router",
     "p6_activity_step_api": "activity step templates are preview-only",
     "p6_baseline_assignment_api": "baseline assignment inspection is preview-only",
@@ -214,3 +218,16 @@ def test_administration_routes_are_wired_in_production() -> None:
 def test_financial_period_routes_are_wired_in_production() -> None:
     keywords = _composition_keywords()
     assert "p6_financial_period_api" in keywords
+
+
+def test_exchange_routes_are_wired_in_production() -> None:
+    # The dataset catalogue, CSV/xlsx export, import preview/apply and run
+    # history all hang off this single keyword. Without it the deployed app
+    # answers ROUTE_NOT_FOUND for every /exchange route despite the handlers
+    # and repositories existing.
+    keywords = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    assert "exchange_api" in keywords
+    value = keywords["exchange_api"]
+    assert not (
+        isinstance(value, ast.Constant) and value.value is None
+    ), "production_runtime passes exchange_api=None"
