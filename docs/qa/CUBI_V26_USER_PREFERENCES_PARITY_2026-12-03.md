@@ -1,4 +1,4 @@
-# موج ۳–۶ — ممیزی و تکمیل «Setting User Preferences» بر پایه Help v26
+# موج ۳–۷ — ممیزی و تکمیل «Setting User Preferences» بر پایه Help v26
 
 تاریخ: ۲۰۲۶-۱۲-۰۳ · مرجع: P6 Professional Help v26 (G57535-02) بخش‌های *Setting User Preferences* (صفحات PDF 108–111: `define_user_preferences.htm`، «Define how to display time information»، «Specify a format for dates»، «Select a view currency»، «Specify a format for currency») و *Application preferences* (صفحه PDF 81: «Define how to display codes»، `P6 code dictionaries` و `Assign a code value to an activity`) · شاخه: `audit/v26-keyboard-parity-2026-12-01` · PR: #2215 (باز) · Issue چک‌پوینت: #2212
 

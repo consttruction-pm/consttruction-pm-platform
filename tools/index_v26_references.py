@@ -7,16 +7,21 @@ machines. ``docs/reference/help/engineering-v26`` already does that for the
 815-page P6 Professional Help: the PDF is committed and shipped with a page
 text layer and a bookmark outline.
 
-This tool builds the same three artifacts for every other document in the v26
-set, from a local folder that holds the official PDFs::
+This tool rebuilds every document in the v26 set - the Help included - from a
+local folder that holds the official PDFs::
 
     python tools/index_v26_references.py --source "D:/کنترل پروژه"
+    python tools/index_v26_references.py --source <pdfs> --out /tmp/v26-repro
 
 For each document it writes ``docs/reference/help/<slug>/`` containing:
 
 * ``<original>.pdf``   - the official PDF, verbatim
 * ``pages.txt``        - ``pdftotext -layout`` output, ``\\f`` between pages
 * ``outline.json``     - the PDF bookmark tree (same schema as engineering-v26)
+* ``index.json``       - per-page heading digest (Help only)
+
+``DOCUMENTS`` records each committed copy's text encoding and JSON indent, so a
+rebuild is byte-comparable; ``--out`` writes elsewhere and leaves the tree alone.
 
 Nothing here is invented: an outline entry only records a title the PDF itself
 carries and the page that PDF destination points at. A document whose outline
@@ -38,29 +43,55 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / "docs" / "reference" / "help"
 
-# slug -> (pdf filename, human document name, edition marker)
-DOCUMENTS: dict[str, tuple[str, str, str]] = {
-    "user-guide-v26": (
-        "p6-professional-user-guide.pdf",
-        "P6 Professional User Guide",
-        "V26",
-    ),
-    "reporting-guide-v26": (
-        "p6-professional-reporting-guide.pdf",
-        "P6 Professional Reporting Guide",
-        "V26",
-    ),
-    "visualizer-help-v26": (
-        "p6-visualizer-help.pdf",
-        "P6 Visualizer Help",
-        "V26",
-    ),
-    "licensing-v26": (
-        "p6-professional-licensing-information-user-manual.pdf",
-        "P6 Professional Licensing Information User Manual",
-        "V26",
-    ),
+# Each document records the exact serialization its committed copy uses, so a
+# rebuild is byte-comparable instead of merely similar:
+#   text_encoding  - encoding passed to pdftotext (-enc) and used to read it back
+#   json_indent    - indent for outline.json/index.json
+#   page_index     - also write index.json (per-page heading digest)
+DOCUMENTS: dict[str, dict[str, object]] = {
+    "engineering-v26": {
+        "pdf": "P6_PROFESSIONAL_HELP_G57535-02.pdf",
+        "document": "P6 Professional Help",
+        "edition": "V26",
+        "text_encoding": "utf-8",
+        "json_indent": 0,
+        "page_index": True,
+    },
+    "user-guide-v26": {
+        "pdf": "p6-professional-user-guide.pdf",
+        "document": "P6 Professional User Guide",
+        "edition": "V26",
+        "text_encoding": "latin1",
+        "json_indent": 1,
+        "page_index": False,
+    },
+    "reporting-guide-v26": {
+        "pdf": "p6-professional-reporting-guide.pdf",
+        "document": "P6 Professional Reporting Guide",
+        "edition": "V26",
+        "text_encoding": "latin1",
+        "json_indent": 1,
+        "page_index": False,
+    },
+    "visualizer-help-v26": {
+        "pdf": "p6-visualizer-help.pdf",
+        "document": "P6 Visualizer Help",
+        "edition": "V26",
+        "text_encoding": "latin1",
+        "json_indent": 1,
+        "page_index": False,
+    },
+    "licensing-v26": {
+        "pdf": "p6-professional-licensing-information-user-manual.pdf",
+        "document": "P6 Professional Licensing Information User Manual",
+        "edition": "V26",
+        "text_encoding": "latin1",
+        "json_indent": 1,
+        "page_index": False,
+    },
 }
+
+PDFTOTEXT_ENCODING = {"utf-8": "UTF-8", "latin1": "Latin1"}
 
 OBJ_RE = re.compile(rb"(\d+)\s+(\d+)\s+obj\b(.*?)endobj", re.DOTALL)
 OUTLINES_REF_RE = re.compile(rb"/Outlines\s+(\d+)\s+\d+\s+R")
@@ -424,11 +455,67 @@ def count_pages(pages_txt: str) -> int:
     return pages_txt.count("\f") or (1 if pages_txt.strip() else 0)
 
 
-def index_document(slug: str, filename: str, document: str, edition: str, source: Path) -> dict:
+CHAPTER_RE = re.compile(r"^Chapter\s+(\d+)$")
+DIVIDER_RE = re.compile(r"^\d+$")
+
+
+def _display_path(target: Path) -> str:
+    try:
+        return str(target.relative_to(ROOT)).replace("\\", "/")
+    except ValueError:
+        return str(target)
+
+
+def build_page_index(pages_txt: str) -> dict:
+    """Per-page digest: the first four non-empty lines, the heading and the chapter.
+
+    The heading is the second line on a chapter opener (``Chapter N``) and the
+    first line everywhere else; a page that only carries a divider number
+    (``2``) stays outside the chapter. This mirrors the committed
+    ``engineering-v26/index.json`` exactly.
+    """
+    chapters: list[dict] = []
+    seen_chapters: set[int] = set()
+    pages: list[dict] = []
+    bodies = pages_txt.split("\f")
+    if bodies and not bodies[-1].strip():
+        bodies = bodies[:-1]
+    for number, body in enumerate(bodies, start=1):
+        lines = [line.strip() for line in body.splitlines() if line.strip()][:4]
+        chapter = None
+        heading = lines[0] if lines else ""
+        if lines:
+            if DIVIDER_RE.match(lines[0]) or CHAPTER_RE.match(lines[0]):
+                heading = lines[1] if len(lines) > 1 else lines[0]
+            opener = CHAPTER_RE.match(lines[0])
+            if opener:
+                chapter = int(opener.group(1))
+                heading = lines[1] if len(lines) > 1 else lines[0]
+                if chapter not in seen_chapters:
+                    seen_chapters.add(chapter)
+                    chapters.append(
+                        {"number": chapter, "page": number, "runningHeader": heading}
+                    )
+        pages.append(
+            {"page": number, "chapter": chapter, "heading": heading, "lines": lines}
+        )
+    return {"chapters": chapters, "pages": pages}
+
+
+def index_document(
+    slug: str,
+    spec: dict,
+    source: Path,
+    out_root: Path,
+    text_encoding: str,
+    json_indent: int,
+    page_index: bool,
+) -> dict:
+    filename = str(spec["pdf"])
     src = source / filename
     if not src.exists():
         return {"slug": slug, "status": "MISSING", "file": filename}
-    target = REF / slug
+    target = out_root / slug
     target.mkdir(parents=True, exist_ok=True)
     copied = target / filename
     if not copied.exists() or copied.stat().st_size != src.stat().st_size:
@@ -436,17 +523,25 @@ def index_document(slug: str, filename: str, document: str, edition: str, source
 
     text_out = target / "pages.txt"
     subprocess.run(
-        ["pdftotext", "-q", "-layout", str(copied), str(text_out)],
+        [
+            "pdftotext",
+            "-q",
+            "-layout",
+            "-enc",
+            PDFTOTEXT_ENCODING[text_encoding],
+            str(copied),
+            str(text_out),
+        ],
         check=True,
         capture_output=True,
     )
-    pages_txt = text_out.read_text(encoding="utf-8", errors="replace")
+    pages_txt = text_out.read_text(encoding=text_encoding, errors="replace")
     pages = count_pages(pages_txt)
 
     entries, outline_error = build_outline(copied)
     payload: dict = {
-        "document": document,
-        "edition": edition,
+        "document": spec["document"],
+        "edition": spec["edition"],
         "pdf": filename,
         "pages": pages,
         "entries": entries,
@@ -454,17 +549,26 @@ def index_document(slug: str, filename: str, document: str, edition: str, source
     if outline_error:
         payload["outline_error"] = outline_error
     (target / "outline.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8"
+        json.dumps(payload, ensure_ascii=False, indent=json_indent), encoding="utf-8"
     )
-    return {
+    result = {
         "slug": slug,
         "status": "INDEXED",
         "file": filename,
         "pages": pages,
         "bookmarks": len(entries),
         "outline_error": outline_error,
-        "path": str(target.relative_to(ROOT)).replace("\\", "/"),
+        "text_encoding": text_encoding,
+        "json_indent": json_indent,
+        "path": _display_path(target),
     }
+    if page_index:
+        digest = build_page_index(pages_txt)
+        (target / "index.json").write_text(
+            json.dumps(digest, ensure_ascii=False), encoding="utf-8"
+        )
+        result["chapters"] = len(digest["chapters"])
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -476,6 +580,20 @@ def main(argv: list[str] | None = None) -> int:
         choices=sorted(DOCUMENTS),
         help="Index only the named slug (repeatable)",
     )
+    parser.add_argument(
+        "--out",
+        help="Write artifacts here instead of docs/reference/help (keeps the tree untouched)",
+    )
+    parser.add_argument(
+        "--text-encoding",
+        choices=sorted(PDFTOTEXT_ENCODING),
+        help="Override the per-document pages.txt encoding",
+    )
+    parser.add_argument(
+        "--json-indent",
+        type=int,
+        help="Override the per-document outline.json/index.json indent",
+    )
     args = parser.parse_args(argv)
 
     source = Path(args.source)
@@ -483,9 +601,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"source folder not found: {source}", file=sys.stderr)
         return 2
 
+    out_root = Path(args.out) if args.out else REF
     wanted = args.only or sorted(DOCUMENTS)
     results = [
-        index_document(slug, *DOCUMENTS[slug], source=source)
+        index_document(
+            slug,
+            DOCUMENTS[slug],
+            source=source,
+            out_root=out_root,
+            text_encoding=args.text_encoding or str(DOCUMENTS[slug]["text_encoding"]),
+            json_indent=args.json_indent
+            if args.json_indent is not None
+            else int(DOCUMENTS[slug]["json_indent"]),
+            page_index=bool(DOCUMENTS[slug]["page_index"]),
+        )
         for slug in wanted
     ]
     for item in results:
