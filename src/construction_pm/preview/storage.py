@@ -475,6 +475,17 @@ class PreviewStore:
                 registered_at TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id)
             );
+            CREATE TABLE IF NOT EXISTS project_org_binding (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                organization TEXT NOT NULL,
+                eps_id TEXT NOT NULL DEFAULT '',
+                discipline TEXT NOT NULL DEFAULT '',
+                project_type TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id)
+            );
             """
         )
         # Existing preview databases predate project metadata; add the columns in
