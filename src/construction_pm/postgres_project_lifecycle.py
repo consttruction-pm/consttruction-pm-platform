@@ -283,7 +283,7 @@ class PostgresProjectRepository(ProjectRepository):
         if self.is_shared_reference_project(tenant_id, project_id):
             return frozenset({"viewer"})
         org_rows = self._connection.execute(
-            "SELECT tm.role FROM enterprise_team_memberships tm "
+            "SELECT tm.project_role FROM enterprise_team_memberships tm "
             "JOIN enterprise_teams t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
             "WHERE tm.tenant_id=%s AND tm.user_id=%s "
             "AND tm.status='active' AND t.status='active' "
@@ -291,7 +291,7 @@ class PostgresProjectRepository(ProjectRepository):
             (tenant_id, user_id, project_id),
         ).fetchall()
         record_rows = self._connection.execute(
-            "SELECT er.payload_json::jsonb->>'role' FROM enterprise_records er "
+            "SELECT er.payload_json::jsonb->>'project_role' FROM enterprise_records er "
             "WHERE er.tenant_id=%s AND er.kind='memberships' AND er.deleted_at IS NULL "
             "AND er.payload_json::jsonb->>'user_id'=%s "
             "AND COALESCE(er.payload_json::jsonb->>'status','active')='active' "
@@ -300,16 +300,15 @@ class PostgresProjectRepository(ProjectRepository):
         ).fetchall()
         org_rows = tuple(org_rows) + tuple(record_rows)
         if org_rows:
-            mapped = {
-                "owner": "project_admin",
-                "admin": "project_admin",
-                "project_manager": "planner",
-                "approver": "viewer",
-                "field_worker": "viewer",
-                "member": "viewer",
-                "viewer": "viewer",
+            # Only the explicit P6 project-role field controls Engineering.
+            # Organization/team roles are for Enterprise administration and
+            # never become implicit planner or project-admin grants.
+            roles = {
+                str(row[0] or "viewer")
+                if str(row[0] or "viewer") in {"viewer", "planner", "project_admin"}
+                else "viewer"
+                for row in org_rows
             }
-            roles = {mapped.get(str(row[0]), "viewer") for row in org_rows}
             if "project_admin" in roles:
                 return frozenset({"project_admin"})
             if "planner" in roles:
