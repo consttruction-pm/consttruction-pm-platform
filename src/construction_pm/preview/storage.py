@@ -1507,6 +1507,14 @@ class PreviewProjectRepository:
     def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
         return self.store.is_personal_owner(tenant_id, project_id, user_id)
 
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        return self.store.project_roles_for_user(tenant_id, project_id, user_id)
+
+    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
+        return self.store.is_personal_owner(tenant_id, project_id, user_id)
+
     def create_for_user(
         self,
         tenant_id: str,
@@ -1659,7 +1667,10 @@ class PreviewProjectRepository:
         )
         if not updated:
             return None
-        return self.store.get_for_user(tenant_id, project_id, user_id)
+        return (
+            self.store.get_for_tenant(tenant_id, project_id)
+            if platform_owner else self.store.get_for_user(tenant_id, project_id, user_id)
+        )
 
     def set_status_for_user(
         self,
