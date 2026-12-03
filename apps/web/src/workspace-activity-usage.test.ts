@@ -225,3 +225,31 @@ test("activity usage preferences round-trip per tenant and project and survive f
   assert.deepEqual(readActivityUsagePrefs(broken, context), ACTIVITY_USAGE_DEFAULT_PREFS);
   assert.deepEqual(storeActivityUsagePrefs(broken, context, { metric: "cost", scope: "selected" }), { metric: "cost", scope: "selected" });
 });
+
+test("activity usage profile applies the Profile Options legend, 3D bars and background", () => {
+  const html = renderActivityUsage({
+    view: "profile",
+    source: source(),
+    activities,
+    selectedIds: [],
+    locale: "en",
+    prefs: { metric: "units", scope: "all" },
+    profileOptions: { showLegend: true, threeDBars: true, backgroundColor: "#102030" },
+  });
+  assert.match(html, /class="cp-usage-profile-chart is-3d" data-usage-profile-chart style="background-color:#102030"/);
+  assert.match(html, /data-usage-profile-legend/);
+  assert.match(html, /Units per stored period/);
+  // Help p.396 options are presentation-only: the bars keep the same stored values.
+  assert.match(html, /data-usage-profile-bar data-period-start="2026-10-01" data-value="9"/);
+  const plain = renderActivityUsage({
+    view: "profile",
+    source: source(),
+    activities,
+    selectedIds: [],
+    locale: "en",
+    prefs: { metric: "units", scope: "all" },
+  });
+  assert.doesNotMatch(plain, /data-usage-profile-legend/);
+  assert.doesNotMatch(plain, /is-3d/);
+  assert.doesNotMatch(plain, /background-color:/);
+});

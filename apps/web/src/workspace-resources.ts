@@ -21,6 +21,18 @@ import {
   type ResourceUsageStatus,
   type ResourceUsageTimescale,
 } from "./resource-usage.js";
+import { anchorPoint, openContextMenu } from "./workspace-context-menu.js";
+import {
+  openProfileOptionsDialog,
+  PROFILE_OPTIONS_DEFAULTS,
+  profileChartBackground,
+  profileChartClassName,
+  profileOptionsMenuItems,
+  readProfileOptions,
+  renderProfileLegend,
+  storeProfileOptions,
+  type ProfileOptions,
+} from "./workspace-profile-options.js";
 
 export const RESOURCE_API_VERSION = "p6-resource-api.v1";
 export const RESOURCE_CAPACITY_READ_API_VERSION = "p6-resource-capacity-read-api.v1";
@@ -747,6 +759,13 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
+  const currentProfileOptions = (): ProfileOptions => {
+    try {
+      return readProfileOptions(window.localStorage, context, "resource-usage");
+    } catch {
+      return { ...PROFILE_OPTIONS_DEFAULTS };
+    }
+  };
   const selected = (): ResourceRow | null => state.rows.find((row) => row.resourceId === state.selectedId) ?? null;
   const typeLabel = (type: ResourceType): string => type === "labor"
     ? say("Labor", "نیروی کار")
@@ -1146,10 +1165,13 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
         <span class="cp-usage-bar-label">${escapeHtml(label)}</span>
       </div>`;
     }).join("");
+    const chartOptions = currentProfileOptions();
+    const chartBackground = profileChartBackground(chartOptions);
     const chart = `<div class="cp-usage-chart-head"><strong>${escapeHtml(say("Stored usage profile", "نمای استفادهٔ ذخیره‌شده"))}</strong><label>${escapeHtml(say("Timescale", "مقیاس زمانی"))}<select data-resource-usage-timescale>${timescaleOptions.map(([value, label]) => `<option value="${value}" ${state.usageTimescale === value ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select></label></div>
-      <div class="cp-usage-chart" data-resource-usage-chart data-timescale="${state.usageTimescale}" role="img" aria-label="${escapeHtml(say("Stored demand units per display bucket", "واحد تقاضای ذخیره‌شده در هر بازهٔ نمایش"))}">
+      <div class="${profileChartClassName("cp-usage-chart", chartOptions)}" data-resource-usage-chart data-timescale="${state.usageTimescale}"${chartBackground ? ` style="${chartBackground}"` : ""} role="img" aria-label="${escapeHtml(say("Stored demand units per display bucket", "واحد تقاضای ذخیره‌شده در هر بازهٔ نمایش"))}">
         <div class="cp-usage-chart-bars">${bars}</div>
       </div>
+      ${chartOptions.showLegend ? renderProfileLegend("resource-usage", locale) : ""}
       <p class="cp-calendar-hint" data-resource-usage-chart-hint>${escapeHtml(say(
         "Each bar sums the stored period values whose start falls in the bucket. A stored amount is never spread across days and no bucket width is inferred; overallocation is still evaluated per stored period in the table below.",
         "هر ستون مقادیر دوره‌های ذخیره‌شده‌ای را جمع می‌زند که شروع آن‌ها در آن بازه قرار دارد. مقدار ذخیره‌شده هرگز در روزها پخش نمی‌شود و عرض بازه استنتاج نمی‌گردد؛ اضافه‌تخصیص همچنان برای هر دورهٔ ذخیره‌شده در جدول زیر ارزیابی می‌شود.",
@@ -1347,6 +1369,43 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     if (action === "reload") {
       void reload(state.selectedId);
     }
+  });
+
+  host.addEventListener("contextmenu", (event) => {
+    const target = event.target as HTMLElement | null;
+    const chart = target && typeof target.closest === "function"
+      ? target.closest<HTMLElement>("[data-resource-usage-chart]")
+      : null;
+    if (!chart) return;
+    event.preventDefault();
+    const point = event as MouseEvent;
+    const fallback = anchorPoint(chart);
+    openContextMenu({
+      x: Number.isFinite(point.clientX) ? point.clientX : fallback.x,
+      y: Number.isFinite(point.clientY) ? point.clientY : fallback.y,
+      anchor: chart,
+      focusFirst: false,
+      kind: "resource-usage-profile",
+      label: say("Resource Usage Profile", "نیم‌رخ مصرف منابع"),
+      direction: locale.split("-")[0] === "fa" ? "rtl" : "ltr",
+      items: profileOptionsMenuItems("resource-usage", locale),
+      onCommand: () => {
+        openProfileOptionsDialog({
+          host,
+          surface: "resource-usage",
+          locale,
+          options: currentProfileOptions(),
+          onApply: ({ options }) => {
+            try {
+              storeProfileOptions(window.localStorage, context, "resource-usage", options);
+            } catch {
+              // Presentation-only preference; the choice still applies to this render.
+            }
+            render();
+          },
+        });
+      },
+    });
   });
 
   host.addEventListener("change", (event) => {
