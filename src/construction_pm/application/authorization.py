@@ -59,14 +59,35 @@ class AuthorizationPolicy(Protocol):
 
 PLATFORM_OWNER_ROLE = "global_admin"
 
+# The project roles an account owner holds in every project of its tenant.
+# ``project_admin`` already carries every project permission, so the owner
+# never depends on an extra allow-list branch in the policy.
+PLATFORM_OWNER_PROJECT_ROLES = frozenset({"planner", "project_admin"})
+
+
+def is_platform_owner(roles: FrozenSet[str]) -> bool:
+    return PLATFORM_OWNER_ROLE in roles
+
+
+def effective_project_roles(roles: FrozenSet[str]) -> FrozenSet[str]:
+    """Return the roles a session holds in a project.
+
+    The platform owner is not a project membership; its effective project role
+    is the administrator/planner pair, granted in every project of the tenant.
+    Ordinary sessions keep exactly the roles the session service issued.
+    """
+    if is_platform_owner(roles):
+        return frozenset(roles) | PLATFORM_OWNER_PROJECT_ROLES
+    return frozenset(roles)
+
 
 class RoleBasedAuthorizationPolicy:
     """Framework/provider-neutral role-to-permission policy.
 
     ``global_admin`` is the tenant's platform owner and is deliberately absent
     from the P6 administration matrix, which documents only the project roles.
-    An owner still has to operate the projects it administers, so the role is
-    granted every permission here instead of being appended to the matrix.
+    The policy evaluates the owner's effective project roles instead of adding
+    a separate all-permissions branch, so the matrix and enforcement agree.
     """
 
     def __init__(self, role_permissions: dict[str, FrozenSet[Permission]]) -> None:
@@ -77,13 +98,12 @@ class RoleBasedAuthorizationPolicy:
 
     def is_allowed(self, context: AuthorizationContext, permission: Permission) -> bool:
         context.validate()
-        if PLATFORM_OWNER_ROLE in context.roles:
-            return True
         if context.shared_reference and permission is Permission.PROJECT_READ:
             return True
+        roles = effective_project_roles(context.roles)
         return any(
             permission in self._role_permissions.get(role, frozenset())
-            for role in context.roles
+            for role in roles
         )
 
     def require(self, context: AuthorizationContext, permission: Permission) -> None:

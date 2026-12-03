@@ -21,6 +21,15 @@ RUNTIME = (
     / "production_runtime.py"
 )
 
+# Every optional surface the router mounts behind a ``not None`` guard and the
+# keyword that enables it. A new admin or product surface belongs here in the
+# same change that adds its router branch.
+REQUIRED_COMPOSITION_KEYWORDS = {
+    "administration_api": "project Administration (matrix, preferences, dictionary, audit)",
+    "p6_formula_authority_api": "Formula editor validation authority",
+    "p6_formula_column_api": "persisted formula columns",
+}
+
 
 def _composition_keywords() -> set[str]:
     tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
@@ -40,3 +49,15 @@ def test_formula_column_routes_are_wired_in_production() -> None:
     # the Formula editor; without both kwargs the routes are ROUTE_NOT_FOUND.
     assert "p6_formula_column_api" in keywords
     assert "p6_formula_authority_api" in keywords
+
+
+def test_administration_routes_are_wired_in_production() -> None:
+    keywords = _composition_keywords()
+    missing = sorted(set(REQUIRED_COMPOSITION_KEYWORDS) - keywords)
+    assert not missing, (
+        "production_runtime leaves these surfaces half-wired (ROUTE_NOT_FOUND): "
+        + ", ".join(
+            f"{keyword} ({REQUIRED_COMPOSITION_KEYWORDS[keyword]})"
+            for keyword in missing
+        )
+    )
