@@ -4,7 +4,16 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`
 **State rule:** Only merged-main behavior counts as implemented completion. PR/branch and documentation-only progress is not product completion.
 
-**P0 — Shared Scheduling Core Performance & Adaptive Execution (2026-11-16)**
+## Official Preview reference — owner decision 2026-12-01
+
+- **Decision (product owner, binding):** the single official CUBI Preview entry for all audits, development and UI testing is now **`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app/login?next=/workbench`**. The previous canonical alias `https://cubi-web-preview-git-feat-vercel-p-8eb184-foroughichamshir-7811.vercel.app` is retired and must not be used for any new test or acceptance claim. A newer explicit product-owner instruction overrides the older repository standard.
+- **Why the old alias was retired:** this same ledger recorded it returning HTTP 404 `DEPLOYMENT_NOT_FOUND` on 2026-11-26 and again in the Stage D entry, and the alias belongs to a Vercel team whose account is not connected to GitHub, so it could not be re-aliased from the sandbox. The owner-designated main alias answers HTTP 200 with the sign-in page and its `/api/health/ready` has been observed reporting schema 16 / 95 tables.
+- **Files changed by this reference reconciliation:** `docs/standards/CUBI_PAGE_BY_PAGE_DESIGN_AND_ACCEPTANCE.md` (section 1), `AGENTS.md` (the one-official-Preview paragraph), `scripts/verify_preview_runtime.py` (docstring `--base-url` example only; no behavioural change). This ledger entry is the fourth change.
+- **Evidence-environment labels are now mandatory** (`STATIC` / `LOCAL_RUNTIME` / `OFFICIAL_PREVIEW`), and documenting the official URL is explicitly **not** proof of the served build. `Last-Modified`, `X-Vercel-Cache`, `Age` and commit-time correlation are rejected as SHA evidence.
+- **Reviewed and deliberately left unchanged:** dated historical evidence records (`docs/workspace/evidence/**`, `docs/qa/ACTIVITIES_V26_COMPLIANCE_MATRIX_2026-11-08.md`, `docs/implementation/P0_STAGE0_REPOSITORY_AUDIT_2026-11-24.md`, `docs/traceability/pages/ENT-07-projects-register.md`, `docs/cubisite/**` and the dated entries in this ledger) keep their recorded URLs because rewriting captured evidence would falsify it; `apps/web/scripts/vercel-project-build.mjs` line 41 and `docs/deploy/PRODUCTION_VERCEL.md` refer to the public-site/production origin, not the official Preview designation, and changing them would alter deploy behaviour, which is outside this audit phase.
+- **Still BLOCKED:** the served commit of the official Preview is unproven. No Vercel token or CLI session exists in this environment, the alias exposes no version endpoint, `/api/health` answers `401 SESSION_REQUIRED`, and the GitHub Deployments API lists only `github-pages` environments. Live-Preview behavioural claims therefore remain `BLOCKED` until the owner supplies credentials and an independent SHA proof; static audits and local-runtime E2E continue in the meantime and are recorded separately.
+
+## P0 — Shared Scheduling Core Performance & Adaptive Execution (2026-11-16)
 
 - **Priority:** P0, highest CUBI Engineering priority; tracked by [Issue #1992](https://github.com/consttruction-pm/consttruction-pm-platform/issues/1992).
 - **Canonical assessment:** [P0 Scheduling Core Optimization Feasibility](../engineering/P0_SCHEDULING_CORE_OPTIMIZATION_FEASIBILITY_2026-11-16.md).
