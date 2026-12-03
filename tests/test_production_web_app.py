@@ -586,20 +586,20 @@ def test_enterprise_public_entry_pages_render_without_a_session(app):
         assert b"CUBI Enterprise Workbench" in body
 
 
-def test_a_session_without_an_enterprise_entitlement_cannot_open_the_data_area(app):
+def test_authenticated_personal_user_can_open_enterprise_shell_without_org_membership(app):
     cookie, _ = login(app)
     status, headers, body = call(app, "GET", "/cubi/enterprise/dashboard", cookie=cookie)
-    assert status == 303
-    assert headers["location"][0] == "/workbench/"
-
-    # The session keeps working inside the Enterprise document itself: the
-    # public entry page is a signed-in document, not Engineering.
-    status, headers, body = call(app, "GET", "/cubi/login", cookie=cookie)
     assert status == 200
     assert headers["content-type"] == ["text/html; charset=utf-8"]
     assert headers["cache-control"] == ["no-store"]
     assert b"CUBI Enterprise Workbench" in body
     assert b"CUBI Workspace" not in body
+
+    # The public entry page remains available to the same authenticated user.
+    status, headers, body = call(app, "GET", "/cubi/login", cookie=cookie)
+    assert status == 200
+    assert headers["content-type"] == ["text/html; charset=utf-8"]
+    assert headers["cache-control"] == ["no-store"]
 
 
 def test_static_site_maps_the_enterprise_document_not_the_engineering_shell(site_root: Path):
