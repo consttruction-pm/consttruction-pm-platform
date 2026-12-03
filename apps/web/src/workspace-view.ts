@@ -2338,9 +2338,27 @@ function ganttScaleItems(state: WorkspaceState): ContextMenuItem[] {
     }));
 }
 
+function ganttZoomItems(state: WorkspaceState): ContextMenuItem[] {
+  // Help v26 p.379: the Layout right-click menu carries Zoom In / Zoom Out.
+  // Zoom is the Gantt timescale itself, so the row targets another scale and
+  // is disabled at the day end (already finest) or the year end (already
+  // coarsest) instead of silently doing nothing.
+  const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
+  const index = order.indexOf(state.ganttScale);
+  return [
+    contextItem(state, "view.zoom-in", { en: "Zoom In", fa: "بزرگ‌نمایی" }, "zoomIn", {
+      disabled: index >= order.length - 1,
+    }),
+    contextItem(state, "view.zoom-out", { en: "Zoom Out", fa: "کوچک‌نمایی" }, "zoomOut", {
+      disabled: index <= 0,
+    }),
+  ];
+}
+
 function ganttEmptyMenuItems(state: WorkspaceState): ContextMenuItem[] {
   return [
     ...ganttScaleItems(state),
+    ...ganttZoomItems(state),
     contextItem(state, "layout-options", { en: "Timescale…", fa: "مقیاس زمانی…" }, "calendar", { separator: true }),
     contextItem(state, "bars", { en: "Bar Styles…", fa: "سبک میله‌ها…" }, "bars"),
     contextItem(state, "font-row", ACTIVITY_CONTEXT_LABELS.fontRow, "font"),
@@ -2356,6 +2374,7 @@ function ganttTimescaleMenuItems(state: WorkspaceState): ContextMenuItem[] {
   return [
     contextItem(state, "layout-options", { en: "Timescale…", fa: "مقیاس زمانی…" }, "calendar"),
     ...ganttScaleItems(state),
+    ...ganttZoomItems(state),
     contextItem(state, "relationships", { en: "Show Relationships", fa: "نمایش روابط" }, "link", { checked: state.showGanttRelationships, separator: true }),
   ];
 }
@@ -2622,6 +2641,14 @@ function runWorkspaceMenuCommand(
     case "relationship-successor":
       if (relationship) options.onActivitySelect?.(relationship.successorId);
       return;
+    case "view.zoom-in":
+    case "view.zoom-out": {
+      const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
+      const index = order.indexOf(state.ganttScale);
+      const next = order[Math.min(order.length - 1, Math.max(0, index + (command === "view.zoom-in" ? 1 : -1)))];
+      if (next !== state.ganttScale) options.onGanttScaleChange?.(next);
+      return;
+    }
     default:
       if (command.startsWith("scale-")) {
         const mode = command.slice("scale-".length);

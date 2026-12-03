@@ -2756,6 +2756,48 @@ test("activity context menu exposes the reference commands, real ones enabled an
   assert.ok(!linkCommands.includes("edit.cut"), "relationship menus must not carry activity-only commands");
 });
 
+test("Gantt layout right-click carries Zoom In and Zoom Out at the timescale limits", () => {
+  const month = wbsActivityState();
+  const monthItems = workspaceMenuItems(
+    { state: month, options: {} },
+    { kind: "gantt-timescale", anchor: {} as HTMLElement },
+  );
+  const monthByCommand = new Map(monthItems.map((item) => [item.command, item]));
+  // Help v26 p.379: Zoom In/Out live on the Gantt layout right-click.
+  for (const command of ["view.zoom-in", "view.zoom-out"]) {
+    const item = monthByCommand.get(command);
+    assert.ok(item, `missing ${command}`);
+    assert.notEqual(item?.disabled, true, `${command} is live between the limits`);
+    assert.equal(item?.icon, command === "view.zoom-in" ? "zoomIn" : "zoomOut");
+  }
+  assert.equal(monthByCommand.get("view.zoom-in")?.label, "Zoom In");
+  assert.equal(monthByCommand.get("view.zoom-out")?.label, "Zoom Out");
+  // Day is the finest scale and year the coarsest, so one end of each pair is
+  // gated with a real disabled state rather than a command that does nothing.
+  const day = { ...month, ganttScale: "day" as const };
+  const dayByCommand = new Map(workspaceMenuItems(
+    { state: day, options: {} },
+    { kind: "gantt-timescale", anchor: {} as HTMLElement },
+  ).map((item) => [item.command, item]));
+  assert.equal(dayByCommand.get("view.zoom-in")?.disabled, true);
+  assert.notEqual(dayByCommand.get("view.zoom-out")?.disabled, true);
+  const year = { ...month, ganttScale: "year" as const };
+  const yearByCommand = new Map(workspaceMenuItems(
+    { state: year, options: {} },
+    { kind: "gantt-timescale", anchor: {} as HTMLElement },
+  ).map((item) => [item.command, item]));
+  assert.equal(yearByCommand.get("view.zoom-out")?.disabled, true);
+  assert.notEqual(yearByCommand.get("view.zoom-in")?.disabled, true);
+  // The chart background exposes the same pair as the axis.
+  const emptyCommands = workspaceMenuItems(
+    { state: month, options: {} },
+    { kind: "gantt-empty", anchor: {} as HTMLElement },
+  ).map((item) => item.command);
+  assert.ok(emptyCommands.includes("view.zoom-in"));
+  assert.ok(emptyCommands.includes("view.zoom-out"));
+  assert.deepEqual(emptyCommands.filter((command) => command.startsWith("view.zoom-")), ["view.zoom-in", "view.zoom-out"]);
+});
+
 test("right-click on an activity row selects it, prevents the browser menu and opens the pointer portal", () => {
   const listeners = new Map<string, (event: Event) => void>();
   const container = {
