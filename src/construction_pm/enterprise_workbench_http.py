@@ -1,12 +1,14 @@
-"""Tenant-scoped Enterprise Workbench HTTP surface for the local preview.
+"""Personal and organization-scoped Enterprise Workbench HTTP surface.
 
 The production runtime owns dedicated PostgreSQL repositories for dashboards
-and organization access. The preview does not have those databases, so this
-module provides the same externally observable contract on SQLite:
+and organization access. The Preview adapter provides the same observable
+scope rules on SQLite:
 
-* identity, tenant and roles always come from the authenticated server session;
-* every write is revision-checked, idempotency-aware and audit-recorded;
-* records are soft deleted and can be restored;
+* personal records belong only to their authenticated creator;
+* organization records require a membership in that exact organization;
+* project-linked records require a grant on that exact project;
+* account-wide roles never become implicit organization or project grants;
+* writes are revision-checked, idempotency-aware and audit-recorded;
 * collection reads never accept a client-supplied tenant.
 
 It intentionally does not calculate Engineering facts. Portlet, indicator and
@@ -28,10 +30,6 @@ from urllib.parse import parse_qs, unquote
 from uuid import uuid4
 
 from .application.project_lifecycle import ProjectLifecycleError, SessionError
-
-ENTERPRISE_READ_ROLES = frozenset({"enterprise_viewer", "enterprise_user", "enterprise_admin"})
-ENTERPRISE_WRITE_ROLES = frozenset({"enterprise_user", "enterprise_admin"})
-ENTERPRISE_ADMIN_ROLES = frozenset({"enterprise_admin"})
 
 _KINDS = {
     "organizations",
