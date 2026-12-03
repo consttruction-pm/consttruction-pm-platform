@@ -593,33 +593,18 @@ def _harden_public_data_api(connection: Any) -> None:
 def _initialize_personal_project_ownership(connection: Any) -> None:
     """Add project-scoped roles and conservatively recover existing personal owners.
 
-    Existing memberships are retained. The migration never creates a new
-    membership or broadens an organization-bound project: legacy project
-    administrator/planner tokens are mapped only to memberships that already
-    exist, and a solo unbound project gets its sole member as owner.
+    Existing memberships are retained. The migration never promotes an
+    account-wide role into an organization project grant. Existing memberships
+    start as viewers, and only a single-member, unbound, non-reference project
+    is unambiguously recovered as that member's personal project.
     """
     connection.execute(
         "ALTER TABLE project_lifecycle_memberships "
         "ADD COLUMN IF NOT EXISTS project_role TEXT"
     )
     connection.execute(
-        """
-        UPDATE project_lifecycle_memberships m
-        SET project_role = CASE
-            WHEN EXISTS (
-                SELECT 1 FROM identity_users u
-                WHERE u.user_id=m.user_id
-                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'project_admin'
-            ) THEN 'project_admin'
-            WHEN EXISTS (
-                SELECT 1 FROM identity_users u
-                WHERE u.user_id=m.user_id
-                  AND COALESCE(u.roles_json::jsonb, '[]'::jsonb) ? 'planner'
-            ) THEN 'planner'
-            ELSE 'viewer'
-        END
-        WHERE m.project_role IS NULL
-        """
+        "UPDATE project_lifecycle_memberships SET project_role='viewer' "
+        "WHERE project_role IS NULL"
     )
     connection.execute(
         """
