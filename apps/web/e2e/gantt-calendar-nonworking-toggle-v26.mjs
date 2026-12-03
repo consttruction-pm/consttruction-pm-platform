@@ -444,6 +444,12 @@ async function main() {
     const initialDayFacts = await readDayFacts(page);
     const initialFacts = await chartFacts(page);
 
+    /* Locale pin: the preview baseline renders Persian while this suite asserts the English catalog
+       strings, so the verdict depended on whichever locale a previous scenario left in the profile
+       (test-side:unpinned-locale). Scenarios below that need Persian call setLanguage(page, "fa")
+       themselves; no expected value is relaxed by this pin. */
+    await setLanguage(page, "en");
+
     await scenario("01", "کنترل در دیالوگ Bars قرار دارد و برای چیدمان بدون کلید، پیش‌فرض روشن است", async () => {
       const carried = initialLayout.metadata?.presentation?.gantt?.showCalendarNonWorkingTime;
       // A pristine layout has no key at all; a rerun may already carry the

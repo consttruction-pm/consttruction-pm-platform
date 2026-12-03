@@ -1,7 +1,8 @@
-import type { WorkspaceActivityRow, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
+import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
+import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -37,9 +38,11 @@ export type DesktopCommand =
   | "project.close"
   | "project.interchange"
   | "file.print"
+  | "file.exit"
   | "edit.undo"
   | "edit.redo"
   | "edit.find"
+  | "edit.find-next"
   | "edit.export-excel"
   | "edit.group-wbs"
   | "edit.sort-toggle"
@@ -101,9 +104,27 @@ export type DesktopCommand =
   | "tools.run-schedule"
   | "tools.formula"
   | "tools.reference"
+  // Help v26 (p.45) lists Tools > Store Period Performance as its own command. CUBI
+  // already implements that operation inside the Progress window's stored-period
+  // section (workspace-progress.ts over p6-activity-period-actual-api.v1), so the key
+  // opens that canonical surface and moves focus into its period form instead of
+  // standing up a second period dialog.
+  | "tools.period-performance"
+  // Help's right-rail dictionary button. CUBI reads the activity code dictionary
+  // from the project code service and presents it in the Details pane, so this
+  // command moves that pane to its Codes tab instead of staying permanently
+  // greyed over a placeholder target.
+  | "tools.activity-codes"
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"
+  // Help's Admin menu names four administration windows. CUBI keeps one
+  // canonical Administration window with four tabs, so each command opens that
+  // window on its own tab instead of shipping a second copy of the page.
+  | "admin.preferences"
+  | "admin.permissions"
+  | "admin.categories"
+  | "admin.periods"
   | "workspace.refresh"
   | "dialog.group-sort"
   | "dialog.filters"
@@ -113,6 +134,9 @@ export type DesktopCommand =
   | "dialog.user-preferences"
   | "help.shortcuts"
   | "help.about"
+  // Help's Local Help row: CUBI ships one documentation surface, served by this
+  // same build at /<locale>/documentation/, so the row opens that page.
+  | "help.documentation"
   | `view.toolbar-${WorkspaceToolbarGroup}`;
 
 export type DesktopShellCapabilities = {
@@ -149,8 +173,21 @@ export type DesktopMenuItem = {
   disabledReason?: LocalizedLabel;
   checked?: boolean;
   separator?: boolean;
+  /**
+   * Second key of an `Alt+<menu>, <letter>` hot-key sequence, as Help lists
+   * them under "Using Hot Keys". `getDesktopMenus` fills this for every menu
+   * it returns, so a caller never has to remember a letter by hand.
+   */
+  accessKey?: string;
   /** Nested entries; the parent row is a flyout, not a command. */
   submenu?: readonly DesktopMenuItem[];
+  /**
+   * Set on a row that switches the workspace to another project (File > Recent
+   * Projects). The shell hands the id to the same handler the project tab strip
+   * uses, so the server re-authorizes the open; the row never selects a project by
+   * writing session or database state itself.
+   */
+  projectId?: string;
 };
 
 export type DesktopMenu = {
@@ -231,6 +268,20 @@ export type DesktopShellState = {
   wbsNodes?: readonly WorkspaceWbsNode[];
   /** Per-user shortcut deviations from the canonical catalogue. */
   shortcutOverrides?: ShortcutOverrides;
+  /**
+   * The projects this browser opened most recently, already filtered against the
+   * session's authorized list and capped by readRecentProjects. File > Recent
+   * Projects (Help v26 Alt+F, J) renders from this and switches through the same
+   * canonical path the project tab strip uses.
+   */
+  recentProjects?: readonly { id: string; name: string }[];
+  /**
+   * Calendar context for Edit > User Preferences: the project's date system and
+   * the Hours per Time Period its calendar snapshot declares. The preferences
+   * dialog previews its Example and Sample values from these.
+   */
+  calendarMode?: WorkspaceCalendarMode;
+  calendarFactors?: CalendarFactorSet | null;
 };
 
 export type DesktopShellHandlers = {
@@ -312,6 +363,10 @@ const REASONS = {
   noAssignmentPeriods: { en: "This project stores no assignment periods to show", fa: "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است" },
   activitiesWindow: { en: "Switch to the Activities window to change its layout", fa: "برای تغییر چیدمان، به پنجرهٔ فعالیت‌ها بروید" },
   noFields: { en: "No saved field layout is available for this project", fa: "چیدمان فیلد ذخیره‌شده‌ای برای این پروژه در دسترس نیست" },
+  // Help v26 p.43 lists the last four opened projects under File > Recent Projects.
+  // An empty browser preference is not a defect, so the flyout stays visible and
+  // carries the reason instead of rendering a dead submenu.
+  noRecentProjects: { en: "No other project has been opened in this browser yet", fa: "این مرورگر هنوز پروژهٔ دیگری باز نکرده است" },
   noLayout: { en: "This project has no saved layout to write", fa: "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد" },
   clipboard: { en: "Copy or cut an activity first; the clipboard is empty", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است" },
   noWrite: { en: "Your session does not hold a project write role (planner or project administrator)", fa: "نشست شما نقش نوشتن پروژه (برنامه‌ریز یا مدیر پروژه) ندارد" },
@@ -327,11 +382,14 @@ const REASONS = {
   dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید" },
   additionalActivities: { en: "CUBI keeps one canonical Activities window per project; use the window tabs instead of a second synchronized table", fa: "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های پنجره استفاده کنید" },
   udfs: { en: "Enterprise user-defined fields are not available in this workspace yet", fa: "فیلدهای سفارشی سازمانی هنوز در این محیط کار در دسترس نیست" },
-  baseline: { en: "Baseline management is not available in this workspace yet", fa: "مدیریت خط مبنا هنوز در این محیط کار در دسترس نیست" },
+  // Chapter 2 audit: Baselines and Update Progress are no longer reported as missing.
+  // Both commands exist on canonical pages - the Cost page lists stored baselines and
+  // captures a new one through /p6/baselines/capture, and the Progress window is the
+  // progress-entry surface - so their rows open those pages instead of carrying a
+  // reason the product contradicts.
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
-  progress: { en: "Progress update is not available in this workspace yet", fa: "به‌روزرسانی پیشرفت هنوز در این محیط کار در دسترس نیست" },
   reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
-  users: { en: "User administration is not available in this workspace yet", fa: "مدیریت کاربران هنوز در این محیط کار در دسترس نیست" },
+  users: { en: "User administration is owned by Global Administration; open that environment from the Personal Workbench", fa: "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید" },
   security: { en: "Security profiles are not available in this workspace yet", fa: "پروفایل‌های امنیتی هنوز در این محیط کار در دسترس نیستند" },
   categories: { en: "Administration categories are not available in this workspace yet", fa: "دسته‌های مدیریتی هنوز در این محیط کار در دسترس نیستند" },
   currencies: { en: "Currency administration is not available in this workspace yet", fa: "مدیریت ارزها هنوز در این محیط کار در دسترس نیست" },
@@ -339,6 +397,188 @@ const REASONS = {
   audit: { en: "The audit history is not available in this workspace yet", fa: "تاریخچهٔ ممیزی هنوز در این محیط کار در دسترس نیست" },
   recovery: { en: "Recovery administration is not available in this workspace yet", fa: "مدیریت بازیابی هنوز در این محیط کار در دسترس نیست" },
 } satisfies Record<string, LocalizedLabel>;
+
+/**
+ * The second key of each `Alt+<menu>, <letter>` hot-key sequence.
+ *
+ * Letters marked `Help` are the ones Oracle P6 documents for the same command:
+ * P6 Professional Help G57535-02, chapter 2 "Using Hot Keys" (PDF pp.42-45 /
+ * printed pp.13-16), read from the repository's committed copy in
+ * `docs/reference/help/engineering-v26/`. Letters marked `CUBI` cover a row
+ * P6 does not have an equivalent for, or the second half of a collision.
+ *
+ * Help itself reuses one letter twice inside two menus (Edit: De**l**ete and
+ * Se**l**ect All; Admin: Admin **C**ategories and **C**urrencies). CUBI cannot
+ * bind one letter to two commands, so the documented-first row keeps the
+ * letter and the other row gets a distinct one. Both decisions are recorded in
+ * the keyboard-parity matrix rather than hidden here.
+ */
+const ITEM_ACCESS_KEYS: Record<string, string> = {
+  // File (Alt+F)
+  "file.new": "n", // Help: New
+  "file.open": "o", // Help: Open
+  "file.recent": "j", // Help: Alt+F, J - lists the last four projects opened
+  "file.interchange": "i", // Help: Import (CUBI merges Import and Export)
+  "file.print": "p", // Help: Print
+  "file.refresh": "r", // Help: Refresh Data
+  "workspace.close": "c", // Help: Close All
+  "file.open-layout": "l", // CUBI: Layout commands are not in Help's File menu
+  "file.save-layout": "s", // CUBI
+  "file.save-layout-as": "a", // CUBI
+  "file.settings": "e", // CUBI
+  // Help v26 lists Print Preview under File (Alt+F, V). CUBI's only print path is
+  // the browser's print preview, which file.print already opens, so the row moves
+  // to the menu Help documents instead of keeping a second copy under Tools.
+  "file.print-preview": "v", // Help: Alt+F, V
+  // Help v26 (p.43, Using Hot Keys) spells File > Exit as Alt+F, X. CUBI is a
+  // browser module, so the honest counterpart is leaving the Engineering shell
+  // for the product hub through the existing Home path, not window.close().
+  "file.exit": "x", // Help: Alt+F, X
+  // Edit (Alt+E)
+  "edit.cut": "t", // Help: Cut
+  "edit.copy": "c", // Help: Copy
+  "edit.paste": "p", // Help: Paste
+  "edit.delete": "l", // Help: Delete (the first of Help's two 'l' rows)
+  "edit.select-all": "s", // CUBI: Help also spells Select All with 'l'
+  "edit.find": "f", // Help: Find
+  "edit.find-next": "n", // Help: Alt+E, N runs Find Next
+  "edit.link": "k", // Help: Link Activities
+  "edit.unlink": "v", // Help: Unlink Activities
+  "edit.fill-down": "w", // Help: Fill Down
+  "edit.dissolve": "o", // Help: Dissolve
+  "edit.undo": "u", // CUBI
+  "edit.redo": "r", // CUBI
+  "edit.group-wbs": "g", // CUBI
+  "edit.sort-toggle": "d", // CUBI
+  // Help's Edit ▸ Add and Edit ▸ Assign are flyouts (Alt+E, A / Alt+E, I), and
+  // the Assign flyout carries the six three-key rows of "Using Hot Keys".
+  "edit.add": "a", // Help: Alt+E, A
+  "edit.assign": "i", // Help: Alt+E, I
+  "edit.assign.resources": "r", // Help: Alt+E, I, R
+  "edit.assign.roles": "o", // Help: Alt+E, I, O
+  "edit.assign.activity-codes": "c", // Help: Alt+E, I, C
+  "edit.assign.predecessors": "p", // Help: Alt+E, I, P
+  "edit.assign.successors": "s", // Help: Alt+E, I, S
+  // View (Alt+V)
+  "view.fields": "o", // Help: Layout
+  "view.filters": "f", // Help: Filter By
+  "view.group-sort": "g", // Help: Group and Sort By
+  "view.timescale": "m", // Help: Timescale
+  "view.font-row": "n", // Help: Table Font and Row
+  "view.status-bar": "s", // Help: Status Bar
+  "view.expand-all": "e", // Help: Expand All
+  "view.collapse-all": "c", // Help: Collapse All
+  "view.zoom-in": "z", // Help: Zoom
+  "view.top-table": "w", // Help: Show on Top
+  "view.bottom-details": "h", // Help: Show on Bottom
+  "view.bars": "b", // CUBI
+  "view.preferences": "u", // CUBI
+  "view.line-numbers": "l", // CUBI
+  "view.title-bar": "t", // CUBI
+  "view.menu-bar": "a", // CUBI
+  "view.tool-rails": "r", // CUBI
+  "view.collapse-to": "p", // CUBI: Help's "Arrange Children" has no CUBI twin
+  "view.fit": "d", // CUBI
+  // Project (Alt+P)
+  "project.activities": "a", // Help: Activities
+  "project.assignments-window": "s", // Help: Resource Assignments (Alt+P, S)
+  "project.wbs": "w", // Help: Alt+P, W opens the WBS window
+  "project.expenses-window": "e", // Help: Alt+P, E opens the Expenses window
+  "project.documents-window": "d", // Help: Alt+P, D opens Work Products and Documents
+  "project.thresholds": "t", // Help: Alt+P, T opens the Thresholds window
+  "project.issues-window": "i", // Help: Alt+P, I opens the Issues window
+  "project.risks-window": "r", // Help: Alt+P, R opens the Risks window
+  // CUBI's own Project rows (add WBS, relationships, assign resources, successors)
+  // used to hold the letters Help gives to those window rows. They keep their
+  // place in the menu and fall through to the free-letter scheme instead, so no
+  // documented row is silently denied its mnemonic. Help's Alt+P, P is Set Default
+  // Project, which CUBI does not model, so Project properties keeps 'p' rather than
+  // leaving the popup one letter short.
+  "project.settings": "p", // CUBI
+  "project.schedule": "h", // CUBI: Help puts Schedule under Tools
+  "project.formula": "f", // CUBI
+  "project.predecessors": "o", // CUBI
+  // Tools (Alt+T)
+  "tools.reports": "p", // Help: Reports
+  "tools.generate-report": "w", // Help: Report Wizard
+  "tools.schedule": "s", // Help: Alt+T, S runs the scheduler
+  "tools.apply-actuals": "a", // Help: Alt+T, A
+  "tools.update-progress": "u", // Help: Alt+T, U
+  "tools.period-performance": "o", // Help: Alt+T, O
+  "tools.monitor-thresholds": "m", // Help: Alt+T, M
+  "tools.issue-navigation": "i", // Help: Alt+T, I
+  "tools.forms": "f", // CUBI
+  "tools.search": "e", // CUBI: Help reserves 's' for Schedule
+  "tools.preferences": "r", // CUBI: Help reserves 'u' for Update Progress
+  "tools.import-export": "j", // CUBI
+  "tools.backup": "c", // CUBI
+  // tools.print-preview moved to file.print-preview: Help puts Print Preview on
+  // Alt+F, V, and one print path must not answer from two menus.
+  "tools.language": "l", // CUBI
+  "tools.help": "k", // CUBI: Help's 'h' opens Help itself
+  // Administration (Alt+A)
+  "admin.users": "u", // Help: Users
+  "admin.security": "s", // Help: Security Profiles
+  "admin.preferences": "p", // Help: Admin Preferences
+  "admin.categories": "c", // Help: Admin Categories (first of Help's two 'c')
+  "admin.currencies": "y", // CUBI: Help also spells Currencies with 'c'
+  "admin.periods": "f", // Help: Financial Period Calendars
+  "admin.permissions": "m", // CUBI
+  "admin.audit": "d", // CUBI
+  "admin.recovery": "v", // CUBI
+  "admin.language": "l", // CUBI
+  "admin.calendar": "a", // CUBI
+  // Help (Alt+H)
+  "help.local": "l", // Help: Alt+H, L Local Help
+  "help.about": "a", // Help: About Primavera P6 Professional
+};
+
+/**
+ * Bulk rows in View that exist to show and hide a toolbar family or switch a
+ * CUBI theme. Help gives them no hot key, and leaving them unlettered keeps
+ * the alphabet for the command rows it does document.
+ */
+function letterlessRow(id: string): boolean {
+  return id.startsWith("view.toolbar-") || id.startsWith("view.theme-");
+}
+
+/**
+ * Fill `accessKey` for one popup level. The table above wins; anything it does
+ * not cover takes the first letter of its own English label that is still
+ * free, which is how Windows builds a mnemonic and keeps the row discoverable.
+ * A submenu has its own letter space, as Help's three-level sequences
+ * (Alt+E, I, R) assume. When no label letter is free a row simply gets no
+ * mnemonic, so one letter can never run two commands.
+ */
+function assignItemAccessKeys(items: DesktopMenuItem[]): void {
+  const used = new Set<string>();
+  for (const item of items) {
+    const letter = ITEM_ACCESS_KEYS[item.id];
+    if (letter && !used.has(letter)) {
+      used.add(letter);
+      item.accessKey = letter;
+    }
+  }
+  for (const item of items) {
+    if (item.accessKey || item.separator || letterlessRow(item.id)) continue;
+    const actionable = Boolean(item.command) || Boolean(item.window) || Boolean(item.projectId) || Boolean(item.submenu?.length);
+    if (!actionable) continue;
+    for (const ch of pick(item.label, "en").toLowerCase()) {
+      if (ch >= "a" && ch <= "z" && !used.has(ch)) {
+        used.add(ch);
+        item.accessKey = ch;
+        break;
+      }
+    }
+  }
+  for (const item of items) {
+    if (!item.submenu?.length) continue;
+    const children = item.submenu.map((child) => ({ ...child }));
+    assignItemAccessKeys(children);
+    item.submenu = children;
+  }
+}
+
 
 export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   const { capabilities: caps, locale } = state;
@@ -364,6 +604,32 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     if (!windowSwitcher.includes(key)) windowSwitcher.push(key);
   }
   const layoutReason = caps.hasLayout ? undefined : unavailable(REASONS.noLayout, locale);
+  // File > Recent Projects (Help v26 Alt+F, J) lists "the last four projects that
+  // were opened and opens" one. main.ts builds the list from the browser-local
+  // preference already filtered against the session's authorized projects, and each
+  // row hands its id to the same onProjectTabOpen handler the project tab strip
+  // uses, so opening one goes through the server-side open rather than a second
+  // selection path.
+  const activeProjectTab = (state.projectTabs ?? []).find((tab) => tab.active)?.id ?? null;
+  const recentProjects = state.recentProjects ?? [];
+  const recentProjectsItem: DesktopMenuItem = recentProjects.length
+    ? {
+        id: "file.recent",
+        label: { en: "Recent Projects", fa: "پروژه‌های اخیر" },
+        submenu: recentProjects.map((project) => ({
+          id: `file.recent.${project.id}`,
+          label: { en: project.name, fa: project.name },
+          projectId: project.id,
+          checked: project.id === activeProjectTab,
+        })),
+      }
+    : {
+        // An empty preference must not render a flyout with no rows, so the Help
+        // letter stays on a row that states why there is nothing to list.
+        id: "file.recent",
+        label: { en: "Recent Projects", fa: "پروژه‌های اخیر" },
+        disabledReason: unavailable(REASONS.noRecentProjects, locale),
+      };
   // Edit commands need a server-issued write role first, then a row to act on.
   // The server re-checks PROJECT_WRITE; these reasons only explain the button.
   const writeReason = caps.canWrite ? undefined : unavailable(REASONS.noWrite, locale);
@@ -386,6 +652,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
       items: [
         { id: "file.new", label: { en: "New project…", fa: "پروژهٔ جدید…" }, window: "project", shortcut: "Ctrl+N" },
         { id: "file.open", label: { en: "Open project…", fa: "بازکردن پروژه…" }, window: "project", shortcut: "Ctrl+O" },
+        recentProjectsItem,
         separator("workspace.sep1"),
         { id: "file.open-layout", label: { en: "Open Layout…", fa: "بازکردن چیدمان…" }, command: "layout.open", disabledReason: caps.canOpenFieldChooser ? undefined : unavailable(REASONS.noFields, locale) },
         { id: "file.save-layout", label: { en: "Save Layout", fa: "ذخیرهٔ چیدمان" }, command: "layout.save", shortcut: "Ctrl+S", disabledReason: layoutReason },
@@ -395,6 +662,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "file.interchange", label: { en: "Import / Export…", fa: "ورود / خروجی…" }, command: "project.interchange" },
         separator("workspace.sep3"),
         { id: "file.print", label: { en: "Print…", fa: "چاپ…" }, command: "file.print", shortcut: "Ctrl+P" },
+        // Help v26 documents Print (Alt+F, P) and Print Preview (Alt+F, V) as two
+        // rows. CUBI has one print path - the browser's print preview, which shows
+        // the page as it will print and then prints it - so both rows dispatch that
+        // one existing command instead of adding a second preview implementation.
+        { id: "file.print-preview", label: { en: "Print preview", fa: "پیش‌نمایش چاپ" }, command: "file.print" },
         { id: "file.refresh", label: { en: "Refresh data", fa: "به‌روزرسانی داده" }, command: "workspace.refresh", shortcut: "F5" },
         {
           id: "workspace.close",
@@ -403,6 +675,8 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           shortcut: "Ctrl+W",
           disabledReason: caps.hasMultipleWindows ? undefined : unavailable(REASONS.singleWindow, locale),
         },
+        separator("workspace.sep4"),
+        { id: "file.exit", label: { en: "Exit", fa: "خروج" }, command: "file.exit" },
       ],
     },
     {
@@ -430,7 +704,57 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "edit.paste", label: { en: "Paste", fa: "چسباندن" }, command: "edit.paste", shortcut: "Ctrl+V", disabledReason: pasteReason },
         { id: "edit.delete", label: { en: "Delete Activity", fa: "حذف فعالیت" }, command: "edit.delete", shortcut: "Del", disabledReason: editSelectionReason },
         separator("edit.sep2"),
+        // Help's "Using Hot Keys" documents Edit ▸ Add and Edit ▸ Assign as
+        // flyouts, the second one carrying Alt+E, I, R/L/O/C/P/S. Every child
+        // below runs a command the workspace already implements; the two Help
+        // children with no CUBI twin (Resources by Role, and a dedicated
+        // activity-code editor) are listed in the parity matrix instead of
+        // being bound to an unrelated surface.
+        {
+          id: "edit.add",
+          label: { en: "Add…", fa: "افزودن…" },
+          disabledReason: caps.canWrite ? undefined : unavailable(REASONS.noWrite, locale),
+          submenu: [
+            { id: "edit.add.activity", label: { en: "Activity…", fa: "فعالیت…" }, command: "project.add-activity" },
+            { id: "edit.add.wbs", label: { en: "WBS…", fa: "ساختار شکست…" }, command: "project.add-wbs" },
+          ],
+        },
+        {
+          id: "edit.assign",
+          label: { en: "Assign…", fa: "اختصاص…" },
+          submenu: [
+            {
+              id: "edit.assign.resources",
+              label: { en: "Resources…", fa: "منابع…" },
+              command: "activity.assign-resources",
+              disabledReason: caps.hasSelectedActivity ? undefined : unavailable(REASONS.noSelection, locale),
+            },
+            { id: "edit.assign.roles", label: { en: "Roles…", fa: "نقش‌ها…" }, window: "roles" },
+            {
+              id: "edit.assign.activity-codes",
+              label: { en: "Activity Codes (Dictionaries)…", fa: "کدهای فعالیت (فرهنگ داده‌ها)…" },
+              command: "admin.dictionaries",
+            },
+            {
+              id: "edit.assign.predecessors",
+              label: { en: "Predecessors…", fa: "پیش‌نیازها…" },
+              command: "activity.predecessors",
+              disabledReason: caps.hasSelectedActivity ? undefined : unavailable(REASONS.noSelection, locale),
+            },
+            {
+              id: "edit.assign.successors",
+              label: { en: "Successors…", fa: "پس‌نیازها…" },
+              command: "activity.successors",
+              disabledReason: caps.hasSelectedActivity ? undefined : unavailable(REASONS.noSelection, locale),
+            },
+          ],
+        },
         { id: "edit.find", label: { en: "Find activities…", fa: "یافتن فعالیت‌ها…" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // Help v26 lists Find (Alt+E, F) and Find Next (Alt+E, N) as separate Edit
+        // rows, and F3 repeats the Find. Both run real commands here: Find places
+        // the caret in the activity filter, Find Next steps through the filtered
+        // result set the grid is showing.
+        { id: "edit.find-next", label: { en: "Find Next", fa: "یافتن مورد بعدی" }, command: "edit.find-next", shortcut: "F3" },
         { id: "edit.group-wbs", label: { en: "Group by WBS", fa: "گروه‌بندی بر اساس WBS" }, command: "edit.group-wbs", checked: caps.groupByWbs },
         { id: "edit.sort-toggle", label: { en: "Reverse sort direction", fa: "معکوس کردن جهت ترتیب" }, command: "edit.sort-toggle" },
         separator("edit.sep3"),
@@ -618,6 +942,21 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           window: "schedule",
           shortcut: windowShortcut("schedule"),
         },
+        // Help's Project menu opens the WBS and Thresholds windows directly
+        // (Alt+P, W and Alt+P, T); CUBI has both windows, only the rows were
+        // missing, so the letters ran no command at all.
+        { id: "project.wbs", label: WINDOW_TITLES.wbs, window: "wbs", shortcut: windowShortcut("wbs") },
+        { id: "project.thresholds", label: WINDOW_TITLES.thresholds, window: "thresholds", shortcut: windowShortcut("thresholds") },
+        // Help v26 (p.44) also opens Resource Assignments, Expenses, Work Products
+        // and Documents, Issues and Risks from the Project menu. CUBI already ships
+        // all five windows - the Project toolbar rail opens them - so these rows
+        // point at the same canonical windows instead of adding a second surface,
+        // and the letters Help prints (S, E, D, I, R) belong to them.
+        { id: "project.assignments-window", label: WINDOW_TITLES.assignments, window: "assignments", shortcut: windowShortcut("assignments") },
+        { id: "project.expenses-window", label: WINDOW_TITLES.expenses, window: "expenses", shortcut: windowShortcut("expenses") },
+        { id: "project.documents-window", label: WINDOW_TITLES.documents, window: "documents", shortcut: windowShortcut("documents") },
+        { id: "project.issues-window", label: WINDOW_TITLES.issues, window: "issues", shortcut: windowShortcut("issues") },
+        { id: "project.risks-window", label: WINDOW_TITLES.risks, window: "risks", shortcut: windowShortcut("risks") },
         { id: "project.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
         { id: "project.add-wbs", label: { en: "Add WBS element", fa: "افزودن عنصر WBS" }, command: "project.add-wbs" },
         {
@@ -649,9 +988,12 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "project.predecessors", label: { en: "Assign predecessors…", fa: "تخصیص پیش‌نیاز…" }, command: "activity.predecessors" },
         { id: "project.successors", label: { en: "Assign successors…", fa: "تخصیص پس‌نیاز…" }, command: "activity.successors" },
         { id: "project.level", label: { en: "Level resources…", fa: "تسطیح منابع…" }, disabledReason: unavailable(REASONS.leveling, locale) },
-        { id: "project.baseline", label: { en: "Baselines…", fa: "خطوط مبنا…" }, disabledReason: unavailable(REASONS.baseline, locale) },
+        // Baselines and Update Progress ship on canonical pages (the Cost page holds
+        // the stored baselines plus the capture form; the Progress window holds the
+        // progress entry), so these rows open those pages instead of sitting disabled.
+        { id: "project.baseline", label: { en: "Baselines…", fa: "خطوط مبنا…" }, window: "cost" },
         { id: "project.compare", label: { en: "Compare baselines…", fa: "مقایسهٔ خطوط مبنا…" }, disabledReason: unavailable(REASONS.compare, locale) },
-        { id: "project.progress", label: { en: "Update progress…", fa: "به‌روزرسانی پیشرفت…" }, disabledReason: unavailable(REASONS.progress, locale) },
+        { id: "project.progress", label: { en: "Update progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
       ],
     },
     {
@@ -675,13 +1017,22 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
       accessKey: "t",
       label: { en: "Tools", fa: "ابزارها" },
       items: [
+        // Help's Tools menu leads with the scheduling commands. Each row below
+        // runs an existing command or opens an existing canonical window; no
+        // second scheduler or progress screen is introduced.
+        { id: "tools.schedule", label: { en: "Schedule…", fa: "زمان‌بندی…" }, command: "tools.run-schedule", shortcut: "F9" },
+        { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
+        { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
+        { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
+        { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
+        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
+        separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         { id: "tools.reports", label: WINDOW_TITLES.reports, window: "reports" },
         { id: "tools.import-export", label: { en: "Project CSV Import / Export…", fa: "ورود / خروجی CSV پروژه…" }, window: "exchange" },
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
-        { id: "tools.print-preview", label: { en: "Print preview", fa: "پیش‌نمایش چاپ" }, command: "file.print" },
         { id: "tools.generate-report", label: { en: "Report wizard…", fa: "جادوگر گزارش…" }, disabledReason: unavailable(REASONS.reports, locale) },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
         { id: "tools.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts", shortcut: "F1" },
@@ -698,16 +1049,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
       label: { en: "Admin", fa: "مدیریت" },
       items: [
         { id: "admin.window", label: WINDOW_TITLES.settings, window: "settings" },
-        { id: "admin.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
+        { id: "admin.preferences", label: { en: "Admin Preferences…", fa: "ترجیحات مدیریتی…" }, command: "admin.preferences" },
         { id: "admin.language", label: { en: "Language", fa: "زبان" }, command: "admin.language" },
         { id: "admin.calendar", label: { en: "Calendar display", fa: "نمایش تقویم" }, command: "admin.calendar" },
         separator("admin.sep1"),
         { id: "admin.users", label: { en: "Users…", fa: "کاربران…" }, disabledReason: unavailable(REASONS.users, locale) },
         { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, disabledReason: unavailable(REASONS.security, locale) },
-        { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, window: "administration" },
-        { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, window: "administration" },
+        { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
+        { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
         { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
-        { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, window: "administration" },
+        { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
         { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, disabledReason: unavailable(REASONS.audit, locale) },
         { id: "admin.recovery", label: { en: "Recovery…", fa: "بازیابی…" }, window: "backup" },
       ],
@@ -719,9 +1070,17 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     label: { en: "Help", fa: "راهنما" },
     items: [
       { id: "help.shortcuts", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts", shortcut: "F1" },
+      // Help v26 documents Local Help (Alt+H, L) and Online Help (Alt+H, O). CUBI
+      // ships one documentation surface, served by this build for every interface
+      // language, so the documented Alt+H, L opens it; Alt+H, O is recorded as a
+      // divergence rather than a second row pointing at the same page.
+      { id: "help.local", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, command: "help.documentation", shortcut: "Ctrl+F1" },
       { id: "help.about", label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, command: "help.about" },
     ],
   });
+  // Every popup gets its hot-key letters before it reaches the renderer, so the
+  // menu model, the DOM and the keydown handler cannot drift apart.
+  for (const menu of menus) assignItemAccessKeys(menu.items);
   return menus;
 }
 
@@ -802,7 +1161,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.thresholds-window", label: { en: "Thresholds", fa: "آستانه‌ها" }, title: { en: "Open the Thresholds window", fa: "بازکردن پنجرهٔ آستانه‌ها" }, window: "thresholds", icon: "thresholds", group: "project" },
     { id: "toolbar.issues-window", label: { en: "Issues", fa: "مسائل" }, title: { en: "Open the Issues window", fa: "بازکردن پنجرهٔ مسائل" }, window: "issues", icon: "issues", group: "project" },
     { id: "toolbar.risks-window", label: { en: "Risks", fa: "ریسک‌ها" }, title: { en: "Open the Risks window", fa: "بازکردن پنجرهٔ ریسک‌ها" }, window: "risks", icon: "risks", group: "project" },
-    { id: "toolbar.baseline", label: { en: "Baselines", fa: "خطوط مبنا" }, title: { en: "Baselines", fa: "خطوط مبنا" }, disabledReason: why(REASONS.baseline), icon: "baseline", group: "project" },
+    { id: "toolbar.baseline", label: { en: "Baselines", fa: "خطوط مبنا" }, title: { en: "Stored baselines and schedule capture on the Cost page", fa: "مبنای ذخیره‌شده و ثبت زمان‌بندی در صفحهٔ هزینه" }, window: "cost", icon: "baseline", group: "project" },
 
     // Activities: the row-level commands for the selected activity.
     { id: "toolbar.add-activity", label: { en: "Add Activity", fa: "افزودن فعالیت" }, title: { en: "Add activity", fa: "افزودن فعالیت" }, command: "project.add-activity", disabledReason: caps.hasWbs ? undefined : why(REASONS.noWbs), icon: "activity", group: "activities", windows: ["schedule"] },
@@ -864,11 +1223,14 @@ function renderMenuItem(item: DesktopMenuItem, locale: string): string {
   const reason = item.disabledReason ? pick(item.disabledReason, locale) : "";
   const target = item.window
     ? ` data-desktop-window="${escapeHtml(item.window)}"`
-    : item.command
-      ? ` data-desktop-command="${escapeHtml(item.command)}"`
-      : "";
+    : item.projectId
+      ? ` data-desktop-project="${escapeHtml(item.projectId)}"`
+      : item.command
+        ? ` data-desktop-command="${escapeHtml(item.command)}"`
+        : "";
   const icon = desktopMenuIcon(item.id);
-  return `<button type="button" role="menuitem" class="cp-menubar-item${disabled ? " is-disabled" : ""}${item.checked ? " is-checked" : ""}" data-desktop-item="${escapeHtml(item.id)}"${target}${disabled ? ' disabled aria-disabled="true"' : ""}${item.checked ? ' aria-checked="true"' : ""}${reason ? ` title="${escapeHtml(reason)}"` : ""}>
+  const access = item.accessKey ? ` data-desktop-item-access="${escapeHtml(item.accessKey)}"` : "";
+  return `<button type="button" role="menuitem" class="cp-menubar-item${disabled ? " is-disabled" : ""}${item.checked ? " is-checked" : ""}" data-desktop-item="${escapeHtml(item.id)}"${target}${access}${disabled ? ' disabled aria-disabled="true"' : ""}${item.checked ? ' aria-checked="true"' : ""}${reason ? ` title="${escapeHtml(reason)}"` : ""}>
     <span class="cp-menubar-item-check" aria-hidden="true">${item.checked ? "✓" : ""}</span>
     <span class="cp-menubar-item-icon" aria-hidden="true">${icon ? workspaceIcon(icon) : ""}</span>
     <span class="cp-menubar-item-label">${escapeHtml(pick(item.label, locale))}</span>
@@ -879,8 +1241,9 @@ function renderMenuItem(item: DesktopMenuItem, locale: string): string {
 function renderSubmenuItem(item: DesktopMenuItem, locale: string): string {
   const icon = desktopMenuIcon(item.id);
   const label = pick(item.label, locale);
+  const access = item.accessKey ? ` data-desktop-item-access="${escapeHtml(item.accessKey)}"` : "";
   return `<div class="cp-menubar-submenu" data-desktop-submenu="${escapeHtml(item.id)}">
-    <button type="button" role="menuitem" aria-haspopup="true" aria-expanded="false" class="cp-menubar-item cp-menubar-submenu-trigger" data-desktop-submenu-trigger="${escapeHtml(item.id)}">
+    <button type="button" role="menuitem" aria-haspopup="true" aria-expanded="false" class="cp-menubar-item cp-menubar-submenu-trigger" data-desktop-submenu-trigger="${escapeHtml(item.id)}"${access}>
       <span class="cp-menubar-item-check" aria-hidden="true"></span>
       <span class="cp-menubar-item-icon" aria-hidden="true">${icon ? workspaceIcon(icon) : ""}</span>
       <span class="cp-menubar-item-label">${escapeHtml(label)}</span>
@@ -1014,7 +1377,7 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.insert", label: { en: "Insert activity", fa: "درج فعالیت" }, keys: "Ins", chord: { key: "Insert" }, command: "project.add-activity", requires: { test: (caps) => caps.hasWbs, reason: REASONS.noWbs } },
   { id: "shortcut.find", label: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
   { id: "shortcut.select-all", label: { en: "Select all visible activities", fa: "انتخاب همهٔ فعالیت‌های نمایان" }, keys: "Ctrl+A", chord: { key: "a", ctrlOrMeta: true }, command: "edit.select-all", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
-  { id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, keys: "F3", chord: { key: "F3" }, unavailable: REASONS.findNext },
+  { id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, keys: "F3", chord: { key: "F3" }, command: "edit.find-next" },
   { id: "shortcut.refresh", label: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, keys: "F5", chord: { key: "F5" }, command: "workspace.refresh" },
   // Version 26 Help lists Ctrl+R alongside F5. The browser owns Ctrl+R for
   // reload, so the catalog records the mapping and states the CUBI substitute
@@ -1027,7 +1390,13 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.expand-all", label: { en: "Expand all WBS bands", fa: "بازکردن همهٔ باندهای WBS" }, keys: "Ctrl+Num +", chord: { code: "NumpadAdd", ctrlOrMeta: true }, command: "view.expand-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
   { id: "shortcut.collapse-all", label: { en: "Collapse all WBS bands", fa: "بستن همهٔ باندهای WBS" }, keys: "Ctrl+Num -", chord: { code: "NumpadSubtract", ctrlOrMeta: true }, command: "view.collapse-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
   { id: "shortcut.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, keys: "F1", chord: { key: "F1" }, command: "help.shortcuts" },
-  { id: "shortcut.about", label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, keys: "Shift+F12", chord: { key: "F12", shift: true }, command: "help.about" },
+  // Help v26 binds Ctrl+F1 to Local Help. CUBI's documentation page answers it, so
+  // the chord is real rather than reserved.
+  { id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, keys: "Ctrl+F1", chord: { key: "F1", ctrlOrMeta: true }, command: "help.documentation" },
+  // Shift+F12 belonged here until the parity audit: Help v26 documents that chord
+  // as Tools > Disable Auto-Reorganization, so the shell must not answer it with a
+  // different window. About stays reachable from its own menu row (Alt+H, A).
+  { id: "shortcut.about", label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, keys: "—", chord: {}, command: "help.about" },
 ];
 
 /** Catalog plus the live Alt+1…9 window bindings for the open tabs. */
@@ -1101,6 +1470,45 @@ export function matchDesktopShortcut(
   return shortcuts.find((shortcut) => chordMatches(shortcut.chord, event)) ?? null;
 }
 
+/**
+ * Normalizes text for the shortcut search so one command is found whichever
+ * language the interface is in and however the user types it: case, the
+ * Arabic-letter variants a keyboard set for Arabic produces for the Persian ی/ک,
+ * the optional zero-width non-joiner inside Persian words, and repeated spaces.
+ */
+export function normalizeShortcutSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[\u200b\u200c]/g, "")
+    .replace(/ي/g, "ی")
+    .replace(/ى/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Everything a shortcut row can be searched by.
+ *
+ * The runtime audit (docs/qa/CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.tsv) found
+ * the index monolingual: it held only the label in the active locale, so typing the
+ * English command name in the Persian dialog - or the reverse - matched nothing,
+ * even though both names belong to the same row of the catalogue. The index now
+ * carries both locale labels, the id of the command or window the row runs, and the
+ * chord. Only the index widens; the visible cell keeps the single label the locale
+ * uses, so no presentation changes.
+ */
+export function shortcutSearchText(shortcut: DesktopShortcut, locale: string): string {
+  const other = locale === "fa" ? "en" : "fa";
+  return normalizeShortcutSearchText([
+    pick(shortcut.label, locale),
+    pick(shortcut.label, other),
+    shortcut.command ?? "",
+    shortcut.window ? `window ${shortcut.window}` : "",
+    shortcut.keys,
+  ].filter(Boolean).join(" "));
+}
+
 function renderShortcutsDialog(state: DesktopShellState): string {
   const locale = state.locale;
   const caps = state.capabilities;
@@ -1149,7 +1557,7 @@ function renderShortcutsDialog(state: DesktopShellState): string {
       <table><thead><tr><th>${escapeHtml(command)}</th><th>${escapeHtml(shortcutWord)}</th><th><span class="cp-visually-hidden">${escapeHtml(changeLabel)}</span></th><th><span class="cp-visually-hidden">${escapeHtml(helpLabel)}</span></th></tr></thead>
       <tbody>${group.rows.map((shortcut) => {
         const reason = shortcutUnavailableReason(shortcut, caps);
-        const rowText = `${pick(shortcut.label, locale)} ${shortcut.keys}`.toLowerCase();
+        const rowText = shortcutSearchText(shortcut, locale);
         const overridden = Boolean(overrides[shortcut.id]);
         const help = shortcut.command ? commandHelp(shortcut.command) : shortcut.window ? windowHelp(shortcut.window) : null;
         const helpCell = help
@@ -1240,6 +1648,8 @@ export function renderDesktopShell(
     presentation: state.presentation ?? DEFAULT_PRESENTATION,
     dataAvailability: state.dataAvailability ?? { actual: false, baseline: false },
     dataDate: state.dataDate ?? null,
+    calendarMode: state.calendarMode ?? "gregorian",
+    calendarFactors: state.calendarFactors ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -1298,6 +1708,33 @@ function beginShortcutCapture(host: HTMLElement, locale: string, id: string): vo
 
 function popupFor(host: HTMLElement, menuId: string): HTMLElement | null {
   return host.querySelector<HTMLElement>(`[data-desktop-popup="${menuId}"]`);
+}
+
+/**
+ * The innermost flyout that is currently open inside `popup`, or null when the
+ * popup has no expanded submenu.
+ */
+function deepestOpenFlyout(popup: HTMLElement): HTMLElement | null {
+  const flyouts = Array.from(popup.querySelectorAll<HTMLElement>("[data-desktop-submenu-popup]"))
+    .filter((child) => !child.hidden);
+  return flyouts.length ? flyouts[flyouts.length - 1] : null;
+}
+
+/**
+ * The popup a key belongs to when focus never left the menu bar, which is the
+ * state a pointer click or Alt+mnemonic can leave the bar in. The innermost
+ * open flyout wins, because that is the level the next letter applies to.
+ */
+function openPopupOf(host: HTMLElement): HTMLElement | null {
+  const popups = Array.from(host.querySelectorAll<HTMLElement>("[data-desktop-popup]"))
+    .filter((popup) => !popup.hidden);
+  for (const popup of popups.reverse()) {
+    const flyout = deepestOpenFlyout(popup);
+    if (flyout) return flyout;
+  }
+  const trigger = host.querySelector<HTMLElement>("[data-desktop-menu][aria-expanded=\"true\"]");
+  const menuId = trigger?.dataset.desktopMenu;
+  return menuId ? popupFor(host, menuId) : null;
 }
 
 function triggerFor(host: HTMLElement, menuId: string): HTMLElement | null {
@@ -1579,6 +2016,9 @@ function openDialog(host: HTMLElement, name: DesktopDialogName): void {
   closeMenus(host);
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");
+  // The preferences dialog previews its Examples and Samples live, so it has to
+  // be rendered from the current controls the moment it opens.
+  if (name === "user-preferences") syncPreferenceSamples(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -1893,6 +2333,15 @@ function bindHost(host: HTMLElement): void {
       toggleSubmenu(host, submenuTrigger.dataset.desktopSubmenuTrigger);
       return;
     }
+    const recentProject = target.closest<HTMLElement>("[data-desktop-project]");
+    if (recentProject?.dataset.desktopProject) {
+      if (recentProject.hasAttribute("disabled")) return;
+      closeMenus(host);
+      // Same canonical switch the project tab strip performs; the server decides
+      // whether this session may open the project.
+      runtime.handlers.onProjectTabOpen?.(recentProject.dataset.desktopProject);
+      return;
+    }
     const commandTarget = target.closest<HTMLElement>("[data-desktop-command], [data-desktop-window]");
     if (commandTarget) {
       if (commandTarget.hasAttribute("disabled")) return;
@@ -1918,6 +2367,13 @@ function bindHost(host: HTMLElement): void {
     if (target instanceof HTMLInputElement && target.name === "rowHeightMode") {
       const optionDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (optionDialog) syncRowHeightInput(optionDialog);
+      return;
+    }
+    // Time Units / Dates / Currency: the Example and Sample lines follow the
+    // control that changed, the same way the reference dialog's do.
+    if (target.name.startsWith("formats.")) {
+      const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
+      if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
       return;
     }
     const dialog = target.closest<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
@@ -1961,10 +2417,17 @@ function bindHost(host: HTMLElement): void {
   // bindings stay disabled while the modal owns the keyboard.
   host.addEventListener("input", (event) => {
     const target = event.target;
+    // Typing an Example on the Time Units tab reformats the preview immediately;
+    // a "change" event would only arrive when the field loses focus.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
+      const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
+      if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
+      return;
+    }
     if (!(target instanceof HTMLInputElement) || !target.matches("[data-shortcut-search]")) return;
     const dialog = target.closest<HTMLDialogElement>('[data-desktop-dialog="shortcuts"]');
     if (!dialog) return;
-    const query = target.value.trim().toLowerCase();
+    const query = normalizeShortcutSearchText(target.value);
     let visible = 0;
     dialog.querySelectorAll<HTMLElement>("[data-shortcut-row]").forEach((row) => {
       const match = !query || (row.dataset.shortcutText ?? "").includes(query);
@@ -2155,14 +2618,21 @@ function bindHost(host: HTMLElement): void {
     runtime.handlers.onCommand(shortcut.command);
   });
 
-  // Inside an open menu: arrows, Home/End and first-letter navigation.
+  // Inside an open menu: arrows, Home/End, the hot-key sequence and type-ahead.
   bindShellKeydown(host, (event) => {
+    if (event.defaultPrevented) return;
     const target = event.target as HTMLElement | null;
-    const popup = target?.closest<HTMLElement>("[data-desktop-popup], [data-desktop-submenu-popup]");
+    const isLetter = event.key.length === 1 && /\S/.test(event.key);
+    const popup = target?.closest<HTMLElement>("[data-desktop-popup], [data-desktop-submenu-popup]")
+      ?? (isLetter ? openPopupOf(host) : null);
     if (!popup || popup.hidden) return;
-    const items = Array.from(popup.querySelectorAll<HTMLElement>("button:not([disabled])"))
+    // A three-key Help hot key (Alt-E, I, R) delivers its last letter while the
+    // flyout is open but focus may still sit on the parent row, so the open
+    // flyout - not the menu that owns it - gets the first chance at the letter.
+    const level = (isLetter ? deepestOpenFlyout(popup) : null) ?? popup;
+    const items = Array.from(level.querySelectorAll<HTMLElement>("button:not([disabled])"))
       // A nested flyout owns its own rows even while it is collapsed.
-      .filter((button) => button.closest("[data-desktop-popup], [data-desktop-submenu-popup]") === popup);
+      .filter((button) => button.closest("[data-desktop-popup], [data-desktop-submenu-popup]") === level);
     if (!items.length) return;
     const current = items.indexOf(target?.closest<HTMLElement>("button") ?? items[0]);
     const focusItem = (index: number): void => {
@@ -2203,7 +2673,22 @@ function bindHost(host: HTMLElement): void {
       return;
     }
     if (event.key.length === 1 && /\S/.test(event.key)) {
+      // A chord with a modifier belongs to the shortcut catalogue above, not
+      // to the open menu.
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
       const letter = event.key.toLowerCase();
+      // Alt+<menu> followed by the row's letter runs that row, which is the
+      // sequence Help documents under "Using Hot Keys". Activation goes through
+      // the row's own click route, so the hot key, the pointer and the toolbar
+      // icon cannot disagree about what the command does. A key that opens a
+      // menu is already consumed there, so it never reaches this branch.
+      const keyed = items.find((item) => item.dataset.desktopItemAccess === letter);
+      if (keyed) {
+        event.preventDefault();
+        keyed.click();
+        return;
+      }
+      // With no lettered row to run, the key still moves the highlight.
       const match = items.find((item) =>
         (item.querySelector(".cp-menubar-item-label")?.textContent ?? "").trim().toLowerCase().startsWith(letter),
       );

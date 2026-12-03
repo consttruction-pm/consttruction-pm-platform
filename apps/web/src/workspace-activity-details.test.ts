@@ -13,6 +13,7 @@ import {
   renderActivityDetailsPanel,
 } from "./workspace-activity-details.js";
 import type { ActivityDetailsTabId } from "./workspace-activity-details.js";
+import { DEFAULT_FORMATS, normalizeFormats, type DisplayFormats } from "./workspace-presentation.js";
 
 const ACTIVITIES: WorkspaceActivityRow[] = [
   { id: "act-1", wbsId: "wbs-1", code: "A120", name: "Excavate foundation" },
@@ -248,9 +249,32 @@ test("Resources lists only the assignments stored for the selected activity", ()
   });
   assert.match(html, /RES-1/);
   assert.match(html, /civil/);
-  assert.match(html, /1200/);
+  // The Cost column carries the Currency tab's form, so the stored 1200 prints with
+  // the thousands separator and two decimals the default preference defines.
+  assert.match(html, /1,200\.00/);
   assert.doesNotMatch(html, /RES-2/);
   assert.match(html, /data-details-refresh="resources"/);
+});
+
+test("the Resources tab restates costs and rates in the preferred form", () => {
+  const records = [
+    { assignmentId: "AS-1", activityId: "act-1", resourceId: "RES-1", roleId: "civil", units: "24", actualUnits: "8", remainingUnits: "16", plannedCost: "1200", actualCost: null, remainingCost: null, unit: "h", currency: "USD", calendarId: null, calendarVersion: null, note: null, isDriving: null, unitsPerTime: "8", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" },
+  ];
+  const renderResources = (formats: DisplayFormats) => renderActivityDetailsPanel({
+    locale: "en", activities: ACTIVITIES, selectedActivityId: "act-1",
+    relationships: [], projectName: "project-1", dataDate: "2026-10-07",
+    calendarMode: "gregorian", visibleTabs: ["resources"], formats,
+    data: { assignments: { status: "loaded", errorCode: null, records } },
+  });
+  // Units/Time is one stored fact, so the preference chooses only its form: hours per
+  // basis reads "8h/d", the percentage form resolves it against the record's own hours.
+  assert.match(renderResources(DEFAULT_FORMATS), />8h\/d</);
+  assert.match(renderResources(DEFAULT_FORMATS), />1,200\.00</);
+  assert.match(renderResources(normalizeFormats({ unitsTime: "percent" })), />100%</);
+  // A symbol belongs to the view currency the Currency tab names. With none chosen the
+  // amount stays unlabelled instead of taking someone else's sign.
+  assert.match(renderResources(normalizeFormats({ currency: "USD", showCurrencySymbol: true })), />\$ 1,200\.00</);
+  assert.match(renderResources(normalizeFormats({ showCurrencyDecimals: false })), />1,200</);
 });
 
 test("write editors appear only for writable sessions and capture every stored field", () => {

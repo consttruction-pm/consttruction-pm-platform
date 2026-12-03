@@ -59,7 +59,8 @@ from construction_pm.p6_resource_master_repository import P6Resource, SQLiteP6Re
 from construction_pm.p6_resource_assignment_repository import P6ResourceAssignment, P6ResourceAssignmentApplicationService, P6ResourceAssignmentPeriodApplicationService, P6ResourceAssignmentPeriodValue, SQLiteP6ResourceAssignmentRepository, SQLiteP6ResourceAssignmentPeriodRepository
 from construction_pm.p6_resource_spread_api import P6ResourceSpreadAPI, P6_RESOURCE_SPREAD_API_VERSION
 from construction_pm.p6_resource_spread_repository import P6ResourceSpreadApplicationService, SQLiteP6ResourceSpreadRepository
-from construction_pm.p6_code_api import P6CodeAPI, P6_CODE_API_VERSION
+from construction_pm.p6_code_api import P6CodeAPI, P6CodeAssignmentAPI, P6_CODE_API_VERSION, P6_CODE_ASSIGNMENT_API_VERSION
+from construction_pm.p6_code_assignment_repository import P6CodeAssignmentApplicationService, SQLiteP6CodeAssignmentRepository
 from construction_pm.p6_code_repository import P6CodeApplicationService, P6CodeValue, SQLiteP6CodeRepository
 from construction_pm.p6_mapping_registry import P6MappingFormat
 from construction_pm.p6_xer_codec import P6XerCodec
@@ -1458,11 +1459,138 @@ def p6_code_routes(roles=frozenset({"project_admin"})):
         P6CodeApplicationService(SQLiteP6CodeRepository(connection), transaction_manager),
         default_project_policy(),
     )
+    assignment_api = P6CodeAssignmentAPI(
+        P6CodeAssignmentApplicationService(
+            SQLiteP6CodeAssignmentRepository(connection), transaction_manager
+        ),
+        default_project_policy(),
+    )
     return ProjectLifecycleHttpRoutes(
         ProjectLifecycleAPI(service),
         clock=type("Clock", (), {"now": lambda self: now})(),
         p6_code_api=code_api,
+        p6_code_assignment_api=assignment_api,
     )
+
+
+def test_p6_code_assignment_http_boundary_round_trips_the_activity_write():
+    # Activity Details > Codes > Assign posts the pair the dictionary served; the
+    # owner-scoped GET has to show the same record (Help p.81 code display depends
+    # on the assignment being real project data, not a client-side list).
+    r = p6_code_routes()
+    status, _, raw = r.handle(
+        "POST", "/api/projects/p1/p6/code-assignments",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({
+            "code_id": "ACT-PHASE", "value_id": "DES",
+            "owner_type": "ACTIVITY", "owner_id": "A-1", "metadata": {},
+        }).encode(),
+    )
+    assert status == 200, raw
+    created = json.loads(raw)
+    assert created["contract_version"] == P6_CODE_ASSIGNMENT_API_VERSION
+    assert created["kind"] == "p6_code_assignment"
+    assert created["assignment"] == {
+        "code_id": "ACT-PHASE", "value_id": "DES",
+        "owner_type": "ACTIVITY", "owner_id": "A-1", "metadata": None,
+    }
+    status, _, raw = r.handle(
+        "GET", "/api/projects/p1/p6/code-assignments?owner_type=ACTIVITY&owner_id=A-1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    listed = json.loads(raw)
+    assert listed["contract_version"] == P6_CODE_ASSIGNMENT_API_VERSION
+    assert [item["assignment"]["value_id"] for item in listed["assignments"]] == ["DES"]
+    # An empty body from a filtered read must not be mistaken for a missing route.
+    status, _, raw = r.handle(
+        "GET", "/api/projects/p1/p6/code-assignments?owner_type=ACTIVITY&owner_id=none",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert json.loads(raw)["assignments"] == []
+    # Help p.145 "Remove activity codes and values from activities": the same
+    # boundary has to undo exactly the row it created, and the read model must
+    # agree that the row is gone.
+    status, _, raw = r.handle(
+        "DELETE",
+        "/api/projects/p1/p6/code-assignments?code_id=ACT-PHASE&value_id=DES"
+        "&owner_type=ACTIVITY&owner_id=A-1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200, raw
+    removal = json.loads(raw)
+    assert removal["kind"] == "p6_code_assignment_removal"
+    assert removal["removed"] is True
+    assert removal["assignment"] == {
+        "code_id": "ACT-PHASE", "value_id": "DES",
+        "owner_type": "ACTIVITY", "owner_id": "A-1",
+    }
+    status, _, raw = r.handle(
+        "GET", "/api/projects/p1/p6/code-assignments?owner_type=ACTIVITY&owner_id=A-1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert json.loads(raw)["assignments"] == []
+
+
+def test_p6_code_assignment_http_boundary_rejects_incomplete_removal():
+    # A removal request is keyed by the full primary key. Dropping one identifier
+    # must be a 400 rather than a wider delete, and removing a row that is not
+    # there must report 404 instead of a success the client cannot verify.
+    r = p6_code_routes()
+    status, _, raw = r.handle(
+        "DELETE",
+        "/api/projects/p1/p6/code-assignments?code_id=ACT-PHASE&owner_type=ACTIVITY&owner_id=A-1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 400
+    assert json.loads(raw)["code"] == "P6_CODE_REQUEST_INVALID"
+    status, _, raw = r.handle(
+        "DELETE",
+        "/api/projects/p1/p6/code-assignments?code_id=ACT-PHASE&value_id=DES"
+        "&owner_type=ACTIVITY&owner_id=missing",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 404
+    assert json.loads(raw)["code"] == "P6_CODE_ASSIGNMENT_NOT_FOUND"
+    r = p6_code_routes(roles=frozenset())
+    status, _, raw = r.handle(
+        "DELETE",
+        "/api/projects/p1/p6/code-assignments?code_id=ACT-PHASE&value_id=DES"
+        "&owner_type=ACTIVITY&owner_id=A-1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 403
+    assert "authorization" in json.loads(raw)["code"].lower()
+
+
+def test_p6_code_assignment_http_boundary_rejects_incomplete_write():
+    r = p6_code_routes()
+    status, _, raw = r.handle(
+        "POST", "/api/projects/p1/p6/code-assignments",
+        cookies={"cp_session": "s1"}, body=b"{not-json",
+    )
+    assert status == 400
+    assert json.loads(raw)["code"] == "P6_CODE_REQUEST_INVALID"
+    status, _, raw = r.handle(
+        "POST", "/api/projects/p1/p6/code-assignments",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"code_id": "ACT-PHASE", "owner_type": "ACTIVITY", "owner_id": "A-1"}).encode(),
+    )
+    assert status == 400
+    assert json.loads(raw)["code"] == "P6_CODE_REQUEST_INVALID"
+    r = p6_code_routes(roles=frozenset())
+    status, _, raw = r.handle(
+        "POST", "/api/projects/p1/p6/code-assignments",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({
+            "code_id": "ACT-PHASE", "value_id": "DES",
+            "owner_type": "ACTIVITY", "owner_id": "A-1",
+        }).encode(),
+    )
+    assert status == 403
+    assert "authorization" in json.loads(raw)["code"].lower()
 
 
 def test_authenticated_p6_code_http_boundary_round_trips_typed_definition():

@@ -125,6 +125,21 @@ from construction_pm.p6_cost_account_repository import (
     P6CostAccountApplicationService,
     SQLiteP6CostAccountRepository,
 )
+# Edit > User Preferences > Application ("Define how to display codes", Help p.81)
+# reads its code definitions and assignments from the same canonical services the
+# /p6/codes routes use, so the preview needs them mounted like every other store.
+from construction_pm.p6_code_api import P6CodeAPI, P6CodeAssignmentAPI
+from construction_pm.p6_code_assignment_repository import (
+    P6CodeAssignment,
+    P6CodeAssignmentApplicationService,
+    SQLiteP6CodeAssignmentRepository,
+)
+from construction_pm.p6_code_repository import (
+    P6CodeApplicationService,
+    P6CodeDefinition,
+    P6CodeValue,
+    SQLiteP6CodeRepository,
+)
 from construction_pm.p6_expense_api import P6ExpenseAPI
 from construction_pm.p6_expense_repository import (
     P6ExpenseApplicationService,
@@ -459,6 +474,10 @@ class PreviewRepositories:
     mappings: SQLiteP6MappingRegistryRepository
     mapping_service: P6MappingRegistryApplicationService
     layouts: SQLiteP6LayoutRepository
+    codes: SQLiteP6CodeRepository
+    code_service: P6CodeApplicationService
+    code_assignments: SQLiteP6CodeAssignmentRepository
+    code_assignment_service: P6CodeAssignmentApplicationService
     snapshots: SQLiteScheduleInputSnapshotRepository
     contexts: SQLiteCalculationContextRepository
     baselines: SQLiteP6BaselineRepository
@@ -546,6 +565,12 @@ class PreviewRepositories:
             mappings, transaction_manager
         )
         layouts = SQLiteP6LayoutRepository(connection)
+        codes = SQLiteP6CodeRepository(connection)
+        code_service = P6CodeApplicationService(codes, transaction_manager)
+        code_assignments = SQLiteP6CodeAssignmentRepository(connection)
+        code_assignment_service = P6CodeAssignmentApplicationService(
+            code_assignments, transaction_manager
+        )
         snapshots = SQLiteScheduleInputSnapshotRepository(connection)
         contexts = SQLiteCalculationContextRepository(connection)
         baselines = SQLiteP6BaselineRepository(connection)
@@ -662,6 +687,10 @@ class PreviewRepositories:
             mappings=mappings,
             mapping_service=mapping_service,
             layouts=layouts,
+            codes=codes,
+            code_service=code_service,
+            code_assignments=code_assignments,
+            code_assignment_service=code_assignment_service,
             snapshots=snapshots,
             contexts=contexts,
             baselines=baselines,
@@ -1122,6 +1151,83 @@ def publish_fixture_snapshot(
     )
 
 
+def seed_code_dictionary(
+    repositories: PreviewRepositories,
+    fixture: DemoProjectFixture,
+    scope: BackendScope,
+) -> None:
+    """Persist the activity code dictionary the Application preference displays.
+
+    Help p.81 ("Define how to display codes") switches a code value between its
+    ID and its description, and p.11 says the setting reaches the table columns.
+    A switch needs both spellings of one stored fact, so the demo projects get
+    two codes built from data they already carry: DISCIPLINE from the WBS group
+    each activity sits in, and ACTIVITY_STATUS from its own status. Nothing here
+    invents a row-level fact: the value is the group's initials and the
+    description is the group's name.
+    """
+
+    def initials(label: str) -> str:
+        words = [word for word in re.split(r"[^0-9A-Za-z]+", label) if word and not word.isdigit()]
+        return ("".join(word[0] for word in words).upper()[:6]) or "GEN"
+
+    def discipline(group: str) -> str:
+        label = re.sub(r"^\s*\d+[.\s]*", "", group).strip() or group
+        ordinal = re.match(r"\s*(\d+)", group)
+        value = initials(label)
+        taken = disciplines.get(value)
+        if taken is not None and taken != label:
+            value = f"{value}{ordinal.group(1)}" if ordinal else f"{value}{len(disciplines) + 1}"
+            disciplines.setdefault(value, label)
+        else:
+            disciplines.setdefault(value, label)
+        return value
+
+    disciplines: dict[str, str] = {}
+    statuses: dict[str, str] = {}
+    assigned: list[tuple[str, str, str]] = []
+    for item in fixture.activities:
+        group = (item.wbs or "").strip()
+        if group:
+            assigned.append((item.activity_id, "DISCIPLINE", discipline(group)))
+        status_name = str(getattr(item.status, "name", "") or "").replace("_", " ").strip().title()
+        if status_name:
+            value = initials(status_name)
+            statuses.setdefault(value, status_name)
+            assigned.append((item.activity_id, "ACTIVITY_STATUS", value))
+
+    for code_id, name, values in (
+        ("DISCIPLINE", "Discipline", disciplines),
+        ("ACTIVITY_STATUS", "Activity Status", statuses),
+    ):
+        if not values:
+            continue
+        repositories.code_service.save(
+            P6CodeDefinition(
+                scope=scope,
+                code_id=code_id,
+                name=name,
+                subject_area="ACTIVITY",
+                scope_kind="PROJECT",
+                scope_key=scope.project_id,
+                values=tuple(
+                    P6CodeValue(value_id=value, value=value, description=description)
+                    for value, description in sorted(values.items())
+                ),
+            )
+        )
+    for owner_id, code_id, value_id in assigned:
+        repositories.code_assignment_service.save(
+            P6CodeAssignment(
+                scope=scope,
+                code_id=code_id,
+                value_id=value_id,
+                owner_type="ACTIVITY",
+                owner_id=owner_id,
+            )
+        )
+
+
 def seed_demo_project(
     repositories: PreviewRepositories,
     store: PreviewStore,
@@ -1181,6 +1287,7 @@ def seed_demo_project(
         )
     for item in fixture.relationships:
         repositories.relationships.save(_to_relationship(scope, item))
+    seed_code_dictionary(repositories, fixture, scope)
     publish_fixture_snapshot(repositories, fixture, scope)
 
     store.insert_project(
@@ -2059,6 +2166,10 @@ def open_preview_runtime(
             policy,
         ),
         p6_layout_definition_api=P6LayoutDefinitionAPI(repositories.layouts, policy),
+        # /p6/codes and /p6/code-assignments are served by the same canonical
+        # handler production uses; the preview only supplies the stores.
+        p6_code_api=P6CodeAPI(repositories.code_service, policy),
+        p6_code_assignment_api=P6CodeAssignmentAPI(repositories.code_assignment_service, policy),
         p6_formula_authority_api=P6FormulaAuthorityAPI(
             repositories.field_service,
             policy,

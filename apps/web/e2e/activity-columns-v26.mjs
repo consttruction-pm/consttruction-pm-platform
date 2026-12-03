@@ -24,7 +24,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4211";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
@@ -113,6 +113,11 @@ async function openWorkspace(page, roleLabel = "Planner", projectId = PROJECT) {
   await page.click(`[data-project-id="${projectId}"]`);
   await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
   await sleep(1400);
+  /* Locale pin, inside the boot helper because this suite re-enters the workspace per scenario. The
+     preview baseline renders Persian while the assertions quote the English catalog, so the verdict
+     used to depend on whichever locale the profile carried (test-side:unpinned-locale). The helper
+     throws if the product rejects the locale, so a green run is not a silent skip. */
+  await pinWorkspaceLanguage(page, "en");
 }
 
 async function openColumns(page) {

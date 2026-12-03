@@ -394,7 +394,11 @@ function calendarCatalogue(): ApiResult<unknown> {
   };
 }
 
-function calendarSnapshot(workingWeekdays: unknown, holidays: unknown): ApiResult<unknown> {
+function calendarSnapshot(
+  workingWeekdays: unknown,
+  holidays: unknown,
+  timePeriodFactors?: Record<string, unknown>,
+): ApiResult<unknown> {
   return {
     ok: true,
     data: {
@@ -411,7 +415,12 @@ function calendarSnapshot(workingWeekdays: unknown, holidays: unknown): ApiResul
         base_calendar_id: null,
         base_calendar_version: null,
       },
-      snapshot: { system: "gregorian", working_weekdays: workingWeekdays, holidays },
+      snapshot: {
+        system: "gregorian",
+        working_weekdays: workingWeekdays,
+        holidays,
+        ...(timePeriodFactors ? { time_period_factors: timePeriodFactors } : {}),
+      },
     },
   };
 }
@@ -455,10 +464,39 @@ test("workspace read resolves the primary calendar's version-bound non-working f
     holidays: ["2026-10-28"],
     workingDates: [],
     nonWorkingDates: [],
+    // A snapshot that declares no Hours per Time Period offers no conversion
+    // basis, so the display layer keeps the stored unit instead of assuming one.
+    factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
     errorCode: null,
     dayFactsErrorCode: null,
   });
   assert.deepEqual(transport.paths, [READ_PATH, CALENDARS_PATH, `${CALENDARS_PATH}/CAL-1/1/snapshot`, `${CALENDARS_PATH}/CAL-1/1/day-facts`]);
+});
+
+test("workspace read carries the calendar's Hours per Time Period as the conversion basis", async () => {
+  const transport = new PathTransport({
+    [READ_PATH]: { ok: true, data: workspaceSnapshot() },
+    [CALENDARS_PATH]: calendarCatalogue(),
+    [`${CALENDARS_PATH}/CAL-1/1/snapshot`]: calendarSnapshot([0, 1, 2, 3, 4], [], {
+      hours_per_day: "8",
+      hours_per_week: "40",
+      hours_per_month: "173.333",
+    }),
+    [`${CALENDARS_PATH}/CAL-1/1/day-facts`]: calendarDayFacts(),
+  });
+
+  const result = await new WorkspaceReadClient(transport).load(context, { primaryCalendarId: "CAL-1" });
+
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error("expected success");
+  // The preferences dialog converts only with the factors the calendar stores;
+  // a period it never declared stays null rather than gaining a default.
+  assert.deepEqual(result.data.projectCalendar.factors, {
+    hours_per_day: "8",
+    hours_per_week: "40",
+    hours_per_month: "173.333",
+    hours_per_year: null,
+  });
 });
 
 test("workspace read projects persisted exceptions through the shared-core day facts", async () => {
@@ -520,6 +558,7 @@ test("workspace read reports an unknown primary calendar without inventing a wor
     holidays: [],
     workingDates: [],
     nonWorkingDates: [],
+    factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
     errorCode: "CALENDAR_NOT_FOUND",
     dayFactsErrorCode: null,
   });

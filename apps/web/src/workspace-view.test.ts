@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
+import { beginWorkspaceRepaint, isWorkspaceRepaint, isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
-import { DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";import type { ProjectSummary } from "./session-api.js";
+import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
+import type { DisplayFormats } from "./workspace-presentation.js";
+import type { ProjectSummary } from "./session-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 
 type RenderContainer = {
@@ -1546,6 +1548,51 @@ test("activity grid date cells follow the selected display calendar without chan
   assert.doesNotMatch(container.innerHTML, />2026-10-07<\/td>/);
 });
 
+test("the Dates tab of User Preferences repaints a live grid cell", () => {
+  const base = createWorkspaceState(
+    { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+    "en",
+    "gregorian",
+  );
+  const dateColumn = {
+    id: "start",
+    label: "Start",
+    dataType: "date" as const,
+    editable: false,
+    formula: null,
+    width: 120,
+    alignment: "center" as const,
+    pinned: false,
+    frozen: false,
+  };
+  const row = {
+    id: "A130",
+    wbsId: "civil",
+    code: "A130",
+    name: "Earthworks",
+    cells: { start: "2026-10-07" },
+  };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  const renderWith = (formats: DisplayFormats): string => {
+    renderMainWorkspace(
+      container as unknown as HTMLElement,
+      { ...base, columns: [dateColumn], activities: [row] },
+      { presentation: { ...DEFAULT_PRESENTATION, formats } },
+    );
+    return container.innerHTML;
+  };
+
+  // Order, month name and separator are three controls of one saved preference
+  // set, and the grid is the surface the reference shows them on.
+  const preferred = renderWith(normalizeFormats({ dateOrder: "day-first", monthName: true, separator: "/" }));
+  assert.match(preferred, /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?07\/Oct\/2026/);
+  assert.doesNotMatch(preferred, /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?2026-10-07/);
+
+  // The record keeps its ISO day, so going back to the defaults restores the
+  // canonical reading without any repair to the stored date.
+  assert.match(renderWith(DEFAULT_PRESENTATION.formats), /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?2026-10-07/);
+});
+
 test("Activity Grid exposes a localized edit action for persisted activity rows", () => {
   const state = {
     ...createWorkspaceState(
@@ -1865,6 +1912,8 @@ test("Gantt shades non-working periods from the persisted project calendar", () 
       holidays: ["2026-09-03"],
       workingDates: [],
       nonWorkingDates: [],
+      // No declared Hours per Time Period: the calendar offers no conversion basis.
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -1891,6 +1940,7 @@ test("Gantt applies persisted exception overrides over the snapshot shading", ()
       holidays: [],
       workingDates: ["2026-09-05"],
       nonWorkingDates: ["2026-09-04"],
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -1917,6 +1967,8 @@ test("Bars dialog can hide calendar non-working shading without touching bars or
       holidays: ["2026-09-03"],
       workingDates: [],
       nonWorkingDates: [],
+      // No declared Hours per Time Period: the calendar offers no conversion basis.
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -2580,24 +2632,109 @@ test("activity context menu exposes the reference commands, real ones enabled an
   );
   const commands = items.map((item) => item.command);
   for (const command of [
-    "details", "cut", "copy", "paste", "fill-down", "add", "delete", "dissolve", "renumber",
-    "edit.export-excel", "activity.assign-resources", "link", "columns", "line-numbers", "font-row", "filters",
+    "details", "edit.cut", "edit.copy", "edit.paste", "edit.fill-down", "add", "edit.delete", "edit.dissolve", "edit.renumber",
+    "edit.export-excel", "edit.assign", "link", "columns", "line-numbers", "font-row", "filters",
     "group-sort", "expand-all", "collapse-all", "collapse-to",
   ]) {
     assert.ok(commands.includes(command), `missing context command ${command}`);
   }
+  /* Help v26 Ch.2 "Working with Toolbars and Menus" (printed p.48-49) shows the activity
+     right-click carrying the whole Assign family - Resources, Roles, Activity Codes,
+     Predecessors, Successors - as Edit ▸ Assign, not a single Resources row. The flyout
+     children are asserted here because the matrix counts one row per menu item. */
+  const assignParent = items.find((item) => item.command === "edit.assign");
+  assert.ok(assignParent?.children?.length, "Edit > Assign must carry a flyout");
+  const assignCommands = (assignParent?.children ?? []).map((child) => child.command);
+  assert.deepEqual(assignCommands, [
+    "edit.assign.resources",
+    "edit.assign.roles",
+    "edit.assign.activity-codes",
+    "edit.assign.predecessors",
+    "edit.assign.successors",
+  ]);
+  assert.equal(assignParent?.disabled, undefined, "the Assign parent opens a flyout, it is not a command to gate");
+  // Help v26 Ch.6 "Predecessors and Successors" (printed p.21): the two relationship
+  // tabs are both documented on the activity menu, so a flyout cannot ship one without
+  // the other.
+  for (const command of ["edit.assign.predecessors", "edit.assign.successors"]) {
+    assert.ok(assignCommands.includes(command), `${command} must be reachable from the activity menu`);
+  }
+  // Help's Edit rows carry the same command ids the Edit menu, the toolbar and the
+  // shortcut catalogue use, so a right-click cannot be routed to a second handler.
+  for (const command of ["edit.cut", "edit.copy", "edit.paste", "edit.delete"]) {
+    assert.ok(commands.includes(command), `${command} must be the canonical desktop command id`);
+  }
   const byCommand = new Map(items.map((item) => [item.command, item]));
-  assert.equal(byCommand.get("cut")?.disabled, true);
-  assert.match(byCommand.get("cut")?.reason ?? "", /activity delete route/);
-  assert.equal(byCommand.get("delete")?.disabled, true);
+  // The default renderer options carry no write role, so the clipboard rows are
+  // disabled for that reason rather than for a route the product does have.
+  assert.equal(byCommand.get("edit.cut")?.disabled, true);
+  assert.match(byCommand.get("edit.cut")?.reason ?? "", /write role/);
+  assert.equal(byCommand.get("edit.delete")?.disabled, true);
   // Export to Excel and Assign are real service paths now, so they are enabled
   // instead of carrying a stale "not available" reason.
   assert.notEqual(byCommand.get("edit.export-excel")?.disabled, true);
   assert.equal(byCommand.get("edit.export-excel")?.reason, undefined);
-  assert.notEqual(byCommand.get("activity.assign-resources")?.disabled, true);
-  assert.equal(byCommand.get("activity.assign-resources")?.reason, undefined);
+  const assignByCommand = new Map((assignParent?.children ?? []).map((child) => [child.command, child]));
+  assert.notEqual(assignByCommand.get("edit.assign.resources")?.disabled, true);
+  assert.equal(assignByCommand.get("edit.assign.resources")?.reason, undefined);
+  for (const command of ["edit.assign.roles", "edit.assign.activity-codes", "edit.assign.predecessors", "edit.assign.successors"]) {
+    assert.notEqual(assignByCommand.get(command)?.disabled, true, `${command} routes to an existing window and must be live`);
+    assert.equal(assignByCommand.get(command)?.reason, undefined, `${command} must not carry a reason while enabled`);
+  }
   assert.notEqual(byCommand.get("details")?.disabled, true);
   assert.notEqual(byCommand.get("link")?.disabled, true);
+
+  /* The row-bound Assign children act on a target row, so when the menu is opened without
+     one (keyboard invocation on an unselected grid) they are gated and say why (§3: an
+     unexplained inactive control is a defect). The dictionary and Roles rows are not row-
+     bound and stay live, and the parent remains openable like the desktop menu. */
+  const noTargetAssign = workspaceMenuItems(
+    { state, options: {} },
+    { kind: "table-activity", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.assign");
+  assert.ok(noTargetAssign, "Edit > Assign is documented on the activity menu with no row target too");
+  const noTargetByCommand = new Map((noTargetAssign?.children ?? []).map((child) => [child.command, child]));
+  for (const command of ["edit.assign.resources", "edit.assign.predecessors", "edit.assign.successors"]) {
+    assert.equal(noTargetByCommand.get(command)?.disabled, true, `${command} needs a target activity`);
+    assert.ok(noTargetByCommand.get(command)?.reason, `${command} must state the gating condition`);
+  }
+  for (const command of ["edit.assign.roles", "edit.assign.activity-codes"]) {
+    assert.notEqual(noTargetByCommand.get(command)?.disabled, true, `${command} is a window, not a row action`);
+  }
+
+  // Help Ch.2 p.48-49 puts the same family on the Gantt bar menu, behind a separator.
+  const ganttAssign = workspaceMenuItems(
+    { state, options: {} },
+    { kind: "gantt-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.assign");
+  assert.ok(ganttAssign?.children?.length, "the Gantt activity menu carries Edit > Assign");
+  assert.equal(ganttAssign?.separatorBefore, true);
+
+  /* Help v26 puts Cut/Copy/Paste/Delete on the activity right-click and the workspace
+     has service-backed handlers for all four, so a write session must find them ready:
+     only Paste waits for a non-empty clipboard. Rows with no server contract (Fill
+     Down, Dissolve, Renumber) stay disabled with their reason. */
+  const writeItems = workspaceMenuItems(
+    { state, options: { canWrite: true, activityClipboard: true } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  );
+  const writeByCommand = new Map(writeItems.map((item) => [item.command, item]));
+  for (const command of ["edit.cut", "edit.copy", "edit.paste", "edit.delete"]) {
+    assert.notEqual(writeByCommand.get(command)?.disabled, true, `${command} must be serviceable for a writer with a row`);
+    assert.equal(writeByCommand.get(command)?.reason, undefined, `${command} must not carry a reason while enabled`);
+  }
+  for (const command of ["edit.fill-down", "edit.dissolve", "edit.renumber"]) {
+    assert.equal(writeByCommand.get(command)?.disabled, true, `${command} has no server contract and stays disabled`);
+    assert.ok(writeByCommand.get(command)?.reason, `${command} must state why it is disabled`);
+  }
+  const emptyClipboard = workspaceMenuItems(
+    { state, options: { canWrite: true, activityClipboard: false } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  );
+  const clipboardByCommand = new Map(emptyClipboard.map((item) => [item.command, item]));
+  assert.equal(clipboardByCommand.get("edit.paste")?.disabled, true, "Paste needs the activity clipboard, like Ctrl+V in the shell");
+  assert.match(clipboardByCommand.get("edit.paste")?.reason ?? "", /clipboard is empty/);
+  assert.notEqual(clipboardByCommand.get("edit.copy")?.disabled, true, "Copy does not depend on the clipboard");
 
   const headerItems = workspaceMenuItems(
     { state, options: {} },
@@ -2616,7 +2753,7 @@ test("activity context menu exposes the reference commands, real ones enabled an
   const linkCommands = ganttLinkItems.map((item) => item.command);
   assert.ok(linkCommands.includes("relationship-edit"));
   assert.ok(linkCommands.includes("relationship-delete"));
-  assert.ok(!linkCommands.includes("cut"), "relationship menus must not carry activity-only commands");
+  assert.ok(!linkCommands.includes("edit.cut"), "relationship menus must not carry activity-only commands");
 });
 
 test("right-click on an activity row selects it, prevents the browser menu and opens the pointer portal", () => {
@@ -3193,4 +3330,84 @@ test("Activity create form offers the stored default cost account from the real 
   };
   listeners.get("submit")?.({ target: form, preventDefault: () => {} } as unknown as Event);
   assert.equal(captured.value?.costAccountId, "CA-CIVIL");
+});
+
+test("a preference repaint keeps the mounted register windows instead of reloading them", () => {
+  const base = createWorkspaceState(
+    { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+    "en",
+  );
+  let windowIsPlaceholder = false;
+  const mounted = {
+    dataset: { pageProject: "project-1", pageLocale: "en" } as Record<string, string>,
+    isConnected: true,
+    contains: () => false,
+  };
+  const reattached: unknown[] = [];
+  const placeholder = {
+    replaceWith: (node: unknown) => {
+      reattached.push(node);
+      windowIsPlaceholder = false;
+      mounted.isConnected = true;
+    },
+  };
+  const container = {
+    get innerHTML() {
+      return "";
+    },
+    set innerHTML(_value: string) {
+      // Replacing the markup detaches whatever the page module had mounted.
+      windowIsPlaceholder = true;
+      mounted.isConnected = false;
+    },
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    querySelector: (selector: string) => (selector === "[data-resources-page]"
+      ? (windowIsPlaceholder ? placeholder : mounted)
+      : null),
+  };
+
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: DEFAULT_PRESENTATION,
+  });
+  assert.deepEqual(reattached, [], "the first paint has no mounted window to preserve");
+  // The page module mounts into the placeholder, which is what the next paint
+  // must find and keep.
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+
+  // Edit > User Preferences gives the renderer a new presentation object and
+  // changes nothing else, so the window the user is reading has to survive it.
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "day-first" }) },
+  });
+  assert.deepEqual(reattached, [mounted], "a preference apply must reattach the mounted window");
+
+  // A window mounted for another project carries that project's rows, so it is
+  // left behind and the placeholder mounts fresh.
+  reattached.length = 0;
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+  mounted.dataset.pageProject = "project-2";
+  const monthFirst = { presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "month-first" }) } };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, monthFirst);
+  assert.deepEqual(reattached, [], "a window from another project must not be reused");
+
+  // Publishing the applied preference bumps the layout revision and renders a
+  // second time with the same presentation object. The sequence main.ts opens
+  // for the apply keeps the window through that round trip, and closing it puts
+  // every later rebuild back on the mount-fresh path.
+  mounted.dataset.pageProject = "project-1";
+  const workspaceContainer = container as unknown as HTMLElement;
+  const endRepaint = beginWorkspaceRepaint(workspaceContainer);
+  reattached.length = 0;
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+  renderMainWorkspace(workspaceContainer, { ...base, activeMenu: "resources" }, monthFirst);
+  assert.deepEqual(reattached, [mounted], "the save render of the same apply must keep the window too");
+  assert.equal(isWorkspaceRepaint(workspaceContainer), true, "the sequence stays open until the apply is published");
+  endRepaint();
+  assert.equal(isWorkspaceRepaint(workspaceContainer), false, "a released sequence must not keep preserving windows");
+  endRepaint();
+  assert.equal(isWorkspaceRepaint(workspaceContainer), false, "releasing twice must not close another sequence");
 });

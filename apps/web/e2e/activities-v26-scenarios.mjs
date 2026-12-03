@@ -497,9 +497,25 @@ async function main() {
       await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.field.0"]', "wbs");
       await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.operator.0"]', "contains");
       await setInput(page, '[data-desktop-dialog="filters"] input[name="filter.value.0"]', "Civil");
+      /* A second criterion is not pre-seeded: the dialog renders one row for a new filter and
+         [data-filter-row-add] (apps/web/src/workspace-dialogs.ts:463) appends the next one, which is
+         the "Add" button Help documents for the Filters dialog. The old test assumed two rows and
+         wrote filter.value.1 into an <input>, but activity_status is a "choice" field
+         (workspace-activity-filters.ts:47), so its value control is the picker rendered by
+         filterValueControlMarkup (workspace-dialogs.ts:392-397) - the criterion is now entered
+         through the controls the product actually offers. */
+      await page.evaluate(`(() => {
+        const button = document.querySelector('[data-desktop-dialog="filters"] [data-filter-row-add]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      await sleep(400);
+      const rowCount = await page.evaluate(`document.querySelectorAll('[data-desktop-dialog="filters"] [data-filter-rows] .cp-filter-row').length`);
+      assert(rowCount >= 2, `Add criterion produced ${rowCount} rows`);
       await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.field.1"]', "activity_status");
       await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.operator.1"]', "not-equals");
-      await setInput(page, '[data-desktop-dialog="filters"] input[name="filter.value.1"]', "Completed");
+      await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.value.1"]', "Completed");
       report.screenshots.push(await capture(page, "10-filter-editor-en-1280", 83));
       await submitDialog(page, "filters");
       const first = await page.evaluate(tableIds);
@@ -524,7 +540,7 @@ async function main() {
       const loadedName = await page.evaluate(`document.querySelector('[data-desktop-dialog="filters"] input[name="filterName"]')?.value ?? null`);
       assert(loadedName === "Civil open", `Modify did not load the filter: ${loadedName}`);
       await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.operator.1"]', "equals");
-      await setInput(page, '[data-desktop-dialog="filters"] input[name="filter.value.1"]', "Not Started");
+      await setSelect(page, '[data-desktop-dialog="filters"] select[name="filter.value.1"]', "Not Started");
       await submitDialog(page, "filters");
       const second = await page.evaluate(tableIds);
       assert(JSON.stringify(second) !== JSON.stringify(first), `editing did not change the result: ${second}`);
@@ -535,7 +551,11 @@ async function main() {
     await scenario("09", "Group و Sort", async () => {
       await openDialog(page, "dialog.group-sort");
       await sleep(200);
-      await setSelect(page, '[data-desktop-dialog="group-sort"] select[name="groupBy"]', "wbs");
+      /* The dialog renders three indexed group levels (workspace-dialogs.ts:825-843,
+         values from WORKSPACE_GROUP_FIELDS in workspace-grouping.ts:23-29), not a single
+         "groupBy" select, so the first level is the one that carries the Help command's
+         "Group by WBS" behaviour. */
+      await setSelect(page, '[data-desktop-dialog="group-sort"] select[name="group.field.0"]', "wbs");
       const options = await page.evaluate(`(() => {
         const select = document.querySelector('[data-desktop-dialog="group-sort"] select[name="sort.field.0"]');
         return select ? [...select.options].map((option) => ({ value: option.value, label: option.textContent.trim() })) : [];
@@ -701,7 +721,7 @@ async function main() {
       assert(detailsVisible, "the details pane did not open its customize menu");
       assert(detailsMenu.items.includes("customize-details"),
         `details menu is missing Customize Activity Details: ${JSON.stringify(detailsMenu.items)}`);
-      assert(!detailsMenu.items.includes("delete") && !detailsMenu.items.includes("cut"),
+      assert(!detailsMenu.items.includes("edit.delete") && !detailsMenu.items.includes("edit.cut"),
         "the details pane exposed activity-only commands");
       await dispatchKey(page, "Escape", "Escape", 27);
       return {
@@ -763,25 +783,67 @@ async function main() {
 
     await scenario("13", "نمایش و مخفی‌سازی Data Date Line و Progress Line", async () => {
       await openDialog(page, "dialog.bars");
-      const dataDate = await page.evaluate(`(() => {
-        const fieldset = [...document.querySelectorAll('[data-gantt-options] fieldset')].find((item) => item.querySelector('legend')?.textContent.includes("Data Date"));
-        return fieldset ? {
-          disabled: fieldset.disabled,
-          note: [...fieldset.querySelectorAll(".cp-dialog-note")].map((item) => item.textContent.trim()).join(" "),
-          checked: fieldset.querySelector('input[name="gantt.dataDateLine.visible"]')?.checked ?? null,
-        } : null;
-      })()`);
+      /* The preview seed gives preview-rps-01 an authoritative Data Date (fixtures.py:371) and gives
+         preview-nse-02 none (:435). The Bars dialog disables the fieldset only when the read model has no
+         date (workspace-dialogs.ts:723-726), and the Gantt draws the line when a date exists and the box is
+         on (workspace-view.ts:5531-5532). The old "must stay disabled" expectation described the other
+         project, so it failed on a green build; the scenario now derives the expected state from the
+         same authoritative read the shell performs - GET /p6/schedule/settings, whose
+         schedule_options.data_date feeds loadScheduleDataDate (workspace-cost.ts:406) and
+         activeProjectDataDateFor (main.ts:4850) - and exercises the show/hide the Help command is about.
+         The dialog is polled until that load lands, because a fieldset read before it would describe a
+         half-open workspace rather than the product. */
+      const scheduleSettings = await page.evaluate(
+        `fetch("/api/projects/preview-rps-01/p6/schedule/settings").then((response) => response.json())`,
+        { awaitPromise: true },
+      );
+      const recordDate = scheduleSettings?.contract_version === "p6-project-schedule-settings-api.v1"
+        ? scheduleSettings?.schedule_options?.data_date ?? null
+        : null;
+      const hasAuthoritativeDate = Boolean(recordDate);
+      const expectedDisabled = !recordDate;
+      let dataDate = null;
+      const settingsDeadline = Date.now() + 8000;
+      for (;;) {
+        dataDate = await page.evaluate(`(() => {
+          const fieldset = [...document.querySelectorAll('[data-gantt-options] fieldset')].find((item) => item.querySelector('legend')?.textContent.includes("Data Date"));
+          return fieldset ? {
+            disabled: fieldset.disabled,
+            note: [...fieldset.querySelectorAll(".cp-dialog-note")].map((item) => item.textContent.trim()).join(" "),
+            checked: fieldset.querySelector('input[name="gantt.dataDateLine.visible"]')?.checked ?? null,
+          } : null;
+        })()`);
+        if (!dataDate || dataDate.disabled === expectedDisabled || Date.now() > settingsDeadline) break;
+        await sleep(400);
+      }
       assert(dataDate, "Data Date fieldset missing");
-      assert(dataDate.disabled, "the Data Date fieldset must stay disabled without an authoritative date");
-      assert(/no Data Date/i.test(dataDate.note), `Data Date note is not honest: ${dataDate.note}`);
-      report.screenshots.push(await capture(page, "20-data-date-disabled-en-1280", 93));
+      assert(dataDate.disabled === expectedDisabled, `Data Date fieldset disabled=${dataDate.disabled} while the schedule settings expose data_date=${recordDate}`);
+      assert(hasAuthoritativeDate
+        ? !/no Data Date/i.test(dataDate.note)
+        : /no Data Date/i.test(dataDate.note), `Data Date note is not honest: ${dataDate.note}`);
+      report.screenshots.push(await capture(page, `20-data-date-${hasAuthoritativeDate ? "enabled" : "disabled"}-en-1280`, 93));
+      if (hasAuthoritativeDate) {
+        await setCheckbox(page, '[data-desktop-dialog="bars"] input[name="gantt.dataDateLine.visible"]', true);
+        await submitDialog(page, "bars");
+        const shownDateLine = await page.evaluate(workspaceState);
+        assert(shownDateLine.dataDateLines >= 1, `Data Date line not drawn for ${recordDate}: ${shownDateLine.dataDateLines}`);
+        const lineDate = await page.evaluate(`document.querySelector("[data-gantt-data-date]")?.getAttribute("data-gantt-data-date") ?? null`);
+        assert(lineDate === String(recordDate).slice(0, 10), `Data Date line is dated ${lineDate} instead of ${recordDate}`);
+        await openDialog(page, "dialog.bars");
+        await setCheckbox(page, '[data-desktop-dialog="bars"] input[name="gantt.dataDateLine.visible"]', false);
+        await submitDialog(page, "bars");
+        const hiddenDateLine = await page.evaluate(workspaceState);
+        assert(hiddenDateLine.dataDateLines === 0, `Data Date line did not hide: ${hiddenDateLine.dataDateLines}`);
+        await openDialog(page, "dialog.bars");
+      }
+      /* Progress line: the same dialog owns it, and the geometry below only exists when the line is on. */
       await setCheckbox(page, '[data-desktop-dialog="bars"] input[name="gantt.progressLine.visible"]', true);
       await setInput(page, '[data-desktop-dialog="bars"] input[name="gantt.progressLine.thickness"]', "3");
       await setInput(page, '[data-desktop-dialog="bars"] input[name="gantt.progressLine.color"]', "#c0392b");
       await submitDialog(page, "bars");
       const shown = await page.evaluate(workspaceState);
       assert(shown.progressLines === 1, `progress line not drawn: ${shown.progressLines}`);
-      assert(shown.dataDateLines === 0, `Data Date line drawn without a date: ${shown.dataDateLines}`);
+      assert(shown.dataDateLines === 0, `Data Date line drawn while its box is off: ${shown.dataDateLines}`);
       const points = await page.evaluate(`(() => {
         const line = document.querySelector("[data-gantt-progress-line]");
         if (!line) return null;

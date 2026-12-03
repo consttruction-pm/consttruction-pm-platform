@@ -13,10 +13,21 @@
  * permanently empty. Calendar is a CUBI addition and follows the official tabs.
  */
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { loadAssignments, saveAssignment, type AssignmentRecord } from "./workspace-assignments.js";
+import { formatAssignedRate, loadAssignments, saveAssignment, type AssignmentRecord } from "./workspace-assignments.js";
+import { formatCostValue } from "./workspace-formats.js";
+import { DEFAULT_FORMATS, TIME_UNITS, type DisplayFormats } from "./workspace-presentation.js";
 import { EXPENSE_CATEGORIES, loadExpenses, saveExpense, type ExpenseRecord } from "./workspace-expenses.js";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, loadIssues, saveIssue, type IssueRecord } from "./workspace-issues.js";
 import { loadActivitySteps, type ActivityStepRecord } from "./workspace-activity-steps.js";
+import {
+  codeCellText,
+  loadActivityCodes,
+  loadCodeDictionary,
+  removeActivityCode,
+  saveActivityCode,
+  type ActivityCodeRow,
+  type P6CodeDefinitionRecord,
+} from "./workspace-codes.js";
 import {
   CONSTRAINT_TYPES,
   CONSTRAINT_TYPE_LABELS,
@@ -214,6 +225,10 @@ export type ActivityDetailsData = {
   constraints?: ActivityDetailsLoadState<ConstraintRecord>;
   /** Project document register, filtered to this activity's links. */
   documents?: ActivityDetailsLoadState<DocumentRecord>;
+  /** User-defined code values assigned to this activity, from the code dictionary. */
+  codes?: ActivityDetailsLoadState<ActivityCodeRow>;
+  /** The dictionary itself; only read when the pane can offer an assignment. */
+  codeDictionary?: ActivityDetailsLoadState<P6CodeDefinitionRecord>;
 };
 
 export type ActivityDetailsInput = {
@@ -240,6 +255,11 @@ export type ActivityDetailsInput = {
   state?: WorkspaceState;
   /** Display order from Customize Activity Details; defaults to all tabs. */
   visibleTabs?: readonly ActivityDetailsTabId[];
+  /**
+   * Format preferences from Edit > User Preferences. Only the display form uses
+   * them; every value stays the number the project service stored.
+   */
+  formats?: DisplayFormats;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -712,16 +732,19 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
     }
     case "resources": {
       const data = loadStateOf(input.data?.assignments);
+      const formats = input.formats ?? DEFAULT_FORMATS;
       const rows = data.records
         .filter((record) => record.activityId === activity?.id)
         .map((record) => [
           record.resourceId,
           record.roleId ?? "—",
-          record.unitsPerTime ?? "—",
+          formatAssignedRate(record, formats) ?? "—",
           record.units ?? "—",
           record.actualUnits ?? "—",
           record.remainingUnits ?? "—",
-          record.plannedCost ?? "—",
+          record.plannedCost === null
+            ? "—"
+            : formatCostValue(record.plannedCost, formats) ?? record.plannedCost,
         ]);
       const table = data.status === "loaded"
         ? gridTable(locale,
@@ -735,6 +758,9 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
             { name: "resourceId", label: t(locale, "Resource ID", "شناسهٔ منبع"), required: true },
             { name: "roleId", label: t(locale, "Role ID", "شناسهٔ نقش") },
             { name: "units", label: t(locale, "Budgeted units", "واحد بودجه‌ای"), placeholder: "0" },
+            { name: "unitsPerTime", label: t(locale, "Units/Time", "واحد در زمان"), placeholder: "8" },
+            { name: "unitsPerTimePeriod", label: t(locale, "Time Basis", "مبنای زمان"), options: [...TIME_UNITS] },
+            { name: "hoursPerUnitsTimePeriod", label: t(locale, "Hours per Time Period", "ساعت در هر دوره"), placeholder: "8" },
             { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
             { name: "currency", label: t(locale, "Currency", "ارز"), placeholder: "USD" },
             { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
@@ -754,20 +780,76 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
       return relationshipRows(input, predecessors);
     case "successors":
       return relationshipRows(input, successors);
-    case "codes":
+    case "codes": {
+      const data = loadStateOf(input.data?.codes);
+      const dictionary = loadStateOf(input.data?.codeDictionary);
+      const display = (input.formats ?? DEFAULT_FORMATS).codeDisplay;
+      const rows = data.records.map((record) => [
+        record.codeName,
+        codeCellText(record, display),
+      ]);
+      // Help p.145 removes the code that is assigned to this activity, so the
+      // control names the exact pair it deletes instead of acting on a selection
+      // the table does not keep.
+      const removals = input.canWrite && data.records.length
+        ? `<div class="cp-detail-form-actions" data-details-code-removals>${data.records.map((record) => {
+          const key = `${record.codeId}::${record.valueId}`;
+          return `<button type="button" class="cp-detail-action" data-code-delete="${esc(key)}">${esc(t(locale, "Remove", "حذف"))}: ${esc(`${record.codeName} — ${codeCellText(record, display)}`)}</button>`;
+        }).join("")}</div>`
+        : "";
+      const choices = dictionary.records
+        .flatMap((code) => code.values.map((value) => ({
+          key: `${code.codeId}::${value.valueId}`,
+          label: `${code.name} — ${value.value}${value.description ? ` (${value.description})` : ""}`,
+        })))
+        .map((choice) => `<option value="${esc(choice.key)}">${esc(choice.label)}</option>`)
+        .join("");
+      const notice = loadNotice(locale, data, t(locale, "Activity codes have not been read from the project service yet.", "کدهای فعالیت هنوز از سرویس پروژه خوانده نشده‌اند."));
       return `<div class="cp-detail-grid">
         ${field(locale, t(locale, "Activity ID", "شناسهٔ فعالیت"), activity?.code ?? activity?.id ?? "")}
         ${field(locale, t(locale, "WBS code", "کد WBS"), wbsLabel)}
         ${field(locale, t(locale, "Project code", "کد پروژه"), projectId)}
       </div>
       ${gridTable(locale,
-        [t(locale, "Activity Code", "کد فعالیت"), t(locale, "Code Value", "مقدار کد"), t(locale, "Description", "توضیحات")],
-        [],
-        t(locale, "No activity code assignments are returned by the project read model.", "هیچ تخصیص کد فعالیتی توسط مدل خواندن پروژه برگردانده نشده است."))}
-      ${controlBar(locale, [
-        disabledControl(locale, t(locale, "Assign", "تخصیص"), notWritable),
-        disabledControl(locale, t(locale, "Remove", "حذف"), notWritable),
-      ].join(""))}`;
+        [
+          t(locale, "Activity Code", "کد فعالیت"),
+          display === "description"
+            ? t(locale, "Code Description", "توضیح کد")
+            : t(locale, "Code Value", "مقدار کد"),
+        ],
+        rows,
+        t(locale, "This activity has no code value assigned in the project dictionary.", "هیچ مقدار کدی برای این فعالیت در فرهنگ واژگان کد تخصیص نیافته است."))}
+      ${notice ?? ""}
+      ${removals}
+      ${input.canWrite && dictionary.records.length
+        ? `<form class="cp-detail-form" data-details-form="codes" novalidate>
+          <div class="cp-detail-form-grid">
+            <label class="cp-detail-form-field is-wide"><span>${esc(t(locale, "Assign code value", "تخصیص مقدار کد"))}</span>
+              <select name="codeValue" required><option value="">${esc(t(locale, "Choose a code value", "انتخاب مقدار کد"))}</option>${choices}</select>
+            </label>
+          </div>
+          <div class="cp-detail-form-actions">
+            <button type="submit" class="cp-detail-action">${esc(t(locale, "Assign", "تخصیص"))}</button>
+            <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+          </div>
+        </form>`
+        : controlBar(locale, [
+          disabledControl(locale,
+            t(locale, "Assign", "تخصیص"),
+            !input.canWrite
+              ? notWritable
+              : t(locale, "The project has no code definitions to assign.", "پروژه هیچ تعریف کدی برای تخصیص ندارد.")),
+          disabledControl(locale, t(locale, "Remove", "حذف"), !input.canWrite
+            ? notWritable
+            : t(locale, "Assign a code value first; removal is offered on the rows this activity already carries.", "ابتدا یک مقدار کد تخصیص دهید؛ حذف روی سطرهایی پیشنهاد می‌شود که این فعالیت همین حالا دارد.")),
+        ].join(""))}
+      ${controlBar(locale, [reloadControl(locale, "codes")].join(""))}
+      <p class="cp-detail-hint">${esc(t(
+        locale,
+        "Rows come from the project code dictionary and its activity assignments. The value column prints the stored value or its description according to Edit > User Preferences > Application; the codes themselves are project data, not a display list.",
+        "سطرها از فرهنگ واژگان کد پروژه و تخصیص‌های فعالیتی آن خوانده می‌شوند. ستون مقدار، value یا توضیح آن را طبق Edit > User Preferences > Application نمایش می‌دهد؛ خودِ کدها دادهٔ پروژه‌اند، نه یک فهرست نمایشی.",
+      ))}</p>`;
+    }
     case "notebook": {
       const notes = activity && state
         ? listWorkspaceEntityComments({
@@ -1666,7 +1748,11 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
   const context = input.state?.context;
   if (!transport || !context) return {};
   const registry = input.registryVersion ?? P6_FIELD_REGISTRY_VERSION;
-  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints] = await Promise.all([
+  // Codes are assigned by the activity id the project service stores; the grid
+  // row can carry a display code as well, so both are offered to the join.
+  const row = input.activities.find((item) => item.id === activityId) ?? null;
+  const codeOwners = [activityId, row?.code ?? ""].filter((id) => id.trim() !== "");
+  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary] = await Promise.all([
     loadAssignments(transport, context).then(resultState),
     loadExpenses(transport, context, { activityId }).then(resultState),
     loadIssues(transport, context).then(resultState),
@@ -1683,8 +1769,14 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
     readProgressHistory(transport, context, activityId),
     loadDocuments(transport, context).then(resultState),
     loadConstraints(transport, context).then(resultState),
+    loadActivityCodes(transport, context, codeOwners).then(resultState),
+    // The dictionary is only listed for the Assign editor, so a read-only role
+    // does not pay for a request whose control it cannot use.
+    input.canWrite
+      ? loadCodeDictionary(transport, context).then(resultState)
+      : Promise.resolve({ status: "idle", records: [], errorCode: null } as ActivityDetailsLoadState<P6CodeDefinitionRecord>),
   ]);
-  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints };
+  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary };
 }
 
 function detailsDataKey(input: ActivityDetailsInput): string | null {
@@ -1939,6 +2031,9 @@ export function enhanceActivityDetails(
           calendarId: null,
           calendarVersion: null,
           note: optional("note"),
+          unitsPerTime: optional("unitsPerTime"),
+          unitsPerTimePeriod: optional("unitsPerTimePeriod"),
+          hoursPerUnitsTimePeriod: optional("hoursPerUnitsTimePeriod"),
         });
         await finish(saved.ok ? null : saved.error.code);
         return;
@@ -1959,6 +2054,14 @@ export function enhanceActivityDetails(
           currency: value("currency"),
           note: optional("note"),
         });
+        await finish(saved.ok ? null : saved.error.code);
+        return;
+      }
+      if (kind === "codes") {
+        // The select carries the pair the dictionary stores, so the pane cannot
+        // assign a value that belongs to a different code.
+        const [codeId, valueId] = value("codeValue").split("::");
+        const saved = await saveActivityCode(transport, context, { codeId, valueId, ownerId: activityId });
         await finish(saved.ok ? null : saved.error.code);
         return;
       }
@@ -2026,6 +2129,37 @@ export function enhanceActivityDetails(
           removeConstraint.textContent = result.error.code;
           return;
         }
+        detailsDataCache.delete(key);
+        await loadDetailsInto(host, key, activityId, true);
+      })();
+      return;
+    }
+
+    const removeCode = target.closest<HTMLButtonElement>("[data-code-delete]");
+    if (removeCode?.dataset.codeDelete) {
+      const transport = input.transport;
+      const context = input.state?.context;
+      const activityId = input.selectedActivityId;
+      const key = detailsDataKey(input);
+      if (!transport || !context || !activityId || !key) return;
+      const [codeId, valueId] = removeCode.dataset.codeDelete.split("::");
+      if (!codeId || !valueId) return;
+      removeCode.disabled = true;
+      void (async () => {
+        const result = await removeActivityCode(transport, context, { codeId, valueId, ownerId: activityId });
+        if (!result.ok) {
+          removeCode.disabled = false;
+          removeCode.textContent = result.error.code;
+          return;
+        }
+        if (!result.data.removed) {
+          removeCode.disabled = false;
+          removeCode.textContent = "P6_CODE_ASSIGNMENT_NOT_FOUND";
+          return;
+        }
+        // The pane reloads the authoritative assignment read rather than splicing
+        // the row out locally, so a removal the service did not apply cannot look
+        // like a success in the table.
         detailsDataCache.delete(key);
         await loadDetailsInto(host, key, activityId, true);
       })();
