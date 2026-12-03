@@ -1122,8 +1122,7 @@ class EnterpriseDashboardApplicationService:
         if dashboard.status == "archived":
             return dashboard.owner_user_id == session.user_id or "enterprise_admin" in roles
         return (
-            dashboard.visibility == "global"
-            or dashboard.owner_user_id == session.user_id
+            dashboard.owner_user_id == session.user_id
             or "enterprise_admin" in roles
             or session.user_id in dashboard.shared_user_ids
             or bool(roles.intersection(dashboard.shared_role_ids))
