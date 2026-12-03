@@ -178,10 +178,12 @@ class AIWorkbenchHttpMiddleware:
         context = self._lifecycle.open_project(
             session_id, project_id, now=now
         ).context
-        session = self._lifecycle.get_session(session_id, now=now)
-        roles = tuple(str(role) for role in session.roles)
+        # The role set is resolved for this exact project by the lifecycle
+        # repository. Account roles must not determine AI capabilities inside
+        # a personal project or leak into an organization-owned project.
+        roles = tuple(str(role) for role in (context.project_roles or ()))
         if not roles:
-            raise PermissionError("ROLES_REQUIRED")
+            raise PermissionError("PROJECT_ROLE_REQUIRED")
         return _Scope(
             tenant_id=context.tenant_id,
             actor_id=session.user_id,
@@ -202,7 +204,7 @@ class AIWorkbenchHttpMiddleware:
         data_date = self._resolve_data_date(scope)
         can_propose = bool(
             set(scope.roles).intersection(
-                {"project_admin", "planner", "global_admin", "scheduler"}
+                {"owner", "project_admin", "planner", "scheduler", "global_admin"}
             )
         )
         return {
