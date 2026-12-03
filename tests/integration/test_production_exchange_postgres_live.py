@@ -56,8 +56,10 @@ def _call(runtime, method, path, *, body=None, cookie="", csrf=""):
 
     environ: dict[str, object] = {}
     setup_testing_defaults(environ)
+    path_only, _, query_string = path.partition("?")
     environ["REQUEST_METHOD"] = method
-    environ["PATH_INFO"] = path
+    environ["PATH_INFO"] = path_only
+    environ["QUERY_STRING"] = query_string
     environ["wsgi.url_scheme"] = "https"
     environ["HTTP_ORIGIN"] = ORIGIN
     environ["HTTP_X_FORWARDED_PROTO"] = "https"
