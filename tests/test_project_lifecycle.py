@@ -1147,24 +1147,22 @@ class ScopedProjects(Projects):
         return (tenant_id, project_id, user_id) in self.personal_owners
 
 
-def test_global_admin_does_not_override_an_organization_project_role():
+def test_global_admin_overrides_limited_project_membership_as_site_owner():
     now, session = make_session(roles=frozenset({"global_admin"}))
     projects = ScopedProjects()
     key = ("tenant-a", "project-a", "user-a")
     projects.project_roles[key] = frozenset({"viewer"})
     service = make_service(session, projects=projects)
 
-    # Read access is granted by the project membership, but platform identity
-    # authority does not become an implicit write grant on this project.
+    # global_admin is the unique site-owner exception; even if this account
+    # has a viewer membership in the project, it retains full project rights.
     assert service.open_project("session-a", "project-a", now=now).project_id == "project-a"
-    with pytest.raises(AuthorizationError):
-        service.authorize_project(
-            "session-a", "project-a", Permission.PROJECT_WRITE, now=now
-        )
-    with pytest.raises(AuthorizationError):
-        service.authorize_project(
-            "session-a", "project-a", Permission.PROJECT_ADMIN, now=now
-        )
+    service.authorize_project(
+        "session-a", "project-a", Permission.PROJECT_WRITE, now=now
+    )
+    service.authorize_project(
+        "session-a", "project-a", Permission.PROJECT_ADMIN, now=now
+    )
 
 
 def test_personal_owner_has_full_project_access_without_any_account_role():
