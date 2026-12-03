@@ -1147,11 +1147,11 @@ class EnterpriseDashboardApplicationService:
 
     @staticmethod
     def _require_enterprise(session: object, *, write: bool) -> None:
-        roles = frozenset(getattr(session, "roles", ()))
-        if not roles.intersection(ENTERPRISE_ROLES):
-            raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ACCESS_DENIED")
-        if write and not roles.intersection({"enterprise_user", "enterprise_admin"}):
-            raise EnterpriseDashboardAuthorizationError("ENTERPRISE_WRITE_DENIED")
+        # Private dashboards are personal Enterprise resources. Ownership is
+        # enforced by _can_view/_require_manage; only global dashboards and
+        # tenant-wide limits require a separate Enterprise administrator grant.
+        if not getattr(session, "user_id", None) or not getattr(session, "tenant_id", None):
+            raise EnterpriseDashboardAuthorizationError("SESSION_REQUIRED")
 
     def _session(self, session_id: str):
         if not isinstance(session_id, str) or not session_id.strip():
