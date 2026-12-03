@@ -521,6 +521,7 @@ test("the canonical menu bar reaches the reports, administration, exchange and b
       "admin.categories": "administration:dictionaries",
       "admin.periods": "administration:periods",
       "admin.preferences": "administration:preferences",
+      "admin.audit": "administration:audit",
     };
     for (const [id, destination] of Object.entries(expected)) {
       const [window, tab] = destination.split(":");

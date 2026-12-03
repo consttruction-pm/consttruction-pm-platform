@@ -182,6 +182,11 @@ from construction_pm.backup_persistence import SQLiteBackupStore
 from construction_pm.exchange_application import ExchangeService
 from construction_pm.exchange_api import ExchangeAPI
 from construction_pm.exchange_persistence import SQLiteExchangeStore
+from construction_pm.central_audit import (
+    CentralAuditAPI,
+    CentralAuditRecorder,
+    SQLiteCentralAuditStore,
+)
 from construction_pm.budget_api import BudgetAPI
 from construction_pm.budget_application import BudgetApplicationService
 from construction_pm.budget_persistence import SQLiteBudgetStore
@@ -2097,6 +2102,12 @@ def open_preview_runtime(
             transaction_manager=repositories.transaction_manager,
         )
     )
+    # The same append-only central audit register production uses, on the
+    # preview's SQLite connection. Project, activity and baseline writes record
+    # here and the Administration "Audit History" tab reads it back.
+    central_audit_store = SQLiteCentralAuditStore(connection)
+    central_audit_api = CentralAuditAPI(central_audit_store, policy)
+    central_audit_recorder = CentralAuditRecorder(central_audit_store)
     backup_api = BackupAPI(
         BackupService(
             repositories.backup,
@@ -2313,6 +2324,8 @@ def open_preview_runtime(
         report_api=report_api,
         administration_api=administration_api,
         exchange_api=exchange_api,
+        central_audit_api=central_audit_api,
+        central_audit_recorder=central_audit_recorder,
         backup_api=backup_api,
         resource_read_api=P6ResourceReadAPI(
             repositories.resource_assignment_service,

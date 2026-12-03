@@ -11,6 +11,7 @@ import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 
 export const ADMIN_API_VERSION = "p6-administration-api.v1";
 export const PERIOD_API_VERSION = "p6-financial-period-api.v1";
+export const CENTRAL_AUDIT_API_VERSION = "cubi-central-audit.v1";
 
 export const ADMIN_DICTIONARY_CODES = [
   "cost_category",
@@ -22,7 +23,7 @@ export const ADMIN_DICTIONARY_CODES = [
 
 export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
-export type AdminTab = "preferences" | "dictionaries" | "matrix" | "periods";
+export type AdminTab = "preferences" | "dictionaries" | "matrix" | "periods" | "audit";
 
 export type AdminPreferences = {
   currency: string;
@@ -88,6 +89,18 @@ export type FinancialPeriodDraft = {
   status: "OPEN" | "CLOSED";
 };
 
+/** One immutable row of the central audit register. */
+export type CentralAuditEvent = {
+  auditId: number;
+  projectId: string | null;
+  actorUserId: string;
+  action: string;
+  entityKind: string;
+  entityId: string | null;
+  occurredAt: string;
+  detail: Record<string, unknown>;
+};
+
 export type AdministrationPageOptions = {
   transport: ApiTransport;
   context: ProjectContext;
@@ -142,6 +155,10 @@ function adminPath(context: ProjectContext, suffix: string): string {
 
 function periodPath(context: ProjectContext): string {
   return `/api/projects/${encodeURIComponent(context.project_id)}/p6/financial-periods`;
+}
+
+function auditPath(context: ProjectContext): string {
+  return `/api/projects/${encodeURIComponent(context.project_id)}/audit?limit=200`;
 }
 
 function dictionaryCodeOf(value: unknown): AdminDictionaryCode {
@@ -439,6 +456,41 @@ export async function loadFinancialPeriods(
   }
 }
 
+export function parseCentralAuditList(value: unknown): CentralAuditEvent[] {
+  if (!isRecord(value) || value.contract_version !== CENTRAL_AUDIT_API_VERSION) {
+    throw new Error("INVALID_CENTRAL_AUDIT");
+  }
+  if (!Array.isArray(value.events)) throw new Error("INVALID_CENTRAL_AUDIT");
+  return value.events.map((event) => {
+    if (!isRecord(event)) throw new Error("INVALID_CENTRAL_AUDIT");
+    const detail = isRecord(event.detail) ? { ...event.detail } : {};
+    return {
+      auditId: integer(event.audit_id, "INVALID_CENTRAL_AUDIT"),
+      projectId: typeof event.project_id === "string" ? event.project_id : null,
+      actorUserId: requiredText(event.actor_user_id, "INVALID_CENTRAL_AUDIT"),
+      action: requiredText(event.action, "INVALID_CENTRAL_AUDIT"),
+      entityKind: requiredText(event.entity_kind, "INVALID_CENTRAL_AUDIT"),
+      entityId: typeof event.entity_id === "string" ? event.entity_id : null,
+      occurredAt:
+        typeof event.occurred_at === "string" ? event.occurred_at : "",
+      detail,
+    };
+  });
+}
+
+export async function loadProjectAudit(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<CentralAuditEvent[]>> {
+  const result = await transport.get<unknown>(auditPath(context), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCentralAuditList(result.data) };
+  } catch {
+    return localError("INVALID_CENTRAL_AUDIT");
+  }
+}
+
 export async function createFinancialPeriod(
   transport: ApiTransport,
   context: ProjectContext,
@@ -479,6 +531,8 @@ type PageState = {
   draft: DictionaryDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  audit: CentralAuditEvent[];
+  auditError: string | null;
   busy: boolean;
   notice: { kind: "ok" | "error"; message: string } | null;
 };
@@ -529,6 +583,8 @@ export function mountWorkspaceAdministrationPage(
     draft: defaultDraft(),
     periods: [],
     periodDraft: defaultPeriod(),
+    audit: [],
+    auditError: null,
     busy: false,
     notice: null,
   };
@@ -547,11 +603,12 @@ export function mountWorkspaceAdministrationPage(
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     render();
-    const [prefs, matrix, dictionaries, periods] = await Promise.all([
+    const [prefs, matrix, dictionaries, periods, audit] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
       loadDictionaries(transport, context, state.filters),
       loadFinancialPeriods(transport, context),
+      loadProjectAudit(transport, context),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -563,6 +620,15 @@ export function mountWorkspaceAdministrationPage(
       state.codes = dictionaries.data.codes;
     }
     if (periods.ok) state.periods = periods.data;
+    // The audit trail is an optional read: an older runtime without the route
+    // must not turn the whole Administration page into an error.
+    if (audit.ok) {
+      state.audit = audit.data;
+      state.auditError = null;
+    } else {
+      state.audit = [];
+      state.auditError = audit.error.code;
+    }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
       state.status = "error";
@@ -601,6 +667,7 @@ export function mountWorkspaceAdministrationPage(
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
+      ["audit", "Audit History", "تاریخچهٔ ممیزی"],
     ];
     return `<div class="cp-register-tabs" role="tablist">${tabs
       .map(
@@ -696,6 +763,23 @@ export function mountWorkspaceAdministrationPage(
     return `${form}${body}`;
   }
 
+  function renderAudit(): string {
+    if (state.auditError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-audit-error>${escapeHtml(say("The central audit register is not available", "ثبت ممیزی مرکزی در دسترس نیست"))} (${escapeHtml(state.auditError)})</p>`;
+    }
+    if (!state.audit.length) {
+      return `<div class="cp-calendar-empty" data-admin-audit-empty>${escapeHtml(say("No central audit events are stored for this project yet.", "هنوز رویداد ممیزی مرکزی برای این پروژه ذخیره نشده است."))}</div>`;
+    }
+    const rows = state.audit
+      .map(
+        (event) =>
+          `<tr data-admin-audit-row data-audit-action="${escapeHtml(event.action)}"><td>${escapeHtml(event.occurredAt)}</td><td>${escapeHtml(event.actorUserId)}</td><td><strong>${escapeHtml(event.action)}</strong></td><td>${escapeHtml(event.entityKind)}${event.entityId ? `<br><span>${escapeHtml(event.entityId)}</span>` : ""}</td><td><code>${escapeHtml(JSON.stringify(event.detail))}</code></td></tr>`,
+      )
+      .join("");
+    return `<p class="cp-register-notice">${escapeHtml(say("This register is append-only and central: project, activity and baseline writes are recorded by the server. It is read-only here.", "این ثبت فقط-افزودنی و مرکزی است: نوشتن‌های پروژه، فعالیت و بیس‌لاین را سرور ثبت می‌کند. اینجا فقط خواندنی است."))}</p>
+      <div class="cp-table-scroll"><table class="cp-register-table" data-admin-audit><thead><tr><th>${escapeHtml(say("Time", "زمان"))}</th><th>${escapeHtml(say("Actor", "کاربر"))}</th><th>${escapeHtml(say("Action", "اقدام"))}</th><th>${escapeHtml(say("Entity", "موجودیت"))}</th><th>${escapeHtml(say("Detail", "جزئیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
   function render(): void {
     if (state.status === "loading") {
       host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong></div><div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading project administration…", "در حال خواندن مدیریت پروژه…"))}</div>`;
@@ -712,7 +796,9 @@ export function mountWorkspaceAdministrationPage(
           ? renderDictionaries()
           : state.tab === "matrix"
             ? renderMatrix()
-            : renderPeriods();
+            : state.tab === "periods"
+              ? renderPeriods()
+              : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}

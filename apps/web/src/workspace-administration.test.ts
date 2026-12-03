@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   ADMIN_API_VERSION,
+  CENTRAL_AUDIT_API_VERSION,
   PERIOD_API_VERSION,
   createFinancialPeriod,
   deleteDictionary,
@@ -11,6 +12,7 @@ import {
   loadFinancialPeriods,
   loadPermissionMatrix,
   loadPreferences,
+  loadProjectAudit,
   mountWorkspaceAdministrationPage,
   parseDictionaryEntry,
   parseDictionaryList,
@@ -101,6 +103,23 @@ const dictionaryList = {
     "expense_category",
   ],
   entries: [entry],
+};
+
+const auditList = {
+  contract_version: CENTRAL_AUDIT_API_VERSION,
+  events: [
+    {
+      audit_id: 7,
+      tenant_id: "T-1",
+      project_id: "P-1",
+      actor_user_id: "preview-admin",
+      action: "project.create",
+      entity_kind: "project",
+      entity_id: "P-1",
+      detail: { project_id: "P-1", name: "Project One" },
+      occurred_at: "2026-12-04T08:00:00+00:00",
+    },
+  ],
 };
 
 const periodList = {
@@ -340,6 +359,27 @@ test("dictionary writes create with an idempotency key and patch with an expecte
   assert.equal(stub.calls[0].idempotencyKey, "key-1");
 });
 
+test("central audit loader reads the project trail and rejects a foreign contract", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.path, "/api/projects/P-1/audit?limit=200");
+    return { ok: true, data: auditList };
+  });
+  const result = await loadProjectAudit(stub.transport, context);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.data[0].action, "project.create");
+    assert.equal(result.data[0].detail.project_id, "P-1");
+  }
+
+  const bad = transport(() => ({
+    ok: true,
+    data: { contract_version: "other.v1", events: [] },
+  }));
+  const rejected = await loadProjectAudit(bad.transport, context);
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_CENTRAL_AUDIT");
+});
+
 test("dictionary delete carries the read revision and financial periods use the p6 register", async () => {
   const stub = transport((call) => {
     if (call.method === "DELETE") {
@@ -405,6 +445,7 @@ function mountTransport(): ApiTransport {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
     if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
     return { ok: true, data: periodList };
   }).transport;
 }
@@ -423,6 +464,7 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
   assert.match(host.innerHTML, /data-admin-tab="dictionaries"/);
   assert.match(host.innerHTML, /data-admin-tab="matrix"/);
   assert.match(host.innerHTML, /data-admin-tab="periods"/);
+  assert.match(host.innerHTML, /data-admin-tab="audit"/);
   assert.match(host.innerHTML, /data-admin-preferences-form/);
   assert.doesNotMatch(host.innerHTML, /Save preferences/);
   assert.match(host.innerHTML, /<input name="admin-currency"[^>]*disabled/);
@@ -435,6 +477,11 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
   assert.match(host.innerHTML, /data-admin-period-form/);
   assert.match(host.innerHTML, /data-admin-period-row/);
   assert.doesNotMatch(host.innerHTML, /Save period/);
+
+  click("audit");
+  assert.match(host.innerHTML, /data-admin-audit-row/);
+  assert.match(host.innerHTML, /data-audit-action="project.create"/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-audit-error/);
 });
 
 test("administrator mode exposes write controls and the matrix keeps every policy grant", async () => {

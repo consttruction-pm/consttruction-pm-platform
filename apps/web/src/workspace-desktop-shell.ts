@@ -118,13 +118,15 @@ export type DesktopCommand =
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"
-  // Help's Admin menu names four administration windows. CUBI keeps one
-  // canonical Administration window with four tabs, so each command opens that
-  // window on its own tab instead of shipping a second copy of the page.
+  // Help's Admin menu names several administration surfaces. CUBI keeps one
+  // canonical Administration window with one tab per surface, so each command
+  // opens that window on its own tab instead of shipping a second copy of the
+  // page.
   | "admin.preferences"
   | "admin.permissions"
   | "admin.categories"
   | "admin.periods"
+  | "admin.audit"
   | "workspace.refresh"
   | "dialog.group-sort"
   | "dialog.filters"
@@ -1061,7 +1063,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
         { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
         { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
-        { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, disabledReason: unavailable(REASONS.audit, locale) },
+        { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, command: "admin.audit" },
         { id: "admin.recovery", label: { en: "Recovery…", fa: "بازیابی…" }, window: "backup" },
       ],
     });
