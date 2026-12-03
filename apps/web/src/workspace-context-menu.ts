@@ -141,6 +141,7 @@ function anchorCandidates(anchor: HTMLElement): string[] {
     "data-expense-id",
     "data-cost-account-id",
     "data-report-id",
+    "data-document-id",
   ]) {
     const value = anchor.getAttribute(name);
     if (value) candidates.push(`[${name}="${escapeSelector(value)}"]`);
