@@ -557,9 +557,10 @@ class PreviewStore:
             "CREATE INDEX IF NOT EXISTS preview_enterprise_membership_user "
             "ON preview_enterprise_team_membership(tenant_id,user_id,status)"
         )
+        self.connection.execute("DROP VIEW IF EXISTS preview_project_scoped_membership")
         self.connection.execute(
             """
-            CREATE VIEW IF NOT EXISTS preview_project_scoped_membership AS
+            CREATE VIEW preview_project_scoped_membership AS
             SELECT
                 er.tenant_id AS tenant_id,
                 json_extract(er.payload_json, '$.user_id') AS user_id,
