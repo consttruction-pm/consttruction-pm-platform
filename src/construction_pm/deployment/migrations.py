@@ -168,14 +168,10 @@ def _initialize_formula_columns(connection: Any) -> None:
 
 def _initialize_documents(connection: Any) -> None:
     from ..document_content_repository import PostgresDocumentContentRepository
-    from ..document_ocr import PostgresDocumentOcrRepository
     from ..document_persistence import PostgresDocumentStore
-    from ..document_retention import PostgresDocumentRetentionStore
 
     PostgresDocumentStore(connection).initialize()
     PostgresDocumentContentRepository(connection).initialize()
-    PostgresDocumentOcrRepository(connection).initialize()
-    PostgresDocumentRetentionStore(connection).initialize()
 
 
 def _initialize_scheduling_state(connection: Any) -> None:
