@@ -1121,7 +1121,7 @@ class EnterpriseDashboardApplicationService:
         roles = frozenset(getattr(session, "roles", ()))
         if dashboard.status == "archived":
             return dashboard.owner_user_id == session.user_id or (
-                dashboard.visibility == "global" and "enterprise_admin" in roles
+                dashboard.visibility == "global" and bool(roles.intersection({"enterprise_admin", "global_admin"}))
             )
         # Global dashboards belong to the organization scope, not the user's
         # private workspace. The organization administrator grant is therefore
@@ -1129,12 +1129,12 @@ class EnterpriseDashboardApplicationService:
         return (
             dashboard.owner_user_id == session.user_id
             or session.user_id in dashboard.shared_user_ids
-            or (dashboard.visibility == "global" and "enterprise_admin" in roles)
+            or (dashboard.visibility == "global" and bool(roles.intersection({"enterprise_admin", "global_admin"})))
         )
 
     @staticmethod
     def _is_admin(session: object) -> bool:
-        return "enterprise_admin" in frozenset(getattr(session, "roles", ()))
+        return bool(frozenset(getattr(session, "roles", ())).intersection({"enterprise_admin", "global_admin"}))
 
     @classmethod
     def _require_manage(cls, dashboard: EnterpriseDashboard, session: object) -> None:
