@@ -12,11 +12,12 @@ import json
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import pytest
 
 from construction_pm.preview.runtime import open_preview_runtime
-from construction_pm.preview.storage import DEMO_USERS_BY_ROLE, PREVIEW_TENANT_ID
+from construction_pm.preview.storage import DEMO_USERS_BY_ROLE, DemoUser, PREVIEW_TENANT_ID
 
 REFERENCE_PROJECTS = ("CUBI-REF-001", "CUBI-REF-002", "CUBI-REF-003")
 
@@ -236,3 +237,47 @@ def test_enterprise_registers_expose_new_kinds_for_reference_projects(runtime) -
         assert status == 200, (kind, body[:300])
         items = json.loads(body)["items"]
         assert len(items) == total, kind
+
+
+
+def test_new_project_is_private_and_fully_controlled_by_its_signed_in_owner(runtime) -> None:
+    personal_user = DemoUser(
+        user_id=f"personal-{uuid4().hex[:8]}",
+        label_en="Personal workspace user",
+        label_fa="کاربر محیط شخصی",
+        role="newcomer",
+        roles=frozenset(),
+    )
+    personal_session = runtime.sessions.create(personal_user)
+    project_id = f"CUBI-PERSONAL-{uuid4().hex[:8].upper()}"
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        "/api/projects",
+        cookie=personal_session.session_id,
+        body=json.dumps({"project_id": project_id, "name": "Private personal project"}).encode(),
+    )
+    assert status == 201, body[:300]
+    context = json.loads(body)["context"]
+    assert context["project_roles"] == ["owner"]
+    assert context["personal_owner"] is True
+
+    status, body = _request(
+        runtime.app, "GET", "/api/projects", cookie=personal_session.session_id
+    )
+    assert status == 200
+    assert project_id in {row["project_id"] for row in json.loads(body)["projects"]}
+
+    other_session = _session(runtime)
+    status, body = _request(runtime.app, "GET", "/api/projects", cookie=other_session.session_id)
+    assert status == 200
+    assert project_id not in {row["project_id"] for row in json.loads(body)["projects"]}
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        f"/api/projects/{project_id}/open",
+        cookie=other_session.session_id,
+    )
+    assert status == 403, body[:300]
