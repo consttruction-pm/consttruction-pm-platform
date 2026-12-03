@@ -7,6 +7,7 @@
  */
 export const PROJECT_ROLE = {
   viewer: "viewer",
+  owner: "owner",
   planner: "planner",
   projectAdmin: "project_admin",
   /** Platform owner role issued by the session service, not a project membership. */
@@ -23,6 +24,7 @@ export type ProjectRole = (typeof PROJECT_ROLE)[keyof typeof PROJECT_ROLE];
  * every project through `effectiveProjectRoles`, mirroring the server policy.
  */
 export const PROJECT_WRITE_ROLES: readonly string[] = [
+  PROJECT_ROLE.owner,
   PROJECT_ROLE.planner,
   PROJECT_ROLE.projectAdmin,
 ];
@@ -35,6 +37,7 @@ export const PROJECT_WRITE_ROLES: readonly string[] = [
  * recognizing the platform owner here does not widen any server permission.
  */
 export const PROJECT_ADMIN_ROLES: readonly string[] = [
+  PROJECT_ROLE.owner,
   PROJECT_ROLE.projectAdmin,
   PROJECT_ROLE.globalAdmin,
 ];
@@ -51,8 +54,13 @@ export function hasAnyRole(roles: readonly string[], wanted: readonly string[]):
  * keep exactly the roles the session service issued.
  */
 export function effectiveProjectRoles(roles: readonly string[]): readonly string[] {
-  return roles.includes(PROJECT_ROLE.globalAdmin)
-    ? [...roles, PROJECT_ROLE.planner, PROJECT_ROLE.projectAdmin]
+  if (roles.includes(PROJECT_ROLE.globalAdmin)) {
+    return [...roles, PROJECT_ROLE.planner, PROJECT_ROLE.projectAdmin];
+  }
+  // The server emits owner only for the owner of this personal project.
+  // It is equivalent to project administration for this project alone.
+  return roles.includes(PROJECT_ROLE.owner)
+    ? [...roles, PROJECT_ROLE.projectAdmin]
     : roles;
 }
 
