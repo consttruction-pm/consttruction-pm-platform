@@ -461,9 +461,28 @@ class PreviewStore:
                 tenant_id TEXT NOT NULL,
                 project_id TEXT NOT NULL,
                 user_id TEXT NOT NULL,
+                project_role TEXT NOT NULL DEFAULT 'viewer',
                 PRIMARY KEY (tenant_id, project_id, user_id),
                 FOREIGN KEY (tenant_id, project_id)
                     REFERENCES preview_project(tenant_id, project_id)
+                    ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS preview_enterprise_team (
+                tenant_id TEXT NOT NULL,
+                team_id TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                PRIMARY KEY (tenant_id, team_id)
+            );
+            CREATE TABLE IF NOT EXISTS preview_enterprise_team_membership (
+                tenant_id TEXT NOT NULL,
+                team_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                scope_project_ids_json TEXT NOT NULL DEFAULT '[]',
+                PRIMARY KEY (tenant_id, team_id, user_id),
+                FOREIGN KEY (tenant_id, team_id)
+                    REFERENCES preview_enterprise_team(tenant_id, team_id)
                     ON DELETE CASCADE
             );
             CREATE TABLE IF NOT EXISTS cubi_reference_project (
@@ -475,6 +494,45 @@ class PreviewStore:
                 PRIMARY KEY (tenant_id, project_id)
             );
             """
+        )
+        member_columns = {
+            str(row[1])
+            for row in self.connection.execute("PRAGMA table_info(preview_project_member)")
+        }
+        if "project_role" not in member_columns:
+            self.connection.execute(
+                "ALTER TABLE preview_project_member "
+                "ADD COLUMN project_role TEXT NOT NULL DEFAULT 'viewer'"
+            )
+            # One-member projects are recoverable as personal projects only if
+            # no active organization assignment explicitly scopes that project.
+            self.connection.execute(
+                """
+                UPDATE preview_project_member AS m
+                SET project_role='owner'
+                WHERE (SELECT COUNT(*) FROM preview_project_member same
+                       WHERE same.tenant_id=m.tenant_id AND same.project_id=m.project_id)=1
+                  AND NOT EXISTS (
+                      SELECT 1 FROM cubi_reference_project r
+                      WHERE r.tenant_id=m.tenant_id AND r.project_id=m.project_id
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM preview_enterprise_team_membership tm
+                      JOIN preview_enterprise_team t
+                        ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id
+                      WHERE tm.tenant_id=m.tenant_id AND tm.status='active'
+                        AND t.status='active'
+                        AND json_each.value = m.project_id
+                        AND tm.scope_project_ids_json LIKE '%'
+                  )
+                """
+            )
+        # Older Preview deployments did not persist enterprise team rows.
+        # These tables are the SQLite counterpart to the PostgreSQL membership
+        # contract; account roles are never copied into project grants.
+        self.connection.execute(
+            "CREATE INDEX IF NOT EXISTS preview_enterprise_membership_user "
+            "ON preview_enterprise_team_membership(tenant_id,user_id,status)"
         )
         # Existing preview databases predate project metadata; add the columns in
         # place instead of discarding user-created projects.
@@ -661,19 +719,72 @@ class PreviewStore:
         project_id: str,
         user_ids: Iterable[str],
         *,
+        project_roles: Mapping[str, str] | None = None,
         commit: bool = True,
     ) -> None:
         owns_transaction = not self.connection.in_transaction
+        role_map = dict(project_roles or {})
+        allowed_roles = {"owner", "project_admin", "planner", "viewer"}
         for user_id in sorted(set(user_ids)):
             if not isinstance(user_id, str) or not user_id.strip():
                 continue
+            role = role_map.get(user_id, "viewer")
+            if role not in allowed_roles:
+                raise ValueError("PROJECT_MEMBERSHIP_ROLE_INVALID")
             self.connection.execute(
-                "INSERT OR IGNORE INTO preview_project_member "
-                "(tenant_id, project_id, user_id) VALUES (?,?,?)",
-                (tenant_id, project_id, user_id),
+                "INSERT INTO preview_project_member "
+                "(tenant_id, project_id, user_id, project_role) VALUES (?,?,?,?) "
+                "ON CONFLICT(tenant_id, project_id, user_id) DO UPDATE "
+                "SET project_role=excluded.project_role",
+                (tenant_id, project_id, user_id, role),
             )
-        if owns_transaction:
+        if owns_transaction and commit:
             self.connection.commit()
+
+    def _organization_project_roles(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        rows = self.connection.execute(
+            "SELECT tm.role FROM preview_enterprise_team_membership tm "
+            "JOIN preview_enterprise_team t "
+            "ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=? AND tm.user_id=? "
+            "AND tm.status='active' AND t.status='active' "
+            "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
+            "WHERE value=?)",
+            (tenant_id, user_id, project_id),
+        ).fetchall()
+        mapping = {
+            "owner": "project_admin", "admin": "project_admin",
+            "project_manager": "planner", "approver": "viewer",
+            "field_worker": "viewer", "member": "viewer", "viewer": "viewer",
+        }
+        roles = {mapping.get(str(row[0]), "viewer") for row in rows}
+        if "project_admin" in roles:
+            return frozenset({"project_admin"})
+        if "planner" in roles:
+            return frozenset({"planner"})
+        return frozenset({"viewer"}) if roles else frozenset()
+
+    def project_roles_for_user(
+        self, tenant_id: str, project_id: str, user_id: str
+    ) -> frozenset[str]:
+        if self.is_shared_reference_project(tenant_id, project_id):
+            return frozenset({"viewer"})
+        org_roles = self._organization_project_roles(tenant_id, project_id, user_id)
+        if org_roles:
+            return org_roles
+        row = self.connection.execute(
+            "SELECT project_role FROM preview_project_member "
+            "WHERE tenant_id=? AND project_id=? AND user_id=?",
+            (tenant_id, project_id, user_id),
+        ).fetchone()
+        return frozenset() if row is None else frozenset({str(row[0] or "viewer")})
+
+    def is_personal_owner(self, tenant_id: str, project_id: str, user_id: str) -> bool:
+        if self.is_shared_reference_project(tenant_id, project_id):
+            return False
+        return self.project_roles_for_user(tenant_id, project_id, user_id) == frozenset({"owner"})
 
     def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
         rows = self.connection.execute(
@@ -701,11 +812,17 @@ class PreviewStore:
             "SELECT 1 FROM preview_project_member m "
             "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id AND m.user_id=?) "
             "OR EXISTS ("
+            "SELECT 1 FROM preview_enterprise_team_membership tm "
+            "JOIN preview_enterprise_team t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=? "
+            "AND tm.status='active' AND t.status='active' "
+            "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) WHERE value=p.project_id)) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id "
             "AND r.project_id <> 'CUBI-DAM-001')) "
             "ORDER BY p.name COLLATE NOCASE, p.project_id",
-            (tenant_id, user_id),
+            (tenant_id, user_id, user_id),
         ).fetchall()
         return tuple(_project_summary(row) for row in rows)
 
@@ -794,9 +911,15 @@ class PreviewStore:
             "SELECT 1 FROM preview_project_member m "
             "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id AND m.user_id=?) "
             "OR EXISTS ("
+            "SELECT 1 FROM preview_enterprise_team_membership tm "
+            "JOIN preview_enterprise_team t ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=p.tenant_id AND tm.user_id=? "
+            "AND tm.status='active' AND t.status='active' "
+            "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) WHERE value=p.project_id)) "
+            "OR EXISTS ("
             "SELECT 1 FROM cubi_reference_project r "
             "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id))",
-            (tenant_id, project_id, user_id),
+            (tenant_id, project_id, user_id, user_id),
         ).fetchone()
         if row is None:
             return None
