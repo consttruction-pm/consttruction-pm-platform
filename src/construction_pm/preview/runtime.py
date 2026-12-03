@@ -1663,7 +1663,6 @@ class PreviewAIPermissionAdapter:
         except (AuthorizationError, ProjectLifecycleError, SessionError):
             return False
         return True
-        return False
 
 
 @dataclass
