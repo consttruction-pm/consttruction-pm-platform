@@ -5140,6 +5140,7 @@ function renderBootstrapState(
     // reopen the same project and menu after a refresh.
     currentBootstrap = bootstrap;
     activeWorkspaceUserId = state.userId;
+    // Server-resolved roles for this project; never the account-wide role list.
     activeWorkspaceRoles = state.roles;
     if (!state.sharedReference) {
       rememberOpenedProject(state.userId, state.context.project_id);
