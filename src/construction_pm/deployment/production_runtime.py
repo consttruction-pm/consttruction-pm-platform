@@ -880,7 +880,7 @@ class ProductionRuntime:
         # Project Administration (preferences, dictionary, audit and the
         # permission matrix) is a product surface. Without this kwarg the admin
         # branch stays disabled and every /administration route answers
-        # ROUTE_NOT_FOUND; the tables come from migration step 26.
+        # ROUTE_NOT_FOUND; the tables come from migration step 27.
         administration_api = AdministrationAPI(
             AdministrationApplicationService(
                 PostgresAdministrationStore(connection), policy, transaction_manager
