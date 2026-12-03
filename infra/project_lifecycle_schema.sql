@@ -101,6 +101,8 @@ CREATE TABLE IF NOT EXISTS project_lifecycle_memberships (
 
 CREATE INDEX IF NOT EXISTS idx_project_lifecycle_memberships_user
     ON project_lifecycle_memberships (tenant_id, user_id);
+ALTER TABLE project_lifecycle_memberships
+    ADD COLUMN IF NOT EXISTS project_role TEXT NOT NULL DEFAULT 'viewer';
 
 CREATE TABLE IF NOT EXISTS project_org_binding (
     tenant_id TEXT NOT NULL,
