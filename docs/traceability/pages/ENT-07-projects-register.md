@@ -61,7 +61,9 @@ Tab ids are validated from the URL; unknown values fall back to Overview. `pageE
 
 ## Permission mapping
 
-- Session roles come from `/api/session`; `global_admin` and every role use the same register and gain no implicit write.
+- Project access is resolved from the target project's membership role, not from account/session roles.
+- Personal project owners have full control of their own unbound projects; organization membership roles apply only to the project and organization that issued the grant.
+- `global_admin` is a platform role, not an implicit write grant on organization-owned projects.
 - The three references are visible to same-tenant authenticated users with no membership row and no write grant.
 - `401` triggers `onUnauthorized()`; `403`, network/disconnected and generic failures each render a distinct state with retry.
 
