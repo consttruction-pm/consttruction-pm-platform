@@ -961,6 +961,7 @@ class PreviewStore:
         activity_id_suffix: str | None = None,
         activity_id_increment: int | None = None,
         increment_activity_id: bool | None = None,
+        platform_owner: bool = False,
     ) -> bool:
         """Apply a configuration-revision-guarded metadata update.
 
@@ -998,20 +999,19 @@ class PreviewStore:
             "activity_id_increment=COALESCE(?, activity_id_increment), "
             "increment_activity_id=COALESCE(?, increment_activity_id), "
             "settings_revision=settings_revision+1 "
-            "WHERE tenant_id=? AND project_id=? AND settings_revision=? AND "
-            "(EXISTS (
-                SELECT 1 FROM preview_project_member m
-                WHERE m.tenant_id=preview_project.tenant_id
-                  AND m.project_id=preview_project.project_id AND m.user_id=?
-              ) OR EXISTS (
-                SELECT 1 FROM preview_enterprise_team_membership tm
-                JOIN preview_enterprise_team t
-                  ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id
-                WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=?
-                  AND tm.status='active' AND t.status='active'
-                  AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json)
-                              WHERE value=preview_project.project_id)
-              ))",
+            "WHERE tenant_id=? AND project_id=? AND settings_revision=? "
+            "AND (?=1 OR (EXISTS ("
+            "SELECT 1 FROM preview_project_member m "
+            "WHERE m.tenant_id=preview_project.tenant_id "
+            "AND m.project_id=preview_project.project_id AND m.user_id=?) "
+            "OR EXISTS ("
+            "SELECT 1 FROM preview_enterprise_team_membership tm "
+            "JOIN preview_enterprise_team t "
+            "ON t.tenant_id=tm.tenant_id AND t.team_id=tm.team_id "
+            "WHERE tm.tenant_id=preview_project.tenant_id AND tm.user_id=? "
+            "AND tm.status='active' AND t.status='active' "
+            "AND EXISTS (SELECT 1 FROM json_each(tm.scope_project_ids_json) "
+            "WHERE value=preview_project.project_id))))",
             (
                 name,
                 description,
@@ -1033,6 +1033,7 @@ class PreviewStore:
                 tenant_id,
                 project_id,
                 expected_revision,
+                1 if platform_owner else 0,
                 user_id,
                 user_id,
             ),
