@@ -1118,14 +1118,18 @@ class EnterpriseDashboardApplicationService:
     def _can_view(dashboard: EnterpriseDashboard, session: object) -> bool:
         if dashboard.tenant_id != session.tenant_id:
             return False
+        roles = frozenset(getattr(session, "roles", ()))
         if dashboard.status == "archived":
-            return dashboard.owner_user_id == session.user_id
-        # A dashboard's global label is not an organization membership grant.
-        # Only its owner or explicitly named users may see it; organization
-        # policies are evaluated separately for organization-backed records.
+            return dashboard.owner_user_id == session.user_id or (
+                dashboard.visibility == "global" and "enterprise_admin" in roles
+            )
+        # Global dashboards belong to the organization scope, not the user's
+        # private workspace. The organization administrator grant is therefore
+        # valid here, but it does not grant access to private dashboards.
         return (
             dashboard.owner_user_id == session.user_id
             or session.user_id in dashboard.shared_user_ids
+            or (dashboard.visibility == "global" and "enterprise_admin" in roles)
         )
 
     @staticmethod
