@@ -28,17 +28,17 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 95 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 116 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
 | OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 55 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 115 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 94 |
 
 Per chapter:
 
 | chapter | topics | AUDITED_ROW | AREA_REVIEWED | OUT_OF_SCOPE | NOT_AUDITED |
 | --- | --- | --- | --- | --- | --- |
 | 1 Welcome | 4 | 0 | 0 | 4 | 0 |
-| 2 Getting Started | 103 | 4 | 64 | 14 | 21 |
+| 2 Getting Started | 103 | 25 | 64 | 14 | 0 |
 | 3 Structuring Projects | 173 | 29 | 143 | 1 | 0 |
 | 4 Working with the EPS | 18 | 3 | 15 | 0 | 0 |
 | 5 Developing Projects | 124 | 21 | 90 | 2 | 11 |
@@ -117,14 +117,15 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (115 NOT_AUDITED topics)
+### 5.3 Audit backlog (94 NOT_AUDITED topics)
 
-The 115 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
-product change. The next action is written per row. This pass converted 33 topics from
+The 94 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
+product change. The next action is written per row. This pass converted 54 topics from
 NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence: 15 Chapter 5 activity
-procedures (section 5.6), 12 Chapter 3 activity-code procedures (section 5.7), and 6 Chapter 3
-WBS and custom-field procedures verified against locally run E2E (section 5.8). The rest stay
-in the queue and are not reported as MATCH.
+procedures (section 5.6), 12 Chapter 3 activity-code procedures (section 5.7), 6 Chapter 3 WBS
+and custom-field procedures verified against locally run E2E (section 5.8), and all 21 Chapter 2
+workspace, menu and preference topics (section 5.9). The rest stay in the queue and are not
+reported as MATCH.
 
 ### 5.4 Closed in this pass
 
@@ -199,6 +200,22 @@ environment, plus the repository tests named in `help-topic-verdicts.tsv`.
 | MATCH (2) | Change the work breakdown structure table display (font, colour, row height are stored presentation); Delete a work breakdown structure element (reject or reassign-to-parent, revision-guarded, four tests) |
 | PARTIAL (4) | Work Breakdown Structure (calendar, OBS and earned-value/ETC settings absent from the record); Edit a work breakdown structure element (reorder is a sequence field, not the Help arrows; no WBS Details General tab); Change the work breakdown structure chart display (chart view, font family/size only; no Back Color, Box Color or Box Template); Defining Custom Fields (same missing Indicator type, subject areas and deletion as the UDF row) |
 
+### 5.9 Chapter 2 workspace, menu and preference topics audited
+
+All 21 remaining Chapter 2 procedures now carry a verdict. Menus are audited against the shipped
+menu model and the 32-row toolbar GAP register, so each PARTIAL names the commands that are
+missing rather than treating the menu's presence as parity:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (1) | Change my password - `/api/account/password` with origin, CSRF, current-password and policy checks, plus the workbench form |
+| PARTIAL (8) | Select and assign information (inline selects, no modal Select/Replace/Remove dialog); File, Edit, View, Enterprise, Tools, Admin and Help menus (each names its open GAP commands; Enterprise also stays blocked on G57530-01); Commit data (synchronous commits, no pending buffer) |
+| GAP (12) | Wizards, Navigate wizards, Set wizard options (no wizard framework); Quickly enter the same text in multiple rows (Fill Down disabled by design, no editable cells); Using the HTML editor (no rich-text surface); Change the display order of menus, Move menu commands, Delete menus and menu commands, Create a custom menu (menus are a static model; only toolbars have a persisted configuration); Enter email settings, Set startup options (no such preferences) |
+
+The menu GAP counts tie back to `help-toolbar-parity.tsv`: File 2, Edit 2, View 6, Enterprise 7,
+Tools 13, Admin 1 - the same 32 open commands the matrix already tracks.
+
+
 
 ## 6. Sample oil-and-gas project
 
@@ -231,5 +248,5 @@ environment, plus the repository tests named in `help-topic-verdicts.tsv`.
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 115 audit-queue topics remain open.
+- The 32 toolbar GAPs and the 94 audit-queue topics remain open.
 - No existing project, user, credential or database row was modified in this pass.
