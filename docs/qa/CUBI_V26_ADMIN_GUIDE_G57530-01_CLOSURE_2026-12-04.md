@@ -241,7 +241,10 @@ rebase.
 | Base | `main` at `c8e0ef1a309daa52fae1916ed2eeb50c31af79f1` |
 | Base is current? | No - `main` advanced to `bea119ccf` (#2265-#2267, web fixes) while this branch was open. `c8e0ef1a3` is an ancestor of that tip and GitHub reports #2268 `MERGEABLE`, so no rebase is required; none was performed to keep the diff reviewable. |
 | Commit 1 | `be65569c280fe9f6b0e48e6b1669058247f0c815` - archive the guide, register it, re-audit the 24 rows |
-| Commit 2 | `ebc7fa506` - record the `outline.json` blob hash and the reproduction-test state |
+| Commit 2 | `ebc7fa506206238bdb57a1d04062423c1082b4e9` - record the `outline.json` blob hash and the reproduction-test state |
+| Commit 3 | `c8ef82468594fb71c875b2faa9260fe1f541b3fb` - record the closure commits and the PR number |
+| Commit 4 | `dc432104a041eecc369cdbcdcbbe470f49385345` - disclose the shell line-anchor drift and the base/main state |
+| Branch head at writing | `dc432104a`; any commit after it only amends this table, never the audit |
 | Pull request | [#2268](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2268) - **open, not merged; awaiting approval** |
 | Related | [#2245](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2245) owns the CRLF/extractor fix; same test file, so the second one to land rebases |
 | Untouched | PR #2254, Preview, production, database, auth, permissions, scheduler, real data |
