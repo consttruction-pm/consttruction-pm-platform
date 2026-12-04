@@ -368,6 +368,27 @@ export class ProjectBootstrap {
     return this.openProject(next.active, generation, locale);
   }
 
+  /**
+   * File > Close All (Help v26, Ctrl+W): close every open project, not one tab.
+   * CUBI's workspace always needs a project context, so the explicit Close All
+   * command clears the tab register and returns the session-authorized project
+   * list. No server record is touched; the next open re-authorizes through the
+   * normal selectProject path.
+   */
+  async closeAllProjects(): Promise<ProjectBootstrapState> {
+    this.setTabs({ open: [], active: "" });
+    if (this.projects.length === 0 && this.sharedReferenceProjects.length === 0) {
+      return { status: "empty" };
+    }
+    return {
+      status: "selecting",
+      projects: [...this.projects],
+      sharedProjects: this.sharedReferenceProjects.length
+        ? [...this.sharedReferenceProjects]
+        : undefined,
+    };
+  }
+
   async selectProject(
     projectId: string,
     locale: WorkspaceLocale = "en",

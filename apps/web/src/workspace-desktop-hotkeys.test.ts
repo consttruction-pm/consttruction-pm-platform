@@ -53,7 +53,7 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "file.interchange": "i",
   "file.print": "p",
   "file.refresh": "r",
-  "workspace.close": "c",
+  "workspace.close-all": "c",
   "file.exit": "x",
   "edit.cut": "t",
   "edit.copy": "c",

@@ -54,6 +54,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "file.print-preview": "print",
   "file.refresh": "refresh",
   "workspace.close": "close",
+  "workspace.close-all": "close",
   // Help p.43 File > Exit. The row leaves the module for the product home, so it
   // carries the home glyph rather than the window-close one.
   "file.exit": "home",
