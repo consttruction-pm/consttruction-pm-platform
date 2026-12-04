@@ -457,6 +457,7 @@ function renderMobileRows(state) {
 
 function ganttLegend(state) {
   const L = state.lang;
+  if (state.eng.showLegend === false) return "";
   return `<div class="gantt-legend" aria-label="Gantt legend">
     <span class="legend-item"><span class="legend-swatch legend-swatch--summary"></span>${esc(t(L, "eng.wbsSummaryBar"))}</span>
     <span class="legend-item"><span class="legend-swatch legend-swatch--bar"></span>${esc(t(L, "eng.activityBar"))}</span>
@@ -631,7 +632,7 @@ function relRows(state, id, dir) {
       <td><select class="select rel-select" data-action="rel-type" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.type"))}">
         ${["FS", "SS", "FF", "SF"].map((ty) => `<option value="${ty}" ${l.type === ty ? "selected" : ""}>${ty}</option>`).join("")}
       </select></td>
-      <td><input class="input rel-lag" type="number" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" /></td>
+      <td><input class="input rel-lag" type="text" inputmode="numeric" pattern="-?[0-9]{1,3}" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" /></td>
       <td><button class="row-icon" type="button" data-action="rel-remove" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.remove"))}">${icon("trash", "icon-xs")}</button></td>
     </tr>`;
   }).join("");
@@ -812,7 +813,7 @@ function renderRelationshipsPage(state) {
         const f = activities.find((a) => a.id === l.from); const to = activities.find((a) => a.id === l.to);
         return `<tr><td><span class="mono">${l.from}</span> <span class="tertiary">${esc(tr(L, f?.name))}</span></td><td><span class="mono">${l.to}</span> <span class="tertiary">${esc(tr(L, to?.name))}</span></td>
           <td><select class="select rel-select" data-action="rel-type" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.type"))}">${["FS", "SS", "FF", "SF"].map((ty) => `<option ${l.type === ty ? "selected" : ""}>${ty}</option>`).join("")}</select></td>
-          <td class="num"><input class="input rel-lag" type="number" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" /></td>
+          <td class="num"><input class="input rel-lag" type="text" inputmode="numeric" pattern="-?[0-9]{1,3}" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" /></td>
           <td>${l.critical ? `<span class="badge badge--danger">${esc(t(L, "common.critical"))}</span>` : "—"}</td>
           <td><button class="row-icon" type="button" data-action="rel-remove" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.remove"))}">${icon("trash", "icon-xs")}</button></td></tr>`;
       }).join("")}</tbody></table>

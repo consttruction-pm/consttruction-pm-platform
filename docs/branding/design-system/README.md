@@ -27,6 +27,7 @@ mobile.
 | 10 | Implementation handoff and staged adoption | [10-implementation-handoff.md](10-implementation-handoff.md) |
 | 11 | Decision log and open questions | [11-decision-log.md](11-decision-log.md) |
 | 12 | Review summary and official-preview comparison | [12-review-and-preview-comparison.md](12-review-and-preview-comparison.md) |
+| 13 | v26 Help → Prototype parity matrix (909 Engineering topics) | [13-help-parity-matrix.md](13-help-parity-matrix.md) |
 
 ## Prototype
 
@@ -46,6 +47,9 @@ node serve.mjs 4173
 - Contrast measurements (light + dark, 17 pairs): [`evidence/contrast-results.json`](evidence/contrast-results.json)
 - A4 print output: [`evidence/reports-monthly-nwx2-en.pdf`](evidence/reports-monthly-nwx2-en.pdf)
 - Official preview reference (public login page, no authentication attempted): [`evidence/reference/official-preview-login-2026-12-04.png`](evidence/reference/official-preview-login-2026-12-04.png)
+- Engineering acceptance run, 56 browser assertions with stable ids A01–A56: [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json)
+- Engineering screens from that run (`eng-01`…`eng-13`): [`evidence/screens/`](evidence/screens/)
+- Help → Prototype matrix, one row per Engineering Help topic: [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv)
 
 ## What this package does not do
 

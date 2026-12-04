@@ -27,6 +27,37 @@ required and was not invented.
 | D-18 | No production, database, auth, permission or scheduling changes | Explicit mission constraint | Branch diff | Approved boundary |
 | D-19 | On mobile, language moves into the More-actions sheet instead of the top bar | Keeps the compact 430px bar to search, theme and brand; language must stay reachable | `28-mobile-menu-fa-dark.png` | Proposed |
 | D-20 | Dialogs use physical `left/top: 50%` centring, not logical insets | Logical inset + physical transform pushed RTL dialogs off-screen | Interaction suite “RTL dialog is fully on screen” | Implemented fix |
+| D-21 | Engineering is a workspace: five Command Bar groups (Edit / View / Data / Format / Schedule) per task, plus row context menus, replacing the product’s separate toolbars | The v26 Help documents the commands, not the dockable bars; consolidating keeps every command reachable without a 12-bar toolbar | `A55` (5 groups / 20 buttons), `A47`, `A48`, `A42` | Proposed |
+| D-22 | The prototype is read-only for project data; commands that would write are present and say why the write is refused | Mission keeps the schedule, DB and Preview untouched; Help procedures must stay visible, not be deleted for simplification | `A29`, `A30`; 67 matrix rows on basis `section-write-blocked` | Approved boundary |
+| D-23 | Undo reverts display operations only (Command Bar and Ctrl+Z) over a snapshot of the view keys, never data | Display operations must be safe to undo; data undo needs the product transaction log | `A27`, `A56`, `A40` | Implemented |
+| D-24 | Grid, mobile cards and the SVG Gantt consume one shared row model (`eng-model.js` `buildRows`) | One model is what keeps collapse, grouping, sorting and filtering coherent across views and preserves WBS order | `A04`, `A07`, `A08`, `A16`, `A20` | Implemented |
+| D-25 | Relationships are quick-access everywhere: Details tab and the Relationships page, with FS/SS/FF/SF and Lag/Lead editable in place, plus self/duplicate/cycle validation | v26 Help treats relationships as schedule hygiene, not a separate window; validation prevents the prototype from drawing impossible links | `A13`–`A15`, `A36`–`A39` | Implemented; persisting links to the database needs the write contract |
+| D-26 | Bar colour is semantic and comes only from approved tokens (status, WBS level, discipline code); no new hex | Mission forbids decorative colour and colours outside the palette | `A23`, `A26`, `A54`; `assets/css/engineering.css` header | Proposed (code→colour mapping needs owner sign-off) |
+| D-27 | The Gantt legend is a Bar Styles toggle, on by default | The legend is documentation on the chart, not content; it must be dismissible without losing meaning | `A50`, `A51` | Implemented |
+| D-28 | Mobile keeps the full toolbox with an adapted layout: scrollable command bar, WBS/activity cards, drawer details, labelled Gantt | 430px cannot show 13 columns; removing commands to fit would be a capability loss | `A42`–`A45` | Implemented |
+| D-29 | No matrix row is green without a passing browser assertion: `VERIFIED` comes only from curated capability rules, and the generator fails on unknown or failing evidence ids and on drift | The audit must not become a claim log | `docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs` (`--check`), `evidence/engineering-help-parity.tsv` | Implemented rule |
+| D-30 | Chapter 12 (Administration) rows stay REMAINING as implementation gaps now that the G57530-01 Administration Guide is indexed | Finding the source settles what P6 requires, not whether CUBI implements it; the closure re-audit moved no verdict | `docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`, matrix chapter table | Open — implementation + tests required |
+| D-31 | Help coverage is stated as a 909-row matrix instead of a summary count | The mission requires traceable parity per topic, with the missing parts named and reasoned | `13-help-parity-matrix.md`, `evidence/engineering-help-parity.tsv` | Implemented |
+
+## Engineering rewrite — items that need the owner’s approval
+
+These are recorded, not silently dropped. Each maps to matrix rows in
+[13-help-parity-matrix.md](13-help-parity-matrix.md); the bucket totals come from the generated
+`evidence/engineering-prototype-matrix-summary.json`.
+
+| Item | Why it is not in the prototype | Matrix rows | Approval needed for |
+|---|---|---|---|
+| Activity, WBS, relationship, baseline and calendar writes | Would change schedule data; the prototype contract is display-only (D-22) | 93 rows (67 `section-write-blocked`, 40 `section-write-session` by basis before grouping) | A write contract: validation, audit trail, undo of data writes |
+| Activity Network and Trace Logic | No surface exists in this prototype; they are separate product windows | within the 87-row “no equivalent surface” bucket | Whether the redesign adds these views at all |
+| Project registers: issues, risks, thresholds, work products, documents, steps, notebooks, reflections | Owned by other CUBI workspaces, not Engineering | 76 rows | Cross-workspace ownership before duplicating UI |
+| Resource and role pool administration, curves, usage profiles and spreadsheets | Resources-workspace scope | 39 rows | Scope boundary between Engineering and Resources |
+| Global/EPS activity codes, value colours, EPS/OBS structures | Enterprise-workspace scope; value colours would need palette approval | 30 + 34 rows | Approved tokens for any new code colour (D-26) |
+| Server and desktop tooling: Global Change, Job/Summary Service, approvals, Project Checker, Top-down, Period Performance | Not a browser surface | 55 rows | Whether any of it belongs in the web redesign |
+| Toolbar/menu customization, shortcut tables, saved layout files, page setup | Product preference storage; consolidated into Command Bar and Columns & Layout (D-21) | 5 rows + the 40 `reference-rule` toolbar/menu rows | Preference model and migration path |
+| Shell behaviour: window tiling, wizards, HTML editor, remote/multiple projects | No web analogue in this prototype | 31 rows | Web-native replacements |
+| Redo, inline cell editing, bar drag-reschedule, resource levelling | Explicitly out while the read-only contract holds (D-12) | ch5/ch7 write rows | Lifting the D-12 boundary |
+| Administration semantics (users, security, currencies, financial periods, administrative categories) | Documented in G57530-01, not implemented (D-30) | 93 rows | Implementation plan plus tests, not relabelling |
+| Reference pages with no matching window (project/resource/role code dictionaries, tracking layouts, profiles) | Overview material for product windows this prototype does not carry | 198 `reference-unlisted` rows | Confirmation that they are out of Engineering scope, not forgotten |
 
 ## Open questions for the owner
 
@@ -49,3 +80,13 @@ required and was not invented.
 9. **Mobile parity:** confirm that mobile remains review/inspection focused for scheduling.
 10. **High-fidelity design tooling:** if the team wants Figma/Design-Workspace source files,
     that is a separate deliverable; this package is the code-based demonstrator.
+11. **Write contract:** which Engineering mutations (activity/WBS edits, baseline capture,
+    calendar authoring, relationship persistence, progress posting) are in scope for the web
+    product, and with what validation, audit trail and data-level Undo? Until then those
+    93 Help rows stay recorded as refused commands (D-22).
+12. **Code→colour mapping:** approve the discipline/activity-code bar colours used by Bar
+    Styles, or restrict bar colour to status only (D-26).
+13. **Activity Network and Trace Logic:** add them to the Engineering redesign, or declare
+    them out of the web scope (D-21 scope note)?
+14. **Mobile scheduling:** confirm mobile stays review-focused, since the toolbox is present
+    but the writes are not (D-28, D-22).

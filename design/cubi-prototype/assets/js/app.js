@@ -64,6 +64,7 @@ const state = {
     showLinks: true,
     showLinkLabels: false,
     showNonWork: true,
+    showLegend: true,
     detailsOpen: false,
     detailsWidth: 380,
     checked: [],
@@ -92,7 +93,7 @@ for (const key of ["group", "codeFilter", "barStyle", "detailTab", "zoom"]) {
   if (typeof storedEng[key] === "string") state.eng[key] = storedEng[key];
 }
 if (storedEng.sort && typeof storedEng.sort.key === "string") state.eng.sort = { key: storedEng.sort.key, dir: storedEng.sort.dir === -1 ? -1 : 1 };
-for (const key of ["showLinks", "showLinkLabels", "showNonWork", "detailsOpen", "criticalOnly"]) {
+for (const key of ["showLinks", "showLinkLabels", "showNonWork", "showLegend", "detailsOpen", "criticalOnly"]) {
   if (typeof storedEng[key] === "boolean") state.eng[key] = storedEng[key];
 }
 if (Number.isFinite(storedEng.detailsWidth)) state.eng.detailsWidth = Math.max(310, Math.min(560, storedEng.detailsWidth));
@@ -106,7 +107,7 @@ function saveEngView() {
       groupLevels: state.eng.groupLevels, group: state.eng.group, codeFilter: state.eng.codeFilter,
       barStyle: state.eng.barStyle, detailTab: state.eng.detailTab, zoom: state.eng.zoom,
       sort: state.eng.sort, showLinks: state.eng.showLinks, showLinkLabels: state.eng.showLinkLabels,
-      showNonWork: state.eng.showNonWork, detailsOpen: state.eng.detailsOpen,
+      showNonWork: state.eng.showNonWork, showLegend: state.eng.showLegend, detailsOpen: state.eng.detailsOpen,
       detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -557,7 +558,7 @@ function closeDrawers() {
 
 /* Display-only undo stack for Engineering view state. */
 let engUndo = [];
-const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork"];
+const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork", "showLegend"];
 function pushUndo() {
   const snap = {};
   for (const k of ENG_SNAPSHOT_KEYS) snap[k] = JSON.parse(JSON.stringify(state.eng[k] ?? null));
@@ -697,7 +698,7 @@ function addRelationshipDialog() {
       <label class="field"><span class="field-label">${esc(t(L, "eng.type"))}</span>
         <select class="select" data-field="type"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select></label>
       <label class="field"><span class="field-label">${esc(t(L, "eng.lag"))}</span>
-        <input class="input" type="number" value="0" data-field="lag" /></label>
+        <input class="input" type="text" inputmode="numeric" pattern="-?[0-9]{1,3}" value="0" data-field="lag" /></label>
     </div>
     <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.lagHint"))} ${esc(t(L, "eng.relEditNote"))}</span></div>`,
     confirmLabel: t(L, "common.confirm"),
@@ -818,6 +819,7 @@ function barStylesDialog() {
       <label class="check"><input type="checkbox" data-field="showLinks" ${state.eng.showLinks ? "checked" : ""} />${esc(t(L, "eng.showLinks"))}</label>
       <label class="check"><input type="checkbox" data-field="showLinkLabels" ${state.eng.showLinkLabels ? "checked" : ""} />${esc(t(L, "eng.showLinkLabels"))}</label>
       <label class="check"><input type="checkbox" data-field="showNonWork" ${state.eng.showNonWork ? "checked" : ""} />${esc(t(L, "eng.nonWork"))}</label>
+      <label class="check"><input type="checkbox" data-field="showLegend" ${state.eng.showLegend !== false ? "checked" : ""} />${esc(t(L, "eng.showLegend"))}</label>
     </div>`,
     confirmLabel: t(L, "eng.applyFilters"),
     autofocus: "confirm",
@@ -827,6 +829,7 @@ function barStylesDialog() {
       state.eng.showLinks = Boolean(data.showLinks);
       state.eng.showLinkLabels = Boolean(data.showLinkLabels);
       state.eng.showNonWork = Boolean(data.showNonWork);
+      state.eng.showLegend = Boolean(data.showLegend);
       render();
     },
   });

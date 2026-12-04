@@ -251,10 +251,17 @@ button.gantt-label:hover { background: var(--cubi-bg-hover); }
 .gantt-label--wbs.l2 { background: var(--cubi-bg-surface); font-weight: 600; }
 .gantt-label--group { background: var(--cubi-copper-soft); color: var(--cubi-copper-text); font-weight: 700; }
 
-/* ---- Relationship page controls ---- */
+/* ---- Relationship page controls ----
+   Numeric fields use type=text + inputmode=numeric: Chrome draws a type=number field
+   with its internal spinner font, which renders the digits at a fraction of the size. */
 .rel-page-table .select { height: 26px; font-size: 11px; }
-.rel-page-table .rel-lag { height: 26px; width: 74px; text-align: end; }
-input.rel-lag { text-align: end; }
+.rel-page-table .rel-lag { height: 26px; width: 74px; }
+input.rel-lag {
+  text-align: center; font-variant-numeric: tabular-nums; color: var(--cubi-text-primary);
+  appearance: textfield; -moz-appearance: textfield;
+}
+input[type="number"].rel-lag::-webkit-outer-spin-button,
+input[type="number"].rel-lag::-webkit-inner-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
 
 /* ---- Mobile WBS cards ---- */
 .m-wbs {

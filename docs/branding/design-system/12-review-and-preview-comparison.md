@@ -1,11 +1,13 @@
 # 12 — Review summary and official-preview comparison
 
-**Mission status:** complete for the design-system package and clickable prototype; **not**
+**Mission status:** complete for the design-system package and clickable prototype, including
+the Engineering workspace rewrite and the generated v26 Help → Prototype matrix (§8); **not**
 merged, deployed or promoted to production.  
 **Branch:** `docs/cubi-global-design-identity-experience-system`  
 **PR:** [#2254](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2254)
 against `main` — open, mergeable, **not merged**. The design package and prototype are in
-commit `6470dc8` on this branch.
+commit `6470dc8` on this branch; the Engineering rewrite is in `c7085dd4d` and the parity
+matrix, evidence and this update follow on the same branch.
 
 ## 1. What was built
 
@@ -98,6 +100,8 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
+| Engineering acceptance suite | Playwright-Core on real Chromium, 56 assertions over the WBS/grid/Gantt/details/relationships/codes/mobile paths | **56/56 pass**, 0 console or page errors | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A56), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **72 verified / 262 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
 | Merge/deploy | Not performed | N/A | PR open, no merge |
@@ -152,3 +156,72 @@ only. Nothing is merged or deployed.
 - Add more locale screenshots (DE, AR, ZH, FR, JA, KO, RU, TR).
 - Add a high-fidelity board if Design Workspace becomes available.
 - Add automated axe-core checks once a test harness exists.
+
+## 8. Engineering rewrite and Help parity (2026-12-04)
+
+The Engineering workspace was rebuilt as a professional scheduling surface, and the v26 Help
+coverage was turned into a generated matrix instead of a narrative claim.
+
+**What changed structurally** (`design/cubi-prototype/assets/js/screens-eng.js`,
+`eng-model.js`, `assets/css/engineering.css`)
+
+- A task-specific Command Bar with the documented groups — Edit (Undo, Cut, Copy, Paste,
+  Delete), View (Table / Split / Gantt, Details), Data (Activity codes, UDF, Baselines,
+  Relationships), Format (Bar styles, Group & Sort, Columns, Filters), Schedule (Expand all,
+  Collapse all, Add activity, Ask CUBI) — over a filter bar (search, All/Active/Critical/
+  Complete chips, Clear, row count, Group by, Columns, density) and, on schedule views, a
+  view bar with the same three views, Month/Week timescale zoom and the Details toggle.
+  Non-schedule pages (Resources, Costs, Progress, Calendars, Reports) carry their own
+  compact command bar, and WBS and activity rows have distinct right-click menus
+  (`A47`, `A48`, `A55`).
+- WBS rows and activity rows are distinct row types with exact hierarchy indentation and
+  per-branch Expand/Collapse; collapsing hides the whole subtree in the grid, the mobile
+  cards and the Gantt at once, and expanding restores the original order (`A01`–`A10`,
+  `A41`, `A43`).
+- One shared row model feeds grid, Gantt and mobile, so grouping, sorting and filtering
+  reorder the display without touching values and always return to the real WBS hierarchy
+  (`A04`, `A16`–`A22`).
+- Summary bars are computed per WBS level from the visible subtree; relationship lines carry
+  FS/SS/FF/SF geometry with lag labels; non-working time, data-date line, legend and bar
+  styles are display controls, all coloured from approved tokens only (`A08`, `A10`, `A23`–
+  `A26`, `A50`–`A54`).
+- Details docks beside the workspace with six specialised tabs and a draggable resizer;
+  Relationships are quick-access both there and on their own register page, with Lag/Lead
+  editable in place and self/duplicate/cycle attempts rejected with a reason (`A11`–`A15`,
+  `A36`–`A39`).
+- Display state persists across reload and is undoable (Command Bar and Ctrl+Z); project
+  data stays immutable, and write commands explain the read-only contract instead of being
+  removed (`A27`, `A29`, `A30`, `A40`, `A56`).
+- Mobile keeps the whole toolbox: horizontally scrollable command bar, WBS/activity cards,
+  drawer details with tabs, labelled Gantt with summary bars (`A42`–`A45`).
+- English LTR and Persian RTL both render the workspace; the Gantt stays time-directed while
+  the table mirrors (`A49`).
+
+**Help parity method.** `docs/qa/CUBI_V26_HELP_CAPABILITY_INVENTORY_2026-12-04.md` supplies
+909 Engineering topics in 85 sections. `docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs`
+classifies every topic against the prototype and writes the TSV plus [13](13-help-parity-matrix.md).
+The honesty rules are mechanical: `VERIFIED` can only come from curated capability or
+reference rules that cite evidence ids, the generator throws on an unknown or failing id, and
+`--check` fails if the committed output no longer matches a rerun. Result: **72 verified,
+262 partial, 575 remaining**. Section defaults may only claim that a surface exists
+(`PARTIAL`) or that it does not (`REMAINING`) — never that a printed procedure is reproduced.
+
+**Fixes found by this pass.** The Gantt legend had no on/off control (now a Bar Styles
+toggle, `A50`/`A51`), and the Lag/Lead fields rendered digits at a fraction of their size
+because Chrome draws `type=number` with its internal spinner font; the workspace numeric
+fields now use `type=text inputmode=numeric`, visible in
+[`eng-09-relationships-en-light.png`](evidence/screens/eng-09-relationships-en-light.png).
+
+**What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
+[11](11-decision-log.md) as approval items: the write contract behind every add/edit/delete
+procedure (93 rows), Administration semantics now documented in the indexed G57530-01 guide
+(93 rows), surfaces with no prototype equivalent such as Activity Network and Trace Logic
+(87 rows), project registers (76), server and desktop tooling (55), resource pool and
+profiles (39), EPS/OBS (34), shell and multi-project behaviour (31), global/EPS code
+administration and value colours (30), future-period bucket planning (18), preference files
+and toolbar customization (5) and 14 ungrouped rows.
+
+**Boundaries held.** Nothing was merged or deployed; PR [#2254](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2254)
+remains open and unmerged, `main`, the official Preview, the database and sensitive settings
+were not touched, and the only writes are to this branch in the isolated worktree
+`cubi-design-wt`.

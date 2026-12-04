@@ -1,239 +1,345 @@
 {
-  "generatedAt": "2026-12-04T09:44:05.424Z",
+  "generatedAt": "2026-12-04T13:14:37.464Z",
   "base": "http://127.0.0.1:4173/",
-  "passed": 46,
-  "total": 46,
+  "passed": 56,
+  "total": 56,
   "errors": [],
   "results": [
     {
+      "id": "A01",
       "name": "Multi-level WBS renders 19 nodes",
       "pass": true,
       "detail": "PM-100,PM-110,PM-120,CW-200,CW-210,CW-220,CW-221,CW-222,PR-300,PR-310,PR-320,EN-400,EN-410,EN-420,ME-500,ME-510,SY-600,SY-610,SY-620"
     },
     {
+      "id": "A02",
       "name": "All 17 activities render in WBS order",
       "pass": true,
       "detail": "A100,A110,A120,A200,A210,A220,A230,A240,A300,A310,A400,A410,A500,A510,A600,A610,M700"
     },
     {
+      "id": "A03",
       "name": "Activity rows carry WBS indentation",
       "pass": true,
       "detail": "32px,32px,32px,32px,32px"
     },
     {
+      "id": "A04",
       "name": "Grid and Gantt share one row model",
       "pass": true,
       "detail": "grid=36 ganttRows=36 bars=35"
     },
     {
+      "id": "A05",
       "name": "Collapsing W2 hides only its subtree",
       "pass": true,
       "detail": "activities=12"
     },
     {
+      "id": "A06",
       "name": "Collapsed subtree removes 4 WBS rows",
       "pass": true,
       "detail": "wbs=15"
     },
     {
+      "id": "A07",
       "name": "Gantt hides collapsed child rows",
       "pass": true,
       "detail": "ganttRows=27"
     },
     {
+      "id": "A08",
       "name": "Gantt summary bar count follows collapse",
       "pass": true,
       "detail": "summaries=15"
     },
     {
+      "id": "A09",
       "name": "Expanding restores the original order",
       "pass": true,
       "detail": "17 ids"
     },
     {
+      "id": "A10",
       "name": "W2 summary bar covers its activities",
       "pass": true,
       "detail": "{\"ok\":true,\"s\":{\"left\":992.734375,\"right\":1469.484375,\"width\":476.75},\"left\":992.734375,\"right\":1469.46875}"
     },
     {
+      "id": "A11",
       "name": "Docked details open beside the workspace",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A12",
       "name": "Details expose six specialised tabs",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A13",
       "name": "Relationships tab lists predecessor and successor",
       "pass": true,
       "detail": "rows=2"
     },
     {
+      "id": "A14",
       "name": "Relationship type FS→SS editable in the workspace",
       "pass": true,
       "detail": "SS"
     },
     {
+      "id": "A15",
       "name": "Lag/lead editable in the workspace",
       "pass": true,
       "detail": "3"
     },
     {
+      "id": "A16",
       "name": "Grouping by discipline creates bands",
       "pass": true,
       "detail": "groups=6"
     },
     {
+      "id": "A17",
       "name": "Grouping keeps every activity",
       "pass": true,
       "detail": "ids=17"
     },
     {
+      "id": "A18",
       "name": "Grouping changes order only, not values",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A19",
       "name": "Sorting reorders without changing values",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A20",
       "name": "Returning to WBS restores hierarchy order",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A21",
       "name": "Search filters to the matching activity and ancestors",
       "pass": true,
       "detail": "A220"
     },
     {
+      "id": "A22",
       "name": "Clearing filters restores all activities",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A23",
       "name": "Bar styles recolour bars by discipline",
       "pass": true,
       "detail": "bars=16 classes=bar--code-pm,bar--code-civ,bar--code-prc,bar--code-env,bar--code-mep,bar--code-sys"
     },
     {
+      "id": "A24",
       "name": "Relationship lines can be switched off",
       "pass": true,
       "detail": "links=0"
     },
     {
+      "id": "A25",
       "name": "Relationship lines restore",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A26",
       "name": "Status bar style is applied",
       "pass": true,
       "detail": "bars=16"
     },
     {
+      "id": "A27",
       "name": "Undo restores the previous view state",
       "pass": true,
       "detail": "collapsed=15"
     },
     {
+      "id": "A28",
       "name": "Copy produces clipboard feedback",
       "pass": true,
       "detail": "Copy1 row(s) copied as tab-separated text."
     },
     {
+      "id": "A29",
       "name": "Paste is present and explains the read-only contract",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A30",
       "name": "Delete is present and explains the read-only contract",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A31",
       "name": "Activity-code dictionary is available",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A32",
       "name": "A project code value can be defined in-session",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A33",
       "name": "UDF definitions are available",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A34",
       "name": "Column visibility can be changed",
       "pass": true,
       "detail": "9→8"
     },
     {
+      "id": "A35",
       "name": "Baselines page shows every activity variance",
       "pass": true,
       "detail": "rows=17"
     },
     {
+      "id": "A36",
       "name": "Relationship register lists all links",
       "pass": true,
       "detail": "rows=16"
     },
     {
+      "id": "A37",
       "name": "Add relationship appends to the register",
       "pass": true,
       "detail": "rows=17"
     },
     {
+      "id": "A38",
       "name": "Duplicate relationship is rejected",
       "pass": true,
       "detail": "Add relationshipThat relationship already exists."
     },
     {
+      "id": "A39",
       "name": "Cycle-creating relationship is rejected",
       "pass": true,
       "detail": "Add relationshipThat link would create a logic loop."
     },
     {
+      "id": "A40",
       "name": "Collapsed branch persists across reload",
       "pass": true,
       "detail": "activities=15"
     },
     {
+      "id": "A41",
       "name": "Expand all restores every activity",
       "pass": true,
       "detail": ""
     },
     {
+      "id": "A42",
       "name": "Mobile keeps the full command bar reachable",
       "pass": true,
       "detail": "cards=36"
     },
     {
+      "id": "A43",
       "name": "Mobile WBS collapse hides descendants",
       "pass": true,
       "detail": "cards=27"
     },
     {
+      "id": "A44",
       "name": "Mobile activity details open as a drawer with tabs",
       "pass": true,
       "detail": "tabs=6"
     },
     {
+      "id": "A45",
       "name": "Mobile Gantt keeps labels and summary bars",
       "pass": true,
       "detail": "labels=36 summaries=19"
     },
     {
+      "id": "A46",
       "name": "No console or page errors",
       "pass": true,
       "detail": ""
+    },
+    {
+      "id": "A47",
+      "name": "Activity right-click menu exposes the full command set",
+      "pass": true,
+      "detail": "items=8"
+    },
+    {
+      "id": "A48",
+      "name": "WBS right-click menu exposes expand/collapse",
+      "pass": true,
+      "detail": "\n      Collapse\n      Expand all\n      Collapse all\n      ActivitiesCW-200"
+    },
+    {
+      "id": "A49",
+      "name": "RTL and dark RTL mirror the workspace while the Gantt stays time-directed",
+      "pass": true,
+      "detail": "{\"dir\":\"rtl\",\"theme\":\"dark\",\"gantt\":\"ltr\",\"details\":true}"
+    },
+    {
+      "id": "A50",
+      "name": "Gantt legend is shown by default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "A51",
+      "name": "Gantt legend can be hidden and restored",
+      "pass": true,
+      "detail": "off=0"
+    },
+    {
+      "id": "A52",
+      "name": "Timescale zoom changes the tick density",
+      "pass": true,
+      "detail": "month=23 week=47"
+    },
+    {
+      "id": "A53",
+      "name": "Critical filter shows only critical activities",
+      "pass": true,
+      "detail": "rows=7/7"
+    },
+    {
+      "id": "A54",
+      "name": "Assigning an activity code recolours its bar",
+      "pass": true,
+      "detail": "code=MEP cls=gantt-bar bar--code-mep is-critical is-selected"
+    },
+    {
+      "id": "A55",
+      "name": "Command bar carries the five documented groups",
+      "pass": true,
+      "detail": "groups=5 buttons=20"
+    },
+    {
+      "id": "A56",
+      "name": "Keyboard Undo restores the collapsed branch",
+      "pass": true,
+      "detail": "collapsed=15"
     }
   ]
 }
