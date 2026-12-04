@@ -580,6 +580,28 @@ test("window titles cover every navigation surface and avoid third-party product
   }
 });
 
+test("File > Close All, Ctrl+W and the Standard close button run one close-all command", () => {
+  const menus = getDesktopMenus(shellState());
+  const file = menus.find((menu) => menu.id === "workspace");
+  const row = file?.items.find((item) => item.id === "workspace.close-all");
+  assert.ok(row, "the File menu must publish Help's Close All row");
+  assert.equal(row.command, "project.close-all");
+  assert.equal(row.shortcut, "Ctrl+W");
+  assert.equal(row.accessKey, "c", "Help binds Alt+F, C to Close All");
+  assert.equal(row.disabledReason, undefined, "Close All is available whenever a project is open");
+
+  const toolbar = getDesktopToolbar(shellState({ hasMultipleWindows: false }));
+  const button = toolbar.find((item) => item.id === "toolbar.close-window");
+  assert.equal(button?.command, "project.close-all", "the Standard toolbar close icon is Help's Close All");
+  assert.equal(button?.label.en, "Close All");
+  assert.equal(button?.disabledReason, undefined, "Close All stays reachable with a single window");
+
+  const shortcut = getDesktopShortcuts([]).find((item) => item.id === "shortcut.close-window");
+  assert.equal(shortcut?.command, "project.close-all");
+  assert.equal(shortcut?.label.en, "Close All");
+  assert.equal(shortcut?.requires, undefined);
+});
+
 test("disabled commands explain the missing precondition instead of failing silently", () => {
   const menus = getDesktopMenus(shellState({
     canUndoLayout: false,

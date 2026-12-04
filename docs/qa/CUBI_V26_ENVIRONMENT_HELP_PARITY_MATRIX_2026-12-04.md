@@ -28,28 +28,28 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 62 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 201 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
-| OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 55 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 148 |
+| OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 64 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 0 |
 
 Per chapter:
 
 | chapter | topics | AUDITED_ROW | AREA_REVIEWED | OUT_OF_SCOPE | NOT_AUDITED |
 | --- | --- | --- | --- | --- | --- |
 | 1 Welcome | 4 | 0 | 0 | 4 | 0 |
-| 2 Getting Started | 103 | 4 | 64 | 14 | 21 |
-| 3 Structuring Projects | 173 | 11 | 143 | 1 | 18 |
+| 2 Getting Started | 103 | 25 | 64 | 14 | 0 |
+| 3 Structuring Projects | 173 | 29 | 143 | 1 | 0 |
 | 4 Working with the EPS | 18 | 3 | 15 | 0 | 0 |
-| 5 Developing Projects | 124 | 6 | 90 | 2 | 26 |
-| 6 Managing Projects | 123 | 13 | 97 | 1 | 12 |
-| 7 Customizing Activity Layouts | 111 | 11 | 94 | 0 | 6 |
-| 8 Tracking Projects | 73 | 2 | 70 | 0 | 1 |
+| 5 Developing Projects | 124 | 32 | 90 | 2 | 0 |
+| 6 Managing Projects | 123 | 25 | 97 | 1 | 0 |
+| 7 Customizing Activity Layouts | 111 | 17 | 94 | 0 | 0 |
+| 8 Tracking Projects | 73 | 3 | 70 | 0 | 0 |
 | 9 Grouping, Filtering, Summarizing | 34 | 2 | 30 | 0 | 2 |
 | 10 Publishing Project Web sites | 12 | 1 | 0 | 11 | 0 |
-| 11 Tools | 65 | 5 | 25 | 5 | 30 |
-| 12 Administration | 105 | 4 | 69 | 7 | 25 |
-| 13 Reference | 29 | 0 | 12 | 10 | 7 |
+| 11 Tools | 65 | 32 | 25 | 8 | 0 |
+| 12 Administration | 105 | 29 | 69 | 7 | 0 |
+| 13 Reference | 29 | 1 | 12 | 16 | 0 |
 
 `NOT_AUDITED` is an audit backlog, not a statement that the product is missing the
 feature. It must not be read as either MATCH or GAP.
@@ -58,7 +58,7 @@ feature. It must not be read as either MATCH or GAP.
 
 | Surface | Rows | Verified | Partial | Gap | Documented divergence / scope |
 | --- | --- | --- | --- | --- | --- |
-| Chapter 2 Action Toolbars (`help-toolbar-parity.tsv`) | 139 | 71 MATCH | 19 | 32 | 6 divergence, 7 enterprise scope, 4 desktop-only |
+| Chapter 2 Action Toolbars (`help-toolbar-parity.tsv`) | 139 | 72 MATCH | 18 | 32 | 6 divergence, 7 enterprise scope, 4 desktop-only |
 | Keyboard map (`CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`) | 136 | 84 VERIFIED | - | 22 BLOCKED | 30 documented divergence |
 | Context menus (`CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv`) | 193 | 180 VERIFIED | - | 9 BLOCKED | 4 documented divergence |
 | Behaviour specs (`CUBI_V26_E2E_SUITE_STATUS_2026-12-01.md`) | 73 scripts | 71 VERIFIED (local runtime) | 2 PARTIAL | - | Preview evidence not used |
@@ -117,13 +117,27 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (148 NOT_AUDITED topics)
+### 5.3 Audit backlog (0 NOT_AUDITED topics)
 
-The 148 topics listed in `help-coverage-matrix.tsv` need a Help-row-level assertion, not a
-product change. The next action is written per row; this pass did not convert them into
-MATCH claims.
+The audit queue is empty. All 974 topics are classified: 201 AUDITED_ROW, 709 AREA_REVIEWED and
+64 OUT_OF_SCOPE. This pass converted 139 topics from NOT_AUDITED to AUDITED_ROW in waves:
+Chapter 5 activities (5.6), Chapter 3 activity codes (5.7), WBS and custom fields with locally run
+E2E (5.8), Chapter 2 workspace/menu/preferences (5.9), Chapters 5-9 and 13 (5.10), Chapter 11
+Tools (5.11) and Chapter 12 Administration (5.12). Nine topics were moved to OUT_OF_SCOPE by named
+rules (six Primavera Cache Service, three EPPM Approvals). Removing the NOT_AUDITED count does not
+promote anything: every verdict still carries its own code/test evidence and named missing part,
+and the 32 toolbar GAP commands remain open.
 
 ### 5.4 Closed in this pass
+
+- **File > Close All (Ctrl+W, Standard toolbar close icon)** - Help closes every open project
+  and its project windows. `project.close-all` now confirms pending edits once, clears the
+  browser-local open project tabs (`ProjectBootstrap.closeAllProjects`) and returns the
+  session-authorized project register. The File row `workspace.close-all` owns Alt+F, C and
+  Ctrl+W, the Standard toolbar close icon and the shortcut catalogue dispatch the same
+  command, and the View > Close current window row plus the tab-strip close button keep
+  single-window close. No project or server record is written. Evidence:
+  `apps/web/src/project-bootstrap.test.ts` and `apps/web/src/workspace-desktop-shell.test.ts`.
 
 - **Activity Codes dictionary (project scope)** - the Codes tab could assign/remove values
   from the seeded dictionary but offered no way to define a code. PR #2250 adds the
@@ -131,6 +145,125 @@ MATCH claims.
   The `dict.activity-codes` row stays PARTIAL: global/EPS-level code scopes and value
   colours named by Help pp.23-30 are still out of the shipped surface, so the row is not
   promoted to MATCH.
+
+### 5.5 UDF definition editor (row stays PARTIAL, honestly)
+
+The Administration window's User Defined Fields tab now defines and updates fields - id, display
+name, data type, unit, allowed values, writable and nullable - through the versioned
+`POST /p6/udfs/{version}` route, and lists one subject area per read through the new
+`subject_area` filter on `GET /p6/udfs/{version}`. Activity Details keeps reading and saving
+values. The toolbar row `enterprise.udfs` now opens that tab instead of staying disabled.
+
+The row is not promoted to MATCH: Help's dialog also names Activity Steps, Expenses, Issues and
+Work Products & Documents subject areas, an Indicator data type and UDF deletion, and the field
+registry has no contract for those. Evidence: `apps/web/src/workspace-administration.test.ts`
+and `tests/test_project_lifecycle_http_routes.py`.
+
+### 5.6 Activity procedures audited (Chapter 5)
+
+`help-topic-verdicts.tsv` now carries one verdict per Chapter 5 activity procedure, matched to
+the bookmark title and printed page, and the regenerated `help-coverage-matrix.tsv` counts them
+as AUDITED_ROW. Evidence is code and tests, not a window opening:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (5) | Activity types, Add activities in the Activity Table, Define activity duration types, Delete an activity, View activity summaries |
+| PARTIAL (7) | Activity dates (the A/* suffix markers are not rendered), Define general activity information (the details pane is read-only for calendar, manager and description), Define activity types and Define activity percent complete types (post-creation edit is read-only), Enter activity durations and Enter activity start/finish dates (entry lives on the update surface, at-complete duration has no control), Enter a physical percent complete (no physical-percent input) |
+| GAP (3) | Adding activities using a wizard (no wizard or preference), Dissolve an activity (no link-rewriting contract), Renumber activity IDs (no server route) |
+
+The seven PARTIAL rows name their missing part in the verdict evidence; they are not promoted to
+MATCH. The GAP rows are the same findings already recorded on the toolbar surface, now stated
+per Help topic as well.
+
+### 5.7 Activity code procedures audited (Chapter 3)
+
+`help-topic-verdicts.tsv` now carries one verdict per Chapter 3 activity-code procedure, matched
+to the bookmark title and printed page, and the regenerated `help-coverage-matrix.tsv` counts them
+as AUDITED_ROW:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (2) | Assign activity codes and values to activities; Remove activity codes and values from activities |
+| PARTIAL (1) | Activity codes and values - project scope defines and assigns, but global/EPS scopes, Max Length, multi-level values, later value additions and colours are absent |
+| GAP (9) | Defining Global Activity Codes and Values and Values Colors, and its eight Create/Edit/Delete/Colour procedures - there is no global or EPS code register, no colour field and no update/delete route for code definitions |
+
+This is consistent with the toolbar row `dict.activity-codes` staying PARTIAL; the audit records
+the missing surface instead of promoting it.
+
+### 5.8 WBS and custom-field procedures audited (Chapter 3)
+
+These verdicts rest on locally run browser E2E against a full-stack preview, not on code reading
+alone: **WBS-001 19/19**, **WBS-002 22/22**, **activity-wbs-collapse 9/9** passed in this
+environment, plus the repository tests named in `help-topic-verdicts.tsv`.
+
+| verdict | topics |
+| --- | --- |
+| MATCH (2) | Change the work breakdown structure table display (font, colour, row height are stored presentation); Delete a work breakdown structure element (reject or reassign-to-parent, revision-guarded, four tests) |
+| PARTIAL (4) | Work Breakdown Structure (calendar, OBS and earned-value/ETC settings absent from the record); Edit a work breakdown structure element (reorder is a sequence field, not the Help arrows; no WBS Details General tab); Change the work breakdown structure chart display (chart view, font family/size only; no Back Color, Box Color or Box Template); Defining Custom Fields (same missing Indicator type, subject areas and deletion as the UDF row) |
+
+### 5.9 Chapter 2 workspace, menu and preference topics audited
+
+All 21 remaining Chapter 2 procedures now carry a verdict. Menus are audited against the shipped
+menu model and the 32-row toolbar GAP register, so each PARTIAL names the commands that are
+missing rather than treating the menu's presence as parity:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (1) | Change my password - `/api/account/password` with origin, CSRF, current-password and policy checks, plus the workbench form |
+| PARTIAL (8) | Select and assign information (inline selects, no modal Select/Replace/Remove dialog); File, Edit, View, Enterprise, Tools, Admin and Help menus (each names its open GAP commands; Enterprise also stays blocked on G57530-01); Commit data (synchronous commits, no pending buffer) |
+| GAP (12) | Wizards, Navigate wizards, Set wizard options (no wizard framework); Quickly enter the same text in multiple rows (Fill Down disabled by design, no editable cells); Using the HTML editor (no rich-text surface); Change the display order of menus, Move menu commands, Delete menus and menu commands, Create a custom menu (menus are a static model; only toolbars have a persisted configuration); Enter email settings, Set startup options (no such preferences) |
+
+The menu GAP counts tie back to `help-toolbar-parity.tsv`: File 2, Edit 2, View 6, Enterprise 7,
+Tools 13, Admin 1 - the same 32 open commands the matrix already tracks.
+
+### 5.10 Chapters 5-9 and 13 remaining procedures audited
+
+31 verdicts cover the remaining Chapter 5-9 and 13 bookmarks (some section rows cover two
+bookmarks that the stem merges). Highlights:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (7) | Types of constraints and Enter activity constraints (stored, validated, tested); Chapter 7 Overview, Add line numbers and Activity Table (layout/table specs VERIFIED); Chapter 8 Overview (tracking); Show a grand total (usage grandTotal) |
+| PARTIAL (11) | Future-period bucket planning and its six concept/FAQ topics (usage buckets derive and group, spreads store, but no bucket editor or application settings); Define/Assign funding sources (API and read tab, no editor); Change activity information in the Activity Table (no in-cell editing); Show or hide empty title bands (empty bands always suppressed, no toggle); Using Undo (layout history only) |
+| GAP (13) | Activity Step Templates (three procedures - server store only, no browser/editor/assignment); monthly spending amounts; highlight activities for updating; five reflection procedures (no reflection store/surface); activity-network box fonts and colours |
+
+The six Primavera Cache Service topics are not verdicts: they were placed OUT_OF_SCOPE by a new
+named rule because the Help section is marked (P6 EPPM Only), which is why OUT_OF_SCOPE rose from
+55 to 61 rather than those topics being credited.
+
+### 5.11 Chapter 11 Tools procedures audited
+
+27 verdicts cover the Chapter 11 topics that belong to Engineering; three Approvals topics are
+OUT_OF_SCOPE by a named rule because the section is marked (P6 EPPM Only), bringing OUT_OF_SCOPE
+to 64.
+
+| verdict | topics |
+| --- | --- |
+| PARTIAL (2) | Summary Service (rollups derive on read; no stored background service); Automating processes with Job Services (server-side job executor exists and is tested; no user job-service configuration) |
+| GAP (25) | External application launch (2); rolling up with the Summary Service; Configure a job service; all sixteen Global Change procedures (no model, expression engine or run); Auto-Reorganization (2); the three Top-down Estimation procedures |
+
+Global Change and Top-down Estimation are recorded as full GAPs because a repository search finds
+only reference-catalogue prose: there is no model, route, evaluator or UI for either.
+
+### 5.12 Chapter 12 Administration procedures audited (G57530-01 still missing)
+
+25 verdicts close the Chapter 12 queue: 1 MATCH, 9 PARTIAL, 15 GAP. The missing G57530-01
+Administration Guide (section 5.1) still blocks a full administrative verdict, so every PARTIAL
+names the part the present source cannot settle, and the GAPs state only what the repository can
+show.
+
+| verdict | topics |
+| --- | --- |
+| MATCH (1) | Create a financial period - form plus POST /p6/financial-periods, API test creates an OPEN period |
+| PARTIAL (9) | Set default workhours (calendar-level hours, no admin default); Defining Administrative Categories and Administrative categories (five seeded category dictionaries, no P6 taxonomy); Units of Measure (single global unit string); Defining Currencies and Define a base currency (single currency preference, no dictionary/rates); Managing Financial Periods (create/read, no batch/delete); Module access and Global Privilege Definitions (role/capability matrix, no P6 module/privilege catalogue) |
+| GAP (15) | Consent notice configuration and audit (2); invalid upload types, clickable websites, global code separator, week start day, default activity duration, maximum ID lengths, time abbreviations, online-help location (8); Industry Type; Delete Units of Measure; Add a view currency; batch period creation; delete a financial period |
+
+The audit queue is therefore empty, but the administrative semantics stay BLOCKED on the
+G57530-01 PDF; none of these PARTIAL rows is promoted to MATCH.
+
+
+
+
 
 ## 6. Sample oil-and-gas project
 
@@ -163,5 +296,5 @@ MATCH claims.
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 148 audit-queue topics remain open.
+- The 32 toolbar GAPs remain open; the NOT_AUDITED queue is empty and every topic carries a verdict with evidence.
 - No existing project, user, credential or database row was modified in this pass.

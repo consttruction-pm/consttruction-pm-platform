@@ -36,6 +36,7 @@ export type DesktopCommand =
   | "workbench.open"
   | "project.settings"
   | "project.close"
+  | "project.close-all"
   | "project.interchange"
   | "file.print"
   | "file.exit"
@@ -118,6 +119,9 @@ export type DesktopCommand =
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"
+  // Help's Enterprise menu opens the User Defined Fields dictionary. CUBI keeps
+  // one Administration window, so this command selects its UDF tab.
+  | "admin.udfs"
   // Help's Admin menu names several administration surfaces. CUBI keeps one
   // canonical Administration window with one tab per surface, so each command
   // opens that window on its own tab instead of shipping a second copy of the
@@ -425,7 +429,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "file.interchange": "i", // Help: Import (CUBI merges Import and Export)
   "file.print": "p", // Help: Print
   "file.refresh": "r", // Help: Refresh Data
-  "workspace.close": "c", // Help: Close All
+  "workspace.close-all": "c", // Help: Close All
   "file.open-layout": "l", // CUBI: Layout commands are not in Help's File menu
   "file.save-layout": "s", // CUBI
   "file.save-layout-as": "a", // CUBI
@@ -673,10 +677,19 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "file.print-preview", label: { en: "Print preview", fa: "پیش‌نمایش چاپ" }, command: "file.print" },
         { id: "file.refresh", label: { en: "Refresh data", fa: "به‌روزرسانی داده" }, command: "workspace.refresh", shortcut: "F5" },
         {
+          // Help v26 (File menu, Ctrl+W): Close All closes every open project and
+          // the project-specific windows with it. CUBI keeps one active project
+          // context per workspace, so the command clears the open project tabs
+          // and returns to the session-authorized project register.
+          id: "workspace.close-all",
+          label: { en: "Close All", fa: "بستن همه" },
+          command: "project.close-all",
+          shortcut: "Ctrl+W",
+        },
+        {
           id: "workspace.close",
           label: { en: "Close window", fa: "بستن پنجره" },
           command: "project.close",
-          shortcut: "Ctrl+W",
           disabledReason: caps.hasMultipleWindows ? undefined : unavailable(REASONS.singleWindow, locale),
         },
         separator("workspace.sep4"),
@@ -1061,6 +1074,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, disabledReason: unavailable(REASONS.security, locale) },
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
+        { id: "admin.udfs", label: { en: "User Defined Fields…", fa: "فیلدهای سفارشی…" }, command: "admin.udfs" },
         { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
         { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
         { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, command: "admin.audit" },
@@ -1113,7 +1127,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     // Standard: file and session commands that apply to the whole workspace.
     { id: "toolbar.new", label: { en: "New", fa: "جدید" }, title: { en: "New project", fa: "پروژهٔ جدید" }, window: "project", shortcut: "Ctrl+N", icon: "plus", group: "workspace" },
     { id: "toolbar.open", label: { en: "Open", fa: "بازکردن" }, title: { en: "Open project", fa: "بازکردن پروژه" }, window: "project", shortcut: "Ctrl+O", icon: "open", group: "workspace" },
-    { id: "toolbar.close-window", label: { en: "Close Window", fa: "بستن پنجره" }, title: { en: "Close the current window", fa: "بستن پنجرهٔ جاری" }, command: "project.close", shortcut: "Ctrl+W", disabledReason: caps.hasMultipleWindows ? undefined : why(REASONS.singleWindow), icon: "close", group: "workspace" },
+    // Help v26 prints Close All on the Standard toolbar with Ctrl+W; the
+    // current-window close stays on the window tab strip and the View menu.
+    { id: "toolbar.close-window", label: { en: "Close All", fa: "بستن همه" }, title: { en: "Close all open projects", fa: "بستن همهٔ پروژه‌های باز" }, command: "project.close-all", shortcut: "Ctrl+W", icon: "close", group: "workspace" },
     { id: "toolbar.refresh", label: { en: "Refresh", fa: "به‌روزرسانی" }, title: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, command: "workspace.refresh", shortcut: "F5", icon: "refresh", group: "workspace" },
 
     // Edit: direct manipulation of the selected activity rows.
@@ -1369,7 +1385,9 @@ export type DesktopShortcut = {
 const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ctrl+N", chord: { key: "n", ctrlOrMeta: true }, window: "project" },
   { id: "shortcut.open", label: { en: "Open project", fa: "بازکردن پروژه" }, keys: "Ctrl+O", chord: { key: "o", ctrlOrMeta: true }, window: "project" },
-  { id: "shortcut.close-window", label: { en: "Close window", fa: "بستن پنجره" }, keys: "Ctrl+W", chord: { key: "w", ctrlOrMeta: true }, command: "project.close", requires: { test: (caps) => caps.hasMultipleWindows, reason: REASONS.singleWindow } },
+  // Help v26 binds Ctrl+W to File > Close All, not to closing one window. The
+  // single-window close keeps its tab-strip button and View menu row.
+  { id: "shortcut.close-window", label: { en: "Close All", fa: "بستن همه" }, keys: "Ctrl+W", chord: { key: "w", ctrlOrMeta: true }, command: "project.close-all" },
   { id: "shortcut.print", label: { en: "Print", fa: "چاپ" }, keys: "Ctrl+P", chord: { key: "p", ctrlOrMeta: true }, command: "file.print" },
   { id: "shortcut.save-layout", label: { en: "Save layout", fa: "ذخیرهٔ چیدمان" }, keys: "Ctrl+S", chord: { key: "s", ctrlOrMeta: true }, command: "layout.save", requires: { test: (caps) => caps.hasLayout, reason: REASONS.noLayout } },
   { id: "shortcut.undo", label: { en: "Undo layout change", fa: "بازگردانی تغییر چیدمان" }, keys: "Ctrl+Z", chord: { key: "z", ctrlOrMeta: true }, command: "edit.undo", requires: { test: (caps) => caps.canUndoLayout, reason: REASONS.undo } },

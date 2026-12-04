@@ -265,7 +265,7 @@ let activeWorkspaceTheme: WorkspaceTheme = readWorkspaceTheme();
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
-let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | "audit" | null = null;
+let pendingAdminTab: "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit" | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -2306,6 +2306,38 @@ function renderApp(
       case "project.close":
         closeDesktopWindow(state.activeMenu);
         return;
+      case "project.close-all": {
+        // Help v26 File > Close All closes every open project and the windows
+        // that display project data. Confirm the pending edits once, then clear
+        // the browser-local tab register and return to the session-authorized
+        // project list; no project record or server session is changed.
+        if (workspaceHasPendingEdits(container)) {
+          const prompt = translateWorkspaceUiText(
+            state.locale,
+            "This workspace has unsaved changes. Close all projects and discard them?",
+            "این محیط کار تغییرات ذخیره‌نشده دارد. همهٔ پروژه‌ها بسته و تغییرات دور ریخته شوند؟",
+          );
+          if (!window.confirm(prompt)) return;
+        }
+        const bootstrap = currentBootstrap;
+        if (!bootstrap) return;
+        if (activeWorkspaceUserId) rememberWorkspaceProject(activeWorkspaceUserId, null);
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("project");
+          const nextHref = url.pathname + url.search + url.hash;
+          const currentHref = window.location.pathname + window.location.search + window.location.hash;
+          if (nextHref !== currentHref) window.history.replaceState(null, "", nextHref);
+        } catch {
+          // History may be unavailable in a sandboxed frame; the picker state
+          // below still replaces the workspace.
+        }
+        void bootstrap.closeAllProjects().then((next) => {
+          if (currentBootstrap !== bootstrap) return;
+          renderBootstrapState(container, next, bootstrap, state.locale);
+        });
+        return;
+      }
       case "file.exit":
         // Help v26 (p.43, Using Hot Keys) binds Alt+F, X to File > Exit. A browser
         // module cannot close the application, so Exit runs the one exit path this
@@ -2379,6 +2411,12 @@ function renderApp(
         // Organization opens the project's dictionary tab directly instead of
         // dropping the user on an unrelated administration page.
         pendingAdminTab = "dictionaries";
+        activateWindow("administration");
+        return;
+      case "admin.udfs":
+        // Help's Enterprise > User Defined Fields surface. The Administration
+        // window owns the definition editor, so the command selects that tab.
+        pendingAdminTab = "udfs";
         activateWindow("administration");
         return;
       case "admin.preferences":

@@ -7026,9 +7026,20 @@ class ProjectLifecycleHttpRoutes:
             if method == "GET" and path.startswith("/api/projects/") and "/p6/udfs/" in path:
                 if self._p6_field_registry_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
-                prefix, registry_version = path.split("/p6/udfs/", 1)
+                # The definition editor asks for one subject area at a time. The
+                # Help topic's list covers Activity, Project, Resource, Resource
+                # Assignment and WBS, so the filter is a query parameter; without
+                # it the route keeps the Activity default the Details pane uses.
+                split = urlsplit(path)
+                prefix, registry_version = split.path.split("/p6/udfs/", 1)
                 project_id = prefix[len("/api/projects/"):]
                 if not project_id or not registry_version or "/" in registry_version:
+                    return self._error(400, "P6_UDF_REQUEST_INVALID", "error.request.invalid")
+                subject_area = (
+                    parse_qs(split.query, keep_blank_values=True).get("subject_area", [""])[0]
+                    or "Activity"
+                )
+                if len(subject_area) > 80 or "\x00" in subject_area:
                     return self._error(400, "P6_UDF_REQUEST_INVALID", "error.request.invalid")
                 try:
                     context = self._api.open_project(session_id, project_id, now=now).context
@@ -7041,7 +7052,7 @@ class ProjectLifecycleHttpRoutes:
                 udfs = self._p6_field_registry_api.list_udfs(
                     BackendScope(context.tenant_id, context.project_id, context.revision),
                     registry_version,
-                    "Activity",
+                    subject_area,
                     auth_context=auth,
                 )
                 return self._json(200, {

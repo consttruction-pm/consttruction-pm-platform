@@ -287,7 +287,10 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
   cmd("enterprise.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.language"), { disabledReason: always(R.currencies), adminOnly: true }),
   cmd("enterprise.audit", { en: "Audit History", fa: "تاریخچهٔ ممیزی" }, "book", ["administrator"], run("admin.language"), { disabledReason: always(R.audit), adminOnly: true }),
-  cmd("enterprise.udfs", { en: "User-Defined Fields", fa: "فیلدهای سفارشی" }, "columns", ["dictionaries"], run("admin.language"), { disabledReason: always(R.udfs), adminOnly: true }),
+  // The UDF definition editor is the Administration window's User Defined Fields
+  // tab over the versioned /p6/udfs route; values remain editable in Activity
+  // Details. The rail opens that one canonical surface.
+  cmd("enterprise.udfs", { en: "User-Defined Fields", fa: "فیلدهای سفارشی" }, "columns", ["dictionaries"], run("admin.udfs"), { adminOnly: true, tooltip: { en: "Define user-defined fields", fa: "تعریف فیلدهای سفارشی" } }),
 
   // Right rail — Print.
   cmd("print.print", { en: "Print", fa: "چاپ" }, "print", ["print", "standard-reports"], run("file.print")),

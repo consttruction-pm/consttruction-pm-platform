@@ -129,6 +129,7 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   // Administration and enterprise.
   "admin.calendar": "ENG-WS-CALENDARS",
   "admin.categories": "ENG-WS-UDF",
+  "admin.udfs": "ENG-WS-UDF",
   "admin.permissions": "ENG-WS-ADMIN",
   "admin.settings": "ENG-WS-ADMIN",
   "enterprise.audit": "ENG-WS-ADMIN",
@@ -177,6 +178,7 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "nav.backup": "CUBI backup surface; P6 Professional Help documents no matching page",
   "prefs.user": "CUBI user preferences; no P6 Professional topic",
   "project.close": "Window close is browser chrome, not a P6 Professional command",
+  "project.close-all": "Close All clears the browser-local project tabs and returns to the project register; the traceability set records no command topic for it",
   "publish.excel": "CUBI spreadsheet export; no P6 Professional topic",
   "publish.web": "CUBI web publishing; no P6 Professional topic",
   "tools.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
