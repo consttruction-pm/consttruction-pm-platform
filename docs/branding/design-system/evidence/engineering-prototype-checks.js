@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A68)
+   CUBI Engineering prototype — functional acceptance checks (A01…A70)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -193,8 +193,8 @@
     return document.body.dataset.device;
   }
 
-  /* Mobile cards: WBS nodes render as .m-wbs buttons and activities as .m-act buttons, both inside
-     the Activities workspace. The WBS explorer page has no mobile card variant (documented gap). */
+  /* Mobile cards: WBS nodes render as .m-wbs buttons and activities as .m-act buttons. The
+     Activities workspace shows both; the WBS explorer page shows the .m-wbs half (A69, A70). */
   const wbsCard = (code) => $$(".m-wbs").find((c) => txt($(".m-wbs__code", c)) === code);
   async function collapse(code) {
     const row = await wbsRow(code);
@@ -852,6 +852,43 @@
       const res = ok(tabs.length === 6 && document.body.dataset.device === "mobile",
         `device=${document.body.dataset.device} tabs=${tabs.length} ${tabs.join(",")}`);
       await click('.drawer [data-action="toggle-details"]', "close the drawer");
+      return res;
+    } },
+    { id: "A69", name: "WBS explorer shows the hierarchy as cards on a phone", run: async () => {
+      await go("#/engineering/wbs");
+      const page = $(".eng-wbs-page");
+      if (!page) throw new Error("WBS explorer page not rendered");
+      const cards = $$(".m-wbs", page);
+      const list = $(".m-act-list", page);
+      if (!list) throw new Error("the explorer renders no card list");
+      /* Geometry is measured against the card box, not the device frame: an automation tab that is
+         not attached reports a 0x0 viewport (window.innerWidth === 0), so window-relative rects are
+         meaningless there. A box's own clientWidth/scrollWidth and a card's right edge inside its
+         list keep their real values, and list.clientWidth > 0 below proves the measurement is not
+         vacuously true on a zero-width box. */
+      const lr = list.getBoundingClientRect();
+      const outside = cards.filter((c) => c.getBoundingClientRect().right > lr.right + 1).length;
+      const hScroll = list.scrollWidth - list.clientWidth;
+      /* A card wider than its own box would clip the date → date · % · cost line. */
+      const inner = cards.filter((c) => c.scrollWidth - c.clientWidth > 1).length;
+      const btns = $$(".cmdbar .cmd-btn").filter((b) => b.offsetParent);
+      const clipped = btns.filter((b) => b.getBoundingClientRect().width <= 8).length;
+      const table = $(".dt tbody td", page);
+      const cardW = cards.length ? Math.round(cards[0].getBoundingClientRect().width) : 0;
+      return ok(cards.length === 19 && list.clientWidth > 0 && outside === 0 && hScroll <= 1 && inner === 0 && clipped === 0 && !table,
+        `device=${document.body.dataset.device} cards=${cards.length} listBox=${list.clientWidth}/${list.scrollWidth} cardW=${cardW} outsideList=${outside} clippedCards=${inner} hScroll=${hScroll}px clippedBtns=${clipped}/${btns.length} table=${table ? "shown" : "replaced by cards"} vScroll=${list.scrollHeight}>${list.clientHeight}`);
+    } },
+    { id: "A70", name: "WBS explorer cards expand and collapse the subtree", run: async () => {
+      await go("#/engineering/wbs");
+      const before = $$(".m-wbs").length;
+      await tapWbsCard("CW-200");
+      const hidden = ["CW-210", "CW-220", "CW-221", "CW-222"].filter((code) => !wbsCard(code)).length;
+      const after = $$(".m-wbs").length;
+      await click('[data-action="expand-all"]', "click Expand All");
+      const restored = $$(".m-wbs").length;
+      const res = ok(hidden === 4 && after === before - 4 && restored === before,
+        `cards=${before}→${after} hiddenBranches=${hidden}/4 expandAll=${restored}`);
+      await go("#/engineering/activities");
       return res;
     } },
     { id: "A45", name: "Mobile Gantt keeps labels and summary bars", run: async () => {

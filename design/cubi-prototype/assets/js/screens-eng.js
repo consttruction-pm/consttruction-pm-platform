@@ -222,6 +222,9 @@ function renderWbsExplorer(state) {
   const local = { ...state, eng: { ...state.eng, groupLevels: ["wbs"] } };
   const { rows } = buildRows(local);
   const wbsRows = rows.filter((r) => r.type === "wbs");
+  /* Same card as the Activities workspace: the explorer is the WBS half of that model, so a phone
+     gets the identical hierarchy card instead of an 820px table squeezed into 430px. */
+  const mobile = state.device === "mobile";
   return `<div class="eng-wbs-page">
     <div class="eng-wbs-head">
       <div>
@@ -235,7 +238,9 @@ function renderWbsExplorer(state) {
         <button class="btn btn--sm btn--primary" type="button" data-action="show-activities">${icon("table", "icon-xs")}${esc(t(L, "eng.tabActivities"))}</button>
       </div>
     </div>
-    <div class="dt-wrap wbs-wrap">
+    ${mobile
+      ? `<div class="m-act-list wbs-cards">${wbsRows.map((r) => wbsCard(state, r)).join("")}</div>`
+      : `<div class="dt-wrap wbs-wrap">
       <table class="dt wbs-table" aria-label="${esc(t(L, "eng.wbsExplorer"))}">
         <caption class="sr-only">${esc(t(L, "eng.demoTitle"))} — WBS</caption>
         <thead><tr>
@@ -251,7 +256,7 @@ function renderWbsExplorer(state) {
         </tr></thead>
         <tbody>${wbsRows.map((r) => wbsNodeRow(state, r, false)).join("")}</tbody>
       </table>
-    </div>
+    </div>`}
     <div class="context-note" style="margin:10px 14px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.demoData"))} · ${esc(t(L, "eng.hierarchy"))}</span></div>
   </div>`;
 }
@@ -436,6 +441,16 @@ function emptyState(state) {
 
 /* ============================== Mobile grid ============================== */
 
+function wbsCard(state, r) {
+  const L = state.lang;
+  const indent = Math.min(r.level, 3) * 12;
+  return `<button class="m-wbs m-wbs--l${Math.min(r.level, 2)}" type="button" data-action="toggle-wbs" data-node="${r.node.id}" aria-expanded="${!r.collapsed}" style="margin-inline-start:${indent}px;width:calc(100% - ${indent}px)">
+    <span class="m-wbs__top"><span class="m-wbs__code mono">${icon(r.collapsed ? "chevron-right" : "chevron-down", "icon-xs icon-directional")} ${esc(r.node.code)}</span><span class="m-wbs__count">${fmtNum(L, r.count)}/${fmtNum(L, r.total)}</span></span>
+    <span class="m-wbs__name">${esc(tr(L, r.node.name))}</span>
+    <span class="m-wbs__meta">${esc(fmtDateShort(L, r.stats.start))} → ${esc(fmtDateShort(L, r.stats.finish))} · ${pct(L, r.stats.pct)} · ${esc(money(L, r.stats.cost, { compact: true }))}</span>
+  </button>`;
+}
+
 function renderMobileRows(state) {
   const L = state.lang;
   const { rows } = buildRows(state);
@@ -443,12 +458,7 @@ function renderMobileRows(state) {
   const cards = [];
   for (const r of rows) {
     if (r.type === "wbs") {
-      const indent = Math.min(r.level, 3) * 12;
-      cards.push(`<button class="m-wbs m-wbs--l${Math.min(r.level, 2)}" type="button" data-action="toggle-wbs" data-node="${r.node.id}" aria-expanded="${!r.collapsed}" style="margin-inline-start:${indent}px;width:calc(100% - ${indent}px)">
-        <span class="m-wbs__top"><span class="m-wbs__code mono">${icon(r.collapsed ? "chevron-right" : "chevron-down", "icon-xs icon-directional")} ${esc(r.node.code)}</span><span class="m-wbs__count">${fmtNum(L, r.count)}/${fmtNum(L, r.total)}</span></span>
-        <span class="m-wbs__name">${esc(tr(L, r.node.name))}</span>
-        <span class="m-wbs__meta">${esc(fmtDateShort(L, r.stats.start))} → ${esc(fmtDateShort(L, r.stats.finish))} · ${pct(L, r.stats.pct)} · ${esc(money(L, r.stats.cost, { compact: true }))}</span>
-      </button>`);
+      cards.push(wbsCard(state, r));
     } else if (r.type === "group") {
       const indent = r.level * 12;
       cards.push(`<button class="m-wbs m-wbs--group" type="button" data-action="toggle-group-band" data-group="${esc(r.key)}" aria-expanded="${!r.collapsed}" style="margin-inline-start:${indent}px;width:calc(100% - ${indent}px)">

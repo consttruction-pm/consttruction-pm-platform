@@ -283,6 +283,14 @@ input[type="number"].rel-lag::-webkit-inner-spin-button { -webkit-appearance: no
 .m-wbs__meta { font-size: 9.5px; color: var(--cubi-text-tertiary); font-variant-numeric: tabular-nums; }
 .m-act-list .m-act { margin-inline-start: 0; }
 
+/* ---- WBS explorer on a phone ----
+   The explorer swaps the 820px table for the same hierarchy cards the Activities workspace uses, so
+   the page scrolls vertically and needs no sideways room. Nothing is hidden to make it fit. */
+body[data-device="mobile"] .eng-wbs-page > .m-act-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+body[data-device="mobile"] .eng-wbs-head { align-items: stretch; flex-direction: column; gap: 8px; }
+body[data-device="mobile"] .eng-wbs-head .row { flex-wrap: wrap; gap: 6px; }
+body[data-device="mobile"] .eng-wbs-head .row .btn { flex: 1 1 auto; min-width: 0; }
+
 /* ---- Narrow real viewport ---- */
 @media (max-width: 1180px) {
   .eng-dock { grid-template-columns: minmax(0, 1fr) 5px minmax(300px, 40vw); }
