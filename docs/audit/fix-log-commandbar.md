@@ -1,7 +1,8 @@
 # Command-bar / toolbar / menu-parity fix log (Engineering line, 2026-12-04)
 
 Owner: the parallel "command bar, toolbars, menus and command paths" line. Work happens on
-`fix/v26-commandbar-parity-2026-12-04`, one unit per PR, rebased on `origin/main` before each merge.
+one `fix/v26-*` branch per unit, cut from `origin/main`, one unit per PR, rebased on `origin/main`
+before each merge (CB-01: `fix/v26-commandbar-parity-2026-12-04`; CB-02: `fix/v26-page-setup-cb02`).
 
 This file is the line's own log. The shared audit ledger
 (`docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`,
@@ -25,7 +26,7 @@ work and PR #2254 are outside this line and are never merged from here.
 | id | ledger row | what blocks it | disposition here |
 | --- | --- | --- | --- |
 | CB-01 | `cubi-command-register.tsv` row for `enterprise.audit`; `CUBI_V26_TOOLBAR_PARITY_2026-12-02.md` §3 lists `enterprise.audit` as "GAP: no workspace surface" | the Administration window ships an Audit tab (`loadProjectAudit` over `GET /api/projects/<id>/audit`) and the Admin menu runs `admin.audit`, but the rail command was still hard-disabled with a "no audit surface" reason | **fixed** - rail runs `admin.audit`; the stale shell reasons for UDF, categories, periods, audit and recovery were deleted with it |
-| CB-02 | Display Toolbar > Page Setup (p66) and Print Toolbar > Page Setup / Print Setup - `help-toolbar-parity.tsv` GAP | printing goes through `window.print()`; no page-setup surface sets paper, orientation or margins | taken as the next unit - a real print-setup document should drive the `@page` rules the browser honours |
+| CB-02 | Display Toolbar > Page Setup (p66) and Print Toolbar > Page Setup / Print Setup - `help-toolbar-parity.tsv` GAP | printing went through `window.print()`; no page-setup surface set paper, orientation or margins | **fixed** - a stored per-user/per-project `PageSetup` writes the `@page` rules the browser honours; File > Page Setup and the Print rail both open that dialog |
 | CB-03 | Project Toolbar > Set Default Project (p68) - GAP | no server field marks a session default | queued - per-user browser preference, the same mechanism as the recent-projects register, applied when a workspace opens without `?project=` |
 | CB-04 | Find Toolbar > Replace (p62) and Edit > Replace (K037) - GAP | a replace has to write field values across records through the bulk path, which needs the Global Change rule store | not taken - would need a server contract and grid writes (other line) |
 | CB-05 | Edit Toolbar > Dissolve (p57), Edit > Fill Down (K033) - GAP | delete-and-join and editable table cells | not taken - activity / grid boundary |
@@ -61,10 +62,50 @@ K121-K128 as VERIFIED, so no code work was needed there.
   is dispatched in `main.ts`.
 - Evidence: `npx tsc --noEmit` clean; `npx tsx --test src/workspace-toolbar-rails.test.ts
   src/workspace-desktop-shell.test.ts src/workspace-command-help.test.ts` = 80 pass / 0 fail;
-  full `npm test` result recorded in the merge register below.
+  full `npm test` on the merged tree = 1509 pass / 0 fail (web) + 16 pass / 0 fail (second suite),
+  `npm run build` clean. CI green on PR #2263 for ConstructionPM CI (3.11/3.12/3.13), Web CI,
+  Client Typecheck (web/desktop/mobile/client-sync) and the `cubi-web-preview` Vercel build.
+
+### CB-02 - Page Setup had no command path, so printing could not be told anything about paper
+
+- Rows: Display Toolbar > Page Setup (Help p66) and Print Toolbar > Page Setup / Print Setup -
+  `help-toolbar-parity.tsv` GAP; File hot keys K004/K005 (Alt+F, U and Alt+F, S) in the same family.
+- BEFORE: every print path called `window.print()` and the only page contract was the static
+  `@media print { @page { size: A4 landscape; margin: 10mm } }` in `apps/web/styles.css`. The rail's
+  `print.page-setup` command carried `always(R.pageSetup)` - permanently disabled - and the File menu
+  had no row, so the user could not change the one thing the print pass actually reads.
+- Root cause: no page-setup model, storage or dialog existed; the registry said so instead of lying.
+- Fix (real behaviour, not a settings mock-up):
+  `apps/web/src/workspace-page-setup.ts` owns the contract - `PageSetup` = paper size + orientation +
+  four mm margins, a fail-closed `parsePageSetup`, per-user/per-project storage
+  (`cubi:workspace-page-setup:v1:<user>:<project>`), `pageSetupCss()` that emits the `@page` rule, and
+  `applyPageSetup()` that upserts a single `style[data-cubi-page-setup]` element in the document head.
+  The dialog (`apps/web/src/workspace-dialogs.ts`) reads and writes that same contract, the File menu
+  row `file.page-setup` (access key `u`, Help's Alt+F, U) routes through `dialogNameForCommand` to it,
+  the rail's `print.page-setup` now runs `dialog.page-setup` instead of sitting disabled, and
+  `apps/web/src/main.ts` applies the stored setup whenever a workspace opens and persists it on submit
+  (`onPageSetup`). Only the browser-honoured fields are offered: `@page` controls size, orientation and
+  margins, so Help's Header/Footer tabs are deliberately absent and the dialog says why.
+- Tests: new `apps/web/src/workspace-page-setup.test.ts` (6 tests: parser accepts only the contracts a
+  browser accepts, defaults plus per-user/per-project isolation and corrupt-value fallback, exact
+  `@page` CSS, single-style upsert, form drift keeps the previous contract, shared label format);
+  `workspace-desktop-shell.test.ts` asserts the File row is enabled, carries access key `u`, renders
+  `data-desktop-dialog="page-setup"` with size/orientation selects and the four margin inputs;
+  `workspace-toolbar-rails.test.ts` asserts `print.page-setup` is no longer disabled and targets
+  `{kind: "command", command: "dialog.page-setup"}`; `workspace-desktop-hotkeys.test.ts` binds
+  `file.page-setup` to `u`.
+- Evidence: `npx tsc --noEmit` clean; `npx tsx --test src/workspace-page-setup.test.ts
+  src/workspace-desktop-shell.test.ts src/workspace-desktop-hotkeys.test.ts
+  src/workspace-toolbar-rails.test.ts src/workspace-dialogs.test.ts src/workspace-command-help.test.ts`
+  = 147 pass / 0 fail; full `npm test` = 1516 pass / 0 fail + 16 pass / 0 fail, EXIT=0;
+  `npm run build` = EXIT=0. The two failing `Vercel – consttruction-pm-platform-*` contexts are
+  pre-existing on every merged PR (#2259, #2260, #2261) and are not required checks (main is
+  unprotected).
 
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
 | --- | --- | --- | --- | --- |
-| CB-01 | pending | pending | pending | pending |
+| CB-01 | #2263 (merged 2026-12-04T10:43:33Z) | `aa9bdf940` | `e75e823089a8c482699df4325abdc2d579a15fab` | 1509 + 16 pass / 0 fail |
+| CB-02 | pending | pending | pending | 1516 + 16 pass / 0 fail |
+

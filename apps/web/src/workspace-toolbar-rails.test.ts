@@ -291,6 +291,13 @@ test("disabled commands expose a reason and administrator commands respect the r
     "a non-administrator must not be able to open the audit history",
   );
 
+  // Page Setup is the same class: the dialog writes the @page rules the browser's
+  // print pass reads, so the Print rail runs it instead of sitting disabled.
+  const pageSetup = toolbarCommand("print.page-setup");
+  assert.ok(pageSetup);
+  assert.equal(toolbarCommandDisabledReason(pageSetup, context()), null, "Page Setup is still disabled");
+  assert.deepEqual(pageSetup.target, { kind: "command", command: "dialog.page-setup" });
+
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
   assert.ok(toolbarCommandDisabledReason(edit, context()));

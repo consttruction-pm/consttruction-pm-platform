@@ -307,6 +307,36 @@ test("Ctrl+Numpad expand and collapse stay inert without a WBS grouping", () => 
   assert.deepEqual(dispatched, []);
 });
 
+test("File > Page Setup opens the dialog that writes the printed page", () => {
+  const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
+  const row = fileMenu.items.find((item) => item.id === "file.page-setup");
+  assert.ok(row, "the File menu lost its Page Setup row");
+  assert.equal(row.command, "dialog.page-setup");
+  assert.equal(row.accessKey, "u", "Help prints Alt+F, U for Page Setup");
+  assert.equal(row.disabledReason, undefined, "the row runs a shipped dialog, so it must not be disabled");
+
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(host as unknown as HTMLElement, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  assert.match(host.innerHTML, /data-desktop-dialog="page-setup"/);
+  assert.match(host.innerHTML, /name="pageSetupSize"/);
+  assert.match(host.innerHTML, /name="pageSetupOrientation"/);
+  for (const edge of ["Top", "Right", "Bottom", "Left"]) {
+    assert.match(host.innerHTML, new RegExp(`name="pageSetupMargin${edge}"`));
+  }
+  // The dialog is prefilled from the stored contract, not from a guess.
+  assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
+});
+
 test("the canonical workspace exposes no alternate visual-demo menu entry", () => {
   const menus = getDesktopMenus(shellState());
   const items = menus.flatMap((menu) => menu.items);

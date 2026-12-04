@@ -7,6 +7,12 @@
  */
 import type { ChromeLayoutState } from "./workspace-chrome.js";
 import {
+  DEFAULT_PAGE_SETUP,
+  PAGE_SETUP_ORIENTATIONS,
+  PAGE_SETUP_SIZES,
+  type PageSetup,
+} from "./workspace-page-setup.js";
+import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_FILTERS,
   GANTT_BAR_KINDS,
@@ -152,6 +158,8 @@ export type DialogOptions = {
    */
   calendarMode?: WorkspaceCalendarMode;
   calendarFactors?: CalendarFactorSet | null;
+  /** Printed page contract for this user and project; defaults to the shipped A4 landscape. */
+  pageSetup?: PageSetup;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -1283,6 +1291,35 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
     </fieldset>`;
+  // Help v26 p.66: Page Setup decides the paper the printed layout goes on. The
+  // values are written into the `@page` rule the browser's print pass reads, so
+  // every control here changes what comes out of Print; nothing is decorative.
+  const pageSetup = optionsInput.pageSetup ?? DEFAULT_PAGE_SETUP;
+  const pageSetupBody = `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Paper", "کاغذ"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</span>
+        <select name="pageSetupSize" aria-label="${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}">
+          ${PAGE_SETUP_SIZES.map((size) => `<option value="${size}"${pageSetup.size === size ? " selected" : ""}>${size}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Orientation", "جهت صفحه"))}</span>
+        <select name="pageSetupOrientation" aria-label="${esc(t(locale, "Orientation", "جهت صفحه"))}">
+          ${PAGE_SETUP_ORIENTATIONS.map((orientation) => `<option value="${orientation}"${pageSetup.orientation === orientation ? " selected" : ""}>${esc(t(locale, orientation === "portrait" ? "Portrait" : "Landscape", orientation === "portrait" ? "عمودی" : "افقی"))}</option>`).join("")}
+        </select>
+      </label>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Margins (mm)", "حاشیه‌ها (میلی‌متر)"))}</legend>
+      ${([
+        { edge: "Top", label: t(locale, "Top", "بالا"), value: pageSetup.margins.top },
+        { edge: "Right", label: t(locale, "Right", "راست"), value: pageSetup.margins.right },
+        { edge: "Bottom", label: t(locale, "Bottom", "پایین"), value: pageSetup.margins.bottom },
+        { edge: "Left", label: t(locale, "Left", "چپ"), value: pageSetup.margins.left },
+      ]).map((field) => `<label class="cp-dialog-row"><span>${esc(field.label)}</span>
+        <input type="number" name="pageSetupMargin${field.edge}" min="0" max="60" step="1" value="${field.value}">
+      </label>`).join("")}
+      <p class="cp-dialog-note">${esc(t(locale, "Applies to the printed page through the browser's own print dialog. Help's header and footer tabs are not offered because a browser does not print author-defined page margins.", "روی کاغذ چاپ‌شده از همان دیالوگ چاپ مرورگر اعمال می‌شود. سرصفحه و پاصفحهٔ Help ارائه نمی‌شود چون مرورگر حاشیهٔ نویسه‌ای را چاپ نمی‌کند."))}</p>
+    </fieldset>`;
 
   return [
     shell(locale, "filters", t(locale, "Filters", "فیلترها"), filterEditor(optionsInput), true, filterFooter(locale, optionsInput.presentation.filters)),
@@ -1291,6 +1328,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     shell(locale, "bars", t(locale, "Bar Styles", "سبک میله‌ها"), bars),
     shell(locale, "font-row", t(locale, "Table Font and Row", "قلم و ردیف جدول"), fontRow),
     shell(locale, "user-preferences", t(locale, "User Preferences", "ترجیحات کاربر"), preferences, true),
+    shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true),
   ].join("");
 }
 

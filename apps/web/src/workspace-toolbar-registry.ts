@@ -142,7 +142,6 @@ const R = {
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   reports: reason("Report generation is not available in this workspace yet", "ساخت گزارش هنوز در این محیط کار در دسترس نیست"),
   publish: reason("Publishing requires the report renderer, which is not connected", "انتشار به موتور گزارش نیاز دارد که متصل نیست"),
-  pageSetup: reason("Printing uses the browser print dialog; a separate page-setup surface is not implemented", "چاپ از دیالوگ چاپ مرورگر استفاده می‌کند؛ سطح تنظیم صفحه جداگانه پیاده‌سازی نشده است"),
   findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
@@ -297,7 +296,11 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
 
   // Right rail — Print.
   cmd("print.print", { en: "Print", fa: "چاپ" }, "print", ["print", "standard-reports"], run("file.print")),
-  cmd("print.page-setup", { en: "Page Setup", fa: "تنظیم صفحه" }, "file", ["print"], run("file.print"), { disabledReason: always(R.pageSetup) }),
+  // Help's Page Setup writes the printed page. The dialog stores paper, orientation
+  // and margins per user and project and applies them as the @page rules the
+  // browser's print pass reads, so the button runs that command instead of being
+  // disabled with "a separate page-setup surface is not implemented".
+  cmd("print.page-setup", { en: "Page Setup", fa: "تنظیم صفحه" }, "print", ["print"], run("dialog.page-setup"), { tooltip: { en: "Set the paper, orientation and margins used for printing", fa: "تعیین کاغذ، جهت و حاشیه‌های چاپ" } }),
 
   // Right rail — Action.
   cmd("action.comments", { en: "Comments", fa: "نظرات" }, "comment", ["action"], rail("comments")),

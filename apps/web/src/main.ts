@@ -89,6 +89,11 @@ import {
   readShortcutOverrides,
   rememberShortcutOverrides,
 } from "./workspace-shortcut-preferences.js";
+import {
+  applyPageSetup,
+  readPageSetup,
+  writePageSetup,
+} from "./workspace-page-setup.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -262,6 +267,20 @@ let activeWorkspaceUserId = "";
 let activeWorkspaceRoles: readonly string[] = [];
 /** Active presentation skin; token-only, never part of project state. */
 let activeWorkspaceTheme: WorkspaceTheme = readWorkspaceTheme();
+/**
+ * Help p.66 Page Setup: the printed page is a per-user, per-project browser
+ * preference. Reading it also writes the @page rules, because the browser's print
+ * pass is the only page contract a web app controls.
+ */
+function currentPageSetup(projectId: string) {
+  const setup = readPageSetup(activeWorkspaceUserId, projectId);
+  applyPageSetup(setup);
+  return setup;
+}
+function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
+  writePageSetup(activeWorkspaceUserId, projectId, setup);
+  applyPageSetup(setup);
+}
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
@@ -3228,6 +3247,10 @@ function renderApp(
       calendarMode: state.calendarMode,
       calendarFactors: state.projectCalendar?.factors ?? null,
       shortcutOverrides: activeWorkspaceUserId ? readShortcutOverrides(activeWorkspaceUserId) : {},
+      // Help p.66 Page Setup: the printed paper is a per-user, per-project choice.
+      // Reading it here also re-applies the rules, so a restored session prints the
+      // way the dialog last left it even when the user never opens it again.
+      pageSetup: currentPageSetup(state.context.project_id),
     },
     {
       onWindowOpen: activateWindow,
@@ -3237,6 +3260,14 @@ function renderApp(
       onProjectTabClose: closeProjectTab,
       onCommand: runDesktopCommand,
       onLayoutOptions: applyLayoutOptions,
+      // Page Setup is browser-local too: store the paper contract, write the @page
+      // rules the print pass reads, then re-render so the dialog reopens with the
+      // values the user just applied.
+      onPageSetup: (setup) => {
+        storePageSetup(state.context.project_id, setup);
+        renderAppPreservingDrafts(container, state, persistence);
+        openDesktopDialog(desktopHost, "page-setup");
+      },
       onLocaleChange: (locale) => changeLocale(locale),
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
