@@ -53,6 +53,21 @@ test("WBS level colour fills the row band and the solid hierarchy spines", () =>
   assert.doesNotMatch(sourceCss, /tr\.cp-p6-wbs-band:hover > td\.cp-p6-wbs-cell-td/);
 });
 
+test("the WBS chart paints its back and box colours from the presentation", () => {
+  // Chart View reads the two Help v26 p.129 colour switches off custom
+  // properties, so the stored layout - not a stylesheet constant - decides.
+  assert.match(sourceCss, /\.cp-wbs-chart \{[^}]*background: var\(--cp-wbs-chart-back, #ffffff\);/);
+  assert.match(sourceCss, /\.cp-wbs-chart-node \{[^}]*background: var\(--cp-wbs-chart-box, #fff\);/);
+  assert.match(sourceCss, /\.cp-wbs-chart-node \{[^}]*font-family: var\(--cp-wbs-font-family, inherit\);/);
+  assert.match(sourceCss, /\.cp-wbs-chart-node \{[^}]*font-size: var\(--cp-wbs-font-size, 12px\);/);
+  // Selection still has to read on a custom box colour, so the state tints the
+  // stored box colour instead of replacing it with a fixed grey.
+  const selected = /\.cp-wbs-chart-node\.is-selected \{([^}]*)\}/.exec(sourceCss);
+  assert.ok(selected, "the selected chart box rule must exist");
+  assert.match(selected[1], /background: color-mix\(in srgb, var\(--cp-wbs-chart-box, #fff\)/);
+  assert.match(selected[1], /border-color: var\(--cp-blue\)/);
+});
+
 test("activity grid headers stay sticky while the rows scroll", () => {
   const headerRule = /\.cp-p6 #cp-activity-grid thead th \{([^}]*)\}/.exec(sourceCss);
   assert.ok(headerRule, "the activity grid header rule must exist");

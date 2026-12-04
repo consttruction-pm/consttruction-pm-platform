@@ -1259,7 +1259,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (hierarchy) {
         const labels = getWorkspaceLabels(state.locale);
         hierarchy.innerHTML = view === "chart"
-          ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels)
+          ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels, options.presentation ?? DEFAULT_PRESENTATION, state.activities)
           : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, labels);
       }
       return;
@@ -2729,20 +2729,46 @@ function renderWbsChart(
   selectedWbsId: string | null,
   locale: WorkspaceState["locale"],
   labels: WorkspaceLabels,
+  presentation: WorkspacePresentation,
+  activities: WorkspaceState["activities"],
 ): string {
   if (!nodes.length) return `<div class="cp-empty">${escapeHtml(labels.noWbs)}</div>`;
+  const wbs = presentation.wbs;
+  const counts = wbsActivityCounts(activities);
   const rows = buildWbsHierarchy(nodes);
+  // Help v26 p.129: Back Color paints the chart surface, Box Color the fill of
+  // each box, and Chart Box Template decides which stored WBS fields a box shows.
+  const surface = [
+    `--cp-wbs-chart-back:${presentationColor(wbs.chartBackColor)}`,
+    `--cp-wbs-chart-box:${presentationColor(wbs.chartBoxColor)}`,
+    `--cp-wbs-font-family:${presentationFontFamily(wbs.fontFamily)}`,
+    `--cp-wbs-font-size:${wbs.fontSize}px`,
+  ].join(";");
   const cards = rows.map(({ node, depth, hasChildren, orphan }) => {
     const selected = selectedWbsId === node.id;
+    const lines = wbs.chartBoxTemplate.map((field) => {
+      switch (field) {
+        case "code":
+          return `<span class="cp-wbs-chart-code" data-wbs-chart-field="code">${escapeHtml(node.localCode)}</span>`;
+        case "name":
+          return `<strong data-wbs-chart-field="name">${escapeHtml(node.name)}</strong>`;
+        case "activities": {
+          const count = counts.get(node.id) ?? 0;
+          return `<small data-wbs-chart-field="activities">${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
+        }
+        case "sequence":
+          return `<small data-wbs-chart-field="sequence">#${node.sequenceNumber}</small>`;
+        case "revision":
+          return `<small data-wbs-chart-field="revision">R${node.recordRevision}</small>`;
+        default:
+          return "";
+      }
+    }).join("");
     return `<li class="cp-wbs-chart-item" role="treeitem" aria-level="${depth}" aria-selected="${selected}"${hasChildren ? ' aria-expanded="true"' : ""}>
-      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">
-        <span class="cp-wbs-chart-code">${escapeHtml(node.localCode)}</span>
-        <strong>${escapeHtml(node.name)}</strong>
-        <small>R${node.recordRevision} · #${node.sequenceNumber}</small>
-      </button>
+      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">${lines}</button>
     </li>`;
   }).join("");
-  return `<div class="cp-wbs-chart" data-wbs-chart><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
+  return `<div class="cp-wbs-chart" data-wbs-chart style="${escapeAttribute(surface)}"><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
 }
 
 function canIncrementallyUpdate(previous: WorkspaceState, next: WorkspaceState): boolean {
@@ -3945,7 +3971,7 @@ function renderP6ModuleStage(container: HTMLElement, state: WorkspaceState, t: W
       const clipEntry = wbsClipboardByContainer.get(container) ?? null;
       const hasSelection = Boolean(state.selectedWbsId);
       const selectedMove = state.selectedWbsId ? wbsMoveAvailability(state.wbsNodes).get(state.selectedWbsId) ?? { up: false, down: false } : { up: false, down: false };
-      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button>${wbsMoveButtons(state.selectedWbsId ?? "", selectedMove, state.locale)}<span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
+      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button>${wbsMoveButtons(state.selectedWbsId ?? "", selectedMove, state.locale)}<span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t, options.presentation ?? DEFAULT_PRESENTATION, state.activities) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
       break;
     }
     case "calendars":

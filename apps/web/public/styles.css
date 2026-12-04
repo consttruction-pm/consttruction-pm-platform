@@ -967,6 +967,8 @@ th {
 .cp-wbs-chart {
   overflow: auto;
   padding: 4px;
+  /* Chart View > Chart Font and Colors > Back Color (Help v26 p.129). */
+  background: var(--cp-wbs-chart-back, #ffffff);
 }
 
 .cp-wbs-chart ul {
@@ -995,17 +997,21 @@ th {
   padding: 6px 9px;
   border: 1px solid var(--cubi-neutral-border);
   border-radius: 6px;
-  background: #fff;
+  /* Chart View > Chart Font and Colors > Box Color; the chart keeps its own
+     typeface, so the band font applies here too. */
+  background: var(--cp-wbs-chart-box, #fff);
   color: var(--cp-text);
   text-align: start;
   cursor: pointer;
-  font-size: 12px;
+  font-family: var(--cp-wbs-font-family, inherit);
+  font-size: var(--cp-wbs-font-size, 12px);
 }
 
 .cp-wbs-chart-node:hover,
 .cp-wbs-chart-node.is-selected {
   border-color: var(--cp-blue);
-  background: var(--cubi-neutral-subtle);
+  /* Tinted from the box colour so a custom Box Color still reads as selected. */
+  background: color-mix(in srgb, var(--cp-wbs-chart-box, #fff), var(--cp-blue) 14%);
   color: var(--cp-navy);
 }
 

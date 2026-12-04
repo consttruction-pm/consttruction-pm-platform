@@ -29,7 +29,7 @@ project data, and the visual-identity work in PR #2254, which is never merged fr
 | --- | --- | --- | --- |
 | STR-01 | `v26-window-traceability-and-acceptance-matrix.md` ACT-009 ("per-endpoint patterns/collapsed/summary-only flags remain absent"); Help *Change Gantt Chart Settings*, printed p.337-338 | the two documented Bar Settings switches had no field in the Bars dialog, no place in `GanttBarStyle` and no reader in the group-band renderer, which always painted the hard-coded summary bar | **fixed** - both flags are stored, edited per bar kind and drive the band layers; the per-endpoint pattern controls stay open (not taken: no per-endpoint pattern vocabulary) |
 | STR-02 | `help-topic-verdicts.tsv` row for p.128 "Edit a work breakdown structure element" (PARTIAL) | Help moves an element with the up/down arrow buttons; the product only reorders by typing a sequence number, and the WBS Details General tab is absent | **fixed** - the arrows now move an element inside its own branch through the revision-guarded WBS update route; the absent WBS Details *General* tab stays open (it is the edit-form surface, not the move command) |
-| STR-03 | `help-topic-verdicts.tsv` row for p.129 "Change the work breakdown structure chart display" (PARTIAL) | View > Chart Font and Colors exposes only font family/size; Back Color, Box Color and View > Chart Box Template are not implemented | queued - presentation-only store plus the WBS chart surfaces that already read `presentation.wbs` |
+| STR-03 | `help-topic-verdicts.tsv` row for p.129 "Change the work breakdown structure chart display" (PARTIAL) | View > Chart Font and Colors exposes only font family/size; Back Color, Box Color and View > Chart Box Template are not implemented | **fixed** - the chart surface colour, the box fill and the box's information types are stored, edited and painted, and the chart now reads the band's own font, so Help's font step covers the chart too |
 | STR-04 | ACT-012 / ACT-014 in `v26-window-traceability-and-acceptance-matrix.md`; no `help-topic-verdicts.tsv` GAP row (the product states the limit itself) | the Details Relationships tab renders Remove as a disabled control whose reason says "not wired to the project service", while `DELETE` on the relationship route is live and the Gantt arrow menu already uses it | queued - wire the existing delete path under `expected_revision`, confirmation-guarded, and correct the stale reason |
 | STR-05 | user requirement: structure preserved after Refresh (F5 / `workspace.refresh`) | `workspace.refresh` re-bootstraps the project; the WBS tree, collapse set and group/sort plan come from persisted layout plus the per-project collapse store, which is asserted only indirectly today | queued - an alignment/refresh regression test over the shared display-row model, no new capability |
 | STR-06 | `help-topic-verdicts.tsv` row for p.126 "Work Breakdown Structure" (PARTIAL) | each WBS element needs a calendar, an OBS owner and earned-value/ETC settings; `WBSMaster` stores none of them | not taken - a schema and service change, outside a presentation boundary and blocked on an owner decision |
@@ -120,8 +120,62 @@ model for Grid and Gantt (ACT-007).
     branch ends of the selected element" (toolbar arrows follow the selection, an arrow that names no
     element never dispatches).
 - Evidence (local gate, `qoder/structure-wbs-move-20261204` at `1b4f2210e`, rebased on `origin/main`
-  `5c69b35e8`): `npm test` in `apps/web` = 1532 pass /
+  `5c69b35e8`; merged into `main` as `a5644b091`, PR #2270): `npm test` in `apps/web` = 1532 pass /
   0 fail plus the 16 `preview-server.test.mjs` cases, against 1520 + 16 on the STR-01 merge
   (`0e633b23f`) plus the 7 cases the command-bar line added in `#2266`-`#2269`, so the delta from this
   unit is exactly the five new cases and no existing test was weakened. `npx tsc -p
   tsconfig.test.json` (run by `npm test`) and `npm run build` are clean.
+
+### STR-03 - the WBS chart had no colours of its own and a fixed box content
+
+- Rows: `help-topic-verdicts.tsv` p.129 "Change the work breakdown structure chart display" (PARTIAL).
+- BEFORE: Chart View drew one hard-coded white box per element (`apps/web/styles.css`
+  `.cp-wbs-chart-node { background: #fff }`) with code, name and `R{revision} · #{sequence}` fixed in
+  `renderWbsChart` (`apps/web/src/workspace-view.ts`), and it never read `presentation.wbs` at all -
+  the dialog offered only the band font, so Help's Back Color, Box Color and Chart Box Template had no
+  field, no store and no reader.
+- Fix:
+  - `WbsPresentation` gained `chartBackColor`, `chartBoxColor` and an ordered `chartBoxTemplate` over
+    `WBS_CHART_BOX_FIELDS` (`apps/web/src/workspace-presentation.ts`). The vocabulary is limited to
+    fields the WBS core returns - code, name, assigned-activity count, sequence number, record
+    revision - so a template can never ask for data the product does not have. Normalisation keeps
+    the vocabulary order, drops unknown types, and refuses an empty box by falling back to the stored
+    template. Defaults are today's look: a white canvas, a white box, and code + name + the two record
+    facts, so a layout saved before this change paints exactly what it did before.
+  - The Layout dialog's WBS section gained a "WBS chart format" fieldset (Help names it *Chart Font
+    and Colors* plus *Chart Box Template*): two colour inputs and one checkbox per information type,
+    with a `wbsChartFields` marker so an unticked type is removed rather than left stale
+    (`apps/web/src/workspace-dialogs.ts`, `readLayoutPatch`).
+  - `renderWbsChart` now takes the presentation and the loaded activities, paints
+    `--cp-wbs-chart-back` / `--cp-wbs-chart-box` on the chart surface, carries the band's own
+    `--cp-wbs-font-family` / `--cp-wbs-font-size` (Help step 3 applies to the chart too), and draws
+    exactly the template's lines in order. Both Chart View paths - the window and the Table/Chart
+    toggle re-render - go through the same function.
+  - `apps/web/styles.css` (with its byte-identical `public/styles.css`) reads those properties, and
+    the selected box tints the stored box colour with `color-mix` so a custom Box Color still shows
+    selection instead of reverting to a fixed grey.
+- No existing capability was removed: the box still pairs code with name, still names the same
+  element (`data-wbs-id`), stays keyboard reachable, and the band format, level colours and label
+  flags are untouched. The one markup change - each template line now carries
+  `data-wbs-chart-field` - is reflected in the existing chart assertion rather than dropping it.
+- Tests:
+  - `apps/web/src/workspace-presentation.test.ts` - "WBS chart colours and box template normalise and
+    persist with the layout" (defaults, lowercase hex, vocabulary order with a duplicate and an
+    unknown type removed, junk colour falling back, an empty template keeping the stored one, no
+    shared mutable array between layouts).
+  - `apps/web/src/workspace-dialogs.test.ts` - "WBS chart colours and box template are read from the
+    chart fieldset" (unticked types disappear, a chart-only change leaves band and table values
+    alone, unchecking every type cannot blank the box, a colour without its fieldset still writes) and
+    "the WBS chart fieldset renders the colours and the box template P6 offers" (defaults and a
+    stored layout both drive the controls).
+  - `apps/web/src/workspace-view.test.ts` - "WBS chart format paints the back and box colours and the
+    box template" (default surface and box, default field list without the activity count, custom
+    colours plus a name/activities template with the loaded count, and a box that still selects the
+    same record).
+  - `apps/web/src/workspace-presentation-css.test.ts` - "the WBS chart paints its back and box
+    colours from the presentation" pins that the stylesheet, not a constant, decides.
+- Evidence (local gate, `qoder/structure-wbs-chart-colors-20261204` at `36bd9a655`, rebased on
+  `origin/main` `9ae6e3e4b`): `npm test` in `apps/web` = 1537
+  pass / 0 fail plus the 16 `preview-server.test.mjs` cases; the five new cases above are the unit's
+  own delta over the STR-02 merge (`a5644b091`, 1532 + 16). `npm run typecheck`,
+  `tsc -p tsconfig.test.json` and `npm run build` are clean.
