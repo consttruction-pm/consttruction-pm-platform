@@ -298,6 +298,18 @@ test("disabled commands expose a reason and administrator commands respect the r
   assert.equal(toolbarCommandDisabledReason(pageSetup, context()), null, "Page Setup is still disabled");
   assert.deepEqual(pageSetup.target, { kind: "command", command: "dialog.page-setup" });
 
+  // Help p.68 Project > Set Default Project acts on the browser's own per-user
+  // register, which is a real effect, so the Project rail runs the command instead
+  // of sitting disabled with a "no default field" reason.
+  const setDefault = toolbarCommand("project.set-default");
+  assert.ok(setDefault, "the Project rail has no Set Default Project command");
+  assert.equal(
+    toolbarCommandDisabledReason(setDefault, context()),
+    null,
+    "Set Default Project is still disabled while the preference writes succeed",
+  );
+  assert.deepEqual(setDefault.target, { kind: "command", command: "project.set-default" });
+
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
   assert.ok(toolbarCommandDisabledReason(edit, context()));

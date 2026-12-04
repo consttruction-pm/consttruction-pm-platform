@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   LANDING_LOCALE_STORAGE_KEY,
+  WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY,
   WORKSPACE_LOCALE_STORAGE_KEY,
   WORKSPACE_MENU_STORAGE_KEY,
   WORKSPACE_PROJECT_STORAGE_KEY,
   isWorkspaceMenuKey,
+  readDefaultProject,
   readRequestedProjectId,
   readWorkspaceLocalePreference,
   readWorkspaceMenuPreference,
@@ -14,6 +16,7 @@ import {
   rememberWorkspaceMenu,
   rememberWorkspaceProject,
   requestedProjectHref,
+  writeDefaultProject,
   type PreferenceStorage,
 } from "./workspace-preferences.js";
 
@@ -74,6 +77,48 @@ test("a project preference is scoped per signed-in user", () => {
   assert.equal(readWorkspaceProjectPreference("user-b", storage), null);
 });
 
+test("the default project is a separate, per-user promise from the last opened one", () => {
+  const storage = memoryStorage();
+  // Opening a project only remembers it as "last"; the explicit default survives
+  // because it lives under its own key (Help p.68 keeps them apart too).
+  rememberWorkspaceProject("user-a", "project-last", storage);
+  writeDefaultProject("user-a", "  project-default  ", storage);
+  assert.equal(readDefaultProject("user-a", storage), "project-default");
+  assert.equal(readWorkspaceProjectPreference("user-a", storage), "project-last");
+  assert.equal(storage.values.has(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY), true);
+
+  // Another account on the same browser inherits nothing.
+  writeDefaultProject("user-b", "project-2", storage);
+  assert.equal(readDefaultProject("user-a", storage), "project-default");
+  assert.equal(readDefaultProject("user-b", storage), "project-2");
+
+  // Setting a different project moves the single default; a clear removes it.
+  writeDefaultProject("user-b", "project-3", storage);
+  assert.equal(readDefaultProject("user-b", storage), "project-3");
+  writeDefaultProject("user-b", null, storage);
+  assert.equal(readDefaultProject("user-b", storage), null);
+  assert.equal(readDefaultProject("user-a", storage), "project-default");
+
+  // An empty register deletes the key instead of storing "{}".
+  writeDefaultProject("user-a", null, storage);
+  assert.equal(storage.values.has(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY), false);
+});
+
+test("a stored default is re-validated rather than trusted", () => {
+  const storage = memoryStorage();
+  storage.setItem(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY, "not-json");
+  assert.equal(readDefaultProject("user-a", storage), null);
+  storage.setItem(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY, JSON.stringify(["user-a"]));
+  assert.equal(readDefaultProject("user-a", storage), null);
+  storage.setItem(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY, JSON.stringify({ "user-a": "x".repeat(201) }));
+  assert.equal(readDefaultProject("user-a", storage), null);
+  storage.setItem(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY, JSON.stringify({ "user-a": 42 }));
+  assert.equal(readDefaultProject("user-a", storage), null);
+  assert.equal(readDefaultProject("", storage), null);
+  writeDefaultProject("user-a", "x".repeat(201), storage);
+  assert.equal(readDefaultProject("user-a", storage), null);
+});
+
 test("blocked storage never throws into the bootstrap", () => {
   const throwing: PreferenceStorage = {
     getItem: () => { throw new Error("blocked"); },
@@ -83,6 +128,8 @@ test("blocked storage never throws into the bootstrap", () => {
   assert.equal(readWorkspaceLocalePreference(["en"], throwing), null);
   assert.equal(readWorkspaceMenuPreference(throwing), null);
   assert.equal(readWorkspaceProjectPreference("user-a", throwing), null);
+  assert.equal(readDefaultProject("user-a", throwing), null);
+  assert.doesNotThrow(() => writeDefaultProject("user-a", "p1", throwing));
   assert.doesNotThrow(() => rememberWorkspaceLocale("fa", ["en", "fa"], throwing));
   assert.doesNotThrow(() => rememberWorkspaceMenu("project", throwing));
   assert.doesNotThrow(() => rememberWorkspaceProject("user-a", "p1", throwing));

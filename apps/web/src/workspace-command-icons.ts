@@ -114,6 +114,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // Project
   "project.activities": "gantt",
   "project.settings": "project",
+  // Help p.68's Set Default Project acts on the project itself, so it reuses the
+  // project glyph the properties row carries instead of inventing a second one.
+  "project.set-default": "project",
   "project.add-wbs": "wbs",
   "project.add-activity": "plus",
   "project.edit-activity": "edit",

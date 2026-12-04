@@ -77,6 +77,7 @@ import {
 } from "./bootstrap-labels.js";
 import { formatJalaliDateInput, isValidCanonicalIsoDate, parseJalaliDateInput } from "./workspace-jalali-entry.js";
 import {
+  readDefaultProject,
   readRequestedProjectId,
   readWorkspaceLocalePreference,
   readWorkspaceMenuPreference,
@@ -84,6 +85,7 @@ import {
   rememberWorkspaceLocale,
   rememberWorkspaceMenu,
   rememberWorkspaceProject,
+  writeDefaultProject,
 } from "./workspace-preferences.js";
 import {
   readShortcutOverrides,
@@ -2322,6 +2324,17 @@ function renderApp(
       case "project.settings":
         openProjectSettings(container, state, persistence);
         return;
+      case "project.set-default": {
+        // Help p.68 Project > Set Default Project. P6 keeps this in the user's own
+        // profile; the platform has no server field for a session default, so the
+        // choice is written to the browser-local, per-user register and bootstrap
+        // still re-validates it against the projects this session may open. Setting
+        // a project as default touches no project record and no other user's data.
+        if (!activeWorkspaceUserId) return;
+        writeDefaultProject(activeWorkspaceUserId, state.context.project_id);
+        renderAppPreservingDrafts(container, state, persistence);
+        return;
+      }
       case "project.close":
         closeDesktopWindow(state.activeMenu);
         return;
@@ -3206,6 +3219,9 @@ function renderApp(
       openWindows: getOpenWindows(),
       projectTabs: projectTabsForShell(),
       recentProjects: recentProjectsForShell(),
+      // Project > Set Default Project shows whether the open project already is
+      // the one this browser opens next.
+      defaultProjectId: activeWorkspaceUserId ? readDefaultProject(activeWorkspaceUserId) : null,
       capabilities: {
         canUndoLayout: Boolean(historyView?.canUndo),
         canRedoLayout: Boolean(historyView?.canRedo),
@@ -5793,6 +5809,7 @@ async function boot(): Promise<void> {
     p6PresentationLoader: (state, context) =>
       loadP6Presentation(state, new FetchApiTransport(window.location.origin), context),
     preferredProjectIdForUser: (userId) => readWorkspaceProjectPreference(userId),
+    defaultProjectIdForUser: (userId) => readDefaultProject(userId),
     projectTabsForUser: (userId) => readProjectTabs(userId),
     rememberProjectTabsForUser: (userId, state) => rememberProjectTabs(userId, state),
   });
