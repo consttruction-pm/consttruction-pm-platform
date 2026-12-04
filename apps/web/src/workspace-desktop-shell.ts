@@ -454,10 +454,16 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   // Help v26 (p.66, Using Hot Keys) binds Alt+F, U to File > Page Setup, and no
   // other File row uses U, so the row takes Help's letter exactly.
   "file.page-setup": "u", // Help: Alt+F, U Page Setup
+  // Help v26 (p.66) binds Alt+F, S to File > Print Setup. S had been given to
+  // CUBI's own Save Layout row, which is not a Help row at all, so Help's letter
+  // now goes back to the row Help documents and Save Layout takes Y, the next
+  // free letter of its own label. Ctrl+S is untouched: that shortcut stays on
+  // Save Layout, which is what CUBI bound it to.
+  "file.print-setup": "s", // Help: Alt+F, S Print Setup
   "file.refresh": "r", // Help: Refresh Data
   "workspace.close-all": "c", // Help: Close All
   "file.open-layout": "l", // CUBI: Layout commands are not in Help's File menu
-  "file.save-layout": "s", // CUBI
+  "file.save-layout": "y", // CUBI: Help's S belongs to Print Setup
   "file.save-layout-as": "a", // CUBI
   "file.settings": "e", // CUBI
   // Help v26 lists Print Preview under File (Alt+F, V). CUBI's only print path is
@@ -706,6 +712,18 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           label: { en: "Page Setup…", fa: "تنظیم صفحه…" },
           command: "dialog.page-setup",
           shortcut: "Alt+F, U",
+        },
+        {
+          // Help p.66 binds Alt+F, S to File > Print Setup. In P6 Professional that
+          // row opens the operating system's print dialog - printer, paper source,
+          // quality - and printing itself stays under File > Print. The browser's
+          // print sheet is that same dialog, and `file.print` is the command that
+          // already opens it, so this row runs it rather than adding a second print
+          // path CUBI would have to keep in step with the first.
+          id: "file.print-setup",
+          label: { en: "Print Setup…", fa: "تنظیمات چاپ…" },
+          command: "file.print",
+          shortcut: "Alt+F, S",
         },
         // Help v26 documents Print (Alt+F, P) and Print Preview (Alt+F, V) as two
         // rows. CUBI has one print path - the browser's print preview, which shows

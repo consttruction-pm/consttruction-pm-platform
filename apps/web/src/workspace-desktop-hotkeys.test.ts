@@ -54,6 +54,9 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "file.print": "p",
   // Help p.43 and p.66 bind Alt+F, U to File > Page Setup.
   "file.page-setup": "u",
+  // Help p.43 and p.66 bind Alt+F, S to File > Print Setup. The letter used to be
+  // spent on CUBI's own Save Layout row; Save Layout now answers to Y.
+  "file.print-setup": "s",
   "file.refresh": "r",
   "workspace.close-all": "c",
   "file.exit": "x",

@@ -337,6 +337,25 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
 });
 
+test("File > Print Setup takes Help's letter and opens the printer sheet", () => {
+  const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
+  const byId = new Map(fileMenu.items.map((item) => [item.id, item]));
+
+  const row = byId.get("file.print-setup");
+  assert.ok(row, "the File menu lost its Print Setup row");
+  assert.equal(row.command, "file.print", "the browser's print sheet is P6's printer dialog");
+  assert.equal(row.accessKey, "s", "Help p.66 prints Alt+F, S for Print Setup");
+  assert.equal(row.shortcut, "Alt+F, S");
+  assert.equal(row.disabledReason, undefined, "the row runs a shipped command, so it must not be disabled");
+
+  // Help's letter moved from CUBI's own row, which keeps its Ctrl+S chord and now
+  // answers to the next free letter of its own label.
+  const save = byId.get("file.save-layout");
+  assert.equal(save?.command, "layout.save");
+  assert.equal(save?.shortcut, "Ctrl+S", "Save Layout keeps the chord CUBI bound to it");
+  assert.equal(save?.accessKey, "y");
+});
+
 test("the canonical workspace exposes no alternate visual-demo menu entry", () => {
   const menus = getDesktopMenus(shellState());
   const items = menus.flatMap((menu) => menu.items);
