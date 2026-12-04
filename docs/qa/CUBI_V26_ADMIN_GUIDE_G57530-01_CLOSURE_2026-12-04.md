@@ -226,5 +226,12 @@ rebase.
 
 ## 10. Commits and PR
 
-Filled in by the push step: commit SHA and PR number are recorded here once the branch is
-pushed and the PR is opened.
+| Item | Value |
+| --- | --- |
+| Branch | `docs/g57530-01-administration-audit` (pushed to `origin`) |
+| Base | `main` at `c8e0ef1a309daa52fae1916ed2eeb50c31af79f1` |
+| Commit 1 | `be65569c280fe9f6b0e48e6b1669058247f0c815` - archive the guide, register it, re-audit the 24 rows |
+| Commit 2 | `ebc7fa506` - record the `outline.json` blob hash and the reproduction-test state |
+| Pull request | [#2268](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2268) - **open, not merged; awaiting approval** |
+| Related | [#2245](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2245) owns the CRLF/extractor fix; same test file, so the second one to land rebases |
+| Untouched | PR #2254, Preview, production, database, auth, permissions, scheduler, real data |
