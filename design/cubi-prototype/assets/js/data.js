@@ -38,7 +38,7 @@ export const wbs = [
  * kind: task | milestone
  * status: complete | active | planned
  */
-export const activities = [
+const rawActivities = [
   { id: "A100", wbs: "1", name: { en: "Project kickoff", fa: "آغاز پروژه" }, duration: 1, pct: 100, start: "2026-09-21", finish: "2026-09-21", baselineFinish: "2026-09-21", float: 12, cost: 24000, status: "complete", critical: false, kind: "task" },
   { id: "A110", wbs: "1", name: { en: "Mobilization", fa: "تجهیز کارگاه" }, duration: 3, pct: 100, start: "2026-09-22", finish: "2026-09-24", baselineFinish: "2026-09-24", float: 10, cost: 86000, status: "complete", critical: false, kind: "task" },
   { id: "A120", wbs: "1", name: { en: "Project closeout", fa: "اختتام پروژه" }, duration: 2, pct: 0, start: "2027-06-28", finish: "2027-06-29", baselineFinish: "2027-06-29", float: 0, cost: 54000, status: "planned", critical: true, kind: "task" },
@@ -56,6 +56,88 @@ export const activities = [
   { id: "A600", wbs: "6", name: { en: "Signalling integration", fa: "یکپارچه‌سازی سیستم علائم" }, duration: 35, pct: 0, start: "2027-03-15", finish: "2027-04-30", baselineFinish: "2027-04-28", float: 0, cost: 2180000, status: "planned", critical: true, kind: "task" },
   { id: "A610", wbs: "6", name: { en: "Testing and commissioning", fa: "آزمون و راه‌اندازی" }, duration: 25, pct: 0, start: "2027-05-03", finish: "2027-06-04", baselineFinish: "2027-06-02", float: 0, cost: 1540000, status: "planned", critical: true, kind: "task" },
   { id: "M700", wbs: "6", name: { en: "Substantial completion", fa: "تکمیل اساسی" }, duration: 0, pct: 0, start: "2027-06-30", finish: "2027-06-30", baselineFinish: "2027-06-30", float: 0, cost: 0, status: "planned", critical: true, kind: "milestone" },
+
+];
+
+/**
+ * WBS hierarchy (synthetic, 4 levels incl. roots). Activity order and IDs are
+ * intentionally unchanged from the earlier flat demo so data-integrity checks
+ * can compare the same 17 activities and 16 links before/after view operations.
+ */
+export const wbsNodes = [
+  { id: "W1", parent: null, code: "PM-100", name: { en: "Project management", fa: "مدیریت پروژه" } },
+  { id: "W1-1", parent: "W1", code: "PM-110", name: { en: "Initiation and mobilization", fa: "آغاز و تجهیز" } },
+  { id: "W1-2", parent: "W1", code: "PM-120", name: { en: "Project closeout", fa: "اختتام پروژه" } },
+  { id: "W2", parent: null, code: "CW-200", name: { en: "Civil works", fa: "عملیات عمرانی" } },
+  { id: "W2-1", parent: "W2", code: "CW-210", name: { en: "Site preparation", fa: "آماده‌سازی سایت" } },
+  { id: "W2-2", parent: "W2", code: "CW-220", name: { en: "Structures", fa: "سازه‌ها" } },
+  { id: "W2-2-1", parent: "W2-2", code: "CW-221", name: { en: "Foundations and utilities", fa: "فونداسیون و تأسیسات" } },
+  { id: "W2-2-2", parent: "W2-2", code: "CW-222", name: { en: "Superstructure", fa: "روسازه" } },
+  { id: "W3", parent: null, code: "PR-300", name: { en: "Procurement", fa: "تدارکات" } },
+  { id: "W3-1", parent: "W3", code: "PR-310", name: { en: "Structural steel", fa: "فولاد سازه" } },
+  { id: "W3-2", parent: "W3", code: "PR-320", name: { en: "Track and switch", fa: "ریل و سوزن" } },
+  { id: "W4", parent: null, code: "EN-400", name: { en: "Envelope works", fa: "کارهای پوسته" } },
+  { id: "W4-1", parent: "W4", code: "EN-410", name: { en: "Mock-up and approval", fa: "نمونه و تأیید" } },
+  { id: "W4-2", parent: "W4", code: "EN-420", name: { en: "Facade and envelope", fa: "نما و پوستهٔ ساختمان" } },
+  { id: "W5", parent: null, code: "ME-500", name: { en: "MEP works", fa: "کارهای مکانیکی، برقی و لوله‌کشی" } },
+  { id: "W5-1", parent: "W5", code: "ME-510", name: { en: "MEP installation", fa: "نصب تأسیسات" } },
+  { id: "W6", parent: null, code: "SY-600", name: { en: "Systems and commissioning", fa: "سیستم‌ها و راه‌اندازی" } },
+  { id: "W6-1", parent: "W6", code: "SY-610", name: { en: "Signalling and testing", fa: "علائم و آزمون" } },
+  { id: "W6-2", parent: "W6", code: "SY-620", name: { en: "Completion", fa: "تکمیل" } },
+];
+
+const ACTIVITY_NODE = {
+  A100: "W1-1", A110: "W1-1", A120: "W1-2",
+  A200: "W2-1", A210: "W2-1",
+  A220: "W2-2-1", A230: "W2-2-1", A240: "W2-2-2",
+  A300: "W3-1", A310: "W3-2",
+  A400: "W4-1", A410: "W4-2",
+  A500: "W5-1", A510: "W5-1",
+  A600: "W6-1", A610: "W6-1", M700: "W6-2",
+};
+
+export const activities = rawActivities.map((a) => ({ ...a, node: ACTIVITY_NODE[a.id] }));
+
+/** Activity-code dictionary (project scope) and UDF values — synthetic. */
+export const activityCodeSets = [
+  { id: "discipline", name: { en: "Discipline", fa: "رشته" }, values: [
+    { code: "PM", name: { en: "Project management", fa: "مدیریت پروژه" } },
+    { code: "CIV", name: { en: "Civil", fa: "عمرانی" } },
+    { code: "PRC", name: { en: "Procurement", fa: "تدارکات" } },
+    { code: "ENV", name: { en: "Envelope", fa: "پوسته" } },
+    { code: "MEP", name: { en: "MEP", fa: "تأسیسات" } },
+    { code: "SYS", name: { en: "Systems", fa: "سیستم‌ها" } },
+  ] },
+  { id: "phase", name: { en: "Phase", fa: "فاز" }, values: [
+    { code: "P1", name: { en: "Mobilize", fa: "تجهیز" } },
+    { code: "P2", name: { en: "Build", fa: "اجرا" } },
+    { code: "P3", name: { en: "Commission", fa: "راه‌اندازی" } },
+  ] },
+];
+
+export const udfDefs = [
+  { id: "zone", name: { en: "Zone", fa: "پهنه" }, type: "Text" },
+  { id: "package", name: { en: "Work package", fa: "بستهٔ کاری" }, type: "Text" },
+  { id: "risk", name: { en: "Risk rating", fa: "درجهٔ ریسک" }, type: "List" },
+];
+
+const DISCIPLINE = { A100: "PM", A110: "PM", A120: "PM", A200: "CIV", A210: "CIV", A220: "CIV", A230: "CIV", A240: "CIV", A300: "PRC", A310: "PRC", A400: "ENV", A410: "ENV", A500: "MEP", A510: "MEP", A600: "SYS", A610: "SYS", M700: "SYS" };
+const PHASE = { A100: "P1", A110: "P1", A120: "P3", A200: "P1", A210: "P1", A220: "P2", A230: "P2", A240: "P2", A300: "P2", A310: "P2", A400: "P1", A410: "P2", A500: "P2", A510: "P2", A600: "P3", A610: "P3", M700: "P3" };
+const ZONE = { A100: "Z1", A110: "Z1", A120: "Z3", A200: "Z1", A210: "Z1", A220: "Z2", A230: "Z2", A240: "Z2", A300: "Z2", A310: "Z2", A400: "Z1", A410: "Z2", A500: "Z2", A510: "Z2", A600: "Z3", A610: "Z3", M700: "Z3" };
+const PACKAGE = { A100: "P-01", A110: "P-01", A120: "P-06", A200: "P-02", A210: "P-02", A220: "P-03", A230: "P-03", A240: "P-04", A300: "P-05", A310: "P-05", A400: "P-04", A410: "P-04", A500: "P-05", A510: "P-05", A600: "P-06", A610: "P-06", M700: "P-06" };
+const RISK = { A220: "High", A240: "High", A230: "Medium", A300: "Medium", A600: "High" };
+
+export const activityMeta = Object.fromEntries(rawActivities.map((a) => [a.id, {
+  discipline: DISCIPLINE[a.id],
+  phase: PHASE[a.id],
+  zone: ZONE[a.id],
+  package: PACKAGE[a.id],
+  risk: RISK[a.id] || "Low",
+}]));
+
+export const baselines = [
+  { id: "BL-v12", name: { en: "Approved Baseline v12", fa: "مبناي تأییدشده v12" }, active: true, date: "2026-11-20" },
+  { id: "BL-v11", name: { en: "Baseline v11", fa: "مبناي v11" }, active: false, date: "2026-09-30" },
 ];
 
 export const links = [

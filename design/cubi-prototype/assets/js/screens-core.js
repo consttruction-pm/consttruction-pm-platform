@@ -709,7 +709,7 @@ export function renderActivityDrawer(state, id) {
 
 /* ============================== Resources / costs / progress / calendars ============================== */
 
-function renderResources(state) {
+export function renderResources(state) {
   const L = state.lang;
   return `<div class="page" style="max-width:none;padding:14px 16px">
     <div class="page-head">
@@ -740,7 +740,7 @@ function renderResources(state) {
   </div>`;
 }
 
-function renderCosts(state) {
+export function renderCosts(state) {
   const L = state.lang;
   const kpis = [
     ["BAC", "€ 21.9M"], ["EV", "€ 7.58M"], ["AC", "€ 7.72M"], ["EAC", "€ 22.28M"], ["VAC", "−€ 0.34M"],
@@ -776,7 +776,7 @@ function renderCosts(state) {
   </div>`;
 }
 
-function renderProgress(state) {
+export function renderProgress(state) {
   const L = state.lang;
   return `<div class="page" style="max-width:none;padding:14px 16px">
     <div class="page-head">
@@ -815,7 +815,7 @@ function renderProgress(state) {
   </div>`;
 }
 
-function renderCalendars(state) {
+export function renderCalendars(state) {
   const L = state.lang;
   const month = new Date(Date.UTC(2026, 10, 1));
   const firstDow = month.getUTCDay();
@@ -867,7 +867,7 @@ function renderCalendars(state) {
   </div>`;
 }
 
-function renderEngReports(state) {
+export function renderEngReports(state) {
   const L = state.lang;
   return `<div class="page" style="max-width:none;padding:14px 16px">
     <div class="page-head"><div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabReports"))}</div><h1 class="page-head__title">${esc(t(L, "rep.title"))}</h1><p class="page-head__sub">${esc(t(L, "rep.sub"))}</p></div>

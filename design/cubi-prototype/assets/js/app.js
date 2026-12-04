@@ -3,9 +3,12 @@
    Hash router, state, interactions, overlays. No network, no writes.
    ========================================================================== */
 
-import { t, fmtDate, fmtNum, money } from "./i18n.js";
-import { project, activities } from "./data.js";
-import { renderWorkbench, renderEngineering, renderActivityDrawer, statusBadge, esc, icon } from "./screens-core.js";
+import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
+import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines } from "./data.js";
+import { workingDaysBetween } from "./i18n.js";
+import { renderWorkbench, statusBadge, esc, icon } from "./screens-core.js";
+import { renderEngineering, renderActivityDrawer } from "./screens-eng.js";
+import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes } from "./eng-model.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -52,14 +55,64 @@ const state = {
     selectedId: params.get("drawer") || "A220",
     detailTab: "general",
     zoom: "month",
-    columns: { wbs: true, pct: true, baseline: false, cost: true, status: true },
+    columns: { wbs: true, pct: true, baseline: false, cost: true, status: true, code: true, udf: true },
+    collapsed: {},
+    groupCollapsed: {},
+    groupLevels: ["wbs"],
+    codeFilter: "all",
+    barStyle: "status",
+    showLinks: true,
+    showLinkLabels: false,
+    showNonWork: true,
+    detailsOpen: false,
+    detailsWidth: 380,
+    checked: [],
+    links: links.map((l) => ({ ...l })),
+    meta: JSON.parse(JSON.stringify(activityMeta)),
+    customCodes: { discipline: [], phase: [] },
+    relTypeFilter: "all",
   },
   scenario: { assumptions: { crew2: true, overtime: true, resequence: true, buffer: false } },
   assistant: { compact: false, asked: null },
   columnsOpen: false,
 };
 
+const ENG_VIEW_KEY = "cubi-design-proto:eng-view:v1";
+function readEngView() {
+  try { return JSON.parse(sessionStorage.getItem(ENG_VIEW_KEY) || "{}"); } catch { return {}; }
+}
+const storedEng = readEngView();
+for (const key of ["collapsed", "groupCollapsed", "labels", "checked"]) {
+  if (storedEng[key] && typeof storedEng[key] === "object" && !Array.isArray(storedEng[key]) && key !== "checked") state.eng[key] = storedEng[key];
+}
+for (const key of ["groupLevels", "checked"]) {
+  if (Array.isArray(storedEng[key])) state.eng[key] = storedEng[key];
+}
+for (const key of ["group", "codeFilter", "barStyle", "detailTab", "zoom"]) {
+  if (typeof storedEng[key] === "string") state.eng[key] = storedEng[key];
+}
+if (storedEng.sort && typeof storedEng.sort.key === "string") state.eng.sort = { key: storedEng.sort.key, dir: storedEng.sort.dir === -1 ? -1 : 1 };
+for (const key of ["showLinks", "showLinkLabels", "showNonWork", "detailsOpen", "criticalOnly"]) {
+  if (typeof storedEng[key] === "boolean") state.eng[key] = storedEng[key];
+}
+if (Number.isFinite(storedEng.detailsWidth)) state.eng.detailsWidth = Math.max(310, Math.min(560, storedEng.detailsWidth));
+if (storedEng.columns) state.eng.columns = { ...state.eng.columns, ...storedEng.columns };
+if (storedEng.meta && typeof storedEng.meta === "object") state.eng.meta = { ...state.eng.meta, ...storedEng.meta };
+if (typeof storedEng.relTypeFilter === "string") state.eng.relTypeFilter = storedEng.relTypeFilter;
+function saveEngView() {
+  try {
+    sessionStorage.setItem(ENG_VIEW_KEY, JSON.stringify({
+      collapsed: state.eng.collapsed, groupCollapsed: state.eng.groupCollapsed,
+      groupLevels: state.eng.groupLevels, group: state.eng.group, codeFilter: state.eng.codeFilter,
+      barStyle: state.eng.barStyle, detailTab: state.eng.detailTab, zoom: state.eng.zoom,
+      sort: state.eng.sort, showLinks: state.eng.showLinks, showLinkLabels: state.eng.showLinkLabels,
+      showNonWork: state.eng.showNonWork, detailsOpen: state.eng.detailsOpen,
+      detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
+    }));
+  } catch { /* session storage can be unavailable; view still works in-memory */ }
+}
 const overlay = { activity: params.get("drawer") || null, assistant: params.get("assistant") === "1" };
+if (params.get("drawer")) { state.eng.detailsOpen = true; state.eng.selectedId = params.get("drawer"); }
 
 /* ============================== Routing ============================== */
 
@@ -71,7 +124,9 @@ const SCREEN_ROUTES = {
   "engineering-resources": ["engineering", "resources"],
   "engineering-costs": ["engineering", "costs"],
   "engineering-progress": ["engineering", "progress"],
+  "engineering-baselines": ["engineering", "baselines"],
   "engineering-calendars": ["engineering", "calendars"],
+  "engineering-relationships": ["engineering", "relationships"],
   "engineering-reports": ["engineering", "reports"],
   enterprise: ["enterprise", null],
   scenario: ["scenario", null],
@@ -182,6 +237,7 @@ function render() {
   updateNav();
   renderOverlays();
   afterRender();
+  if (state.route.name === "engineering") saveEngView();
 }
 
 function updateNav() {
@@ -194,6 +250,7 @@ function updateNav() {
 
 function afterRender() {
   bindSplit();
+  bindDetailsResize();
   if (restoreFocus) {
     const input = $('[data-role="eng-search"]');
     if (input) {
@@ -207,9 +264,7 @@ function afterRender() {
 
 function renderOverlays() {
   const drawerRoot = $("#drawer-root");
-  if (overlay.activity) {
-    drawerRoot.innerHTML = renderActivityDrawer(state, overlay.activity);
-  } else if (overlay.assistant) {
+  if (overlay.assistant) {
     drawerRoot.innerHTML = renderAssistantDrawer(state);
   } else {
     drawerRoot.innerHTML = "";
@@ -272,6 +327,59 @@ function bindSplit() {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     resizer?.removeEventListener("keydown", onKey);
+  };
+}
+
+let detailsCleanup = null;
+function bindDetailsResize() {
+  if (detailsCleanup) { detailsCleanup(); detailsCleanup = null; }
+  const dock = $("#eng-dock");
+  const handle = dock ? $(".details-resizer", dock) : null;
+  if (!dock || !handle) return;
+  const clamp = (w) => Math.round(Math.max(310, Math.min(560, w)));
+  const apply = (w) => {
+    state.eng.detailsWidth = clamp(w);
+    dock.style.setProperty("--details-w", `${state.eng.detailsWidth}px`);
+  };
+  let dragging = false;
+  let startX = 0;
+  let startW = state.eng.detailsWidth;
+  const rtl = () => document.documentElement.dir === "rtl";
+  const onDown = (e) => {
+    dragging = true;
+    startX = e.clientX;
+    startW = state.eng.detailsWidth;
+    handle.classList.add("is-dragging");
+    handle.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const delta = rtl() ? startX - e.clientX : e.clientX - startX;
+    apply(startW + delta);
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove("is-dragging");
+    saveEngView();
+  };
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const step = e.key === "ArrowRight" ? 20 : -20;
+    apply(state.eng.detailsWidth + (rtl() ? -step : step));
+    saveEngView();
+    e.preventDefault();
+  };
+  handle.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  handle.addEventListener("keydown", onKey);
+  detailsCleanup = () => {
+    handle.removeEventListener("pointerdown", onDown);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    handle.removeEventListener("keydown", onKey);
   };
 }
 
@@ -385,7 +493,9 @@ const PALETTE_ITEMS = [
   ["resources", "eng.tabResources", "#/engineering/resources", "users"],
   ["costs", "eng.tabCosts", "#/engineering/costs", "coins"],
   ["progress", "eng.tabProgress", "#/engineering/progress", "chart"],
+  ["baselines", "eng.tabBaselines", "#/engineering/baselines", "flag"],
   ["calendars", "eng.tabCalendars", "#/engineering/calendars", "calendar"],
+  ["relationships", "eng.tabRelationships", "#/engineering/relationships", "network"],
   ["reports", "nav.reports", "#/reports", "doc"],
   ["enterprise", "nav.enterprise", "#/enterprise", "building"],
   ["scenario", "nav.scenario", "#/scenario", "branch"],
@@ -416,25 +526,369 @@ function openPalette() {
 
 /* ============================== Activity helpers ============================== */
 
-function selectActivity(id, { open = false } = {}) {
+function selectActivity(id, { open = true, tab } = {}) {
   state.eng.selectedId = id;
-  if (open) overlay.activity = id;
+  if (open) state.eng.detailsOpen = true;
+  if (tab) state.eng.detailTab = tab;
   render();
-  if (open) setTimeout(() => $(".drawer .icon-btn")?.focus(), 30);
+  if (open && state.device === "desktop") setTimeout(() => $('#details-panel [data-action="toggle-details"]')?.focus(), 30);
 }
 
-function openActivity(id) {
-  overlay.activity = id;
+function openActivity(id, tab) {
   overlay.assistant = false;
   state.eng.selectedId = id;
+  state.eng.detailsOpen = true;
+  if (tab) state.eng.detailTab = tab;
   render();
-  setTimeout(() => $('.drawer [data-action="close-drawer"]')?.focus(), 30);
+  setTimeout(() => $('#details-panel [data-action="toggle-details"], .drawer [data-action="toggle-details"]')?.focus(), 30);
+}
+
+function closeDetails() {
+  state.eng.detailsOpen = false;
+  overlay.activity = null;
+  render();
 }
 
 function closeDrawers() {
   overlay.activity = null;
   overlay.assistant = false;
   render();
+}
+
+/* Display-only undo stack for Engineering view state. */
+let engUndo = [];
+const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork"];
+function pushUndo() {
+  const snap = {};
+  for (const k of ENG_SNAPSHOT_KEYS) snap[k] = JSON.parse(JSON.stringify(state.eng[k] ?? null));
+  engUndo.push(snap);
+  if (engUndo.length > 40) engUndo.shift();
+}
+function undoEng() {
+  const snap = engUndo.pop();
+  if (!snap) { toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoEmpty"), "info"); return; }
+  for (const [k, v] of Object.entries(snap)) if (v !== null) state.eng[k] = v;
+  render();
+  toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoDone"), "success");
+}
+function selectedEditIds() {
+  if (state.eng.checked.length) return [...state.eng.checked];
+  return state.eng.selectedId ? [state.eng.selectedId] : [];
+}
+function copySelection(mode = "copy") {
+  const L = state.lang;
+  const ids = selectedEditIds();
+  if (!ids.length) { toast(t(L, "eng.copy"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  const lines = ids.map((id) => {
+    const a = activities.find((x) => x.id === id);
+    return a ? [a.id, a.name.en, a.start, a.finish, a.duration, a.pct].join("\t") : id;
+  }).join("\n");
+  copyText(lines, true);
+  toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutRows" : "eng.copiedRows", { n: ids.length }), "success");
+}
+
+let engClipboard = null;
+
+function shownActivities() {
+  return rowsToActivities(buildRows(state).rows);
+}
+
+function focusDetailsToggle() {
+  if (state.device !== "desktop") return;
+  setTimeout(() => $('#details-panel [data-action="toggle-details"]')?.focus(), 30);
+}
+
+function toggleWbsBranch(id, force) {
+  pushUndo();
+  const next = typeof force === "boolean" ? force : !state.eng.collapsed[id];
+  if (next) state.eng.collapsed[id] = true;
+  else delete state.eng.collapsed[id];
+  render();
+}
+
+function setAllBranches(collapsedAll) {
+  pushUndo();
+  if (collapsedAll) {
+    const map = {};
+    for (const n of wbsNodes) if ((nodeChildren.get(n.id) || []).length) map[n.id] = true;
+    state.eng.collapsed = map;
+  } else {
+    state.eng.collapsed = {};
+  }
+  state.eng.groupCollapsed = {};
+  render();
+}
+
+function ensureDetailsSelection() {
+  const list = shownActivities();
+  if (!list.some((a) => a.id === state.eng.selectedId)) {
+    state.eng.selectedId = list[0]?.id || activities[0]?.id || null;
+  }
+}
+
+function blockedWrite(titleKey = "common.readOnly") {
+  const L = state.lang;
+  openDialog({
+    title: t(L, titleKey),
+    iconName: "lock",
+    tone: "dialog__icon--warning",
+    hideCancel: true,
+    body: `<p>${esc(t(L, "eng.editDisabled"))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteBlocked"))}</span></div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+function demoFeature(featureKey) {
+  const L = state.lang;
+  openDialog({
+    title: t(L, featureKey),
+    subtitle: t(L, "common.demoOnly"),
+    iconName: "info",
+    body: `<p>${esc(t(L, "eng.editDisabled"))}</p>
+      <div class="permission-line" style="margin-top:10px">${icon("lock", "icon-xs")}${esc(t(L, "eng.calendarNote"))}</div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+/* ---------------- Relationship editing (illustrative) ---------------- */
+
+function pathExists(from, to) {
+  if (from === to) return true;
+  const seen = new Set();
+  const stack = [from];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const l of state.eng.links) if (l.from === cur) {
+      if (l.to === to) return true;
+      stack.push(l.to);
+    }
+  }
+  return false;
+}
+
+function addRelationship(from, to, type, lag) {
+  const L = state.lang;
+  if (!from || !to || from === to) return t(L, "eng.relSelf");
+  if (state.eng.links.some((l) => l.from === from && l.to === to)) return t(L, "eng.relDuplicate");
+  if (pathExists(to, from)) return L === "fa" ? "این رابطه یک حلقهٔ منطقی می‌سازد." : "That link would create a logic loop.";
+  state.eng.links.push({ from, to, type, lag, critical: false });
+  render();
+  toast(t(L, "eng.addRelationship"), t(L, "eng.relAdded"));
+  return null;
+}
+
+function addRelationshipDialog() {
+  const L = state.lang;
+  const options = activities.map((a) => `<option value="${a.id}">${a.id} — ${esc(tr(L, a.name))}</option>`).join("");
+  openDialog({
+    title: t(L, "eng.addRelationship"),
+    subtitle: t(L, "eng.relEditNote"),
+    iconName: "network",
+    body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label class="field"><span class="field-label">${esc(t(L, "common.predecessor"))}</span>
+        <select class="select" data-field="from">${options}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.successor"))}</span>
+        <select class="select" data-field="to">${options}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.type"))}</span>
+        <select class="select" data-field="type"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.lag"))}</span>
+        <input class="input" type="number" value="0" data-field="lag" /></label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.lagHint"))} ${esc(t(L, "eng.relEditNote"))}</span></div>`,
+    confirmLabel: t(L, "common.confirm"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      const lag = Number.parseInt(data.lag, 10);
+      const error = addRelationship(data.from, data.to, data.type || "FS", Number.isFinite(lag) ? lag : 0);
+      if (error) toast(t(L, "eng.addRelationship"), error, "warning");
+    },
+  });
+}
+
+function removeRelationship(from, to) {
+  pushUndo();
+  state.eng.links = state.eng.links.filter((l) => !(l.from === from && l.to === to));
+  render();
+  toast(t(state.lang, "eng.remove"), t(state.lang, "eng.relRemoved"), "info");
+}
+
+function updateRelationship(from, to, patch) {
+  const l = state.eng.links.find((x) => x.from === from && x.to === to);
+  if (!l) return;
+  pushUndo();
+  Object.assign(l, patch);
+  render();
+}
+
+/* ---------------- Dialogs: filters, grouping, bars, codes, UDF ---------------- */
+
+function filtersDialog() {
+  const L = state.lang;
+  const disciplines = activityCodeSets.find((s) => s.id === "discipline")?.values || [];
+  openDialog({
+    title: t(L, "eng.filtersTitle"),
+    subtitle: t(L, "eng.filtersDesc"),
+    iconName: "filter",
+    body: `<div class="stack">
+      <label class="field"><span class="field-label">${esc(t(L, "common.status"))}</span>
+        <select class="select" data-field="status">
+          ${["all", "planned", "active", "complete", "critical"].map((s) => `<option value="${s}" ${state.eng.status === s ? "selected" : ""}>${esc(s === "all" ? t(L, "eng.filterAll") : t(L, `common.${s}`) || s)}</option>`).join("")}
+        </select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.codeFilter"))}</span>
+        <select class="select" data-field="codeFilter">
+          <option value="all" ${state.eng.codeFilter === "all" ? "selected" : ""}>${esc(t(L, "eng.allCodes"))}</option>
+          ${disciplines.map((v) => `<option value="${esc(v.code)}" ${state.eng.codeFilter === v.code ? "selected" : ""}>${esc(v.code)} — ${esc(tr(L, v.name))}</option>`).join("")}
+        </select></label>
+      <label class="check"><input type="checkbox" data-field="criticalOnly" ${state.eng.criticalOnly ? "checked" : ""} />${esc(t(L, "eng.filterCritical"))}</label>
+    </div>`,
+    confirmLabel: t(L, "eng.applyFilters"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      state.eng.status = data.status || "all";
+      state.eng.codeFilter = data.codeFilter || "all";
+      state.eng.criticalOnly = Boolean(data.criticalOnly);
+      render();
+    },
+  });
+}
+
+function groupSortDialog() {
+  const L = state.lang;
+  const fields = [
+    ["wbs", "eng.groupByWbs"],
+    ["status", "common.status"],
+    ["discipline", "eng.barStyleCode"],
+    ["phase", "eng.groupPhase"],
+    ["critical", "eng.filterCritical"],
+    ["none", "eng.noGrouping"],
+  ];
+  const current = [...state.eng.groupLevels];
+  const level = (i) => `<label class="field"><span class="field-label">${esc(t(L, "eng.level", { n: i + 1 }))}</span>
+    <select class="select" data-field="level${i}">
+      ${fields.map(([k, key]) => `<option value="${k}" ${(current[i] || "none") === k ? "selected" : ""}>${esc(t(L, key))}</option>`).join("")}
+    </select></label>`;
+  const sortKeys = ["id", "name", "duration", "start", "finish", "pct", "float", "cost", "code"];
+  openDialog({
+    title: t(L, "eng.groupAndSort"),
+    subtitle: t(L, "eng.filtersDesc"),
+    iconName: "filter",
+    wide: true,
+    body: `<div class="detail-grid">
+      ${level(0)}${level(1)}${level(2)}
+      <label class="field"><span class="field-label">${esc(t(L, "eng.sortBy"))}</span>
+        <select class="select" data-field="sortKey">
+          ${sortKeys.map((k) => `<option value="${k}" ${state.eng.sort.key === k ? "selected" : ""}>${esc(k === "id" ? t(L, "common.activityId") : k === "name" ? t(L, "common.activityName") : t(L, `common.${k}`) || k)}</option>`).join("")}
+        </select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.sortDirection"))}</span>
+        <select class="select" data-field="sortDir">
+          <option value="1" ${state.eng.sort.dir === 1 ? "selected" : ""}>${esc(t(L, "eng.ascending"))}</option>
+          <option value="-1" ${state.eng.sort.dir === -1 ? "selected" : ""}>${esc(t(L, "eng.descending"))}</option>
+        </select></label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.groupLevels"))}: ${esc(t(L, "eng.returnWbs"))}</span></div>`,
+    confirmLabel: t(L, "eng.applyFilters"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      const levels = [data.level0, data.level1, data.level2].filter((x, i) => x && x !== "none" && [data.level0, data.level1, data.level2].indexOf(x) === i);
+      state.eng.groupLevels = levels.length ? levels : ["wbs"];
+      state.eng.sort = { key: data.sortKey || "id", dir: data.sortDir === "-1" ? -1 : 1 };
+      state.eng.groupCollapsed = {};
+      render();
+    },
+  });
+}
+
+function barStylesDialog() {
+  const L = state.lang;
+  const radios = [["status", "eng.barStyleStatus"], ["critical", "eng.barStyleCritical"], ["code", "eng.barStyleCode"]];
+  openDialog({
+    title: t(L, "eng.barStyles"),
+    subtitle: t(L, "eng.barStyleNote"),
+    iconName: "palette",
+    body: `<div class="stack">
+      ${radios.map(([v, key]) => `<label class="check"><input type="radio" name="barstyle" value="${v}" data-field="barStyle" ${state.eng.barStyle === v ? "checked" : ""} />${esc(t(L, key))}</label>`).join("")}
+      <hr class="divider" />
+      <label class="check"><input type="checkbox" data-field="showLinks" ${state.eng.showLinks ? "checked" : ""} />${esc(t(L, "eng.showLinks"))}</label>
+      <label class="check"><input type="checkbox" data-field="showLinkLabels" ${state.eng.showLinkLabels ? "checked" : ""} />${esc(t(L, "eng.showLinkLabels"))}</label>
+      <label class="check"><input type="checkbox" data-field="showNonWork" ${state.eng.showNonWork ? "checked" : ""} />${esc(t(L, "eng.nonWork"))}</label>
+    </div>`,
+    confirmLabel: t(L, "eng.applyFilters"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      state.eng.barStyle = data.barStyle || "status";
+      state.eng.showLinks = Boolean(data.showLinks);
+      state.eng.showLinkLabels = Boolean(data.showLinkLabels);
+      state.eng.showNonWork = Boolean(data.showNonWork);
+      render();
+    },
+  });
+}
+
+function activityCodesDialog() {
+  const L = state.lang;
+  const sets = activityCodeSets.map((s) => `<div class="detail-section">
+    <div class="caps-label" style="margin-bottom:6px">${esc(tr(L, s.name))}</div>
+    <div class="row row--wrap">${s.values.concat(state.eng.customCodes[s.id] || []).map((v) => `<span class="code-chip" title="${esc(tr(L, v.name))}">${esc(v.code)} · ${esc(tr(L, v.name))}</span>`).join("")}</div>
+  </div>`).join("");
+  openDialog({
+    title: t(L, "eng.codesTitle"),
+    subtitle: t(L, "eng.codesDesc"),
+    iconName: "tag",
+    wide: true,
+    body: `${sets}
+      <div class="detail-section">
+        <div class="caps-label" style="margin-bottom:6px">${esc(L === "fa" ? "افزودن مقدار (نشستی)" : "Add a value (session only)")}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px">
+          <select class="select" data-field="codeSet" aria-label="${esc(t(L, "eng.codeSet"))}">
+            ${activityCodeSets.map((s) => `<option value="${s.id}">${esc(tr(L, s.name))}</option>`).join("")}
+          </select>
+          <input class="input" data-field="codeValue" placeholder="CODE" aria-label="${esc(t(L, "eng.codeValues"))}" />
+          <input class="input" data-field="codeName" placeholder="${esc(t(L, "common.name"))}" aria-label="${esc(t(L, "common.name"))}" />
+        </div>
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.codesDesc"))}</span></div>
+      </div>`,
+    confirmLabel: t(L, "common.add"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      const code = (data.codeValue || "").trim();
+      if (!code) { toast(t(L, "eng.activityCodes"), t(L, "common.demoOnly"), "info"); return; }
+      state.eng.customCodes[data.codeSet] = [...(state.eng.customCodes[data.codeSet] || []), { code, name: { en: data.codeName || code, fa: data.codeName || code } }];
+      render();
+      toast(t(L, "eng.activityCodes"), `${code} · ${t(L, "common.demoOnly")}`);
+    },
+  });
+}
+
+function udfDialog() {
+  const L = state.lang;
+  openDialog({
+    title: t(L, "eng.udfTitle"),
+    subtitle: t(L, "eng.udfDesc"),
+    iconName: "grid",
+    body: `<div class="dt-wrap" style="max-height:220px"><table class="dt" style="min-width:0"><thead><tr><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "eng.udfType"))}</th></tr></thead>
+      <tbody>${udfDefs.map((u) => `<tr><td>${esc(tr(L, u.name))}<div class="tertiary mono" style="font-size:10px">${esc(u.id)}</div></td><td>${esc(u.type)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.codesDesc"))}</span></div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+function readDialogFields() {
+  const root = $("#dialog-root");
+  const out = {};
+  $$("[data-field]", root).forEach((el) => {
+    if (el.type === "radio" && !el.checked) return;
+    out[el.dataset.field] = el.type === "checkbox" ? el.checked : el.value;
+  });
+  return out;
 }
 
 function openAssistant() {
@@ -491,16 +945,32 @@ function addActivityDialog() {
 function activityMenu(x, y, id) {
   const L = state.lang;
   openMenu(x, y, [
-    { label: t(L, "eng.openDetails"), icon: "external", kbd: "↵" },
+    { action: "open", label: t(L, "eng.openDetails"), icon: "external", kbd: "↵" },
+    { action: "relationships", label: t(L, "eng.tabRelationships"), icon: "network" },
+    { action: "codes", label: t(L, "eng.codesTab"), icon: "tag" },
     { sep: true },
-    { label: t(L, "eng.addSuccessor"), icon: "plus", disabled: true, title: t(L, "eng.editDisabled") },
-    { label: t(L, "eng.assignResource"), icon: "users", disabled: true, title: t(L, "eng.editDisabled") },
-    { label: t(L, "eng.copyId"), icon: "cite" },
-    { label: t(L, "eng.setBaseline"), icon: "flag", disabled: true, title: t(L, "eng.deleteBlocked") },
+    { action: "cut", label: t(L, "eng.cut"), icon: "cut" },
+    { action: "copy", label: t(L, "eng.copy"), icon: "cite" },
+    { action: "copyid", label: t(L, "eng.copyId"), icon: "cite" },
     { sep: true },
-    { label: t(L, "common.delete"), icon: "close", disabled: true, title: t(L, "eng.deleteBlocked") },
+    { action: "baseline", label: t(L, "eng.setBaseline"), icon: "flag" },
+    { action: "delete", label: t(L, "common.delete"), icon: "trash" },
     { labelOnly: t(L, "eng.deleteBlocked") },
   ], { type: "activity", id });
+}
+
+function nodeMenu(x, y, id) {
+  const L = state.lang;
+  const node = nodesById.get(id);
+  const collapsedNow = Boolean(state.eng.collapsed[id]);
+  openMenu(x, y, [
+    { action: "toggle", label: collapsedNow ? t(L, "eng.expand") : t(L, "eng.collapse"), icon: collapsedNow ? "expand" : "collapse" },
+    { action: "expandAll", label: t(L, "eng.expandAll"), icon: "expand" },
+    { action: "collapseAll", label: t(L, "eng.collapseAll"), icon: "collapse" },
+    { sep: true },
+    { action: "activities", label: t(L, "eng.tabActivities"), icon: "table" },
+    { labelOnly: node ? node.code : "" },
+  ], { type: "node", id });
 }
 
 /* ============================== Event wiring ============================== */
@@ -520,9 +990,19 @@ document.addEventListener("click", (e) => {
     closeMenu();
     if (!item || item.disabled) return;
     if (meta.type === "activity") {
-      if (item.label.includes(t(state.lang, "eng.openDetails"))) openActivity(meta.id);
-      else if (item.label.includes(t(state.lang, "eng.copyId"))) copyText(meta.id);
-      else toastFor("locked");
+      if (item.action === "open") openActivity(meta.id);
+      else if (item.action === "relationships") openActivity(meta.id, "relationships");
+      else if (item.action === "codes") openActivity(meta.id, "codes");
+      else if (item.action === "copyid") copyText(meta.id);
+      else if (item.action === "copy" || item.action === "cut") {
+        state.eng.checked = [meta.id];
+        copySelection(item.action);
+      } else if (item.action === "baseline" || item.action === "delete") blockedWrite();
+    } else if (meta.type === "node") {
+      if (item.action === "toggle") toggleWbsBranch(meta.id);
+      else if (item.action === "expandAll") setAllBranches(false);
+      else if (item.action === "collapseAll") setAllBranches(true);
+      else if (item.action === "activities") navigateTo("#/engineering/activities");
     }
     return;
   }
@@ -539,13 +1019,55 @@ document.addEventListener("click", (e) => {
     case "dialog-cancel": closeDialog(); break;
     case "dialog-confirm": {
       const fn = dialogState?.onConfirm;
+      const data = readDialogFields();
       closeDialog();
-      if (fn) fn();
+      if (fn) fn(data);
       break;
     }
     case "close-drawer":
     case "close-assistant": closeDrawers(); break;
-    case "open-details": e.stopPropagation(); openActivity(el.dataset.id); break;
+    case "open-details": e.stopPropagation(); openActivity(el.dataset.id, el.dataset.tab); break;
+    case "toggle-wbs": toggleWbsBranch(el.dataset.node); break;
+    case "toggle-group-band": {
+      pushUndo();
+      const key = el.dataset.group;
+      if (state.eng.groupCollapsed[key]) delete state.eng.groupCollapsed[key];
+      else state.eng.groupCollapsed[key] = true;
+      render();
+      break;
+    }
+    case "expand-all": setAllBranches(false); break;
+    case "collapse-all": setAllBranches(true); break;
+    case "show-activities": navigateTo("#/engineering/activities"); break;
+    case "back-schedule": state.eng.view = "split"; navigateTo("#/engineering/activities"); break;
+    case "toggle-details": {
+      state.eng.detailsOpen = !state.eng.detailsOpen;
+      if (state.eng.detailsOpen) ensureDetailsSelection();
+      render();
+      if (state.eng.detailsOpen) focusDetailsToggle();
+      break;
+    }
+    case "undo": undoEng(); break;
+    case "cut": copySelection("cut"); break;
+    case "copy": copySelection("copy"); break;
+    case "paste": blockedWrite(); break;
+    case "delete": blockedWrite(); break;
+    case "activity-codes": activityCodesDialog(); break;
+    case "udf": udfDialog(); break;
+    case "bar-styles": barStylesDialog(); break;
+    case "group-sort": groupSortDialog(); break;
+    case "filters": filtersDialog(); break;
+    case "add-relationship": addRelationshipDialog(); break;
+    case "baselines": navigateTo("#/engineering/baselines"); break;
+    case "relationships": navigateTo("#/engineering/relationships"); break;
+    case "set-baseline": blockedWrite("eng.setBaseline"); break;
+    case "rel-remove": removeRelationship(el.dataset.from, el.dataset.to); break;
+    case "assign":
+    case "level":
+    case "accounts":
+    case "spotlight":
+    case "add-calendar":
+    case "exceptions": demoFeature({ assign: "eng.resourcesTools", level: "eng.levelResources", accounts: "eng.costsTools", spotlight: "eng.progressTools", "add-calendar": "eng.addCalendar", exceptions: "eng.calendarsTools" }[action]); break;
     case "open-assistant": openAssistant(); break;
     case "open-assistant-page": overlay.assistant = false; navigateTo("#/assistant"); break;
     case "ai-compact": state.assistant.compact = !state.assistant.compact; render(); break;
@@ -604,24 +1126,51 @@ document.addEventListener("click", (e) => {
     case "select-activity":
       selectActivity(el.dataset.id);
       break;
-    case "row-select":
-      selectActivity(el.dataset.id);
-      break;
-    case "select-all": {
-      const checked = el.checked;
-      $$('input[data-action="row-select"]').forEach((cb) => { cb.checked = checked; });
+    case "row-select": {
+      e.stopPropagation();
+      const id = el.dataset.id;
+      state.eng.checked = el.checked
+        ? [...new Set([...state.eng.checked, id])]
+        : state.eng.checked.filter((x) => x !== id);
+      render();
       break;
     }
-    case "eng-status": state.eng.status = el.dataset.status; state.eng.criticalOnly = false; render(); break;
-    case "toggle-critical": state.eng.criticalOnly = !state.eng.criticalOnly; if (state.eng.criticalOnly) state.eng.status = "all"; render(); break;
+    case "select-all": {
+      const visible = shownActivities().map((a) => a.id);
+      state.eng.checked = el.checked ? visible : [];
+      $$('input[data-action="row-select"]').forEach((cb) => { cb.checked = el.checked; });
+      break;
+    }
+    case "eng-status":
+      pushUndo();
+      state.eng.status = el.dataset.status;
+      state.eng.criticalOnly = false;
+      render();
+      break;
+    case "toggle-critical":
+      pushUndo();
+      state.eng.criticalOnly = !state.eng.criticalOnly;
+      if (state.eng.criticalOnly) state.eng.status = "all";
+      render();
+      break;
     case "sort": {
+      pushUndo();
       const key = el.dataset.key;
       if (state.eng.sort.key === key) state.eng.sort.dir *= -1;
       else state.eng.sort = { key, dir: 1 };
       render();
       break;
     }
-    case "eng-view": state.eng.view = el.dataset.view; render(); break;
+    case "eng-view": {
+      pushUndo();
+      state.eng.view = el.dataset.view;
+      if (state.route.name === "engineering" && state.route.sub && state.route.sub !== "activities") {
+        navigateTo("#/engineering/activities");
+      } else {
+        render();
+      }
+      break;
+    }
     case "gantt-zoom":
       state.eng.zoom = el.dataset.zoom;
       render();
@@ -649,8 +1198,8 @@ document.addEventListener("click", (e) => {
       break;
     case "detail-tab":
       state.eng.detailTab = el.dataset.tab;
-      renderOverlays();
-      setTimeout(() => $(`[data-tab="${state.eng.detailTab}"]`)?.focus(), 10);
+      render();
+      setTimeout(() => $(`#details-panel [data-tab="${state.eng.detailTab}"], .drawer [data-tab="${state.eng.detailTab}"]`)?.focus(), 10);
       break;
     case "open-project": {
       const code = el.dataset.code;
@@ -727,7 +1276,28 @@ document.addEventListener("click", (e) => {
 document.addEventListener("change", (e) => {
   const el = e.target;
   if (el.matches('[data-action="eng-group"]')) {
+    pushUndo();
     state.eng.group = el.value;
+    state.eng.groupLevels = el.value === "none" ? ["none"] : [el.value];
+    state.eng.groupCollapsed = {};
+    render();
+  } else if (el.matches('[data-action="rel-type"]')) {
+    updateRelationship(el.dataset.from, el.dataset.to, { type: el.value });
+    toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+  } else if (el.matches('[data-action="rel-lag"]')) {
+    const lag = Number.parseInt(el.value, 10);
+    updateRelationship(el.dataset.from, el.dataset.to, { lag: Number.isFinite(lag) ? Math.max(-120, Math.min(120, lag)) : 0 });
+    toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+  } else if (el.matches('[data-action="rel-filter"]')) {
+    state.eng.relTypeFilter = el.value;
+    render();
+  } else if (el.matches('[data-action="set-meta"]')) {
+    pushUndo();
+    state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value };
+    render();
+  } else if (el.matches('[data-action="set-meta-text"]')) {
+    pushUndo();
+    state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value.trim() };
     render();
   } else if (el.matches('[data-action="assumption"]')) {
     state.scenario.assumptions[el.dataset.id] = el.checked;
@@ -779,6 +1349,12 @@ document.addEventListener("contextmenu", (e) => {
     state.eng.selectedId = id;
     render();
     activityMenu(e.clientX, e.clientY, id);
+    return;
+  }
+  const wbs = e.target.closest("[data-ctx-node]");
+  if (wbs) {
+    e.preventDefault();
+    nodeMenu(e.clientX, e.clientY, wbs.dataset.ctxNode);
   }
 });
 
@@ -792,7 +1368,13 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (dialogState) { closeDialog(); return; }
     if (menuState) { closeMenu(); return; }
-    if (overlay.activity || overlay.assistant) { closeDrawers(); return; }
+    if (overlay.assistant) { closeDrawers(); return; }
+    if (state.route.name === "engineering" && state.eng.detailsOpen && state.device !== "desktop") { closeDetails(); return; }
+  }
+  if (state.route.name === "engineering" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoEng(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copySelection("copy"); return; }
+    if (e.key === "Delete") { e.preventDefault(); blockedWrite(); return; }
   }
   if (e.key === "Tab" && dialogState) {
     const focusables = $$('.dialog button, .dialog input, .dialog select, .dialog textarea').filter((el) => !el.disabled);
@@ -856,8 +1438,8 @@ $("#mobile-menu")?.addEventListener("click", () => {
   });
 });
 
-function copyText(text) {
-  const done = () => toastFor("copied");
+function copyText(text, silent = false) {
+  const done = () => { if (!silent) toastFor("copied"); };
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(fallback);
   } else fallback();

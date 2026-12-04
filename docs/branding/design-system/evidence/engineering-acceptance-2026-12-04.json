@@ -1,0 +1,239 @@
+{
+  "generatedAt": "2026-12-04T09:44:05.424Z",
+  "base": "http://127.0.0.1:4173/",
+  "passed": 46,
+  "total": 46,
+  "errors": [],
+  "results": [
+    {
+      "name": "Multi-level WBS renders 19 nodes",
+      "pass": true,
+      "detail": "PM-100,PM-110,PM-120,CW-200,CW-210,CW-220,CW-221,CW-222,PR-300,PR-310,PR-320,EN-400,EN-410,EN-420,ME-500,ME-510,SY-600,SY-610,SY-620"
+    },
+    {
+      "name": "All 17 activities render in WBS order",
+      "pass": true,
+      "detail": "A100,A110,A120,A200,A210,A220,A230,A240,A300,A310,A400,A410,A500,A510,A600,A610,M700"
+    },
+    {
+      "name": "Activity rows carry WBS indentation",
+      "pass": true,
+      "detail": "32px,32px,32px,32px,32px"
+    },
+    {
+      "name": "Grid and Gantt share one row model",
+      "pass": true,
+      "detail": "grid=36 ganttRows=36 bars=35"
+    },
+    {
+      "name": "Collapsing W2 hides only its subtree",
+      "pass": true,
+      "detail": "activities=12"
+    },
+    {
+      "name": "Collapsed subtree removes 4 WBS rows",
+      "pass": true,
+      "detail": "wbs=15"
+    },
+    {
+      "name": "Gantt hides collapsed child rows",
+      "pass": true,
+      "detail": "ganttRows=27"
+    },
+    {
+      "name": "Gantt summary bar count follows collapse",
+      "pass": true,
+      "detail": "summaries=15"
+    },
+    {
+      "name": "Expanding restores the original order",
+      "pass": true,
+      "detail": "17 ids"
+    },
+    {
+      "name": "W2 summary bar covers its activities",
+      "pass": true,
+      "detail": "{\"ok\":true,\"s\":{\"left\":992.734375,\"right\":1469.484375,\"width\":476.75},\"left\":992.734375,\"right\":1469.46875}"
+    },
+    {
+      "name": "Docked details open beside the workspace",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Details expose six specialised tabs",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Relationships tab lists predecessor and successor",
+      "pass": true,
+      "detail": "rows=2"
+    },
+    {
+      "name": "Relationship type FS→SS editable in the workspace",
+      "pass": true,
+      "detail": "SS"
+    },
+    {
+      "name": "Lag/lead editable in the workspace",
+      "pass": true,
+      "detail": "3"
+    },
+    {
+      "name": "Grouping by discipline creates bands",
+      "pass": true,
+      "detail": "groups=6"
+    },
+    {
+      "name": "Grouping keeps every activity",
+      "pass": true,
+      "detail": "ids=17"
+    },
+    {
+      "name": "Grouping changes order only, not values",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Sorting reorders without changing values",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Returning to WBS restores hierarchy order",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Search filters to the matching activity and ancestors",
+      "pass": true,
+      "detail": "A220"
+    },
+    {
+      "name": "Clearing filters restores all activities",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Bar styles recolour bars by discipline",
+      "pass": true,
+      "detail": "bars=16 classes=bar--code-pm,bar--code-civ,bar--code-prc,bar--code-env,bar--code-mep,bar--code-sys"
+    },
+    {
+      "name": "Relationship lines can be switched off",
+      "pass": true,
+      "detail": "links=0"
+    },
+    {
+      "name": "Relationship lines restore",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Status bar style is applied",
+      "pass": true,
+      "detail": "bars=16"
+    },
+    {
+      "name": "Undo restores the previous view state",
+      "pass": true,
+      "detail": "collapsed=15"
+    },
+    {
+      "name": "Copy produces clipboard feedback",
+      "pass": true,
+      "detail": "Copy1 row(s) copied as tab-separated text."
+    },
+    {
+      "name": "Paste is present and explains the read-only contract",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Delete is present and explains the read-only contract",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Activity-code dictionary is available",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A project code value can be defined in-session",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "UDF definitions are available",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Column visibility can be changed",
+      "pass": true,
+      "detail": "9→8"
+    },
+    {
+      "name": "Baselines page shows every activity variance",
+      "pass": true,
+      "detail": "rows=17"
+    },
+    {
+      "name": "Relationship register lists all links",
+      "pass": true,
+      "detail": "rows=16"
+    },
+    {
+      "name": "Add relationship appends to the register",
+      "pass": true,
+      "detail": "rows=17"
+    },
+    {
+      "name": "Duplicate relationship is rejected",
+      "pass": true,
+      "detail": "Add relationshipThat relationship already exists."
+    },
+    {
+      "name": "Cycle-creating relationship is rejected",
+      "pass": true,
+      "detail": "Add relationshipThat link would create a logic loop."
+    },
+    {
+      "name": "Collapsed branch persists across reload",
+      "pass": true,
+      "detail": "activities=15"
+    },
+    {
+      "name": "Expand all restores every activity",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Mobile keeps the full command bar reachable",
+      "pass": true,
+      "detail": "cards=36"
+    },
+    {
+      "name": "Mobile WBS collapse hides descendants",
+      "pass": true,
+      "detail": "cards=27"
+    },
+    {
+      "name": "Mobile activity details open as a drawer with tabs",
+      "pass": true,
+      "detail": "tabs=6"
+    },
+    {
+      "name": "Mobile Gantt keeps labels and summary bars",
+      "pass": true,
+      "detail": "labels=36 summaries=19"
+    },
+    {
+      "name": "No console or page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
