@@ -227,9 +227,11 @@ class AdministrationAPI:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        cascade_children: bool = False,
+        confirm_in_use: bool = False,
     ) -> dict[str, Any]:
         try:
-            self.service.delete_dictionary_entry(
+            result = self.service.delete_dictionary_entry(
                 tenant_id=tenant_id,
                 project_id=project_id,
                 dictionary_code=dictionary_code,
@@ -238,8 +240,89 @@ class AdministrationAPI:
                 context=context,
                 actor_id=actor_id,
                 occurred_at=occurred_at,
+                cascade_children=cascade_children,
+                confirm_in_use=confirm_in_use,
             )
-            return {"contract_version": ADMIN_API_VERSION, "deleted": True}
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "deleted": True,
+                "deleted_entries": list(result.get("deleted", [])),
+                "children_removed": list(result.get("children_removed", [])),
+                "references": dict(result.get("references", {})),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def category_tabs(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tabs": [dict(tab) for tab in self.service.category_tabs(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                )],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def dictionary_grid(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        context: AuthorizationContext,
+        search: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.dictionary_grid(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    dictionary_code=dictionary_code,
+                    context=context,
+                    search=search,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def move_dictionary_entry(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        entry_id: str,
+        direction: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "direction": direction,
+                "entries": [
+                    _entry_dto(entry)
+                    for entry in self.service.move_dictionary_entry(
+                        tenant_id=tenant_id,
+                        project_id=project_id,
+                        dictionary_code=dictionary_code,
+                        entry_id=entry_id,
+                        direction=direction,
+                        context=context,
+                        actor_id=actor_id,
+                        occurred_at=occurred_at,
+                    )
+                ],
+            }
         except Exception as exc:
             return self.service.error_dto(exc)
 

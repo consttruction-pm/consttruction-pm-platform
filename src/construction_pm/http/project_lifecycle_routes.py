@@ -5210,9 +5210,30 @@ class ProjectLifecycleHttpRoutes:
                                 return self._error(409, code, "error.admin.conflict", detail)
                             return self._error(400, code, "error.request.invalid", detail)
 
+                        def _admin_flag(
+                            payload_values: dict[str, object],
+                            query_values: dict[str, str],
+                            body_key: str,
+                            query_key: str,
+                        ) -> bool:
+                            """Read a confirm flag from either the body or query."""
+                            value: object = payload_values.get(body_key)
+                            if value is None:
+                                value = query_values.get(query_key)
+                            if isinstance(value, str):
+                                return value.strip().lower() in {
+                                    "1",
+                                    "true",
+                                    "yes",
+                                    "on",
+                                }
+                            return bool(value)
+
                         def _entry_from_payload(
                             dictionary_code: str, entry_id: str, revision: int = 1
                         ) -> DictionaryEntry:
+                            parent = payload.get("parent_entry_id")
+                            attributes = payload.get("attributes")
                             return DictionaryEntry(
                                 tenant_id=context.tenant_id,
                                 project_id=context.project_id,
@@ -5222,6 +5243,16 @@ class ProjectLifecycleHttpRoutes:
                                 sequence=payload.get("sequence", 0),
                                 is_active=payload.get("is_active", True),
                                 revision=revision,
+                                parent_entry_id=(
+                                    None
+                                    if parent is None or str(parent).strip() == ""
+                                    else str(parent)
+                                ),
+                                attributes=(
+                                    dict(attributes)
+                                    if isinstance(attributes, dict)
+                                    else {}
+                                ),
                             )
 
                         try:
@@ -5361,6 +5392,10 @@ class ProjectLifecycleHttpRoutes:
                                     fiscal_year_start_month=payload.get(
                                         "fiscal_year_start_month"
                                     ),
+                                    wbs_category_name=str(
+                                        payload.get("wbs_category_name", "")
+                                    )
+                                    or "Project Phase",
                                     revision=expected,
                                 )
                                 return _admin_reply(
@@ -5403,6 +5438,46 @@ class ProjectLifecycleHttpRoutes:
                                             occurred_at=now,
                                         )
                                     )
+                            if method == "GET" and parts == ["categories"]:
+                                return _admin_reply(
+                                    self._administration_api.category_tabs(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method == "GET"
+                                and len(parts) == 2
+                                and parts[0] == "categories"
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.dictionary_grid(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        dictionary_code=parts[1],
+                                        context=auth,
+                                        search=query.get("search"),
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and len(parts) == 4
+                                and parts[0] == "dictionaries"
+                                and parts[3] == "move"
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.move_dictionary_entry(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        dictionary_code=parts[1],
+                                        entry_id=parts[2],
+                                        direction=str(payload.get("direction", "")),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
                             if len(parts) == 3 and parts[0] == "dictionaries":
                                 dictionary_code, entry_id = parts[1], parts[2]
                                 if method == "GET":
@@ -5447,6 +5522,12 @@ class ProjectLifecycleHttpRoutes:
                                             context=auth,
                                             actor_id=session.user_id,
                                             occurred_at=now,
+                                            cascade_children=_admin_flag(
+                                                payload, query, "cascade_children", "cascade"
+                                            ),
+                                            confirm_in_use=_admin_flag(
+                                                payload, query, "confirm_in_use", "confirm_in_use"
+                                            ),
                                         )
                                     )
                             if method == "GET" and parts == ["history"]:
