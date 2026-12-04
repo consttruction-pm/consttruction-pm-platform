@@ -33,9 +33,10 @@ work and PR #2254 are outside this line and are never merged from here.
 | CB-05 | Edit Toolbar > Dissolve (p57), Edit > Fill Down (K033) - GAP | delete-and-join and editable table cells | not taken - activity / grid boundary |
 | CB-06 | Tools > Summarize, Open Projects, All Projects (K089-K091) - BLOCKED | needs the enterprise multi-project summarize scope decision recorded in `docs/workspace/architecture/workspace-toolbar-inventory.md` line 83 | not taken - owner decision |
 | CB-07 | Tools > Reports submenu (K098-K105: Reports, Report Groups, Batch Reports, Activity Layouts, Tracking Layouts) - BLOCKED `PARENT_NOT_SUBMENU` | no report runner and no layout manager dialog; a submenu whose every row is dead would be decoration | not taken - blocked by the report / layout slices |
-| CB-08 | File hot keys K004, K005, K013, K014 (Page Setup U, Print Setup S, Select Project Portfolio L, Commit Change M) - BLOCKED | CUBI models several Help File rows as one `file.settings`; a second binding for a letter already taken would hijack an existing command | CB-02 gives Page Setup and Print Setup their own real target; the portfolio and commit bindings stay documented divergences |
+| CB-08 | File hot keys K004, K005, K013, K014 (Page Setup U, Print Setup S, Select Project Portfolio L, Commit Change M) - BLOCKED | CUBI models several Help File rows as one `file.settings`; a second binding for a letter already taken would hijack an existing command | K004 closed by CB-02 (`Alt+F, U`), K005 closed by CB-11 (`Alt+F, S`); the portfolio and commit bindings stay documented divergences |
 | CB-09 | K119 (F10 Commit Changes), K133 (Shift+F9 Level Resources), K134 (Shift+F12 Auto-Reorganization), K106/K107 (Admin users, security profiles), K051 Chart Box Template | no staged-write buffer, leveling dialog, auto-reorganization, Global Administration ownership, Gantt chart-box store | not taken - scheduler / permissions / Gantt boundary |
 | CB-10 | Shortcut menu matrix: 9 BLOCKED rows | `DATA_SAFETY_SCOPE` (mutating commands kept off seeded data) and `EMPTY_REGISTER_SCOPE` (no rows in the audit dataset) | not taken - the menus ship and are executed against fixtures by `apps/web/e2e/register-context-menus-v26.mjs`; directive 6 forbids touching real data |
+| CB-11 | Print Toolbar > File > Print Setup (p66) - GAP, with keyboard row K005 (Alt+F, S) | the row did not exist; Help's `S` letter was spent on CUBI's own Save Layout row | **fixed** - File > Print Setup and the Print rail run `file.print`, which opens the browser sheet that *is* P6's printer dialog, and take Help's `S` back; Save Layout moves to `Y` and keeps Ctrl+S |
 
 Clipboard, right-click, filter/search and the View display commands are otherwise closed on `main`:
 `CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv` records 180 VERIFIED of 193, and
@@ -139,11 +140,38 @@ K121-K128 as VERIFIED, so no code work was needed there.
 - Evidence: `npx tsc --noEmit` clean; the six affected suites = 138 pass / 0 fail; full `npm test` on the
   rebased branch = 1522 pass / 0 fail + 16 pass / 0 fail (EXIT=0); `npm run build` = EXIT=0.
 
+### CB-11 - File > Print Setup had no row, and Help's `S` letter was spent on a CUBI-only row
+
+- Rows: Print Toolbar > File > Print Setup (Help p.66) - `help-toolbar-parity.tsv`, GAP - and the
+  keyboard matrix row ENG-KEY-K005 (`Alt-F, S`), recorded BLOCKED with "the row bound to S is
+  file.save-layout command=layout.save".
+- BEFORE: the File menu had no Print Setup row at all, and `ITEM_ACCESS_KEYS` gave Help's `S` to
+  `file.save-layout` - a row CUBI invented, which Help does not list under File.
+- Root cause: the letter was assigned by first-come order rather than by whose letter it is, so the
+  documented row could not exist without clashing, and the audit tool reported the clash as a
+  dependency instead.
+- Fix: `file.print-setup` (Help's label "Print Setup…") runs `file.print`. That is the honest target:
+  in P6 Professional this row opens the operating system's printer dialog (printer, paper source,
+  quality) while printing itself stays under File > Print, and in a browser the sheet `window.print()`
+  opens *is* that dialog - so the row reaches the existing command instead of adding a second print
+  path to keep in step. `file.save-layout` moves to `Y` (the next free letter of its own label) and
+  keeps its `Ctrl+S` chord, so no capability is removed. The Print rail gains `print.print-setup` with
+  a tooltip that names the browser sheet, plus the shared icon and traceability entries.
+- Tests: `workspace-desktop-hotkeys.test.ts` - `HELP_HOT_KEYS` asserts `file.print-setup` answers to
+  `s`, and the existing "one letter never runs two rows of the same popup" test proves the move left no
+  clash; `workspace-desktop-shell.test.ts` - new test asserts the row's command, `Alt+F, S` shortcut,
+  access key, non-disabled state, and that Save Layout keeps `layout.save` + `Ctrl+S` on `y`;
+  `workspace-toolbar-rails.test.ts` - the rail row is enabled and targets `{kind: "command",
+  command: "file.print"}`.
+- Evidence: `npx tsc --noEmit` clean; the five affected suites = 98 pass / 0 fail; full `npm test` =
+  1527 pass / 0 fail + 16 pass / 0 fail (EXIT=0, zero `✖` lines in the log); `npm run build` = EXIT=0.
+
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
 | --- | --- | --- | --- | --- |
 | CB-01 | #2263 (merged 2026-12-04T10:43:33Z) | `aa9bdf940` | `e75e823089a8c482699df4325abdc2d579a15fab` | 1509 + 16 pass / 0 fail |
 | CB-02 | #2264 (merged 2026-12-04T11:13:40Z) | `edde0e76c` | `48c6c8b8ab5a97c397c68dc5105d69cdeab21d38` | 1516 + 16 pass / 0 fail |
-| CB-03 | pending (branch commit `c5a10906d`) | `c5a10906d` | pending | 1522 + 16 pass / 0 fail |
+| CB-03 | #2266 (merged 2026-12-04T11:37:55Z) | `c5a10906d` | `d166d118de63bc250c29b7d68666fbc31ed07825` | 1522 + 16 pass / 0 fail |
+| CB-11 | pending (branch `fix/v26-print-setup-cb04`) | pending | pending | 1527 + 16 pass / 0 fail |
 

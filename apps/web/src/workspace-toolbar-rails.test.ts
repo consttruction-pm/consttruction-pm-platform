@@ -298,6 +298,14 @@ test("disabled commands expose a reason and administrator commands respect the r
   assert.equal(toolbarCommandDisabledReason(pageSetup, context()), null, "Page Setup is still disabled");
   assert.deepEqual(pageSetup.target, { kind: "command", command: "dialog.page-setup" });
 
+  // Help p.66 also lists Print Setup on this toolbar. P6 opens the operating
+  // system's printer dialog there, which is the browser print sheet file.print
+  // already reaches, so the row runs the existing path instead of being disabled.
+  const printSetup = toolbarCommand("print.print-setup");
+  assert.ok(printSetup, "the Print rail has no Print Setup command");
+  assert.equal(toolbarCommandDisabledReason(printSetup, context()), null, "Print Setup is still disabled");
+  assert.deepEqual(printSetup.target, { kind: "command", command: "file.print" });
+
   // Help p.68 Project > Set Default Project acts on the browser's own per-user
   // register, which is a real effect, so the Project rail runs the command instead
   // of sitting disabled with a "no default field" reason.

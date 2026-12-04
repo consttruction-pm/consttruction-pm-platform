@@ -55,6 +55,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // the Print rows put on paper.
   "file.page-setup": "print",
   "dialog.page-setup": "print",
+  // Help p.66 File > Print Setup reaches the same printer sheet as the Print rows.
+  "file.print-setup": "print",
   "file.print-preview": "print",
   "file.refresh": "refresh",
   "workspace.close": "close",

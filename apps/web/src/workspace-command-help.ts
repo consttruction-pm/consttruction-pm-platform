@@ -126,6 +126,10 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "dialog.page-setup": "ENG-WS-REPORTS",
   "print.print": "ENG-WS-REPORTS",
   "file.print": "ENG-WS-REPORTS",
+  // Help p.66's Print Setup opens the operating system's printer dialog, which in
+  // the browser is the print sheet file.print already reaches - same print topic.
+  "print.print-setup": "ENG-WS-REPORTS",
+  "file.print-setup": "ENG-WS-REPORTS",
   "publish.pdf": "ENG-WS-REPORTS",
 
   // Administration and enterprise.

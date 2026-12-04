@@ -307,6 +307,10 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // browser's print pass reads, so the button runs that command instead of being
   // disabled with "a separate page-setup surface is not implemented".
   cmd("print.page-setup", { en: "Page Setup", fa: "تنظیم صفحه" }, "print", ["print"], run("dialog.page-setup"), { tooltip: { en: "Set the paper, orientation and margins used for printing", fa: "تعیین کاغذ، جهت و حاشیه‌های چاپ" } }),
+  // Help p.66 also lists File > Print Setup on this toolbar. P6 opens the operating
+  // system's printer dialog there; the browser's print sheet - which `file.print`
+  // already opens - is that dialog, so the rail runs the existing path.
+  cmd("print.print-setup", { en: "Print Setup", fa: "تنظیمات چاپ" }, "print", ["print"], run("file.print"), { tooltip: { en: "Choose the printer in the browser's print sheet", fa: "انتخاب چاپگر در برگهٔ چاپ مرورگر" } }),
 
   // Right rail — Action.
   cmd("action.comments", { en: "Comments", fa: "نظرات" }, "comment", ["action"], rail("comments")),
