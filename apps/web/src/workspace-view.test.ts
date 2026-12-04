@@ -6,7 +6,7 @@ import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
 import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
-import type { DisplayFormats } from "./workspace-presentation.js";
+import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 
@@ -2580,6 +2580,86 @@ test("activity grid renders colored WBS bands with expand controls and matching 
   assert.match(html, /class="cp-gantt-row cp-gantt-group-row" data-gantt-wbs-id="W-A1" data-gantt-depth="2"/);
   assert.match(html, /data-gantt-summary="derived" data-gantt-wbs-id="W-ROOT"/);
   assert.equal((html.match(/data-gantt-summary="derived"/g) ?? []).length, 4);
+});
+
+/** Every summary bar painted on a WBS/grouping band, with the bar kind it uses. */
+function groupBandBars(html: string): Array<{ wbsId: string; kind: string }> {
+  return [...html.matchAll(/data-gantt-summary="derived" data-gantt-wbs-id="([^"]*)" data-gantt-bar-kind="([^"]*)"/g)]
+    .map(([, wbsId, kind]) => ({ wbsId, kind }));
+}
+
+/** The markup of every bar painted on one WBS grouping band, in paint order. */
+function bandBarMarkup(html: string, wbsId: string): string[] {
+  const marker = `data-gantt-summary="derived" data-gantt-wbs-id="${wbsId}"`;
+  return [...html.matchAll(/data-gantt-summary="derived" data-gantt-wbs-id="[^"]*"[\s\S]*?<\/div>/g)]
+    .map((match) => match[0])
+    .filter((bar) => bar.startsWith(marker));
+}
+
+function renderWbsBands(state: () => ReturnType<typeof wbsActivityState>, presentation: WorkspacePresentation): string {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state(), { presentation });
+  return container.innerHTML;
+}
+
+test("grouping bands paint exactly the bars selected in Bar Settings", () => {
+  // The summary kind owns the band by default, so an existing layout keeps
+  // drawing one derived bar per WBS band.
+  assert.deepEqual(groupBandBars(renderWbsBands(wbsActivityState, DEFAULT_PRESENTATION)), [
+    { wbsId: "W-ROOT", kind: "summary" },
+    { wbsId: "W-A", kind: "summary" },
+    { wbsId: "W-A1", kind: "summary" },
+    { wbsId: "W-B", kind: "summary" },
+  ]);
+
+  // Turning the switch off for every bar removes the band bar but not the band.
+  const bare = normalizePresentation({ bars: { summary: { showForGroupingBands: false } } });
+  const bareHtml = renderWbsBands(wbsActivityState, bare);
+  assert.deepEqual(groupBandBars(bareHtml), []);
+  assert.match(bareHtml, /class="cp-gantt-row cp-gantt-group-row" data-gantt-wbs-id="W-ROOT"/);
+
+  // A different kind can take the band over, keeping its own persisted colour.
+  const taskBands = normalizePresentation({
+    bars: { summary: { showForGroupingBands: false }, task: { showForGroupingBands: true } },
+  });
+  const taskHtml = renderWbsBands(wbsActivityState, taskBands);
+  assert.deepEqual(groupBandBars(taskHtml).map((bar) => bar.kind), ["task", "task", "task", "task"]);
+  assert.match(
+    taskHtml,
+    new RegExp(
+      `data-gantt-summary="derived" data-gantt-wbs-id="W-A1" data-gantt-bar-kind="task"[^>]*--cp-bar-body:${taskBands.bars.task.bodyColor}`,
+    ),
+  );
+
+  // Two opted-in bars stack as separate layers on the same band, in Bar Styles
+  // list order, and only the summary kind keeps the band label.
+  const layered = renderWbsBands(
+    wbsActivityState,
+    normalizePresentation({ bars: { task: { showForGroupingBands: true } } }),
+  );
+  assert.deepEqual(groupBandBars(layered).filter((bar) => bar.wbsId === "W-A").map((bar) => bar.kind).sort(), [
+    "summary",
+    "task",
+  ]);
+  const layeredBand = bandBarMarkup(layered, "W-A");
+  assert.equal(layeredBand.length, 2);
+  assert.equal(layeredBand.filter((bar) => bar.includes("cp-gantt-bar-label")).length, 1);
+  assert.match(layeredBand.find((bar) => bar.includes("cp-gantt-bar-label")) ?? "", /data-gantt-bar-kind="summary"/);
+});
+
+test("Show bar when collapsed adds a band bar only to the collapsed branch", () => {
+  const presentation = normalizePresentation({
+    bars: { summary: { showForGroupingBands: false, showWhenCollapsed: true } },
+  });
+  let state = wbsActivityState();
+
+  assert.deepEqual(groupBandBars(renderWbsBands(() => state, presentation)), []);
+
+  setCollapsedWbsIds(state.context.project_id, ["W-A"]);
+  const collapsedHtml = renderWbsBands(() => state, presentation);
+  assert.match(collapsedHtml, /class="cp-gantt-row cp-gantt-group-row[^"]*" data-gantt-wbs-id="W-A" data-gantt-depth="1"/);
+  assert.deepEqual(groupBandBars(collapsedHtml), [{ wbsId: "W-A", kind: "summary" }]);
+  setCollapsedWbsIds(state.context.project_id, []);
 });
 
 test("WBS band format applies its own font, ink, height and label selection", () => {

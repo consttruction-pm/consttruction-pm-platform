@@ -302,6 +302,8 @@ test("Bar Styles exposes an independent editor for every bar kind", () => {
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.row"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.labelField"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.labelPosition"`));
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.showWhenCollapsed"`));
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.showForGroupingBands"`));
   }
   // Baseline dates are absent in this fixture, so that editor is explicitly
   // unavailable instead of pretending to draw a bar without data.
@@ -341,6 +343,26 @@ test("Bar Settings reads the calendar nonwork necking toggle per bar", () => {
   assert.equal(off.presentation?.bars.task.necking, false);
   const on = readLayoutPatch(form({ "bar.critical.filter": "critical", "bar.critical.necking": "on" }), DEFAULT_PRESENTATION);
   assert.equal(on.presentation?.bars.critical.necking, true);
+});
+
+test("Bar Settings persists the collapsed and grouping-band toggles per bar", () => {
+  const patch = readLayoutPatch(form({
+    "bar.task.filter": "task",
+    "bar.task.showWhenCollapsed": "on",
+    "bar.task.showForGroupingBands": "on",
+  }), DEFAULT_PRESENTATION);
+  assert.equal(patch.presentation?.bars.task.showWhenCollapsed, true);
+  assert.equal(patch.presentation?.bars.task.showForGroupingBands, true);
+  // Other kinds keep their previous flags; the form only owns the kinds it posts.
+  assert.equal(patch.presentation?.bars.summary.showForGroupingBands, true);
+  assert.equal(patch.presentation?.bars.critical.showWhenCollapsed, false);
+
+  // Unchecking the summary flag is an explicit product choice, not a fall-back.
+  const cleared = readLayoutPatch(form({
+    "bar.summary.filter": "summary",
+    "bar.summary.bodyColor": "#000000",
+  }), DEFAULT_PRESENTATION);
+  assert.equal(cleared.presentation?.bars.summary.showForGroupingBands, false);
 });
 
 test("Gantt chart options persist labels, legend, sight lines and lines", () => {

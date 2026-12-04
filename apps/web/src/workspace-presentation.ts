@@ -55,6 +55,16 @@ export type GanttBarStyle = {
   labelPosition: GanttBarLabelPosition;
   /** Bar Settings > "Calendar nonwork time": neck the bar at nonwork weeks. */
   necking: boolean;
+  /**
+   * Bar Settings > "Show bar when collapsed": draw this bar on a collapsed
+   * WBS/grouping band using the band's derived start and finish.
+   */
+  showWhenCollapsed: boolean;
+  /**
+   * Bar Settings > "Show bar for grouping bands": draw this bar as a summary
+   * bar only, spanning the derived dates of a WBS/grouping band.
+   */
+  showForGroupingBands: boolean;
 };
 
 export type GanttSightLines = {
@@ -375,6 +385,8 @@ function bar(style: Partial<GanttBarStyle> & Pick<GanttBarStyle, "bodyColor">): 
     labelField: "none",
     labelPosition: "right",
     necking: true,
+    showWhenCollapsed: false,
+    showForGroupingBands: false,
     ...style,
   };
 }
@@ -439,7 +451,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     // every bar, and draws the milestone as a black down triangle.
     task: bar({ bodyColor: "#0000ff", borderColor: "#000000", filter: "task", height: 9, labelField: "finish-id-name" }),
     critical: bar({ bodyColor: "#ff0000", borderColor: "#000000", filter: "critical", height: 9, labelField: "finish-id-name" }),
-    summary: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "summary", height: 5, startShape: "triangle-down", finishShape: "triangle-down", labelField: "finish-id-name" }),
+    summary: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "summary", height: 5, startShape: "triangle-down", finishShape: "triangle-down", labelField: "finish-id-name", showForGroupingBands: true }),
     milestone: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "milestone", bodyShape: "triangle-down", height: 9, labelField: "finish-id-name" }),
     progress: bar({ bodyColor: "#17365d", borderColor: "#17365d", filter: "all", height: 4 }),
     actual: bar({ bodyColor: "#008000", borderColor: "#004d00", filter: "all", row: 2, height: 4 }),
@@ -495,6 +507,8 @@ export function normalizeBarStyle(value: unknown, fallback: GanttBarStyle): Gant
     labelField: oneOf(GANTT_LABEL_FIELDS, input.labelField, fallback.labelField),
     labelPosition: oneOf(GANTT_LABEL_POSITIONS, input.labelPosition, fallback.labelPosition),
     necking: boolean(input.necking, fallback.necking),
+    showWhenCollapsed: boolean(input.showWhenCollapsed, fallback.showWhenCollapsed),
+    showForGroupingBands: boolean(input.showForGroupingBands, fallback.showForGroupingBands),
   };
 }
 
