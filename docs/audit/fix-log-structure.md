@@ -69,8 +69,9 @@ model for Grid and Gantt (ACT-007).
     Settings" (default summary-only, none when every switch is off, another kind taking the band
     over with its own colour, two kinds stacking with the summary label kept) and "Show bar when
     collapsed adds a band bar only to the collapsed branch".
-- Evidence (local gate, `qoder/structure-parity-20261204` at `642ce72b7`):
-  `npm test` in `apps/web` = 1513 pass / 0 fail plus the 16 `preview-server.test.mjs` cases;
-  `npx tsc -p tsconfig.test.json` and `npm run typecheck` clean; `npm run build` clean. Baseline on
-  `origin/main` `c8e0ef1a3` before the unit was 1509 + 16 pass / 0 fail, so the delta is exactly the
-  four new cases and no test was weakened.
+- Evidence (local gate, `qoder/structure-parity-20261204` at `b3e92760f`, rebased on `origin/main`
+  `48c6c8b8a`):
+  `npm test` in `apps/web` = 1520 pass / 0 fail plus the 16 `preview-server.test.mjs` cases;
+  `npx tsc -p tsconfig.test.json` and `npm run typecheck` clean; `npm run build` clean. The baseline
+  measured on `origin/main` `c8e0ef1a3` was 1509 + 16 pass / 0 fail, so the delta over upstream is
+  exactly the four new cases and no existing test was weakened.
