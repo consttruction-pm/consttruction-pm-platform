@@ -2,7 +2,8 @@
 
 Owner: the parallel "command bar, toolbars, menus and command paths" line. Work happens on
 one `fix/v26-*` branch per unit, cut from `origin/main`, one unit per PR, rebased on `origin/main`
-before each merge (CB-01: `fix/v26-commandbar-parity-2026-12-04`; CB-02: `fix/v26-page-setup-cb02`).
+before each merge (CB-01: `fix/v26-commandbar-parity-2026-12-04`; CB-02: `fix/v26-page-setup-cb02`;
+CB-03: `fix/v26-default-project-cb03`).
 
 This file is the line's own log. The shared audit ledger
 (`docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`,
@@ -27,7 +28,7 @@ work and PR #2254 are outside this line and are never merged from here.
 | --- | --- | --- | --- |
 | CB-01 | `cubi-command-register.tsv` row for `enterprise.audit`; `CUBI_V26_TOOLBAR_PARITY_2026-12-02.md` §3 lists `enterprise.audit` as "GAP: no workspace surface" | the Administration window ships an Audit tab (`loadProjectAudit` over `GET /api/projects/<id>/audit`) and the Admin menu runs `admin.audit`, but the rail command was still hard-disabled with a "no audit surface" reason | **fixed** - rail runs `admin.audit`; the stale shell reasons for UDF, categories, periods, audit and recovery were deleted with it |
 | CB-02 | Display Toolbar > Page Setup (p66) and Print Toolbar > Page Setup / Print Setup - `help-toolbar-parity.tsv` GAP | printing went through `window.print()`; no page-setup surface set paper, orientation or margins | **fixed** - a stored per-user/per-project `PageSetup` writes the `@page` rules the browser honours; File > Page Setup and the Print rail both open that dialog |
-| CB-03 | Project Toolbar > Set Default Project (p68) - GAP | no server field marks a session default | queued - per-user browser preference, the same mechanism as the recent-projects register, applied when a workspace opens without `?project=` |
+| CB-03 | Project Toolbar > Set Default Project (p68) - GAP | no server field marks a session default | **fixed** - the command writes a per-user browser register (`cubi:workspace-default-project:v1`) that bootstrap resolves first after `?project=`, still re-authorized against the session's project list |
 | CB-04 | Find Toolbar > Replace (p62) and Edit > Replace (K037) - GAP | a replace has to write field values across records through the bulk path, which needs the Global Change rule store | not taken - would need a server contract and grid writes (other line) |
 | CB-05 | Edit Toolbar > Dissolve (p57), Edit > Fill Down (K033) - GAP | delete-and-join and editable table cells | not taken - activity / grid boundary |
 | CB-06 | Tools > Summarize, Open Projects, All Projects (K089-K091) - BLOCKED | needs the enterprise multi-project summarize scope decision recorded in `docs/workspace/architecture/workspace-toolbar-inventory.md` line 83 | not taken - owner decision |
@@ -102,10 +103,47 @@ K121-K128 as VERIFIED, so no code work was needed there.
   pre-existing on every merged PR (#2259, #2260, #2261) and are not required checks (main is
   unprotected).
 
+### CB-03 - Set Default Project had no command, so the start project was only "whatever you opened last"
+
+- Row: Project Toolbar > Set Default Project (Help p.68) - `help-toolbar-parity.tsv` line 105, recorded
+  as GAP with "no server field marks a session's default project, so there is nothing for the command
+  to write".
+- BEFORE: `apps/web/src/project-bootstrap.ts` resolved the start project as
+  `?project=` → last active tab → auto-remembered project. Opening another project therefore moved the
+  user's start point with no way to pin it, and neither the Project menu nor the Project rail had a row.
+- Root cause: the ledger's premise was right about the server (there is no such field) and wrong about
+  the client: P6 keeps this in the *user's* profile, and the workspace already keeps two per-user
+  browser registers (recent projects, project tabs) that are re-authorized on every use.
+- Fix: `apps/web/src/workspace-preferences.ts` grows a shared, re-validating per-user register
+  (`readUserScopedMap` / `writeUserScopedMap`, one `{ [userId]: id }` object, ids trimmed, capped and
+  dropped when malformed) and the new key `cubi:workspace-default-project:v1` with
+  `readDefaultProject` / `writeDefaultProject`. It is a separate key from the auto-remembered project so
+  an explicit default survives opening something else. `project-bootstrap.ts` now resolves in Help's
+  order - `?project=`, the user's default, the last active tab, the remembered project - and each
+  candidate is accepted only if the server's list for this session still contains it, so a default the
+  user lost access to falls through to the tab register instead of opening a project they cannot reach
+  or dumping them on a picker. `main.ts` dispatches `project.set-default` (writes the open project,
+  re-renders) and feeds `defaultProjectId` into the shell; the Project menu row checks itself when the
+  open project already is the default, and the Project rail runs the command with a tooltip that states
+  the effect.
+- Not invented: there is no "Clear default" row, because Help has none; setting another project moves
+  the single default, and a default that no longer resolves simply stops applying.
+- Tests: `workspace-preferences.test.ts` (+2: separate key, per-user isolation, trim, clear, delete on
+  empty, and fail-closed reads for non-JSON/array/over-length/non-string values, plus blocked-storage
+  safety); `project-bootstrap.test.ts` (+3: the default outranks the last active tab, a default outside
+  the session's projects never opens or becomes a tab, `?project=` still wins);
+  `workspace-desktop-shell.test.ts` (+1: the row exists, is enabled, runs `project.set-default` and is
+  checked only for the active tab); `workspace-toolbar-rails.test.ts`: the rail command is enabled with
+  `{kind: "command", command: "project.set-default"}`, and the existing dispatcher test proves `main.ts`
+  routes it.
+- Evidence: `npx tsc --noEmit` clean; the six affected suites = 138 pass / 0 fail; full `npm test` on the
+  rebased branch = 1522 pass / 0 fail + 16 pass / 0 fail (EXIT=0); `npm run build` = EXIT=0.
+
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
 | --- | --- | --- | --- | --- |
 | CB-01 | #2263 (merged 2026-12-04T10:43:33Z) | `aa9bdf940` | `e75e823089a8c482699df4325abdc2d579a15fab` | 1509 + 16 pass / 0 fail |
-| CB-02 | pending | pending | pending | 1516 + 16 pass / 0 fail |
+| CB-02 | #2264 (merged 2026-12-04T11:13:40Z) | `edde0e76c` | `48c6c8b8ab5a97c397c68dc5105d69cdeab21d38` | 1516 + 16 pass / 0 fail |
+| CB-03 | pending (branch commit `c5a10906d`) | `c5a10906d` | pending | 1522 + 16 pass / 0 fail |
 
