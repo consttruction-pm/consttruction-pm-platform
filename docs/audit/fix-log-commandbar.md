@@ -292,6 +292,29 @@ scoring such rows VERIFIED, so the rule is worth tightening in the tool rather t
   permission to execute mutating commands against seeded fixtures beyond
   `apps/web/e2e/register-context-menus-v26.mjs`.
 
+## Close-out (line queue finished on `main` = `9fd321013`, 2026-12-04)
+
+Six units merged, each cut from `origin/main`, rebased before merge, one unit per PR, no force-push,
+no existing capability removed:
+
+| unit | GAP / ledger row closed | merge SHA |
+| --- | --- | --- |
+| CB-01 | `cubi-command-register.tsv`: `enterprise.audit` disabled while the Audit tab ships | `e75e823089a8c482699df4325abdc2d579a15fab` |
+| CB-02 | Display/Print Toolbar > Page Setup (Help p.66) + File hot key K004 (`Alt+F, U`) | `48c6c8b8ab5a97c397c68dc5105d69cdeab21d38` |
+| CB-03 | Project Toolbar > Set Default Project (Help p.68) | `d166d118de63bc250c29b7d68666fbc31ed07825` |
+| CB-11 | Print Toolbar > File > Print Setup (Help p.66) + File hot key K005 (`Alt+F, S`) | `bea119ccfb94113b34a7cf12b5101a1a41367693` |
+| CB-12 | Keyboard row K067 (`Alt+P, P`), which CB-03 left on the wrong row | `5c69b35e8d1ec1f25358458c87517275918b8669` |
+| CB-13 | Keyboard rows K113 (`Alt+H, O`) and K136 (`Ctrl+Alt+F1`): Help's Online Help path | `9fd321013c70cd578b9ac3a1c1608925a5b42154` |
+
+Tests run per unit: `npx tsc --noEmit`, the targeted `npx tsx --test` suites listed in each unit
+above, full `npm test`, and `npm run build`. Final state on merged `main`: **1532 + 16 tests pass,
+0 fail**, typecheck and build clean, zero `✖` lines in the suite logs. How the web suite grew:
+1509 → 1516 (CB-02: the six new `workspace-page-setup.test.ts` cases plus the page-setup dialog case),
+1516 → 1522 (CB-03: two preference, three bootstrap and one menu-row cases), 1522 → 1527 (CB-11: the
+Print Setup row, chord and rail cases), then 1527 → 1532 across CB-12/CB-13, of which five cases are
+the parallel line's `a5644b091` (WBS move arrows) - these last two units strengthened existing cases
+rather than adding new ones.
+
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
