@@ -138,8 +138,6 @@ const R = {
   // the missing server contract the audit found.
   users: reason("User administration is owned by Global Administration; open that environment from the Personal Workbench", "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید"),
   currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
-  audit: reason("The audit log is read by Global Administration (/api/admin/audit); the workspace renders no audit surface", "گزارش عملیات توسط مدیریت جهانی خوانده می‌شود؛ محیط کار سطح نمایش ممیزی ندارد"),
-  udfs: reason("Activity Details reads and saves the project's user-defined field values; defining new field columns has no workspace contract", "جزئیات فعالیت مقادیر فیلدهای سفارشی پروژه را می‌خواند و ذخیره می‌کند؛ تعریف ستون جدید قرارداد محیط کار ندارد"),
   resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   reports: reason("Report generation is not available in this workspace yet", "ساخت گزارش هنوز در این محیط کار در دسترس نیست"),
@@ -286,7 +284,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // menu row, not by a dead toolbar button.
   cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
   cmd("enterprise.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.language"), { disabledReason: always(R.currencies), adminOnly: true }),
-  cmd("enterprise.audit", { en: "Audit History", fa: "تاریخچهٔ ممیزی" }, "book", ["administrator"], run("admin.language"), { disabledReason: always(R.audit), adminOnly: true }),
+  // Help's "Audit History" answers "what changed in this project". CUBI ships that
+  // answer as the Administration window's Audit tab, which reads the project trail
+  // from GET /api/projects/<id>/audit (apps/web/src/workspace-administration.ts
+  // loadProjectAudit, asserted by workspace-administration.test.ts). The rail button
+  // runs the same command the Admin menu row uses instead of claiming no surface.
+  cmd("enterprise.audit", { en: "Audit History", fa: "تاریخچهٔ ممیزی" }, "book", ["administrator"], run("admin.audit"), { adminOnly: true, tooltip: { en: "Open the project audit history", fa: "بازکردن تاریخچهٔ ممیزی پروژه" } }),
   // The UDF definition editor is the Administration window's User Defined Fields
   // tab over the versioned /p6/udfs route; values remain editable in Activity
   // Details. The rail opens that one canonical surface.
