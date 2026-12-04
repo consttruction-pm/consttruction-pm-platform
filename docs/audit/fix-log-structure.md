@@ -119,7 +119,9 @@ model for Grid and Gantt (ACT-007).
     a click dispatches exactly the element the button names) and "the WBS toolbar arrows close at the
     branch ends of the selected element" (toolbar arrows follow the selection, an arrow that names no
     element never dispatches).
-- Evidence (local gate, `qoder/structure-wbs-move-20261204`): `npm test` in `apps/web` = 1525 pass /
+- Evidence (local gate, `qoder/structure-wbs-move-20261204` at `1b4f2210e`, rebased on `origin/main`
+  `5c69b35e8`): `npm test` in `apps/web` = 1532 pass /
   0 fail plus the 16 `preview-server.test.mjs` cases, against 1520 + 16 on the STR-01 merge
-  (`0e633b23f`), so the delta is exactly the five new cases. `npx tsc -p tsconfig.test.json` (run by
-  `npm test`) and `npm run build` are clean.
+  (`0e633b23f`) plus the 7 cases the command-bar line added in `#2266`-`#2269`, so the delta from this
+  unit is exactly the five new cases and no existing test was weakened. `npx tsc -p
+  tsconfig.test.json` (run by `npm test`) and `npm run build` are clean.
