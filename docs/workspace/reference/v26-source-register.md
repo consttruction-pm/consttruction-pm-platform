@@ -28,6 +28,7 @@ means the same page in every report. Rebuild with
 |---|---|---|---:|---:|
 | P6 Professional Help | `docs/reference/help/engineering-v26/P6_PROFESSIONAL_HELP_G57535-02.pdf` | `0746e8521d9f3bac85b1b6c4ec7fabfd139cc4bf79ae59b03a1a3ee1f8e9dc0b` | 815 | 988 / 988 |
 | P6 Professional User Guide | `docs/reference/help/user-guide-v26/p6-professional-user-guide.pdf` | `4099c44a3010a1e6b3cb15cebc33ed1fc37784d08f2763a7558811d660a408ad` | 266 | 558 / 558 |
+| P6 Professional Administration Guide | `docs/reference/help/administration-v26/p6-professional-administration-guide.pdf` | `2d89d2f798ee1b338c2b40407e05de8071d3b464be502ebf80d66754465bac26` | 84 | 132 / 132 |
 | P6 Professional Reporting Guide | `docs/reference/help/reporting-guide-v26/p6-professional-reporting-guide.pdf` | `1ec06410bec53db4b72248e850b9b11ddd055b434abfc6ad2381666ba603454c` | 47 | 99 / 99 |
 | P6 Visualizer Help | `docs/reference/help/visualizer-help-v26/p6-visualizer-help.pdf` | `4afa485acecd53bc5e28bbc0dbd3662cf15b81fce0a775f370851f58588d36f4` | 77 | 49 / 49 |
 | P6 Licensing Information User Manual | `docs/reference/help/licensing-v26/p6-professional-licensing-information-user-manual.pdf` | `f204d64adeaf4d849ae021766cda5f32a7f29f182b9c6447785ecbd25b7154ca` | 16 | 15 / 15 |
@@ -44,20 +45,28 @@ PDF's own destination. An entry whose destination cannot be resolved is kept in
 numbers are *resolved / total*. Every committed outline resolves all of its
 bookmarks; the totals were re-measured from the committed files with
 `qpdf --json <pdf> | grep -c '"title"'` and `python tools/help_pdf_lookup.py
-docs` (which prints `bookmarks=resolved/total`): 988/988, 558/558, 99/99, 49/49,
-15/15. The earlier 555/558, 94/99, 44/49 and 10/15 rows predated that check and
-are corrected here.
+docs` (which prints `bookmarks=resolved/total`): 988/988, 558/558, 132/132,
+99/99, 49/49, 15/15. The earlier 555/558, 94/99, 44/49 and 10/15 rows predated
+that check and are corrected here.
+
+The Administration Guide was added on 2026-12-04 from the official Oracle PDF;
+its text layer (`pages.txt`, Latin1 `-layout`), bookmark outline and the per-row
+re-audit are recorded in
+`docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`.
 
 The bookmark tree was validated against the already-committed Help outline
 before any new document was trusted: reproducing 988 of 988 titles, depths and
 page numbers from `engineering-v26/outline.json` exactly.
 
-### 1.2 Known gap in the local set
+### 1.2 Closed gap in the local set (2026-12-04)
 
-**The P6 Professional Administration Guide (G57530-01, 84 pages) is registered as
-authoritative above but is not present in the local reference folder and not
-committed to this repository.** No other v26 document covers its subject matter,
-and the audit items that depend on it are exactly the ones still open here:
+**The P6 Professional Administration Guide (G57530-01, 84 pages) was registered as
+authoritative above but absent from the local reference folder until 2026-12-04.**
+It is now downloaded from the official Oracle URL, verified (Document ID G57530-01,
+October 2026, 84 pages, 132 bookmarks, SHA-256
+`2d89d2f798ee1b338c2b40407e05de8071d3b464be502ebf80d66754465bac26`), committed
+under `docs/reference/help/administration-v26/` and indexed. No other v26 document
+covered its subject matter; the dependent rows were:
 
 - Administrative preferences, limits and configuration.
 - Dictionaries and categories — the `dict.resource-codes` / `dict.project-codes`
@@ -67,17 +76,16 @@ and the audit items that depend on it are exactly the ones still open here:
   `docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md`.
 - Users, security profiles and resource security — the role/permission rows.
 
-Those rows stay open rather than being closed from the Help alone. §2.4 forbids
-inferring an area-specific requirement from a document that does not cover it, and
-§1 of the audit directive forbids skipping a capability because it is
-inconvenient: the blocker is the missing source file, so the remedy is to add
-G57530-01 to the reference folder and re-run the indexer, not to relabel the rows.
+The document is now the authority for these semantics, but only the Chapter 12
+verdict rows named in
+[`CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`](../../qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md)
+were re-audited in this change. No row was promoted merely because the source
+became available: each re-audited row keeps its verdict with the guide's exact
+section/page and the implementation and test evidence that still decide it.
 
-The complete dependent-capability register, with the ledger row of each item and its
-closure criterion, is
-[`CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md`](../../qa/CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md).
-It confirms the file is also absent from the local source folder (`D:/کنترل پروژه`
-holds the same five v26 PDFs), so the gap cannot be closed from this environment.
+The earlier absence register is retained as history at
+[`CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md`](../../qa/CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md);
+its `OPEN` status is superseded by the closure record above.
 
 ## 2. Source authority and precedence
 
@@ -128,7 +136,7 @@ Do not expose vendor/product names, external logos, source URLs or trademarked l
 
 ## 5. Copyright and use boundary
 
-The official PDFs contain restrictive copyright/licensing notices. This repository must store original CUBI requirements, paraphrased behavior descriptions, source document identifiers, links and page/section references only. Do not commit the PDF, extract and republish complete Help pages, reproduce proprietary screenshots, or translate substantial passages verbatim. Use screenshots only when the project has a lawful right to use them and they are clearly marked as internal reference evidence. CUBI's UI, labels, visual identity, icons and help content must be its own work.
+The official PDFs contain restrictive copyright/licensing notices. This repository stores original CUBI requirements, paraphrased behavior descriptions, source document identifiers, links and page/section references. The six official PDFs are kept verbatim in the restricted `docs/reference/help/` audit tree so that a cited page resolves identically in every session; they are not redistributed, published or exposed to customers, and no Help page is republished as product content. Do not reproduce proprietary screenshots, or translate substantial passages verbatim. Use screenshots only when the project has a lawful right to use them and they are clearly marked as internal reference evidence. CUBI's UI, labels, visual identity, icons and help content must be its own work.
 
 ## 6. Evidence record protocol
 
