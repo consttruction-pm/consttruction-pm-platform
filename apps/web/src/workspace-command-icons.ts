@@ -189,6 +189,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "tools.language": "language",
   "tools.help": "help",
   "help.local": "help",
+  // Help v26 (p.46) also documents Online Help; it runs the context-help command,
+  // so the row shares the help glyph instead of inventing a second one.
+  "help.online": "help",
   // Admin
   "admin.window": "settings",
   "admin.preferences": "settings",
