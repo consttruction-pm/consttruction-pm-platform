@@ -528,13 +528,15 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "project.thresholds": "t", // Help: Alt+P, T opens the Thresholds window
   "project.issues-window": "i", // Help: Alt+P, I opens the Issues window
   "project.risks-window": "r", // Help: Alt+P, R opens the Risks window
-  // CUBI's own Project rows (add WBS, relationships, assign resources, successors)
-  // used to hold the letters Help gives to those window rows. They keep their
-  // place in the menu and fall through to the free-letter scheme instead, so no
-  // documented row is silently denied its mnemonic. Help's Alt+P, P is Set Default
-  // Project, which CUBI does not model, so Project properties keeps 'p' rather than
-  // leaving the popup one letter short.
-  "project.settings": "p", // CUBI
+  // Help p.44 binds Alt+P, P to Project > Set Default Project. CUBI did not have
+  // that command when the letters were handed out, so P was spent on CUBI's own
+  // Properties row; now that the command ships (CB-03) the documented row takes
+  // its letter back and Properties moves to J, the next free letter of "Project".
+  // CUBI's other own rows (add WBS, relationships, assign resources, successors)
+  // keep their place in the menu and fall through to the free-letter scheme
+  // instead, so no documented row is silently denied its mnemonic.
+  "project.set-default": "p", // Help: Alt+P, P Set Default Project
+  "project.settings": "j", // CUBI: Help's P belongs to Set Default Project
   "project.schedule": "h", // CUBI: Help puts Schedule under Tools
   "project.formula": "f", // CUBI
   "project.predecessors": "o", // CUBI
@@ -1031,13 +1033,14 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "project.risks-window", label: WINDOW_TITLES.risks, window: "risks", shortcut: windowShortcut("risks") },
         { id: "project.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
         {
-          // Help p.68 Project > Set Default Project. CUBI has no server field for a
-          // session default, so the row writes the same browser-local, per-user
-          // register the recent projects use; bootstrap still re-checks the id
-          // against the projects this session is authorized to open.
+          // Help p.68 Project > Set Default Project, hot key Alt+P, P (p.44). CUBI has
+          // no server field for a session default, so the row writes the same
+          // browser-local, per-user register the recent projects use; bootstrap still
+          // re-checks the id against the projects this session is authorized to open.
           id: "project.set-default",
           label: { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" },
           command: "project.set-default",
+          shortcut: "Alt+P, P",
           checked: isOpenProjectDefault,
         },
         { id: "project.add-wbs", label: { en: "Add WBS element", fa: "افزودن عنصر WBS" }, command: "project.add-wbs" },
