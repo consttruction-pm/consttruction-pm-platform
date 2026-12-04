@@ -326,6 +326,11 @@ function barEditor(kind: GanttBarKind, style: GanttBarStyle, locale: string, ava
         <label class="cp-dialog-row"><span>${esc(t(locale, "Label position", "جای برچسب"))}</span><select name="bar.${kind}.labelPosition">${selectOptions(GANTT_LABEL_POSITIONS, LABEL_POSITION_LABELS, style.labelPosition, locale)}</select></label>
       </div>
       <label class="cp-dialog-check"><input type="checkbox" name="bar.${kind}.necking"${style.necking ? " checked" : ""}> ${esc(t(locale, "Calendar nonwork time (neck the bar)", "زمان غیرکاری تقویم (باریک‌شدن میله)"))}</label>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Bar Settings", "تنظیمات میله"))}</legend>
+        <label class="cp-dialog-check"><input type="checkbox" name="bar.${kind}.showWhenCollapsed"${style.showWhenCollapsed ? " checked" : ""}> ${esc(t(locale, "Show bar when collapsed", "نمایش میله هنگام بستن شاخه"))}</label>
+        <label class="cp-dialog-check"><input type="checkbox" name="bar.${kind}.showForGroupingBands"${style.showForGroupingBands ? " checked" : ""}> ${esc(t(locale, "Show bar for grouping bands", "نمایش میله برای باندهای گروه‌بندی"))}</label>
+      </fieldset>
     </fieldset>
   </details>`;
 }
@@ -1626,6 +1631,8 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
         labelField: data.get(`${prefix}labelField`),
         labelPosition: data.get(`${prefix}labelPosition`),
         necking: data.get(`${prefix}necking`) === "on",
+        showWhenCollapsed: data.get(`${prefix}showWhenCollapsed`) === "on",
+        showForGroupingBands: data.get(`${prefix}showForGroupingBands`) === "on",
       }, bars[kind]);
       // A disabled Actual/Baseline fieldset never reaches FormData. Keep its
       // saved appearance, but never draw a bar without authoritative dates.

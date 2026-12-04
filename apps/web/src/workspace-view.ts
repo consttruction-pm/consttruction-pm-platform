@@ -5948,6 +5948,57 @@ function bandLabelDuration(summary: WorkspaceWbsGroupSummary, format: GanttLabel
   return formatted ?? String(summary.duration);
 }
 
+type GroupBandBarLayer = { kind: GanttBarKind; style: GanttBarStyle };
+
+/**
+ * Bar Styles > Bar Settings selects which bars paint a WBS/grouping band.
+ * A bar with "Show bar for grouping bands" always paints the band; a bar with
+ * "Show bar when collapsed" joins only when the band is collapsed. The summary
+ * kind keeps its historical role as the default band bar.
+ */
+function groupBandBarLayers(presentation: WorkspacePresentation, collapsed: boolean): GroupBandBarLayer[] {
+  return GANTT_BAR_KINDS
+    .filter((kind) => {
+      const style = presentation.bars[kind];
+      if (!style.visible) return false;
+      return style.showForGroupingBands || (collapsed && style.showWhenCollapsed);
+    })
+    .map((kind) => ({ kind, style: presentation.bars[kind] }));
+}
+
+function renderGroupBandBars(
+  layers: readonly GroupBandBarLayer[],
+  summary: WorkspaceWbsGroupSummary,
+  primaryKind: GanttBarKind | null,
+  labelText: (kind: GanttBarKind) => string,
+  identityAttributes: string,
+  scale: GanttScale,
+  title: string,
+): string {
+  const hasSpan = summary.startMs !== null && summary.finishMs !== null && summary.finishMs >= summary.startMs;
+  if (!hasSpan) return "";
+  const geometry = ganttPercent(summary.startMs as number, summary.finishMs as number, scale);
+  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
+    shape !== "none" && shape !== "bar"
+      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
+      : "";
+  return layers.map(({ kind, style }) => {
+    const height = Math.max(3, Math.min(24, style.height));
+    const caps = style.startShape === "bar" && style.finishShape === "bar"
+      ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
+      : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
+    const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry);
+    const text = kind === primaryKind ? labelText(kind).trim() : "";
+    const label = text
+      ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(text)}</span>`
+      : "";
+    // Row 1 is the default band lane; rows 2 and 3 offset downward so several
+    // grouping bars stay distinguishable on the same band.
+    const rowOffset = style.row > 1 ? `;top:calc(50% + ${(style.row - 1) * 8}px)` : "";
+    return `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" ${identityAttributes} data-gantt-bar-kind="${kind}" data-gantt-bar-row="${style.row}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}${rowOffset}" title="${escapeAttribute(title)}">${caps}${label}</div>`;
+  }).join("");
+}
+
 function renderGanttWbsRow(
   row: WorkspaceWbsGroupRow,
   presentation: WorkspacePresentation,
@@ -5959,32 +6010,24 @@ function renderGanttWbsRow(
   rowHeight: number,
   labelFormat: GanttLabelFormat = {},
 ): string {
-  const style = presentation.bars.summary;
-  const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
-  const geometry = style.visible && hasSpan ? ganttPercent(row.summary.startMs as number, row.summary.finishMs as number, scale) : null;
   const title = uiText(
     locale,
     `WBS ${row.node.localCode}: summary derived from ${row.summary.activityCount} persisted activities`,
     `WBS ${row.node.localCode}: خلاصهٔ مشتق‌شده از ${row.summary.activityCount} فعالیت ذخیره‌شده`,
   );
-  // The summary bar is configured by the same Bar Styles editor as task bars:
-  // height, fill pattern, end shapes and label are read from the persisted style.
-  const height = Math.max(3, Math.min(24, style.height));
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
-    shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
-      : "";
-  const caps = style.startShape === "bar" && style.finishShape === "bar"
-    ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-    : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = summaryLabelText(style.labelField, row, labelFormat);
-  const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
-  const label = labelText
-    ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
-    : "";
-  const bar = geometry
-    ? `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}" title="${escapeAttribute(title)}">${caps}${label}</div>`
-    : "";
+  const layers = groupBandBarLayers(presentation, row.collapsed);
+  const primaryKind = layers.some((layer) => layer.kind === "summary")
+    ? "summary"
+    : layers[0]?.kind ?? null;
+  const bar = renderGroupBandBars(
+    layers,
+    row.summary,
+    primaryKind,
+    (kind) => summaryLabelText(presentation.bars[kind].labelField, row, labelFormat),
+    `data-gantt-wbs-id="${escapeAttribute(row.wbsId)}"`,
+    scale,
+    title,
+  );
   const color = wbsLevelColor(presentation.wbs, row.depth);
   // The group row uses the band height, so it stays level with the table band
   // even when the band typography needs a taller row.
@@ -6020,29 +6063,23 @@ function renderGanttFieldGroupRow(
   rowHeight: number,
   labelFormat: GanttLabelFormat = {},
 ): string {
-  const style = presentation.bars.summary;
-  const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
-  const geometry = style.visible && hasSpan ? ganttPercent(row.summary.startMs as number, row.summary.finishMs as number, scale) : null;
   const fieldLabel = groupFieldLabel(row.fieldId, locale);
   const title = `${fieldLabel}: ${row.label} — ` + (locale.toLowerCase().startsWith("fa")
     ? `خلاصهٔ مشتق‌شده از ${row.summary.activityCount} فعالیت ذخیره‌شده`
     : `summary derived from ${row.summary.activityCount} persisted activities`);
-  const height = Math.max(3, Math.min(24, style.height));
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
-    shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
-      : "";
-  const caps = style.startShape === "bar" && style.finishShape === "bar"
-    ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-    : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = fieldGroupSummaryLabelText(style.labelField, row, { calendarMode, locale });
-  const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
-  const label = labelText
-    ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
-    : "";
-  const bar = geometry
-    ? `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" data-gantt-field-band="${escapeAttribute(row.bandKey)}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}" title="${escapeAttribute(title)}">${caps}${label}</div>`
-    : "";
+  const layers = groupBandBarLayers(presentation, row.collapsed);
+  const primaryKind = layers.some((layer) => layer.kind === "summary")
+    ? "summary"
+    : layers[0]?.kind ?? null;
+  const bar = renderGroupBandBars(
+    layers,
+    row.summary,
+    primaryKind,
+    (kind) => fieldGroupSummaryLabelText(presentation.bars[kind].labelField, row, { calendarMode, locale }),
+    `data-gantt-field-band="${escapeAttribute(row.bandKey)}"`,
+    scale,
+    title,
+  );
   const color = wbsLevelColor(presentation.wbs, row.depth);
   return `<div class="cp-gantt-row cp-gantt-group-row cp-gantt-field-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-field-group="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }

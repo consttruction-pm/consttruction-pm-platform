@@ -153,6 +153,23 @@ test("bar normalisation clamps every editable numeric field", () => {
   assert.equal(style.bodyShape, DEFAULT_PRESENTATION.bars.task.bodyShape);
 });
 
+test("Bar Settings flags default to the summary band and survive normalisation", () => {
+  // The summary kind paints grouping bands by default so existing layouts keep
+  // drawing their WBS summary bars; task and other kinds opt in.
+  assert.equal(DEFAULT_PRESENTATION.bars.summary.showForGroupingBands, true);
+  assert.equal(DEFAULT_PRESENTATION.bars.task.showForGroupingBands, false);
+  assert.equal(DEFAULT_PRESENTATION.bars.task.showWhenCollapsed, false);
+  const style = normalizeBarStyle(
+    { showWhenCollapsed: true, showForGroupingBands: true },
+    DEFAULT_PRESENTATION.bars.task,
+  );
+  assert.equal(style.showWhenCollapsed, true);
+  assert.equal(style.showForGroupingBands, true);
+  const keep = normalizeBarStyle({ bodyColor: "#123456" }, DEFAULT_PRESENTATION.bars.summary);
+  assert.equal(keep.showForGroupingBands, true);
+  assert.equal(keep.showWhenCollapsed, false);
+});
+
 test("filters read persisted activity facts only", () => {
   assert.equal(barKindMatchesFilter("all", facts()), true);
   assert.equal(barKindMatchesFilter("task", facts()), true);
