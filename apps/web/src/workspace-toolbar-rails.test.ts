@@ -279,6 +279,18 @@ test("disabled commands expose a reason and administrator commands respect the r
     "a non-administrator must not be able to open the UDF definitions",
   );
 
+  // Audit History is not a missing surface either: the Administration window
+  // renders the project's audit trail from GET /api/projects/<id>/audit, so the
+  // rail button runs the same command the Admin menu row uses. The role gate stays.
+  const audit = toolbarCommand("enterprise.audit");
+  assert.ok(audit);
+  assert.equal(toolbarCommandDisabledReason(audit, context()), null, "Audit History is still disabled");
+  assert.deepEqual(audit.target, { kind: "command", command: "admin.audit" });
+  assert.ok(
+    toolbarCommandDisabledReason(audit, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to open the audit history",
+  );
+
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
   assert.ok(toolbarCommandDisabledReason(edit, context()));
