@@ -193,8 +193,56 @@ export async function loadCodeDictionary(
   }
 }
 
-/** Attaches one existing code value to one activity. */
-export async function saveActivityCode(
+/**
+ * Defines a new project activity code with its first value (Help v26 pp.23-26,
+ * "Defining Project Activity Codes and Values"). The project service owns id
+ * uniqueness and revision; the client only sends the stored facts and names the
+ * project as the scope, so a created code is the same dictionary row every
+ * activity reads.
+ */
+export async function createActivityCodeDefinition(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: {
+    codeId: string;
+    name: string;
+    subjectArea?: string;
+    valueId: string;
+    value: string;
+    description?: string;
+  },
+): Promise<ApiResult<unknown>> {
+  const codeId = input.codeId.trim();
+  const name = input.name.trim();
+  const valueId = input.valueId.trim();
+  const value = input.value.trim();
+  if (!codeId || !name || !valueId || !value) {
+    return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  }
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    codesPath(context),
+    {
+      code_id: codeId,
+      name,
+      subject_area: (input.subjectArea ?? "ACTIVITY").trim() || "ACTIVITY",
+      scope_kind: "PROJECT",
+      scope_key: context.project_id,
+      values: [
+        {
+          value_id: valueId,
+          value,
+          description: (input.description ?? "").trim() || null,
+        },
+      ],
+    },
+    context,
+    crypto.randomUUID(),
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: result.data };
+}
+
+/** Attaches one existing code value to one activity. */export async function saveActivityCode(
   transport: ApiTransport,
   context: ProjectContext,
   input: { codeId: string; valueId: string; ownerId: string },
