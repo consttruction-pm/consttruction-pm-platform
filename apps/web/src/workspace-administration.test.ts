@@ -9,8 +9,11 @@ import {
   autoSelectedPrivileges,
   createFinancialPeriod,
   createSecurityProfile,
+  deleteCategoryValue,
   deleteDictionary,
   deleteSecurityProfile,
+  loadAdminCategoryGrid,
+  loadCategoryTabs,
   loadDictionaries,
   loadFinancialPeriods,
   loadPermissionMatrix,
@@ -21,6 +24,9 @@ import {
   loadUdfDefinitions,
   missingPrivilegePrerequisites,
   mountWorkspaceAdministrationPage,
+  moveCategoryEntry,
+  parseCategoryGrid,
+  parseCategoryTabs,
   parseDictionaryEntry,
   parseDictionaryList,
   parseFinancialPeriodList,
@@ -31,6 +37,7 @@ import {
   parseSecurityProfile,
   parseSecurityProfilesView,
   parseUdfDefinitionList,
+  renameWbsCategory,
   saveDictionary,
   savePreferences,
   saveUdfDefinition,
@@ -668,6 +675,7 @@ test("preferences are read per project and saved with an expected revision", asy
       date_display: "jalali",
       decimal_places: 3,
       fiscal_year_start_month: 4,
+      wbs_category_name: "Project Phase",
       expected_revision: 7,
     });
     return { ok: true, data: preferences({ currency: "EUR", revision: 8 }) };
@@ -685,6 +693,7 @@ test("preferences are read per project and saved with an expected revision", asy
       dateDisplay: "jalali",
       decimalPlaces: 3,
       fiscalYearStartMonth: 4,
+      wbsCategoryName: "Project Phase",
     },
     7,
   );
@@ -729,6 +738,8 @@ test("dictionary writes create with an idempotency key and patch with an expecte
         label: "Materials",
         sequence: 10,
         is_active: true,
+        parent_entry_id: null,
+        attributes: {},
       });
       assert.equal(call.idempotencyKey, "key-1");
       return { ok: true, data: entry };
@@ -739,6 +750,8 @@ test("dictionary writes create with an idempotency key and patch with an expecte
       label: "Materials and supplies",
       sequence: 11,
       is_active: false,
+      parent_entry_id: null,
+      attributes: {},
       expected_revision: 2,
     });
     return {
@@ -784,8 +797,22 @@ test("dictionary delete carries the read revision and financial periods use the 
   const stub = transport((call) => {
     if (call.method === "DELETE") {
       assert.equal(call.path, `${BASE}/dictionaries/cost_category/MAT`);
-      assert.deepEqual(call.body, { expected_revision: 4 });
-      return { ok: true, data: { deleted: true } };
+      assert.deepEqual(call.body, {
+        expected_revision: 4,
+        cascade_children: false,
+        confirm_in_use: true,
+      });
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          deleted: true,
+          deleted_entries: ["MAT"],
+          children_removed: [],
+          references: { MAT: 2 },
+          detached_assignments: {},
+        },
+      };
     }
     if (call.method === "POST") {
       assert.equal(call.path, PERIOD_BASE);
@@ -802,11 +829,20 @@ test("dictionary delete carries the read revision and financial periods use the 
     return { ok: true, data: periodList };
   });
 
-  const removed = await deleteDictionary(stub.transport, context, {
-    ...parseDictionaryEntry(entry),
-    revision: 4,
-  });
+  const removed = await deleteDictionary(
+    stub.transport,
+    context,
+    {
+      ...parseDictionaryEntry(entry),
+      revision: 4,
+    },
+    { confirmInUse: true },
+  );
   assert.equal(removed.ok, true);
+  if (removed.ok) {
+    assert.deepEqual(removed.data.deletedEntries, ["MAT"]);
+    assert.deepEqual(removed.data.references, { MAT: 2 });
+  }
 
   const periods = await loadFinancialPeriods(stub.transport, context);
   assert.equal(periods.ok, true);
@@ -859,11 +895,293 @@ test("UDF parsing fails closed on contract drift and unknown data types", () => 
   );
 });
 
+/** G57530-01 §5 pp.43-51: the Admin Categories dialog tabs and their commands. */
+const categoryTabsFixture = {
+  contract_version: ADMIN_API_VERSION,
+  tabs: [
+    {
+      code: "unit_of_measure",
+      en: "Units of Measure",
+      fa: "واحدهای اندازه‌گیری",
+      ordering: true,
+      create: true,
+      rename: true,
+      delete: true,
+      in_use_confirm: true,
+      has_references: true,
+    },
+    {
+      code: "risk_category",
+      en: "Risk Categories",
+      fa: "دسته‌های ریسک",
+      ordering: true,
+      hierarchy: true,
+      create: true,
+      rename: true,
+      delete: true,
+      cascade_delete: true,
+      has_references: true,
+    },
+    {
+      code: "wbs_category",
+      en: "Project Phase",
+      fa: "دستهٔ WBS",
+      ordering: true,
+      create: true,
+      rename: true,
+      delete: true,
+      renameable_category: true,
+      has_references: false,
+    },
+    {
+      code: "notebook_topic",
+      en: "Notebook Topics",
+      fa: "موضوعات دفترچه",
+      ordering: true,
+      create: true,
+      rename: true,
+      delete: true,
+      attributes: ["eps", "project", "wbs", "activity"],
+      has_references: false,
+    },
+  ],
+};
+
+function categoryRow(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    dictionary_code: "unit_of_measure",
+    entry_id: "KG",
+    label: "Kilogram",
+    sequence: 1,
+    is_active: true,
+    parent_entry_id: null,
+    attributes: {},
+    revision: 2,
+    updated_at: null,
+    updated_by: "preview-admin",
+    depth: 0,
+    child_count: 0,
+    reference_count: 0,
+    references_known: true,
+    ...overrides,
+  };
+}
+
+const unitGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "unit_of_measure",
+  tab: categoryTabsFixture.tabs[0],
+  movable: true,
+  nestable: false,
+  rows: [
+    categoryRow({ entry_id: "KG", label: "Kilogram", reference_count: 3 }),
+    categoryRow({ entry_id: "EA", label: "Each", revision: 1, reference_count: 0 }),
+  ],
+};
+
+const riskGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "risk_category",
+  tab: categoryTabsFixture.tabs[1],
+  movable: true,
+  nestable: true,
+  rows: [
+    categoryRow({
+      dictionary_code: "risk_category",
+      entry_id: "safety",
+      label: "Safety",
+      reference_count: 1,
+      child_count: 1,
+    }),
+    categoryRow({
+      dictionary_code: "risk_category",
+      entry_id: "ppe",
+      label: "PPE shortage",
+      parent_entry_id: "safety",
+      depth: 1,
+      reference_count: null,
+      references_known: false,
+    }),
+  ],
+};
+
+const notebookGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "notebook_topic",
+  tab: categoryTabsFixture.tabs[3],
+  movable: true,
+  nestable: false,
+  rows: [
+    categoryRow({
+      dictionary_code: "notebook_topic",
+      entry_id: "hse",
+      label: "HSE briefings",
+      attributes: { eps: false, project: false, wbs: true, activity: false },
+      references_known: false,
+      reference_count: null,
+    }),
+  ],
+};
+
+const wbsGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "wbs_category",
+  tab: categoryTabsFixture.tabs[2],
+  movable: true,
+  nestable: false,
+  rows: [
+    categoryRow({
+      dictionary_code: "wbs_category",
+      entry_id: "CONC",
+      label: "Concrete",
+      reference_count: 2,
+    }),
+    categoryRow({
+      dictionary_code: "wbs_category",
+      entry_id: "ELEC",
+      label: "Electrical",
+      revision: 1,
+      reference_count: 0,
+    }),
+  ],
+};
+
+function categoryGridFor(path: string): Record<string, unknown> {
+  if (path.includes("risk_category")) return riskGridFixture;
+  if (path.includes("notebook_topic")) return notebookGridFixture;
+  if (path.includes("wbs_category")) return wbsGridFixture;
+  return unitGridFixture;
+}
+
+test("category tabs and grids parse the guide's commands and fail closed on drift", () => {
+  const tabs = parseCategoryTabs(categoryTabsFixture);
+  assert.equal(tabs.length, 4);
+  assert.equal(tabs[0].inUseConfirm, true);
+  assert.equal(tabs[1].cascadeDelete, true);
+  assert.equal(tabs[2].renameableCategory, true);
+  assert.deepEqual(tabs[3].attributes, ["eps", "project", "wbs", "activity"]);
+  assert.throws(() => parseCategoryTabs({ ...categoryTabsFixture, tabs: [] }));
+  assert.throws(() => parseCategoryTabs({ ...categoryTabsFixture, contract_version: "v2" }));
+  assert.throws(() =>
+    parseCategoryTabs({
+      ...categoryTabsFixture,
+      tabs: [categoryTabsFixture.tabs[0], categoryTabsFixture.tabs[0]],
+    }),
+  );
+
+  const grid = parseCategoryGrid(unitGridFixture);
+  assert.equal(grid.movable, true);
+  assert.equal(grid.nestable, false);
+  assert.equal(grid.rows[0].referenceCount, 3);
+  assert.equal(grid.rows[1].referencesKnown, true);
+  assert.equal(parseCategoryGrid(riskGridFixture).rows[1].parentEntryId, "safety");
+  assert.equal(parseCategoryGrid(notebookGridFixture).rows[0].attributes.wbs, true);
+  assert.throws(() => parseCategoryGrid({ ...unitGridFixture, rows: "none" }));
+  assert.throws(() =>
+    parseCategoryGrid({ ...unitGridFixture, tab: { ...unitGridFixture.tab, code: "unknown" } }),
+  );
+  assert.throws(() => parseCategoryGrid({ ...unitGridFixture, dictionary_code: "risk_category" }));
+});
+
+test("category writes move values, confirm an in-use delete and rename the WBS tab", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET" && call.path === `${BASE}/categories`) {
+      return { ok: true, data: categoryTabsFixture };
+    }
+    if (call.method === "GET") {
+      assert.equal(call.path, `${BASE}/categories/unit_of_measure?search=kg`);
+      return { ok: true, data: unitGridFixture };
+    }
+    if (call.method === "POST" && call.path.endsWith("/move")) {
+      assert.equal(call.path, `${BASE}/dictionaries/unit_of_measure/KG/move`);
+      assert.deepEqual(call.body, { direction: "up" });
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          direction: "up",
+          entries: unitGridFixture.rows,
+        },
+      };
+    }
+    if (call.method === "DELETE") {
+      assert.deepEqual(call.body, {
+        expected_revision: 2,
+        cascade_children: true,
+        confirm_in_use: true,
+      });
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          deleted: true,
+          deleted_entries: ["ppe", "KG"],
+          children_removed: ["ppe"],
+          references: { KG: 3 },
+          detached_assignments: { resources: 3 },
+        },
+      };
+    }
+    assert.equal(call.method, "PUT");
+    assert.deepEqual(call.body, {
+      currency: "USD",
+      unit_of_measure: "day",
+      date_display: "gregorian",
+      decimal_places: 2,
+      fiscal_year_start_month: 1,
+      wbs_category_name: "Discipline",
+      expected_revision: 1,
+    });
+    return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
+  });
+
+  const tabs = await loadCategoryTabs(stub.transport, context);
+  assert.equal(tabs.ok, true);
+
+  const grid = await loadAdminCategoryGrid(stub.transport, context, "unit_of_measure", "kg");
+  assert.equal(grid.ok, true);
+  if (grid.ok) assert.equal(grid.data.rows[0].entryId, "KG");
+
+  const moved = await moveCategoryEntry(
+    stub.transport,
+    context,
+    { code: "unit_of_measure", entryId: "KG" },
+    "up",
+  );
+  assert.equal(moved.ok, true);
+  if (moved.ok) assert.equal(moved.data.length, 2);
+
+  const removed = await deleteCategoryValue(
+    stub.transport,
+    context,
+    { dictionaryCode: "unit_of_measure", entryId: "KG", revision: 2 },
+    { cascadeChildren: true, confirmInUse: true },
+  );
+  assert.equal(removed.ok, true);
+  if (removed.ok) {
+    assert.deepEqual(removed.data.childrenRemoved, ["ppe"]);
+    assert.deepEqual(removed.data.detachedAssignments, { resources: 3 });
+  }
+
+  const renamed = await renameWbsCategory(
+    stub.transport,
+    context,
+    parsePreferences(preferences()),
+    "Discipline",
+  );
+  assert.equal(renamed.ok, true);
+  if (renamed.ok) assert.equal(renamed.data.wbsCategoryName, "Discipline");
+});
+
 function mountHost(): {
   host: HTMLElement;
   click: (tab: string) => void;
   fire: (type: string, target: Record<string, unknown>) => void;
   element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
+  clickAttr: (selector: string, dataset: Record<string, string>) => void;
+  change: (target: Record<string, unknown>) => void;
+  submit: (selector: string) => void;
 } {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
@@ -899,7 +1217,17 @@ function mountHost(): {
   const click = (tab: string): void => {
     fire("click", element(["[data-admin-tab]"], { dataset: { adminTab: tab } }));
   };
-  return { host: host as unknown as HTMLElement, click, fire, element };
+  /** Click a control the page resolves with `closest(selector)`. */
+  const clickAttr = (selector: string, dataset: Record<string, string>): void => {
+    fire("click", element([selector], { dataset }));
+  };
+  const change = (target: Record<string, unknown>): void => {
+    fire("change", target);
+  };
+  const submit = (selector: string): void => {
+    fire("submit", element([selector]));
+  };
+  return { host: host as unknown as HTMLElement, click, clickAttr, change, submit, fire, element };
 }
 
 function mountTransport(
@@ -917,6 +1245,10 @@ function mountTransport(
     if (call.path.includes("/security-profiles")) {
       if (call.method === "POST") return { ok: true, data: { profile: securityProfilePayload() } };
       return { ok: true, data: securityViewPayload(securityOverrides) };
+    }
+    if (call.path.endsWith("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/categories/")) {
+      return { ok: true, data: categoryGridFor(call.path) };
     }
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
@@ -1189,4 +1521,295 @@ test("without Add/Edit/Delete Security Profiles the dialog stays read-only", asy
     stub.calls.some((call) => call.path === `${BASE}/security-profiles?scope=project`),
     true,
   );
+});
+
+
+async function settled(): Promise<void> {
+  for (let round = 0; round < 6; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+function categoryStub(overrides: Record<string, unknown> = {}) {
+  return transport((call) => {
+    if (call.method === "GET" && call.path.endsWith("/categories")) {
+      return { ok: true, data: categoryTabsFixture };
+    }
+    if (call.method === "GET" && call.path.includes("/categories/")) {
+      return { ok: true, data: categoryGridFor(call.path) };
+    }
+    if (call.method === "DELETE") {
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          deleted: true,
+          deleted_entries: ["KG"],
+          children_removed: [],
+          references: { KG: 3 },
+          detached_assignments: { resources: 3 },
+          ...overrides,
+        },
+      };
+    }
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.method === "PATCH") {
+      return {
+        ok: true,
+        data: {
+          ...categoryRow({ dictionary_code: "notebook_topic", entry_id: "hse" }),
+          attributes: { eps: false, project: false, wbs: true, activity: true },
+          revision: 6,
+        },
+      };
+    }
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+}
+
+test("Admin Categories grid shows the guide's tabs, columns and commands", async () => {
+  const stub = categoryStub();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-category-tabs/);
+  assert.match(host.innerHTML, /data-admin-cat-tab="risk_category"/);
+  assert.match(host.innerHTML, /data-admin-cat-tab="wbs_category"/);
+  assert.match(host.innerHTML, /Unit Abbreviation/);
+  assert.match(host.innerHTML, /Unit Name/);
+  assert.match(host.innerHTML, /data-admin-cat-row data-entry="KG"/);
+  assert.match(host.innerHTML, /data-admin-cat-refs="KG">3/);
+  assert.match(host.innerHTML, /data-admin-cat-move="up"/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-move="right"/);
+  assert.match(host.innerHTML, /Add value/);
+
+  click("preferences");
+  await settled();
+  click("categories");
+  await settled();
+  assert.equal(
+    stub.calls.filter((call) => call.path.endsWith("/categories")).length,
+    1,
+    "the tab list is read once and reused",
+  );
+});
+
+test("nested risk categories indent and cascade delete through the grid", async () => {
+  const stub = categoryStub();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "risk_category" });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-cat-move="right"/);
+  assert.match(host.innerHTML, /data-admin-cat-move="left"/);
+  assert.match(
+    host.innerHTML,
+    /data-admin-cat-row data-entry="ppe"[^>]*style="padding-inline-start:14px"/,
+  );
+  clickAttr("[data-admin-cat-delete]", { adminCatDelete: "safety" });
+  await settled();
+  assert.match(host.innerHTML, /deletes all its children and their assignments/);
+  assert.match(host.innerHTML, /data-admin-cat-confirm="yes"/);
+  clickAttr("[data-admin-cat-confirm]", { adminCatConfirm: "no" });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-confirm="yes"/);
+  assert.equal(
+    stub.calls.filter((call) => call.method === "DELETE").length,
+    0,
+    "No answers the prompt without writing",
+  );
+  clickAttr("[data-admin-cat-delete]", { adminCatDelete: "safety" });
+  await settled();
+  clickAttr("[data-admin-cat-confirm]", { adminCatConfirm: "yes" });
+  await settled();
+  const deleted = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(deleted, "Yes deletes the subtree");
+  assert.deepEqual(deleted?.body, {
+    expected_revision: 2,
+    cascade_children: true,
+    confirm_in_use: false,
+  });
+});
+
+test("an in-use unit of measure asks, then reports the detached resources", async () => {
+  const stub = categoryStub();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-delete]", { adminCatDelete: "KG" });
+  await settled();
+  assert.match(host.innerHTML, /Kilogram is still in use/);
+  assert.match(host.innerHTML, /those records remain/);
+  clickAttr("[data-admin-cat-confirm]", { adminCatConfirm: "yes" });
+  await settled();
+  const deleted = stub.calls.find((call) => call.method === "DELETE");
+  assert.deepEqual(deleted?.body, {
+    expected_revision: 2,
+    cascade_children: false,
+    confirm_in_use: true,
+  });
+  assert.match(host.innerHTML, /3 resources detached/);
+});
+
+test("notebook view columns and the WBS category name write through the grid", async () => {
+  const stub = categoryStub();
+  const { host, click, clickAttr, change } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "notebook_topic" });
+  await settled();
+  assert.match(host.innerHTML, /<th scope="col">EPS<\/th>/);
+  assert.match(host.innerHTML, /data-attr-name="activity"/);
+  change({
+    name: "admin-cat-attr",
+    checked: true,
+    matches: (selector: string) => selector === "[data-admin-cat-attr]",
+    dataset: { adminCatEntry: "hse", attrName: "activity", attrRevision: "2" },
+  });
+  await settled();
+  const patched = stub.calls.find((call) => call.method === "PATCH");
+  assert.ok(patched, "the checkbox writes the entry it belongs to");
+  assert.equal(patched?.path, `${BASE}/dictionaries/notebook_topic/hse`);
+  assert.deepEqual((patched?.body as Record<string, unknown>).attributes, {
+    eps: false,
+    project: false,
+    wbs: true,
+    activity: true,
+  });
+
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "wbs_category" });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-wbs-form/);
+  assert.match(host.innerHTML, /WBS category name/);
+  assert.match(
+    host.innerHTML,
+    /data-admin-cat-row data-entry="CONC"/,
+    "the WBS grid replaces the units grid",
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-row data-entry="KG"/);
+});
+
+test("a grid that answers another category fails closed instead of rendering", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET" && call.path.endsWith("/categories")) {
+      return { ok: true, data: categoryTabsFixture };
+    }
+    if (call.method === "GET" && call.path.includes("/categories/")) {
+      return { ok: true, data: unitGridFixture };
+    }
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "wbs_category" });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-category-error/);
+  assert.match(host.innerHTML, /INVALID_ADMIN_CATEGORY_GRID/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-category-grid/);
+});
+
+test("viewers read the categories grid without a single write control", async () => {
+  const stub = categoryStub();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: false,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-category-grid/);
+  assert.match(host.innerHTML, /واحدهای اندازه‌گیری/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-move/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-delete/);
+  assert.doesNotMatch(host.innerHTML, /Add value/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-wbs-form/);
+});
+
+test("an older runtime without the category routes still renders Administration", async () => {
+  const stub = transport((call) => {
+    if (call.path.endsWith("/categories")) {
+      return {
+        ok: false,
+        error: {
+          code: "HTTP_404",
+          retryable: false,
+          message_key: "error.not_found",
+          available_actions: [],
+        },
+      } as ApiResult<unknown>;
+    }
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "categories",
+  });
+  await settled();
+  click("preferences");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-preferences-form/);
+  click("categories");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-category-error/);
+  assert.match(host.innerHTML, /Admin Categories are not available \(HTTP_404\)/);
 });
