@@ -528,6 +528,25 @@ def _initialize_project_administration(connection: Any) -> None:
     )
 
 
+def _initialize_administration_categories(connection: Any) -> None:
+    """Converge an existing database on the Admin Categories columns.
+
+    G57530-01 §5 keeps the category hierarchy (``parent_entry_id``), the per-tab
+    view columns (``attributes``) and the WBS category name
+    (``wbs_category_name``) beside the dictionary and preference rows. That DDL
+    lives in the store's idempotent ``initialize()``, which step 27 already
+    recorded on every deployed database: a recorded step is never re-run, and a
+    step's checksum only covers its version, name, revision and qualname, so
+    widening the body cannot ask the ledger to replay it. Without this step an
+    older deployment answers every preferences, dictionary and ``/categories``
+    read with a database error, while a freshly created database passes.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -714,6 +733,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(29, "project-exchange", 1, _initialize_exchange),
     MigrationStep(30, "central-audit-register", 1, _initialize_central_audit),
     MigrationStep(31, "security-profiles", 1, _initialize_security_profiles),
+    MigrationStep(
+        32,
+        "project-administration-categories",
+        1,
+        _initialize_administration_categories,
+    ),
 )
 
 

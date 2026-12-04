@@ -1,0 +1,143 @@
+"""Step 32 converges an already-migrated database on the Admin Categories columns.
+
+The Admin Categories surface (G57530-01 §5) stores a category hierarchy, the
+per-tab view columns and the WBS category name in three new columns. Their DDL
+was written into ``PostgresAdministrationStore.initialize()``, which migration
+step 27 already recorded on every deployed database, so the ALTERs never ran
+there: the preview deployment answered ``GET /administration/preferences``,
+``/administration/dictionaries`` and ``/administration/categories`` with
+``ADMIN_REQUEST_INVALID`` while a freshly created database worked. Step 32 exists
+so an existing database reaches the same shape, and these tests pin that it does
+it without replaying any recorded step.
+"""
+
+from __future__ import annotations
+
+from construction_pm.deployment.migrations import (
+    PRODUCTION_STEPS,
+    _initialize_administration_categories,
+    apply_migrations,
+)
+
+# The columns the Administration reads select on every request.
+_NEW_COLUMNS = (
+    "project_administration_preferences ADD COLUMN IF NOT EXISTS wbs_category_name",
+    "project_administration_dictionary ADD COLUMN IF NOT EXISTS parent_entry_id",
+    "project_administration_dictionary ADD COLUMN IF NOT EXISTS attributes",
+)
+
+
+class _LedgerConnection:
+    """Answers the ledger and catalog reads ``apply_migrations`` performs."""
+
+    def __init__(self, recorded: list[tuple[int, str, str, None]]) -> None:
+        self.recorded = recorded
+        self.calls: list[tuple[str, tuple]] = []
+
+    def execute(self, sql: str, params=()):
+        self.calls.append((sql, tuple(params)))
+        statement = " ".join(sql.split())
+        if statement.startswith(
+            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+        ):
+            return _Result(list(self.recorded))
+        if statement.startswith(
+            "SELECT table_name, column_name, data_type, is_nullable"
+        ):
+            return _Result([])
+        return _Result()
+
+    def statements(self) -> str:
+        return "\n".join(sql for sql, _ in self.calls)
+
+
+class _Result:
+    def __init__(self, rows=(), rowcount: int = 0) -> None:
+        self.rows = list(rows)
+        self.rowcount = rowcount
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
+def _recording_connection() -> tuple[object, list[str]]:
+    """A connection that records only the DDL a step body emits."""
+
+    statements: list[str] = []
+
+    class _Connection:
+        def execute(self, sql: str, params=()):
+            statements.append(sql)
+            return _Result()
+
+    return _Connection(), statements
+
+
+def test_the_categories_step_widens_the_administration_tables_in_place() -> None:
+    connection, statements = _recording_connection()
+
+    _initialize_administration_categories(connection)  # type: ignore[arg-type]
+
+    sql = "\n".join(statements)
+    for column in _NEW_COLUMNS:
+        assert column in sql, column
+    # The step is schema only: renaming stored values is a write, not a migration.
+    assert "INSERT INTO project_administration" not in sql
+    assert "UPDATE project_administration" not in sql
+    assert "DELETE FROM project_administration" not in sql
+    for table in (
+        "project_administration_preferences",
+        "project_administration_dictionary",
+        "project_administration_audit",
+        "project_administration_idempotency",
+    ):
+        assert f"CREATE TABLE IF NOT EXISTS {table}" in sql
+
+
+def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
+    step = PRODUCTION_STEPS[-1]
+    assert step.version == len(PRODUCTION_STEPS)
+    assert step.name == "project-administration-categories"
+    assert step.run is _initialize_administration_categories
+    # Re-running a recorded step is not how this registry converges; the new
+    # columns ride on their own version so step 27 keeps its recorded checksum.
+    assert [entry.version for entry in PRODUCTION_STEPS] == list(
+        range(1, len(PRODUCTION_STEPS) + 1)
+    )
+
+
+def test_a_database_recorded_up_to_step_31_applies_only_step_32() -> None:
+    recorded = [
+        (entry.version, entry.name, entry.checksum, None)
+        for entry in PRODUCTION_STEPS
+        if entry.version < 32
+    ]
+    connection = _LedgerConnection(recorded)
+
+    report = apply_migrations(connection)  # type: ignore[arg-type]
+
+    assert [step["version"] for step in report.applied] == [32]
+    assert report.drift is None, report.drift
+    assert sorted(report.already_applied) == list(range(1, 32))
+    sql = connection.statements()
+    for column in _NEW_COLUMNS:
+        assert column in sql, column
+
+
+def test_a_database_at_step_32_stays_converged_on_the_next_boot() -> None:
+    recorded = [
+        (entry.version, entry.name, entry.checksum, None)
+        for entry in PRODUCTION_STEPS
+    ]
+    connection = _LedgerConnection(recorded)
+
+    report = apply_migrations(connection)  # type: ignore[arg-type]
+
+    assert report.applied == ()
+    assert report.drift is None, report.drift
+    assert report.ledger_version == 32
+    # Nothing is re-run, so an idle boot cannot rewrite the dictionary tables.
+    assert "ALTER TABLE project_administration_dictionary" not in connection.statements()
