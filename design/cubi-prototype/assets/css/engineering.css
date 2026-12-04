@@ -317,3 +317,25 @@ body[data-device="mobile"] .wbs-table th:nth-child(6), body[data-device="mobile"
 body[data-device="mobile"] .wbs-table th:nth-child(7), body[data-device="mobile"] .wbs-table td:nth-child(7) { display: none; }
 body[data-device="mobile"] .gantt-shell { grid-template-columns: 150px minmax(0, 1fr); }
 body[data-device="mobile"] .gantt-label { font-size: 9px; }
+
+/* ---------- Session cell edits (clipboard) ----------
+   Marker colours come from the approved semantic tokens; no new hue is introduced. */
+.dt td.cell-edited { position: relative; box-shadow: inset 2px 0 0 var(--cubi-accent); }
+html[dir="rtl"] .dt td.cell-edited { box-shadow: inset -2px 0 0 var(--cubi-accent); }
+.dt td.cell-edited::after {
+  content: ""; position: absolute; inset-block-start: 5px; inset-inline-end: 5px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--cubi-accent);
+}
+.dt tr.is-cut td { opacity: .55; }
+.dt tr.is-cut { outline: 1px dashed var(--cubi-border-strong); outline-offset: -1px; }
+.session-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--cubi-accent-soft); color: var(--cubi-accent-pressed);
+  border: 1px solid var(--cubi-accent-border);
+  font-size: var(--cubi-fs-micro); font-weight: 600; white-space: nowrap;
+}
+.session-chip .icon { color: var(--cubi-accent-pressed); }
+.session-chip button { font-size: var(--cubi-fs-micro); font-weight: 700; text-decoration: underline; color: var(--cubi-accent-pressed); }
+.eng-workspace > .session-chip { margin: 6px 14px 0; }
+@media (prefers-reduced-motion: reduce) { .dt td.cell-edited::after { animation: none; } }

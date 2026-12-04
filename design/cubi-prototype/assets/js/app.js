@@ -67,6 +67,9 @@ const state = {
     showLegend: true,
     detailsOpen: false,
     detailsWidth: 380,
+    toolbars: { command: true, filter: true, view: true },
+    edits: {},
+    clipMarked: [],
     checked: [],
     links: links.map((l) => ({ ...l })),
     meta: JSON.parse(JSON.stringify(activityMeta)),
@@ -100,6 +103,11 @@ if (Number.isFinite(storedEng.detailsWidth)) state.eng.detailsWidth = Math.max(3
 if (storedEng.columns) state.eng.columns = { ...state.eng.columns, ...storedEng.columns };
 if (storedEng.meta && typeof storedEng.meta === "object") state.eng.meta = { ...state.eng.meta, ...storedEng.meta };
 if (typeof storedEng.relTypeFilter === "string") state.eng.relTypeFilter = storedEng.relTypeFilter;
+if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
+  state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
+}
+/* state.eng.edits is deliberately not restored: a pasted cell value lives only in this
+   browser session, so a reload always returns the untouched synthetic project data. */
 function saveEngView() {
   try {
     sessionStorage.setItem(ENG_VIEW_KEY, JSON.stringify({
@@ -109,6 +117,7 @@ function saveEngView() {
       sort: state.eng.sort, showLinks: state.eng.showLinks, showLinkLabels: state.eng.showLinkLabels,
       showNonWork: state.eng.showNonWork, showLegend: state.eng.showLegend, detailsOpen: state.eng.detailsOpen,
       detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
+      toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
 }
@@ -558,17 +567,20 @@ function closeDrawers() {
 
 /* Display-only undo stack for Engineering view state. */
 let engUndo = [];
-const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork", "showLegend"];
+const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork", "showLegend", "toolbars", "edits", "clipMarked"];
 function pushUndo() {
   const snap = {};
   for (const k of ENG_SNAPSHOT_KEYS) snap[k] = JSON.parse(JSON.stringify(state.eng[k] ?? null));
   engUndo.push(snap);
   if (engUndo.length > 40) engUndo.shift();
+  return snap;
 }
 function undoEng() {
   const snap = engUndo.pop();
   if (!snap) { toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoEmpty"), "info"); return; }
   for (const [k, v] of Object.entries(snap)) if (v !== null) state.eng[k] = v;
+  if (snap.rows) restoreRows(snap.rows);
+  saveEngView();
   render();
   toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoDone"), "success");
 }
@@ -576,19 +588,164 @@ function selectedEditIds() {
   if (state.eng.checked.length) return [...state.eng.checked];
   return state.eng.selectedId ? [state.eng.selectedId] : [];
 }
+/* Cell block the clipboard can carry. Durations and dates are produced by the
+   product scheduler, so the prototype copies values it can honestly show. */
+const CLIP_FIELDS = ["name", "pct", "cost"];
+let engClipboard = null;
+
+function actById(id) { return activities.find((x) => x.id === id) || null; }
+function clipValue(a, field) { return field === "name" ? { ...a.name } : a[field]; }
+function snapshotRows(ids) {
+  const map = {};
+  for (const id of ids) { const a = actById(id); if (a) map[id] = { name: { ...a.name }, pct: a.pct, cost: a.cost, status: a.status }; }
+  return map;
+}
+function restoreRows(map) {
+  for (const [id, vals] of Object.entries(map || {})) {
+    const a = actById(id);
+    if (a) { a.name = { ...vals.name }; a.pct = vals.pct; a.cost = vals.cost; a.status = vals.status; }
+  }
+}
+function markEdited(id, fields) {
+  const cur = state.eng.edits[id] || {};
+  for (const f of fields) cur[f] = true;
+  state.eng.edits[id] = cur;
+}
+function editedCellCount() {
+  return Object.values(state.eng.edits).reduce((n, row) => n + Object.keys(row).length, 0);
+}
+
 function copySelection(mode = "copy") {
   const L = state.lang;
   const ids = selectedEditIds();
   if (!ids.length) { toast(t(L, "eng.copy"), t(L, "eng.clipboardEmpty"), "warning"); return; }
-  const lines = ids.map((id) => {
-    const a = activities.find((x) => x.id === id);
-    return a ? [a.id, a.name.en, a.start, a.finish, a.duration, a.pct].join("\t") : id;
-  }).join("\n");
+  const rows = ids.map(actById).filter(Boolean);
+  const block = rows.map((a) => CLIP_FIELDS.map((f) => clipValue(a, f)));
+  const lines = rows.map((a) => [a.id, a.name.en, a.pct, a.cost].join("\t")).join("\n");
+  engClipboard = { mode, sourceIds: rows.map((a) => a.id), block, fields: [...CLIP_FIELDS], text: lines };
   copyText(lines, true);
-  toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutRows" : "eng.copiedRows", { n: ids.length }), "success");
+  if (mode === "cut") { pushUndo(); state.eng.clipMarked = rows.map((a) => a.id); render(); }
+  toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutRows" : "eng.copiedRows", { n: rows.length }), "success");
 }
 
-let engClipboard = null;
+function pasteClipboard() {
+  const L = state.lang;
+  if (!engClipboard) { toast(t(L, "eng.paste"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  const ids = selectedEditIds();
+  if (!ids.length) { toast(t(L, "eng.paste"), t(L, "eng.pasteNoTarget"), "warning"); return; }
+  const moving = engClipboard.mode === "cut";
+  openDialog({
+    title: t(L, "eng.paste"),
+    subtitle: t(L, "common.sessionOnly"),
+    iconName: "paste",
+    body: `<p>${esc(t(L, "eng.pasteSessionBody", { rows: ids.length, cols: engClipboard.fields.length, from: engClipboard.sourceIds.length }))}</p>
+      ${moving ? `<p class="secondary">${esc(t(L, "eng.pasteMoves"))}</p>` : ""}
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.paste"),
+    autofocus: "confirm",
+    onConfirm: () => { applyPaste(ids); closeDialog(); },
+  });
+}
+
+function applyPaste(targetIds) {
+  if (!engClipboard) return;
+  const before = snapshotRows([...targetIds, ...(engClipboard.mode === "cut" ? engClipboard.sourceIds : [])]);
+  const snap = pushUndo();
+  snap.rows = before;
+  targetIds.forEach((id, i) => {
+    const a = actById(id);
+    const row = engClipboard.block[i % engClipboard.block.length];
+    if (!a || !row) return;
+    engClipboard.fields.forEach((f, j) => {
+      if (f === "name") a.name = { ...row[j] };
+      else a[f] = row[j];
+      markEdited(id, [f]);
+    });
+    a.status = statusFromPct(a);
+  });
+  if (engClipboard.mode === "cut") {
+    for (const id of engClipboard.sourceIds) {
+      /* Cut then Paste is a move: every source row keeps nothing behind except on the rows that
+         are also the targets (that case is already covered by targetIds.includes(id)). */
+      const a = actById(id);
+      if (!a || targetIds.includes(id)) continue;
+      a.pct = 0; a.cost = 0; a.status = statusFromPct(a);
+      markEdited(id, ["pct", "cost"]);
+    }
+    state.eng.clipMarked = [];
+    engClipboard = { ...engClipboard, mode: "copy" };
+  }
+  render();
+  const n = targetIds.length * engClipboard.fields.length;
+  toast(t(state.lang, "eng.paste"), t(state.lang, "eng.pasteDone", { n }), "success");
+}
+
+function statusFromPct(a) {
+  if (a.pct >= 100) return "complete";
+  if (!a.pct) return a.status === "watch" ? "watch" : "planned";
+  return "active";
+}
+
+function deleteSelection() {
+  const L = state.lang;
+  const ids = selectedEditIds();
+  if (!ids.length) { toast(t(L, "eng.delete"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  openDialog({
+    title: t(L, "eng.delete"),
+    subtitle: t(L, "common.sessionOnly"),
+    iconName: "trash",
+    tone: "dialog__icon--warning",
+    body: `<p>${esc(t(L, "eng.deleteSessionBody", { n: ids.length }))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("lock", "icon-sm")}<span>${esc(t(L, "eng.deleteSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.delete"),
+    autofocus: "confirm",
+    onConfirm: () => {
+      const before = snapshotRows(ids);
+      const snap = pushUndo();
+      snap.rows = before;
+      for (const id of ids) {
+        const a = actById(id);
+        if (!a) continue;
+        a.pct = 0; a.cost = 0; a.status = statusFromPct(a);
+        markEdited(id, ["pct", "cost"]);
+      }
+      closeDialog();
+      render();
+      toast(t(L, "eng.delete"), t(L, "eng.deleteDone", { n: ids.length }), "info");
+    },
+  });
+}
+
+function toolbarsDialog() {
+  const L = state.lang;
+  const s = state.eng.toolbars;
+  openDialog({
+    title: t(L, "eng.toolbars"),
+    subtitle: t(L, "eng.toolbarsNote"),
+    iconName: "layers",
+    body: `<div class="stack">
+      <label class="check"><input type="checkbox" data-field="tbCommand" ${s.command ? "checked" : ""} />${esc(t(L, "eng.toolbarCommand"))}</label>
+      <label class="check"><input type="checkbox" data-field="tbFilter" ${s.filter ? "checked" : ""} />${esc(t(L, "eng.toolbarFilter"))}</label>
+      <label class="check"><input type="checkbox" data-field="tbView" ${s.view ? "checked" : ""} />${esc(t(L, "eng.toolbarView"))}</label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.toolbarsSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "common.apply"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      state.eng.toolbars = { command: Boolean(data.tbCommand), filter: Boolean(data.tbFilter), view: Boolean(data.tbView) };
+      saveEngView();
+      render();
+    },
+  });
+}
+
+function toggleToolbar(which) {
+  pushUndo();
+  state.eng.toolbars[which] = !state.eng.toolbars[which];
+  saveEngView();
+  render();
+}
 
 function shownActivities() {
   return rowsToActivities(buildRows(state).rows);
@@ -954,6 +1111,7 @@ function activityMenu(x, y, id) {
     { sep: true },
     { action: "cut", label: t(L, "eng.cut"), icon: "cut" },
     { action: "copy", label: t(L, "eng.copy"), icon: "cite" },
+    { action: "paste", label: t(L, "eng.paste"), icon: "paste", disabled: !engClipboard, title: engClipboard ? "" : t(L, "eng.clipboardEmpty") },
     { action: "copyid", label: t(L, "eng.copyId"), icon: "cite" },
     { sep: true },
     { action: "baseline", label: t(L, "eng.setBaseline"), icon: "flag" },
@@ -1000,7 +1158,13 @@ document.addEventListener("click", (e) => {
       else if (item.action === "copy" || item.action === "cut") {
         state.eng.checked = [meta.id];
         copySelection(item.action);
-      } else if (item.action === "baseline" || item.action === "delete") blockedWrite();
+      } else if (item.action === "paste") {
+        state.eng.checked = [meta.id];
+        pasteClipboard();
+      } else if (item.action === "delete") {
+        state.eng.checked = [meta.id];
+        deleteSelection();
+      } else if (item.action === "baseline") blockedWrite("eng.setBaseline");
     } else if (meta.type === "node") {
       if (item.action === "toggle") toggleWbsBranch(meta.id);
       else if (item.action === "expandAll") setAllBranches(false);
@@ -1053,8 +1217,10 @@ document.addEventListener("click", (e) => {
     case "undo": undoEng(); break;
     case "cut": copySelection("cut"); break;
     case "copy": copySelection("copy"); break;
-    case "paste": blockedWrite(); break;
-    case "delete": blockedWrite(); break;
+    case "paste": pasteClipboard(); break;
+    case "delete": deleteSelection(); break;
+    case "toolbars": toolbarsDialog(); break;
+    case "toggle-toolbar": toggleToolbar(el.dataset.bar); break;
     case "activity-codes": activityCodesDialog(); break;
     case "udf": udfDialog(); break;
     case "bar-styles": barStylesDialog(); break;
@@ -1374,10 +1540,12 @@ document.addEventListener("keydown", (e) => {
     if (overlay.assistant) { closeDrawers(); return; }
     if (state.route.name === "engineering" && state.eng.detailsOpen && state.device !== "desktop") { closeDetails(); return; }
   }
-  if (state.route.name === "engineering" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+  if (state.route.name === "engineering" && !dialogState && !menuState && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoEng(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copySelection("copy"); return; }
-    if (e.key === "Delete") { e.preventDefault(); blockedWrite(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "x") { e.preventDefault(); copySelection("cut"); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteClipboard(); return; }
+    if (e.key === "Delete") { e.preventDefault(); deleteSelection(); return; }
   }
   if (e.key === "Tab" && dialogState) {
     const focusables = $$('.dialog button, .dialog input, .dialog select, .dialog textarea').filter((el) => !el.disabled);

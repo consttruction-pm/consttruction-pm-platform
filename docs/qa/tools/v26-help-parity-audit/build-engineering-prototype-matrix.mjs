@@ -110,7 +110,7 @@ const SURFACE = {
   "6 Managing Projects|Adding and Assigning Thresholds": { display: "", write: "none", note: "Thresholds are a product alerting feature." },
   "6 Managing Projects|Adding and Assigning Risks (P6 Professional Only)": { display: "", write: "none", note: "Risks are a product register." },
   "6 Managing Projects|Adding and Assigning Work Products and Documents": { display: "", write: "none", note: "Document/work-product management is outside the Engineering prototype." },
-  "7 Customizing Activity Layouts|Overview": { display: "A34 A52", write: "blocked", note: "Columns, density and timescale adapt the layout; layout files are user data in the product." },
+  "7 Customizing Activity Layouts|Overview": { display: "A34 A52 A68", write: "blocked", note: "Columns, density and timescale adapt the layout; layout files are user data in the product." },
   "7 Customizing Activity Layouts|Activity Table": { display: "A02 A03 A04 A19 A34", write: "blocked", note: "Column set, sorting and in-place selection work; inline value edits write to the activity." },
   "7 Customizing Activity Layouts|Gantt Chart": { display: "A04 A08 A10 A23 A24 A25 A26 A50 A51 A52", write: "blocked", note: "Bars, summary bars, relationship lines, legend, non-working shading and timescale work; bar drag-edits write dates." },
   "7 Customizing Activity Layouts|Activity Network": { display: "", write: "none", note: "No Activity Network surface in the prototype - recorded as remaining." },
@@ -135,7 +135,8 @@ const SURFACE = {
 
 const CAPABILITY = [
   [/^Using the HTML editor/i, "REMAINING", "", "The in-product HTML editor has no web analogue in this prototype."],
-  [/^Show or hide toolbars|^Show or hide toolbar icons|^Set toolbar display options|^Change the display order of menus|^View Menu$|^Display Toolbar$|^Customize.*toolbar|^Print Toolbar|^.*Toolbar Commands/i, "PARTIAL", "A55 A47 A48", "Every documented command is reachable from the Command Bar and the right-click menus; toolbar visibility, icon mode and menu ordering are product preferences."],
+  [/^Show or hide toolbars$/i, "VERIFIED", "A55 A57 A58 A59 A67", "Bar visibility is a working control: the Toolbars dialog hides and restores the Command, Filter and View bar, the choice persists for the session and across a reload, Undo brings a hidden bar back, and the header entry stays reachable when every bar is off."],
+  [/^Show or hide toolbar icons|^Set toolbar display options|^Change the display order of menus|^View Menu$|^Display Toolbar$|^Customize.*toolbar|^Print Toolbar|^.*Toolbar Commands/i, "PARTIAL", "A55 A47 A48", "Every documented command is reachable from the Command Bar and the right-click menus; toolbar icon mode and menu ordering are product preferences."],
   [/^Select calculation options/i, "REMAINING", "", "Assignment calculation options are product settings, not a display behaviour."],
   [/^Open a project$|^Working with Projects$/i, "PARTIAL", "A40", "Project navigation and the project header render in the prototype; opening a real project is a product session."],
   [/View .*calendar assignments|^Display calendar assignments/i, "PARTIAL", "A12 A45", "The activity calendar shows in Details and the calendar page renders; global/resource assignment views are product windows."],
@@ -149,7 +150,7 @@ const CAPABILITY = [
   [/^Add a bar to the Gantt Chart/i, "PARTIAL", "A29 A30", "The bar list is complete for every row type; adding a bar is an activity write."],
   [/curtain attachment|text attachment/i, "REMAINING", "", "Gantt curtain and text attachments have no prototype surface."],
   [/^Using Resource Analysis|^.*Resource Analysis.*/i, "REMAINING", "", "Resource Analysis is a product forecasting window."],
-  [/^Open a tracking layout|^Expand all information in a tracking layout|^Collapse all information in a tracking layout|^Hide or show the (top|bottom|left).*tracking|Change the table font.*tracking|^Modify a column's title, width, and alignment|^Filter a tracking layout|^Group and sort a tracking layout/i, "PARTIAL", "A45 A52", "Tracking layouts render from the same rows and timescale; the four-pane tracking window arrangement is product chrome."],
+  [/^Open a tracking layout|^Expand all information in a tracking layout|^Collapse all information in a tracking layout|^Hide or show the (top|bottom|left).*tracking|Change the table font.*tracking|^Modify a column's title, width, and alignment|^Filter a tracking layout|^Group and sort a tracking layout/i, "PARTIAL", "A45 A52 A68", "Tracking layouts render from the same rows, timescale and density setting; the four-pane tracking window arrangement is product chrome."],
   [/^Display (project|resource) data as a profile|^Select spreadsheet data fields|^Modify a spreadsheet field title|profile legend|profile's background lines|resource availability in a profile|resource limits and overallocation|resource overtime|past period actuals in a profile|Specify a (project|resource) profile/i, "REMAINING", "", "Profiles and usage spreadsheets are Resources-workspace surfaces."],
 
   [/^Change the work breakdown structure table display/i, "VERIFIED", "A01 A02 A03 A05 A06 A09 A41 A48", "WBS table shows the real hierarchy with per-branch Expand/Collapse; collapsing hides every descendant and expanding restores the same order."],
@@ -162,7 +163,7 @@ const CAPABILITY = [
   [/^Add a WBS element|^Edit a work breakdown structure element|^Delete a work breakdown structure element/i, "REMAINING", "", "WBS authoring needs the product write contract; the prototype exposes the command and explains the refusal (A30)."],
   [/^Assign WBS weighted milestones|^Define earned value settings for a specific work breakdown structure/i, "REMAINING", "", "Earned-value configuration is a project write, not a display operation."],
   [/^Use shortcut menus|^Using shortcut menus/i, "VERIFIED", "A47 A48", "Right-click on an activity row and on a WBS row opens the full command set for that object."],
-  [/^Copy and paste a range of cells/i, "PARTIAL", "A28 A29", "Row copy puts a tab-separated selection on the clipboard; multi-cell range editing is a product grid feature."],
+  [/^Copy and paste a range of cells/i, "VERIFIED", "A28 A29 A60 A61 A62 A63", "The clipboard moves the editable block (name, % complete, cost) between rows: copy reports the payload, Paste writes the cells and marks each one, Cut marks the source and Paste moves the values, Delete clears them, and Undo takes every one of those steps back. The block lives in the session only and is dropped by a reload (A64)."],
   [/^Using the Status Bar and Layout Options bar|^Symbols$/i, "VERIFIED", "A49 A55", "Status bar, layout options, page tabs and the bar legend carry the same meaning as in the product."],
   [/^Using main windows|^Display window details/i, "PARTIAL", "A49 A55", "The prototype navigates the same window set as page tabs; it is a single-viewport shell, so window-level chrome (title bars, tiling) is not reproduced."],
   [/^Select and assign information/i, "PARTIAL", "A28", "Row selection and clipboard copy work; the pick-list assignment dialogs are product editors."],
@@ -170,7 +171,7 @@ const CAPABILITY = [
   [/^Using Hot Keys|^Using Shortcut Keys/i, "PARTIAL", "A27 A56", "Ctrl+Z and Ctrl+C/X/V are wired on the Engineering surface (A27, A56); the full Alt-cascade and function-key map is a product shortcut table."],
   [/^Tile windows|^Wizards$|^Navigate wizards$|^Using Hint Help$|^Quickly enter the same text/i, "REMAINING", "", "Desktop window/HTML-editor behaviours with no web analogue in this prototype."],
   [/^Define how to display time information|^Specify a format for dates|^Specify a format for currency|^Select a view currency|^Define how to display codes/i, "PARTIAL", "A49", "Dates, numbers and currency format per locale (EN-LTR and FA-RTL); the preference dialog itself is product Settings."],
-  [/^Define user preferences$|^Setting User Preferences$/i, "PARTIAL", "A49", "Theme, density and language persist across reload in the prototype; product preference storage is out of scope."],
+  [/^Define user preferences$|^Setting User Preferences$/i, "PARTIAL", "A40 A49 A67 A68", "Theme and language switch live, density reaches the grid, and a collapsed branch and a hidden toolbar survive a reload; the product preference store itself is out of scope."],
 
   [/^Group activities by field|^Grouping activities by field|^Grouping by hierarchy|^Group activities by hierarchy|^Group activities by WBS path|^Grouping activities by WBS path/i, "VERIFIED", "A16 A17 A18 A20", "Grouping builds bands from the same rows, keeps every activity and returns to the WBS hierarchy unchanged."],
   [/^Sort activities$|^Sorting$|^Sort activity information/i, "VERIFIED", "A19", "Header and dialog sorting reorder rows without touching any value."],
@@ -224,7 +225,7 @@ const CAPABILITY = [
   [/^Define Activity Table columns|^Change activity column titles/i, "VERIFIED", "A34", "The Columns dialog shows/hides fields; the header keeps the WBS/Activity distinction."],
   [/^Change activity information in the Activity Table/i, "PARTIAL", "A15 A29", "Relationship and metadata edits persist in-session; date, duration and name edits are refused by the read-only contract."],
   [/^Display the Status bar|^Show the layout options bar/i, "VERIFIED", "A49 A55", "Layout options (view, density, timescale, Details) live in the page toolbar and status strip."],
-  [/^Change Activity Table font, color, and row height/i, "PARTIAL", "A49", "Density changes row height and the type scale stays on the approved tokens; per-table font/colour overrides are product layout data."],
+  [/^Change Activity Table font, color, and row height/i, "PARTIAL", "A49 A68", "Density changes the row height and cell padding of the grid (A68) on the approved type scale; per-table font/colour overrides are product layout data."],
   [/^Change group row fonts and colors/i, "PARTIAL", "A16", "Group bands use the approved copper accent; free colour choice is deliberately out."],
   [/^Open a layout$|^Open two layouts side-by-side/i, "PARTIAL", "A34", "One layout is switched by the view controls; multiple named layouts are product user data."],
   [/^Create a new activity layout$|^Save a layout.*$|^Delete a layout$/i, "REMAINING", "", "Layout persistence is a product preference store."],
@@ -519,10 +520,31 @@ implementation and are recorded in \`11-decision-log.md\` under *items that need
 
 ## Reproduce
 
+The A-ids come from a functional run of the prototype itself, not from a screenshot. Start the local
+prototype server, run the in-page harness phase by phase, and save \`__cubiEngResults()\` into
+\`evidence/engineering-acceptance-2026-12-04.json\`:
+
+\`\`\`bash
+cd design/cubi-prototype && node serve.mjs 4173      # http://localhost:4173/#/engineering/activities
+\`\`\`
+
+\`\`\`js
+// In that page: paste docs/branding/design-system/evidence/engineering-prototype-checks.js, then
+__cubiEngFresh();
+__cubiEngRun({ phase: "main" });   // 60 checks; poll __cubiEngProgress() until done
+// reload the page, re-inject the harness, then run the phases that need a real reload:
+__cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars
+__cubiEngRun({ phase: "mobile" }); // device buttons -> card list, card collapse, drawer, mobile Gantt
+__cubiEngRun({ phase: "rtl" });    // FA-RTL + dark, Gantt stays time-directed
+__cubiEngRun({ phase: "nudge" });  // density reaches the grid row height and cell padding
+__cubiEngResults();                // [{ id, name, pass, detail, steps }] – steps is the recorded click path
+\`\`\`
+
 \`\`\`bash
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs          # write TSV + this page
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs --check  # fail on drift
 \`\`\`
+
 `;
 
 if (!existsSync(OUT_TSV) || readFileSync(OUT_TSV, "utf8") !== tsv || !existsSync(OUT_MD) || readFileSync(OUT_MD, "utf8") !== md) {

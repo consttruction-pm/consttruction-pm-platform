@@ -70,42 +70,42 @@
   --cubi-font-latin: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --cubi-font-arabic: "Vazirmatn", "Inter", system-ui, sans-serif;
   --cubi-font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
-  --cubi-font-ui: var(--cubi-font-latin);
+  --cubi-font-ui: var(--site-font, var(--cubi-font-latin));
 
-  --cubi-fs-display: 2rem;      /* 32 */
-  --cubi-fs-h1: 1.5rem;         /* 24 */
-  --cubi-fs-h2: 1.25rem;        /* 20 */
-  --cubi-fs-h3: 1.0625rem;      /* 17 */
-  --cubi-fs-body-lg: 1rem;      /* 16 */
-  --cubi-fs-body: 0.875rem;     /* 14 */
-  --cubi-fs-table: 0.8125rem;   /* 13 */
-  --cubi-fs-label: 0.75rem;     /* 12 */
-  --cubi-fs-micro: 0.6875rem;   /* 11 — uppercase metadata only */
+  --cubi-fs-display: calc(2rem * var(--site-type, 1));      /* 32 */
+  --cubi-fs-h1: calc(1.5rem * var(--site-type, 1));         /* 24 */
+  --cubi-fs-h2: calc(1.25rem * var(--site-type, 1));        /* 20 */
+  --cubi-fs-h3: calc(1.0625rem * var(--site-type, 1));      /* 17 */
+  --cubi-fs-body-lg: calc(1rem * var(--site-type, 1));      /* 16 */
+  --cubi-fs-body: calc(0.875rem * var(--site-type, 1));     /* 14 */
+  --cubi-fs-table: calc(0.8125rem * var(--site-type, 1));   /* 13 */
+  --cubi-fs-label: calc(0.75rem * var(--site-type, 1));     /* 12 */
+  --cubi-fs-micro: calc(0.6875rem * var(--site-type, 1));   /* 11 — uppercase metadata only */
   --cubi-lh-tight: 1.25;
   --cubi-lh-snug: 1.4;
   --cubi-lh-normal: 1.5;
   --cubi-ls-caps: 0.06em;
 
   /* ---- Spacing scale (4px base) ---- */
-  --cubi-space-1: 2px;
-  --cubi-space-2: 4px;
-  --cubi-space-3: 6px;
-  --cubi-space-4: 8px;
-  --cubi-space-5: 12px;
-  --cubi-space-6: 16px;
-  --cubi-space-7: 20px;
-  --cubi-space-8: 24px;
-  --cubi-space-9: 32px;
-  --cubi-space-10: 40px;
-  --cubi-space-11: 48px;
-  --cubi-space-12: 64px;
+  --cubi-space-1: calc(2px * var(--site-space, 1));
+  --cubi-space-2: calc(4px * var(--site-space, 1));
+  --cubi-space-3: calc(6px * var(--site-space, 1));
+  --cubi-space-4: calc(8px * var(--site-space, 1));
+  --cubi-space-5: calc(12px * var(--site-space, 1));
+  --cubi-space-6: calc(16px * var(--site-space, 1));
+  --cubi-space-7: calc(20px * var(--site-space, 1));
+  --cubi-space-8: calc(24px * var(--site-space, 1));
+  --cubi-space-9: calc(32px * var(--site-space, 1));
+  --cubi-space-10: calc(40px * var(--site-space, 1));
+  --cubi-space-11: calc(48px * var(--site-space, 1));
+  --cubi-space-12: calc(64px * var(--site-space, 1));
 
   /* ---- Radii ---- */
-  --cubi-radius-xs: 3px;
-  --cubi-radius-sm: 5px;
-  --cubi-radius-md: 7px;
-  --cubi-radius-lg: 10px;
-  --cubi-radius-xl: 14px;
+  --cubi-radius-xs: calc(var(--site-radius, 7px) * 0.4286);
+  --cubi-radius-sm: calc(var(--site-radius, 7px) * 0.7143);
+  --cubi-radius-md: calc(var(--site-radius, 7px) * 1);
+  --cubi-radius-lg: calc(var(--site-radius, 7px) * 1.4286);
+  --cubi-radius-xl: calc(var(--site-radius, 7px) * 2);
   --cubi-radius-pill: 999px;
 
   /* ---- Density (standard default; overridden below) ---- */
@@ -113,15 +113,15 @@
   --cubi-row-h-head: 38px;
   --cubi-control-h: 32px;
   --cubi-control-h-sm: 28px;
-  --cubi-cell-pad-y: 7px;
-  --cubi-cell-pad-x: 12px;
-  --cubi-gap: 12px;
+  --cubi-cell-pad-y: calc(7px * var(--site-space, 1));
+  --cubi-cell-pad-x: calc(12px * var(--site-space, 1));
+  --cubi-gap: calc(12px * var(--site-space, 1));
   --cubi-fs-table-density: var(--cubi-fs-table);
 
   /* ---- Motion ---- */
-  --cubi-dur-1: 110ms;
-  --cubi-dur-2: 170ms;
-  --cubi-dur-3: 240ms;
+  --cubi-dur-1: calc(110ms * var(--site-motion, 1));
+  --cubi-dur-2: calc(170ms * var(--site-motion, 1));
+  --cubi-dur-3: calc(240ms * var(--site-motion, 1));
   --cubi-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* ---- Layout ---- */
@@ -142,9 +142,12 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --cubi-bg-canvas: #f4f6f9;
+  /* The eight Nudge variables are consumed here, each with this theme's own value as
+     the fallback, so the default render is exactly the approved palette and an external
+     --site-* declaration wins regardless of stylesheet order. */
+  --cubi-bg-canvas: var(--site-bg, #f4f6f9);
   --cubi-bg-sunken: #edf0f4;
-  --cubi-bg-surface: #ffffff;
+  --cubi-bg-surface: var(--site-surface, #ffffff);
   --cubi-bg-raised: #ffffff;
   --cubi-bg-overlay: rgba(8, 26, 47, 0.44);
   --cubi-bg-inverse: var(--cubi-deep-navy);
@@ -154,8 +157,8 @@
   --cubi-bg-selected: #e8f1fc;
   --cubi-bg-selected-strong: #d8e8fb;
 
-  --cubi-text-primary: #101b2d;
-  --cubi-text-secondary: #46536a;
+  --cubi-text-primary: var(--site-fg, #101b2d);
+  --cubi-text-secondary: var(--site-muted, #46536a);
   --cubi-text-tertiary: #667085;
   --cubi-text-inverse: #f7fafd;
   --cubi-text-on-accent: #ffffff;
@@ -163,17 +166,17 @@
   --cubi-text-disabled: #98a2b3;
 
   --cubi-border-subtle: #e4e8ee;
-  --cubi-border-default: #cfd6e0;
+  --cubi-border-default: var(--site-border, #cfd6e0);
   --cubi-border-strong: #9aa5b4;
   --cubi-border-inverse: rgba(255, 255, 255, 0.18);
 
-  --cubi-accent: var(--cubi-engineering-blue);
+  --cubi-accent: var(--site-accent, var(--cubi-engineering-blue));
   --cubi-accent-hover: #1565c0;
   --cubi-accent-pressed: #0f4f9e;
   --cubi-accent-soft: #e8f1fc;
   --cubi-accent-border: #a9cdf5;
-  --cubi-accent-solid: #1976d2;
-  --cubi-on-accent: #ffffff;
+  --cubi-accent-solid: var(--site-accent, #1976d2);
+  --cubi-on-accent: var(--site-on-accent, #ffffff);
 
   --cubi-copper-text: #9a4c0b;
   --cubi-copper: var(--cubi-copper-orange);
@@ -231,9 +234,9 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --cubi-bg-canvas: #071322;
+  --cubi-bg-canvas: var(--site-bg, #071322);
   --cubi-bg-sunken: #0a1929;
-  --cubi-bg-surface: #0e1e33;
+  --cubi-bg-surface: var(--site-surface, #0e1e33);
   --cubi-bg-raised: #14273f;
   --cubi-bg-overlay: rgba(2, 8, 16, 0.62);
   --cubi-bg-inverse: #eaf0f7;
@@ -243,8 +246,8 @@
   --cubi-bg-selected: #123457;
   --cubi-bg-selected-strong: #17406b;
 
-  --cubi-text-primary: #eaf0f7;
-  --cubi-text-secondary: #b0bfd0;
+  --cubi-text-primary: var(--site-fg, #eaf0f7);
+  --cubi-text-secondary: var(--site-muted, #b0bfd0);
   --cubi-text-tertiary: #8597ac;
   --cubi-text-inverse: #0f2747;
   --cubi-text-on-accent: #ffffff;
@@ -252,17 +255,17 @@
   --cubi-text-disabled: #5d7088;
 
   --cubi-border-subtle: #1a3049;
-  --cubi-border-default: #294763;
+  --cubi-border-default: var(--site-border, #294763);
   --cubi-border-strong: #456687;
   --cubi-border-inverse: rgba(255, 255, 255, 0.16);
 
-  --cubi-accent: #4c9aff;
+  --cubi-accent: var(--site-accent, #4c9aff);
   --cubi-accent-hover: #6cabff;
   --cubi-accent-pressed: #86bbff;
   --cubi-accent-soft: #122f4d;
   --cubi-accent-border: #2f5d8c;
-  --cubi-accent-solid: #4c9aff;
-  --cubi-on-accent: #071322;
+  --cubi-accent-solid: var(--site-accent, #4c9aff);
+  --cubi-on-accent: var(--site-on-accent, #071322);
 
   --cubi-copper-text: #f2a65a;
   --cubi-copper: #f28c28;
@@ -354,33 +357,33 @@
   --cubi-row-h-head: 44px;
   --cubi-control-h: 36px;
   --cubi-control-h-sm: 32px;
-  --cubi-cell-pad-y: 10px;
-  --cubi-cell-pad-x: 14px;
-  --cubi-gap: 16px;
+  --cubi-cell-pad-y: calc(10px * var(--site-space, 1));
+  --cubi-cell-pad-x: calc(14px * var(--site-space, 1));
+  --cubi-gap: calc(16px * var(--site-space, 1));
 }
 :root[data-density="standard"] {
   --cubi-row-h: 36px;
   --cubi-row-h-head: 38px;
   --cubi-control-h: 32px;
   --cubi-control-h-sm: 28px;
-  --cubi-cell-pad-y: 7px;
-  --cubi-cell-pad-x: 12px;
-  --cubi-gap: 12px;
+  --cubi-cell-pad-y: calc(7px * var(--site-space, 1));
+  --cubi-cell-pad-x: calc(12px * var(--site-space, 1));
+  --cubi-gap: calc(12px * var(--site-space, 1));
 }
 :root[data-density="compact"] {
   --cubi-row-h: 29px;
   --cubi-row-h-head: 32px;
   --cubi-control-h: 28px;
   --cubi-control-h-sm: 24px;
-  --cubi-cell-pad-y: 4px;
-  --cubi-cell-pad-x: 8px;
-  --cubi-gap: 8px;
-  --cubi-fs-table-density: 0.78125rem; /* 12.5px floor for dense professional data */
+  --cubi-cell-pad-y: calc(4px * var(--site-space, 1));
+  --cubi-cell-pad-x: calc(8px * var(--site-space, 1));
+  --cubi-gap: calc(8px * var(--site-space, 1));
+  --cubi-fs-table-density: calc(0.78125rem * var(--site-type, 1)); /* 12.5px floor for dense professional data */
 }
 
 /* ============================== Persian UI */
 :root[lang="fa"] {
-  --cubi-font-ui: var(--cubi-font-arabic);
+  --cubi-font-ui: var(--site-font, var(--cubi-font-arabic));
 }
 
 /* Reduced motion — user preference or explicit setting */

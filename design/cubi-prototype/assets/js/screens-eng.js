@@ -73,6 +73,7 @@ export function renderEngineering(state, sub = "activities") {
           </div>
         </div>
         <div class="eng-head__actions">
+          <button class="layout-chip" type="button" data-action="toolbars" aria-haspopup="dialog" title="${esc(t(L, "eng.toolbarsNote"))}">${icon("layers", "icon-xs")}${esc(t(L, "eng.toolbars"))}</button>
           <button class="layout-chip" type="button" data-action="demo-toast" data-msg="layout">${icon("layers", "icon-xs")}${esc(t(L, "eng.layout"))}: ${esc(tr(L, project.layout))}${icon("chevron-down", "icon-xs")}</button>
           <button class="btn btn--ghost btn--sm" type="button" data-action="demo-toast" data-msg="share">${icon("external", "icon-xs")}<span>${esc(t(L, "eng.share"))}</span></button>
           ${askAi}
@@ -121,21 +122,24 @@ const CMD = (state, { action, key, ic, pressed, disabled, title, data = "" }) =>
 
 function renderCommandBar(state, sub, view) {
   const L = state.lang;
+  const tb = state.eng.toolbars || { command: true, filter: true, view: true };
   const schedule = ["activities", "gantt", "wbs"].includes(sub);
+  if (!tb.command) return tb.filter && schedule ? renderScheduleToolbar(state) : "";
   const viewGroup = schedule ? `<div class="cmdbar__group">
       <span class="cmdbar__label">${esc(t(L, "eng.commandView"))}</span>
       ${CMD(state, { action: "eng-view", key: "eng.viewTable", ic: "table", pressed: view === "table" || (view === "wbs"), data: 'data-view="table"' })}
       ${CMD(state, { action: "eng-view", key: "eng.viewSplit", ic: "split", pressed: view === "split", data: 'data-view="split"' })}
       ${CMD(state, { action: "eng-view", key: "eng.viewGantt", ic: "gantt", pressed: view === "gantt", data: 'data-view="gantt"' })}
       ${CMD(state, { action: "toggle-details", key: state.eng.detailsOpen ? "eng.hideDetails" : "eng.showDetails", ic: "panel", pressed: state.eng.detailsOpen })}
+      ${CMD(state, { action: "toolbars", key: "eng.toolbars", ic: "layers" })}
     </div>` : "";
   const editGroup = `<div class="cmdbar__group">
       <span class="cmdbar__label">${esc(t(L, "common.edit"))}</span>
       ${CMD(state, { action: "undo", key: "eng.undo", ic: "history" })}
       ${CMD(state, { action: "cut", key: "eng.cut", ic: "cut" })}
       ${CMD(state, { action: "copy", key: "eng.copy", ic: "cite" })}
-      ${CMD(state, { action: "paste", key: "eng.paste", ic: "paste", title: t(L, "eng.pasteBlocked") })}
-      ${CMD(state, { action: "delete", key: "eng.delete", ic: "trash", title: t(L, "eng.deleteBlocked") })}
+      ${CMD(state, { action: "paste", key: "eng.paste", ic: "paste", title: t(L, "eng.pasteSession") })}
+      ${CMD(state, { action: "delete", key: "eng.delete", ic: "trash", title: t(L, "eng.deleteSession") })}
     </div>`;
   const dataGroup = schedule ? `<div class="cmdbar__group">
       <span class="cmdbar__label">${esc(t(L, "eng.commandData"))}</span>
@@ -172,7 +176,7 @@ function renderCommandBar(state, sub, view) {
   return `<div class="cmdbar" role="toolbar" aria-label="${esc(t(L, "eng.commandBar"))}">
     ${editGroup}${viewGroup}${dataGroup}
   </div>
-  ${schedule ? renderScheduleToolbar(state) : ""}`;
+  ${schedule && tb.filter ? renderScheduleToolbar(state) : ""}`;
 }
 
 function renderScheduleToolbar(state) {
@@ -271,6 +275,12 @@ function wbsNodeRow(state, r, compact) {
 
 /* ============================== Schedule workspace ============================== */
 
+function sessionChip(state, L) {
+  const n = Object.values(state.eng.edits || {}).reduce((sum, row) => sum + Object.keys(row).length, 0);
+  if (!n) return "";
+  return `<span class="session-chip" data-role="session-chip">${icon("info", "icon-xs")}<span>${esc(t(L, "eng.sessionEdits", { n }))}</span><button class="linklike" type="button" data-action="undo">${esc(t(L, "eng.undo"))}</button></span>`;
+}
+
 function renderScheduleWorkspace(state, view) {
   const L = state.lang;
   const table = state.device === "mobile" ? renderMobileRows(state) : renderGrid(state, { compact: view !== "table" });
@@ -282,6 +292,7 @@ function renderScheduleWorkspace(state, view) {
       <button type="button" data-action="eng-view" data-view="gantt" aria-pressed="${view === "gantt"}">${icon("gantt", "icon-xs")}${esc(t(L, "eng.viewGantt"))}</button>
     </div>
     <span class="caps-label">${esc(t(L, "common.showing"))} ${fmtNum(L, rowsToActivities(buildRows(state).rows).length)} ${esc(t(L, "common.rows"))} · ${fmtNum(L, visibleLinkCount(state))} ${esc(t(L, "eng.tabRelationships"))}</span>
+    ${sessionChip(state, L)}
     <div class="spacer"></div>
     ${view !== "table" ? `<span class="view-timescale"><span class="caps-label">${esc(t(L, "gantt.zoom"))}</span>
     <div class="segmented" role="group" aria-label="${esc(t(L, "gantt.zoom"))}">
@@ -290,8 +301,9 @@ function renderScheduleWorkspace(state, view) {
     </div></span>` : ""}
     <button class="btn btn--sm" type="button" data-action="toggle-details">${icon("panel", "icon-xs")}<span>${esc(t(L, "eng.details"))}</span></button>
   </div>`;
+  const bar = (state.eng.toolbars || {}).view === false ? sessionChip(state, L) : head;
 
-  return `${head}
+  return `${bar}
     <div class="split ${view === "table" ? "split--table-only" : ""} ${view === "gantt" ? "split--gantt-only" : ""}" id="eng-split">
       <div class="split__pane split__pane--left" data-pane="left" tabindex="0" aria-label="${esc(t(L, "common.activityName"))}">${table}</div>
       <div class="split__resizer" data-action="resize-start" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0"></div>
@@ -385,20 +397,23 @@ function activityRow(state, a, { compact = false, level = 1 } = {}) {
   const m = meta(state, a.id);
   const node = nodesById.get(a.node);
   const checked = state.eng.checked.includes(a.id);
-  return `<tr class="${selected ? "is-selected" : ""} ${a.critical ? "is-critical" : ""} row-activity" data-action="select-activity" data-id="${a.id}" data-ctx-activity="${a.id}" aria-selected="${selected}">
+  const ed = (state.eng.edits || {})[a.id] || {};
+  const edCls = (field) => (ed[field] ? " cell-edited" : "");
+  const cut = (state.eng.clipMarked || []).includes(a.id) ? " is-cut" : "";
+  return `<tr class="${selected ? "is-selected" : ""} ${a.critical ? "is-critical" : ""}${cut} row-activity" data-action="select-activity" data-id="${a.id}" data-ctx-activity="${a.id}" aria-selected="${selected}">
     <td class="cell-sel"><input type="checkbox" aria-label="${esc(t(L, "common.selectAll"))} ${a.id}" data-action="row-select" data-id="${a.id}" ${checked ? "checked" : ""} /></td>
     <td><span class="id">${a.id}</span></td>
-    <td style="max-width:260px"><span class="act-name" style="padding-inline-start:${level * 16}px">
+    <td class="${edCls("name").trim()}" style="max-width:260px"><span class="act-name" style="padding-inline-start:${level * 16}px">
       <button type="button" class="linklike" data-action="open-details" data-id="${a.id}" data-tab="general">${esc(tr(L, a.name))}</button>
     </span></td>
     ${col.wbs && !compact ? `<td class="tertiary mono">${esc(node?.code || a.wbs)}</td>` : ""}
     <td class="num">${a.kind === "milestone" ? "0" : `${fmtNum(L, a.duration)} ${L === "fa" ? "روز" : "d"}`}</td>
     <td class="num">${esc(fmtDateShort(L, a.start))}</td>
     <td class="num">${esc(fmtDateShort(L, a.finish))}</td>
-    ${col.pct ? `<td class="num"><span class="pct-cell"><span>${pct(L, a.pct)}</span><span class="mini-bar"><span style="width:${a.pct}%"></span></span></span></td>` : ""}
+    ${col.pct ? `<td class="num${edCls("pct")}"><span class="pct-cell"><span>${pct(L, a.pct)}</span><span class="mini-bar"><span style="width:${a.pct}%"></span></span></span></td>` : ""}
     <td class="num ${a.float === 0 ? "float-zero" : ""}">${a.kind === "milestone" ? "0" : fmtNum(L, a.float)}${a.critical ? " " + icon("alert", "icon-xs") : ""}</td>
     ${col.baseline && !compact ? `<td class="num">${esc(fmtDateShort(L, a.baselineFinish))}</td>` : ""}
-    ${col.cost && !compact ? `<td class="num">${esc(money(L, a.cost, { compact: true }))}</td>` : ""}
+    ${col.cost && !compact ? `<td class="num${edCls("cost")}">${esc(money(L, a.cost, { compact: true }))}</td>` : ""}
     ${col.code && !compact ? `<td><span class="code-chip">${esc(m.discipline || "—")}</span></td>` : ""}
     ${col.udf && !compact ? `<td class="mono">${esc(m.zone || "—")}</td>` : ""}
     ${col.status && !compact ? `<td>${statusBadge(L, a.status)}</td>` : ""}

@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-04T13:22:33.188Z",
+  "generatedAt": "2026-12-04T18:03:49.499Z",
   "inventoryTopics": 909,
   "counts": {
-    "VERIFIED": 72,
-    "PARTIAL": 262,
+    "VERIFIED": 74,
+    "PARTIAL": 260,
     "REMAINING": 575
   },
   "byChapter": {
     "2 Getting Started": {
-      "VERIFIED": 4,
-      "PARTIAL": 64,
+      "VERIFIED": 6,
+      "PARTIAL": 62,
       "REMAINING": 21,
       "total": 89
     },

@@ -1,345 +1,853 @@
 {
-  "generatedAt": "2026-12-04T13:14:37.464Z",
-  "base": "http://127.0.0.1:4173/",
-  "passed": 56,
-  "total": 56,
+  "generatedAt": "2026-12-04T17:53:57.861Z",
+  "base": "http://localhost:4173/",
+  "passed": 69,
+  "total": 69,
   "errors": [],
+  "environment": {
+    "acceptanceReference": "the prototype local preview on http://localhost:4173 (this design line), not the official product Preview",
+    "target": "http://localhost:4173/#/engineering/activities",
+    "server": "design/cubi-prototype/serve.mjs 4173 (static, read-only, bound to 127.0.0.1)",
+    "harness": "docs/branding/design-system/evidence/engineering-prototype-checks.js",
+    "harnessApi": [
+      "__cubiEngFresh()",
+      "__cubiEngRun({ phase })",
+      "__cubiEngProgress()",
+      "__cubiEngResults()"
+    ],
+    "phases": {
+      "main": 60,
+      "reload": 3,
+      "mobile": 4,
+      "rtl": 1,
+      "nudge": 1
+    },
+    "startState": "clean slate: __cubiEngFresh() cleared the preference key (cubi-design-proto:v1) and the session view/acceptance keys, then reloaded (defaults compact / desktop / light / en-LTR)",
+    "endState": {
+      "density": "compact",
+      "device": "desktop",
+      "dir": "ltr",
+      "lang": "en",
+      "theme": "light"
+    }
+  },
+  "console": {
+    "observed": 0,
+    "errorsOrWarnings": 0,
+    "items": []
+  },
+  "network": {
+    "requests": 31,
+    "failed": [],
+    "non2xx": 0
+  },
   "results": [
     {
+      "detail": "groups=5 buttons=21",
+      "id": "A55",
+      "name": "Command bar carries the documented groups",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "PM-100,PM-110,PM-120,CW-200,CW-210,CW-220,CW-221,CW-222,PR-300,PR-310,PR-320,EN-400,EN-410,EN-420,ME-500,ME-510,SY-600,SY-610,SY-620",
       "id": "A01",
       "name": "Multi-level WBS renders 19 nodes",
       "pass": true,
-      "detail": "PM-100,PM-110,PM-120,CW-200,CW-210,CW-220,CW-221,CW-222,PR-300,PR-310,PR-320,EN-400,EN-410,EN-420,ME-500,ME-510,SY-600,SY-610,SY-620"
+      "steps": [
+        "main",
+        "navigate #/engineering/wbs"
+      ]
     },
     {
+      "detail": "A100,A110,A120,A200,A210,A220,A230,A240,A300,A310,A400,A410,A500,A510,A600,A610,M700",
       "id": "A02",
       "name": "All 17 activities render in WBS order",
       "pass": true,
-      "detail": "A100,A110,A120,A200,A210,A220,A230,A240,A300,A310,A400,A410,A500,A510,A600,A610,M700"
+      "steps": [
+        "main",
+        "navigate #/engineering/activities"
+      ]
     },
     {
+      "detail": "A200=32px A210=32px A220=48px steps=32px,48px",
       "id": "A03",
       "name": "Activity rows carry WBS indentation",
       "pass": true,
-      "detail": "32px,32px,32px,32px,32px"
+      "steps": [
+        "main"
+      ]
     },
     {
+      "detail": "grid=36 ganttRows=36 bars=35",
       "id": "A04",
       "name": "Grid and Gantt share one row model",
       "pass": true,
-      "detail": "grid=36 ganttRows=36 bars=35"
+      "steps": [
+        "main"
+      ]
     },
     {
+      "detail": "activities=12",
       "id": "A05",
-      "name": "Collapsing W2 hides only its subtree",
+      "name": "Collapsing CW-200 hides only its subtree",
       "pass": true,
-      "detail": "activities=12"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click the CW-200 caret (expand)"
+      ]
     },
     {
+      "detail": "wbs=15",
       "id": "A06",
-      "name": "Collapsed subtree removes 4 WBS rows",
+      "name": "Collapsed subtree removes its WBS rows",
       "pass": true,
-      "detail": "wbs=15"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click the CW-200 caret (expand)"
+      ]
     },
     {
+      "detail": "ganttRows=27",
       "id": "A07",
-      "name": "Gantt hides collapsed child rows",
+      "name": "Gantt hides the collapsed child rows",
       "pass": true,
-      "detail": "ganttRows=27"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click the CW-200 caret (expand)"
+      ]
     },
     {
+      "detail": "summaries=15",
       "id": "A08",
-      "name": "Gantt summary bar count follows collapse",
+      "name": "Gantt summary bar count follows the collapse",
       "pass": true,
-      "detail": "summaries=15"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click the CW-200 caret (expand)"
+      ]
     },
     {
+      "detail": "17 ids",
       "id": "A09",
       "name": "Expanding restores the original order",
       "pass": true,
-      "detail": "17 ids"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click the CW-200 caret (expand)"
+      ]
     },
     {
+      "detail": "{\"children\":5,\"summary\":[0,0],\"childrenSpan\":[0,0]}",
       "id": "A10",
-      "name": "W2 summary bar covers its activities",
+      "name": "Summary bar spans the activities it rolls up",
       "pass": true,
-      "detail": "{\"ok\":true,\"s\":{\"left\":992.734375,\"right\":1469.484375,\"width\":476.75},\"left\":992.734375,\"right\":1469.46875}"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click the CW-200 caret (expand)"
+      ]
     },
     {
+      "detail": "dock=true panel=true",
       "id": "A11",
       "name": "Docked details open beside the workspace",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main",
+        "click the activity name (open details)"
+      ]
     },
     {
+      "detail": "general,relationships,resources,costs,codes,calendar",
       "id": "A12",
       "name": "Details expose six specialised tabs",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main"
+      ]
     },
     {
+      "detail": "rows=2",
       "id": "A13",
       "name": "Relationships tab lists predecessor and successor",
       "pass": true,
-      "detail": "rows=2"
+      "steps": [
+        "main",
+        "click the Relationships tab"
+      ]
     },
     {
+      "detail": "SS",
       "id": "A14",
-      "name": "Relationship type FS→SS editable in the workspace",
+      "name": "Relationship type FS→SS is editable in the workspace",
       "pass": true,
-      "detail": "SS"
+      "steps": [
+        "main",
+        "relationship A210→A220 type → SS",
+        "restore type FS"
+      ]
     },
     {
+      "detail": "3",
       "id": "A15",
-      "name": "Lag/lead editable in the workspace",
+      "name": "Lag / lead is editable in the workspace",
       "pass": true,
-      "detail": "3"
+      "steps": [
+        "main",
+        "lag A210→A220 → 3",
+        "restore lag 0"
+      ]
     },
     {
+      "detail": "groups=6",
       "id": "A16",
       "name": "Grouping by discipline creates bands",
       "pass": true,
-      "detail": "groups=6"
+      "steps": [
+        "main",
+        "close details",
+        "Group by → discipline"
+      ]
     },
     {
+      "detail": "ids=17",
       "id": "A17",
       "name": "Grouping keeps every activity",
       "pass": true,
-      "detail": "ids=17"
+      "steps": [
+        "main"
+      ]
     },
     {
+      "detail": "A220 62%",
       "id": "A18",
-      "name": "Grouping changes order only, not values",
+      "name": "Grouping changes order, not values",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main",
+        "Group by → WBS"
+      ]
     },
     {
+      "detail": "first=A100 A220=62%",
       "id": "A19",
       "name": "Sorting reorders without changing values",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main",
+        "click the % complete column header",
+        "click Group & sort",
+        "Sort by → ID",
+        "Direction → ascending",
+        "group & sort → Apply"
+      ]
     },
     {
+      "detail": "A100,A110,A120,A200,A210,A220,A230,A240,A300,A310,A400,A410,",
       "id": "A20",
       "name": "Returning to WBS restores hierarchy order",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main",
+        "navigate #/engineering/wbs",
+        "navigate #/engineering/activities"
+      ]
     },
     {
+      "detail": "ids=A220 wbs=CW-200/CW-220/CW-221",
       "id": "A21",
-      "name": "Search filters to the matching activity and ancestors",
+      "name": "Search filters to the match and its ancestors",
       "pass": true,
-      "detail": "A220"
+      "steps": [
+        "main",
+        "type 'piling' in the activity search"
+      ]
     },
     {
+      "detail": "activities=17",
       "id": "A22",
       "name": "Clearing filters restores all activities",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main",
+        "click Clear"
+      ]
     },
     {
+      "detail": "bars=16 classes=bar--code-civ,bar--code-env,bar--code-mep,bar--code-pm,bar--code-prc,bar--code-sys",
       "id": "A23",
-      "name": "Bar styles recolour bars by discipline",
+      "name": "Bar styles recolour bars by activity code",
       "pass": true,
-      "detail": "bars=16 classes=bar--code-pm,bar--code-civ,bar--code-prc,bar--code-env,bar--code-mep,bar--code-sys"
+      "steps": [
+        "main",
+        "click Bar styles",
+        "Bar style → activity code",
+        "bar styles → Apply",
+        "click Bar styles",
+        "Bar style → status",
+        "bar styles → Apply"
+      ]
     },
     {
+      "detail": "before=16 after=0",
       "id": "A24",
       "name": "Relationship lines can be switched off",
       "pass": true,
-      "detail": "links=0"
+      "steps": [
+        "main",
+        "click Bar styles",
+        "uncheck Show relationship lines",
+        "bar styles → Apply",
+        "click Bar styles",
+        "re-check Show relationship lines",
+        "bar styles → Apply"
+      ]
     },
     {
+      "detail": "links=16",
       "id": "A25",
       "name": "Relationship lines restore",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main"
+      ]
     },
     {
+      "detail": "bars=16",
       "id": "A26",
       "name": "Status bar style is applied",
       "pass": true,
-      "detail": "bars=16"
+      "steps": [
+        "main"
+      ]
     },
     {
-      "id": "A27",
-      "name": "Undo restores the previous view state",
-      "pass": true,
-      "detail": "collapsed=15"
-    },
-    {
-      "id": "A28",
-      "name": "Copy produces clipboard feedback",
-      "pass": true,
-      "detail": "Copy1 row(s) copied as tab-separated text."
-    },
-    {
-      "id": "A29",
-      "name": "Paste is present and explains the read-only contract",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A30",
-      "name": "Delete is present and explains the read-only contract",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A31",
-      "name": "Activity-code dictionary is available",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A32",
-      "name": "A project code value can be defined in-session",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A33",
-      "name": "UDF definitions are available",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A34",
-      "name": "Column visibility can be changed",
-      "pass": true,
-      "detail": "9→8"
-    },
-    {
-      "id": "A35",
-      "name": "Baselines page shows every activity variance",
-      "pass": true,
-      "detail": "rows=17"
-    },
-    {
-      "id": "A36",
-      "name": "Relationship register lists all links",
-      "pass": true,
-      "detail": "rows=16"
-    },
-    {
-      "id": "A37",
-      "name": "Add relationship appends to the register",
-      "pass": true,
-      "detail": "rows=17"
-    },
-    {
-      "id": "A38",
-      "name": "Duplicate relationship is rejected",
-      "pass": true,
-      "detail": "Add relationshipThat relationship already exists."
-    },
-    {
-      "id": "A39",
-      "name": "Cycle-creating relationship is rejected",
-      "pass": true,
-      "detail": "Add relationshipThat link would create a logic loop."
-    },
-    {
-      "id": "A40",
-      "name": "Collapsed branch persists across reload",
-      "pass": true,
-      "detail": "activities=15"
-    },
-    {
-      "id": "A41",
-      "name": "Expand all restores every activity",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A42",
-      "name": "Mobile keeps the full command bar reachable",
-      "pass": true,
-      "detail": "cards=36"
-    },
-    {
-      "id": "A43",
-      "name": "Mobile WBS collapse hides descendants",
-      "pass": true,
-      "detail": "cards=27"
-    },
-    {
-      "id": "A44",
-      "name": "Mobile activity details open as a drawer with tabs",
-      "pass": true,
-      "detail": "tabs=6"
-    },
-    {
-      "id": "A45",
-      "name": "Mobile Gantt keeps labels and summary bars",
-      "pass": true,
-      "detail": "labels=36 summaries=19"
-    },
-    {
-      "id": "A46",
-      "name": "No console or page errors",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "id": "A47",
-      "name": "Activity right-click menu exposes the full command set",
-      "pass": true,
-      "detail": "items=8"
-    },
-    {
-      "id": "A48",
-      "name": "WBS right-click menu exposes expand/collapse",
-      "pass": true,
-      "detail": "\n      Collapse\n      Expand all\n      Collapse all\n      ActivitiesCW-200"
-    },
-    {
-      "id": "A49",
-      "name": "RTL and dark RTL mirror the workspace while the Gantt stays time-directed",
-      "pass": true,
-      "detail": "{\"dir\":\"rtl\",\"theme\":\"dark\",\"gantt\":\"ltr\",\"details\":true}"
-    },
-    {
+      "detail": "legend=1",
       "id": "A50",
       "name": "Gantt legend is shown by default",
       "pass": true,
-      "detail": ""
+      "steps": [
+        "main"
+      ]
     },
     {
+      "detail": "off=0 back=1",
       "id": "A51",
       "name": "Gantt legend can be hidden and restored",
       "pass": true,
-      "detail": "off=0"
+      "steps": [
+        "main",
+        "click Bar styles",
+        "uncheck Show legend",
+        "bar styles → Apply",
+        "click Bar styles",
+        "re-check Show legend",
+        "bar styles → Apply"
+      ]
     },
     {
+      "detail": "monthTicks=23 weekTicks=47 month=11",
       "id": "A52",
       "name": "Timescale zoom changes the tick density",
       "pass": true,
-      "detail": "month=23 week=47"
+      "steps": [
+        "main",
+        "click View → Split",
+        "click the Week zoom",
+        "click the Month zoom"
+      ]
     },
     {
-      "id": "A53",
-      "name": "Critical filter shows only critical activities",
+      "detail": "collapsed=12 afterUndo=17",
+      "id": "A27",
+      "name": "Undo restores the previous view state",
       "pass": true,
-      "detail": "rows=7/7"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click Undo in the command bar"
+      ]
     },
     {
-      "id": "A54",
-      "name": "Assigning an activity code recolours its bar",
-      "pass": true,
-      "detail": "code=MEP cls=gantt-bar bar--code-mep is-critical is-selected"
-    },
-    {
-      "id": "A55",
-      "name": "Command bar carries the five documented groups",
-      "pass": true,
-      "detail": "groups=5 buttons=20"
-    },
-    {
+      "detail": "collapsed=12 afterCtrlZ=17",
       "id": "A56",
       "name": "Keyboard Undo restores the collapsed branch",
       "pass": true,
-      "detail": "collapsed=15"
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "press ctrl+z"
+      ]
+    },
+    {
+      "detail": "activities=17",
+      "id": "A41",
+      "name": "Expand all restores every activity",
+      "pass": true,
+      "steps": [
+        "main",
+        "click the CW-200 caret (collapse)",
+        "click Expand all"
+      ]
+    },
+    {
+      "detail": "Copy1 row(s) copied as tab-separated text.",
+      "id": "A28",
+      "name": "Copy reports the clipboard payload",
+      "pass": true,
+      "steps": [
+        "main",
+        "click row A220",
+        "click Copy"
+      ]
+    },
+    {
+      "detail": "title=\"Paste copied cells into the selected rows. Values change in this browser session only; nothing is written to the project.\"",
+      "id": "A29",
+      "name": "Paste is present and states the session-only contract",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "title=\"Clear the selected cells in this session; project data is never written.\"",
+      "id": "A30",
+      "name": "Delete is present and states the session-only contract",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "editedCells=3 targetBefore=45% targetAfter=62% sourcePct=62% chip=\"3 cell(s) edited this session · not savedUndo\"",
+      "id": "A60",
+      "name": "Copy then Paste writes the cell block in session",
+      "pass": true,
+      "steps": [
+        "main",
+        "click View → Table",
+        "click the source row A220",
+        "click Copy",
+        "click the target row A230",
+        "click Paste",
+        "paste dialog → Paste"
+      ]
+    },
+    {
+      "detail": "pasted=62% afterUndo=45% restoredTo=45% editedCells=0 chip=false",
+      "id": "A61",
+      "name": "Undo restores the pasted cell values",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Undo",
+        "click View → Split"
+      ]
+    },
+    {
+      "detail": "cutRows=1 sourceBefore=35% sourceAfterMove=0% targetAfterMove=35% restored=35%",
+      "id": "A62",
+      "name": "Cut marks the source and Paste moves the cells",
+      "pass": true,
+      "steps": [
+        "main",
+        "click the source row A310",
+        "click Cut",
+        "click the target row A400",
+        "click Paste",
+        "paste dialog → Paste",
+        "click Undo",
+        "click Undo"
+      ]
+    },
+    {
+      "detail": "before=0% afterDelete=0% chip=\"2 cell(s) edited this session · not savedUndo\" restored=0%",
+      "id": "A63",
+      "name": "Delete clears cells in session, Undo restores them",
+      "pass": true,
+      "steps": [
+        "main",
+        "click row A500",
+        "click Delete",
+        "delete dialog → Delete",
+        "click Undo"
+      ]
+    },
+    {
+      "detail": "chips=9 sets=discipline,phase",
+      "id": "A31",
+      "name": "Activity-code dictionary is available",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Activity codes",
+        "dialog → close"
+      ]
+    },
+    {
+      "detail": "newChips=1",
+      "id": "A32",
+      "name": "A project code value can be defined in-session",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Activity codes",
+        "Code set → discipline",
+        "Code = PRT",
+        "Name",
+        "activity codes → Add",
+        "reopen Activity codes",
+        "dialog → close"
+      ]
+    },
+    {
+      "detail": "rows=3 heads=Name/Type names=Zonezone,Work packagepackage,Risk ratingrisk",
+      "id": "A33",
+      "name": "UDF definitions are available",
+      "pass": true,
+      "steps": [
+        "main",
+        "click User-defined fields",
+        "dialog → close"
+      ]
+    },
+    {
+      "detail": "14→13→14",
+      "id": "A34",
+      "name": "Column visibility can be changed",
+      "pass": true,
+      "steps": [
+        "main",
+        "click View → Table",
+        "click Columns",
+        "uncheck the Status column",
+        "columns → Close",
+        "click Columns",
+        "re-check the Status column",
+        "columns → Close",
+        "click View → Split"
+      ]
+    },
+    {
+      "detail": "rows=7/7",
+      "id": "A53",
+      "name": "Critical filter shows only critical activities",
+      "pass": true,
+      "steps": [
+        "main",
+        "click the Critical status chip",
+        "click Clear"
+      ]
+    },
+    {
+      "detail": "code=SYS→MEP mepBars=2→3 bar=gantt-bar bar--code-mep is-critical is-selected",
+      "id": "A54",
+      "name": "Assigning an activity code recolours its bar",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Bar styles",
+        "Bar style → activity code",
+        "bar styles → Apply",
+        "open details of A600",
+        "click the Codes tab",
+        "A600 discipline → MEP",
+        "restore A600 discipline → SYS",
+        "close details",
+        "click Bar styles",
+        "Bar style → status",
+        "bar styles → Apply"
+      ]
+    },
+    {
+      "detail": "rows=17",
+      "id": "A35",
+      "name": "Baselines page shows every activity variance",
+      "pass": true,
+      "steps": [
+        "main",
+        "navigate #/engineering/baselines",
+        "navigate #/engineering/activities"
+      ]
+    },
+    {
+      "detail": "rows=16 removeActions=16",
+      "id": "A36",
+      "name": "Relationship register lists every link",
+      "pass": true,
+      "steps": [
+        "main",
+        "navigate #/engineering/relationships"
+      ]
+    },
+    {
+      "detail": "rows=17 added=true",
+      "id": "A37",
+      "name": "Adding a relationship appends to the register",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Add relationship",
+        "Predecessor → A100",
+        "Successor → A120",
+        "Type → FS",
+        "add relationship → Add"
+      ]
+    },
+    {
+      "detail": "Add relationshipThat relationship already exists.  rows=17",
+      "id": "A38",
+      "name": "Duplicate relationship is rejected",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Add relationship",
+        "Predecessor → A100",
+        "Successor → A120",
+        "Type → FS",
+        "add relationship → Add"
+      ]
+    },
+    {
+      "detail": "Add relationshipThat link would create a logic loop.  rows=17→16",
+      "id": "A39",
+      "name": "Cycle-creating relationship is rejected",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Add relationship",
+        "Predecessor → A120",
+        "Successor → A100",
+        "Type → FS",
+        "add relationship → Add",
+        "remove the test link A100→A120"
+      ]
+    },
+    {
+      "detail": "items=9 missing=none list=Open details↵ / Relationships / Codes & UDF / Cut / Copy / Paste / Copy activity ID / Set baseline / Delete",
+      "id": "A47",
+      "name": "Activity right-click menu exposes the command set",
+      "pass": true,
+      "steps": [
+        "main",
+        "navigate #/engineering/activities",
+        "right-click row A220"
+      ]
+    },
+    {
+      "detail": "Collapse / Expand all / Collapse all / Activities",
+      "id": "A48",
+      "name": "WBS right-click menu exposes expand and collapse",
+      "pass": true,
+      "steps": [
+        "main",
+        "navigate #/engineering/wbs",
+        "right-click the CW-200 row",
+        "navigate #/engineering/activities"
+      ]
+    },
+    {
+      "detail": "bars=0 rows=36",
+      "id": "A57",
+      "name": "Toolbars can be hidden and shown again",
+      "pass": true,
+      "steps": [
+        "main",
+        "click the Toolbars chip",
+        "untick Command, Filter and View bar",
+        "toolbars dialog → Apply",
+        "click the Toolbars chip in the header",
+        "tick tbCommand",
+        "tick tbFilter",
+        "tick tbView",
+        "toolbars dialog → Apply"
+      ]
+    },
+    {
+      "detail": "stored={\"command\":true,\"filter\":true,\"view\":true} restoreChip=true cmdbar=1",
+      "id": "A58",
+      "name": "Toolbar visibility is stored for the session",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "hidden=0 restoreChipStillVisible=true afterUndo=1",
+      "id": "A59",
+      "name": "Undo brings a hidden toolbar back",
+      "pass": true,
+      "steps": [
+        "main",
+        "click the Toolbars chip",
+        "untick View bar",
+        "toolbars dialog → Apply",
+        "click Undo in the command bar"
+      ]
+    },
+    {
+      "detail": "accent=#1976d2 radius=calc(7px * 1) gap=calc(8px * 1) {\"canvas\":\"rgb(244, 246, 249)\",\"cellPadX\":\"8px\",\"rowH\":\"29px\",\"radius\":0}",
+      "id": "A65",
+      "name": "Nudge variables default to the approved design values",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "{\"base\":{\"pad\":\"8px\",\"canvas\":\"rgb(244, 246, 249)\"},\"during\":{\"pad\":\"16px\",\"canvas\":\"rgb(255, 238, 0)\"},\"after\":{\"pad\":\"8px\",\"canvas\":\"rgb(244, 246, 249)\"}}",
+      "id": "A66",
+      "name": "Nudge overrides change the render and revert cleanly",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "",
+      "id": "A46",
+      "name": "No page errors during the functional pass",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "editedCells=3 collapsed={\"W2-2\":true} toolbars={\"command\":true,\"filter\":true,\"view\":false}",
+      "id": "A40prep",
+      "name": "Leave a reload probe in place",
+      "pass": true,
+      "steps": [
+        "main",
+        "click row A300",
+        "click Copy",
+        "click row A310",
+        "click Paste",
+        "paste dialog → Paste",
+        "click the CW-220 caret (collapse)",
+        "click the Toolbars chip",
+        "untick View bar for the probe",
+        "toolbars dialog → Apply"
+      ]
+    },
+    {
+      "detail": "activities=14 hidden=A220,A230,A240",
+      "id": "A40",
+      "name": "Collapsed branch persists across reload",
+      "pass": true,
+      "steps": [
+        "reload",
+        "click Expand all"
+      ]
+    },
+    {
+      "detail": "editedCells=0 A310=35% storedEdits=null",
+      "id": "A64",
+      "name": "Session cell edits do not survive a reload",
+      "pass": true,
+      "steps": [
+        "reload"
+      ]
+    },
+    {
+      "detail": "stored={\"command\":true,\"filter\":true,\"view\":false} viewbar=0 restoreChip=true",
+      "id": "A67",
+      "name": "Toolbar visibility persists across reload",
+      "pass": true,
+      "steps": [
+        "reload",
+        "click the Toolbars chip in the header",
+        "tick tbView",
+        "toolbars dialog → Apply"
+      ]
+    },
+    {
+      "detail": "device=mobile overflowX=auto buttons=20/21 clipped=0 scroll=1802>285 cards=36 (wbs=19 act=17) grid=hidden",
+      "id": "A42",
+      "name": "Mobile shows the workspace as cards under a reachable command bar",
+      "pass": true,
+      "steps": [
+        "mobile",
+        "click the mobile preview-device button"
+      ]
+    },
+    {
+      "detail": "cards=36→27 hiddenActs=5/5 hiddenWbs=4/4",
+      "id": "A43",
+      "name": "Mobile WBS collapse hides its branch cards",
+      "pass": true,
+      "steps": [
+        "mobile",
+        "tap the CW-200 card (collapse)",
+        "tap the CW-200 card (expand)"
+      ]
+    },
+    {
+      "detail": "device=mobile tabs=6 general,relationships,resources,costs,codes,calendar",
+      "id": "A44",
+      "name": "Mobile activity details open as a drawer with tabs",
+      "pass": true,
+      "steps": [
+        "mobile",
+        "tap the A220 card",
+        "close the drawer"
+      ]
+    },
+    {
+      "detail": "device=mobile labels=36 summaries=19",
+      "id": "A45",
+      "name": "Mobile Gantt keeps labels and summary bars",
+      "pass": true,
+      "steps": [
+        "mobile",
+        "navigate #/engineering/gantt",
+        "navigate #/engineering/activities",
+        "click the desktop preview-device button"
+      ]
+    },
+    {
+      "detail": "{\"dir\":\"rtl\",\"theme\":\"dark\",\"gantt\":\"ltr\",\"details\":true,\"font\":\"Vazirmatn, Inter, system\"}",
+      "id": "A49",
+      "name": "RTL and dark mirror the workspace, the Gantt stays time-directed",
+      "pass": true,
+      "steps": [
+        "rtl",
+        "navigate #/settings",
+        "switch the UI language to فارسی",
+        "switch to the dark theme",
+        "navigate #/engineering/activities",
+        "open details",
+        "close details",
+        "navigate #/settings",
+        "restore English",
+        "restore the light theme",
+        "navigate #/engineering/activities"
+      ]
+    },
+    {
+      "detail": "{\"compact\":{\"h\":29,\"pad\":8,\"token\":8},\"standard\":{\"h\":36,\"pad\":12,\"token\":12},\"comfortable\":{\"h\":44,\"pad\":14,\"token\":14}}",
+      "id": "A68",
+      "name": "Density preference reaches the Engineering grid",
+      "pass": true,
+      "steps": [
+        "nudge",
+        "click the desktop preview-device button",
+        "click View → Table so the grid is on screen",
+        "click Density → compact",
+        "click Density → comfortable",
+        "click Density → standard",
+        "restore Density → Compact",
+        "click View → Split"
+      ]
     }
   ]
 }

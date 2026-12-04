@@ -1,0 +1,993 @@
+/* ==========================================================================
+   CUBI Engineering prototype — functional acceptance checks (A01…A68)
+   --------------------------------------------------------------------------
+   Runs inside the prototype page itself. No Playwright, no npm install, no
+   build step: open the prototype at http://localhost:4173/#/engineering/activities,
+   paste this file into the Browser console (or inject it through any
+   script-evaluation API) and drive it with the globals below.
+
+     __cubiEngRun({ phase: "main" })     start a phase, returns immediately
+     __cubiEngProgress()                 { phase, done, count, total, pass, fail, current }
+     __cubiEngResults()                  [{ id, name, pass, detail, steps }]
+     __cubiEngReset()                    clear stored results
+     __cubiEngPhases                     ["main","reload","mobile","rtl","nudge"]
+
+   Phases run in that order and the driver reloads the page between them;
+   results accumulate in sessionStorage under "cubi-design-proto:acceptance:v1"
+   so they survive the reload. The "main" phase ends with a probe that leaves a
+   collapsed branch, three session cell edits and one hidden toolbar in place for
+   the "reload" phase to assert.
+
+   Every check drives a real control — click, change, keydown, contextmenu — and
+   reads back the rendered DOM, never a screenshot. The interaction path is
+   recorded per check in `steps`. A missing control throws and is recorded as a
+   failure instead of being skipped, so a green id always means the interaction
+   actually happened.
+
+   Expected counts come from the synthetic Northwind Rail dataset in
+   design/cubi-prototype/assets/js/data.js: 19 WBS nodes, 17 activities,
+   16 relationships.
+   ========================================================================== */
+
+(() => {
+  const KEY = "cubi-design-proto:acceptance:v1";
+  const ENG_VIEW_KEY = "cubi-design-proto:eng-view:v1";
+  /* app.js keeps the shipped defaults (theme, language, density, device) in localStorage under this
+     key, so a run that claims to measure defaults has to clear it too, not only session view state. */
+  const PREF_KEY = "cubi-design-proto:v1";
+  const WBS_CODES = "PM-100,PM-110,PM-120,CW-200,CW-210,CW-220,CW-221,CW-222,PR-300,PR-310,PR-320,EN-400,EN-410,EN-420,ME-500,ME-510,SY-600,SY-610,SY-620";
+  const ACT_IDS = "A100,A110,A120,A200,A210,A220,A230,A240,A300,A310,A400,A410,A500,A510,A600,A610,M700";
+  const CW200_KIDS = ["A200", "A210", "A220", "A230", "A240"];
+  const PHASES = ["main", "reload", "mobile", "rtl", "nudge"];
+
+  /* -------------------------------- store ---------------------------------- */
+  const load = () => {
+    let v = null;
+    try { v = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { v = null; }
+    return v && v.results ? v : { results: [], pageErrors: [] };
+  };
+  const save = (v) => { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage disabled */ } };
+
+  let watching = false;
+  function watch() {
+    if (watching) return;
+    watching = true;
+    addEventListener("error", (e) => {
+      const s = load();
+      s.pageErrors.push(String((e && (e.message || e.filename)) || e).slice(0, 240));
+      save(s);
+    });
+    addEventListener("unhandledrejection", (e) => {
+      const s = load();
+      s.pageErrors.push("rejection: " + String((e && e.reason && e.reason.message) || (e && e.reason) || "").slice(0, 240));
+      save(s);
+    });
+  }
+
+  /* ------------------------------- helpers --------------------------------- */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  /* One task-queue turn, resolved by a MessageChannel instead of a timer: an automation tab that is
+     not visible aligns setTimeout wake-ups to whole seconds and never fires requestAnimationFrame. */
+  const turn = () => new Promise((r) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => { ch.port1.close(); r(); };
+    setTimeout(r, 1500);
+    ch.port2.postMessage(0);
+  });
+  const txt = (el) => (el ? String(el.textContent).trim().replace(/\s+/g, " ") : "");
+  const actIds = () => $$(".row-activity .id").map(txt);
+  const cards = () => $$(".m-wbs, .m-act");
+  const bars = () => $$(".gantt-bar");
+  const ok = (cond, detail) => ({ pass: !!cond, detail: detail == null ? "" : String(detail).slice(0, 320) });
+  /* Token values can be "7px" or "calc(7px * 1)"; pull the pixel number out of either. */
+  const num = (v) => { const m = /(-?[\d.]+)px/.exec(String(v == null ? "" : v)); return m ? parseFloat(m[1]) : NaN; };
+  const stored = () => { try { return JSON.parse(sessionStorage.getItem(ENG_VIEW_KEY) || "{}"); } catch { return {}; } };
+
+  let steps = [];
+  const step = (s) => { steps.push(s); if (steps.length > 14) steps.shift(); };
+  /* Values one check has to hand to the next (e.g. the pre-paste cell value Undo must restore).
+     Checks that can run standalone treat a missing entry as "no reference, assert the change". */
+  const probe = {};
+
+  async function settle(ms) {
+    /* The app renders synchronously from state, so one macrotask is enough to observe the result.
+       In a hidden automation tab that macrotask is throttled to ~1 s and rAF never fires, so use a
+       MessageChannel turn there; the visible-tab path keeps the documented timing. */
+    await (document.visibilityState === "visible" ? sleep(ms == null ? 40 : ms) : turn());
+  }
+
+  async function go(hash) {
+    if ((location.hash || "#/") !== hash) {
+      step("navigate " + hash);
+      location.hash = hash;
+      await settle(140);
+    } else await settle();
+  }
+
+  async function click(sel, label) {
+    const el = typeof sel === "string" ? $(sel) : sel;
+    if (!el) throw new Error("control not found: " + sel);
+    step(label || "click " + sel);
+    el.click();
+    await settle();
+    return el;
+  }
+
+  async function setVal(sel, value, label) {
+    const el = $(sel);
+    if (!el) throw new Error("control not found: " + sel);
+    el.focus();
+    if (el.type === "checkbox" || el.type === "radio") {
+      el.checked = value !== false;
+      step(label || `${value === false ? "uncheck" : "select"} ${sel}`);
+    } else {
+      el.value = value;
+      step(label || `set ${sel} = ${value}`);
+    }
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle(90);
+    return el;
+  }
+
+  /* Some grid checkboxes apply their effect from a delegated click handler rather than a change
+     event, so toggling one has to be a real click on the box. */
+  async function clickBox(sel, want, label) {
+    const el = $(sel);
+    if (!el) throw new Error("control not found: " + sel);
+    if (!!el.checked !== !!want) await click(el, label);
+    else step((label || "toggle " + sel) + " (already " + (want ? "on" : "off") + ")");
+    await settle();
+    return el;
+  }
+
+  async function press(key, mod) {    const opts = { key, bubbles: true, cancelable: true };
+    if (mod === "ctrl") opts.ctrlKey = true;
+    step(`press ${mod ? mod + "+" : ""}${key}`);
+    document.dispatchEvent(new KeyboardEvent("keydown", opts));
+    await settle(90);
+  }
+
+  async function contextMenu(sel, label) {
+    const el = $(sel);
+    if (!el) throw new Error("control not found: " + sel);
+    step(label || "right-click " + sel);
+    const box = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent("contextmenu", {
+      bubbles: true, cancelable: true, clientX: box.left + 14, clientY: box.top + Math.min(10, box.height / 2),
+    }));
+    await settle();
+  }
+
+  const dlg = (sel) => $(`#dialog-root ${sel}`);
+  const confirm = (label) => click('#dialog-root [data-action="dialog-confirm"]', label || "dialog → confirm");
+  const cancel = () => click('#dialog-root [data-action="dialog-cancel"]', "dialog → close");
+  const toasts = () => $$("#toast-root .toast").map(txt).join(" | ").slice(0, 300);
+  /* Toasts auto-dismiss on a timer. A hidden automation tab throttles that timer, so feedback from
+     an earlier check would still be on screen and leak into the next check's toast assertion.
+     Feedback is transient UI, not state, so dropping it between checks keeps the claim honest. */
+  const clearToasts = () => $$("#toast-root .toast").forEach((el) => el.remove());
+
+  async function closeOverlays() {
+    if ($(".menu")) { document.body.click(); await settle(); }
+    if ($("#dialog-root .dialog")) await cancel();
+  }
+
+  async function wbsRow(code) {
+    const row = $$(".row-wbs").find((r) => txt($(".pkg-code", r)) === code);
+    if (!row) throw new Error("WBS row not found: " + code);
+    return row;
+  }
+
+  /* The device switch is a plain click handler, so a click that lands while an overlay is open only
+     dismisses that overlay. Switch, read body[data-device] back, close anything still open and retry
+     once — otherwise a later mobile-only assertion would silently measure the desktop markup. */
+  async function setDevice(want) {
+    await click(`[data-device-btn="${want}"]`, `click the ${want} preview-device button`);
+    if (document.body.dataset.device === want) return document.body.dataset.device;
+    step(`device is still ${document.body.dataset.device}; dismiss overlays and click it again`);
+    await closeOverlays();
+    await click(`[data-device-btn="${want}"]`, `click the ${want} preview-device button (retry)`);
+    return document.body.dataset.device;
+  }
+
+  /* Mobile cards: WBS nodes render as .m-wbs buttons and activities as .m-act buttons, both inside
+     the Activities workspace. The WBS explorer page has no mobile card variant (documented gap). */
+  const wbsCard = (code) => $$(".m-wbs").find((c) => txt($(".m-wbs__code", c)) === code);
+  async function collapse(code) {
+    const row = await wbsRow(code);
+    if (row.getAttribute("aria-expanded") === "false") return;
+    await click($(".wbs-caret", row), `click the ${code} caret (collapse)`);
+  }
+  async function expand(code) {
+    const row = await wbsRow(code);
+    if (row.getAttribute("aria-expanded") === "true") return;
+    await click($(".wbs-caret", row), `click the ${code} caret (expand)`);
+  }
+
+  async function restoreToolbars() {
+    const chip = $('.eng-head__actions [data-action="toolbars"]');
+    if (!chip) throw new Error("restore entry (.eng-head__actions [data-action=toolbars]) missing");
+    await click(chip, "click the Toolbars chip in the header");
+    for (const f of ["tbCommand", "tbFilter", "tbView"]) {
+      const box = dlg(`input[data-field="${f}"]`);
+      if (box && !box.checked) { box.checked = true; step("tick " + f); }
+    }
+    await confirm("toolbars dialog → Apply");
+  }
+
+  /* The timescale control lives in the View bar and only renders for the split/Gantt layouts, so a
+     check that uses it has to make sure neither of those product preferences is switched off. */
+  async function ensureViewbar() {
+    await go("#/engineering/activities");
+    if ((stored().toolbars || {}).view === false || !$(".eng-viewbar")) await restoreToolbars();
+    if (!$('[data-action="gantt-zoom"]') && $('[data-action="eng-view"][data-view="split"]')) {
+      await click('[data-action="eng-view"][data-view="split"]', "click View → Split");
+    }
+    if (!$(".eng-viewbar")) throw new Error("the View bar is not rendered");
+  }
+
+  async function resetView() {    await go("#/engineering/activities");
+    await closeOverlays();
+    const t = (stored().toolbars) || { command: true, filter: true, view: true };
+    if (t.command === false || t.filter === false || t.view === false) await restoreToolbars();
+    if ($$(".row-activity").length !== 17) await click('[data-action="expand-all"]', "click Expand all");
+    if ($('[data-action="clear-filters"]')) await click('[data-action="clear-filters"]', "click Clear");
+    if ($("#group-by") && $("#group-by").value !== "wbs") await setVal("#group-by", "wbs", "Group by → WBS");
+    if (state_sortKey() && state_sortKey() !== "id") {
+      await click('[data-action="group-sort"]', "click Group & sort");
+      await setVal('#dialog-root [data-field="sortKey"]', "id", "sort by ID");
+      await confirm("group & sort → Apply");
+    }
+    if ($('input[data-action="row-select"]:checked')) await click('[data-action="select-all"]', "clear row selection");
+    if ($('#details-panel')) await click('#details-panel [data-action="toggle-details"]', "close details");
+  }
+  const state_sortKey = () => {
+    const th = $('.dt th[aria-sort]:not([aria-sort="none"])');
+    return th ? th.dataset.key : null;
+  };
+
+  async function selectRow(id, label) {
+    const row = $(`.row-activity[data-id="${id}"]`);
+    if (!row) throw new Error("activity row not found: " + id);
+    await click(row, label || `click row ${id}`);
+    return row;
+  }
+  const pctOf = (id) => txt($(".pct-cell", $(`.row-activity[data-id="${id}"]`)));
+  const cellEdited = () => $$(".dt td.cell-edited").length;
+  /* The relationship register page renders the logic register as a plain table; each row's Remove
+     button carries the pair, which is the stable handle for "this exact link exists". */
+  const REL_BASE = 16;
+  const relRows = () => $$(".dt tbody tr");
+  const relRow = (from, to) => {
+    const btn = $(`[data-action="rel-remove"][data-from="${from}"][data-to="${to}"]`);
+    return btn ? btn.closest("tr") : null;
+  };
+  async function addRelationship(from, to, type) {
+    await click('[data-action="add-relationship"]', "click Add relationship");
+    await setVal('#dialog-root [data-field="from"]', from, `Predecessor → ${from}`);
+    await setVal('#dialog-root [data-field="to"]', to, `Successor → ${to}`);
+    if (type) await setVal('#dialog-root [data-field="type"]', type, `Type → ${type}`);
+    await confirm("add relationship → Add");
+  }
+
+  /* -------------------------------- checks --------------------------------- */
+  const main = [
+    { id: "A55", name: "Command bar carries the documented groups", run: async () => {
+      /* Entry point for the phase: put the workspace back at the shipped defaults so the
+         structural checks that follow read the full dataset, not a leftover session state. */
+      await resetView();
+      const groups = $$(".cmdbar .cmdbar__group").length;
+      const buttons = $$(".cmdbar .cmd-btn").length;
+      return ok(groups >= 5 && buttons >= 20, `groups=${groups} buttons=${buttons}`);
+    } },
+    { id: "A01", name: "Multi-level WBS renders 19 nodes", run: async () => {
+      await go("#/engineering/wbs");
+      const codes = $$(".row-wbs .pkg-code").map(txt);
+      return ok(codes.length === 19 && codes.join(",") === WBS_CODES, codes.join(","));
+    } },
+    { id: "A02", name: "All 17 activities render in WBS order", run: async () => {
+      await go("#/engineering/activities");
+      const ids = actIds();
+      return ok(ids.length === 17 && ids.join(",") === ACT_IDS, ids.join(","));
+    } },
+    { id: "A03", name: "Activity rows carry WBS indentation", run: async () => {
+      const pads = $$(".row-activity .act-name").map((e) => e.style.paddingInlineStart || getComputedStyle(e).paddingInlineStart);
+      const uniq = Array.from(new Set(pads)).sort((a, b) => parseFloat(a) - parseFloat(b));
+      const stepped = uniq.every((p) => p.endsWith("px") && parseInt(p, 10) % 16 === 0);
+      const byDepth = CW200_KIDS.slice(0, 3).map((id) => {
+        const nameEl = $(`.row-activity[data-id="${id}"] .act-name`);
+        return `${id}=${nameEl && (nameEl.style.paddingInlineStart || getComputedStyle(nameEl).paddingInlineStart)}`;
+      });
+      return ok(uniq.length >= 2 && stepped && uniq.length <= 4, `${byDepth.join(" ")} steps=${uniq.join(",")}`);
+    } },
+    { id: "A04", name: "Grid and Gantt share one row model", run: async () => {
+      const g = $$(".dt tbody tr").length, r = $$(".gantt__row").length, b = bars().length;
+      return ok(g === 36 && g === r && b === r - 1, `grid=${g} ganttRows=${r} bars=${b}`);
+    } },
+    { id: "A05", name: "Collapsing CW-200 hides only its subtree", run: async () => {
+      await collapse("CW-200");
+      const ids = actIds();
+      const res = ok(ids.length === 12 && CW200_KIDS.every((x) => !ids.includes(x)), `activities=${ids.length}`);
+      await expand("CW-200");
+      return res;
+    } },
+    { id: "A06", name: "Collapsed subtree removes its WBS rows", run: async () => {
+      await collapse("CW-200");
+      const res = ok($$(".row-wbs").length === 15, `wbs=${$$(".row-wbs").length}`);
+      await expand("CW-200");
+      return res;
+    } },
+    { id: "A07", name: "Gantt hides the collapsed child rows", run: async () => {
+      await collapse("CW-200");
+      const res = ok($$(".gantt__row").length === 27, `ganttRows=${$$(".gantt__row").length}`);
+      await expand("CW-200");
+      return res;
+    } },
+    { id: "A08", name: "Gantt summary bar count follows the collapse", run: async () => {
+      await collapse("CW-200");
+      const res = ok($$(".gantt-bar--summary").length === 15, `summaries=${$$(".gantt-bar--summary").length}`);
+      await expand("CW-200");
+      return res;
+    } },
+    { id: "A09", name: "Expanding restores the original order", run: async () => {
+      await collapse("CW-200"); await expand("CW-200");
+      const ids = actIds();
+      return ok(ids.join(",") === ACT_IDS, `${ids.length} ids`);
+    } },
+    { id: "A10", name: "Summary bar spans the activities it rolls up", run: async () => {
+      await expand("CW-200");
+      const nameEl = $(".wbs-name", await wbsRow("CW-200"));
+      const name = String(nameEl.firstChild && nameEl.firstChild.nodeValue || txt(nameEl)).trim();
+      const kids = CW200_KIDS.map((id) => $(`.gantt-bar[data-id="${id}"]`)).filter(Boolean);
+      const left = Math.min(...kids.map((b) => b.getBoundingClientRect().left));
+      const right = Math.max(...kids.map((b) => b.getBoundingClientRect().right));
+      await collapse("CW-200");
+      const sum = $$(".gantt-bar--summary").find((b) => (b.title || "").startsWith(name));
+      const box = sum && sum.getBoundingClientRect();
+      const res = ok(box && box.left <= left + 1 && box.right >= right - 1,
+        JSON.stringify({ children: kids.length, summary: [Math.round(box.left), Math.round(box.right)], childrenSpan: [Math.round(left), Math.round(right)] }));
+      await expand("CW-200");
+      return res;
+    } },
+    { id: "A11", name: "Docked details open beside the workspace", run: async () => {
+      await click('.row-activity[data-id="A220"] [data-action="open-details"]', "click the activity name (open details)");
+      return ok($("#eng-dock") && $("#details-panel"), `dock=${!!$("#eng-dock")} panel=${!!$("#details-panel")}`);
+    } },
+    { id: "A12", name: "Details expose six specialised tabs", run: async () => {
+      const tabs = $$('#details-panel [role="tab"]').map((b) => b.dataset.tab);
+      return ok(tabs.length === 6, tabs.join(","));
+    } },
+    { id: "A13", name: "Relationships tab lists predecessor and successor", run: async () => {
+      await click('#details-panel [data-action="detail-tab"][data-tab="relationships"]', "click the Relationships tab");
+      return ok($$("#details-panel .rel-row").length >= 2, `rows=${$$("#details-panel .rel-row").length}`);
+    } },
+    { id: "A14", name: "Relationship type FS→SS is editable in the workspace", run: async () => {
+      const sel = $("#details-panel .rel-select");
+      if (!sel) throw new Error("no relationship select in the details panel");
+      const pair = `[data-from="${sel.dataset.from}"][data-to="${sel.dataset.to}"]`;
+      await setVal(`#details-panel .rel-select${pair}`, "SS", `relationship ${sel.dataset.from}→${sel.dataset.to} type → SS`);
+      const after = $(`#details-panel .rel-select${pair}`);
+      const res = ok(after && after.value === "SS", after && after.value);
+      await setVal(`#details-panel .rel-select${pair}`, "FS", "restore type FS");
+      return res;
+    } },
+    { id: "A15", name: "Lag / lead is editable in the workspace", run: async () => {
+      const inp = $("#details-panel .rel-lag");
+      if (!inp) throw new Error("no lag input in the details panel");
+      const original = inp.value;
+      const pair = `[data-from="${inp.dataset.from}"][data-to="${inp.dataset.to}"]`;
+      await setVal(`#details-panel .rel-lag${pair}`, "3", `lag ${inp.dataset.from}→${inp.dataset.to} → 3`);
+      const res = ok($(`#details-panel .rel-lag${pair}`).value === "3", $(`#details-panel .rel-lag${pair}`).value);
+      await setVal(`#details-panel .rel-lag${pair}`, original, `restore lag ${original}`);
+      return res;
+    } },
+    { id: "A16", name: "Grouping by discipline creates bands", run: async () => {
+      await click('#details-panel [data-action="toggle-details"]', "close details");
+      await setVal("#group-by", "discipline", "Group by → discipline");
+      return ok($$(".row-group").length >= 4, `groups=${$$(".row-group").length}`);
+    } },
+    { id: "A17", name: "Grouping keeps every activity", run: async () => {
+      const ids = actIds();
+      return ok(ids.length === 17 && ids.slice().sort().join(",") === ACT_IDS.split(",").sort().join(","), `ids=${ids.length}`);
+    } },
+    { id: "A18", name: "Grouping changes order, not values", run: async () => {
+      const pct = pctOf("A220");
+      const res = ok(pct.indexOf("62") !== -1, `A220 ${pct}`);
+      await setVal("#group-by", "wbs", "Group by → WBS");
+      return res;
+    } },
+    { id: "A19", name: "Sorting reorders without changing values", run: async () => {
+      await click('[data-action="sort"][data-key="pct"]', "click the % complete column header");
+      const ids = actIds();
+      const pct = pctOf("A220");
+      const res = ok(ids.join(",") !== ACT_IDS && pct.indexOf("62") !== -1, `first=${ids[0]} A220=${pct}`);
+      await click('[data-action="group-sort"]', "click Group & sort");
+      await setVal('#dialog-root [data-field="sortKey"]', "id", "Sort by → ID");
+      await setVal('#dialog-root [data-field="sortDir"]', "1", "Direction → ascending");
+      await confirm("group & sort → Apply");
+      return res;
+    } },
+    { id: "A20", name: "Returning to WBS restores hierarchy order", run: async () => {
+      await go("#/engineering/wbs"); await go("#/engineering/activities");
+      const ids = actIds();
+      return ok(ids.join(",") === ACT_IDS, ids.join(",").slice(0, 60));
+    } },
+    { id: "A21", name: "Search filters to the match and its ancestors", run: async () => {
+      await setVal("#eng-search", "piling", "type 'piling' in the activity search");
+      const ids = actIds();
+      const codes = $$(".row-wbs .pkg-code").map(txt);
+      return ok(ids.join(",") === "A220" && codes.includes("CW-200"), `ids=${ids.join(",")} wbs=${codes.join("/")}`);
+    } },
+    { id: "A22", name: "Clearing filters restores all activities", run: async () => {
+      await click('[data-action="clear-filters"]', "click Clear");
+      return ok(actIds().length === 17, `activities=${actIds().length}`);
+    } },
+    { id: "A23", name: "Bar styles recolour bars by activity code", run: async () => {
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="barStyle"][value="code"]', true, "Bar style → activity code");
+      await confirm("bar styles → Apply");
+      const cls = Array.from(new Set(bars().map((b) => (b.className.match(/bar--code-\w+/) || [])[0]).filter(Boolean)));
+      const styled = bars().filter((b) => /bar--code-/.test(b.className)).length;
+      const res = ok(styled >= 16 && cls.length >= 4, `bars=${styled} classes=${cls.sort().join(",")}`);
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="barStyle"][value="status"]', true, "Bar style → status");
+      await confirm("bar styles → Apply");
+      return res;
+    } },
+    { id: "A24", name: "Relationship lines can be switched off", run: async () => {
+      const before = $$(".gantt-links path").length;
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="showLinks"]', false, "uncheck Show relationship lines");
+      await confirm("bar styles → Apply");
+      const res = ok($$(".gantt-links path").length === 0, `before=${before} after=${$$(".gantt-links path").length}`);
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="showLinks"]', true, "re-check Show relationship lines");
+      await confirm("bar styles → Apply");
+      return res;
+    } },
+    { id: "A25", name: "Relationship lines restore", run: async () => ok($$(".gantt-links path").length === 16, `links=${$$(".gantt-links path").length}`) },
+    { id: "A26", name: "Status bar style is applied", run: async () => {
+      const styled = bars().filter((b) => /bar--status-/.test(b.className)).length;
+      return ok(styled >= 16, `bars=${styled}`);
+    } },
+    { id: "A50", name: "Gantt legend is shown by default", run: async () => ok($$(".gantt-legend").length === 1, `legend=${$$(".gantt-legend").length}`) },
+    { id: "A51", name: "Gantt legend can be hidden and restored", run: async () => {
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="showLegend"]', false, "uncheck Show legend");
+      await confirm("bar styles → Apply");
+      const off = $$(".gantt-legend").length;
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="showLegend"]', true, "re-check Show legend");
+      await confirm("bar styles → Apply");
+      return ok(off === 0 && $$(".gantt-legend").length === 1, `off=${off} back=${$$(".gantt-legend").length}`);
+    } },
+    { id: "A52", name: "Timescale zoom changes the tick density", run: async () => {
+      await ensureViewbar();
+      const month = $$(".gantt__months > *").length;
+      const ticks = $$(".gantt__ticks > *").length;
+      await click('[data-action="gantt-zoom"][data-zoom="week"]', "click the Week zoom");
+      const week = $$(".gantt__ticks > *").length;
+      const pressed = $('[data-action="gantt-zoom"][data-zoom="week"]').getAttribute("aria-pressed");
+      await click('[data-action="gantt-zoom"][data-zoom="month"]', "click the Month zoom");
+      return ok(week > ticks && pressed === "true" && $$(".gantt__ticks > *").length === ticks,
+        `monthTicks=${ticks} weekTicks=${week} month=${month}`);
+    } },
+    { id: "A27", name: "Undo restores the previous view state", run: async () => {
+      await collapse("CW-200");
+      const collapsed = actIds().length;
+      await click('[data-action="undo"]', "click Undo in the command bar");
+      const after = actIds().length;
+      return ok(collapsed === 12 && after === 17, `collapsed=${collapsed} afterUndo=${after}`);
+    } },
+    { id: "A56", name: "Keyboard Undo restores the collapsed branch", run: async () => {
+      await collapse("CW-200");
+      const collapsed = actIds().length;
+      await press("z", "ctrl");
+      const after = actIds().length;
+      return ok(collapsed === 12 && after === 17, `collapsed=${collapsed} afterCtrlZ=${after}`);
+    } },
+    { id: "A41", name: "Expand all restores every activity", run: async () => {
+      await collapse("CW-200");
+      await click('[data-action="expand-all"]', "click Expand all");
+      return ok(actIds().length === 17, `activities=${actIds().length}`);
+    } },
+    { id: "A28", name: "Copy reports the clipboard payload", run: async () => {
+      await selectRow("A220", "click row A220");
+      await click('[data-action="copy"]', "click Copy");
+      return ok(/copied/i.test(toasts()), toasts().slice(0, 140));
+    } },
+    { id: "A29", name: "Paste is present and states the session-only contract", run: async () => {
+      const b = $('.cmdbar [data-action="paste"]');
+      return ok(b && /session/i.test(b.title || ""), `title="${b && b.title}"`);
+    } },
+    { id: "A30", name: "Delete is present and states the session-only contract", run: async () => {
+      const b = $('.cmdbar [data-action="delete"]');
+      return ok(b && /session/i.test(b.title || ""), `title="${b && b.title}"`);
+    } },
+    { id: "A60", name: "Copy then Paste writes the cell block in session", run: async () => {
+      /* The block covers name, % complete and cost; the compact split layout deliberately drops the
+         cost column, so the paste is verified in the full Table layout where all three cells render. */
+      await ensureViewbar();
+      await click('[data-action="eng-view"][data-view="table"]', "click View → Table");
+      const source = { pct: pctOf("A220"), name: txt($(".act-name", $('.row-activity[data-id="A220"]'))) };
+      const before = pctOf("A230");
+      await selectRow("A220", "click the source row A220");
+      await click('[data-action="copy"]', "click Copy");
+      await selectRow("A230", "click the target row A230");
+      await click('[data-action="paste"]', "click Paste");
+      await confirm("paste dialog → Paste");
+      const chip = txt($('[data-role="session-chip"]'));
+      probe.a230Before = before;
+      return ok(cellEdited() === 3 && pctOf("A230") === source.pct && /Undo/.test(chip),
+        `editedCells=${cellEdited()} targetBefore=${before} targetAfter=${pctOf("A230")} sourcePct=${source.pct} chip="${chip}"`);
+    } },
+    { id: "A61", name: "Undo restores the pasted cell values", run: async () => {
+      const pasted = pctOf("A230");
+      const editedBefore = cellEdited();
+      await click('[data-action="undo"]', "click Undo");
+      const after = pctOf("A230");
+      const expect = probe.a230Before;
+      const res = ok(editedBefore === 3 && cellEdited() === 0 && !$('[data-role="session-chip"]') &&
+        after !== pasted && (expect == null || after === expect),
+        `pasted=${pasted} afterUndo=${after} restoredTo=${expect == null ? "n/a" : expect} editedCells=${cellEdited()} chip=${!!$('[data-role="session-chip"]')}`);
+      await click('[data-action="eng-view"][data-view="split"]', "click View → Split");
+      return res;
+    } },
+    { id: "A62", name: "Cut marks the source and Paste moves the cells", run: async () => {
+      const source = pctOf("A310");
+      await selectRow("A310", "click the source row A310");
+      await click('[data-action="cut"]', "click Cut");
+      const marked = $$(".dt tr.is-cut").length;
+      await selectRow("A400", "click the target row A400");
+      await click('[data-action="paste"]', "click Paste");
+      await confirm("paste dialog → Paste");
+      const after = { source: pctOf("A310"), target: pctOf("A400") };
+      await click('[data-action="undo"]', "click Undo");
+      await click('[data-action="undo"]', "click Undo");
+      return ok(marked === 1 && /^0/.test(after.source) && after.target === source && pctOf("A310") === source,
+        `cutRows=${marked} sourceBefore=${source} sourceAfterMove=${after.source} targetAfterMove=${after.target} restored=${pctOf("A310")}`);
+    } },
+    { id: "A63", name: "Delete clears cells in session, Undo restores them", run: async () => {
+      const before = pctOf("A500");
+      await selectRow("A500", "click row A500");
+      await click('[data-action="delete"]', "click Delete");
+      await confirm("delete dialog → Delete");
+      const cleared = pctOf("A500");
+      const chip = txt($('[data-role="session-chip"]'));
+      await click('[data-action="undo"]', "click Undo");
+      return ok(cleared === "0%" && /Undo/.test(chip) && pctOf("A500") === before,
+        `before=${before} afterDelete=${cleared} chip="${chip}" restored=${pctOf("A500")}`);
+    } },
+    { id: "A31", name: "Activity-code dictionary is available", run: async () => {
+      await click('[data-action="activity-codes"]', "click Activity codes");
+      const chips = $$("#dialog-root .code-chip");
+      const sets = $$('#dialog-root select[data-field="codeSet"] option').map((o) => o.value).filter(Boolean);
+      const res = ok(chips.length >= 8 && sets.length >= 2, `chips=${chips.length} sets=${sets.join(",")}`);
+      await cancel();
+      return res;
+    } },
+    { id: "A32", name: "A project code value can be defined in-session", run: async () => {
+      await click('[data-action="activity-codes"]', "click Activity codes");
+      await setVal('#dialog-root [data-field="codeSet"]', "discipline", "Code set → discipline");
+      await setVal('#dialog-root [data-field="codeValue"]', "PRT", "Code = PRT");
+      await setVal('#dialog-root [data-field="codeName"]', "Prototype check", "Name");
+      await confirm("activity codes → Add");
+      await click('[data-action="activity-codes"]', "reopen Activity codes");
+      const found = $$("#dialog-root .code-chip").filter((c) => txt(c).startsWith("PRT")).length;
+      await cancel();
+      return ok(found >= 1, `newChips=${found}`);
+    } },
+    { id: "A33", name: "UDF definitions are available", run: async () => {
+      await click('[data-action="udf"]', "click User-defined fields");
+      const rows = $$("#dialog-root tbody tr");
+      const heads = $$("#dialog-root thead th").map(txt);
+      const names = rows.map((r) => txt($("td", r))).join(",");
+      await cancel();
+      return ok(rows.length >= 3 && heads.length === 2 && /zone/i.test(names),
+        `rows=${rows.length} heads=${heads.join("/")} names=${names.slice(0, 80)}`);
+    } },
+    { id: "A34", name: "Column visibility can be changed", run: async () => {
+      /* The optional columns (WBS, baseline, cost, codes, UDF, status) are dropped from the compact
+         split layout by design, so the toggle is exercised in the full Table layout. */
+      await ensureViewbar();
+      await click('[data-action="eng-view"][data-view="table"]', "click View → Table");
+      const head = ".dt--eng thead th";
+      const before = $$(head).length;
+      await click('[data-action="columns"]', "click Columns");
+      await clickBox('#dialog-root input[data-action="toggle-column"][data-col="status"]', false, "uncheck the Status column");
+      await confirm("columns → Close");
+      const after = $$(head).length;
+      await click('[data-action="columns"]', "click Columns");
+      await clickBox('#dialog-root input[data-action="toggle-column"][data-col="status"]', true, "re-check the Status column");
+      await confirm("columns → Close");
+      const back = $$(head).length;
+      await click('[data-action="eng-view"][data-view="split"]', "click View → Split");
+      return ok(before >= 12 && after === before - 1 && back === before, `${before}→${after}→${back}`);
+    } },
+    { id: "A53", name: "Critical filter shows only critical activities", run: async () => {
+      await click('[data-action="eng-status"][data-status="critical"]', "click the Critical status chip");
+      const rows = $$(".row-activity");
+      const crit = rows.filter((r) => r.classList.contains("is-critical")).length;
+      const res = ok(rows.length > 0 && crit === rows.length, `rows=${crit}/${rows.length}`);
+      await click('[data-action="clear-filters"]', "click Clear");
+      return res;
+    } },
+    { id: "A54", name: "Assigning an activity code recolours its bar", run: async () => {
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="barStyle"][value="code"]', true, "Bar style → activity code");
+      await confirm("bar styles → Apply");
+      const mep = () => bars().filter((b) => b.classList.contains("bar--code-mep")).length;
+      const before = mep();
+      await click('.row-activity[data-id="A600"] [data-action="open-details"]', "open details of A600");
+      await click('#details-panel [data-action="detail-tab"][data-tab="codes"]', "click the Codes tab");
+      const sel = '#details-panel select[data-action="set-meta"][data-field="discipline"][data-id="A600"]';
+      const original = $(sel) && $(sel).value;
+      await setVal(sel, "MEP", "A600 discipline → MEP");
+      const cls = ($(`.gantt-bar[data-id="A600"]`) || {}).className;
+      const delta = mep() - before;
+      await setVal(sel, original, `restore A600 discipline → ${original}`);
+      await click('#details-panel [data-action="toggle-details"]', "close details");
+      await click('[data-action="bar-styles"]', "click Bar styles");
+      await setVal('#dialog-root input[data-field="barStyle"][value="status"]', true, "Bar style → status");
+      await confirm("bar styles → Apply");
+      return ok(/bar--code-mep/.test(cls || ""), `code=${original}→MEP mepBars=${before}→${before + delta} bar=${cls}`);
+    } },
+    { id: "A35", name: "Baselines page shows every activity variance", run: async () => {
+      await go("#/engineering/baselines");
+      const rows = $$(".dt tbody tr").length;
+      await go("#/engineering/activities");
+      return ok(rows === 17, `rows=${rows}`);
+    } },
+    { id: "A36", name: "Relationship register lists every link", run: async () => {
+      await go("#/engineering/relationships");
+      return ok(relRows().length === REL_BASE && $$('[data-action="rel-remove"]').length === REL_BASE,
+        `rows=${relRows().length} removeActions=${$$('[data-action="rel-remove"]').length}`);
+    } },
+    { id: "A37", name: "Adding a relationship appends to the register", run: async () => {
+      await addRelationship("A100", "A120", "FS");
+      const row = relRow("A100", "A120");
+      return ok(relRows().length === REL_BASE + 1 && !!row, `rows=${relRows().length} added=${!!row}`);
+    } },
+    { id: "A38", name: "Duplicate relationship is rejected", run: async () => {
+      await addRelationship("A100", "A120", "FS");
+      const feedback = toasts() + " " + txt($(".dialog"));
+      return ok(/already exists/i.test(feedback) && relRows().length === REL_BASE + 1,
+        `${feedback.slice(0, 140)} rows=${relRows().length}`);
+    } },
+    { id: "A39", name: "Cycle-creating relationship is rejected", run: async () => {
+      await addRelationship("A120", "A100", "FS");
+      const feedback = toasts() + " " + txt($(".dialog"));
+      const rejected = /logic loop|cycle/i.test(feedback);
+      if ($("#dialog-root .dialog")) await cancel();
+      const rowsBefore = relRows().length;
+      await click(`[data-action="rel-remove"][data-from="A100"][data-to="A120"]`, "remove the test link A100→A120");
+      if ($("#dialog-root .dialog")) await confirm("confirm removal");
+      return ok(rejected && rowsBefore === REL_BASE + 1 && relRows().length === REL_BASE,
+        `${feedback.slice(0, 110)} rows=${rowsBefore}→${relRows().length}`);
+    } },
+    { id: "A47", name: "Activity right-click menu exposes the command set", run: async () => {
+      await go("#/engineering/activities");
+      await contextMenu('.row-activity[data-id="A220"]', "right-click row A220");
+      /* Menu entries bind their command by index, so the honest handle is the command label.
+         This phase runs in the shipped English locale; the RTL phase covers the فارسی labels. */
+      const items = $$("#menu-root .menu__item").map(txt);
+      const wanted = ["open details", "relationships", "cut", "copy", "paste", "delete"];
+      const missing = wanted.filter((w) => !items.some((s) => s.toLowerCase().startsWith(w)));
+      const res = ok(items.length >= 8 && !missing.length,
+        `items=${items.length} missing=${missing.join(",") || "none"} list=${items.join(" / ").slice(0, 150)}`);
+      document.body.click();
+      await settle();
+      await closeOverlays();
+      return res;
+    } },
+    { id: "A48", name: "WBS right-click menu exposes expand and collapse", run: async () => {
+      await go("#/engineering/wbs");
+      await contextMenu('.row-wbs[data-node="W2"]', "right-click the CW-200 row");
+      const items = $$("#menu-root .menu__item").map(txt);
+      document.body.click();
+      await settle();
+      await go("#/engineering/activities");
+      return ok(/collapse/i.test(items.join(" ")) && items.some((i) => /expand all/i.test(i)) && items.some((i) => /activities/i.test(i)),
+        items.join(" / "));
+    } },
+    { id: "A57", name: "Toolbars can be hidden and shown again", run: async () => {
+      await click('.eng-head__actions [data-action="toolbars"]', "click the Toolbars chip");
+      const boxes = ["tbCommand", "tbFilter", "tbView"].map((f) => dlg(`input[data-field="${f}"]`));
+      if (boxes.some((b) => !b)) throw new Error("toolbar dialog fields missing");
+      boxes.forEach((b) => { b.checked = false; });
+      step("untick Command, Filter and View bar");
+      await confirm("toolbars dialog → Apply");
+      const hidden = $$(".cmdbar").length + $$(".eng-tools").length + $$(".eng-viewbar").length;
+      const rows = $$(".dt tbody tr").length;
+      const res = ok(hidden === 0 && rows === 36 && $$(".row-activity").length === 17, `bars=${hidden} rows=${rows}`);
+      await restoreToolbars();
+      return res;
+    } },
+    { id: "A58", name: "Toolbar visibility is stored for the session", run: async () => {
+      const t = stored().toolbars;
+      const chip = !!$('.eng-head__actions [data-action="toolbars"]');
+      return ok(t && Object.keys(t).length === 3 && chip && $$(".cmdbar").length === 1,
+        `stored=${JSON.stringify(t)} restoreChip=${chip} cmdbar=${$$(".cmdbar").length}`);
+    } },
+    { id: "A59", name: "Undo brings a hidden toolbar back", run: async () => {
+      await click('.eng-head__actions [data-action="toolbars"]', "click the Toolbars chip");
+      await setVal('#dialog-root input[data-field="tbView"]', false, "untick View bar");
+      await confirm("toolbars dialog → Apply");
+      const hidden = $$(".eng-viewbar").length;
+      const chip = !!$('.eng-head__actions [data-action="toolbars"]');
+      await click('[data-action="undo"]', "click Undo in the command bar");
+      return ok(hidden === 0 && chip && $$(".eng-viewbar").length === 1,
+        `hidden=${hidden} restoreChipStillVisible=${chip} afterUndo=${$$(".eng-viewbar").length}`);
+    } },
+    { id: "A65", name: "Nudge variables default to the approved design values", run: async () => {
+      const cs = getComputedStyle(document.documentElement);
+      const token = (v) => (cs.getPropertyValue(v) || "").trim().toLowerCase();
+      const cell = $(".dt tbody td:nth-child(2)"), row = $(".dt tbody tr"), bar = $(".cmdbar");
+      const applied = {
+        canvas: getComputedStyle(bar).backgroundColor,
+        cellPadX: getComputedStyle(cell).paddingLeft,
+        rowH: getComputedStyle(row).height,
+        radius: num(getComputedStyle(bar).borderRadius),
+      };
+      const wantPad = num(token("--cubi-cell-pad-x")) + "px";
+      const wantRow = num(token("--cubi-row-h")) + "px";
+      const wantRadius = num(token("--cubi-radius-md"));
+      return ok(token("--cubi-accent-solid") === "#1976d2" && token("--cubi-bg-canvas") === "#f4f6f9" &&
+        token("--cubi-bg-surface") === "#ffffff" && token("--cubi-text-primary") === "#101b2d" &&
+        wantRadius === 7 && applied.canvas === "rgb(244, 246, 249)" && applied.cellPadX === wantPad &&
+        applied.rowH === wantRow && applied.radius <= wantRadius,
+        `accent=${token("--cubi-accent-solid")} radius=${token("--cubi-radius-md")} gap=${token("--cubi-gap")} ${JSON.stringify(applied)}`);
+    } },
+    { id: "A66", name: "Nudge overrides change the render and revert cleanly", run: async () => {
+      const root = document.documentElement;
+      /* nth-child(2) on purpose: the first cell is the fixed-width select column, whose padding is
+         not the table token. The data cells are the ones that must follow --site-space. */
+      const cell = () => getComputedStyle($(".dt tbody td:nth-child(2)")).paddingLeft;
+      const base = { pad: cell(), canvas: getComputedStyle($(".cmdbar")).backgroundColor };
+      root.style.setProperty("--site-space", "2");
+      root.style.setProperty("--site-bg", "#ffee00");
+      await settle();
+      const during = { pad: cell(), canvas: getComputedStyle($(".cmdbar")).backgroundColor };
+      root.style.removeProperty("--site-space");
+      root.style.removeProperty("--site-bg");
+      await settle();
+      const after = { pad: cell(), canvas: getComputedStyle($(".cmdbar")).backgroundColor };
+      return ok(during.pad !== base.pad && during.canvas !== base.canvas && after.pad === base.pad && after.canvas === base.canvas,
+        JSON.stringify({ base, during, after }));
+    } },
+    { id: "A46", name: "No page errors during the functional pass", run: async () => {
+      const errs = load().pageErrors;
+      return ok(errs.length === 0, errs.slice(0, 3).join(" | "));
+    } },
+    { id: "A40prep", name: "Leave a reload probe in place", run: async () => {
+      await resetView();
+      await selectRow("A300", "click row A300");
+      await click('[data-action="copy"]', "click Copy");
+      await selectRow("A310", "click row A310");
+      await click('[data-action="paste"]', "click Paste");
+      await confirm("paste dialog → Paste");
+      const edited = cellEdited();
+      await collapse("CW-220");
+      await click('.eng-head__actions [data-action="toolbars"]', "click the Toolbars chip");
+      await setVal('#dialog-root input[data-field="tbView"]', false, "untick View bar for the probe");
+      await confirm("toolbars dialog → Apply");
+      const s = stored();
+      return ok(edited === 3 && Object.keys(s.collapsed || {}).length && s.toolbars && s.toolbars.view === false,
+        `editedCells=${edited} collapsed=${JSON.stringify(s.collapsed)} toolbars=${JSON.stringify(s.toolbars)}`);
+    } },
+  ];
+
+  const reloadPhase = [
+    { id: "A40", name: "Collapsed branch persists across reload", run: async () => {
+      await go("#/engineering/activities");
+      const ids = actIds();
+      /* CW-220 (Structures) rolls up A220 + A230 under CW-221 and A240 under CW-222, so a collapsed
+         CW-220 leaves 14 activity rows. */
+      const res = ok(ids.length === 14 && !ids.includes("A220") && !ids.includes("A230") && !ids.includes("A240"),
+        `activities=${ids.length} hidden=${["A220", "A230", "A240"].filter((x) => !ids.includes(x)).join(",")}`);
+      await click('[data-action="expand-all"]', "click Expand all");
+      return res;
+    } },
+    { id: "A64", name: "Session cell edits do not survive a reload", run: async () => {
+      const a310 = pctOf("A310");
+      return ok(cellEdited() === 0 && a310.indexOf("35") !== -1 && Object.keys(stored().edits || {}).length === 0,
+        `editedCells=${cellEdited()} A310=${a310} storedEdits=${JSON.stringify(stored().edits === undefined ? null : stored().edits)}`);
+    } },
+    { id: "A67", name: "Toolbar visibility persists across reload", run: async () => {
+      const t = stored().toolbars || {};
+      const viewbar = $$(".eng-viewbar").length;
+      const chip = !!$('.eng-head__actions [data-action="toolbars"]');
+      const res = ok(t.view === false && viewbar === 0 && chip, `stored=${JSON.stringify(t)} viewbar=${viewbar} restoreChip=${chip}`);
+      await restoreToolbars();
+      return res;
+    } },
+  ];
+
+  /* Mobile cards: tapping a WBS card toggles its branch. The workspace re-renders on every state
+     change, so the card has to be looked up again before the second tap. */
+  async function tapWbsCard(code) {
+    const card = wbsCard(code);
+    if (!card) throw new Error("mobile WBS card not found: " + code);
+    const collapsing = card.getAttribute("aria-expanded") !== "false";
+    await click(card, `tap the ${code} card (${collapsing ? "collapse" : "expand"})`);
+  }
+
+  const mobilePhase = [
+    { id: "A42", name: "Mobile shows the workspace as cards under a reachable command bar", run: async () => {
+      const device = await setDevice("mobile");
+      await go("#/engineering/activities");
+      const bar = $(".cmdbar");
+      const overflow = bar ? getComputedStyle(bar).overflowX : "";
+      const btns = $$(".cmdbar .cmd-btn");
+      /* Buttons the mobile stylesheet hides on purpose are not counted as clipped; of the ones that do
+         render, none may collapse to nothing. scrollWidth > clientWidth proves the bar scrolls to them. */
+      const onScreen = btns.filter((b) => b.offsetParent);
+      const clipped = onScreen.filter((b) => b.getBoundingClientRect().width <= 8).length;
+      const c = cards().length;
+      const scrolls = bar ? bar.scrollWidth > bar.clientWidth : false;
+      return ok(device === "mobile" && !!bar && overflow === "auto" && clipped === 0 && scrolls && c === 36 && !$(".dt tbody td"),
+        `device=${device} overflowX=${overflow} buttons=${onScreen.length}/${btns.length} clipped=${clipped} scroll=${bar ? bar.scrollWidth + ">" + bar.clientWidth : ""} cards=${c} (wbs=${$$(".m-wbs").length} act=${$$(".m-act").length}) grid=${$(".dt tbody td") ? "shown" : "hidden"}`);
+    } },
+    { id: "A43", name: "Mobile WBS collapse hides its branch cards", run: async () => {
+      await go("#/engineering/activities");
+      const before = cards().length;
+      await tapWbsCard("CW-200");
+      const hiddenActs = CW200_KIDS.filter((id) => !$(`.m-act[data-id="${id}"]`)).length;
+      const hiddenWbs = ["CW-210", "CW-220", "CW-221", "CW-222"].filter((code) => !wbsCard(code)).length;
+      const after = cards().length;
+      /* CW-200 rolls up four child WBS nodes and five activities, so a collapse takes 9 cards out. */
+      const res = ok(hiddenActs === CW200_KIDS.length && hiddenWbs === 4 && after === before - 9,
+        `cards=${before}→${after} hiddenActs=${hiddenActs}/${CW200_KIDS.length} hiddenWbs=${hiddenWbs}/4`);
+      await tapWbsCard("CW-200");
+      const back = cards().length;
+      return back === before ? res : { pass: false, detail: res.detail + ` — expand gave ${back} cards` };
+    } },
+    { id: "A44", name: "Mobile activity details open as a drawer with tabs", run: async () => {
+      await go("#/engineering/activities");
+      await click('.m-act[data-id="A220"]', "tap the A220 card");
+      const tabs = $$('.drawer [role="tab"]').map((b) => b.dataset.tab);
+      const res = ok(tabs.length === 6 && document.body.dataset.device === "mobile",
+        `device=${document.body.dataset.device} tabs=${tabs.length} ${tabs.join(",")}`);
+      await click('.drawer [data-action="toggle-details"]', "close the drawer");
+      return res;
+    } },
+    { id: "A45", name: "Mobile Gantt keeps labels and summary bars", run: async () => {
+      await go("#/engineering/gantt");
+      const labels = $$(".gantt-label").length;
+      const sums = $$(".gantt-bar--summary").length;
+      const res = ok(labels === 36 && sums === 19 && document.body.dataset.device === "mobile",
+        `device=${document.body.dataset.device} labels=${labels} summaries=${sums}`);
+      await go("#/engineering/activities");
+      await setDevice("desktop");
+      return res;
+    } },
+  ];
+
+  const rtlPhase = [
+    { id: "A49", name: "RTL and dark mirror the workspace, the Gantt stays time-directed", run: async () => {
+      await go("#/settings");
+      await click('[data-action="set-lang"][data-value="fa"]', "switch the UI language to فارسی");
+      await click('[data-action="set-theme"][data-value="dark"]', "switch to the dark theme");
+      await go("#/engineering/activities");
+      await click('.row-activity [data-action="open-details"]', "open details");
+      const dir = document.documentElement.getAttribute("dir");
+      const theme = document.documentElement.getAttribute("data-theme");
+      const gantt = getComputedStyle($(".gantt") || $('[data-pane="gantt"]')).direction;
+      const font = getComputedStyle($(".dt tbody td") || document.body).fontFamily;
+      const details = !!$("#details-panel");
+      const res = ok(dir === "rtl" && theme === "dark" && gantt === "ltr" && details,
+        JSON.stringify({ dir, theme, gantt, details, font: font.slice(0, 24) }));
+      await click('#details-panel [data-action="toggle-details"]', "close details");
+      await go("#/settings");
+      await click('[data-action="set-lang"][data-value="en"]', "restore English");
+      await click('[data-action="set-theme"][data-value="light"]', "restore the light theme");
+      await go("#/engineering/activities");
+      return res;
+    } },
+  ];
+
+  const nudgePhase = [
+    { id: "A68", name: "Density preference reaches the Engineering grid", run: async () => {
+      await setDevice("desktop");
+      await ensureViewbar();
+      /* Measure in Table view: in Gantt-only view the grid stays rendered but display:none, and a
+         hidden cell reports height 0 instead of the laid-out row height the density token sets. */
+      await click('[data-action="eng-view"][data-view="table"]', "click View → Table so the grid is on screen");
+      const first = $(".dt tbody td");
+      if (!first || !first.offsetParent) throw new Error("the Engineering grid is not on screen in Table view");
+      /* Measure a data cell: a <tr> has no specified height, the first cell is the 34px select box and
+         the caret cell pins its own padding, so take the first cell that is neither. */
+      const measure = () => {
+        const el = $$(".dt tbody tr:first-child td")
+          .find((td) => !td.classList.contains("cell-sel") && !td.classList.contains("wbs-caret-cell") && !$(".wbs-caret", td))
+          || $(".dt tbody td");
+        const cs = getComputedStyle(el);
+        return { h: Math.round(el.getBoundingClientRect().height), pad: num(cs.paddingLeft), token: num(cs.getPropertyValue("--cubi-cell-pad-x")) };
+      };
+      const read = async (name) => {
+        await click(`[data-action="density"][data-density="${name}"]`, `click Density → ${name}`);
+        return measure();
+      };
+      const compact = await read("compact");
+      const comfortable = await read("comfortable");
+      const standard = await read("standard");
+      const res = ok(compact.h < standard.h && standard.h < comfortable.h && compact.pad < standard.pad && standard.pad < comfortable.pad,
+        JSON.stringify({ compact, standard, comfortable }));
+      await click('[data-action="density"][data-density="compact"]', "restore Density → Compact");
+      await click('[data-action="eng-view"][data-view="split"]', "click View → Split");
+      return res;
+    } },
+  ];
+
+  const PHASE_MAP = { main, reload: reloadPhase, mobile: mobilePhase, rtl: rtlPhase, nudge: nudgePhase };
+  const P = { phase: null, running: false, done: false, count: 0, total: 0, current: "", pass: 0, fail: 0 };
+  let loopAlive = false;
+
+  window.__cubiEngProgress = () => ({
+    ...P, base: location.href.split("#")[0], hash: location.hash,
+    stored: load().results.length, pageErrors: load().pageErrors.length,
+  });
+  window.__cubiEngResults = () => load().results;
+  window.__cubiEngReset = () => { save({ results: [], pageErrors: [] }); return { reset: true }; };
+  /* Start the whole suite the way a reviewer starts it: no leftover session view state and no
+     leftover preference overrides, so the checks that claim defaults really see defaults. */
+  window.__cubiEngFresh = () => {
+    try {
+      sessionStorage.removeItem(ENG_VIEW_KEY);
+      sessionStorage.removeItem(KEY);
+      localStorage.removeItem(PREF_KEY);
+    } catch { /* storage disabled */ }
+    return { cleared: [ENG_VIEW_KEY, KEY, PREF_KEY] };
+  };
+  window.__cubiEngPhases = PHASES;
+
+  window.__cubiEngRun = (opts) => {
+    const phase = (opts && opts.phase) || "main";
+    const list = PHASE_MAP[phase];
+    if (!list) return { error: "unknown phase: " + phase, phases: PHASES };
+    /* One loop at a time: overlapping runs would race on the shared view state and make
+       every later assertion depend on the other loop's timing. */
+    if (loopAlive) return { busy: true, phase: P.phase, count: P.count, total: P.total };
+    watch();
+    const queue = (opts && opts.ids) ? list.filter((c) => opts.ids.includes(c.id)) : list;
+    Object.assign(P, { phase, running: true, done: false, count: 0, total: queue.length, current: "", pass: 0, fail: 0 });
+    loopAlive = true;
+    (async () => {
+      for (const c of queue) {
+        P.current = c.id;
+        steps = [phase];
+        clearToasts();
+        let entry;
+        try {
+          const r = (await c.run()) || {};
+          entry = { id: c.id, name: c.name, pass: r.pass !== false && !!r.pass, detail: r.detail || "", steps: steps.slice() };
+        } catch (err) {
+          entry = { id: c.id, name: c.name, pass: false, detail: "error: " + (err && err.message), steps: steps.slice() };
+        }
+        const store = load();
+        const at = store.results.findIndex((x) => x.id === c.id);
+        if (at >= 0) store.results[at] = entry; else store.results.push(entry);
+        save(store);
+        P.count += 1;
+        if (entry.pass) P.pass += 1; else P.fail += 1;
+        await settle(15);
+      }
+      P.running = false; P.done = true; P.current = ""; P.phase = phase + " (complete)"; loopAlive = false;
+    })();
+    return { started: true, phase, total: queue.length };
+  };
+
+  window.__cubiEngRunAndWait = async (opts) => {
+    let started = window.__cubiEngRun(opts);
+    while (started.busy) { await sleep(1000); started = window.__cubiEngRun(opts); }
+    if (started.error) return started;
+    while (!P.done) await sleep(250);
+    return { phase: started.phase, pass: P.pass, fail: P.fail, failures: window.__cubiEngResults().filter((r) => !r.pass) };
+  };
+
+  watch();
+  return { ok: true, phases: PHASES, totals: Object.fromEntries(PHASES.map((p) => [p, PHASE_MAP[p].length])) };
+})();

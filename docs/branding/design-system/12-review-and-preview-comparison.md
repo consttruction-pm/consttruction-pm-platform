@@ -100,15 +100,18 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
-| Engineering acceptance suite | Playwright-Core on real Chromium, 56 assertions over the WBS/grid/Gantt/details/relationships/codes/mobile paths | **56/56 pass**, 0 console or page errors | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A56), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
-| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **72 verified / 262 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
+| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 69 checks over WBS/grid/Gantt, details, relationships and the register, codes and UDFs, command bar and toolbars, clipboard, reload persistence, mobile cards, RTL and density — every check clicks a real control and records the path in `steps` | **69/69 pass**, 0 page errors, 0 console errors/warnings, 31 network requests with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A68 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **74 verified / 260 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
 | Merge/deploy | Not performed | N/A | PR open, no merge |
 
-Commands used for reproduction are documented in [08](08-prototype-guide.md). The browser
-suites live outside the repository (temporary tooling) so no test dependency is added to the
-product.
+Commands used for reproduction are documented in [08](08-prototype-guide.md) and in the
+Reproduce section of [13](13-help-parity-matrix.md). The Engineering acceptance harness is now
+committed inside the repository (`evidence/engineering-prototype-checks.js`): it installs no
+dependency and needs no build — paste or inject it into the prototype page and call
+`__cubiEngRun({ phase: … })`. The earlier browser suites stay outside the repository as
+temporary tooling.
 
 ## 5. Limitations and unverified items
 
@@ -123,6 +126,9 @@ product.
   engine, and clearly labelled.
 - **AI:** no backend, model, retrieval, execution, audit or permission integration.
 - **Scheduling writes:** drag, relationship edit, baseline set and delete are disabled.
+- **Mobile WBS explorer:** the card layout (`A42`–`A45`) is the Activities workspace. The
+  standalone WBS explorer page keeps the desktop table on a phone and scrolls it; a card variant
+  there is not built, so no mobile claim is made for that page.
 - **Enterprise:** flat demo portfolio; no invented org hierarchy or role model.
 - **Logo:** dark-theme presentation depends on a white plate until an authorised variant.
 - **Existing cartoon avatar:** conflicts with the AI specification; retirement is an open
@@ -191,7 +197,10 @@ coverage was turned into a generated matrix instead of a narrative claim.
   `A36`–`A39`).
 - Display state persists across reload and is undoable (Command Bar and Ctrl+Z); project
   data stays immutable, and write commands explain the read-only contract instead of being
-  removed (`A27`, `A29`, `A30`, `A40`, `A56`).
+  removed (`A27`, `A29`, `A30`, `A40`, `A56`). The one deliberate exception is the clipboard:
+  Copy/Cut → Paste and Delete change name, % complete and cost **in the session only**, every
+  touched cell is marked, a session chip counts the edits with Undo beside it, and a reload
+  drops all of it back to the shipped values (`A60`–`A64`).
 - Mobile keeps the whole toolbox: horizontally scrollable command bar, WBS/activity cards,
   drawer details with tabs, labelled Gantt with summary bars (`A42`–`A45`).
 - English LTR and Persian RTL both render the workspace; the Gantt stays time-directed while
@@ -202,15 +211,28 @@ coverage was turned into a generated matrix instead of a narrative claim.
 classifies every topic against the prototype and writes the TSV plus [13](13-help-parity-matrix.md).
 The honesty rules are mechanical: `VERIFIED` can only come from curated capability or
 reference rules that cite evidence ids, the generator throws on an unknown or failing id, and
-`--check` fails if the committed output no longer matches a rerun. Result: **72 verified,
-262 partial, 575 remaining**. Section defaults may only claim that a surface exists
+`--check` fails if the committed output no longer matches a rerun. Result: **74 verified,
+260 partial, 575 remaining**. Section defaults may only claim that a surface exists
 (`PARTIAL`) or that it does not (`REMAINING`) — never that a printed procedure is reproduced.
+
+**Acceptance environment for this line.** Every functional check was run against the prototype's
+own local preview, `http://localhost:4173/#/engineering/activities`, which is the reference
+environment the product owner set for the design line. The official product Preview was not used,
+and nothing here replaces or changes anything upstream.
 
 **Fixes found by this pass.** The Gantt legend had no on/off control (now a Bar Styles
 toggle, `A50`/`A51`), and the Lag/Lead fields rendered digits at a fraction of their size
 because Chrome draws `type=number` with its internal spinner font; the workspace numeric
 fields now use `type=text inputmode=numeric`, visible in
 [`eng-09-relationships-en-light.png`](evidence/screens/eng-09-relationships-en-light.png).
+Cut → Paste also left the values in the source rows, i.e. it behaved like Copy; `applyPaste`
+now clears the source cells of a cut block (name, % complete, cost) and marks them, so a move
+is a move (`A62`), and the same Undo stack restores a paste (`A61`) and a delete (`A63`).
+Building the mobile and density checks exposed
+two measurement bugs in the harness itself rather than in the prototype: the device switch was
+being read before the click landed, and row height was measured on a `<tr>` in a pane that the
+Gantt-only view keeps hidden — both checks now confirm `body[data-device]` and measure a laid-out
+data cell (`A42`–`A45`, `A68`).
 
 **What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
 [11](11-decision-log.md) as approval items: the write contract behind every add/edit/delete
