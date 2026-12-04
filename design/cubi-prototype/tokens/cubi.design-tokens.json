@@ -1,0 +1,247 @@
+{
+  "$schema": "https://design-tokens.org/schema.json",
+  "$description": "CUBI Global Design Identity — proposed semantic tokens v1.0 (2026-12-04). Brand anchors are registered values; derived semantic values are proposals pending brand-owner review. Logo cyan is intentionally not exposed as a UI token.",
+  "core": {
+    "brand": {
+      "deepNavy": { "$type": "color", "$value": "#0F2747", "$description": "Structural depth, navigation, high-confidence surfaces." },
+      "navyDark": { "$type": "color", "$value": "#081A2F" },
+      "engineeringBlue": { "$type": "color", "$value": "#1976D2", "$description": "Functional emphasis, links, focus, engineering interaction." },
+      "copperOrange": { "$type": "color", "$value": "#F28C28", "$description": "Executive/enterprise accent. Not a general warning or action colour." },
+      "brushedTitanium": { "$type": "color", "$value": "#B8BDC5" },
+      "titaniumLight": { "$type": "color", "$value": "#E8EBEF" },
+      "titaniumDark": { "$type": "color", "$value": "#707883" },
+      "logoCyan": { "$type": "color", "$value": "#00BFEA", "$description": "Reserved for the canonical logo mark only. Never a UI colour token." }
+    },
+    "fontFamily": {
+      "latin": { "$type": "fontFamily", "$value": ["Inter", "system-ui", "sans-serif"] },
+      "arabic": { "$type": "fontFamily", "$value": ["Vazirmatn", "Inter", "system-ui", "sans-serif"] },
+      "mono": { "$type": "fontFamily", "$value": ["ui-monospace", "SFMono-Regular", "Consolas", "monospace"] }
+    },
+    "fontSize": {
+      "display": { "$type": "dimension", "$value": "2rem" },
+      "h1": { "$type": "dimension", "$value": "1.5rem" },
+      "h2": { "$type": "dimension", "$value": "1.25rem" },
+      "h3": { "$type": "dimension", "$value": "1.0625rem" },
+      "bodyLg": { "$type": "dimension", "$value": "1rem" },
+      "body": { "$type": "dimension", "$value": "0.875rem" },
+      "table": { "$type": "dimension", "$value": "0.8125rem" },
+      "tableCompact": { "$type": "dimension", "$value": "0.78125rem", "$description": "12.5px floor; compact density never goes below this." },
+      "label": { "$type": "dimension", "$value": "0.75rem" },
+      "micro": { "$type": "dimension", "$value": "0.6875rem" }
+    },
+    "space": {
+      "2": { "$type": "dimension", "$value": "2px" },
+      "4": { "$type": "dimension", "$value": "4px" },
+      "6": { "$type": "dimension", "$value": "6px" },
+      "8": { "$type": "dimension", "$value": "8px" },
+      "12": { "$type": "dimension", "$value": "12px" },
+      "16": { "$type": "dimension", "$value": "16px" },
+      "20": { "$type": "dimension", "$value": "20px" },
+      "24": { "$type": "dimension", "$value": "24px" },
+      "32": { "$type": "dimension", "$value": "32px" },
+      "40": { "$type": "dimension", "$value": "40px" },
+      "48": { "$type": "dimension", "$value": "48px" },
+      "64": { "$type": "dimension", "$value": "64px" }
+    },
+    "radius": {
+      "xs": { "$type": "dimension", "$value": "3px" },
+      "sm": { "$type": "dimension", "$value": "5px" },
+      "md": { "$type": "dimension", "$value": "7px" },
+      "lg": { "$type": "dimension", "$value": "10px" },
+      "xl": { "$type": "dimension", "$value": "14px" },
+      "pill": { "$type": "dimension", "$value": "999px" }
+    },
+    "motion": {
+      "durationFast": { "$type": "duration", "$value": "110ms" },
+      "durationBase": { "$type": "duration", "$value": "170ms" },
+      "durationSlow": { "$type": "duration", "$value": "240ms" },
+      "easingStandard": { "$type": "cubicBezier", "$value": [0.2, 0.7, 0.2, 1] }
+    }
+  },
+  "semantic": {
+    "light": {
+      "background": {
+        "canvas": { "$type": "color", "$value": "#F4F6F9" },
+        "sunken": { "$type": "color", "$value": "#EDF0F4" },
+        "surface": { "$type": "color", "$value": "#FFFFFF" },
+        "raised": { "$type": "color", "$value": "#FFFFFF" },
+        "hover": { "$type": "color", "$value": "#EEF2F7" },
+        "pressed": { "$type": "color", "$value": "#E4EAF2" },
+        "selected": { "$type": "color", "$value": "#E8F1FC" },
+        "inverse": { "$type": "color", "$value": "#0F2747" }
+      },
+      "text": {
+        "primary": { "$type": "color", "$value": "#101B2D" },
+        "secondary": { "$type": "color", "$value": "#46536A" },
+        "tertiary": { "$type": "color", "$value": "#667085" },
+        "inverse": { "$type": "color", "$value": "#F7FAFD" },
+        "link": { "$type": "color", "$value": "#1462B4" },
+        "disabled": { "$type": "color", "$value": "#98A2B3" }
+      },
+      "border": {
+        "subtle": { "$type": "color", "$value": "#E4E8EE" },
+        "default": { "$type": "color", "$value": "#CFD6E0" },
+        "strong": { "$type": "color", "$value": "#9AA5B4" }
+      },
+      "accent": {
+        "default": { "$type": "color", "$value": "#1976D2" },
+        "hover": { "$type": "color", "$value": "#1565C0" },
+        "pressed": { "$type": "color", "$value": "#0F4F9E" },
+        "soft": { "$type": "color", "$value": "#E8F1FC" },
+        "solid": { "$type": "color", "$value": "#1976D2" },
+        "onSolid": { "$type": "color", "$value": "#FFFFFF" }
+      },
+      "copper": {
+        "text": { "$type": "color", "$value": "#9A4C0B" },
+        "solid": { "$type": "color", "$value": "#9A4C0B" },
+        "onSolid": { "$type": "color", "$value": "#FFFFFF" },
+        "soft": { "$type": "color", "$value": "#FDF0E3" }
+      },
+      "status": {
+        "success": { "$type": "color", "$value": "#1C7A46" },
+        "successSoft": { "$type": "color", "$value": "#E6F4EC" },
+        "warning": { "$type": "color", "$value": "#8F6100" },
+        "warningSoft": { "$type": "color", "$value": "#FFF4D6" },
+        "danger": { "$type": "color", "$value": "#B42318" },
+        "dangerSoft": { "$type": "color", "$value": "#FDECEB" },
+        "dangerSolid": { "$type": "color", "$value": "#B42318" },
+        "onDanger": { "$type": "color", "$value": "#FFFFFF" },
+        "info": { "$type": "color", "$value": "#1462B4" },
+        "infoSoft": { "$type": "color", "$value": "#E8F1FC" }
+      },
+      "focus": { "$type": "color", "$value": "#1976D2" },
+      "elevation": {
+        "sm": { "$type": "shadow", "$value": "0 1px 2px rgba(16,27,45,.07)" },
+        "md": { "$type": "shadow", "$value": "0 4px 14px rgba(16,27,45,.09)" },
+        "lg": { "$type": "shadow", "$value": "0 18px 44px rgba(16,27,45,.16)" }
+      }
+    },
+    "dark": {
+      "background": {
+        "canvas": { "$type": "color", "$value": "#071322" },
+        "sunken": { "$type": "color", "$value": "#0A1929" },
+        "surface": { "$type": "color", "$value": "#0E1E33" },
+        "raised": { "$type": "color", "$value": "#14273F" },
+        "hover": { "$type": "color", "$value": "#172C46" },
+        "pressed": { "$type": "color", "$value": "#1C3552" },
+        "selected": { "$type": "color", "$value": "#123457" },
+        "inverse": { "$type": "color", "$value": "#EAF0F7" }
+      },
+      "text": {
+        "primary": { "$type": "color", "$value": "#EAF0F7" },
+        "secondary": { "$type": "color", "$value": "#B0BFD0" },
+        "tertiary": { "$type": "color", "$value": "#8597AC" },
+        "inverse": { "$type": "color", "$value": "#0F2747" },
+        "link": { "$type": "color", "$value": "#7DB8FF" },
+        "disabled": { "$type": "color", "$value": "#5D7088" }
+      },
+      "border": {
+        "subtle": { "$type": "color", "$value": "#1A3049" },
+        "default": { "$type": "color", "$value": "#294763" },
+        "strong": { "$type": "color", "$value": "#456687" }
+      },
+      "accent": {
+        "default": { "$type": "color", "$value": "#4C9AFF" },
+        "hover": { "$type": "color", "$value": "#6CABFF" },
+        "pressed": { "$type": "color", "$value": "#86BBFF" },
+        "soft": { "$type": "color", "$value": "#122F4D" },
+        "solid": { "$type": "color", "$value": "#4C9AFF" },
+        "onSolid": { "$type": "color", "$value": "#071322" }
+      },
+      "copper": {
+        "text": { "$type": "color", "$value": "#F2A65A" },
+        "solid": { "$type": "color", "$value": "#F2A65A" },
+        "onSolid": { "$type": "color", "$value": "#241304" },
+        "soft": { "$type": "color", "$value": "#3A2614" }
+      },
+      "status": {
+        "success": { "$type": "color", "$value": "#56D495" },
+        "successSoft": { "$type": "color", "$value": "#0F2F22" },
+        "warning": { "$type": "color", "$value": "#ECC35C" },
+        "warningSoft": { "$type": "color", "$value": "#33280C" },
+        "danger": { "$type": "color", "$value": "#F38B83" },
+        "dangerSoft": { "$type": "color", "$value": "#3A1715" },
+        "dangerSolid": { "$type": "color", "$value": "#F38B83" },
+        "onDanger": { "$type": "color", "$value": "#2A0F0D" },
+        "info": { "$type": "color", "$value": "#7DB8FF" },
+        "infoSoft": { "$type": "color", "$value": "#122F4D" }
+      },
+      "focus": { "$type": "color", "$value": "#6CABFF" },
+      "elevation": {
+        "sm": { "$type": "shadow", "$value": "0 1px 2px rgba(0,0,0,.40)" },
+        "md": { "$type": "shadow", "$value": "0 6px 18px rgba(0,0,0,.45)" },
+        "lg": { "$type": "shadow", "$value": "0 22px 52px rgba(0,0,0,.55)" }
+      }
+    }
+  },
+  "context": {
+    "engineering": {
+      "accent": { "$type": "color", "$value": "#1976D2" },
+      "darkAccent": { "$type": "color", "$value": "#4C9AFF" }
+    },
+    "enterprise": {
+      "accent": { "$type": "color", "$value": "#9A4C0B" },
+      "darkAccent": { "$type": "color", "$value": "#F2A65A" }
+    },
+    "scenario": {
+      "accent": { "$type": "color", "$value": "#5B4BB5" },
+      "darkAccent": { "$type": "color", "$value": "#A99BF5" }
+    },
+    "ai": {
+      "accent": { "$type": "color", "$value": "#146C75" },
+      "darkAccent": { "$type": "color", "$value": "#63CFD6" }
+    }
+  },
+  "density": {
+    "comfortable": {
+      "rowHeight": { "$type": "dimension", "$value": "44px" },
+      "controlHeight": { "$type": "dimension", "$value": "36px" },
+      "cellPaddingX": { "$type": "dimension", "$value": "14px" },
+      "cellPaddingY": { "$type": "dimension", "$value": "10px" }
+    },
+    "standard": {
+      "rowHeight": { "$type": "dimension", "$value": "36px" },
+      "controlHeight": { "$type": "dimension", "$value": "32px" },
+      "cellPaddingX": { "$type": "dimension", "$value": "12px" },
+      "cellPaddingY": { "$type": "dimension", "$value": "7px" }
+    },
+    "compact": {
+      "rowHeight": { "$type": "dimension", "$value": "29px" },
+      "controlHeight": { "$type": "dimension", "$value": "28px" },
+      "cellPaddingX": { "$type": "dimension", "$value": "8px" },
+      "cellPaddingY": { "$type": "dimension", "$value": "4px" },
+      "minimumTextSize": { "$type": "dimension", "$value": "12.5px" }
+    }
+  },
+  "schedule": {
+    "ganttSummary": { "$type": "color", "$value": "#0F2747", "$description": "Light theme; dark theme uses #A9C6E8." },
+    "ganttBar": { "$type": "color", "$value": "#1976D2" },
+    "ganttCritical": { "$type": "color", "$value": "#B42318", "$description": "Always paired with a diagonal stripe pattern and a text/badge label; never colour alone." },
+    "ganttBaseline": { "$type": "color", "$value": "#8B98A9", "$description": "Dashed 2px line under the live bar." },
+    "ganttMilestone": { "$type": "color", "$value": "#0F2747" },
+    "ganttToday": { "$type": "color", "$value": "#B45F14" },
+    "relationshipLine": { "$type": "color", "$value": "#7A8699" },
+    "floatRow": { "$type": "color", "$value": "#F7F9FC" }
+  },
+  "charts": {
+    "series1": { "$type": "color", "$value": "#1976D2" },
+    "series2": { "$type": "color", "$value": "#0F2747" },
+    "series3": { "$type": "color", "$value": "#B45F14" },
+    "series4": { "$type": "color", "$value": "#2A9D8F" },
+    "series5": { "$type": "color", "$value": "#7A5AF8" },
+    "series6": { "$type": "color", "$value": "#9AA5B4" },
+    "planned": { "$type": "color", "$value": "#7F9DC4" },
+    "actual": { "$type": "color", "$value": "#1976D2" },
+    "forecast": { "$type": "color", "$value": "#B45F14" },
+    "grid": { "$type": "color", "$value": "#E4E8EE" }
+  },
+  "meta": {
+    "status": "proposed",
+    "authority": "docs/branding/CUBI_BRAND.md",
+    "spec": "docs/branding/CUBI_GLOBAL_DESIGN_IDENTITY_EXPERIENCE_SYSTEM.md",
+    "contrastEvidence": "docs/branding/design-system/evidence/contrast-results.json",
+    "logo": "apps/web/public/cubi-platform-logo-primary.svg",
+    "approved": ["deepNavy", "engineeringBlue", "copperOrange", "brushedTitanium", "logoCyan", "taglines", "logo artwork"],
+    "pendingReview": ["all derived semantic values", "context violet and teal", "compact 12.5px floor", "status solid tokens"]
+  }
+}

@@ -1,0 +1,881 @@
+/* ==========================================================================
+   CUBI prototype — core screens (Workbench, Engineering, details drawer)
+   ========================================================================== */
+
+import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct } from "./i18n.js";
+import { project, wbs, activities, links, activityDetails } from "./data.js";
+import { lineChart, sparkline } from "./charts.js";
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+export function statusBadge(lang, status) {
+  const map = {
+    complete: ["success", "dot", "common.complete"],
+    active: ["info", "dot", "common.active"],
+    planned: ["neutral", "", "common.planned"],
+    watch: ["warning", "dot", "common.watch"],
+    risk: ["danger", "dot", "common.atRisk"],
+    healthy: ["success", "dot", "common.healthy"],
+  };
+  const [tone, dot, key] = map[status] || ["neutral", "", "common.notAvailable"];
+  return `<span class="badge badge--${tone}">${dot ? '<span class="dot"></span>' : ""}${esc(t(lang, key))}</span>`;
+}
+
+export function healthBadge(lang, health) {
+  const labels = { healthy: "common.healthy", watch: "common.watch", risk: "common.atRisk" };
+  return `<span class="health health--${health}"><span class="dot"></span>${esc(t(lang, labels[health]))}</span>`;
+}
+
+const dayMs = 86400000;
+const G_START = Date.parse("2026-09-01T00:00:00Z");
+const G_END = Date.parse("2027-07-31T00:00:00Z");
+const G_DAYS = (G_END - G_START) / dayMs;
+const G_W = 980;
+const GX = (iso) => ((Date.parse(`${iso}T00:00:00Z`) - G_START) / dayMs) / G_DAYS * G_W;
+const DAY_W = G_W / G_DAYS;
+
+/* ============================== Workbench ============================== */
+
+export function renderWorkbench(state) {
+  const L = state.lang;
+  const fleet = [
+    { code: "PRJ-2401", name: t(L, "proj.nwx"), health: "watch", pct: 41, next: "2026-12-11", bug: "€ 21.9M" },
+    { code: "PRJ-2388", name: t(L, "proj.harbour"), health: "healthy", pct: 88, next: "2026-12-02", bug: "€ 64.2M" },
+    { code: "PRJ-2412", name: t(L, "proj.metro"), health: "risk", pct: 46, next: "2026-12-18", bug: "€ 118.4M" },
+    { code: "PRJ-2395", name: t(L, "proj.coastal"), health: "watch", pct: 61, next: "2027-01-15", bug: "€ 87.6M" },
+    { code: "PRJ-2420", name: t(L, "proj.airport"), health: "healthy", pct: 33, next: "2027-02-08", bug: "€ 73.8M" },
+    { code: "PRJ-2431", name: t(L, "proj.hydrogen"), health: "risk", pct: 19, next: "2027-03-30", bug: "€ 46.9M" },
+  ];
+
+  return `<div class="page">
+    <div class="wb-hero">
+      <section class="card wb-hello" aria-labelledby="wb-greeting">
+        <div>
+          <p class="wb-hello__eyebrow">${esc(t(L, "wb.eyebrow"))}</p>
+          <h1 id="wb-greeting">${esc(t(L, "wb.greeting"))}</h1>
+          <p class="wb-hello__sub">${esc(t(L, "wb.sub"))}</p>
+          <div class="wb-resume">
+            <span class="wb-resume__icon">${icon("gantt")}</span>
+            <span class="wb-resume__text">
+              <span class="t truncate">${esc(t(L, "wb.resume"))}</span>
+              <span class="s truncate">${esc(t(L, "wb.resumeMeta"))}</span>
+            </span>
+            <a class="btn btn--sm" href="#/engineering/activities">${esc(t(L, "wb.resumeBtn"))}${icon("arrow-right", "icon-xs icon-directional")}</a>
+          </div>
+        </div>
+        <p class="wb-brandline">${esc(t(L, "wb.brandline"))}</p>
+      </section>
+
+      <section class="card wb-today" aria-labelledby="wb-today-h">
+        <div class="row" style="justify-content:space-between">
+          <h2 id="wb-today-h" class="card__title">${icon("calendar", "icon-sm")}${esc(t(L, "wb.today"))}</h2>
+          <span class="caps-label">${esc(t(L, "wb.todaySub"))}</span>
+        </div>
+        <div class="wb-today__list">
+          <div class="wb-agenda"><span class="wb-agenda__time">09:30</span><div><div class="wb-agenda__title">${esc(t(L, "wb.agenda1"))}</div><div class="wb-agenda__meta">${esc(t(L, "wb.agenda1Meta"))}</div></div><span class="wb-agenda__tag badge badge--info">45m</span></div>
+          <div class="wb-agenda"><span class="wb-agenda__time">11:00</span><div><div class="wb-agenda__title">${esc(t(L, "wb.agenda2"))}</div><div class="wb-agenda__meta">${esc(t(L, "wb.agenda2Meta"))}</div></div><span class="wb-agenda__tag badge badge--warning">${esc(t(L, "rep.draft"))}</span></div>
+          <div class="wb-agenda"><span class="wb-agenda__time">14:00</span><div><div class="wb-agenda__title">${esc(t(L, "wb.agenda3"))}</div><div class="wb-agenda__meta">${esc(t(L, "wb.agenda3Meta"))}</div></div><span class="wb-agenda__tag badge badge--neutral">90m</span></div>
+        </div>
+        <button class="btn btn--sm btn--block" type="button" data-action="demo-toast" data-msg="schedule">${icon("clock", "icon-xs")}${esc(t(L, "common.viewAll"))}</button>
+      </section>
+    </div>
+
+    <div class="wb-envs" aria-labelledby="wb-env-h">
+      <span class="sr-only" id="wb-env-h">${esc(t(L, "wb.envTitle"))}</span>
+      <a class="card env-card" href="#/engineering/activities">
+        <span class="env-card__icon">${icon("network")}</span>
+        <span>
+          <h3>${esc(t(L, "wb.envEngineering"))}</h3>
+          <p>${esc(t(L, "wb.envEngineeringDesc"))}</p>
+          <span class="env-card__meta"><span>${esc(t(L, "wb.envProjects"))}</span><span>·</span><span>2 ${esc(t(L, "common.atRisk").toLowerCase())}</span></span>
+        </span>
+      </a>
+      <a class="card env-card" href="#/enterprise">
+        <span class="env-card__icon env-card__icon--copper">${icon("building")}</span>
+        <span>
+          <h3>${esc(t(L, "wb.envEnterprise"))}</h3>
+          <p>${esc(t(L, "wb.envEnterpriseDesc"))}</p>
+          <span class="env-card__meta"><span>${esc(t(L, "wb.envPortfolio"))}</span><span>·</span><span>€ 412.8M</span></span>
+        </span>
+      </a>
+      <a class="card env-card" href="#/assistant">
+        <span class="env-card__icon env-card__icon--ai">${icon("spark")}</span>
+        <span>
+          <h3>${esc(t(L, "wb.envAi"))}</h3>
+          <p>${esc(t(L, "wb.envAiDesc"))}</p>
+          <span class="env-card__meta"><span>${esc(t(L, "wb.envAssistant"))}</span><span>·</span><span>${esc(t(L, "ai.contextAware"))}</span></span>
+        </span>
+      </a>
+    </div>
+
+    <div class="wb-grid">
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">${icon("pin", "icon-sm")}${esc(t(L, "wb.projects"))}</h2>
+          <span class="caps-label">${esc(t(L, "wb.projectsSub"))}</span>
+        </div>
+        <div class="card__body">
+          <div class="project-grid">
+            ${fleet.map((p) => `
+              <button class="card project-card project-card--${p.health}" type="button" data-action="open-project" data-code="${p.code}">
+                <span class="project-card__top">
+                  <span><span class="project-card__code">${p.code}</span><span class="project-card__name" style="display:block">${esc(p.name)}</span></span>
+                  ${healthBadge(L, p.health)}
+                </span>
+                <span>
+                  <span class="project-card__meta"><span>${esc(t(L, "common.pctComplete"))}</span><span class="project-card__pct">${pct(L, p.pct)}</span></span>
+                  <span class="progress" style="margin-top:4px"><span style="width:${p.pct}%"></span></span>
+                </span>
+                <span class="project-card__meta"><span style="display:inline-flex;align-items:center;gap:4px">${icon("clock", "icon-xs")}${esc(fmtDateShort(L, p.next))}</span><span>${p.bug}</span></span>
+              </button>`).join("")}
+          </div>
+        </div>
+      </section>
+
+      <div class="stack">
+        <section class="card">
+          <div class="card__head">
+            <h2 class="card__title">${icon("flag", "icon-sm")}${esc(t(L, "wb.nextActions"))}</h2>
+            <span class="caps-label">${esc(t(L, "wb.nextActionsSub"))}</span>
+          </div>
+          <div class="card__body" style="padding-block:6px">
+            <div class="action-list">
+              <button class="action-item" type="button" data-action="open-project" data-code="PRJ-2401" style="background:none;border:0;text-align:start;cursor:pointer">
+                <span class="action-item__icon action-item__icon--warn">${icon("alert", "icon-sm")}</span>
+                <span class="action-item__text"><span class="t">${esc(t(L, "wb.action1"))}</span><span class="s">${esc(t(L, "wb.action1Meta"))}</span></span>
+                ${icon("chevron-right", "icon-xs icon-muted icon-directional")}
+              </button>
+              <button class="action-item" type="button" data-action="open-reports" style="background:none;border:0;text-align:start;cursor:pointer">
+                <span class="action-item__icon">${icon("doc", "icon-sm")}</span>
+                <span class="action-item__text"><span class="t">${esc(t(L, "wb.action2"))}</span><span class="s">${esc(t(L, "wb.action2Meta"))}</span></span>
+                ${icon("chevron-right", "icon-xs icon-muted icon-directional")}
+              </button>
+              <button class="action-item" type="button" data-action="open-resources" style="background:none;border:0;text-align:start;cursor:pointer">
+                <span class="action-item__icon">${icon("users", "icon-sm")}</span>
+                <span class="action-item__text"><span class="t">${esc(t(L, "wb.action3"))}</span><span class="s">${esc(t(L, "wb.action3Meta"))}</span></span>
+                ${icon("chevron-right", "icon-xs icon-muted icon-directional")}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "wb.pulse"))}</h2>
+            <span class="caps-label">${esc(t(L, "wb.pulseSub"))}</span>
+          </div>
+          <div class="card__body">
+            <div class="pulse">
+              <div class="pulse__cell"><div class="pulse__value">4 / 6</div><div class="pulse__label">${esc(t(L, "wb.pulseOnTrack"))}</div></div>
+              <div class="pulse__cell"><div class="pulse__value" style="color:var(--cubi-danger)">2</div><div class="pulse__label">${esc(t(L, "wb.pulseRisk"))}</div></div>
+              <div class="pulse__cell"><div class="pulse__value">+2.1%</div><div class="pulse__label">${esc(t(L, "wb.pulseOverrun"))}</div></div>
+              <div class="pulse__cell"><div class="pulse__value">3</div><div class="pulse__label">${esc(t(L, "wb.pulseReports"))}</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ============================== Engineering ============================== */
+
+const ENG_TABS = [
+  ["wbs", "eng.tabWbs", "layers"],
+  ["activities", "eng.tabActivities", "table"],
+  ["gantt", "eng.tabGantt", "gantt"],
+  ["resources", "eng.tabResources", "users"],
+  ["costs", "eng.tabCosts", "coins"],
+  ["progress", "eng.tabProgress", "chart"],
+  ["calendars", "eng.tabCalendars", "calendar"],
+  ["reports", "eng.tabReports", "doc"],
+];
+
+export function renderEngineering(state, sub = "activities") {
+  const L = state.lang;
+  const askAi = `<button class="btn btn--sm btn--primary" type="button" data-action="open-assistant">${icon("spark", "icon-xs")}<span>${esc(t(L, "eng.askAi"))}</span></button>`;
+
+  return `<div class="eng">
+    <header class="eng-head">
+      <div class="eng-head__row">
+        <div>
+          <div class="breadcrumb"><a href="#/workbench">${esc(t(L, "eng.breadcrumb"))}</a>${icon("chevron-right")}<a href="#/engineering/activities">${esc(t(L, "eng.projects"))}</a>${icon("chevron-right")}<span>${project.id}</span></div>
+          <div class="eng-project">
+            <h1>${esc(tr(L, project.name))}</h1>
+            <span class="badge badge--info">${esc(t(L, "status.inControl"))}</span>
+          </div>
+          <div class="eng-project__meta">
+            <span>${esc(t(L, "eng.contract"))}: ${project.contract}</span><span class="dot-sep"></span>
+            <span>${esc(t(L, "eng.baseline"))}: ${esc(tr(L, project.baseline))}</span><span class="dot-sep"></span>
+            <span>${esc(t(L, "eng.dataDate"))}: ${esc(fmtDate(L, project.dataDate))}</span><span class="dot-sep"></span>
+            <span>${esc(t(L, "eng.currency"))}: EUR</span>
+          </div>
+        </div>
+        <div class="eng-head__actions">
+          <button class="layout-chip" type="button" data-action="demo-toast" data-msg="layout">${icon("layers", "icon-xs")}${esc(t(L, "eng.layout"))}: ${esc(tr(L, project.layout))}${icon("chevron-down", "icon-xs")}</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-action="demo-toast" data-msg="share">${icon("external", "icon-xs")}<span>${esc(t(L, "eng.share"))}</span></button>
+          ${askAi}
+        </div>
+      </div>
+      <nav class="eng-nav" aria-label="Engineering workspace">
+        ${ENG_TABS.map(([key, label, ic]) => `<a href="#/engineering/${key}" ${sub === key || (key === "reports" && sub === "report") ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${key === "activities" ? '<span class="count">17</span>' : ""}</a>`).join("")}
+      </nav>
+    </header>
+    ${renderEngToolbar(state, sub)}
+    <div class="workspace">
+      ${renderEngContent(state, sub)}
+    </div>
+  </div>`;
+}
+
+function renderEngToolbar(state, sub) {
+  const L = state.lang;
+  if (sub === "resources" || sub === "costs" || sub === "progress" || sub === "calendars") return "";
+  const showTableTools = sub === "wbs" || sub === "activities" || sub === "gantt";
+  if (!showTableTools) return "";
+  const s = state.eng;
+  const chips = [
+    ["all", "eng.filterAll"],
+    ["active", "eng.filterActive"],
+    ["critical", "eng.filterCritical"],
+    ["complete", "eng.filterComplete"],
+  ];
+  return `<div class="toolbar" role="toolbar" aria-label="Activity tools">
+    <div class="search-input">
+      ${icon("search", "icon-sm")}
+      <label class="sr-only" for="eng-search">${esc(t(L, "common.searchActivities"))}</label>
+      <input class="input" id="eng-search" data-role="eng-search" data-action="eng-search" type="search" placeholder="${esc(t(L, "common.searchActivities"))}" value="${esc(s.filter)}" autocomplete="off" />
+    </div>
+    <div class="toolbar__group" role="group" aria-label="${esc(t(L, "common.filter"))}">
+      ${chips.map(([key, label]) => `<button class="chip" type="button" data-action="eng-status" data-status="${key}" aria-pressed="${s.status === key}">${esc(t(L, label))}</button>`).join("")}
+      ${s.filter || s.status !== "all" || s.criticalOnly ? `<button class="btn btn--ghost btn--sm" type="button" data-action="clear-filters">${icon("close", "icon-xs")}${esc(t(L, "common.clear"))}</button>` : ""}
+    </div>
+    <div class="toolbar__spacer"></div>
+    <label class="sr-only" for="group-by">${esc(t(L, "eng.groupBy"))}</label>
+    <select class="select" id="group-by" data-action="eng-group" style="height:var(--cubi-control-h-sm);width:auto;font-size:11px" aria-label="${esc(t(L, "eng.groupBy"))}">
+      <option value="wbs" ${s.group === "wbs" ? "selected" : ""}>${esc(t(L, "eng.groupBy"))}: WBS</option>
+      <option value="none" ${s.group === "none" ? "selected" : ""}>${esc(t(L, "eng.groupBy"))}: —</option>
+    </select>
+    <button class="btn btn--sm" type="button" data-action="columns">${icon("columns", "icon-xs")}<span>${esc(t(L, "common.columns"))}</span></button>
+    <div class="segmented" role="group" aria-label="${esc(t(L, "common.density"))}">
+      ${["compact", "standard", "comfortable"].map((d) => `<button type="button" data-action="density" data-density="${d}" aria-pressed="${state.density === d}" title="${esc(t(L, `common.${d}`))}">${esc(t(L, `common.${d}`))}</button>`).join("")}
+    </div>
+    <button class="btn btn--sm btn--primary" type="button" data-action="add-activity">${icon("plus", "icon-xs")}<span>${esc(t(L, "eng.addActivity"))}</span></button>
+  </div>`;
+}
+
+function renderEngContent(state, sub) {
+  if (sub === "resources") return renderResources(state);
+  if (sub === "costs") return renderCosts(state);
+  if (sub === "progress") return renderProgress(state);
+  if (sub === "calendars") return renderCalendars(state);
+  if (sub === "reports") return renderEngReports(state);
+  return renderScheduleWorkspace(state, sub);
+}
+
+function filteredActivities(state) {
+  const s = state.eng;
+  const q = s.filter.trim().toLowerCase();
+  return activities.filter((a) => {
+    if (s.status === "active" && a.status !== "active") return false;
+    if (s.status === "complete" && a.status !== "complete") return false;
+    if ((s.status === "critical" || s.criticalOnly) && !a.critical) return false;
+    if (q) {
+      const hay = `${a.id} ${_en(a.name)} ${a.name.fa}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    const key = s.sort.key;
+    const dir = s.sort.dir;
+    let av; let bv;
+    switch (key) {
+      case "name": av = _en(a.name).toLowerCase(); bv = _en(b.name).toLowerCase(); break;
+      case "duration": av = a.duration; bv = b.duration; break;
+      case "start": av = a.start; bv = b.start; break;
+      case "finish": av = a.finish; bv = b.finish; break;
+      case "pct": av = a.pct; bv = b.pct; break;
+      case "float": av = a.float; bv = b.float; break;
+      case "cost": av = a.cost; bv = b.cost; break;
+      default: av = a.id; bv = b.id;
+    }
+    if (av < bv) return -1 * dir;
+    if (av > bv) return 1 * dir;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+const _en = (v) => (v && typeof v === "object" ? v.en : v);
+
+function visibleRows(state) {
+  const list = filteredActivities(state);
+  if (state.eng.group !== "wbs") return { rows: list, groups: null };
+  const groups = [];
+  for (const w of wbs) {
+    const items = list.filter((a) => a.wbs === w.id);
+    if (items.length) groups.push({ wbs: w, items });
+  }
+  return { rows: list, groups };
+}
+
+function sortHeader(state, key, label, extra = "") {
+  const active = state.eng.sort.key === key;
+  return `<th class="${extra}" data-sortable data-action="sort" data-key="${key}" aria-sort="${active ? (state.eng.sort.dir === 1 ? "ascending" : "descending") : "none"}"><span class="th-inner">${esc(label)}<span class="sort-ind" aria-hidden="true">${active ? (state.eng.sort.dir === 1 ? "▲" : "▼") : "↕"}</span></span></th>`;
+}
+
+function activityRow(state, a, { compact = false, indent = false } = {}) {
+  const L = state.lang;
+  const selected = state.eng.selectedId === a.id;
+  const col = state.eng.columns;
+  return `<tr class="${selected ? "is-selected" : ""} ${a.critical ? "is-critical" : ""}" data-action="select-activity" data-id="${a.id}" data-ctx-activity="${a.id}" aria-selected="${selected}">
+    <td class="cell-sel"><input type="checkbox" aria-label="${esc(t(L, "common.selectAll"))} ${a.id}" data-action="row-select" data-id="${a.id}" ${selected ? "checked" : ""} /></td>
+    <td><span class="id">${a.id}</span></td>
+    <td style="max-width:240px">
+      <span class="act-name">${indent ? '<span class="wbs-indent">↳</span>' : ""}
+        <button type="button" class="btn--ghost" style="border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:start;overflow:hidden;text-overflow:ellipsis" data-action="open-details" data-id="${a.id}">${esc(tr(L, a.name))}</button>
+      </span>
+    </td>
+    ${col.wbs && !compact ? `<td class="tertiary">${a.wbs}</td>` : ""}
+    <td class="num">${a.kind === "milestone" ? "0" : `${fmtNum(L, a.duration)} ${L === "fa" ? "روز" : "d"}`}</td>
+    <td class="num">${esc(fmtDateShort(L, a.start))}</td>
+    <td class="num">${esc(fmtDateShort(L, a.finish))}</td>
+    ${col.pct ? `<td class="num"><span class="pct-cell"><span>${pct(L, a.pct)}</span><span class="mini-bar"><span style="width:${a.pct}%"></span></span></span></td>` : ""}
+    <td class="num ${a.float === 0 ? "float-zero" : ""}">${a.kind === "milestone" ? "0" : fmtNum(L, a.float)}${a.critical ? " " + icon("alert", "icon-xs") : ""}</td>
+    ${col.baseline && !compact ? `<td class="num">${esc(fmtDateShort(L, a.baselineFinish))}</td>` : ""}
+    ${col.cost && !compact ? `<td class="num">${esc(money(L, a.cost, { compact: true }))}</td>` : ""}
+    ${col.status && !compact ? `<td>${statusBadge(L, a.status)}</td>` : ""}
+    <td class="row-actions"><button type="button" aria-label="${esc(t(L, "common.more"))}" data-action="context-menu" data-id="${a.id}">${icon("more", "icon-xs")}</button></td>
+  </tr>`;
+}
+
+function summaryRow(state, w, count, compact = false) {
+  const L = state.lang;
+  const col = state.eng.columns;
+  return `<tr class="is-summary" data-action="toggle-group" data-wbs="${w.id}">
+    <td class="cell-sel"></td>
+    <td><span class="pkg-code">${w.code}</span></td>
+    <td><span class="wbs-name">${esc(tr(L, w.name))}</span> <span class="badge badge--outline" style="margin-inline-start:6px">${count}</span></td>
+    ${col.wbs && !compact ? "<td></td>" : ""}
+    <td class="num">—</td>
+    <td class="num">${esc(fmtDateShort(L, w.start))}</td>
+    <td class="num">${esc(fmtDateShort(L, w.finish))}</td>
+    ${col.pct ? `<td class="num">${pct(L, w.pct)}</td>` : ""}
+    <td class="num">—</td>
+    ${col.baseline && !compact ? "<td></td>" : ""}
+    ${col.cost && !compact ? `<td class="num">${esc(money(L, w.cost, { compact: true }))}</td>` : ""}
+    ${col.status && !compact ? "<td></td>" : ""}
+    <td></td>
+  </tr>`;
+}
+
+function renderMobileActivityList(state) {
+  const L = state.lang;
+  const { rows, groups } = visibleRows(state);
+  if (!rows.length) {
+    return `<div class="state-box">
+      <span class="state-box__icon">${icon("search", "icon-lg")}</span>
+      <h3>${esc(t(L, "common.noResults"))}</h3>
+      <p>${esc(t(L, "common.noResultsDesc"))}</p>
+      <button class="btn btn--sm" type="button" data-action="clear-filters">${esc(t(L, "common.clear"))}</button>
+    </div>`;
+  }
+
+  const card = (a) => `<button class="m-act ${a.critical ? "m-act--critical" : ""}" type="button" data-action="open-details" data-id="${a.id}">
+    <span class="m-act__top">
+      <span class="m-act__id mono">${a.id}</span>
+      <span class="m-act__badges">${statusBadge(L, a.status)}${a.critical ? `<span class="badge badge--danger">${esc(t(L, "common.critical"))}</span>` : ""}</span>
+    </span>
+    <span class="m-act__name">${esc(tr(L, a.name))}</span>
+    <span class="m-act__meta">${esc(fmtDateShort(L, a.start))} → ${esc(fmtDateShort(L, a.finish))} · ${a.kind === "milestone" ? esc(t(L, "common.milestone")) : `${fmtNum(L, a.duration)} ${L === "fa" ? "روز" : "d"}`} · ${esc(t(L, "common.float"))} ${fmtNum(L, a.float)}</span>
+    <span class="m-act__progress"><span class="progress"><span style="width:${a.pct}%"></span></span><span>${pct(L, a.pct)}</span></span>
+  </button>`;
+
+  const body = groups
+    ? groups.map((g) => `<div class="m-act-group"><div class="m-act-group__head"><span class="mono">${g.wbs.code}</span><span>${esc(tr(L, g.wbs.name))}</span><span class="badge badge--outline">${g.items.length}</span></div>${g.items.map(card).join("")}</div>`).join("")
+    : rows.map(card).join("");
+
+  return `<div class="m-act-list">${body}</div>`;
+}
+
+function renderActivityTable(state, opts = {}) {
+  if (state.device === "mobile") return renderMobileActivityList(state);
+  return renderActivityTableBody(state, opts);
+}
+
+function renderActivityTableBody(state, { compact = false, withToolbar = true } = {}) {
+  const L = state.lang;
+  const { rows, groups } = visibleRows(state);
+  const col = state.eng.columns;
+  const bodyRows = groups
+    ? groups.map((g) => summaryRow(state, g.wbs, g.items.length, compact) + g.items.map((a) => activityRow(state, a, { compact, indent: true })).join("")).join("")
+    : rows.map((a) => activityRow(state, a, { compact })).join("");
+
+  if (!rows.length) {
+    return `<div class="dt-wrap"><div class="state-box">
+      <span class="state-box__icon">${icon("search", "icon-lg")}</span>
+      <h3>${esc(t(L, "common.noResults"))}</h3>
+      <p>${esc(t(L, "common.noResultsDesc"))}</p>
+      <button class="btn btn--sm" type="button" data-action="clear-filters">${esc(t(L, "common.clear"))}</button>
+    </div></div>`;
+  }
+
+  return `<div class="dt-wrap" ${withToolbar ? "" : 'style="border:1px solid var(--cubi-border-subtle);border-radius:8px"'}>
+    <table class="dt" aria-label="${esc(t(L, "common.activityName"))}">
+      <caption class="sr-only">${esc(t(L, "eng.demoTitle"))} — ${esc(t(L, "common.activityName"))}</caption>
+      <thead>
+        <tr>
+          <th class="cell-sel"><input type="checkbox" aria-label="${esc(t(L, "common.selectAll"))}" data-action="select-all" /></th>
+          ${sortHeader(state, "id", t(L, "common.activityId"))}
+          ${sortHeader(state, "name", t(L, "common.activityName"))}
+          ${col.wbs && !compact ? `<th class="center">${esc(t(L, "common.wbs"))}</th>` : ""}
+          ${sortHeader(state, "duration", t(L, "common.duration"), "num")}
+          <th class="num">${esc(t(L, "common.start"))}</th>
+          ${sortHeader(state, "finish", t(L, "common.finish"), "num")}
+          ${col.pct ? sortHeader(state, "pct", t(L, "common.pctComplete"), "num") : ""}
+          ${sortHeader(state, "float", t(L, "common.float"), "num")}
+          ${col.baseline && !compact ? `<th class="num">${esc(t(L, "common.baseline"))}</th>` : ""}
+          ${col.cost && !compact ? sortHeader(state, "cost", t(L, "common.cost"), "num") : ""}
+          ${col.status && !compact ? `<th>${esc(t(L, "common.status"))}</th>` : ""}
+          <th class="center" style="width:34px"><span class="sr-only">${esc(t(L, "common.actions"))}</span></th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+  </div>`;
+}
+
+function ganttRows(state) {
+  const { groups } = visibleRows(state);
+  if (!groups) return filteredActivities(state).map((a) => ({ type: "activity", a }));
+  const out = [];
+  for (const g of groups) {
+    out.push({ type: "summary", w: g.wbs, count: g.items.length });
+    for (const a of g.items) out.push({ type: "activity", a });
+  }
+  return out;
+}
+
+function renderGantt(state) {
+  const L = state.lang;
+  const zoomScale = state.eng.zoom === "week" ? 1.55 : 1;
+  const wide = state.eng.view === "gantt";
+  const baseW = wide
+    ? Math.max(980, Math.min(2200, (typeof window !== "undefined" ? window.innerWidth - 140 : 1100)))
+    : G_W;
+  const W = Math.round(baseW * zoomScale);
+  const gx = (iso) => (GX(iso) / G_W) * baseW * zoomScale;
+  const dayW = (DAY_W / G_W) * baseW * zoomScale;
+  const rows = ganttRows(state);
+  const months = [];
+  const cursor = new Date(Date.UTC(2026, 8, 1));
+  const end = new Date(Date.UTC(2027, 6, 31));
+  while (cursor < end) {
+    const mStart = new Date(cursor);
+    const next = new Date(Date.UTC(mStart.getUTCFullYear(), mStart.getUTCMonth() + 1, 1));
+    const iso = mStart.toISOString().slice(0, 10);
+    months.push({
+      label: new Intl.DateTimeFormat(L === "fa" ? "fa-IR-u-ca-gregory" : "en-GB", { month: "short", timeZone: "UTC" }).format(mStart),
+      year: mStart.getUTCFullYear(),
+      left: gx(iso),
+      width: gx(next.toISOString().slice(0, 10)) - gx(iso),
+    });
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+
+  const ticks = [];
+  const tickStep = state.eng.zoom === "week" ? 7 : 14;
+  for (let d = tickStep; d < G_DAYS; d += tickStep) {
+    const date = new Date(G_START + d * dayMs);
+    ticks.push({ left: (d / G_DAYS) * W, label: new Intl.DateTimeFormat(L === "fa" ? "fa-IR-u-ca-gregory" : "en-GB", { day: "numeric", timeZone: "UTC" }).format(date) });
+  }
+
+  const rowH = { comfortable: 44, standard: 36, compact: 29 }[state.density] || 29;
+  const indexOf = new Map();
+  rows.forEach((r, i) => { if (r.type === "activity") indexOf.set(r.a.id, i); });
+
+  let bars = "";
+  rows.forEach((r, i) => {
+    const top = i * rowH;
+    if (r.type === "summary") {
+      const x = gx(r.w.start);
+      const w = Math.max(6, gx(r.w.finish) + dayW - x);
+      bars += `<div class="gantt-bar gantt-bar--summary" style="left:${x}px;width:${w}px;top:${top + (rowH - 7) / 2}px" title="${esc(tr(L, r.w.name))}"></div>`;
+      return;
+    }
+    const a = r.a;
+    const x = gx(a.start);
+    const w = Math.max(4, gx(a.finish) + dayW - x);
+    const y = top;
+    if (a.kind === "milestone") {
+      bars += `<div class="gantt-milestone ${a.critical ? "is-critical-m" : ""}" style="left:${x - 5}px;top:${y + (rowH - 11) / 2}px" role="img" aria-label="${esc(tr(L, a.name))} ${esc(fmtDate(L, a.finish))}"></div>`;
+      if (state.eng.selectedId === a.id) bars += `<div class="gantt-bar__label" style="left:${x + 9}px;top:${y + rowH / 2 - 6}px">${esc(tr(L, a.name))}</div>`;
+    } else {
+      const classes = `gantt-bar ${a.critical ? "gantt-bar--critical" : ""} ${state.eng.selectedId === a.id ? "is-selected" : ""}`;
+      const pctW = (w * a.pct) / 100;
+      bars += `<div class="${classes}" style="left:${x}px;width:${w}px;top:${y + (rowH - 12) / 2}px" data-action="open-details" data-id="${a.id}" title="${esc(tr(L, a.name))} · ${a.id} · ${esc(fmtDate(L, a.start))} → ${esc(fmtDate(L, a.finish))} · ${pct(L, a.pct)}" tabindex="0" role="button" aria-label="${esc(tr(L, a.name))}">
+        <span class="gantt-bar__pct" style="width:${pctW}px"></span>
+        ${wide || state.eng.selectedId === a.id ? `<span class="gantt-bar__label">${esc(a.id)} · ${esc(tr(L, a.name))}</span>` : ""}
+      </div>`;
+      bars += `<div class="gantt-baseline" style="left:${gx(a.start)}px;width:${Math.max(4, gx(a.baselineFinish) + dayW - gx(a.start))}px;top:${y + (rowH - 4) / 2 + 10}px" title="${esc(t(L, "common.baseline"))}: ${esc(fmtDate(L, a.baselineFinish))}"></div>`;
+    }
+  });
+
+  let linkPaths = "";
+  for (const lk of links) {
+    const from = activities.find((x) => x.id === lk.from);
+    const to = activities.find((x) => x.id === lk.to);
+    const fi = indexOf.get(lk.from); const ti = indexOf.get(lk.to);
+    if (!from || !to || fi == null || ti == null) continue;
+    const y1 = fi * rowH + rowH / 2;
+    const y2 = ti * rowH + rowH / 2;
+    let x1; let x2;
+    if (lk.type === "SS") { x1 = gx(from.start); x2 = gx(to.start); } else { x1 = gx(from.finish) + dayW; x2 = gx(to.start); }
+    const mid = Math.max(x1 + 6, x2 - 8);
+    const d = `M${x1} ${y1} H${mid} V${y2} H${x2}`;
+    linkPaths += `<path class="${lk.critical ? "is-critical-link" : ""}" d="${d}" marker-end="url(#arrow${lk.critical ? "C" : ""})"/>`;
+  }
+
+  const todayX = gx("2026-11-20");
+  const totalH = rows.length * rowH;
+
+  return `<div class="gantt" role="img" aria-label="Gantt chart" style="width:${W}px">
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+      <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="var(--cubi-gantt-link)"/></marker>
+      <marker id="arrowC" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="var(--cubi-gantt-critical)"/></marker>
+    </defs></svg>
+    <div class="gantt__header">
+      <div class="gantt__months" style="grid-template-columns:${months.map((m) => `${m.width}fr`).join(" ")}">
+        ${months.map((m) => `<span style="text-align:center">${esc(m.label)}${m.label === (L === "fa" ? "ژانویه" : "Jan") ? ` ${m.year}` : ""}</span>`).join("")}
+      </div>
+      <div class="gantt__ticks" style="position:relative">
+        ${ticks.map((tk) => `<span style="position:absolute;left:${tk.left}px">${esc(tk.label)}</span>`).join("")}
+      </div>
+    </div>
+    <div class="gantt__body" style="height:${totalH}px">
+      ${rows.map((r, i) => `<div class="gantt__row ${r.type === "summary" ? "is-summary" : ""} ${r.type === "activity" && state.eng.selectedId === r.a.id ? "is-selected" : ""}" style="height:${rowH}px" ${r.type === "activity" ? `data-action="select-activity" data-id="${r.a.id}" data-ctx-activity="${r.a.id}"` : ""}></div>`).join("")}
+      <div class="gantt__gridlines" style="grid-template-columns:${months.map((m) => `${m.width}fr`).join(" ")}">${months.map(() => "<span></span>").join("")}</div>
+      <div class="gantt__today" style="left:${todayX}px"></div>
+      <div class="gantt__today-label" style="left:${todayX}px">${esc(t(L, "gantt.today"))}</div>
+      ${bars}
+      <svg class="gantt-links" width="${W}" height="${totalH}" viewBox="0 0 ${W} ${totalH}" aria-hidden="true">${linkPaths}</svg>
+    </div>
+  </div>`;
+}
+
+function renderScheduleWorkspace(state, sub) {
+  const L = state.lang;
+  const view = state.eng.view;
+
+  const table = renderActivityTable(state, { compact: view !== "table" || state.device === "mobile" });
+  const gantt = renderGantt(state);
+
+  const head = `<div class="row row--wrap" style="padding:6px 12px;border-bottom:1px solid var(--cubi-border-subtle);background:var(--cubi-bg-surface);gap:10px">
+    <div class="segmented" role="group" aria-label="${esc(t(L, "common.columns"))}">
+      <button type="button" data-action="eng-view" data-view="table" aria-pressed="${view === "table" || (state.device === "mobile" && view === "split")}">${icon("table", "icon-xs")}${esc(t(L, "eng.viewTable"))}</button>
+      <button type="button" data-action="eng-view" data-view="split" aria-pressed="${view === "split"}">${icon("split", "icon-xs")}${esc(t(L, "eng.viewSplit"))}</button>
+      <button type="button" data-action="eng-view" data-view="gantt" aria-pressed="${view === "gantt"}">${icon("gantt", "icon-xs")}${esc(t(L, "eng.viewGantt"))}</button>
+    </div>
+    <span class="caps-label" style="margin-inline-start:4px">${esc(t(L, "common.showing"))} ${fmtNum(L, filteredActivities(state).length)} ${esc(t(L, "common.rows"))} ${esc(t(L, "eng.filteredFrom", { n: activities.length }))}</span>
+    <div class="spacer"></div>
+    ${view !== "table" ? `<span class="view-timescale"><span class="caps-label">${esc(t(L, "gantt.zoom"))}</span>
+    <div class="segmented" role="group" aria-label="${esc(t(L, "gantt.zoom"))}">
+      <button type="button" data-action="gantt-zoom" data-zoom="month" aria-pressed="${state.eng.zoom === "month"}">${esc(t(L, "gantt.month"))}</button>
+      <button type="button" data-action="gantt-zoom" data-zoom="week" aria-pressed="${state.eng.zoom === "week"}">${esc(t(L, "gantt.week"))}</button>
+    </div></span>` : ""}
+    <button class="btn btn--sm" type="button" data-action="demo-toast" data-msg="filter">${icon("filter", "icon-xs")}<span>${esc(t(L, "common.filter"))}</span></button>
+  </div>`;
+
+  const legend = `<div class="gantt-legend" aria-label="Gantt legend">
+    <span class="legend-item"><span class="legend-swatch legend-swatch--bar"></span>${esc(t(L, "common.activityName"))}</span>
+    <span class="legend-item"><span class="legend-swatch legend-swatch--critical"></span>${esc(t(L, "gantt.criticalPath"))}</span>
+    <span class="legend-item"><span class="legend-swatch legend-swatch--baseline"></span>${esc(t(L, "gantt.baselineBar"))}</span>
+    <span class="legend-item"><span class="legend-swatch legend-swatch--milestone"></span>${esc(t(L, "common.milestone"))}</span>
+    <span class="legend-item"><span class="legend-swatch legend-swatch--float"></span>${esc(t(L, "gantt.float"))}</span>
+    <span class="spacer"></span>
+    <span>${icon("info", "icon-xs")} ${esc(t(L, "gantt.relationships"))}: FS / SS</span>
+  </div>`;
+
+  return `${head}
+    <div class="split ${view === "table" ? "split--table-only" : ""} ${view === "gantt" ? "split--gantt-only" : ""}" id="eng-split">
+      <div class="split__pane split__pane--left" data-pane="left" tabindex="0" aria-label="${esc(t(L, "common.activityName"))}">${table}</div>
+      <div class="split__resizer" data-action="resize-start" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0"></div>
+      <div class="split__pane split__pane--gantt" data-pane="gantt" tabindex="0" aria-label="Gantt chart">${gantt}${legend}</div>
+    </div>`;
+}
+
+/* ============================== Details drawer ============================== */
+
+export function renderActivityDrawer(state, id) {
+  const L = state.lang;
+  const a = activities.find((x) => x.id === id);
+  if (!a) return "";
+  const d = activityDetails[id] || null;
+  const tab = state.eng.detailTab;
+  const tabs = [
+    ["general", "common.general"],
+    ["relationships", "common.relationships"],
+    ["resources", "common.resources"],
+    ["costs", "common.costs"],
+  ];
+
+  let body = "";
+  if (tab === "general") {
+    body = `
+      <div class="detail-section">
+        <div class="detail-grid">
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.activityId"))}</div><div class="detail-field__value mono">${a.id}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.status"))}</div><div class="detail-field__value">${statusBadge(L, a.status)}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.type"))}</div><div class="detail-field__value">${esc(d ? d.type : "Task")}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.wbs"))}</div><div class="detail-field__value">${esc(wbs.find((w) => w.id === a.wbs)?.code || a.wbs)} — ${esc(tr(L, wbs.find((w) => w.id === a.wbs)?.name))}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.start"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.start))}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.finish"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.finish))}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.duration"))}</div><div class="detail-field__value">${fmtNum(L, a.duration)} ${L === "fa" ? "روز" : "days"}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.float"))}</div><div class="detail-field__value ${a.float === 0 ? "strong" : ""}">${fmtNum(L, a.float)} ${L === "fa" ? "روز" : "days"}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.baseline"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.baselineFinish))}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.pctComplete"))}</div><div class="detail-field__value">${pct(L, a.pct)}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "eng.costAccounts"))}</div><div class="detail-field__value">${esc(d ? d.costAccount : "—")}</div></div>
+          <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.owner"))}</div><div class="detail-field__value">${esc(d ? d.responsible : "—")}</div></div>
+        </div>
+      </div>
+      <div class="detail-section">
+        <div class="caps-label" style="margin-bottom:6px">${esc(t(L, "common.details"))}</div>
+        <p style="font-size:11.5px;color:var(--cubi-text-secondary);line-height:1.6">${esc(d ? tr(L, d.description) : "")}</p>
+      </div>
+      <div class="detail-section">
+        <div class="evidence-box">${icon("cite", "icon-sm")}<span><strong>${esc(t(L, "common.verified"))}:</strong> ${esc(t(L, "eng.demoData"))}. ${esc(t(L, "eng.calendarNote"))}</span></div>
+      </div>`;
+  } else if (tab === "relationships") {
+    const preds = d ? d.predecessors : [];
+    const succs = d ? d.successors : [];
+    const fmtRel = (r) => `<tr><td class="mono">${r.id}</td><td>${r.type}</td><td class="num">${r.lag}</td><td>${r.critical ? `<span class="badge badge--danger">${esc(t(L, "common.critical"))}</span>` : "—"}</td><td class="num">${esc(fmtDateShort(L, activities.find((x) => x.id === r.id)?.finish))}</td></tr>`;
+    body = `
+      <div class="detail-section">
+        <div class="caps-label" style="margin-bottom:6px">${esc(t(L, "common.predecessor"))}</div>
+        <table class="detail-table"><thead><tr><th>ID</th><th>${esc(t(L, "common.type"))}</th><th class="num">${esc(t(L, "common.lag"))}</th><th>${esc(t(L, "common.status"))}</th><th class="num">${esc(t(L, "common.finish"))}</th></tr></thead>
+        <tbody>${preds.length ? preds.map(fmtRel).join("") : `<tr><td colspan="5" class="tertiary">${esc(t(L, "common.notAvailable"))}</td></tr>`}</tbody></table>
+        <div class="caps-label" style="margin:14px 0 6px">${esc(t(L, "common.successor"))}</div>
+        <table class="detail-table"><thead><tr><th>ID</th><th>${esc(t(L, "common.type"))}</th><th class="num">${esc(t(L, "common.lag"))}</th><th>${esc(t(L, "common.status"))}</th><th class="num">${esc(t(L, "common.finish"))}</th></tr></thead>
+        <tbody>${succs.length ? succs.map(fmtRel).join("") : `<tr><td colspan="5" class="tertiary">${esc(t(L, "common.notAvailable"))}</td></tr>`}</tbody></table>
+      </div>
+      <div class="detail-section">
+        <button class="btn btn--sm" type="button" data-action="demo-toast" data-msg="locked" aria-disabled="true" style="pointer-events:none;opacity:.55">${icon("plus", "icon-xs")}${esc(t(L, "eng.addSuccessor"))}</button>
+        <p class="field-hint" style="margin-top:6px">${esc(t(L, "eng.editDisabled"))}</p>
+      </div>`;
+  } else if (tab === "resources") {
+    const res = d ? d.resources : [];
+    body = `<div class="detail-section">
+      <table class="detail-table"><thead><tr><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "common.units"))}</th><th class="num">${esc(t(L, "common.rate"))}</th><th class="num">${esc(t(L, "common.cost"))}</th></tr></thead>
+      <tbody>${res.map((r) => `<tr><td>${esc(tr(L, r.name))}<div class="tertiary" style="font-size:9.5px">${pct(L, r.pct)} ${esc(t(L, "common.complete"))}</div></td><td class="num">${r.units}</td><td class="num">${esc(r.rate)}</td><td class="num">${esc(money(L, r.cost, { compact: true }))}</td></tr>`).join("")}</tbody></table>
+    </div>
+    <div class="detail-section"><div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calendarNote"))}</span></div></div>`;
+  } else {
+    const c = d ? d.cost : { budget: a.cost, actual: Math.round(a.cost * a.pct / 100), committed: 0, forecast: a.cost };
+    body = `<div class="detail-section">
+      <div class="detail-grid">
+        <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.budget"))}</div><div class="detail-field__value strong">${esc(money(L, c.budget))}</div></div>
+        <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.actual"))}</div><div class="detail-field__value">${esc(money(L, c.actual))}</div></div>
+        <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.forecast"))}</div><div class="detail-field__value">${esc(money(L, c.forecast))}</div></div>
+        <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.variance"))}</div><div class="detail-field__value" style="color:var(--cubi-danger)">${esc(money(L, c.budget - c.forecast))}</div></div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="row" style="justify-content:space-between;font-size:10.5px"><span>${esc(t(L, "common.actual"))}</span><span>${esc(money(L, c.actual, { compact: true }))} / ${esc(money(L, c.budget, { compact: true }))}</span></div>
+        <div class="progress" style="margin-top:4px"><span style="width:${(c.actual / c.budget) * 100}%"></span></div>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="overlay is-visible" data-action="close-drawer"></div>
+  <aside class="drawer is-open" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer__head">
+      <div style="flex:1;min-width:0">
+        <div class="detail-hero__title"><h2 id="drawer-title">${esc(tr(L, a.name))}</h2>${statusBadge(L, a.status)}${a.critical ? `<span class="badge badge--danger">${esc(t(L, "common.critical"))}</span>` : ""}</div>
+        <div class="detail-hero__meta"><span class="mono">${a.id}</span><span class="dot-sep"></span><span>${esc(tr(L, project.name))}</span><span class="dot-sep"></span><span>${esc(t(L, "eng.detailsTitle"))}</span></div>
+      </div>
+      <button class="icon-btn" type="button" data-action="close-drawer" aria-label="${esc(t(L, "common.close"))}">${icon("close")}</button>
+    </div>
+    <div class="tabs detail-tabs" role="tablist">
+      ${tabs.map(([key, label]) => `<button type="button" role="tab" id="tab-${key}" aria-selected="${tab === key}" aria-controls="tabpanel" data-action="detail-tab" data-tab="${key}">${esc(t(L, label))}</button>`).join("")}
+    </div>
+    <div class="drawer__body" id="tabpanel" role="tabpanel" aria-labelledby="tab-${tab}">${body}</div>
+    <div class="drawer__foot">
+      <span class="caps-label" style="display:flex;align-items:center;gap:5px">${icon("lock", "icon-xs")}${esc(t(L, "common.readOnly"))}</span>
+      <div class="spacer"></div>
+      <button class="btn btn--sm" type="button" data-action="close-drawer">${esc(t(L, "common.close"))}</button>
+      <button class="btn btn--sm btn--primary" type="button" data-action="demo-toast" data-msg="readonly">${icon("edit", "icon-xs")}${esc(t(L, "common.edit"))}</button>
+    </div>
+  </aside>`;
+}
+
+/* ============================== Resources / costs / progress / calendars ============================== */
+
+function renderResources(state) {
+  const L = state.lang;
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabResources"))}</div><h1 class="page-head__title">${esc(t(L, "eng.resTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.resSub"))}</p></div>
+      <div class="page-head__actions"><button class="btn btn--sm" type="button" data-action="demo-toast" data-msg="export">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button></div>
+    </div>
+    <div class="card"><div class="card__body">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.resTitle"))}</span>
+        <div class="row" style="font-size:10px;color:var(--cubi-text-tertiary)"><span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-1)"></span>${esc(t(L, "eng.demand"))}</span><span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-3)"></span>${esc(t(L, "eng.capacity"))}</span></div></div>
+      ${lineChart({ labels: ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [
+        { name: "Demand", data: [18, 44, 68, 74, 88, 92, 96, 101, 79, 54], color: "var(--cubi-chart-1)", area: true },
+        { name: "Capacity", data: [70, 80, 90, 90, 96, 96, 104, 104, 88, 72], color: "var(--cubi-chart-3)", dashed: true, dots: false },
+      ], yMax: 120, unit: "", width: 900, height: 230, padLeft: 30, title: "Resource demand vs capacity" })}
+    </div></div>
+    <div class="card" style="margin-top:12px">
+      <div class="card__head"><h2 class="card__title">${icon("users", "icon-sm")}${esc(t(L, "eng.assignments"))}</h2>${statusBadge(L, "watch")}</div>
+      <div class="dt-wrap" style="max-height:none">
+        <table class="dt"><thead><tr><th>${esc(t(L, "common.resources"))}</th><th>${esc(t(L, "common.activityId"))}</th><th class="num">${esc(t(L, "common.units"))}</th><th class="num">${esc(t(L, "common.rate"))}</th><th class="num">${esc(t(L, "common.cost"))}</th><th>${esc(t(L, "common.status"))}</th></tr></thead>
+        <tbody>
+          <tr><td>${icon("users", "icon-xs")} Piling Crew A</td><td class="mono">A220</td><td class="num">8.0</td><td class="num">€ 72 / h</td><td class="num">€ 1.14M</td><td><span class="badge badge--warning">${esc(t(L, "eng.overallocated"))}</span></td></tr>
+          <tr><td>${icon("users", "icon-xs")} Earthworks Crew</td><td class="mono">A210</td><td class="num">6.0</td><td class="num">€ 58 / h</td><td class="num">€ 0.41M</td><td>${statusBadge(L, "complete")}</td></tr>
+          <tr><td>${icon("users", "icon-xs")} Utilities Subcontractor</td><td class="mono">A230</td><td class="num">4.0</td><td class="num">€ 88 / h</td><td class="num">€ 0.74M</td><td>${statusBadge(L, "active")}</td></tr>
+          <tr><td>${icon("tool", "icon-xs")} Piling rig BG 28</td><td class="mono">A220</td><td class="num">1.0</td><td class="num">€ 310 / h</td><td class="num">€ 0.60M</td><td><span class="badge badge--warning">${esc(t(L, "eng.overallocated"))}</span></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+    <div class="context-note" style="margin-top:12px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calendarNote"))}</span></div>
+  </div>`;
+}
+
+function renderCosts(state) {
+  const L = state.lang;
+  const kpis = [
+    ["BAC", "€ 21.9M"], ["EV", "€ 7.58M"], ["AC", "€ 7.72M"], ["EAC", "€ 22.28M"], ["VAC", "−€ 0.34M"],
+  ];
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabCosts"))}</div><h1 class="page-head__title">${esc(t(L, "eng.costTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.costSub"))}</p></div>
+      <div class="page-head__actions"><span class="badge badge--warning">${esc(t(L, "common.estimate"))}</span></div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+      ${kpis.map(([k, v], i) => `<div class="card kpi"><div class="kpi__label">${k}</div><div class="kpi__value" style="font-size:19px;${i === 4 ? "color:var(--cubi-danger)" : ""}">${v}</div><div class="kpi__delta">${i === 2 ? esc(t(L, "common.actual")) : i === 3 ? esc(t(L, "common.forecast")) : esc(t(L, "common.budget"))}</div></div>`).join("")}
+    </div>
+    <div class="ent-grid" style="grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr)">
+      <div class="card"><div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.costAccounts"))}</h2></div>
+        <div class="dt-wrap" style="max-height:none"><table class="dt"><thead><tr><th>WBS</th><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "common.budget"))}</th><th class="num">${esc(t(L, "common.actual"))}</th><th class="num">${esc(t(L, "common.forecast"))}</th><th class="num">${esc(t(L, "common.variance"))}</th></tr></thead>
+        <tbody>${wbs.map((w, i) => {
+          const actual = [148, 3068, 3696, 806, 0, 0][i] * 1000;
+          const forecast = [164, 6260, 6000, 3216, 2720, 3920][i] * 1000;
+          const va = w.cost - forecast;
+          return `<tr><td class="mono">${w.code}</td><td>${esc(tr(L, w.name))}</td><td class="num">${esc(money(L, w.cost, { compact: true }))}</td><td class="num">${esc(money(L, actual, { compact: true }))}</td><td class="num">${esc(money(L, forecast, { compact: true }))}</td><td class="num ${va < 0 ? "float-neg" : ""}">${esc(money(L, va, { compact: true }))}</td></tr>`;
+        }).join("")}</tbody></table></div>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.cpi"))} / ${esc(t(L, "eng.spi"))}</h2></div>
+          <div class="card__body">
+            <div class="row" style="justify-content:space-between;font-size:11.5px"><span>CPI</span><strong>0.98</strong></div><div class="progress progress--warning" style="margin:5px 0 12px"><span style="width:98%"></span></div>
+            <div class="row" style="justify-content:space-between;font-size:11.5px"><span>SPI</span><strong>0.96</strong></div><div class="progress progress--warning" style="margin-top:5px"><span style="width:96%"></span></div>
+          </div>
+        </div>
+        <div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "common.forecast"))}</h2></div><div class="card__body" style="font-size:11px;color:var(--cubi-text-secondary);line-height:1.6">${esc(t(L, "rep.footnote2"))}</div></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderProgress(state) {
+  const L = state.lang;
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabProgress"))}</div><h1 class="page-head__title">${esc(t(L, "eng.progressTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.progressSub"))}</p></div>
+      <div class="page-head__actions"><span class="badge badge--info">CPI 0.98</span><span class="badge badge--warning">SPI 0.96</span></div>
+    </div>
+    <div class="card"><div class="card__body">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px"><span class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "rep.curve"))}</span>
+        <div class="row" style="font-size:10px;color:var(--cubi-text-tertiary)">
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-planned)"></span>${esc(t(L, "common.planned"))}</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-actual)"></span>${esc(t(L, "common.actual"))}</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-forecast)"></span>${esc(t(L, "common.forecast"))}</span>
+        </div></div>
+      ${lineChart({ labels: ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [
+        { name: "Planned", data: [6, 13, 21, 29, 37, 45, 53, 61, 70, 79], color: "var(--cubi-chart-planned)", dashed: true, dots: false },
+        { name: "Actual", data: [5, 11, 18, null, null, null, null, null, null, null], color: "var(--cubi-chart-actual)" },
+        { name: "Forecast", data: [5, 11, 18, 26, 34, 43, 52, 62, 74, 88], color: "var(--cubi-chart-forecast)", dashed: true, dots: false },
+      ], yMax: 100, unit: "%", width: 980, height: 250, title: "S-curve" })}
+    </div></div>
+    <div class="row row--wrap" style="margin-top:12px;gap:12px;align-items:stretch">
+      <div class="card" style="flex:1;min-width:300px"><div class="card__head"><h2 class="card__title">${icon("flag", "icon-sm")}${esc(t(L, "eng.milestones"))}</h2></div>
+        <div class="card__body"><table class="detail-table"><thead><tr><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "rep.forecastDate"))}</th><th>${esc(t(L, "rep.varianceCol"))}</th></tr></thead>
+        <tbody>
+          <tr><td>Guideway foundations complete</td><td>${esc(fmtDate(L, "2026-12-11"))}</td><td><span class="badge badge--warning">+5 wd</span></td></tr>
+          <tr><td>Steel erection complete</td><td>${esc(fmtDate(L, "2027-03-05"))}</td><td><span class="badge badge--warning">+2 wd</span></td></tr>
+          <tr><td>Signalling integration complete</td><td>${esc(fmtDate(L, "2027-04-30"))}</td><td><span class="badge badge--neutral">+2 wd</span></td></tr>
+          <tr><td>Substantial completion</td><td>${esc(fmtDate(L, "2027-06-30"))}</td><td><span class="badge badge--success">0 wd</span></td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="card" style="flex:1;min-width:300px"><div class="card__head"><h2 class="card__title">${icon("alert", "icon-sm")}${esc(t(L, "common.critical"))}</h2></div>
+        <div class="card__body"><div class="risk-list">
+          ${activities.filter((a) => a.critical).slice(0, 5).map((a) => `<div class="risk-item"><span class="risk-item__score">0</span><div class="risk-item__body"><div class="t">${esc(tr(L, a.name))}</div><div class="s mono">${a.id} · ${esc(fmtDate(L, a.finish))}</div></div></div>`).join("")}
+        </div></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderCalendars(state) {
+  const L = state.lang;
+  const month = new Date(Date.UTC(2026, 10, 1));
+  const firstDow = month.getUTCDay();
+  const daysInMonth = 30;
+  const weekStartMon = L !== "fa";
+  const offset = weekStartMon ? (firstDow + 6) % 7 : firstDow;
+  const weekdays = weekStartMon
+    ? (L === "fa" ? ["د", "س", "چ", "پ", "ج", "ش", "ی"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"])
+    : (L === "fa" ? ["ش", "ی", "د", "س", "چ", "پ", "ج"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]);
+  const monthLabel = new Intl.DateTimeFormat(L === "fa" ? "fa-IR-u-ca-gregory" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(month);
+
+  let cells = "";
+  for (let i = 0; i < offset; i += 1) cells += `<div style="min-height:46px"></div>`;
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const date = new Date(Date.UTC(2026, 10, d));
+    const wd = date.getUTCDay();
+    const weekend = weekStartMon ? wd === 0 || wd === 6 : wd === 0 || wd === 6;
+    const isToday = d === 20;
+    cells += `<div style="min-height:46px;border:1px solid var(--cubi-border-subtle);border-radius:4px;padding:3px 5px;background:${weekend ? "var(--cubi-bg-sunken)" : "var(--cubi-bg-surface)"};${isToday ? "outline:2px solid var(--cubi-copper);outline-offset:-1px" : ""}">
+      <span style="font-size:10px;font-variant-numeric:tabular-nums;color:${isToday ? "var(--cubi-copper-text)" : "var(--cubi-text-secondary)"};font-weight:${isToday ? 700 : 500}">${fmtNum(L, d)}</span>
+      ${d === 20 ? `<div style="font-size:8px;color:var(--cubi-copper-text);font-weight:700">${esc(t(L, "eng.dataDate"))}</div>` : ""}
+      ${d === 11 ? `<div style="font-size:8px;color:var(--cubi-danger);font-weight:600">A220 ▲</div>` : ""}
+    </div>`;
+  }
+
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head"><div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabCalendars"))}</div><h1 class="page-head__title">${esc(t(L, "eng.calendarsTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.calendarsSub"))}</p></div></div>
+    <div class="ent-grid" style="grid-template-columns:minmax(0,1fr) 320px;margin-top:0">
+      <div class="card"><div class="card__head"><h2 class="card__title">${icon("calendar", "icon-sm")}${esc(monthLabel)}</h2><span class="caps-label">5-day workweek</span></div>
+        <div class="card__body">
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px">${weekdays.map((w) => `<span style="text-align:center;font-size:9px;font-weight:700;color:var(--cubi-text-tertiary);text-transform:uppercase">${w}</span>`).join("")}</div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${cells}</div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "common.name"))}</h2></div><div class="card__body" style="font-size:11.5px">
+          <div class="strong">5-Day Workweek (demo)</div><p class="muted" style="font-size:10.5px;margin-top:3px">${esc(t(L, "eng.workingDays"))}: ${L === "fa" ? "دوشنبه تا جمعه" : "Monday – Friday"} · 08:00–16:30</p>
+          <hr class="divider" style="margin:10px 0" />
+          <div class="strong">7-Day Site Calendar (demo)</div><p class="muted" style="font-size:10.5px;margin-top:3px">${esc(t(L, "eng.workingDays"))}: ${L === "fa" ? "همهٔ روزها" : "All days"} · 07:00–18:00</p>
+        </div></div>
+        <div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "eng.exceptions"))}</h2></div><div class="card__body" style="font-size:11px">
+          <div class="row" style="justify-content:space-between;padding:4px 0"><span>24 ${L === "fa" ? "دسامبر" : "Dec"} 2026</span><span class="badge badge--neutral">${esc(t(L, "common.notAvailable"))}</span></div>
+          <div class="row" style="justify-content:space-between;padding:4px 0"><span>25 ${L === "fa" ? "دسامبر" : "Dec"} 2026</span><span class="badge badge--neutral">${esc(t(L, "common.notAvailable"))}</span></div>
+          <div class="row" style="justify-content:space-between;padding:4px 0"><span>01 ${L === "fa" ? "ژانویه" : "Jan"} 2027</span><span class="badge badge--neutral">${esc(t(L, "common.notAvailable"))}</span></div>
+        </div></div>
+        <div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calendarNote"))}</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderEngReports(state) {
+  const L = state.lang;
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head"><div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabReports"))}</div><h1 class="page-head__title">${esc(t(L, "rep.title"))}</h1><p class="page-head__sub">${esc(t(L, "rep.sub"))}</p></div>
+    <div class="page-head__actions"><a class="btn btn--sm btn--primary" href="#/reports">${icon("doc", "icon-xs")}${esc(t(L, "common.open"))} ${esc(t(L, "rep.reportTitle"))}</a></div></div>
+    <div class="card"><div class="card__body" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <span class="state-box__icon">${icon("doc", "icon-lg")}</span>
+      <div style="flex:1;min-width:240px"><div class="strong">${esc(t(L, "rep.reportTitle"))} — ${esc(t(L, "rep.periodOpt"))}</div><div class="tertiary" style="font-size:11px;margin-top:2px">R03 · ${esc(t(L, "rep.draft"))} · ${esc(fmtDate(L, project.dataDate))}</div></div>
+      <a class="btn btn--sm" href="#/reports">${esc(t(L, "common.open"))}${icon("chevron-right", "icon-xs icon-directional")}</a>
+    </div></div>
+  </div>`;
+}

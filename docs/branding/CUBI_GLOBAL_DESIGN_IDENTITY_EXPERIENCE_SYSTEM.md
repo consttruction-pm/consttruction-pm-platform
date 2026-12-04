@@ -464,3 +464,32 @@ The coordinating agent must finish with:
 - Remaining work, with blockers separated from optional improvements.
 
 **End of specification.**
+
+---
+
+## Delivery package — 2026-12-04
+
+The design-system deliverables for this specification are in
+[`docs/branding/design-system/`](design-system/README.md), with the runnable prototype in
+[`design/cubi-prototype/`](../../design/cubi-prototype/README.md).
+
+| Deliverable | Link |
+|---|---|
+| Package index | [design-system/README.md](design-system/README.md) |
+| Brand, principles, voice | [01-brand-experience-principles.md](design-system/01-brand-experience-principles.md) |
+| Design tokens + JSON + contrast | [02-design-tokens.md](design-system/02-design-tokens.md) |
+| Typography, localization, RTL/LTR | [03-typography-localization.md](design-system/03-typography-localization.md) |
+| Component catalogue | [04-component-catalogue.md](design-system/04-component-catalogue.md) |
+| Environment specifications | [05-environment-experiences.md](design-system/05-environment-experiences.md) |
+| CUBI AI Assistant specification | [06-ai-assistant-specification.md](design-system/06-ai-assistant-specification.md) |
+| Accessibility and responsive | [07-accessibility-responsive.md](design-system/07-accessibility-responsive.md) |
+| Prototype guide and routes | [08-prototype-guide.md](design-system/08-prototype-guide.md) |
+| Visual reference board | [09-visual-reference-board.md](design-system/09-visual-reference-board.md) |
+| Implementation handoff | [10-implementation-handoff.md](design-system/10-implementation-handoff.md) |
+| Decision log and open questions | [11-decision-log.md](design-system/11-decision-log.md) |
+| Review and preview comparison | [12-review-and-preview-comparison.md](design-system/12-review-and-preview-comparison.md) |
+
+All derived token values remain proposals pending brand-owner review. Production code,
+data, permissions and scheduling behaviour are unchanged; the prototype is synthetic,
+isolated, and not merged or deployed.
+

@@ -1,0 +1,137 @@
+# 08 — Prototype guide
+
+**Location:** [`design/cubi-prototype/`](../../../design/cubi-prototype/)  
+**Type:** zero-dependency static application (HTML, CSS, ES modules)  
+**Data:** synthetic only; labelled in the UI and in every screenshot
+
+## 1. Run
+
+```bash
+cd design/cubi-prototype
+node serve.mjs 4173
+```
+
+Open <http://127.0.0.1:4173/>. The server binds to 127.0.0.1, serves read-only files, sets
+`no-store`, and sends a strict CSP. No network requests are made by the page; fonts are
+self-hosted.
+
+> ES modules require an HTTP origin. Opening `index.html` directly from `file://` will not
+> load the app in Chrome. Use the server above.
+
+## 2. Routes
+
+| Hash | Screen |
+|---|---|
+| `#/workbench` | Personal Workbench |
+| `#/engineering/activities` | Activities split (table + Gantt) |
+| `#/engineering/wbs` | WBS / full activity table |
+| `#/engineering/gantt` | Gantt focus |
+| `#/engineering/resources` | Resources and workload |
+| `#/engineering/costs` | Cost control |
+| `#/engineering/progress` | Progress and performance |
+| `#/engineering/calendars` | Calendars |
+| `#/engineering/reports` | Engineering reports entry |
+| `#/enterprise` | Enterprise portfolio |
+| `#/scenario` | Scenario comparison |
+| `#/reports` | Monthly report |
+| `#/assistant` | CUBI AI workspace |
+| `#/settings` | Settings |
+| `#/system` | Design-system gallery |
+
+## 3. Demo query parameters
+
+Used for deterministic screenshots; safe for reviewers.
+
+| Parameter | Values | Effect |
+|---|---|---|
+| `screen` | `workbench`, `engineering-activities`, `engineering-wbs`, `engineering-gantt`, `engineering-resources`, `engineering-costs`, `engineering-progress`, `engineering-calendars`, `engineering-reports`, `enterprise`, `scenario`, `reports`, `assistant`, `settings`, `system` | Initial route (nav clicks take over afterwards) |
+| `theme` | `light`, `dark` | Titanium Light / Deep Navy Dark |
+| `lang` | `en`, `fa` | English LTR / Persian RTL |
+| `device` | `desktop`, `tablet`, `mobile` | Simulated frame and adaptations |
+| `density` | `comfortable`, `standard`, `compact` | Density tokens |
+| `drawer` | activity ID, e.g. `A220` | Opens the details drawer |
+| `assistant` | `1` | Opens the assistant drawer over the current screen |
+| `motion` | `reduced` | Collapses motion durations |
+
+Example:
+`http://127.0.0.1:4173/?screen=engineering-activities&theme=dark&lang=fa&drawer=A220`
+
+## 4. Interactions to try
+
+1. **Workbench:** open a project, resume Engineering, open the assistant.
+2. **Filter:** type “piling”, then “clear”; search resets focus to the field.
+3. **Sort:** click Duration, Start, Finish, %, Float or Cost headers.
+4. **Views:** switch Table / Split / Gantt; drag the divider; focus it and use arrow keys.
+5. **Zoom:** Month / Week on the Gantt.
+6. **Selection:** click a row; open details from the activity name or right-click row menu.
+7. **Details:** switch General → Relationships → Resources → Costs; close with Esc.
+8. **Context menu:** right-click a row. Delete/assign/set-baseline are disabled with a reason;
+   copy ID writes to the clipboard.
+9. **Columns:** open the column chooser and toggle baseline/cost/status.
+10. **Dialogs:** Add activity (read-only form), Apply scenario (consequence confirmation).
+11. **Scenario:** toggle assumptions and watch finish/cost/crew update; reset; apply.
+12. **AI:** open assistant; try quick prompts; Review scenario → confirmation → Scenario.
+13. **Language:** EN/فا; observe RTL tables, mirrored rail, LTR Gantt, localized numbers.
+    On mobile, language lives in the **More actions** sheet so the top bar stays compact.
+14. **Theme:** light/dark; context accents change per environment.
+15. **Density:** Compact / Standard / Comfortable; row heights and text update.
+16. **Device:** Desktop / Tablet / Mobile; mobile switches to cards and bottom navigation.
+17. **Search:** `Ctrl/Cmd+K`, type “A240”, open the activity; Escape closes.
+18. **Reports:** Print opens the print dialog; the print stylesheet removes chrome.
+19. **Settings:** theme, language, density, motion switches; preferences persist locally.
+20. **Design system:** swatches, live contrast ratios, type specimens, components, icons,
+    spacing, states and motion.
+
+## 5. Architecture
+
+```
+design/cubi-prototype/
+├─ index.html                 shell, icon sprite, top bar/rail/status
+├─ serve.mjs                  zero-dependency static server
+├─ assets/
+│  ├─ css/tokens.css          primitives, semantic tokens, themes, density, RTL fonts
+│  ├─ css/app.css             layout and components
+│  ├─ js/i18n.js              EN/FA strings + Intl formatters
+│  ├─ js/data.js              synthetic projects, WBS, activities, portfolio, scenario
+│  ├─ js/charts.js            dependency-free SVG line/bar/waterfall/sparkline
+│  ├─ js/screens-core.js      Workbench, Engineering, table, Gantt, drawer
+│  ├─ js/screens-other.js     Enterprise, Scenario, Reports, AI, Settings, System
+│  ├─ js/app.js               router, state, overlays, events, keyboard
+│  ├─ brand/                  canonical logo copy (unmodified)
+│  └─ fonts/                  Inter and Vazirmatn woff2 + OFL licences
+└─ tokens/cubi.design-tokens.json
+```
+
+- No framework, bundler, chart library or icon package.
+- State is in memory; only theme/language/density/motion persist in `localStorage`.
+- Screens are pure template functions over state; overlays are rendered into separate roots.
+- All demo arithmetic is deterministic. Scenario recomputation is working-day addition on
+  fixed assumptions, explicitly labelled “illustrative arithmetic, not a scheduling engine”.
+
+## 6. Validation performed
+
+Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, Node 24/26.
+
+| Suite | Result |
+|---|---|
+| 28 rendered screens at 1440/1024/430 widths (including AI proposal and mobile menu states) | Pass, no document horizontal overflow |
+| Console/page errors across all screens | **0** |
+| 26 interaction assertions (filter, sort, views, drawer, dialogs, theme, language, palette, scenario, AI, RTL dialog, mobile language) | **26 pass** |
+| 11 mobile/tablet/accessibility assertions | **11 pass** |
+| Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
+| A4 print PDF | Generated, 1 file |
+| Official preview login reference | Captured, HTTP 200, no authentication |
+
+Reproduce screenshots/checks from the repository with any Playwright-capable environment;
+the commands and results are recorded in [12](12-review-and-preview-comparison.md).
+
+## 7. Limits
+
+- Synthetic data only; no API, database, auth, permission or scheduling engine.
+- No drag-rescheduling, relationship editing, column resizing or resource levelling.
+- Week zoom changes the timescale width and tick density; it does not add day-level bars
+  beyond the fixed 17-activity demo.
+- Gantt bar-to-bar keyboard navigation and a chart data-table toggle are not implemented.
+- The mobile experience is inspection/review focused; editing remains desktop-first.
+- Screen-reader testing on NVDA/JAWS/VoiceOver and real hardware has not been performed.
+- The prototype is not merged or deployed and must not be treated as production code.
