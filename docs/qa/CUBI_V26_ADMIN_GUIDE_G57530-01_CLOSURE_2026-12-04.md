@@ -40,8 +40,8 @@ evidence text untouched.
 | Bookmarks | 132, all with a resolvable page (132 / 132) | `outline.json`, `python tools/help_pdf_lookup.py docs` |
 | Downloaded bytes | 533,607 | file size of the committed PDF |
 | PDF SHA-256 | `2d89d2f798ee1b338c2b40407e05de8071d3b464be502ebf80d66754465bac26` | `sha256sum` |
-| `pages.txt` SHA-256 | `fddfd67b2b39a3db64ebd9d104f2f4d521c89285f0842e96ee26ea16235c2414` | recorded in `tests/test_v26_reference_reproduction.py` |
-| `outline.json` SHA-256 | `73d812cdade6aefbfd9913b92a787868792718852b5452788020ab8ed89b5bda` | `sha256sum` |
+| `pages.txt` SHA-256 | `fddfd67b2b39a3db64ebd9d104f2f4d521c89285f0842e96ee26ea16235c2414` | recorded in `tests/test_v26_reference_reproduction.py`; equals the committed blob |
+| `outline.json` SHA-256 | `eaf360c5e2c888b8e0463d1850030bca6617329859f20a96e5830dea4033965b` | committed blob (LF), the same normalization the other five outlines carry |
 | Extractor | xpdf `pdftotext` 4.06, `-layout`, `-enc Latin1`, CRLF folded to LF | the reference toolchain recorded in `docs/reference/help/README.md` |
 
 A citation like "G57530-01 p.39" now resolves to the same page in every session
@@ -201,6 +201,17 @@ this change:
 
 The five comparison tests that do not depend on the working-copy bytes
 (`test_every_document_is_covered`, both `ExtractionOptionTests`) pass.
+
+Both failures are already diagnosed independently in open
+[PR #2245](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2245)
+("hash the citation base after CRLF folding"), which proposes hashing the
+LF-normalised bytes and warning rather than failing unless
+`CUBI_V26_REFERENCE_EXTRACTOR=1` names the producer build. This change does not
+re-implement that fix; it only extends the recorded hash table to a sixth document,
+whose git blob hash equals the recorded value, so #2245's guard covers
+`administration-v26` as written. #2245 edits `tests/test_v26_reference_reproduction.py`
+in the same region as the one-line hash entry here, so whichever PR lands second needs a
+rebase.
 
 ## 9. Traceability
 
