@@ -20,8 +20,41 @@ and Bar Styles, and the structure surviving a Refresh.
 
 Out of scope (owned by the other parallel line or by an owner decision): the per-window command bar,
 rail toolbars, menu bar, icons, hot keys and command paths (`docs/audit/fix-log-commandbar.md`).
-Also out of scope: the official Preview, production, database, auth, permission, scheduler and real
+Also out of scope: the Preview *settings*, production, database, auth, permission, scheduler and real
 project data, and the visual-identity work in PR #2254, which is never merged from here.
+
+## Acceptance gate (owner directive, 2026-12-04, final wording)
+
+The official Preview **is** the acceptance environment for this line:
+`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app/login?next=/workbench`. A green
+local gate plus a merge no longer closes a unit.
+
+The order for every unit is fixed: finish the unit → local test gate in this environment (GitHub CI is
+not waited for) → review the diff and the checks → merge to `main` → exercise **that same unit** in
+the real Preview → record the acceptance evidence. If the Preview run shows a defect or a regression,
+this line stops until the finding is resolved. A row without Preview functional evidence is never
+green: an API succeeding or a control rendering is not acceptance, the workflow has to be walked
+through as P6 v26 Help describes it.
+
+Access: the product owner signs in once with their own account to make the session available. No
+password or token of any account is ever printed, stored or changed - not in chat, logs, files or
+reports. A test account, if one is needed, is created through Sign up; granting it admin access needs
+a separate explicit owner confirmation, and any test account is deleted and the deletion confirmed at
+the end. `GLOBAL_ADMIN`'s role, password and permissions stay untouched and always outrank the other
+roles. If sign-in is required and no session is available, the rule is to report it and stop, not to
+log in on the owner's behalf.
+
+Still out of change: PR #2254, the Preview *settings*, production and the real database. Preview
+changes are limited to test data inside a signed-in session.
+
+### Preview acceptance status
+
+| unit | merged at | local gate | Preview status |
+| --- | --- | --- | --- |
+| STR-01 Gantt Bar Settings flags | `0e633b23f` (PR #2265) | green (1528 TS + 16 node) | **not green yet** - the switches live behind the sign-in wall; needs the owner's Preview session, then the Bars dialog and the grouping-band render have to be exercised and recorded |
+| STR-02 WBS move arrows | `a5644b091` (PR #2270) | green (1532 TS + 16 node) | **not green yet** - deployment currency is confirmed (the Preview stylesheet, `Last-Modified: Fri, 04 Dec 2026 13:25:45 GMT`, `ETag: "77b009436542febc570dddf4e66ecc1a"`, carries the `.cp-wbs-move-cell` and `.cp-wbs-table .cp-wbs-move` rules this unit added), but the move itself has to be clicked in a signed-in session |
+| STR-03 WBS chart colours and box template | `1511af3d8` (PR #2273) | green (1537 TS + 16 node) | **not green yet** - the stylesheet served at that check still had the pre-change `.cp-wbs-chart-node { background: #fff }` and no `--cp-wbs-chart-back` / `--cp-wbs-chart-box`, i.e. the deployed build predates the merge; re-probe after the next main build and then exercise View > Chart Font and Colors and Chart Box Template |
+| Sign-in step | - | - | `/workbench` answers 302 to `/login?next=/workbench`; `GET /api/session` answers 401 `SESSION_REQUIRED`, `GET /preview/login` 401 and `POST /preview/login` 403 `CSRF_ORIGIN_MISMATCH`, so the deployed Preview takes the real credential form only - no fixture persona shortcut. `/api/health/ready` answers 200 (database healthy, schema version 30, 123 tables). Nothing was typed into the form and no account was created; the session has to come from the owner. |
 
 ## Open rows in this boundary (read from the ledgers at `c8e0ef1a3`)
 
