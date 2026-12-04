@@ -607,6 +607,40 @@ test("stored project tabs restore their order and active project", async () => {
   assert.deepEqual(setup.remembered.at(-1), { open: ["p2", "p1"], active: "p1" });
 });
 
+test("the default the user set outranks the last active tab", async () => {
+  const harness = tabSetup({ open: ["p2", "p1"], active: "p1" });
+  harness.setup.dependencies.defaultProjectIdForUser = (userId) => (userId === "u1" ? "p2" : null);
+
+  const state = await harness.bootstrap.start();
+
+  assert.equal(state?.status, "ready");
+  assert.deepEqual(harness.opened, ["p2"]);
+});
+
+test("a default outside this session's projects never opens or becomes a tab", async () => {
+  const harness = tabSetup({ open: ["p2", "p1"], active: "p1" });
+  harness.setup.dependencies.defaultProjectIdForUser = () => "p-locked-away";
+
+  const state = await harness.bootstrap.start();
+
+  // The stored id is only a hint; the server's list decides access, so the last
+  // active tab opens instead of a project the user can no longer reach.
+  assert.equal(state?.status, "ready");
+  assert.deepEqual(harness.opened, ["p1"]);
+  assert.deepEqual(harness.bootstrap.projectTabs(), { open: ["p2", "p1"], active: "p1" });
+});
+
+test("a project named in the link still beats the stored default", async () => {
+  const harness = tabSetup({ open: ["p1", "p2"], active: "p1" });
+  harness.setup.dependencies.defaultProjectIdForUser = () => "p2";
+
+  const state = await harness.bootstrap.start("p1");
+
+  // Opening a shared URL is the most recent instruction, so ?project= wins.
+  assert.equal(state?.status, "ready");
+  assert.deepEqual(harness.opened, ["p1"]);
+});
+
 test("a stored tab the session no longer lists is dropped", async () => {
   const setup = tabSetup({ open: ["p9", "p2"], active: "p9" });
 

@@ -43,6 +43,8 @@ export type DesktopCommand =
   | "project.close"
   | "project.close-all"
   | "project.interchange"
+  /** Help p.68 Project > Set Default Project: remembers this project for the user's next open. */
+  | "project.set-default"
   | "file.print"
   | "file.exit"
   | "edit.undo"
@@ -291,6 +293,12 @@ export type DesktopShellState = {
    * canonical path the project tab strip uses.
    */
   recentProjects?: readonly { id: string; name: string }[];
+  /**
+   * The project Help p.68's Set Default Project marked for this user on this
+   * browser. The Project menu row checks itself against it so the command shows
+   * its own result; `null` means no default was ever chosen.
+   */
+  defaultProjectId?: string | null;
   /**
    * Calendar context for Edit > User Preferences: the project's date system and
    * the Hours per Time Period its calendar snapshot declares. The preferences
@@ -637,6 +645,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   // uses, so opening one goes through the server-side open rather than a second
   // selection path.
   const activeProjectTab = (state.projectTabs ?? []).find((tab) => tab.active)?.id ?? null;
+  // Project > Set Default Project states its own result: the open project is
+  // either the one this browser opens next, or it is not.
+  const isOpenProjectDefault = Boolean(activeProjectTab && state.defaultProjectId === activeProjectTab);
   const recentProjects = state.recentProjects ?? [];
   const recentProjectsItem: DesktopMenuItem = recentProjects.length
     ? {
@@ -1001,6 +1012,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "project.issues-window", label: WINDOW_TITLES.issues, window: "issues", shortcut: windowShortcut("issues") },
         { id: "project.risks-window", label: WINDOW_TITLES.risks, window: "risks", shortcut: windowShortcut("risks") },
         { id: "project.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
+        {
+          // Help p.68 Project > Set Default Project. CUBI has no server field for a
+          // session default, so the row writes the same browser-local, per-user
+          // register the recent projects use; bootstrap still re-checks the id
+          // against the projects this session is authorized to open.
+          id: "project.set-default",
+          label: { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" },
+          command: "project.set-default",
+          checked: isOpenProjectDefault,
+        },
         { id: "project.add-wbs", label: { en: "Add WBS element", fa: "افزودن عنصر WBS" }, command: "project.add-wbs" },
         {
           id: "project.add-activity",

@@ -33,6 +33,12 @@ export type ProjectBootstrapDependencies = {
   p6PresentationLoader?: (state: WorkspaceState, context: ProjectContext) => ReturnType<typeof loadP6Presentation>;
   /** Per-user project preference. The list from the server still decides access. */
   preferredProjectIdForUser?: (userId: string) => string | null;
+  /**
+   * Help p.68 Project > Set Default Project: the project the user asked to open
+   * on this browser. It outranks the last-active tab but never access - the id is
+   * only honoured when the session's own project list still contains it.
+   */
+  defaultProjectIdForUser?: (userId: string) => string | null;
   /** Browser-local open project tabs for this user; re-validated against the session list. */
   projectTabsForUser?: (userId: string) => ProjectTabState | null;
   rememberProjectTabsForUser?: (userId: string, state: ProjectTabState) => void;
@@ -123,10 +129,22 @@ export class ProjectBootstrap {
     // session still contains it. A stale id must fall back to the normal
     // selection instead of opening a project the user no longer owns.
     const storedTabs = this.dependencies.projectTabsForUser?.(session.data.user_id) ?? null;
-    const remembered = preferredProjectId
-      ?? storedTabs?.active
-      ?? this.dependencies.preferredProjectIdForUser?.(session.data.user_id)
-      ?? null;
+    // Help p.68's Set Default Project outranks the last active tab and the
+    // auto-remembered project, while a link that names a project still wins:
+    // opening a shared URL is the user's most recent instruction. Each candidate
+    // is only honoured when the server's own list for this session still contains
+    // it, so a stale default falls through to the tab register instead of opening
+    // a project the user no longer owns or landing them on a picker they did not
+    // ask for.
+    const candidates: Array<string | null | undefined> = [
+      preferredProjectId,
+      this.dependencies.defaultProjectIdForUser?.(session.data.user_id),
+      storedTabs?.active,
+      this.dependencies.preferredProjectIdForUser?.(session.data.user_id),
+    ];
+    const remembered = candidates.find(
+      (candidate) => Boolean(candidate) && this.projects.some((project) => project.project_id === candidate),
+    ) ?? null;
     const preferred = remembered
       ? this.projects.find((project) => project.project_id === remembered)
       : undefined;

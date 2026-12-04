@@ -215,6 +215,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
 
   // Left rail — project and planning actions.
   cmd("project.properties", { en: "Project Properties", fa: "مشخصات پروژه" }, "project", ["project"], run("project.settings")),
+  // Help p.68 Project > Set Default Project. The platform has no session-default
+  // field, so the command writes the same browser-local, per-user register the
+  // recent projects use, and bootstrap still re-checks the stored id against the
+  // projects this session is authorized to open. That is a real effect, so the
+  // rail button runs it instead of sitting disabled.
+  cmd("project.set-default", { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" }, "project", ["project"], run("project.set-default"), { tooltip: { en: "Open this project first in this browser", fa: "این پروژه را نخستین بازشدنی در همین مرورگر می‌کند" } }),
   cmd("project.interchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", ["project-tools", "tools", "project"], run("project.interchange")),
   // Help chapter 2 puts "Baselines" on the Project Toolbar and in the Project
   // menu. The baseline surface is real: workspace-cost.ts renders the stored

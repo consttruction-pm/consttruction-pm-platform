@@ -181,6 +181,10 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "prefs.user": "CUBI user preferences; no P6 Professional topic",
   "project.close": "Window close is browser chrome, not a P6 Professional command",
   "project.close-all": "Close All clears the browser-local project tabs and returns to the project register; the traceability set records no command topic for it",
+  // Help p.68 lists Project > Set Default Project as a toolbar row and records no
+  // command topic for it, so the row states the divergence instead of citing a
+  // page that does not describe it.
+  "project.set-default": "Help p.68 lists Project > Set Default Project but records no command topic for it; CUBI stores the choice per user in this browser",
   "publish.excel": "CUBI spreadsheet export; no P6 Professional topic",
   "publish.web": "CUBI web publishing; no P6 Professional topic",
   "tools.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",

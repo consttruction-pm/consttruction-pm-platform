@@ -447,6 +447,32 @@ test("the Project menu opens the Activities window before any other project comm
   assert.equal(project.items[0]?.label.en, "Activities");
 });
 
+test("Project > Set Default Project runs the browser-local default and marks itself", () => {
+  // Help p.68 lists the row on the Project menu. It writes the user's own browser
+  // register (the platform has no server field for a session default), so it must
+  // be an enabled command, and it states its result by checking itself only when
+  // the active project tab already is that default.
+  const tabs = [
+    { id: "p-1", name: "Alpha", active: true },
+    { id: "p-2", name: "Beta", active: false },
+  ];
+  const row = (defaultProjectId: string | null) => getDesktopMenus({
+    ...shellState(),
+    projectTabs: tabs,
+    defaultProjectId,
+  }).find((menu) => menu.id === "project")!.items.find((item) => item.id === "project.set-default");
+
+  const unset = row(null);
+  assert.ok(unset, "the Project menu has no Set Default Project row");
+  assert.equal(unset.command, "project.set-default");
+  assert.equal(unset.disabledReason, undefined, "the row writes a preference that works");
+  assert.equal(unset.checked, false);
+  assert.match(`${unset.label.en} ${unset.label.fa}`, /Default Project|پیش‌فرض/);
+
+  assert.equal(row("p-1")?.checked, true, "the row must show the open project as the default");
+  assert.equal(row("p-2")?.checked, false, "an inactive tab is not the open project");
+});
+
 test("Project menu Baselines and Update progress open the pages that ship the behaviour", () => {
   // Chapter 2 audit: both rows were disabled with "not available in this workspace
   // yet" while the surfaces exist - the Cost page carries the stored baselines and the
