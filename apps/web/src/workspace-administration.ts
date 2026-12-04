@@ -13,18 +13,28 @@ export const ADMIN_API_VERSION = "p6-administration-api.v1";
 export const PERIOD_API_VERSION = "p6-financial-period-api.v1";
 export const CENTRAL_AUDIT_API_VERSION = "cubi-central-audit.v1";
 
+/**
+ * The dictionary codes the server accepts. G57530-01 §5 (pp.43-51) lists the
+ * Admin Categories tabs; the two extra CUBI codes predate that crosswalk.
+ */
 export const ADMIN_DICTIONARY_CODES = [
+  "baseline_type",
   "cost_category",
   "risk_category",
   "issue_type",
   "document_type",
+  "document_status",
   "expense_category",
+  "notebook_topic",
+  "unit_of_measure",
+  "wbs_category",
 ] as const;
 
 export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
 export type AdminTab =
   | "preferences"
+  | "categories"
   | "dictionaries"
   | "udfs"
   | "security"
@@ -32,12 +42,16 @@ export type AdminTab =
   | "periods"
   | "audit";
 
+export const WBS_CATEGORY_DEFAULT_NAME = "Project Phase";
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
   dateDisplay: "gregorian" | "jalali";
   decimalPlaces: number;
   fiscalYearStartMonth: number;
+  /** §5 p.45: the WBS Category tab is named by this project fact. */
+  wbsCategoryName: string;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -49,6 +63,7 @@ export type AdminPreferencesInput = {
   dateDisplay: string;
   decimalPlaces: number;
   fiscalYearStartMonth: number;
+  wbsCategoryName: string;
 };
 
 export type PermissionRole = {
@@ -67,6 +82,10 @@ export type DictionaryEntry = {
   label: string;
   sequence: number;
   isActive: boolean;
+  /** §5 p.49: risk categories nest, every other tab stays flat. */
+  parentEntryId: string | null;
+  /** §5 p.50: notebook topics carry one boolean per view column. */
+  attributes: Record<string, boolean>;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -78,6 +97,8 @@ export type DictionaryDraft = {
   label: string;
   sequence: number;
   isActive: boolean;
+  parentEntryId?: string | null;
+  attributes?: Record<string, boolean>;
 };
 
 export type FinancialPeriod = {
@@ -205,6 +226,10 @@ export function parsePreferences(value: unknown): AdminPreferences {
     dateDisplay,
     decimalPlaces,
     fiscalYearStartMonth,
+    wbsCategoryName:
+      typeof value.wbs_category_name === "string" && value.wbs_category_name.trim()
+        ? value.wbs_category_name
+        : WBS_CATEGORY_DEFAULT_NAME,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -257,6 +282,17 @@ export function parseDictionaryEntry(value: unknown): DictionaryEntry {
     label: requiredText(value.label, "INVALID_ADMIN_DICTIONARY"),
     sequence,
     isActive: value.is_active,
+    parentEntryId:
+      typeof value.parent_entry_id === "string" && value.parent_entry_id
+        ? value.parent_entry_id
+        : null,
+    attributes: isRecord(value.attributes)
+      ? Object.fromEntries(
+          Object.entries(value.attributes)
+            .filter(([, flag]) => typeof flag === "boolean")
+            .map(([flagName, flag]) => [flagName, flag as boolean]),
+        )
+      : {},
     revision: integer(value.revision, "INVALID_ADMIN_DICTIONARY"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -333,6 +369,7 @@ export async function savePreferences(
       date_display: input.dateDisplay,
       decimal_places: input.decimalPlaces,
       fiscal_year_start_month: input.fiscalYearStartMonth,
+      wbs_category_name: input.wbsCategoryName,
       expected_revision: expectedRevision,
     },
     context,
@@ -399,6 +436,8 @@ export async function saveDictionary(
         label: input.label,
         sequence: input.sequence,
         is_active: input.isActive,
+        parent_entry_id: input.parentEntryId ?? null,
+        attributes: input.attributes ?? {},
       },
       context,
       idempotencyKey,
@@ -420,6 +459,10 @@ export async function saveDictionary(
       label: input.label,
       sequence: input.sequence,
       is_active: input.isActive,
+      // The server rebuilds the entry from this payload, so an edit that only
+      // changes the label has to carry the hierarchy and the view columns too.
+      parent_entry_id: input.parentEntryId ?? null,
+      attributes: input.attributes ?? {},
       expected_revision: editingRevision,
     },
     context,
@@ -432,22 +475,249 @@ export async function saveDictionary(
   }
 }
 
+export type CategoryDeletion = {
+  deleted: boolean;
+  deletedEntries: string[];
+  childrenRemoved: string[];
+  references: Record<string, number>;
+  detachedAssignments: Record<string, number>;
+};
+
+/**
+ * Delete one dictionary entry.
+ *
+ * G57530-01 §5 p.49 deletes a category together with its children and p.51
+ * confirms a value that is still in use, so both answers are carried as flags
+ * instead of a second request.
+ */
 export async function deleteDictionary(
   transport: ApiTransport,
   context: ProjectContext,
-  entry: DictionaryEntry,
-): Promise<ApiResult<{ deleted: boolean }>> {
+  entry: { dictionaryCode: string; entryId: string; revision: number },
+  options: { cascadeChildren?: boolean; confirmInUse?: boolean } = {},
+): Promise<ApiResult<CategoryDeletion>> {
   if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
   const result = await transport.delete<Record<string, unknown>, unknown>(
     adminPath(
       context,
       `/dictionaries/${encodeURIComponent(entry.dictionaryCode)}/${encodeURIComponent(entry.entryId)}`,
     ),
-    { expected_revision: entry.revision },
+    {
+      expected_revision: entry.revision,
+      cascade_children: options.cascadeChildren === true,
+      confirm_in_use: options.confirmInUse === true,
+    },
     context,
   );
   if (!result.ok) return result;
-  return { ok: true, data: { deleted: isRecord(result.data) && result.data.deleted === true } };
+  if (!isRecord(result.data) || result.data.deleted !== true) {
+    return localError("INVALID_ADMIN_DICTIONARY_DELETE");
+  }
+  const counts = (value: unknown): Record<string, number> =>
+    isRecord(value)
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, count]) => typeof count === "number")
+            .map(([key, count]) => [key, count as number]),
+        )
+      : {};
+  const strings = (value: unknown): string[] =>
+    Array.isArray(value) ? value.map((item) => String(item)) : [];
+  return {
+    ok: true,
+    data: {
+      deleted: true,
+      deletedEntries: strings(result.data.deleted_entries),
+      childrenRemoved: strings(result.data.children_removed),
+      references: counts(result.data.references),
+      detachedAssignments: counts(result.data.detached_assignments),
+    },
+  };
+}
+
+/** One tab of the Admin Categories dialog, with only the commands the guide gives it. */
+export type AdminCategoryTab = {
+  code: AdminDictionaryCode;
+  label: string;
+  labelFa: string;
+  ordering: boolean;
+  hierarchy: boolean;
+  create: boolean;
+  rename: boolean;
+  delete: boolean;
+  cascadeDelete: boolean;
+  inUseConfirm: boolean;
+  renameableCategory: boolean;
+  hasReferences: boolean;
+  attributes: string[];
+};
+
+/** One grid row: the stored entry plus the nesting and in-use facts of §5. */
+export type AdminCategoryRow = DictionaryEntry & {
+  depth: number;
+  childCount: number;
+  referenceCount: number | null;
+  referencesKnown: boolean;
+};
+
+export type AdminCategoryGrid = {
+  tab: AdminCategoryTab;
+  rows: AdminCategoryRow[];
+  movable: boolean;
+  nestable: boolean;
+};
+
+const CATEGORY_ERROR = "INVALID_ADMIN_CATEGORY_TABS";
+const GRID_ERROR = "INVALID_ADMIN_CATEGORY_GRID";
+
+function flagList(value: unknown, code: string): string[] {
+  if (!Array.isArray(value)) throw new Error(code);
+  return value.map((item) => requiredText(item, code));
+}
+
+function parseCategoryTab(value: unknown): AdminCategoryTab {
+  if (!isRecord(value)) throw new Error(CATEGORY_ERROR);
+  return {
+    code: dictionaryCodeOf(value.code),
+    label: requiredText(value.en, CATEGORY_ERROR),
+    labelFa: typeof value.fa === "string" ? value.fa : "",
+    ordering: value.ordering === true,
+    hierarchy: value.hierarchy === true,
+    create: value.create === true,
+    rename: value.rename === true,
+    delete: value.delete === true,
+    cascadeDelete: value.cascade_delete === true,
+    inUseConfirm: value.in_use_confirm === true,
+    renameableCategory: value.renameable_category === true,
+    hasReferences: value.has_references === true,
+    attributes: Array.isArray(value.attributes)
+      ? value.attributes.map((attribute) => String(attribute))
+      : [],
+  };
+}
+
+export function parseCategoryTabs(value: unknown): AdminCategoryTab[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error(CATEGORY_ERROR);
+  }
+  if (!Array.isArray(value.tabs) || !value.tabs.length) throw new Error(CATEGORY_ERROR);
+  const tabs = value.tabs.map((tab) => parseCategoryTab(tab));
+  const codes = new Set(tabs.map((tab) => tab.code));
+  if (codes.size !== tabs.length) throw new Error(CATEGORY_ERROR);
+  return tabs;
+}
+
+function parseCategoryRow(value: unknown): AdminCategoryRow {
+  if (!isRecord(value)) throw new Error(GRID_ERROR);
+  return {
+    ...parseDictionaryEntry(value),
+    depth: integer(value.depth, GRID_ERROR),
+    childCount: integer(value.child_count, GRID_ERROR),
+    referenceCount: typeof value.reference_count === "number" ? value.reference_count : null,
+    referencesKnown: value.references_known === true,
+  };
+}
+
+export function parseCategoryGrid(value: unknown): AdminCategoryGrid {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error(GRID_ERROR);
+  }
+  if (!Array.isArray(value.rows)) throw new Error(GRID_ERROR);
+  const rows = value.rows.map((row) => parseCategoryRow(row));
+  if (!isRecord(value.tab)) throw new Error(GRID_ERROR);
+  const tab = parseCategoryTab(value.tab);
+  if (value.dictionary_code !== tab.code) throw new Error(GRID_ERROR);
+  return {
+    tab,
+    rows,
+    movable: value.movable === true,
+    nestable: value.nestable === true,
+  };
+}
+
+export async function loadCategoryTabs(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<AdminCategoryTab[]>> {
+  const result = await transport.get<unknown>(adminPath(context, "/categories"), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCategoryTabs(result.data) };
+  } catch {
+    return localError(CATEGORY_ERROR);
+  }
+}
+
+export async function loadAdminCategoryGrid(
+  transport: ApiTransport,
+  context: ProjectContext,
+  code: string,
+  search = "",
+): Promise<ApiResult<AdminCategoryGrid>> {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  const query = params.toString();
+  const result = await transport.get<unknown>(
+    `${adminPath(context, `/categories/${encodeURIComponent(code)}`)}${query ? `?${query}` : ""}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCategoryGrid(result.data) };
+  } catch {
+    return localError(GRID_ERROR);
+  }
+}
+
+/** Shift Up/Down/Right/Left; the reply is the reordered grid (§5 p.44-49). */
+export async function moveCategoryEntry(
+  transport: ApiTransport,
+  context: ProjectContext,
+  grid: { code: string; entryId: string },
+  direction: "up" | "down" | "right" | "left",
+): Promise<ApiResult<DictionaryEntry[]>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(
+      context,
+      `/dictionaries/${encodeURIComponent(grid.code)}/${encodeURIComponent(grid.entryId)}/move`,
+    ),
+    { direction },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || !Array.isArray(result.data.entries)) {
+    return localError(GRID_ERROR);
+  }
+  try {
+    return { ok: true, data: result.data.entries.map((row) => parseDictionaryEntry(row)) };
+  } catch {
+    return localError(GRID_ERROR);
+  }
+}
+
+export async function deleteCategoryValue(
+  transport: ApiTransport,
+  context: ProjectContext,
+  entry: { dictionaryCode: string; entryId: string; revision: number },
+  options: { cascadeChildren?: boolean; confirmInUse?: boolean },
+): Promise<ApiResult<CategoryDeletion>> {
+  return deleteDictionary(transport, context, entry, options);
+}
+
+/** §5 p.45: renaming the WBS category renames its tab, not its values. */
+export async function renameWbsCategory(
+  transport: ApiTransport,
+  context: ProjectContext,
+  preferences: AdminPreferences,
+  name: string,
+): Promise<ApiResult<AdminPreferences>> {
+  return savePreferences(
+    transport,
+    context,
+    { ...inputFrom(preferences), wbsCategoryName: name },
+    preferences.revision,
+  );
 }
 
 export const UDF_API_VERSION = "p6-field-registry-api.v1";
@@ -1072,6 +1342,17 @@ type PageState = {
   matrix: PermissionMatrix | null;
   entries: DictionaryEntry[];
   codes: AdminDictionaryCode[];
+  categories: AdminCategoryTab[];
+  categoryCode: string;
+  categoryGrid: AdminCategoryGrid | null;
+  categoryError: string | null;
+  categorySearch: string;
+  categoryMode: "browse" | "create" | "edit";
+  categoryRevision: number | null;
+  categoryDraft: { entryId: string; label: string; attributes: Record<string, boolean> };
+  /** §5 p.51: the dialog asks before an in-use value or a category with children. */
+  pendingDelete: { entryId: string; label: string; reason: "children" | "in_use" } | null;
+  wbsNameDraft: string | null;
   filters: { code: string; search: string };
   dictionaryMode: "browse" | "create" | "edit";
   editingRevision: number | null;
@@ -1103,6 +1384,14 @@ function defaultDraft(): DictionaryDraft {
     sequence: 0,
     isActive: true,
   };
+}
+
+function emptyCategoryDraft(): {
+  entryId: string;
+  label: string;
+  attributes: Record<string, boolean>;
+} {
+  return { entryId: "", label: "", attributes: {} };
 }
 
 function defaultPeriod(): FinancialPeriodDraft {
@@ -1146,6 +1435,7 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     dateDisplay: preferences.dateDisplay,
     decimalPlaces: preferences.decimalPlaces,
     fiscalYearStartMonth: preferences.fiscalYearStartMonth,
+    wbsCategoryName: preferences.wbsCategoryName,
   };
 }
 
@@ -1165,6 +1455,16 @@ export function mountWorkspaceAdministrationPage(
     matrix: null,
     entries: [],
     codes: [...ADMIN_DICTIONARY_CODES],
+    categories: [],
+    categoryCode: "",
+    categoryGrid: null,
+    categoryError: null,
+    categorySearch: "",
+    categoryMode: "browse",
+    categoryRevision: null,
+    categoryDraft: emptyCategoryDraft(),
+    pendingDelete: null,
+    wbsNameDraft: null,
     filters: { code: "", search: "" },
     dictionaryMode: "browse",
     editingRevision: null,
@@ -1193,6 +1493,7 @@ export function mountWorkspaceAdministrationPage(
     dateDisplay: "gregorian",
     decimalPlaces: 2,
     fiscalYearStartMonth: 1,
+    wbsCategoryName: WBS_CATEGORY_DEFAULT_NAME,
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -1257,6 +1558,9 @@ export function mountWorkspaceAdministrationPage(
       state.status = "loaded";
       state.errorCode = null;
     }
+    // A menu command can open the page straight on Admin Categories, so the
+    // tab is read here as well as when it is clicked.
+    if (state.tab === "categories") await loadCategories();
     render();
   }
 
@@ -1271,8 +1575,150 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
-  async function reloadUdfs(): Promise<void> {
-    const result = await loadUdfDefinitions(transport, context, state.udfSubjectArea);
+  /**
+   * Read the Admin Categories tabs and the selected grid.
+   *
+   * Like the audit trail this is an optional read: a runtime without the
+   * versioned categories routes must still render the rest of the page and say
+   * which contract is missing.
+   */
+  async function loadCategories(): Promise<void> {
+    const tabs = await loadCategoryTabs(transport, context);
+    if (!tabs.ok) {
+      state.categories = [];
+      state.categoryGrid = null;
+      state.categoryError = tabs.error.code;
+      render();
+      return;
+    }
+    state.categories = tabs.data;
+    state.categoryError = null;
+    if (!tabs.data.some((tab) => tab.code === state.categoryCode)) {
+      state.categoryCode = tabs.data[0]?.code ?? "";
+    }
+    await loadCategoryGrid();
+  }
+
+  async function loadCategoryGrid(): Promise<void> {
+    const code = state.categoryCode;
+    if (!code) {
+      state.categoryGrid = null;
+      render();
+      return;
+    }
+    const grid = await loadAdminCategoryGrid(
+      transport,
+      context,
+      code,
+      state.categorySearch,
+    );
+    if (state.categoryCode !== code) {
+      // The operator switched tabs while this read was in flight. The newer
+      // request renders its own grid, so painting this one would show another
+      // category's columns and values under the selected tab (§5 p.43).
+      return;
+    }
+    if (grid.ok && grid.data.tab.code !== code) {
+      state.categoryGrid = null;
+      state.categoryError = GRID_ERROR;
+    } else if (grid.ok) {
+      state.categoryGrid = grid.data;
+      state.categoryError = null;
+    } else {
+      state.categoryGrid = null;
+      state.categoryError = grid.error.code;
+    }
+    render();
+  }
+
+  /** Run one confirmed delete and report what the server removed with it. */
+  async function removeCategoryValue(
+    entryId: string,
+    revision: number,
+    options: { cascadeChildren?: boolean; confirmInUse?: boolean },
+  ): Promise<void> {
+    if (!state.categoryCode) return;
+    state.busy = true;
+    render();
+    const result = await deleteCategoryValue(
+      transport,
+      context,
+      { dictionaryCode: state.categoryCode, entryId, revision },
+      options,
+    );
+    state.busy = false;
+    if (!result.ok) {
+      if (result.error.code === "ADMIN_DICTIONARY_HAS_CHILDREN") {
+        state.pendingDelete = {
+          entryId,
+          label: entryId,
+          reason: "children",
+        };
+      } else if (result.error.code === "ADMIN_DICTIONARY_IN_USE") {
+        state.pendingDelete = { entryId, label: entryId, reason: "in_use" };
+      }
+      notice(
+        "error",
+        `${say("The value was not deleted", "مقدار حذف نشد")} (${result.error.code})`,
+      );
+      render();
+      return;
+    }
+    const extras: string[] = [];
+    if (result.data.childrenRemoved.length) {
+      extras.push(
+        `${result.data.childrenRemoved.length} ${say("children removed", "زیرمجموعه حذف شد")}`,
+      );
+    }
+    for (const [label, count] of Object.entries(result.data.detachedAssignments)) {
+      if (count) extras.push(`${count} ${say(`${label} detached`, `${label} جدا شد`)}`);
+    }
+    notice(
+      "ok",
+      `${say("Category value deleted.", "مقدار دسته حذف شد.")}${extras.length ? ` (${extras.join(", ")})` : ""}`,
+    );
+    await loadCategoryGrid();
+  }
+
+  /**
+   * §5 p.50: the notebook columns live in the grid, so marking a checkbox
+   * writes the entry it belongs to instead of a separate settings form.
+   */
+  async function persistCategoryAttribute(input: HTMLInputElement): Promise<void> {
+    const entryId = input.dataset.adminCatEntry ?? "";
+    const attribute = input.dataset.attrName ?? "";
+    const revision = Number(input.dataset.attrRevision ?? "0");
+    const row = state.categoryGrid?.rows.find((item) => item.entryId === entryId);
+    if (!row || !state.categoryCode || !attribute) return;
+    state.busy = true;
+    render();
+    const result = await saveDictionary(
+      transport,
+      context,
+      {
+        dictionaryCode: state.categoryCode as AdminDictionaryCode,
+        entryId,
+        label: row.label,
+        sequence: row.sequence,
+        isActive: row.isActive,
+        parentEntryId: row.parentEntryId,
+        attributes: { ...row.attributes, [attribute]: input.checked },
+      },
+      revision,
+    );
+    state.busy = false;
+    if (!result.ok) {
+      notice(
+        "error",
+        `${say("The notebook column was not saved", "ستون دفترچه ذخیره نشد")} (${result.error.code})`,
+      );
+    } else {
+      notice("ok", say("Notebook columns saved.", "ستون‌های دفترچه ذخیره شد."));
+    }
+    await loadCategoryGrid();
+  }
+
+  async function reloadUdfs(): Promise<void> {    const result = await loadUdfDefinitions(transport, context, state.udfSubjectArea);
     if (result.ok) {
       state.udfs = result.data;
       state.udfError = null;
@@ -1321,6 +1767,7 @@ export function mountWorkspaceAdministrationPage(
   function renderTabs(): string {
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
+      ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
       ["udfs", "User Defined Fields", "فیلدهای سفارشی"],
       ["security", "Security Profiles", "پروفایل‌های امنیتی"],
@@ -1364,6 +1811,113 @@ export function mountWorkspaceAdministrationPage(
       <label class="cp-report-field"><input type="checkbox" name="admin-dict-active" data-admin-dict-active ${state.draft.isActive ? "checked" : ""}> ${escapeHtml(say("Active", "فعال"))}</label>
       <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save entry", "ذخیره ورودی") : say("Create entry", "ایجاد ورودی"))}</button><button type="button" data-admin-action="cancel-dict">${escapeHtml(say("Cancel", "لغو"))}</button></div>
     </form>`;
+  }
+
+  /**
+   * The Admin Categories dialog of G57530-01 §5 (pp.43-51): one tab per
+   * category, a grid of values, Shift Up/Down for ordering, Shift Right/Left
+   * for the nested risk categories, notebook view columns and the WBS tab that
+   * carries the category's own name.
+   */
+  function renderCategories(): string {
+    const fa = locale.split("-")[0] === "fa";
+    const strip = `<div class="cp-register-tabs" role="tablist" data-admin-category-tabs>${state.categories
+      .map(
+        (item) =>
+          `<button type="button" role="tab" data-admin-cat-tab="${escapeHtml(item.code)}" aria-selected="${item.code === state.categoryCode}" class="${item.code === state.categoryCode ? "is-active" : ""}">${escapeHtml(fa && item.labelFa ? item.labelFa : item.label)}</button>`,
+      )
+      .join("")}</div>`;
+    if (state.categoryError) {
+      return `${strip || ""}<p class="cp-register-notice" role="alert" data-admin-category-error>${escapeHtml(say("Admin Categories are not available", "دسته‌های مدیریتی در دسترس نیستند"))} (${escapeHtml(state.categoryError)})</p>`;
+    }
+    const selected = state.categories.find((item) => item.code === state.categoryCode);
+    if (!selected) {
+      return `${strip}<div class="cp-calendar-empty" data-admin-category-empty>${escapeHtml(say("No administration categories are published by this runtime.", "این محیط هیچ دستهٔ مدیریتی منتشر نکرده است."))}</div>`;
+    }
+    const grid = state.categoryGrid;
+    const tab = grid?.tab ?? selected;
+    const rows = grid?.rows ?? [];
+    const disabled = canAdmin ? "" : "disabled";
+    const attributeHead = tab.attributes
+      .map(
+        (attribute) =>
+          `<th scope="col">${escapeHtml(attribute.toUpperCase())}</th>`,
+      )
+      .join("");
+    const head = `<tr><th scope="col">${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Abbreviation", "مخفف واحد") : say("Value", "مقدار"))}</th><th scope="col">${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Name", "نام واحد") : say("Label", "برچسب"))}</th>${attributeHead}${tab.hasReferences ? `<th scope="col">${escapeHtml(say("In use", "در حال استفاده"))}</th>` : ""}<th scope="col">${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr>`;
+    const body = rows
+      .map((row) => {
+        const cells = tab.attributes
+          .map(
+            (attribute) =>
+              `<td><input type="checkbox" name="admin-cat-attr" data-admin-cat-attr data-admin-cat-entry="${escapeHtml(row.entryId)}" data-attr-name="${escapeHtml(attribute)}" data-attr-revision="${row.revision}" ${row.attributes[attribute] ? "checked" : ""} ${disabled}></td>`,
+          )
+          .join("");
+        const reference = row.referencesKnown
+          ? `${row.referenceCount ?? 0}${(row.referenceCount ?? 0) > 0 ? "" : ` ${escapeHtml(say("free", "بدون استفاده"))}`}`
+          : "—";
+        const commands = canAdmin
+          ? [
+              tab.rename
+                ? `<button type="button" data-admin-cat-edit="${escapeHtml(row.entryId)}">${escapeHtml(say("Rename", "تغییر نام"))}</button>`
+                : "",
+              grid?.movable
+                ? `<button type="button" data-admin-cat-move="up" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Up", "انتقال به بالا"))}</button><button type="button" data-admin-cat-move="down" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Down", "انتقال به پایین"))}</button>`
+                : "",
+              grid?.nestable
+                ? `<button type="button" data-admin-cat-move="right" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Right", "تودرتو"))}</button><button type="button" data-admin-cat-move="left" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Left", "خروج از تودرتو"))}</button>`
+                : "",
+              tab.delete
+                ? `<button type="button" data-admin-cat-delete="${escapeHtml(row.entryId)}">${escapeHtml(say("Delete", "حذف"))}</button>`
+                : "",
+            ].join("")
+          : "";
+        return `<tr data-admin-cat-row data-entry="${escapeHtml(row.entryId)}" data-revision="${row.revision}" data-children="${row.childCount}" data-refs="${row.referenceCount ?? ""}" style="padding-inline-start:${row.depth * 14}px"><td><strong>${"　".repeat(row.depth)}${escapeHtml(row.entryId)}</strong></td><td>${escapeHtml(row.label)}</td>${cells}${tab.hasReferences ? `<td data-admin-cat-refs="${escapeHtml(row.entryId)}">${reference}</td>` : ""}<td>${row.revision}</td><td>${commands}</td></tr>`;
+      })
+      .join("");
+    const table = rows.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table" data-admin-category-grid><thead>${head}</thead><tbody>${body}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-category-empty>${escapeHtml(say("This category has no values yet.", "این دسته هنوز مقداری ندارد."))}</div>`;
+    const editing = state.categoryMode === "edit";
+    const draft = state.categoryDraft;
+    const attributeBoxes = tab.attributes
+      .map(
+        (attribute) =>
+          `<label class="cp-report-field"><input type="checkbox" name="admin-cat-draft-attr" data-draft-attr="${escapeHtml(attribute)}" ${draft.attributes[attribute] ? "checked" : ""}> ${escapeHtml(attribute.toUpperCase())}</label>`,
+      )
+      .join("");
+    const valueForm =
+      canAdmin && tab.create
+        ? `<form data-admin-cat-form class="cp-expense-fields" data-admin-category-form>
+      <label>${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Abbreviation", "مخفف واحد") : say("Value", "مقدار"))}<input name="admin-cat-entry-id" value="${escapeHtml(draft.entryId)}" ${editing ? "readonly" : ""} maxlength="20"></label>
+      <label>${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Name", "نام واحد") : say("Label", "برچسب"))}<input name="admin-cat-label" value="${escapeHtml(draft.label)}" maxlength="80"></label>
+      ${attributeBoxes}
+      <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save value", "ذخیره مقدار") : say("Add value", "افزودن مقدار"))}</button>${editing ? `<button type="button" data-admin-action="cancel-cat">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
+    </form>`
+        : "";
+    const wbsForm =
+      tab.renameableCategory && canAdmin
+        ? `<form data-admin-wbs-form class="cp-expense-fields">
+      <label>${escapeHtml(say("WBS category name", "نام دستهٔ WBS"))}<input name="admin-wbs-name" value="${escapeHtml(state.wbsNameDraft ?? state.preferences?.wbsCategoryName ?? WBS_CATEGORY_DEFAULT_NAME)}" maxlength="40"></label>
+      <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Rename category", "تغییر نام دسته"))}</button></div>
+    </form>`
+        : "";
+    const confirm = state.pendingDelete
+      ? `<p class="cp-calendar-notice" data-admin-cat-confirm role="status">${escapeHtml(
+          state.pendingDelete.reason === "children"
+            ? say(
+                `Deleting ${state.pendingDelete.label} deletes all its children and their assignments. Continue?`,
+                `حذف ${state.pendingDelete.label} همهٔ زیرمجموعه‌ها و انتساب‌هایشان را حذف می‌کند. ادامه می‌دهید؟`,
+              )
+            : say(
+                `${state.pendingDelete.label} is still in use. The value is removed from the records that use it, but those records remain. Continue?`,
+                `${state.pendingDelete.label} هنوز در حال استفاده است. مقدار از رکوردهای استفاده‌کننده حذف می‌شود ولی خود رکورد می‌ماند. ادامه می‌دهید؟`,
+              ),
+        )}<button type="button" data-admin-cat-confirm="yes">${escapeHtml(say("Yes", "بله"))}</button><button type="button" data-admin-cat-confirm="no">${escapeHtml(say("No", "خیر"))}</button></p>`
+      : "";
+    const filters = `<div class="cp-register-filters"><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-cat-search" value="${escapeHtml(state.categorySearch)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label><span data-admin-cat-count>${rows.length} ${escapeHtml(say("values", "مقادیر"))}</span></div>`;
+    return `${strip}${filters}${wbsForm}${confirm}${valueForm}${table}
+      <p class="cp-register-notice">${escapeHtml(say("Values keep their identity when they are renamed: assignments follow the value, so a rename here reaches every section that uses it.", "مقدارها هویت خود را در تغییر نام نگه می‌دارند: انتساب‌ها با مقدار می‌مانند، پس تغییر نام اینجا به همهٔ بخش‌های استفاده‌کننده می‌رسد."))}</p>`;
   }
 
   function renderDictionaries(): string {
@@ -1626,7 +2180,9 @@ export function mountWorkspaceAdministrationPage(
     const body =
       state.tab === "preferences"
         ? renderPreferences()
-        : state.tab === "dictionaries"
+        : state.tab === "categories"
+          ? renderCategories()
+          : state.tab === "dictionaries"
           ? renderDictionaries()
           : state.tab === "udfs"
             ? renderUdfs()
@@ -1644,13 +2200,113 @@ export function mountWorkspaceAdministrationPage(
       ${state.notice ? `<p class="cp-calendar-notice" data-admin-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
   }
 
-  host.addEventListener("click", (event) => {
+  host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
     const tab = target.closest<HTMLElement>("[data-admin-tab]")?.dataset.adminTab as AdminTab | undefined;
     if (tab) {
       state.tab = tab;
       state.notice = null;
+      state.pendingDelete = null;
+      if (tab === "categories" && !state.categories.length) void loadCategories();
       render();
+      return;
+    }
+    const categoryTab = target.closest<HTMLElement>("[data-admin-cat-tab]")?.dataset
+      .adminCatTab;
+    if (categoryTab && categoryTab !== state.categoryCode) {
+      state.categoryCode = categoryTab as AdminDictionaryCode;
+      state.categoryGrid = null;
+      state.categoryMode = "browse";
+      state.categoryDraft = emptyCategoryDraft();
+      state.pendingDelete = null;
+      state.notice = null;
+      void loadCategoryGrid();
+      return;
+    }
+    const categoryEdit = target.closest<HTMLElement>("[data-admin-cat-edit]")?.dataset
+      .adminCatEdit;
+    if (categoryEdit) {
+      const row = state.categoryGrid?.rows.find((item) => item.entryId === categoryEdit);
+      if (row) {
+        state.categoryMode = "edit";
+        state.categoryRevision = row.revision;
+        state.categoryDraft = {
+          entryId: row.entryId,
+          label: row.label,
+          attributes: { ...row.attributes },
+        };
+        state.pendingDelete = null;
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const moveDirection = target.closest<HTMLElement>("[data-admin-cat-move]")?.dataset
+      .adminCatMove as "up" | "down" | "right" | "left" | undefined;
+    const moveEntry = target.closest<HTMLElement>("[data-admin-cat-move]")?.dataset
+      .adminCatEntry;
+    if (moveDirection && moveEntry && canAdmin && state.categoryCode) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await moveCategoryEntry(
+          transport,
+          context,
+          { code: state.categoryCode, entryId: moveEntry },
+          moveDirection,
+        );
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The value was not moved", "مقدار جابه‌جا نشد")} (${result.error.code})`,
+          );
+          await loadCategoryGrid();
+          return;
+        }
+        notice("ok", say(`Value moved ${moveDirection}.`, `مقدار به ${moveDirection === "up" ? "بالا" : moveDirection === "down" ? "پایین" : moveDirection === "right" ? "تودرتو" : "خروج از تودرتو"} رفت.`));
+        await loadCategoryGrid();
+      })();
+      return;
+    }
+    const categoryDelete = target.closest<HTMLElement>("[data-admin-cat-delete]")?.dataset
+      .adminCatDelete;
+    if (categoryDelete && canAdmin) {
+      const row = state.categoryGrid?.rows.find((item) => item.entryId === categoryDelete);
+      if (row) {
+        const tabFlags = state.categoryGrid?.tab;
+        const hasChildren = row.childCount > 0 && tabFlags?.cascadeDelete;
+        const inUse = (row.referenceCount ?? 0) > 0 && tabFlags?.inUseConfirm;
+        if (hasChildren || inUse) {
+          state.pendingDelete = {
+            entryId: row.entryId,
+            label: row.label,
+            reason: hasChildren ? "children" : "in_use",
+          };
+          render();
+          return;
+        }
+        await removeCategoryValue(row.entryId, row.revision, {});
+        return;
+      }
+    }
+    const confirmAnswer = target.closest<HTMLElement>("[data-admin-cat-confirm]")?.dataset
+      .adminCatConfirm;
+    if (confirmAnswer) {
+      const pending = state.pendingDelete;
+      state.pendingDelete = null;
+      if (confirmAnswer === "no" || !pending) {
+        render();
+        return;
+      }
+      const row = state.categoryGrid?.rows.find((item) => item.entryId === pending.entryId);
+      await removeCategoryValue(
+        pending.entryId,
+        row?.revision ?? 0,
+        pending.reason === "children"
+          ? { cascadeChildren: true }
+          : { confirmInUse: true },
+      );
       return;
     }
     const edit = target.closest<HTMLElement>("[data-admin-dict-edit]");
@@ -1669,6 +2325,8 @@ export function mountWorkspaceAdministrationPage(
           label: entry.label,
           sequence: entry.sequence,
           isActive: entry.isActive,
+          parentEntryId: entry.parentEntryId,
+          attributes: { ...entry.attributes },
         };
         state.notice = null;
         render();
@@ -1775,6 +2433,13 @@ export function mountWorkspaceAdministrationPage(
       state.editingRevision = null;
       state.notice = null;
       render();
+    } else if (action === "cancel-cat") {
+      state.categoryMode = "browse";
+      state.categoryRevision = null;
+      state.categoryDraft = emptyCategoryDraft();
+      state.pendingDelete = null;
+      state.notice = null;
+      render();
     } else if (action === "cancel-udf") {
       state.udfMode = "browse";
       state.udfDraft = defaultUdf(state.udfSubjectArea);
@@ -1807,6 +2472,9 @@ export function mountWorkspaceAdministrationPage(
       case "admin-dict-entry": state.draft.entryId = target.value; break;
       case "admin-dict-label": state.draft.label = target.value; break;
       case "admin-dict-sequence": state.draft.sequence = Number(target.value); break;
+      case "admin-cat-entry-id": state.categoryDraft.entryId = target.value.trim(); break;
+      case "admin-cat-label": state.categoryDraft.label = target.value; break;
+      case "admin-wbs-name": state.wbsNameDraft = target.value; break;
       case "admin-udf-id": state.udfDraft.udfId = target.value.trim(); break;
       case "admin-udf-name": state.udfDraft.displayName = target.value; break;
       case "admin-udf-unit": state.udfDraft.unit = target.value.trim() || null; break;
@@ -1871,8 +2539,19 @@ export function mountWorkspaceAdministrationPage(
       case "admin-period-status":
         state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
         break;
+      case "admin-cat-search":
+        state.categorySearch = target.value.trim();
+        void loadCategoryGrid();
+        break;
       default:
-        if (target.matches("[data-admin-dict-active]")) {
+        if (target.matches("[data-draft-attr]")) {
+          const draftKey = (target as HTMLElement).dataset.draftAttr ?? "";
+          if (draftKey) {
+            state.categoryDraft.attributes[draftKey] = (target as HTMLInputElement).checked;
+          }
+        } else if (target.matches("[data-admin-cat-attr]")) {
+          void persistCategoryAttribute(target as HTMLInputElement);
+        } else if (target.matches("[data-admin-dict-active]")) {
           state.draft.isActive = (target as HTMLInputElement).checked;
         } else if (target.name === "admin-udf-writable") {
           state.udfDraft.writable = (target as HTMLInputElement).checked;
@@ -1967,6 +2646,95 @@ export function mountWorkspaceAdministrationPage(
         state.draft = defaultDraft();
         notice("ok", say("Dictionary entry saved.", "ورودی فهرست ذخیره شد."));
         await reloadDictionaries();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-cat-form]")) {
+      void (async () => {
+        if (!state.categoryCode) return;
+        const editing = state.categoryMode === "edit";
+        const row = state.categoryGrid?.rows.find(
+          (item) => item.entryId === state.categoryDraft.entryId,
+        );
+        const sequence = editing
+          ? row?.sequence ?? 0
+          : (state.categoryGrid?.rows ?? []).reduce(
+              (highest, item) => Math.max(highest, item.sequence),
+              0,
+            ) + 1;
+        state.busy = true;
+        render();
+        const result = await saveDictionary(
+          transport,
+          context,
+          {
+            dictionaryCode: state.categoryCode as AdminDictionaryCode,
+            entryId: state.categoryDraft.entryId,
+            label: state.categoryDraft.label,
+            sequence,
+            isActive: row?.isActive ?? true,
+            parentEntryId: editing ? row?.parentEntryId ?? null : null,
+            attributes: { ...state.categoryDraft.attributes },
+          },
+          editing ? state.categoryRevision ?? undefined : undefined,
+          editing
+            ? undefined
+            : `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+        );
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The value was not saved", "مقدار ذخیره نشد")} (${result.error.code})`,
+          );
+          if (result.error.code === "ADMIN_DICTIONARY_REVISION_CONFLICT") {
+            state.categoryMode = "browse";
+            await loadCategoryGrid();
+          } else {
+            render();
+          }
+          return;
+        }
+        state.categoryMode = "browse";
+        state.categoryRevision = null;
+        state.categoryDraft = emptyCategoryDraft();
+        notice("ok", say("Category value saved.", "مقدار دسته ذخیره شد."));
+        await loadCategoryGrid();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-wbs-form]")) {
+      void (async () => {
+        if (!state.preferences) return;
+        const name = (state.wbsNameDraft ?? "").trim();
+        if (!name) {
+          notice("error", say("The category name is required.", "نام دسته لازم است."));
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = await renameWbsCategory(transport, context, state.preferences, name);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The category was not renamed", "دسته تغییر نام نیافت")} (${result.error.code})`,
+          );
+          render();
+          return;
+        }
+        state.preferences = result.data;
+        preferenceDraft = inputFrom(result.data);
+        state.wbsNameDraft = null;
+        notice(
+          "ok",
+          say(
+            "WBS category renamed; its values keep their assignments.",
+            "دستهٔ WBS تغییر نام یافت؛ مقادیر انتساب‌شان را نگه می‌دارند.",
+          ),
+        );
+        await loadCategories();
       })();
       return;
     }

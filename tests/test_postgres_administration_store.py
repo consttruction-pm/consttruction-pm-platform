@@ -164,7 +164,9 @@ def test_create_dictionary_entry_replayed_key_with_new_payload_is_rejected() -> 
 
 def test_update_dictionary_entry_carries_expected_revision() -> None:
     connection = FakeConnection(
-        Result(rows=[("Labour", 10, 1, 2, "2026-01-01T00:00:00Z", "u1")]),
+        Result(
+            rows=[("Labour", 10, 1, 2, "2026-01-01T00:00:00Z", "u1", None, "{}")]
+        ),
         Result(rowcount=1),
         Result(rowcount=1),
     )
@@ -182,7 +184,9 @@ def test_update_dictionary_entry_carries_expected_revision() -> None:
 
 def test_delete_dictionary_entry_stale_revision_is_a_conflict() -> None:
     connection = FakeConnection(
-        Result(rows=[("Labour", 10, 1, 2, "2026-01-01T00:00:00Z", "u1")]),
+        Result(
+            rows=[("Labour", 10, 1, 2, "2026-01-01T00:00:00Z", "u1", None, "{}")]
+        ),
         Result(rowcount=0),
     )
 
@@ -196,3 +200,32 @@ def test_delete_dictionary_entry_stale_revision_is_a_conflict() -> None:
             actor_id="u1",
             occurred_at=NOW,
         )
+def test_detach_unit_of_measure_nulls_the_column_and_keeps_the_resource() -> None:
+    """G57530-01 §5 p.51: the deleted unit leaves the resource, not the row."""
+    connection = FakeConnection(
+        Result(rows=[("p6_resource_master",)]),  # to_regclass
+        Result(rowcount=2),  # the detach update
+    )
+
+    detached = PostgresAdministrationStore(connection).detach_entry_assignments(
+        TENANT, PROJECT, "unit_of_measure", ("KG", "EA")
+    )
+
+    update_sql, update_params = connection.calls[1]
+    assert "%s" in update_sql and "?" not in update_sql
+    assert "UPDATE p6_resource_master SET unit_of_measure = NULL" in update_sql
+    assert update_params == (TENANT, PROJECT, "KG", "EA")
+    assert detached == {"resources": 2}
+
+
+def test_detach_is_quiet_without_the_table_or_an_untracked_dictionary() -> None:
+    connection = FakeConnection(Result())  # to_regclass finds nothing
+    store = PostgresAdministrationStore(connection)
+
+    assert store.detach_entry_assignments(
+        TENANT, PROJECT, "unit_of_measure", ("KG",)
+    ) == {}
+    assert store.detach_entry_assignments(
+        TENANT, PROJECT, "cost_category", ("LABOUR",)
+    ) == {}
+    assert [sql for sql, _ in connection.calls] == ["SELECT to_regclass(%s)"]

@@ -10,6 +10,8 @@ from .administration_persistence import (
     ADMIN_CATEGORY_TABS,
     CATEGORY_MOVE_DIRECTIONS,
     CATEGORY_TAB_BY_CODE,
+    DETACHABLE_SOURCES,
+    MAX_CATEGORY_DEPTH,
     REFERENCE_SOURCES,
     AdministrationAuditEvent,
     AdministrationPersistenceError,
@@ -32,20 +34,24 @@ class AdministrationAuthorizationError(ValueError):
 def _subtree_ids(
     entries: tuple[DictionaryEntry, ...], entry_id: str
 ) -> tuple[str, ...]:
-    """``entry_id`` plus every descendant, deepest first, so children delete
-    before their parent (G57530-01 §5 p.49: deleting a risk category deletes all
-    children)."""
+    """``entry_id`` plus every descendant, deepest first, so a parent is only
+    deleted once its children are gone (G57530-01 §5 p.49: deleting a risk
+    category deletes all children)."""
     children: dict[str | None, list[str]] = {}
     for entry in entries:
         children.setdefault(entry.parent_entry_id, []).append(entry.entry_id)
-    ordered: list[str] = []
-    pending = list(children.get(entry_id, []))
-    while pending:
-        cursor = pending.pop()
-        ordered.append(cursor)
-        pending.extend(children.get(cursor, []))
-    ordered.append(entry_id)
-    return tuple(ordered)
+    depth: dict[str, int] = {entry_id: 0}
+    order: list[str] = [entry_id]
+    stack: list[str] = [entry_id]
+    while stack:
+        cursor = stack.pop()
+        for child in sorted(children.get(cursor, [])):
+            if child in depth:
+                continue
+            depth[child] = depth[cursor] + 1
+            order.append(child)
+            stack.append(child)
+    return tuple(sorted(order, key=lambda item: (-depth[item], item)))
 
 
 def _category_groups(
@@ -360,10 +366,18 @@ class AdministrationApplicationService:
                     actor_id=actor_id,
                     occurred_at=occurred_at,
                 )
+            detached = (
+                self.store.detach_entry_assignments(
+                    tenant_id, project_id, dictionary_code, doomed
+                )
+                if dictionary_code in DETACHABLE_SOURCES
+                else {}
+            )
             return {
                 "deleted": list(doomed),
                 "children_removed": list(doomed[:-1]),
                 "references": in_use,
+                "detached": detached,
             }
 
     def move_dictionary_entry(
@@ -415,21 +429,21 @@ class AdministrationApplicationService:
             moved = True
             if direction == "up":
                 if position == 0:
-                    return tuple(entries)
+                    return _ordered_grid(entries, groups)
                 siblings[position], siblings[position - 1] = (
                     siblings[position - 1],
                     siblings[position],
                 )
             elif direction == "down":
                 if position + 1 >= len(siblings):
-                    return tuple(entries)
+                    return _ordered_grid(entries, groups)
                 siblings[position], siblings[position + 1] = (
                     siblings[position + 1],
                     siblings[position],
                 )
             elif direction == "right":
                 if position == 0:
-                    return tuple(entries)
+                    return _ordered_grid(entries, groups)
                 new_parent = siblings[position - 1]
                 siblings.pop(position)
                 groups.setdefault(new_parent, []).append(entry_id)
@@ -437,7 +451,7 @@ class AdministrationApplicationService:
             else:  # left
                 moved = _promote_category(groups, order, entry_id)
             if not moved:
-                return tuple(entries)
+                return _ordered_grid(entries, groups)
             expected = _resequence_categories(groups)
             refreshed: list[DictionaryEntry] = []
             for entry in entries:
@@ -464,7 +478,8 @@ class AdministrationApplicationService:
                         occurred_at=occurred_at,
                     )
                 )
-            return tuple(refreshed)
+            ordered = tuple(refreshed)
+            return _ordered_grid(ordered, _category_groups(ordered)[0])
 
 
     def category_tabs(
@@ -553,25 +568,23 @@ class AdministrationApplicationService:
             if tracked
             else {}
         )
-        depth_cache: dict[str | None, int] = {None: 0}
-
         def depth_of(entry_id: str | None) -> int:
-            chain: list[str] = []
-            cursor = entry_id
-            while cursor is not None and cursor not in depth_cache:
-                chain.append(cursor)
+            """Indentation level of a value in the nested grid."""
+            depth = 0
+            cursor = order.get(entry_id)
+            guard = 0
+            while cursor is not None and guard < MAX_CATEGORY_DEPTH:
+                depth += 1
                 cursor = order.get(cursor)
-            base = depth_cache.get(cursor, 0) if cursor is not None else 0
-            for offset, item in enumerate(reversed(chain), start=1):
-                depth_cache[item] = base + offset
-            return depth_cache.get(entry_id, 0)
+                guard += 1
+            return depth
 
         rows = [
             {
                 **entry.as_dict(),
                 "depth": depth_of(entry.entry_id),
                 "child_count": children.get(entry.entry_id, 0),
-                "reference_count": references.get(entry.entry_id)
+                "reference_count": references.get(entry.entry_id, 0)
                 if tracked
                 else None,
                 "references_known": tracked,

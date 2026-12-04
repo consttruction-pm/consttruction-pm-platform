@@ -249,6 +249,7 @@ class AdministrationAPI:
                 "deleted_entries": list(result.get("deleted", [])),
                 "children_removed": list(result.get("children_removed", [])),
                 "references": dict(result.get("references", {})),
+                "detached_assignments": dict(result.get("detached", {})),
             }
         except Exception as exc:
             return self.service.error_dto(exc)

@@ -484,6 +484,42 @@ REFERENCE_SOURCES: dict[str, tuple[ReferenceSource, ...]] = {
 }
 
 
+def _table_present(
+    connection: object, *, postgres: bool, table: str
+) -> bool:
+    """Whether an assignment table exists in this database."""
+    if postgres:
+        present = connection.execute("SELECT to_regclass(%s)", (table,)).fetchone()
+        return present is not None and present[0] is not None
+    return (
+        connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
+            ("table", table),
+        ).fetchone()
+        is not None
+    )
+
+
+def _validate_entry_parent(store: object, entry: "DictionaryEntry") -> None:
+    """Guard the hierarchy before a dictionary write reaches the database.
+
+    G57530-01 §5 p.49 lets only the risk categories nest, so the read runs on
+    the requests that actually name a parent and leaves the flat tabs alone.
+    """
+    if entry.parent_entry_id is None:
+        return
+    _check_parent(
+        store.list_dictionary(
+            entry.tenant_id,
+            entry.project_id,
+            dictionary_code=entry.dictionary_code,
+        ),
+        entry.dictionary_code,
+        entry.entry_id,
+        entry.parent_entry_id,
+    )
+
+
 def _count_entry_references(
     connection: object,
     *,
@@ -503,16 +539,7 @@ def _count_entry_references(
     placeholder = "%s" if postgres else "?"
     counts: dict[str, int] = {}
     for source in sources:
-        if postgres:
-            present = connection.execute(
-                "SELECT to_regclass(%s)", (source.table,)
-            ).fetchone()
-        else:
-            present = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?",
-                ("table", source.table),
-            ).fetchone()
-        if present is None or present[0] is None:
+        if not _table_present(connection, postgres=postgres, table=source.table):
             continue
         if source.json_field:
             expression = (
@@ -533,6 +560,50 @@ def _count_entry_references(
             key = str(row[0])
             counts[key] = counts.get(key, 0) + int(row[1])
     return counts
+
+
+# G57530-01 §5 p.51 spells out one detach rule: "The unit of measure is deleted
+# from the resource, but the resource remains."  Other dictionaries keep their
+# historic value, so their assignments are only counted, never rewritten.
+DETACHABLE_SOURCES: dict[str, tuple[ReferenceSource, ...]] = {
+    "unit_of_measure": REFERENCE_SOURCES["unit_of_measure"],
+}
+
+
+def _detach_entry_assignments(
+    connection: object,
+    *,
+    postgres: bool,
+    tenant_id: str,
+    project_id: str,
+    dictionary_code: str,
+    entry_ids: tuple[str, ...],
+) -> dict[str, int]:
+    """Blank the plain-column assignments of ``entry_ids``, per source label."""
+    sources = DETACHABLE_SOURCES.get(dictionary_code, ())
+    wanted = tuple(
+        entry_id for entry_id in entry_ids if isinstance(entry_id, str) and entry_id
+    )
+    if not sources or not wanted:
+        return {}
+    placeholder = "%s" if postgres else "?"
+    detached: dict[str, int] = {}
+    for source in sources:
+        if source.json_field:
+            continue
+        if not _table_present(connection, postgres=postgres, table=source.table):
+            continue
+        markers = ", ".join([placeholder] * len(wanted))
+        result = connection.execute(
+            f"UPDATE {source.table} SET {source.column} = NULL "
+            f"WHERE tenant_id={placeholder} AND project_id={placeholder} "
+            f"AND {source.column} IN ({markers})",
+            (tenant_id, project_id, *wanted),
+        )
+        detached[source.label] = detached.get(source.label, 0) + int(
+            getattr(result, "rowcount", 0) or 0
+        )
+    return detached
 
 
 class AdministrationStore(Protocol):
@@ -598,6 +669,14 @@ class AdministrationStore(Protocol):
     ) -> tuple[AdministrationAuditEvent, ...]: ...
 
     def count_entry_references(
+        self,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        entry_ids: tuple[str, ...],
+    ) -> dict[str, int]: ...
+
+    def detach_entry_assignments(
         self,
         tenant_id: str,
         project_id: str,
@@ -959,16 +1038,7 @@ class SQLiteAdministrationStore:
                 raise AdministrationPersistenceError(
                     "ADMIN_DICTIONARY_ID_ALREADY_EXISTS"
                 )
-            _check_parent(
-                self.list_dictionary(
-                    entry.tenant_id,
-                    entry.project_id,
-                    dictionary_code=entry.dictionary_code,
-                ),
-                entry.dictionary_code,
-                entry.entry_id,
-                entry.parent_entry_id,
-            )
+            _validate_entry_parent(self, entry)
             revision = 1
             self.connection.execute(
                 """INSERT INTO project_administration_dictionary
@@ -1057,16 +1127,7 @@ class SQLiteAdministrationStore:
                 raise AdministrationRevisionConflict(
                     "ADMIN_DICTIONARY_REVISION_CONFLICT"
                 )
-            _check_parent(
-                self.list_dictionary(
-                    entry.tenant_id,
-                    entry.project_id,
-                    dictionary_code=entry.dictionary_code,
-                ),
-                entry.dictionary_code,
-                entry.entry_id,
-                entry.parent_entry_id,
-            )
+            _validate_entry_parent(self, entry)
             revision = current.revision + 1
             self.connection.execute(
                 """UPDATE project_administration_dictionary
@@ -1196,6 +1257,24 @@ class SQLiteAdministrationStore:
         if dictionary_code not in DICTIONARY_CODES:
             raise AdministrationPersistenceError("INVALID_ADMIN_DICTIONARY_CODE")
         return _count_entry_references(
+            self.connection,
+            postgres=False,
+            tenant_id=tenant_id,
+            project_id=project_id,
+            dictionary_code=dictionary_code,
+            entry_ids=tuple(entry_ids),
+        )
+
+    def detach_entry_assignments(
+        self,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        entry_ids: tuple[str, ...],
+    ) -> dict[str, int]:
+        if dictionary_code not in DICTIONARY_CODES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_DICTIONARY_CODE")
+        return _detach_entry_assignments(
             self.connection,
             postgres=False,
             tenant_id=tenant_id,
@@ -1563,16 +1642,7 @@ class PostgresAdministrationStore:
                     _load_attributes(payload.get("attributes")),
                 ),
             )
-        _check_parent(
-            self.list_dictionary(
-                entry.tenant_id,
-                entry.project_id,
-                dictionary_code=entry.dictionary_code,
-            ),
-            entry.dictionary_code,
-            entry.entry_id,
-            entry.parent_entry_id,
-        )
+        _validate_entry_parent(self, entry)
         revision = 1
         result = self.connection.execute(
             """INSERT INTO project_administration_dictionary
@@ -1667,16 +1737,7 @@ class PostgresAdministrationStore:
             raise AdministrationRevisionConflict(
                 "ADMIN_DICTIONARY_REVISION_CONFLICT"
             )
-        _check_parent(
-            self.list_dictionary(
-                entry.tenant_id,
-                entry.project_id,
-                dictionary_code=entry.dictionary_code,
-            ),
-            entry.dictionary_code,
-            entry.entry_id,
-            entry.parent_entry_id,
-        )
+        _validate_entry_parent(self, entry)
         revision = current.revision + 1
         result = self.connection.execute(
             """UPDATE project_administration_dictionary
@@ -1822,6 +1883,24 @@ class PostgresAdministrationStore:
         if dictionary_code not in DICTIONARY_CODES:
             raise AdministrationPersistenceError("INVALID_ADMIN_DICTIONARY_CODE")
         return _count_entry_references(
+            self.connection,
+            postgres=True,
+            tenant_id=tenant_id,
+            project_id=project_id,
+            dictionary_code=dictionary_code,
+            entry_ids=tuple(entry_ids),
+        )
+
+    def detach_entry_assignments(
+        self,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        entry_ids: tuple[str, ...],
+    ) -> dict[str, int]:
+        if dictionary_code not in DICTIONARY_CODES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_DICTIONARY_CODE")
+        return _detach_entry_assignments(
             self.connection,
             postgres=True,
             tenant_id=tenant_id,
