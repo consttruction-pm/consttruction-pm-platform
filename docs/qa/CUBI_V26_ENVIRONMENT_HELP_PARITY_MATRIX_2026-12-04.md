@@ -28,10 +28,10 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 62 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 77 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
 | OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 55 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 148 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 133 |
 
 Per chapter:
 
@@ -41,7 +41,7 @@ Per chapter:
 | 2 Getting Started | 103 | 4 | 64 | 14 | 21 |
 | 3 Structuring Projects | 173 | 11 | 143 | 1 | 18 |
 | 4 Working with the EPS | 18 | 3 | 15 | 0 | 0 |
-| 5 Developing Projects | 124 | 6 | 90 | 2 | 26 |
+| 5 Developing Projects | 124 | 21 | 90 | 2 | 11 |
 | 6 Managing Projects | 123 | 13 | 97 | 1 | 12 |
 | 7 Customizing Activity Layouts | 111 | 11 | 94 | 0 | 6 |
 | 8 Tracking Projects | 73 | 2 | 70 | 0 | 1 |
@@ -117,11 +117,12 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (148 NOT_AUDITED topics)
+### 5.3 Audit backlog (133 NOT_AUDITED topics)
 
-The 148 topics listed in `help-coverage-matrix.tsv` need a Help-row-level assertion, not a
-product change. The next action is written per row; this pass did not convert them into
-MATCH claims.
+The 133 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
+product change. The next action is written per row. This pass converted 15 Chapter 5 activity
+procedures from NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence
+(section 5.6); the rest stay in the queue and are not reported as MATCH.
 
 ### 5.4 Closed in this pass
 
@@ -154,6 +155,23 @@ Work Products & Documents subject areas, an Indicator data type and UDF deletion
 registry has no contract for those. Evidence: `apps/web/src/workspace-administration.test.ts`
 and `tests/test_project_lifecycle_http_routes.py`.
 
+### 5.6 Activity procedures audited (Chapter 5)
+
+`help-topic-verdicts.tsv` now carries one verdict per Chapter 5 activity procedure, matched to
+the bookmark title and printed page, and the regenerated `help-coverage-matrix.tsv` counts them
+as AUDITED_ROW. Evidence is code and tests, not a window opening:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (5) | Activity types, Add activities in the Activity Table, Define activity duration types, Delete an activity, View activity summaries |
+| PARTIAL (7) | Activity dates (the A/* suffix markers are not rendered), Define general activity information (the details pane is read-only for calendar, manager and description), Define activity types and Define activity percent complete types (post-creation edit is read-only), Enter activity durations and Enter activity start/finish dates (entry lives on the update surface, at-complete duration has no control), Enter a physical percent complete (no physical-percent input) |
+| GAP (3) | Adding activities using a wizard (no wizard or preference), Dissolve an activity (no link-rewriting contract), Renumber activity IDs (no server route) |
+
+The seven PARTIAL rows name their missing part in the verdict evidence; they are not promoted to
+MATCH. The GAP rows are the same findings already recorded on the toolbar surface, now stated
+per Help topic as well.
+
+
 ## 6. Sample oil-and-gas project
 
 - `preview-rps-01` (Riverside Pump Station Upgrade) exists only in the fixture seed
@@ -185,5 +203,5 @@ and `tests/test_project_lifecycle_http_routes.py`.
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 148 audit-queue topics remain open.
+- The 32 toolbar GAPs and the 133 audit-queue topics remain open.
 - No existing project, user, credential or database row was modified in this pass.
