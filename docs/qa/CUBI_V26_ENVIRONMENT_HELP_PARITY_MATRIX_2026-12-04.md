@@ -28,10 +28,10 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 149 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 176 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
-| OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 61 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 55 |
+| OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 64 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 25 |
 
 Per chapter:
 
@@ -47,7 +47,7 @@ Per chapter:
 | 8 Tracking Projects | 73 | 3 | 70 | 0 | 0 |
 | 9 Grouping, Filtering, Summarizing | 34 | 2 | 30 | 0 | 2 |
 | 10 Publishing Project Web sites | 12 | 1 | 0 | 11 | 0 |
-| 11 Tools | 65 | 5 | 25 | 5 | 30 |
+| 11 Tools | 65 | 32 | 25 | 8 | 0 |
 | 12 Administration | 105 | 4 | 69 | 7 | 25 |
 | 13 Reference | 29 | 1 | 12 | 16 | 0 |
 
@@ -117,16 +117,16 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (55 NOT_AUDITED topics)
+### 5.3 Audit backlog (25 NOT_AUDITED topics)
 
-The 55 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
-product change. The next action is written per row. This pass converted 87 topics from
+The 25 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
+product change. The next action is written per row. This pass converted 114 topics from
 NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence, in waves: Chapter 5
 activities (5.6), Chapter 3 activity codes (5.7), WBS and custom fields with locally run E2E
-(5.8), Chapter 2 workspace/menu/preferences (5.9), and Chapters 5-9 and 13 (5.10). Six Primavera
-Cache Service topics were moved to OUT_OF_SCOPE by a named rule because the section is marked
-(P6 EPPM Only). The remaining 55 topics are Chapter 11 Tools (30) and Chapter 12 Administration
-(25); they are not reported as MATCH.
+(5.8), Chapter 2 workspace/menu/preferences (5.9), Chapters 5-9 and 13 (5.10), and Chapter 11
+Tools (5.11). Nine topics were moved to OUT_OF_SCOPE by named rules (six Primavera Cache Service,
+three EPPM Approvals). The remaining 25 topics are Chapter 12 Administration, and they are not
+reported as MATCH.
 
 ### 5.4 Closed in this pass
 
@@ -231,6 +231,21 @@ The six Primavera Cache Service topics are not verdicts: they were placed OUT_OF
 named rule because the Help section is marked (P6 EPPM Only), which is why OUT_OF_SCOPE rose from
 55 to 61 rather than those topics being credited.
 
+### 5.11 Chapter 11 Tools procedures audited
+
+27 verdicts cover the Chapter 11 topics that belong to Engineering; three Approvals topics are
+OUT_OF_SCOPE by a named rule because the section is marked (P6 EPPM Only), bringing OUT_OF_SCOPE
+to 64.
+
+| verdict | topics |
+| --- | --- |
+| PARTIAL (2) | Summary Service (rollups derive on read; no stored background service); Automating processes with Job Services (server-side job executor exists and is tested; no user job-service configuration) |
+| GAP (25) | External application launch (2); rolling up with the Summary Service; Configure a job service; all sixteen Global Change procedures (no model, expression engine or run); Auto-Reorganization (2); the three Top-down Estimation procedures |
+
+Global Change and Top-down Estimation are recorded as full GAPs because a repository search finds
+only reference-catalogue prose: there is no model, route, evaluator or UI for either.
+
+
 
 
 
@@ -265,5 +280,5 @@ named rule because the Help section is marked (P6 EPPM Only), which is why OUT_O
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 55 audit-queue topics remain open.
+- The 32 toolbar GAPs and the 25 audit-queue topics remain open.
 - No existing project, user, credential or database row was modified in this pass.
