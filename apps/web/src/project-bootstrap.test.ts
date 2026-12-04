@@ -663,6 +663,21 @@ test("the last project tab cannot be closed", async () => {
   assert.deepEqual(setup.bootstrap.projectTabs(), { open: ["p1"], active: "p1" });
 });
 
+test("Close All clears every open project tab and returns the authorized register", async () => {
+  const setup = tabSetup({ open: ["p1", "p2"], active: "p2" });
+  await setup.bootstrap.start();
+
+  const next = await setup.bootstrap.closeAllProjects();
+
+  assert.equal(next.status, "selecting");
+  if (next.status === "selecting") {
+    assert.deepEqual(next.projects.map((project) => project.project_id), ["p1", "p2"]);
+  }
+  assert.deepEqual(setup.bootstrap.projectTabs(), { open: [], active: "" });
+  assert.deepEqual(setup.remembered.at(-1), { open: [], active: "" });
+  assert.deepEqual(setup.opened, ["p2"], "Close All does not write or re-open any project");
+});
+
 test("a project switch refreshes the session list before opening", async () => {
   let calls = 0;
   const setup = tabSetup({ open: ["p1"], active: "p1" });

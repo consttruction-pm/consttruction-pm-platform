@@ -58,7 +58,7 @@ feature. It must not be read as either MATCH or GAP.
 
 | Surface | Rows | Verified | Partial | Gap | Documented divergence / scope |
 | --- | --- | --- | --- | --- | --- |
-| Chapter 2 Action Toolbars (`help-toolbar-parity.tsv`) | 139 | 71 MATCH | 19 | 32 | 6 divergence, 7 enterprise scope, 4 desktop-only |
+| Chapter 2 Action Toolbars (`help-toolbar-parity.tsv`) | 139 | 72 MATCH | 18 | 32 | 6 divergence, 7 enterprise scope, 4 desktop-only |
 | Keyboard map (`CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`) | 136 | 84 VERIFIED | - | 22 BLOCKED | 30 documented divergence |
 | Context menus (`CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv`) | 193 | 180 VERIFIED | - | 9 BLOCKED | 4 documented divergence |
 | Behaviour specs (`CUBI_V26_E2E_SUITE_STATUS_2026-12-01.md`) | 73 scripts | 71 VERIFIED (local runtime) | 2 PARTIAL | - | Preview evidence not used |
@@ -124,6 +124,15 @@ product change. The next action is written per row; this pass did not convert th
 MATCH claims.
 
 ### 5.4 Closed in this pass
+
+- **File > Close All (Ctrl+W, Standard toolbar close icon)** - Help closes every open project
+  and its project windows. `project.close-all` now confirms pending edits once, clears the
+  browser-local open project tabs (`ProjectBootstrap.closeAllProjects`) and returns the
+  session-authorized project register. The File row `workspace.close-all` owns Alt+F, C and
+  Ctrl+W, the Standard toolbar close icon and the shortcut catalogue dispatch the same
+  command, and the View > Close current window row plus the tab-strip close button keep
+  single-window close. No project or server record is written. Evidence:
+  `apps/web/src/project-bootstrap.test.ts` and `apps/web/src/workspace-desktop-shell.test.ts`.
 
 - **Activity Codes dictionary (project scope)** - the Codes tab could assign/remove values
   from the seeded dictionary but offered no way to define a code. PR #2250 adds the
