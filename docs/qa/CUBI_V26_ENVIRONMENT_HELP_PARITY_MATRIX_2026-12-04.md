@@ -28,10 +28,10 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 77 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 89 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
 | OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 55 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 133 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 121 |
 
 Per chapter:
 
@@ -39,7 +39,7 @@ Per chapter:
 | --- | --- | --- | --- | --- | --- |
 | 1 Welcome | 4 | 0 | 0 | 4 | 0 |
 | 2 Getting Started | 103 | 4 | 64 | 14 | 21 |
-| 3 Structuring Projects | 173 | 11 | 143 | 1 | 18 |
+| 3 Structuring Projects | 173 | 23 | 143 | 1 | 6 |
 | 4 Working with the EPS | 18 | 3 | 15 | 0 | 0 |
 | 5 Developing Projects | 124 | 21 | 90 | 2 | 11 |
 | 6 Managing Projects | 123 | 13 | 97 | 1 | 12 |
@@ -117,12 +117,13 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (133 NOT_AUDITED topics)
+### 5.3 Audit backlog (121 NOT_AUDITED topics)
 
-The 133 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
-product change. The next action is written per row. This pass converted 15 Chapter 5 activity
-procedures from NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence
-(section 5.6); the rest stay in the queue and are not reported as MATCH.
+The 121 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
+product change. The next action is written per row. This pass converted 27 topics from
+NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence: 15 Chapter 5 activity
+procedures (section 5.6) and 12 Chapter 3 activity-code procedures (section 5.7). The rest stay
+in the queue and are not reported as MATCH.
 
 ### 5.4 Closed in this pass
 
@@ -171,6 +172,20 @@ The seven PARTIAL rows name their missing part in the verdict evidence; they are
 MATCH. The GAP rows are the same findings already recorded on the toolbar surface, now stated
 per Help topic as well.
 
+### 5.7 Activity code procedures audited (Chapter 3)
+
+`help-topic-verdicts.tsv` now carries one verdict per Chapter 3 activity-code procedure, matched
+to the bookmark title and printed page, and the regenerated `help-coverage-matrix.tsv` counts them
+as AUDITED_ROW:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (2) | Assign activity codes and values to activities; Remove activity codes and values from activities |
+| PARTIAL (1) | Activity codes and values - project scope defines and assigns, but global/EPS scopes, Max Length, multi-level values, later value additions and colours are absent |
+| GAP (9) | Defining Global Activity Codes and Values and Values Colors, and its eight Create/Edit/Delete/Colour procedures - there is no global or EPS code register, no colour field and no update/delete route for code definitions |
+
+This is consistent with the toolbar row `dict.activity-codes` staying PARTIAL; the audit records
+the missing surface instead of promoting it.
 
 ## 6. Sample oil-and-gas project
 
@@ -203,5 +218,5 @@ per Help topic as well.
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 133 audit-queue topics remain open.
+- The 32 toolbar GAPs and the 121 audit-queue topics remain open.
 - No existing project, user, credential or database row was modified in this pass.
