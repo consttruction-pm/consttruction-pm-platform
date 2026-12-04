@@ -3,7 +3,9 @@
 **Mission status:** complete for the design-system package and clickable prototype; **not**
 merged, deployed or promoted to production.  
 **Branch:** `docs/cubi-global-design-identity-experience-system`  
-**PR:** opened against `main` (link in the final delivery message), merge explicitly withheld.
+**PR:** [#2254](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2254)
+against `main` — open, mergeable, **not merged**. The design package and prototype are in
+commit `6470dc8` on this branch.
 
 ## 1. What was built
 
