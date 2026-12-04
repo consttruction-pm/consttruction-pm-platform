@@ -171,6 +171,15 @@ export type WbsBandLabels = {
   name: boolean;
 };
 
+/**
+ * The information types View > Chart Box Template offers for a WBS chart box
+ * (Help v26 p.129: "To change the displayed information, choose View, Chart Box
+ * Template, then an information type"). Every entry reads a field the WBS core
+ * already returns, so a template can never ask for data the product does not have.
+ */
+export const WBS_CHART_BOX_FIELDS = ["code", "name", "activities", "sequence", "revision"] as const;
+export type WbsChartBoxField = (typeof WBS_CHART_BOX_FIELDS)[number];
+
 export type WbsPresentation = {
   /** One colour per WBS depth, level 1 first. The last entry applies to deeper levels. */
   levelColors: string[];
@@ -184,6 +193,12 @@ export type WbsPresentation = {
   /** Minimum band row height in CSS pixels. */
   rowHeight: number;
   labels: WbsBandLabels;
+  /** Chart View > Chart Font and Colors > Back Color: the chart surface behind the boxes. */
+  chartBackColor: string;
+  /** Chart View > Chart Font and Colors > Box Color: the fill of each WBS chart box. */
+  chartBoxColor: string;
+  /** Chart View > Chart Box Template: the information types drawn in a box, in order. */
+  chartBoxTemplate: WbsChartBoxField[];
 };
 
 export type ChromeVisibility = {
@@ -355,6 +370,11 @@ const DEFAULT_WBS: WbsPresentation = {
   textColor: "#000000",
   rowHeight: 22,
   labels: { title: false, code: true, name: true },
+  // Chart View defaults to what the surface already painted: a plain canvas, a
+  // white box, and the code, name and record facts the WBS core returns.
+  chartBackColor: "#ffffff",
+  chartBoxColor: "#ffffff",
+  chartBoxTemplate: [...WBS_CHART_BOX_FIELDS].filter((field) => field !== "activities"),
 };
 
 const DEFAULT_TIMESCALE: GanttTimescale = {
@@ -430,7 +450,12 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
   chrome: { ...DEFAULT_CHROME },
   filters: EMPTY_ACTIVITY_FILTERS,
   timescale: { ...DEFAULT_TIMESCALE },
-  wbs: { ...DEFAULT_WBS, levelColors: [...DEFAULT_WBS_LEVEL_COLORS], labels: { ...DEFAULT_WBS.labels } },
+  wbs: {
+    ...DEFAULT_WBS,
+    levelColors: [...DEFAULT_WBS_LEVEL_COLORS],
+    labels: { ...DEFAULT_WBS.labels },
+    chartBoxTemplate: [...DEFAULT_WBS.chartBoxTemplate],
+  },
   formats: {
     ...DEFAULT_FORMATS,
     units: { ...DEFAULT_FORMATS.units },
@@ -589,7 +614,25 @@ export function normalizeWbs(value: unknown, fallback: WbsPresentation = DEFAULT
       code: boolean(labelsInput.code, fallback.labels.code),
       name: boolean(labelsInput.name, fallback.labels.name),
     },
+    chartBackColor: color(input.chartBackColor, fallback.chartBackColor),
+    chartBoxColor: color(input.chartBoxColor, fallback.chartBoxColor),
+    chartBoxTemplate: normalizeChartBoxTemplate(input.chartBoxTemplate, fallback.chartBoxTemplate),
   };
+}
+
+/**
+ * The template keeps the vocabulary order so two layouts that tick the same
+ * information types draw the same box, whatever order they were saved in. An
+ * empty selection falls back to the default field list: a chart with no content
+ * is never a valid layout.
+ */
+function normalizeChartBoxTemplate(value: unknown, fallback: readonly WbsChartBoxField[]): WbsChartBoxField[] {
+  const source = Array.isArray(value) ? value.filter((item): item is WbsChartBoxField =>
+    WBS_CHART_BOX_FIELDS.includes(item as WbsChartBoxField),
+  ) : [];
+  const unique = WBS_CHART_BOX_FIELDS.filter((field) => source.includes(field));
+  if (unique.length) return unique;
+  return WBS_CHART_BOX_FIELDS.filter((field) => fallback.includes(field));
 }
 
 /** Colour for a zero-based WBS depth; deeper levels reuse the last colour. */

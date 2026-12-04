@@ -17,6 +17,7 @@ import {
   selectPrimaryBarKind,
   wbsBandInk,
   wbsLevelColor,
+  WBS_CHART_BOX_FIELDS,
   type GanttBarFacts,
 } from "./workspace-presentation.js";
 import type { WorkspaceActivityRow } from "./workspace-model.js";
@@ -116,6 +117,49 @@ test("WBS band format keeps its own typeface, ink and label flags across reloads
   assert.equal(normalized.wbs.labels.name, DEFAULT_PRESENTATION.wbs.labels.name);
   assert.equal(normalizePresentation({ wbs: { fontFamily: "comic", inkMode: "flashy" } }).wbs.fontFamily, DEFAULT_PRESENTATION.wbs.fontFamily);
   assert.equal(normalizePresentation({ wbs: { fontFamily: "comic", inkMode: "flashy" } }).wbs.inkMode, "auto");
+});
+
+test("WBS chart colours and box template normalise and persist with the layout", () => {
+  // The chart surface and the box keep what the surface painted before, so a
+  // layout saved before these switches exists keeps its appearance.
+  assert.equal(DEFAULT_PRESENTATION.wbs.chartBackColor, "#ffffff");
+  assert.equal(DEFAULT_PRESENTATION.wbs.chartBoxColor, "#ffffff");
+  assert.deepEqual(DEFAULT_PRESENTATION.wbs.chartBoxTemplate, ["code", "name", "sequence", "revision"]);
+  assert.deepEqual(
+    DEFAULT_PRESENTATION.wbs.chartBoxTemplate.filter((field) => field === "activities"),
+    [],
+  );
+
+  const stored = normalizePresentation({
+    wbs: {
+      chartBackColor: "#102030",
+      chartBoxColor: "#FF0000",
+      chartBoxTemplate: ["revision", "code", "name", "activities", "sequence", "bogus", "code"],
+    },
+  });
+  assert.equal(stored.wbs.chartBackColor, "#102030");
+  assert.equal(stored.wbs.chartBoxColor, "#ff0000");
+  // The template keeps the vocabulary order so two layouts that tick the same
+  // information types draw the same box, and an unknown type is dropped.
+  assert.deepEqual(stored.wbs.chartBoxTemplate, [...WBS_CHART_BOX_FIELDS]);
+
+  // A junk colour falls back, and a template with nothing left in it keeps the
+  // stored one rather than rendering an empty box.
+  const junk = normalizePresentation({ wbs: { chartBackColor: "red", chartBoxColor: 42, chartBoxTemplate: ["nothing"] } });
+  assert.equal(junk.wbs.chartBackColor, DEFAULT_PRESENTATION.wbs.chartBackColor);
+  assert.equal(junk.wbs.chartBoxColor, DEFAULT_PRESENTATION.wbs.chartBoxColor);
+  assert.deepEqual(junk.wbs.chartBoxTemplate, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
+  assert.deepEqual(
+    normalizePresentation({ wbs: { chartBoxTemplate: ["activities"] } }).wbs.chartBoxTemplate,
+    ["activities"],
+  );
+  // An empty selection is not a usable chart, so the stored template survives.
+  assert.deepEqual(
+    normalizePresentation({ wbs: { chartBoxTemplate: [] } }).wbs.chartBoxTemplate,
+    DEFAULT_PRESENTATION.wbs.chartBoxTemplate,
+  );
+  // The defaults must not share one mutable array between layouts.
+  assert.notEqual(DEFAULT_PRESENTATION.wbs.chartBoxTemplate, normalizePresentation({}).wbs.chartBoxTemplate);
 });
 
 test("WBS band ink uses the level contrast colour unless a custom ink is chosen", () => {
