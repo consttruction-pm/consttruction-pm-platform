@@ -2662,6 +2662,105 @@ test("Show bar when collapsed adds a band bar only to the collapsed branch", () 
   setCollapsedWbsIds(state.context.project_id, []);
 });
 
+function wbsMoveState(selectedWbsId: string | null) {
+  let state = createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en");
+  state = withWbsNodes(state, [
+    { id: "W-ROOT", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project", sequenceNumber: 0, recordRevision: 1 },
+    { id: "W-A", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.1", name: "Civil", sequenceNumber: 10, recordRevision: 1 },
+    { id: "W-B", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.2", name: "Structure", sequenceNumber: 20, recordRevision: 1 },
+    { id: "W-C", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.3", name: "Finishing", sequenceNumber: 30, recordRevision: 1 },
+    { id: "W-A1", parentKind: "wbs", parentWbsId: "W-A", localCode: "1.1.1", name: "Earthwork", sequenceNumber: 5, recordRevision: 1 },
+  ]);
+  return { ...state, activeMenu: "wbs" as const, selectedWbsId };
+}
+
+function clickHarness() {
+  const clickListeners: Array<(event: Event) => void> = [];
+  const container: RenderContainer & {
+    querySelector: (selector: string) => HTMLElement | null;
+    addEventListener: (event: string, listener: (event: Event) => void) => void;
+  } = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    // The stub needs querySelector so the shell binds its click delegation to
+    // this element instead of a deeper surface.
+    querySelector: () => null,
+    addEventListener: (event, listener) => {
+      if (event === "click") clickListeners.push(listener);
+    },
+  };
+  return {
+    container,
+    fire: (dataset: Record<string, string>) => {
+      // A real click only matches the selectors of the element that was hit, so
+      // `closest` answers for this button's own data attributes and nothing else.
+      const attributes = Object.keys(dataset).map(
+        (key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+      );
+      const target = {
+        dataset,
+        closest: (selector: string) =>
+          selector.split(",").some((part) => attributes.some((name) => part.includes(`[${name}]`)))
+            ? target
+            : null,
+      };
+      const event = { target, preventDefault: () => {}, stopPropagation: () => {} };
+      clickListeners.forEach((listener) => listener(event as unknown as Event));
+    },
+  };
+}
+
+test("the WBS window moves an element with the Help arrows, per row and per selection", () => {
+  const moves: Array<[string, string]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(container as unknown as HTMLElement, wbsMoveState("W-B"), {
+    onWbsMove: (wbsId, direction) => {
+      moves.push([wbsId, direction]);
+    },
+  });
+  const html = container.innerHTML;
+
+  // Every row carries both arrows; a direction with no sibling stays visible but
+  // off, and says why, instead of pretending the element can move.
+  assert.match(html, /<td class="cp-wbs-move-cell"><button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-A" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button><button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A" aria-label="Move down" title="Move down">↓<\/button><\/td>/);
+  assert.match(html, /data-wbs-move="down" data-wbs-id="W-C"[^>]*disabled>↓/);
+  // The only child of W-A has no direction at all inside its own branch.
+  assert.match(html, /data-wbs-move="up" data-wbs-id="W-A1"[^>]*disabled>↑<\/button><button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A1"[^>]*disabled>↓/);
+
+  // The window toolbar arrows name the selected element on the button itself.
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-B" aria-label="Move up" title="Move up">↑<\/button>/);
+  fire({ wbsMove: "up", wbsId: "W-B" });
+  assert.deepEqual(moves, [["W-B", "up"]]);
+
+  // A row arrow acts on its own row, not on the selected one.
+  fire({ wbsMove: "down", wbsId: "W-A" });
+  assert.deepEqual(moves, [
+    ["W-B", "up"],
+    ["W-A", "down"],
+  ]);
+});
+
+test("the WBS toolbar arrows close at the branch ends of the selected element", () => {
+  const { container } = clickHarness();
+  renderMainWorkspace(container as unknown as HTMLElement, wbsMoveState("W-A"), {});
+  const html = container.innerHTML;
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-A" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button>/);
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A" aria-label="Move down" title="Move down">↓<\/button>/);
+
+  const none = clickHarness();
+  renderMainWorkspace(none.container as unknown as HTMLElement, wbsMoveState(null), {});
+  assert.match(none.container.innerHTML, /<button type="button" class="cp-wbs-move" data-wbs-move="up" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button>/);
+  // An arrow that names no element never moves anything, even if it is clicked.
+  const moves: Array<[string, string]> = [];
+  renderMainWorkspace(none.container as unknown as HTMLElement, wbsMoveState(null), {
+    onWbsMove: (wbsId, direction) => {
+      moves.push([wbsId, direction]);
+    },
+  });
+  none.fire({ wbsMove: "up" });
+  assert.deepEqual(moves, []);
+});
+
 test("WBS band format applies its own font, ink, height and label selection", () => {
   const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
   renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {

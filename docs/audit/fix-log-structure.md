@@ -1,8 +1,9 @@
 # Structure / Details / Grid-Gantt parity fix log (Engineering line, 2026-12-04)
 
 Owner: the parallel "WBS and Activity structure, the Details pane and Grid/Gantt alignment" line.
-Work happens on one branch cut from `origin/main` (`qoder/structure-parity-20261204`), one unit per
-PR, rebased on `origin/main` before each merge.
+Work happens on one branch per unit cut from the current `origin/main`
+(`qoder/structure-parity-20261204`, `qoder/structure-wbs-move-20261204`, ...), one unit per PR,
+rebased on `origin/main` before each merge.
 
 This file is the line's own log. The shared audit ledger
 (`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`, `help-coverage-matrix.tsv`,
@@ -27,7 +28,7 @@ project data, and the visual-identity work in PR #2254, which is never merged fr
 | id | ledger row | what blocks it | disposition here |
 | --- | --- | --- | --- |
 | STR-01 | `v26-window-traceability-and-acceptance-matrix.md` ACT-009 ("per-endpoint patterns/collapsed/summary-only flags remain absent"); Help *Change Gantt Chart Settings*, printed p.337-338 | the two documented Bar Settings switches had no field in the Bars dialog, no place in `GanttBarStyle` and no reader in the group-band renderer, which always painted the hard-coded summary bar | **fixed** - both flags are stored, edited per bar kind and drive the band layers; the per-endpoint pattern controls stay open (not taken: no per-endpoint pattern vocabulary) |
-| STR-02 | `help-topic-verdicts.tsv` row for p.128 "Edit a work breakdown structure element" (PARTIAL) | Help moves an element with the up/down arrow buttons; the product only reorders by typing a sequence number, and the WBS Details General tab is absent | queued - the stored `sequenceNumber` and the revision-guarded WBS update route already exist, so the arrows are a command-path and swap test, not a schema change |
+| STR-02 | `help-topic-verdicts.tsv` row for p.128 "Edit a work breakdown structure element" (PARTIAL) | Help moves an element with the up/down arrow buttons; the product only reorders by typing a sequence number, and the WBS Details General tab is absent | **fixed** - the arrows now move an element inside its own branch through the revision-guarded WBS update route; the absent WBS Details *General* tab stays open (it is the edit-form surface, not the move command) |
 | STR-03 | `help-topic-verdicts.tsv` row for p.129 "Change the work breakdown structure chart display" (PARTIAL) | View > Chart Font and Colors exposes only font family/size; Back Color, Box Color and View > Chart Box Template are not implemented | queued - presentation-only store plus the WBS chart surfaces that already read `presentation.wbs` |
 | STR-04 | ACT-012 / ACT-014 in `v26-window-traceability-and-acceptance-matrix.md`; no `help-topic-verdicts.tsv` GAP row (the product states the limit itself) | the Details Relationships tab renders Remove as a disabled control whose reason says "not wired to the project service", while `DELETE` on the relationship route is live and the Gantt arrow menu already uses it | queued - wire the existing delete path under `expected_revision`, confirmation-guarded, and correct the stale reason |
 | STR-05 | user requirement: structure preserved after Refresh (F5 / `workspace.refresh`) | `workspace.refresh` re-bootstraps the project; the WBS tree, collapse set and group/sort plan come from persisted layout plus the per-project collapse store, which is asserted only indirectly today | queued - an alignment/refresh regression test over the shared display-row model, no new capability |
@@ -70,8 +71,57 @@ model for Grid and Gantt (ACT-007).
     over with its own colour, two kinds stacking with the summary label kept) and "Show bar when
     collapsed adds a band bar only to the collapsed branch".
 - Evidence (local gate, `qoder/structure-parity-20261204` at `b3e92760f`, rebased on `origin/main`
-  `48c6c8b8a`):
+  `48c6c8b8a`; merged into `main` as `0e633b23f`, PR #2265):
   `npm test` in `apps/web` = 1520 pass / 0 fail plus the 16 `preview-server.test.mjs` cases;
   `npx tsc -p tsconfig.test.json` and `npm run typecheck` clean; `npm run build` clean. The baseline
   measured on `origin/main` `c8e0ef1a3` was 1509 + 16 pass / 0 fail, so the delta over upstream is
   exactly the four new cases and no existing test was weakened.
+
+### STR-02 - the WBS window had no way to move an element between its siblings
+
+- Rows: `help-topic-verdicts.tsv` p.128 "Edit a work breakdown structure element" (PARTIAL).
+- GAP: Help moves an element with the **up/down arrow buttons** next to its siblings. The product
+  stored the position in `sequence_number` but only exposed it as a typed number in the WBS create /
+  edit form, so reordering meant reading a neighbour's number, remembering it, editing two records and
+  hoping the two writes stayed consistent. Nothing on the WBS surface could move a row.
+- Fix:
+  - `apps/web/src/workspace-wbs-hierarchy.ts` gained `siblingGroups` (the same effective-branch
+    grouping `buildWbsHierarchy` orders by, so an orphan joins the root instead of vanishing),
+    `wbsMovePlan` (the write list for one arrow press) and `wbsMoveAvailability` (which directions an
+    element can go, per branch).
+  - `apps/web/src/workspace-view.ts` renders a Move cell in the WBS table and one arrow pair in the
+    WBS window toolbar for the selected element. Both name the element on the button
+    (`data-wbs-id`), so a click cannot move the wrong row. A direction with no sibling stays visible,
+    off, and carries the reason in its tooltip instead of pretending the element can move.
+  - `apps/web/src/main.ts` `onWbsMove` plans against the live state (two presses in a row each see
+    the previous swap), patches each record through the existing revision-guarded WBS update route,
+    keeps parent link, code and name untouched, then re-reads through
+    `refreshWorkspaceAfterWbsMutation`. Failure paths reuse `reportWbsMutationError`, and
+    `WBS_MOVE_NOT_AVAILABLE` / `PATCH_TRANSPORT_UNAVAILABLE` make an impossible move explicit rather
+    than silently doing nothing.
+  - `apps/web/styles.css` (and its byte-identical `apps/web/public/styles.css` copy, pinned by
+    `workspace-presentation-css.test.ts`) sizes the arrows as row controls inside the WBS table; the
+    toolbar pair keeps the toolbar button styling it sits next to.
+- Semantics, pinned by tests: a move swaps the two records' `sequence_number`; when the neighbours
+  already share a number the display order is decided by code, so a swap would be invisible and the
+  moved element takes the neighbour's number plus one step instead - one write, same visible result.
+  Roots and children never mix: an element only moves inside its own branch.
+- No existing capability was removed: the sequence-number field in the create/edit form, the WBS
+  select, copy/paste and delete commands are untouched, and the new arrows reuse the update route
+  rather than a new endpoint.
+- Tests:
+  - `apps/web/src/workspace-wbs-hierarchy.test.ts` - "a move swaps the persisted sequence with the
+    sibling in that direction" (up, down, both branch ends and an unknown id plan nothing), "a move
+    stays inside the branch and steps past a tied sequence", "move availability is decided per
+    branch, not across the whole WBS".
+  - `apps/web/src/workspace-view.test.ts` - "the WBS window moves an element with the Help arrows,
+    per row and per selection" (row markup, disabled reason at a branch end, only-child row, and that
+    a click dispatches exactly the element the button names) and "the WBS toolbar arrows close at the
+    branch ends of the selected element" (toolbar arrows follow the selection, an arrow that names no
+    element never dispatches).
+- Evidence (local gate, `qoder/structure-wbs-move-20261204` at `1b4f2210e`, rebased on `origin/main`
+  `5c69b35e8`): `npm test` in `apps/web` = 1532 pass /
+  0 fail plus the 16 `preview-server.test.mjs` cases, against 1520 + 16 on the STR-01 merge
+  (`0e633b23f`) plus the 7 cases the command-bar line added in `#2266`-`#2269`, so the delta from this
+  unit is exactly the five new cases and no existing test was weakened. `npx tsc -p
+  tsconfig.test.json` (run by `npm test`) and `npm run build` are clean.
