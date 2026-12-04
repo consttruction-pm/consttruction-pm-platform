@@ -86,6 +86,15 @@ flow into `help-coverage-matrix.tsv` and
 [`CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md`](CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md)
 through the generator, so the table below is a reading view, not a second source of truth.
 
+**Line-number caveat.** Source line numbers are measured at this branch's base,
+`c8e0ef1a3`. `main` has since merged #2265-#2267, which grow
+`apps/web/src/workspace-desktop-shell.ts`: `id: "administration"` moves from 1064 to 1129
+and `id: "help"` from 1086 to 1151, and `REASONS` from 361 to 385. So the shell citations
+below shift by roughly +65 lines once this branch is rebased onto current main, while the
+symbol anchors stay exact. The re-anchoring is mechanical and was deliberately not done
+here, because the diff must stay confined to Chapter 12; it belongs to whichever pass
+re-cites the shell after the merge.
+
 ## 5. The 24 re-audited rows
 
 Verdict column: "before → after". Every arrow is the same value.
@@ -230,6 +239,7 @@ rebase.
 | --- | --- |
 | Branch | `docs/g57530-01-administration-audit` (pushed to `origin`) |
 | Base | `main` at `c8e0ef1a309daa52fae1916ed2eeb50c31af79f1` |
+| Base is current? | No - `main` advanced to `bea119ccf` (#2265-#2267, web fixes) while this branch was open. `c8e0ef1a3` is an ancestor of that tip and GitHub reports #2268 `MERGEABLE`, so no rebase is required; none was performed to keep the diff reviewable. |
 | Commit 1 | `be65569c280fe9f6b0e48e6b1669058247f0c815` - archive the guide, register it, re-audit the 24 rows |
 | Commit 2 | `ebc7fa506` - record the `outline.json` blob hash and the reproduction-test state |
 | Pull request | [#2268](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2268) - **open, not merged; awaiting approval** |
