@@ -189,6 +189,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "admin.security": "administration",
   "admin.permissions": "administration",
   "admin.categories": "group",
+  "admin.udfs": "columns",
   "admin.currencies": "money",
   "admin.periods": "calendar",
   "admin.audit": "book",

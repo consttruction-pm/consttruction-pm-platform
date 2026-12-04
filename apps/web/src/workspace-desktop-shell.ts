@@ -119,6 +119,9 @@ export type DesktopCommand =
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"
+  // Help's Enterprise menu opens the User Defined Fields dictionary. CUBI keeps
+  // one Administration window, so this command selects its UDF tab.
+  | "admin.udfs"
   // Help's Admin menu names several administration surfaces. CUBI keeps one
   // canonical Administration window with one tab per surface, so each command
   // opens that window on its own tab instead of shipping a second copy of the
@@ -1071,6 +1074,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, disabledReason: unavailable(REASONS.security, locale) },
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
+        { id: "admin.udfs", label: { en: "User Defined Fields…", fa: "فیلدهای سفارشی…" }, command: "admin.udfs" },
         { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
         { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
         { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, command: "admin.audit" },

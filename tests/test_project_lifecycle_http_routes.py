@@ -2442,6 +2442,48 @@ def test_p6_udf_write_route_rejects_invalid_payload():
     assert json.loads(body)["code"] == "P6_UDF_REQUEST_INVALID"
 
 
+def test_p6_udf_list_route_filters_by_subject_area_and_defaults_to_activity():
+    r, _, _ = p6_routes()
+    for udf_id, subject_area, display_name in (
+        ("activity.status", "Activity", "Status"),
+        ("project.phase", "Project", "Phase"),
+        ("resource.vendor", "Resource", "Vendor"),
+    ):
+        status, _, body = r.handle(
+            "POST",
+            "/api/projects/p1/p6/udfs/p6-field-registry.v1",
+            cookies={"cp_session": "s1"},
+            body=json.dumps({
+                "udf_id": udf_id,
+                "subject_area": subject_area,
+                "display_name": display_name,
+                "data_type": "string",
+            }).encode("utf-8"),
+        )
+        assert status == 200, body
+
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/udfs/p6-field-registry.v1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert [item["udf_id"] for item in json.loads(body)["udfs"]] == ["activity.status"]
+
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/udfs/p6-field-registry.v1?subject_area=Project",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert [item["udf_id"] for item in json.loads(body)["udfs"]] == ["project.phase"]
+
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/udfs/p6-field-registry.v1?subject_area=Resource",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert [item["udf_id"] for item in json.loads(body)["udfs"]] == ["resource.vendor"]
+
+
 def test_p6_udf_write_route_requires_session_cookie():
     r, _, _ = p6_routes()
     status, _, body = r.handle(

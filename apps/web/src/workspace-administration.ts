@@ -23,7 +23,7 @@ export const ADMIN_DICTIONARY_CODES = [
 
 export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
-export type AdminTab = "preferences" | "dictionaries" | "matrix" | "periods" | "audit";
+export type AdminTab = "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit";
 
 export type AdminPreferences = {
   currency: string;
@@ -443,6 +443,143 @@ export async function deleteDictionary(
   return { ok: true, data: { deleted: isRecord(result.data) && result.data.deleted === true } };
 }
 
+export const UDF_API_VERSION = "p6-field-registry-api.v1";
+export const UDF_REGISTRY_VERSION = "p6-field-registry.v1";
+
+/** Help's User Defined Fields dialog groups definitions by subject area. */
+export const UDF_SUBJECT_AREAS = [
+  "Activity",
+  "Project",
+  "Resource",
+  "Resource Assignment",
+  "WBS",
+] as const;
+
+export type UdfSubjectArea = (typeof UDF_SUBJECT_AREAS)[number];
+
+/** The scalar and value-list types the Help dictionary form offers. */
+export const UDF_DATA_TYPES = [
+  "string",
+  "date",
+  "datetime",
+  "duration",
+  "decimal",
+  "percentage",
+  "boolean",
+  "enum",
+  "integer",
+  "double",
+  "cost",
+  "unit",
+] as const;
+
+export type UdfDataType = (typeof UDF_DATA_TYPES)[number];
+
+export type UserDefinedField = {
+  udfId: string;
+  subjectArea: string;
+  displayName: string;
+  dataType: UdfDataType;
+  writable: boolean;
+  nullable: boolean;
+  unit: string | null;
+  allowedValues: string[];
+};
+
+export type UdfDraft = UserDefinedField;
+
+function udfPath(context: ProjectContext, subjectArea: string): string {
+  const query = new URLSearchParams({ subject_area: subjectArea });
+  return `/api/projects/${encodeURIComponent(context.project_id)}/p6/udfs/${encodeURIComponent(UDF_REGISTRY_VERSION)}?${query.toString()}`;
+}
+
+/** One definition row from either list (`{udfs:[...]}`) or save (`{...udf}`) shape. */
+function parseUserDefinedField(value: unknown): UserDefinedField {
+  if (!isRecord(value)) throw new Error("INVALID_UDF");
+  const dataType = value.data_type;
+  const allowedValues = value.allowed_values;
+  if (
+    typeof value.udf_id !== "string"
+    || typeof value.subject_area !== "string"
+    || typeof value.display_name !== "string"
+    || typeof dataType !== "string"
+    || !(UDF_DATA_TYPES as readonly string[]).includes(dataType)
+    || typeof value.writable !== "boolean"
+    || typeof value.nullable !== "boolean"
+    || (value.unit !== null && typeof value.unit !== "string")
+    || !Array.isArray(allowedValues)
+    || !allowedValues.every((item) => typeof item === "string")
+  ) {
+    throw new Error("INVALID_UDF");
+  }
+  return {
+    udfId: value.udf_id,
+    subjectArea: value.subject_area,
+    displayName: value.display_name,
+    dataType: dataType as UdfDataType,
+    writable: value.writable,
+    nullable: value.nullable,
+    unit: value.unit as string | null,
+    allowedValues: [...allowedValues] as string[],
+  };
+}
+
+export function parseUdfDefinitionList(value: unknown): UserDefinedField[] {
+  if (!isRecord(value) || value.contract_version !== UDF_API_VERSION || !Array.isArray(value.udfs)) {
+    throw new Error("INVALID_UDF_LIST");
+  }
+  return value.udfs.map(parseUserDefinedField);
+}
+
+export function parseUdfDefinition(value: unknown): UserDefinedField {
+  if (!isRecord(value) || value.contract_version !== UDF_API_VERSION) {
+    throw new Error("INVALID_UDF");
+  }
+  return parseUserDefinedField(value);
+}
+
+export async function loadUdfDefinitions(
+  transport: ApiTransport,
+  context: ProjectContext,
+  subjectArea: string = "Activity",
+): Promise<ApiResult<UserDefinedField[]>> {
+  const result = await transport.get<unknown>(udfPath(context, subjectArea), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseUdfDefinitionList(result.data) };
+  } catch {
+    return localError("INVALID_UDF_LIST");
+  }
+}
+
+export async function saveUdfDefinition(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: UdfDraft,
+): Promise<ApiResult<UserDefinedField>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    `/api/projects/${encodeURIComponent(context.project_id)}/p6/udfs/${encodeURIComponent(UDF_REGISTRY_VERSION)}`,
+    {
+      udf_id: input.udfId,
+      subject_area: input.subjectArea,
+      display_name: input.displayName,
+      data_type: input.dataType,
+      writable: input.writable,
+      nullable: input.nullable,
+      unit: input.unit,
+      allowed_values: input.allowedValues,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseUdfDefinition(result.data) };
+  } catch {
+    return localError("INVALID_UDF");
+  }
+}
+
 export async function loadFinancialPeriods(
   transport: ApiTransport,
   context: ProjectContext,
@@ -529,6 +666,11 @@ type PageState = {
   dictionaryMode: "browse" | "create" | "edit";
   editingRevision: number | null;
   draft: DictionaryDraft;
+  udfs: UserDefinedField[];
+  udfError: string | null;
+  udfSubjectArea: string;
+  udfMode: "browse" | "create" | "edit";
+  udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
   audit: CentralAuditEvent[];
@@ -549,6 +691,19 @@ function defaultDraft(): DictionaryDraft {
 
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+function defaultUdf(subjectArea: string = "Activity"): UdfDraft {
+  return {
+    udfId: "",
+    subjectArea,
+    displayName: "",
+    dataType: "string",
+    writable: true,
+    nullable: true,
+    unit: null,
+    allowedValues: [],
+  };
 }
 
 function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
@@ -581,6 +736,11 @@ export function mountWorkspaceAdministrationPage(
     dictionaryMode: "browse",
     editingRevision: null,
     draft: defaultDraft(),
+    udfs: [],
+    udfError: null,
+    udfSubjectArea: "Activity",
+    udfMode: "browse",
+    udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
     audit: [],
@@ -603,12 +763,13 @@ export function mountWorkspaceAdministrationPage(
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     render();
-    const [prefs, matrix, dictionaries, periods, audit] = await Promise.all([
+    const [prefs, matrix, dictionaries, periods, audit, udfs] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
       loadDictionaries(transport, context, state.filters),
       loadFinancialPeriods(transport, context),
       loadProjectAudit(transport, context),
+      loadUdfDefinitions(transport, context, state.udfSubjectArea),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -628,6 +789,16 @@ export function mountWorkspaceAdministrationPage(
     } else {
       state.audit = [];
       state.auditError = audit.error.code;
+    }
+    // The definition register is optional for the same reason as the audit
+    // trail: an older runtime without the versioned definition route must not
+    // blank the rest of the Administration page.
+    if (udfs.ok) {
+      state.udfs = udfs.data;
+      state.udfError = null;
+    } else {
+      state.udfs = [];
+      state.udfError = udfs.error.code;
     }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
@@ -651,6 +822,19 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  async function reloadUdfs(): Promise<void> {
+    const result = await loadUdfDefinitions(transport, context, state.udfSubjectArea);
+    if (result.ok) {
+      state.udfs = result.data;
+      state.udfError = null;
+    } else {
+      state.udfs = [];
+      state.udfError = result.error.code;
+      notice("error", `${say("User-defined fields were not read", "فیلدهای سفارشی خوانده نشد")} (${result.error.code})`);
+    }
+    render();
+  }
+
   async function reloadPeriods(): Promise<void> {
     const result = await loadFinancialPeriods(transport, context);
     if (result.ok) {
@@ -665,6 +849,7 @@ export function mountWorkspaceAdministrationPage(
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
+      ["udfs", "User Defined Fields", "فیلدهای سفارشی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
       ["audit", "Audit History", "تاریخچهٔ ممیزی"],
@@ -718,6 +903,41 @@ export function mountWorkspaceAdministrationPage(
       ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Entry", "ورودی"))}</th><th>${escapeHtml(say("Dictionary", "فهرست"))}</th><th>${escapeHtml(say("Sequence", "ترتیب"))}</th><th>${escapeHtml(say("Active", "فعال"))}</th><th>${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-dict-empty>${escapeHtml(say("No dictionary entries match the current filters.", "هیچ ورودی فهرستی با پالایه‌های جاری مطابقت ندارد."))}</div>`;
     return `${renderDictionaryForm()}${body}`;
+  }
+
+  function renderUdfs(): string {
+    if (state.udfError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-udf-error>${escapeHtml(say("User-defined fields are not available", "فیلدهای سفارشی در دسترس نیستند"))} (${escapeHtml(state.udfError)})</p>`;
+    }
+    const editing = state.udfMode === "edit";
+    const subjectOptions = UDF_SUBJECT_AREAS
+      .map((area) => `<option value="${escapeHtml(area)}" ${state.udfSubjectArea === area ? "selected" : ""}>${escapeHtml(area)}</option>`)
+      .join("");
+    const typeOptions = UDF_DATA_TYPES
+      .map((type) => `<option value="${type}" ${state.udfDraft.dataType === type ? "selected" : ""}>${escapeHtml(type)}</option>`)
+      .join("");
+    const form = !canAdmin ? "" : `<form data-admin-udf-form class="cp-expense-fields">
+      <label>${escapeHtml(say("Subject area", "حوزهٔ موضوع"))}<select name="admin-udf-subject" data-admin-udf-subject ${editing ? "disabled" : ""}>${subjectOptions}</select></label>
+      <label>${escapeHtml(say("Field ID", "شناسه فیلد"))}<input name="admin-udf-id" value="${escapeHtml(state.udfDraft.udfId)}" ${editing ? "readonly" : ""} placeholder="activity.vendor"></label>
+      <label>${escapeHtml(say("Display name", "نام نمایشی"))}<input name="admin-udf-name" value="${escapeHtml(state.udfDraft.displayName)}"></label>
+      <label>${escapeHtml(say("Data type", "نوع داده"))}<select name="admin-udf-type">${typeOptions}</select></label>
+      <label>${escapeHtml(say("Unit", "واحد"))}<input name="admin-udf-unit" value="${escapeHtml(state.udfDraft.unit ?? "")}" placeholder="${escapeHtml(say("Optional", "اختیاری"))}"></label>
+      <label>${escapeHtml(say("Allowed values", "مقادیر مجاز"))}<input name="admin-udf-values" value="${escapeHtml(state.udfDraft.allowedValues.join(", "))}" placeholder="${escapeHtml(say("Comma separated, enum only", "جدا با ویرگول، فقط enum"))}"></label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-udf-writable" ${state.udfDraft.writable ? "checked" : ""}> ${escapeHtml(say("Writable", "قابل ویرایش"))}</label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-udf-nullable" ${state.udfDraft.nullable ? "checked" : ""}> ${escapeHtml(say("Nullable", "می‌تواند خالی باشد"))}</label>
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save field", "ذخیره فیلد") : say("Create field", "ایجاد فیلد"))}</button>` : ""}${editing || state.udfMode === "create" ? `<button type="button" data-admin-action="cancel-udf">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
+    </form>`;
+    const rows = state.udfs
+      .map(
+        (udf) =>
+          `<tr data-admin-udf-row data-udf-id="${escapeHtml(udf.udfId)}"><td><strong>${escapeHtml(udf.udfId)}</strong><br><span>${escapeHtml(udf.displayName)}</span></td><td>${escapeHtml(udf.subjectArea)}</td><td>${escapeHtml(udf.dataType)}</td><td>${udf.writable ? escapeHtml(say("Yes", "بله")) : escapeHtml(say("No", "خیر"))}</td><td>${escapeHtml(udf.allowedValues.join(", "))}</td><td>${canAdmin ? `<button type="button" data-admin-udf-edit="${escapeHtml(udf.udfId)}">${escapeHtml(say("Edit", "ویرایش"))}</button>` : ""}</td></tr>`,
+      )
+      .join("");
+    const body = state.udfs.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Field", "فیلد"))}</th><th>${escapeHtml(say("Subject area", "حوزه"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Writable", "ویرایش‌پذیر"))}</th><th>${escapeHtml(say("Allowed values", "مقادیر مجاز"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-udf-empty>${escapeHtml(say("No user-defined fields are defined for this subject area.", "هیچ فیلد سفارشی برای این حوزهٔ موضوع تعریف نشده است."))}</div>`;
+    return `<label class="cp-register-notice">${escapeHtml(say("Definitions are stored per project revision through the versioned field registry. Only a project administrator can change them.", "تعریف‌ها برای هر نسخهٔ پروژه در ثبت نسخه‌دار فیلد ذخیره می‌شوند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</label>
+      ${form}${body}`;
   }
 
   function renderMatrix(): string {
@@ -794,11 +1014,13 @@ export function mountWorkspaceAdministrationPage(
         ? renderPreferences()
         : state.tab === "dictionaries"
           ? renderDictionaries()
-          : state.tab === "matrix"
-            ? renderMatrix()
-            : state.tab === "periods"
-              ? renderPeriods()
-              : renderAudit();
+          : state.tab === "udfs"
+            ? renderUdfs()
+            : state.tab === "matrix"
+              ? renderMatrix()
+              : state.tab === "periods"
+                ? renderPeriods()
+                : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}
@@ -860,6 +1082,18 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
+    const udfEdit = target.closest<HTMLElement>("[data-admin-udf-edit]");
+    if (udfEdit) {
+      const udf = state.udfs.find((item) => item.udfId === udfEdit.dataset.adminUdfEdit);
+      if (udf) {
+        state.udfMode = "edit";
+        state.udfDraft = { ...udf, allowedValues: [...udf.allowedValues] };
+        state.udfSubjectArea = udf.subjectArea;
+        state.notice = null;
+        render();
+      }
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-admin-action]")?.dataset.adminAction;
     if (!action) return;
     if (action === "reload") {
@@ -879,6 +1113,11 @@ export function mountWorkspaceAdministrationPage(
       state.editingRevision = null;
       state.notice = null;
       render();
+    } else if (action === "cancel-udf") {
+      state.udfMode = "browse";
+      state.udfDraft = defaultUdf(state.udfSubjectArea);
+      state.notice = null;
+      render();
     }
   });
 
@@ -890,6 +1129,15 @@ export function mountWorkspaceAdministrationPage(
       case "admin-dict-entry": state.draft.entryId = target.value; break;
       case "admin-dict-label": state.draft.label = target.value; break;
       case "admin-dict-sequence": state.draft.sequence = Number(target.value); break;
+      case "admin-udf-id": state.udfDraft.udfId = target.value.trim(); break;
+      case "admin-udf-name": state.udfDraft.displayName = target.value; break;
+      case "admin-udf-unit": state.udfDraft.unit = target.value.trim() || null; break;
+      case "admin-udf-values":
+        state.udfDraft.allowedValues = target.value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        break;
       case "admin-period-id": state.periodDraft.periodId = target.value; break;
       case "admin-period-name": state.periodDraft.name = target.value; break;
       case "admin-period-start": state.periodDraft.startDate = target.value; break;
@@ -913,6 +1161,15 @@ export function mountWorkspaceAdministrationPage(
       case "admin-dict-code":
         state.draft.dictionaryCode = dictionaryCodeOf(target.value);
         break;
+      case "admin-udf-subject":
+        state.udfSubjectArea = target.value;
+        state.udfDraft = defaultUdf(target.value);
+        state.udfMode = "browse";
+        void reloadUdfs();
+        break;
+      case "admin-udf-type":
+        state.udfDraft.dataType = target.value as UdfDataType;
+        break;
       case "admin-dictionary-filter":
         state.filters.code = target.value;
         void reloadDictionaries();
@@ -927,6 +1184,10 @@ export function mountWorkspaceAdministrationPage(
       default:
         if (target.matches("[data-admin-dict-active]")) {
           state.draft.isActive = (target as HTMLInputElement).checked;
+        } else if (target.name === "admin-udf-writable") {
+          state.udfDraft.writable = (target as HTMLInputElement).checked;
+        } else if (target.name === "admin-udf-nullable") {
+          state.udfDraft.nullable = (target as HTMLInputElement).checked;
         }
         break;
     }
@@ -995,6 +1256,25 @@ export function mountWorkspaceAdministrationPage(
         state.draft = defaultDraft();
         notice("ok", say("Dictionary entry saved.", "ورودی فهرست ذخیره شد."));
         await reloadDictionaries();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-udf-form]")) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await saveUdfDefinition(transport, context, state.udfDraft);
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", `${say("User-defined field was not saved", "فیلد سفارشی ذخیره نشد")} (${result.error.code})`);
+          render();
+          return;
+        }
+        state.udfMode = "browse";
+        state.udfSubjectArea = result.data.subjectArea;
+        state.udfDraft = defaultUdf(result.data.subjectArea);
+        notice("ok", say("User-defined field saved.", "فیلد سفارشی ذخیره شد."));
+        await reloadUdfs();
       })();
       return;
     }

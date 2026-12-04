@@ -129,6 +129,7 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   // Administration and enterprise.
   "admin.calendar": "ENG-WS-CALENDARS",
   "admin.categories": "ENG-WS-UDF",
+  "admin.udfs": "ENG-WS-UDF",
   "admin.permissions": "ENG-WS-ADMIN",
   "admin.settings": "ENG-WS-ADMIN",
   "enterprise.audit": "ENG-WS-ADMIN",

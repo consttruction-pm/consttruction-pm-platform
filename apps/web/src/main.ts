@@ -265,7 +265,7 @@ let activeWorkspaceTheme: WorkspaceTheme = readWorkspaceTheme();
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
-let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | "audit" | null = null;
+let pendingAdminTab: "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit" | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -2411,6 +2411,12 @@ function renderApp(
         // Organization opens the project's dictionary tab directly instead of
         // dropping the user on an unrelated administration page.
         pendingAdminTab = "dictionaries";
+        activateWindow("administration");
+        return;
+      case "admin.udfs":
+        // Help's Enterprise > User Defined Fields surface. The Administration
+        // window owns the definition editor, so the command selects that tab.
+        pendingAdminTab = "udfs";
         activateWindow("administration");
         return;
       case "admin.preferences":

@@ -13,16 +13,22 @@ import {
   loadPermissionMatrix,
   loadPreferences,
   loadProjectAudit,
+  loadUdfDefinitions,
   mountWorkspaceAdministrationPage,
   parseDictionaryEntry,
   parseDictionaryList,
   parseFinancialPeriodList,
   parsePermissionMatrix,
   parsePreferences,
+  parseUdfDefinitionList,
   saveDictionary,
   savePreferences,
+  saveUdfDefinition,
+  UDF_API_VERSION,
+  UDF_REGISTRY_VERSION,
   type DictionaryDraft,
   type FinancialPeriodDraft,
+  type UdfDraft,
 } from "./workspace-administration.js";
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 3 };
@@ -120,6 +126,34 @@ const auditList = {
       occurred_at: "2026-12-04T08:00:00+00:00",
     },
   ],
+};
+
+const udfResponse = {
+  udf_id: "activity.vendor",
+  subject_area: "Activity",
+  display_name: "Vendor",
+  data_type: "string",
+  writable: true,
+  nullable: true,
+  unit: null,
+  allowed_values: [],
+};
+
+const udfList = {
+  contract_version: UDF_API_VERSION,
+  registry_version: UDF_REGISTRY_VERSION,
+  udfs: [udfResponse],
+};
+
+const udfDraft: UdfDraft = {
+  udfId: "activity.vendor",
+  subjectArea: "Activity",
+  displayName: "Vendor",
+  dataType: "string",
+  writable: true,
+  nullable: true,
+  unit: null,
+  allowedValues: [],
 };
 
 const periodList = {
@@ -416,6 +450,49 @@ test("dictionary delete carries the read revision and financial periods use the 
   if (created.ok) assert.equal(created.data.periodId, "2026-01");
 });
 
+test("UDF definitions read one subject area and save through the versioned registry", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET") {
+      assert.equal(
+        call.path,
+        `/api/projects/P-1/p6/udfs/${UDF_REGISTRY_VERSION}?subject_area=Resource+Assignment`,
+      );
+      return { ok: true, data: udfList };
+    }
+    assert.equal(call.path, `/api/projects/P-1/p6/udfs/${UDF_REGISTRY_VERSION}`);
+    assert.deepEqual(call.body, {
+      udf_id: "activity.vendor",
+      subject_area: "Activity",
+      display_name: "Vendor",
+      data_type: "string",
+      writable: true,
+      nullable: true,
+      unit: null,
+      allowed_values: [],
+    });
+    return { ok: true, data: { contract_version: UDF_API_VERSION, ...udfResponse } };
+  });
+
+  const loaded = await loadUdfDefinitions(stub.transport, context, "Resource Assignment");
+  assert.equal(loaded.ok, true);
+  if (loaded.ok) assert.equal(loaded.data[0]?.udfId, "activity.vendor");
+
+  const saved = await saveUdfDefinition(stub.transport, context, udfDraft);
+  assert.equal(saved.ok, true);
+  if (saved.ok) assert.equal(saved.data.displayName, "Vendor");
+});
+
+test("UDF parsing fails closed on contract drift and unknown data types", () => {
+  assert.equal(parseUdfDefinitionList(udfList)[0]?.subjectArea, "Activity");
+  assert.throws(() => parseUdfDefinitionList({ ...udfList, contract_version: "other" }));
+  assert.throws(() =>
+    parseUdfDefinitionList({ ...udfList, udfs: [{ ...udfResponse, data_type: "gantt" }] }),
+  );
+  assert.throws(() =>
+    parseUdfDefinitionList({ ...udfList, udfs: [{ ...udfResponse, allowed_values: "x" }] }),
+  );
+});
+
 function mountHost(): {
   host: HTMLElement;
   click: (tab: string) => void;
@@ -446,6 +523,7 @@ function mountTransport(): ApiTransport {
     if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
     return { ok: true, data: periodList };
   }).transport;
 }
@@ -462,12 +540,19 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
 
   assert.match(host.innerHTML, /data-admin-tab="preferences"/);
   assert.match(host.innerHTML, /data-admin-tab="dictionaries"/);
+  assert.match(host.innerHTML, /data-admin-tab="udfs"/);
   assert.match(host.innerHTML, /data-admin-tab="matrix"/);
   assert.match(host.innerHTML, /data-admin-tab="periods"/);
   assert.match(host.innerHTML, /data-admin-tab="audit"/);
   assert.match(host.innerHTML, /data-admin-preferences-form/);
   assert.doesNotMatch(host.innerHTML, /Save preferences/);
   assert.match(host.innerHTML, /<input name="admin-currency"[^>]*disabled/);
+
+  click("udfs");
+  assert.match(host.innerHTML, /data-admin-udf-row/);
+  assert.match(host.innerHTML, /activity.vendor/);
+  assert.doesNotMatch(host.innerHTML, /Create field/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-udf-error/);
 
   click("matrix");
   assert.match(host.innerHTML, /data-admin-matrix/);
@@ -502,6 +587,11 @@ test("administrator mode exposes write controls and the matrix keeps every polic
   assert.match(host.innerHTML, /data-admin-dict-form/);
   assert.match(host.innerHTML, /data-admin-dict-row/);
   assert.match(host.innerHTML, /ورودی جدید/);
+
+  click("udfs");
+  assert.match(host.innerHTML, /data-admin-udf-form/);
+  assert.match(host.innerHTML, /data-admin-udf-row/);
+  assert.match(host.innerHTML, /ایجاد فیلد/);
 
   click("matrix");
   assert.match(host.innerHTML, /data-admin-permission="project.write"/);
