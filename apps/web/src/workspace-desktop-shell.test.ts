@@ -488,6 +488,16 @@ test("Project > Set Default Project runs the browser-local default and marks its
   assert.equal(unset.checked, false);
   assert.match(`${unset.label.en} ${unset.label.fa}`, /Default Project|پیش‌فرض/);
 
+  // Help p.44 prints Alt+P, P for this row. The letter used to be spent on CUBI's
+  // own Properties row, which keeps its command and answers to J instead.
+  assert.equal(unset.accessKey, "p", "Help p.44 prints Alt+P, P for Set Default Project");
+  assert.equal(unset.shortcut, "Alt+P, P");
+  const properties = getDesktopMenus(shellState())
+    .find((menu) => menu.id === "project")!
+    .items.find((item) => item.id === "project.settings");
+  assert.equal(properties?.command, "project.settings", "Properties keeps its command");
+  assert.equal(properties?.accessKey, "j", "Properties gives Help's P back");
+
   assert.equal(row("p-1")?.checked, true, "the row must show the open project as the default");
   assert.equal(row("p-2")?.checked, false, "an inactive tab is not the open project");
 });

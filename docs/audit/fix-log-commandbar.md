@@ -3,7 +3,8 @@
 Owner: the parallel "command bar, toolbars, menus and command paths" line. Work happens on
 one `fix/v26-*` branch per unit, cut from `origin/main`, one unit per PR, rebased on `origin/main`
 before each merge (CB-01: `fix/v26-commandbar-parity-2026-12-04`; CB-02: `fix/v26-page-setup-cb02`;
-CB-03: `fix/v26-default-project-cb03`).
+CB-03: `fix/v26-default-project-cb03`; CB-11: `fix/v26-print-setup-cb04`; CB-12:
+`fix/v26-set-default-letter-cb05`).
 
 This file is the line's own log. The shared audit ledger
 (`docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`,
@@ -37,6 +38,7 @@ work and PR #2254 are outside this line and are never merged from here.
 | CB-09 | K119 (F10 Commit Changes), K133 (Shift+F9 Level Resources), K134 (Shift+F12 Auto-Reorganization), K106/K107 (Admin users, security profiles), K051 Chart Box Template | no staged-write buffer, leveling dialog, auto-reorganization, Global Administration ownership, Gantt chart-box store | not taken - scheduler / permissions / Gantt boundary |
 | CB-10 | Shortcut menu matrix: 9 BLOCKED rows | `DATA_SAFETY_SCOPE` (mutating commands kept off seeded data) and `EMPTY_REGISTER_SCOPE` (no rows in the audit dataset) | not taken - the menus ship and are executed against fixtures by `apps/web/e2e/register-context-menus-v26.mjs`; directive 6 forbids touching real data |
 | CB-11 | Print Toolbar > File > Print Setup (p66) - GAP, with keyboard row K005 (Alt+F, S) | the row did not exist; Help's `S` letter was spent on CUBI's own Save Layout row | **fixed** - File > Print Setup and the Print rail run `file.print`, which opens the browser sheet that *is* P6's printer dialog, and take Help's `S` back; Save Layout moves to `Y` and keeps Ctrl+S |
+| CB-12 | Keyboard row K067, Project > Set Default Project (Alt+P, P) | CB-03 shipped the command but `ITEM_ACCESS_KEYS` still gave Help's `P` to CUBI's own Properties row, and the comment above it said CUBI does not model Set Default Project | **fixed** - `project.set-default` takes `p` and prints `Alt+P, P` on the row; Properties keeps `project.settings` and moves to `J`, so all nine Project letters Help prints (A S W E D T I R P) now run their documented rows |
 
 Clipboard, right-click, filter/search and the View display commands are otherwise closed on `main`:
 `CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv` records 180 VERIFIED of 193, and
@@ -166,6 +168,29 @@ K121-K128 as VERIFIED, so no code work was needed there.
 - Evidence: `npx tsc --noEmit` clean; the five affected suites = 98 pass / 0 fail; full `npm test` =
   1527 pass / 0 fail + 16 pass / 0 fail (EXIT=0, zero `✖` lines in the log); `npm run build` = EXIT=0.
 
+### CB-12 - CB-03 shipped Set Default Project, but Help's `Alt+P, P` still ran Properties
+
+- Row: keyboard matrix ENG-KEY-K067 (`Project: Set Default Project`, Help p.44, `Alt-P, P`).
+- BEFORE: the Project menu row existed and ran the command (CB-03), but `ITEM_ACCESS_KEYS` still gave
+  `p` to `project.settings` - a CUBI row Help does not document - and the comment above that entry
+  stated "Help's Alt+P, P is Set Default Project, which CUBI does not model". The row therefore
+  auto-took `J` from its own label, and `Alt+P, P` opened Project properties.
+- Root cause: the letters were assigned before the command existed; CB-03 added the row without
+  revisiting the mnemonic, exactly the CB-11 shape (a documented letter held by an invented row).
+- Fix: `project.set-default` claims `p` and now prints `Alt+P, P` in the row's shortcut column;
+  `project.settings` keeps its command and its place in the menu and moves to `J`, the next free
+  letter of "Pro**j**ect". Nothing is removed and no dialog changed - only which letter runs which row.
+  With it, all nine Project letters Help prints (A, S, W, E, D, T, I, R, P) run their documented rows.
+- Tests: `workspace-desktop-hotkeys.test.ts` - `HELP_HOT_KEYS` gains `"project.set-default": "p"`; the
+  existing "one letter never runs two rows of the same popup" and "hot-key letters do not move when the
+  language, the selection or a re-render changes" tests prove the move left no clash and no
+  locale-dependent mnemonic. `workspace-desktop-shell.test.ts` - the Set Default Project test now
+  asserts `accessKey === "p"`, `shortcut === "Alt+P, P"`, and that Properties still runs
+  `project.settings` on `j`.
+- Evidence: `npx tsc --noEmit` clean; the five shell/hotkey/rail/help/view suites = 94 pass / 0 fail;
+  full `npm test` = 1527 pass / 0 fail + 16 pass / 0 fail (EXIT=0, zero `✖` lines); `npm run build` =
+  EXIT=0. No new test case was needed, so the suite count matches CB-11.
+
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
@@ -173,5 +198,6 @@ K121-K128 as VERIFIED, so no code work was needed there.
 | CB-01 | #2263 (merged 2026-12-04T10:43:33Z) | `aa9bdf940` | `e75e823089a8c482699df4325abdc2d579a15fab` | 1509 + 16 pass / 0 fail |
 | CB-02 | #2264 (merged 2026-12-04T11:13:40Z) | `edde0e76c` | `48c6c8b8ab5a97c397c68dc5105d69cdeab21d38` | 1516 + 16 pass / 0 fail |
 | CB-03 | #2266 (merged 2026-12-04T11:37:55Z) | `c5a10906d` | `d166d118de63bc250c29b7d68666fbc31ed07825` | 1522 + 16 pass / 0 fail |
-| CB-11 | pending (branch `fix/v26-print-setup-cb04`) | pending | pending | 1527 + 16 pass / 0 fail |
+| CB-11 | #2267 (merged 2026-12-04T12:06:53Z) | `a1c44fe4f` | `bea119ccfb94113b34a7cf12b5101a1a41367693` | 1527 + 16 pass / 0 fail |
+| CB-12 | pending (branch `fix/v26-set-default-letter-cb05`) | pending | pending | 1527 + 16 pass / 0 fail |
 

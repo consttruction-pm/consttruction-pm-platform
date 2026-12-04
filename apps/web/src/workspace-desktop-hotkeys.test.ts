@@ -88,6 +88,10 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "project.documents-window": "d",
   "project.issues-window": "i",
   "project.risks-window": "r",
+  // Help p.44 prints Alt+P, P for Project > Set Default Project. The letter had been
+  // given to CUBI's own Properties row while the command did not exist; Properties
+  // now answers to J.
+  "project.set-default": "p",
   "tools.reports": "p",
   "tools.generate-report": "w",
   // Help p.45 binds Alt+T, O to Tools > Store Period Performance.
