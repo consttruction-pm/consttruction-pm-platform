@@ -28,10 +28,10 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 89 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 95 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
 | OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 55 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 121 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 115 |
 
 Per chapter:
 
@@ -39,7 +39,7 @@ Per chapter:
 | --- | --- | --- | --- | --- | --- |
 | 1 Welcome | 4 | 0 | 0 | 4 | 0 |
 | 2 Getting Started | 103 | 4 | 64 | 14 | 21 |
-| 3 Structuring Projects | 173 | 23 | 143 | 1 | 6 |
+| 3 Structuring Projects | 173 | 29 | 143 | 1 | 0 |
 | 4 Working with the EPS | 18 | 3 | 15 | 0 | 0 |
 | 5 Developing Projects | 124 | 21 | 90 | 2 | 11 |
 | 6 Managing Projects | 123 | 13 | 97 | 1 | 12 |
@@ -117,12 +117,13 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (121 NOT_AUDITED topics)
+### 5.3 Audit backlog (115 NOT_AUDITED topics)
 
-The 121 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
-product change. The next action is written per row. This pass converted 27 topics from
+The 115 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
+product change. The next action is written per row. This pass converted 33 topics from
 NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence: 15 Chapter 5 activity
-procedures (section 5.6) and 12 Chapter 3 activity-code procedures (section 5.7). The rest stay
+procedures (section 5.6), 12 Chapter 3 activity-code procedures (section 5.7), and 6 Chapter 3
+WBS and custom-field procedures verified against locally run E2E (section 5.8). The rest stay
 in the queue and are not reported as MATCH.
 
 ### 5.4 Closed in this pass
@@ -187,6 +188,18 @@ as AUDITED_ROW:
 This is consistent with the toolbar row `dict.activity-codes` staying PARTIAL; the audit records
 the missing surface instead of promoting it.
 
+### 5.8 WBS and custom-field procedures audited (Chapter 3)
+
+These verdicts rest on locally run browser E2E against a full-stack preview, not on code reading
+alone: **WBS-001 19/19**, **WBS-002 22/22**, **activity-wbs-collapse 9/9** passed in this
+environment, plus the repository tests named in `help-topic-verdicts.tsv`.
+
+| verdict | topics |
+| --- | --- |
+| MATCH (2) | Change the work breakdown structure table display (font, colour, row height are stored presentation); Delete a work breakdown structure element (reject or reassign-to-parent, revision-guarded, four tests) |
+| PARTIAL (4) | Work Breakdown Structure (calendar, OBS and earned-value/ETC settings absent from the record); Edit a work breakdown structure element (reorder is a sequence field, not the Help arrows; no WBS Details General tab); Change the work breakdown structure chart display (chart view, font family/size only; no Back Color, Box Color or Box Template); Defining Custom Fields (same missing Indicator type, subject areas and deletion as the UDF row) |
+
+
 ## 6. Sample oil-and-gas project
 
 - `preview-rps-01` (Riverside Pump Station Upgrade) exists only in the fixture seed
@@ -218,5 +231,5 @@ the missing surface instead of promoting it.
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 121 audit-queue topics remain open.
+- The 32 toolbar GAPs and the 115 audit-queue topics remain open.
 - No existing project, user, credential or database row was modified in this pass.
