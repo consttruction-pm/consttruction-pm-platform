@@ -67,7 +67,7 @@ import { contextAddCommands, type ContextAddItem } from "./workspace-context-add
 import type { DesktopCommand } from "./workspace-desktop-shell.js";
 import { defaultToolbarConfig, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
 import { renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
-import { buildWbsHierarchy, wbsActivityCounts } from "./workspace-wbs-hierarchy.js";
+import { buildWbsHierarchy, wbsActivityCounts, wbsMoveAvailability } from "./workspace-wbs-hierarchy.js";
 import { weightedPercentComplete, wbsStatusLabel, wbsTechniqueLabel } from "./workspace-wbs-milestones.js";
 import {
   nextWbsCopyCode,
@@ -1190,7 +1190,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1446,6 +1446,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
     if (target.dataset.activityEdit) return void options.onActivityEdit?.(target.dataset.activityEdit);
     if (target.dataset.activitySortDirection !== undefined) return void options.onActivitySortDirectionToggle?.();
+    if ((target.dataset.wbsMove === "up" || target.dataset.wbsMove === "down") && target.dataset.wbsId) {
+      // Both the row arrows and the window toolbar arrows name the element they
+      // move, so the command never depends on a selection the click missed.
+      void options.onWbsMove?.(target.dataset.wbsId, target.dataset.wbsMove);
+      return;
+    }
     if (target.dataset.wbsId) return void options.onWbsSelect?.(target.dataset.wbsId);
     if ("wbsDelete" in target.dataset) { const selectedId = state.selectedWbsId ?? ""; if (selectedId && window.confirm(getWorkspaceLabels(state.locale).wbsDeleteConfirm)) void options.onWbsDelete?.(selectedId); return; }
     if ("wbsDeleteReassign" in target.dataset) { const selectedId = state.selectedWbsId ?? ""; if (selectedId) void options.onWbsReassignDelete?.(selectedId); return; }
@@ -2659,6 +2665,27 @@ function runWorkspaceMenuCommand(
   }
 }
 
+/**
+ * Help v26 p.128 moves a WBS element with the up/down arrows. A direction the
+ * element has no sibling in stays visible but off, with the reason in its
+ * tooltip, so the control never claims a move it cannot do.
+ */
+function wbsMoveButtons(wbsId: string, move: { up: boolean; down: boolean }, locale: string): string {
+  const label = (direction: "up" | "down"): string => uiText(
+    locale,
+    direction === "up" ? "Move up" : "Move down",
+    direction === "up" ? "انتقال به بالا" : "انتقال به پایین",
+  );
+  const reason = (direction: "up" | "down"): string => uiText(
+    locale,
+    direction === "up" ? "This is the first element at this level." : "This is the last element at this level.",
+    direction === "up" ? "این نخستین عنصر در این سطح است." : "این آخرین عنصر در این سطح است.",
+  );
+  const button = (direction: "up" | "down", enabled: boolean): string =>
+    `<button type="button" class="cp-wbs-move" data-wbs-move="${direction}"${wbsId ? ` data-wbs-id="${escapeAttribute(wbsId)}"` : ""} aria-label="${escapeAttribute(label(direction))}" title="${escapeAttribute(enabled ? label(direction) : reason(direction))}"${enabled ? "" : " disabled"}>${direction === "up" ? "↑" : "↓"}</button>`;
+  return `${button("up", move.up)}${button("down", move.down)}`;
+}
+
 function renderWbsTable(
   nodes: WorkspaceState["wbsNodes"],
   activities: WorkspaceState["activities"],
@@ -2669,16 +2696,19 @@ function renderWbsTable(
   if (!nodes.length) return `<div class="cp-empty">${escapeHtml(labels.noWbs)}</div>`;
   const rows = buildWbsHierarchy(nodes);
   const counts = wbsActivityCounts(activities);
+  const movable = wbsMoveAvailability(nodes);
   const indent = (depth: number): string => `style="padding-inline-start:${(depth - 1) * 18}px"`;
   const body = rows.map(({ node, depth, orphan }) => {
     const selected = selectedWbsId === node.id;
     const activityCount = counts.get(node.id) ?? 0;
+    const move = movable.get(node.id) ?? { up: false, down: false };
     return `<tr class="cp-wbs-row${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-level="${depth}" aria-selected="${selected}">
       <td class="cp-wbs-code-cell"><span class="cp-wbs-indent" ${indent(depth)}>${escapeHtml(node.localCode)}</span></td>
       <td class="cp-wbs-name-cell"><button type="button" class="cp-wbs-node${selected ? " is-selected" : ""}" data-wbs-id="${escapeAttribute(node.id)}" aria-current="${selected ? "true" : "false"}">${escapeHtml(node.name)}</button>${orphan ? `<small class="cp-wbs-orphan-note">${escapeHtml(uiText(locale, "Parent not loaded", "والد بارگذاری نشده"))}</small>` : ""}</td>
       <td class="cp-wbs-count-cell">${activityCount}</td>
       <td class="cp-wbs-sequence-cell">${node.sequenceNumber}</td>
       <td class="cp-wbs-revision-cell">R${node.recordRevision}</td>
+      <td class="cp-wbs-move-cell">${wbsMoveButtons(node.id, move, locale)}</td>
     </tr>`;
   }).join("");
   return `<div class="cp-wbs-table-wrap"><table class="cp-wbs-table" data-wbs-table role="treegrid" aria-label="${escapeAttribute(labels.wbs)}">
@@ -2688,6 +2718,7 @@ function renderWbsTable(
       <th scope="col">${escapeHtml(uiText(locale, "Activities", "فعالیت‌ها"))}</th>
       <th scope="col">${escapeHtml(uiText(locale, "Sequence", "ترتیب"))}</th>
       <th scope="col">${escapeHtml(uiText(locale, "Rev", "ویرایش"))}</th>
+      <th scope="col">${escapeHtml(uiText(locale, "Move", "جابه‌جایی"))}</th>
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -2956,6 +2987,7 @@ export type WorkspaceRendererOptions = {
   onWbsSelect?: (wbsId: string) => void;
   onWbsCreate?: (input: { code: string; name: string; sequenceNumber: number; parentWbsId: string | null }) => void | Promise<void>;
   onWbsUpdate?: (wbsId: string, input: { code: string; name: string; sequenceNumber: number; status?: "planned" | "active" | "inactive" | "what_if"; percentCompleteTechnique?: "activities" | "milestones"; parentKind?: "project" | "wbs"; parentWbsId?: string | null }) => void | Promise<void>;
+  onWbsMove?: (wbsId: string, direction: "up" | "down") => void | Promise<void>;
   onWbsCopy?: (wbsId: string, targetParentWbsId: string, rootCode: string) => void | Promise<void>;
   onWbsMilestonesUpdate?: (wbsId: string, milestones: readonly WorkspaceWbsMilestone[], expectedRevision: number) => void | Promise<void>;
   onWbsDelete?: (wbsId: string) => void | Promise<void>;
@@ -3912,7 +3944,8 @@ function renderP6ModuleStage(container: HTMLElement, state: WorkspaceState, t: W
       const clip = wbsClipboardLabels(state.locale);
       const clipEntry = wbsClipboardByContainer.get(container) ?? null;
       const hasSelection = Boolean(state.selectedWbsId);
-      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button><span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
+      const selectedMove = state.selectedWbsId ? wbsMoveAvailability(state.wbsNodes).get(state.selectedWbsId) ?? { up: false, down: false } : { up: false, down: false };
+      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button>${wbsMoveButtons(state.selectedWbsId ?? "", selectedMove, state.locale)}<span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
       break;
     }
     case "calendars":

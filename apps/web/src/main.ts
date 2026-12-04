@@ -60,6 +60,7 @@ import {
 } from "./workspace-view.js";
 import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
+import { wbsMovePlan } from "./workspace-wbs-hierarchy.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
 import {
   readCollapsedWbsMetadata,
@@ -3947,6 +3948,33 @@ function renderApp(
           ...(input.percentCompleteTechnique ? { percent_complete_technique: input.percentCompleteTechnique } : {}),
         }, state.context);
         if (!response.ok) throw new Error(response.error.code);
+        await refreshWorkspaceAfterWbsMutation(wbsId);
+      } catch (error) {
+        reportWbsMutationError(error);
+      }
+    },
+    onWbsMove: async (wbsId, direction) => {
+      try {
+        // Read the live state: the arrow may be pressed twice in a row, and each
+        // move re-reads the whole WBS.
+        const live = currentWorkspaceState ?? state;
+        const writes = wbsMovePlan(live.wbsNodes, wbsId, direction);
+        if (!writes?.length) throw new Error("WBS_MOVE_NOT_AVAILABLE");
+        if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
+        for (const write of writes) {
+          const response = await aiTransport.patch<
+            { expected_revision: number; parent_kind: "project" | "wbs"; parent_wbs_id: string | null; code: string; name: string; sequence_number: number },
+            unknown
+          >(projectWbsPath(write.id), {
+            expected_revision: write.recordRevision,
+            parent_kind: write.parentKind,
+            parent_wbs_id: write.parentWbsId,
+            code: write.localCode,
+            name: write.name,
+            sequence_number: write.sequenceNumber,
+          }, live.context);
+          if (!response.ok) throw new Error(response.error.code);
+        }
         await refreshWorkspaceAfterWbsMutation(wbsId);
       } catch (error) {
         reportWbsMutationError(error);
