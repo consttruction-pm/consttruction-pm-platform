@@ -122,6 +122,8 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "reports.tracking": "ENG-WS-REPORTS",
   "reports.wizard": "ENG-WS-REPORTS",
   "print.page-setup": "ENG-WS-REPORTS",
+  // Help p.66 binds File > Page Setup to the same dialog the rail button opens.
+  "dialog.page-setup": "ENG-WS-REPORTS",
   "print.print": "ENG-WS-REPORTS",
   "file.print": "ENG-WS-REPORTS",
   "publish.pdf": "ENG-WS-REPORTS",

@@ -2,6 +2,11 @@ import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, Wor
 import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
+import {
+  DEFAULT_PAGE_SETUP,
+  readPageSetupForm,
+  type PageSetup,
+} from "./workspace-page-setup.js";
 import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
@@ -138,6 +143,9 @@ export type DesktopCommand =
   | "dialog.bars"
   | "dialog.font-row"
   | "dialog.user-preferences"
+  // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
+  // paper the printed layout goes on.
+  | "dialog.page-setup"
   | "help.shortcuts"
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
@@ -290,6 +298,12 @@ export type DesktopShellState = {
    */
   calendarMode?: WorkspaceCalendarMode;
   calendarFactors?: CalendarFactorSet | null;
+  /**
+   * Printed page contract for the current user and project (Help p.66 Page Setup).
+   * The shell renders it into the dialog; the host owns persistence and the
+   * `@page` style the browser print pass reads.
+   */
+  pageSetup?: PageSetup;
 };
 
 export type DesktopShellHandlers = {
@@ -300,6 +314,8 @@ export type DesktopShellHandlers = {
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
+  /** Page Setup form applied: the host stores it and re-applies the print rules. */
+  onPageSetup?: (setup: PageSetup) => void;
   onLocaleChange?: (locale: string) => void;
   onHome?: () => void;
   /** Persisted catalog overrides; the shell never writes browser storage itself. */
@@ -427,6 +443,9 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "file.recent": "j", // Help: Alt+F, J - lists the last four projects opened
   "file.interchange": "i", // Help: Import (CUBI merges Import and Export)
   "file.print": "p", // Help: Print
+  // Help v26 (p.66, Using Hot Keys) binds Alt+F, U to File > Page Setup, and no
+  // other File row uses U, so the row takes Help's letter exactly.
+  "file.page-setup": "u", // Help: Alt+F, U Page Setup
   "file.refresh": "r", // Help: Refresh Data
   "workspace.close-all": "c", // Help: Close All
   "file.open-layout": "l", // CUBI: Layout commands are not in Help's File menu
@@ -669,6 +688,14 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "file.interchange", label: { en: "Import / Export…", fa: "ورود / خروجی…" }, command: "project.interchange" },
         separator("workspace.sep3"),
         { id: "file.print", label: { en: "Print…", fa: "چاپ…" }, command: "file.print", shortcut: "Ctrl+P" },
+        {
+          // Help p.66 binds Alt+F, U to File > Page Setup. CUBI has the same
+          // contract: the dialog writes the @page rules the print pass reads.
+          id: "file.page-setup",
+          label: { en: "Page Setup…", fa: "تنظیم صفحه…" },
+          command: "dialog.page-setup",
+          shortcut: "Alt+F, U",
+        },
         // Help v26 documents Print (Alt+F, P) and Print Preview (Alt+F, V) as two
         // rows. CUBI has one print path - the browser's print preview, which shows
         // the page as it will print and then prints it - so both rows dispatch that
@@ -1836,7 +1863,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2073,6 +2100,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.bars": return "bars";
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
+    case "dialog.page-setup": return "page-setup";
     default: return null;
   }
 }
@@ -2502,6 +2530,14 @@ function bindHost(host: HTMLElement): void {
     // dialog that was open when it rendered, so a dialog left open here would
     // be snapshotted and shown again after OK, making OK look ineffective.
     if (!keepOpen) dialog?.close();
+    // Page Setup owns its own contract: it writes the printed page, not the layout
+    // patch, so it must not be folded into onLayoutOptions.
+    if (dialogName === "page-setup") {
+      runtime?.handlers.onPageSetup?.(
+        readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
+      );
+      return;
+    }
     runtime?.handlers.onLayoutOptions?.(readLayoutPatch(data, runtime.state.presentation ?? DEFAULT_PRESENTATION));
     filterListFromState = false;
     clearFilterBuilderAfterRender = false;

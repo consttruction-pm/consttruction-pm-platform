@@ -52,6 +52,8 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "file.recent": "j",
   "file.interchange": "i",
   "file.print": "p",
+  // Help p.43 and p.66 bind Alt+F, U to File > Page Setup.
+  "file.page-setup": "u",
   "file.refresh": "r",
   "workspace.close-all": "c",
   "file.exit": "x",

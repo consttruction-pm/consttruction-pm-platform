@@ -51,6 +51,10 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "file.settings": "project",
   "file.interchange": "export",
   "file.print": "print",
+  // Help p.66 File > Page Setup uses the print glyph too: the dialog decides what
+  // the Print rows put on paper.
+  "file.page-setup": "print",
+  "dialog.page-setup": "print",
   "file.print-preview": "print",
   "file.refresh": "refresh",
   "workspace.close": "close",
