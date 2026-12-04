@@ -28,10 +28,10 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 116 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 149 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
-| OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 55 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 94 |
+| OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 61 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 55 |
 
 Per chapter:
 
@@ -41,15 +41,15 @@ Per chapter:
 | 2 Getting Started | 103 | 25 | 64 | 14 | 0 |
 | 3 Structuring Projects | 173 | 29 | 143 | 1 | 0 |
 | 4 Working with the EPS | 18 | 3 | 15 | 0 | 0 |
-| 5 Developing Projects | 124 | 21 | 90 | 2 | 11 |
-| 6 Managing Projects | 123 | 13 | 97 | 1 | 12 |
-| 7 Customizing Activity Layouts | 111 | 11 | 94 | 0 | 6 |
-| 8 Tracking Projects | 73 | 2 | 70 | 0 | 1 |
+| 5 Developing Projects | 124 | 32 | 90 | 2 | 0 |
+| 6 Managing Projects | 123 | 25 | 97 | 1 | 0 |
+| 7 Customizing Activity Layouts | 111 | 17 | 94 | 0 | 0 |
+| 8 Tracking Projects | 73 | 3 | 70 | 0 | 0 |
 | 9 Grouping, Filtering, Summarizing | 34 | 2 | 30 | 0 | 2 |
 | 10 Publishing Project Web sites | 12 | 1 | 0 | 11 | 0 |
 | 11 Tools | 65 | 5 | 25 | 5 | 30 |
 | 12 Administration | 105 | 4 | 69 | 7 | 25 |
-| 13 Reference | 29 | 0 | 12 | 10 | 7 |
+| 13 Reference | 29 | 1 | 12 | 16 | 0 |
 
 `NOT_AUDITED` is an audit backlog, not a statement that the product is missing the
 feature. It must not be read as either MATCH or GAP.
@@ -117,15 +117,16 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (94 NOT_AUDITED topics)
+### 5.3 Audit backlog (55 NOT_AUDITED topics)
 
-The 94 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
-product change. The next action is written per row. This pass converted 54 topics from
-NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence: 15 Chapter 5 activity
-procedures (section 5.6), 12 Chapter 3 activity-code procedures (section 5.7), 6 Chapter 3 WBS
-and custom-field procedures verified against locally run E2E (section 5.8), and all 21 Chapter 2
-workspace, menu and preference topics (section 5.9). The rest stay in the queue and are not
-reported as MATCH.
+The 55 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
+product change. The next action is written per row. This pass converted 87 topics from
+NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence, in waves: Chapter 5
+activities (5.6), Chapter 3 activity codes (5.7), WBS and custom fields with locally run E2E
+(5.8), Chapter 2 workspace/menu/preferences (5.9), and Chapters 5-9 and 13 (5.10). Six Primavera
+Cache Service topics were moved to OUT_OF_SCOPE by a named rule because the section is marked
+(P6 EPPM Only). The remaining 55 topics are Chapter 11 Tools (30) and Chapter 12 Administration
+(25); they are not reported as MATCH.
 
 ### 5.4 Closed in this pass
 
@@ -215,6 +216,22 @@ missing rather than treating the menu's presence as parity:
 The menu GAP counts tie back to `help-toolbar-parity.tsv`: File 2, Edit 2, View 6, Enterprise 7,
 Tools 13, Admin 1 - the same 32 open commands the matrix already tracks.
 
+### 5.10 Chapters 5-9 and 13 remaining procedures audited
+
+31 verdicts cover the remaining Chapter 5-9 and 13 bookmarks (some section rows cover two
+bookmarks that the stem merges). Highlights:
+
+| verdict | topics |
+| --- | --- |
+| MATCH (7) | Types of constraints and Enter activity constraints (stored, validated, tested); Chapter 7 Overview, Add line numbers and Activity Table (layout/table specs VERIFIED); Chapter 8 Overview (tracking); Show a grand total (usage grandTotal) |
+| PARTIAL (11) | Future-period bucket planning and its six concept/FAQ topics (usage buckets derive and group, spreads store, but no bucket editor or application settings); Define/Assign funding sources (API and read tab, no editor); Change activity information in the Activity Table (no in-cell editing); Show or hide empty title bands (empty bands always suppressed, no toggle); Using Undo (layout history only) |
+| GAP (13) | Activity Step Templates (three procedures - server store only, no browser/editor/assignment); monthly spending amounts; highlight activities for updating; five reflection procedures (no reflection store/surface); activity-network box fonts and colours |
+
+The six Primavera Cache Service topics are not verdicts: they were placed OUT_OF_SCOPE by a new
+named rule because the Help section is marked (P6 EPPM Only), which is why OUT_OF_SCOPE rose from
+55 to 61 rather than those topics being credited.
+
+
 
 
 ## 6. Sample oil-and-gas project
@@ -248,5 +265,5 @@ Tools 13, Admin 1 - the same 32 open commands the matrix already tracks.
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 94 audit-queue topics remain open.
+- The 32 toolbar GAPs and the 55 audit-queue topics remain open.
 - No existing project, user, credential or database row was modified in this pass.

@@ -237,6 +237,7 @@ const SCOPE_RULES = [
   { scope: "ENTERPRISE", pattern: /team member/, reason: "Team Member is the P6 EPPM web role" },
   { scope: "ENTERPRISE", pattern: /\btimesheet\b/, reason: "timesheets are an EPPM Team Member approval workflow; CUBI Engineering has no timesheet surface" },
   { scope: "ENTERPRISE", pattern: /\(p6 eppm only\)|p6 eppm only|oracle primavera cloud|primavera gateway|unifier|primavera cache service|rapid placement/, reason: "the Help line itself is marked (P6 EPPM Only) or names an EPPM-side integration, so the P6 EPPM v26 Help governs it (AGENTS.md)" },
+  { scope: "OTHER_PRODUCT", pattern: /primavera\.cacheservice\.exe|creating a local cache for cloud|synchronization log|working offline|best practice for working offline|not cached for cloud/, reason: "the Primavera Cache Service section is marked (P6 EPPM Only) and describes the P6 EPPM offline cache client; no Engineering surface implements it" },
   { scope: "OTHER_PRODUCT", pattern: /universal work|\buws\b/, reason: "Primavera Universal Work Schedules is a separate product" },
 ];
 for (const rule of SCOPE_RULES) if (rule.pattern) rule.pattern = ANYWHERE(rule.pattern);
