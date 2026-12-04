@@ -1,7 +1,10 @@
 # CUBI V26 - Administration Guide G57530-01: documented GAP and dependent capabilities
 
 Date: 2026-12-03
-Status: **OPEN - external source missing** (not an audit exclusion)
+Status: **CLOSED 2026-12-04 - source obtained, verified and archived**; the
+dependent Chapter 12 rows were re-audited in
+[`CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`](CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md).
+The body below is the historical absence record and is not rewritten.
 Related: [`v26-source-register.md`](../workspace/reference/v26-source-register.md) §1.2,
 [`CUBI_V26_TOOLBAR_PARITY_2026-12-02.md`](CUBI_V26_TOOLBAR_PARITY_2026-12-02.md),
 [`CUBI_V26_WAVE7_CHECKPOINT_2026-12-03.md`](CUBI_V26_WAVE7_CHECKPOINT_2026-12-03.md)
@@ -90,3 +93,24 @@ name their own missing contract or surface and are not blocked by this document.
   the full administrative behaviour the missing guide defines.
 - The absence evidence in §2 was collected on 2026-12-03 from this checkout and the local
   source folder; it is reproducible with the commands shown.
+
+## 8. Closure record (2026-12-04)
+
+The source was downloaded from the official Oracle URL, verified and committed; the
+dependent rows were then re-audited against it. The full 24-row verdict table is in
+[`CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`](CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md).
+
+| Field | Verified value |
+| --- | --- |
+| Official source | `https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-admin/p6-professional-administration-guide.pdf` |
+| Document ID / date | G57530-01 / October 2026 (footer: October 9, 2026) |
+| Pages | 84 (form-feed count of `pages.txt`; matches the 84-page length in the source register) |
+| Bookmarks | 132 / 132 resolved |
+| File size | 533,607 bytes |
+| PDF SHA-256 | `2d89d2f798ee1b338c2b40407e05de8071d3b464be502ebf80d66754465bac26` |
+| `pages.txt` SHA-256 | `fddfd67b2b39a3db64ebd9d104f2f4d521c89285f0842e96ee26ea16235c2414` |
+| Committed path | `docs/reference/help/administration-v26/` |
+
+This section supersedes the `OPEN` status, not the historical absence record above.
+No dependent row was promoted merely because the source arrived: A1-A7 and the 24
+Chapter 12 rows keep the verdict their implementation and tests support.
