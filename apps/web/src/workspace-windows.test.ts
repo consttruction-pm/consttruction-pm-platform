@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CLOSE_ALL_WINDOW,
   DEFAULT_OPEN_WINDOWS,
   WORKSPACE_WINDOWS_STORAGE_KEY,
   WORKSPACE_WINDOW_ORDER_STORAGE_KEY,
+  closeAllWorkspaceWindows,
   closeWorkspaceWindow,
   moveWorkspaceWindow,
   normalizeOpenWindows,
@@ -130,6 +132,18 @@ test("remembering an order only keeps real window keys", () => {
   rememberWorkspaceWindowOrder(["reports", "bogus" as never, "schedule"], storage);
   assert.deepEqual(readWorkspaceWindowOrder(storage), ["reports", "schedule"]);
   assert.deepEqual(readWorkspaceWindowOrder(memoryStorage({ [WORKSPACE_WINDOW_ORDER_STORAGE_KEY]: "{oops" })), []);
+});
+
+test("Close All collapses the strip onto the Project window and never empties it", () => {
+  // Help v26 p.72: one action closes every window that shows project data.
+  const result = closeAllWorkspaceWindows(["project", "wbs", "schedule", "cost"], "schedule");
+  assert.deepEqual(result, { open: [CLOSE_ALL_WINDOW], active: CLOSE_ALL_WINDOW });
+
+  // A stale or invented key in storage cannot survive into the closed set.
+  assert.deepEqual(closeAllWorkspaceWindows(["wbs", "schedule", "bogus" as never], "wbs").open, [CLOSE_ALL_WINDOW]);
+
+  // One window open means nothing to collapse; the surface stays as it is.
+  assert.deepEqual(closeAllWorkspaceWindows(["schedule"], "schedule"), { open: ["schedule"], active: "schedule" });
 });
 
 test("each project tab keeps its own open window set", () => {

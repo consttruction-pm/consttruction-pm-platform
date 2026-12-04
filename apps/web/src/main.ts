@@ -154,6 +154,7 @@ import {
 } from "./workspace-presentation.js";
 import {
   DEFAULT_OPEN_WINDOWS,
+  closeAllWorkspaceWindows,
   closeWorkspaceWindow,
   openWorkspaceWindow,
   readProjectWorkspaceWindows,
@@ -2236,6 +2237,33 @@ function renderApp(
   };
 
   /**
+   * File > Close All (Help v26 p.72) closes every window that shows
+   * project-specific data in one action. Only the rendered window can hold an
+   * unsaved draft, so the question is asked once for the whole strip rather than
+   * once per tab, and the answer is the same for all of them. The project stays
+   * open: the shell lands on the Project window because a browser page has to
+   * render one surface, and leaving the project is what Exit and Home do.
+   */
+  const closeAllDesktopWindows = (): void => {
+    if (workspaceHasPendingEdits(container)) {
+      const prompt = translateWorkspaceUiText(
+        state.locale,
+        "Some windows have unsaved changes. Discard them and close every window?",
+        "برخی پنجره‌ها تغییرات ذخیره‌نشده دارند. آن‌ها را دور بریزیم و همهٔ پنجره‌ها بسته شوند؟",
+      );
+      if (!window.confirm(prompt)) return;
+    }
+    const result = closeAllWorkspaceWindows(getOpenWindows(), state.activeMenu);
+    rememberOpenWindows(result.open);
+    if (result.active !== state.activeMenu) rememberWorkspaceMenu(result.active);
+    renderApp(container, { ...state, activeMenu: result.active }, persistence);
+    // Every overlay belonged to a window that is now closed, so none may keep
+    // marking the surviving tab dirty.
+    container.querySelector<HTMLElement>("[data-project-settings-panel]")?.remove();
+    syncWindowDirtyIndicator(container);
+  };
+
+  /**
    * The activity ids in the order the table shows them, with the Activity
    * Filter, quick search, sort and grouping applied. Select All and Find Next are
    * scoped to this list rather than to the painted rows, so a collapsed branch
@@ -2305,6 +2333,9 @@ function renderApp(
         return;
       case "project.close":
         closeDesktopWindow(state.activeMenu);
+        return;
+      case "project.close-all":
+        closeAllDesktopWindows();
         return;
       case "file.exit":
         // Help v26 (p.43, Using Hot Keys) binds Alt+F, X to File > Exit. A browser

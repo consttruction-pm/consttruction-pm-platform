@@ -36,6 +36,7 @@ export type DesktopCommand =
   | "workbench.open"
   | "project.settings"
   | "project.close"
+  | "project.close-all"
   | "project.interchange"
   | "file.print"
   | "file.exit"
@@ -679,6 +680,18 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           shortcut: "Ctrl+W",
           disabledReason: caps.hasMultipleWindows ? undefined : unavailable(REASONS.singleWindow, locale),
         },
+        // Help v26 p.72 prints File > Close All as the row that closes every
+        // window showing project-specific data. CUBI now ships that command
+        // beside the single-window close instead of overloading it, so the
+        // reference intent is answerable in one action; the shell still lands on
+        // the Project window because a browser page cannot render none.
+        {
+          id: "workspace.close-all",
+          label: { en: "Close all windows", fa: "بستن همهٔ پنجره‌ها" },
+          command: "project.close-all",
+          shortcut: "Ctrl+Shift+W",
+          disabledReason: caps.hasMultipleWindows ? undefined : unavailable(REASONS.singleWindow, locale),
+        },
         separator("workspace.sep4"),
         { id: "file.exit", label: { en: "Exit", fa: "خروج" }, command: "file.exit" },
       ],
@@ -1114,6 +1127,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.new", label: { en: "New", fa: "جدید" }, title: { en: "New project", fa: "پروژهٔ جدید" }, window: "project", shortcut: "Ctrl+N", icon: "plus", group: "workspace" },
     { id: "toolbar.open", label: { en: "Open", fa: "بازکردن" }, title: { en: "Open project", fa: "بازکردن پروژه" }, window: "project", shortcut: "Ctrl+O", icon: "open", group: "workspace" },
     { id: "toolbar.close-window", label: { en: "Close Window", fa: "بستن پنجره" }, title: { en: "Close the current window", fa: "بستن پنجرهٔ جاری" }, command: "project.close", shortcut: "Ctrl+W", disabledReason: caps.hasMultipleWindows ? undefined : why(REASONS.singleWindow), icon: "close", group: "workspace" },
+    { id: "toolbar.close-all", label: { en: "Close All", fa: "بستن همه" }, title: { en: "Close every open window", fa: "بستن همهٔ پنجره‌های باز" }, command: "project.close-all", shortcut: "Ctrl+Shift+W", disabledReason: caps.hasMultipleWindows ? undefined : why(REASONS.singleWindow), icon: "close", group: "workspace" },
     { id: "toolbar.refresh", label: { en: "Refresh", fa: "به‌روزرسانی" }, title: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, command: "workspace.refresh", shortcut: "F5", icon: "refresh", group: "workspace" },
 
     // Edit: direct manipulation of the selected activity rows.
@@ -1370,6 +1384,7 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ctrl+N", chord: { key: "n", ctrlOrMeta: true }, window: "project" },
   { id: "shortcut.open", label: { en: "Open project", fa: "بازکردن پروژه" }, keys: "Ctrl+O", chord: { key: "o", ctrlOrMeta: true }, window: "project" },
   { id: "shortcut.close-window", label: { en: "Close window", fa: "بستن پنجره" }, keys: "Ctrl+W", chord: { key: "w", ctrlOrMeta: true }, command: "project.close", requires: { test: (caps) => caps.hasMultipleWindows, reason: REASONS.singleWindow } },
+  { id: "shortcut.close-all", label: { en: "Close all windows", fa: "بستن همهٔ پنجره‌ها" }, keys: "Ctrl+Shift+W", chord: { key: "w", ctrlOrMeta: true, shift: true }, command: "project.close-all", requires: { test: (caps) => caps.hasMultipleWindows, reason: REASONS.singleWindow } },
   { id: "shortcut.print", label: { en: "Print", fa: "چاپ" }, keys: "Ctrl+P", chord: { key: "p", ctrlOrMeta: true }, command: "file.print" },
   { id: "shortcut.save-layout", label: { en: "Save layout", fa: "ذخیرهٔ چیدمان" }, keys: "Ctrl+S", chord: { key: "s", ctrlOrMeta: true }, command: "layout.save", requires: { test: (caps) => caps.hasLayout, reason: REASONS.noLayout } },
   { id: "shortcut.undo", label: { en: "Undo layout change", fa: "بازگردانی تغییر چیدمان" }, keys: "Ctrl+Z", chord: { key: "z", ctrlOrMeta: true }, command: "edit.undo", requires: { test: (caps) => caps.canUndoLayout, reason: REASONS.undo } },
@@ -1524,7 +1539,7 @@ function renderShortcutsDialog(state: DesktopShellState): string {
   ];
   const bucket = (shortcut: DesktopShortcut): number => {
     if (shortcut.id.startsWith("shortcut.window.")) return 0;
-    if (/^shortcut\.(new|open|close-window|print|save-layout|help|about|refresh)$/.test(shortcut.id)) return 0;
+    if (/^shortcut\.(new|open|close-window|close-all|print|save-layout|help|about|refresh)$/.test(shortcut.id)) return 0;
     if (/^shortcut\.(undo|redo|cut|copy|paste|delete|insert|find|select-all)$/.test(shortcut.id)) return 1;
     return 2;
   };

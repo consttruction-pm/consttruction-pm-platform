@@ -66,6 +66,27 @@ export function closeWorkspaceWindow(
   return { open: next, active: nextActive };
 }
 
+/**
+ * Help v26 p.72 (File > Close All) closes every window that displays
+ * project-specific data in one action. A browser workspace cannot render zero
+ * surfaces - the tab strip always has an active tab - so Close All collapses the
+ * strip onto the Project window, the surface that names the opened project
+ * rather than one of its data views. The project itself stays open: closing it
+ * means leaving the workspace, which is what Exit and Home already do.
+ */
+export const CLOSE_ALL_WINDOW: WorkspaceMenuKey = "project";
+
+export function closeAllWorkspaceWindows(
+  open: readonly WorkspaceMenuKey[],
+  active: WorkspaceMenuKey,
+): { open: WorkspaceMenuKey[]; active: WorkspaceMenuKey } {
+  const current = normalizeOpenWindows(open);
+  // With one window open there is nothing to collapse, and the guard keeps a
+  // stale click from dropping the workspace's only surface.
+  if (current.length <= 1) return { open: current, active };
+  return { open: [CLOSE_ALL_WINDOW], active: CLOSE_ALL_WINDOW };
+}
+
 /** Apply a saved tab order without inventing or dropping a window. */
 export function applyWorkspaceWindowOrder(
   open: readonly WorkspaceMenuKey[],

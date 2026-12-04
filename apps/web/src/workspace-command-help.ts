@@ -113,6 +113,14 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
 
   // Project and interchange.
   "project.additional-activities": "ENG-WS-PROJECTS",
+  // Help G57535-02 lists File > Close All twice: the hot-key row on printed p.72
+  // ("Closes all open projects. All open windows that display project-specific
+  // data, such as the Activities and Work Breakdown Structure windows, are
+  // automatically closed") and "Close a project" on printed p.88. Both sit in the
+  // toolbars-and-menus chapter, whose traceability row carries that topic, so the
+  // command links there rather than to the browser-chrome row the single-window
+  // close uses.
+  "project.close-all": "ENG-WS-MENUS",
   "project.interchange": "ENG-WS-EXCHANGE",
   "project.properties": "ENG-WS-PROJECTS",
   "action.details": "ENG-WS-DETAILS",

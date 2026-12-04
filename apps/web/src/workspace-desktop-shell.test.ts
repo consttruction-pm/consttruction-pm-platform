@@ -1526,3 +1526,45 @@ test("each mapped shortcut also links to its official P6 Help topic", () => {
   // An unmapped CUBI-only command stays without a link instead of citing a guess.
   assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find activities<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
 });
+
+test("Close All is one command on the rail, in File and on Ctrl+Shift+W", () => {
+  // Help v26 p.72 prints File > Close All with a Standard-toolbar icon; CUBI
+  // answers it with its own command rather than overloading the single-window close.
+  const rail = getDesktopToolbar(shellState()).find((item) => item.id === "toolbar.close-all");
+  assert.ok(rail, "the Standard toolbar carries a Close All icon");
+  assert.equal(rail?.command, "project.close-all");
+  assert.equal(rail?.disabledReason, undefined, "Close All runs while several windows are open");
+
+  const single = getDesktopToolbar(shellState({ hasMultipleWindows: false })).find((item) => item.id === "toolbar.close-all");
+  assert.match(single?.disabledReason?.en ?? "", /last open window/i, "with one window there is nothing to close");
+
+  const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
+  const row = fileMenu.items.find((item) => item.id === "workspace.close-all");
+  assert.equal(row?.command, "project.close-all");
+  assert.equal(row?.disabledReason, undefined);
+  const singleRow = getDesktopMenus(shellState({ hasMultipleWindows: false }))
+    .find((menu) => menu.id === "workspace")!
+    .items.find((item) => item.id === "workspace.close-all");
+  assert.match(singleRow?.disabledReason?.en ?? "", /last open window/i, "the menu row states the rail precondition");
+
+  const shortcuts = getDesktopShortcuts(["project", "schedule", "wbs"]);
+  const closeAll = shortcuts.find((item) => item.id === "shortcut.close-all");
+  assert.ok(closeAll);
+  assert.equal(closeAll?.command, "project.close-all");
+  assert.equal(matchDesktopShortcut({ key: "w", ctrlKey: true, shiftKey: true }, shortcuts)?.id, "shortcut.close-all");
+  assert.equal(matchDesktopShortcut({ key: "w", ctrlKey: true }, shortcuts)?.id, "shortcut.close-window", "the single-window chord keeps its own row");
+  assert.deepEqual(shortcutConflicts(shortcuts), []);
+  assert.ok(shortcutUnavailableReason(closeAll!, { ...capable, hasMultipleWindows: false }), "the chord explains its gate");
+
+  const recorded = recordHost();
+  const dispatched: string[] = [];
+  renderDesktopShell(recorded.host, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: (command) => { dispatched.push(command); },
+  });
+  for (const listener of recorded.keydown) {
+    listener({ key: "w", ctrlKey: true, shiftKey: true, target: null, preventDefault: () => {} } as unknown as Event);
+  }
+  assert.deepEqual(dispatched, ["project.close-all"]);
+});
