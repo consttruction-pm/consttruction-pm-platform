@@ -28,10 +28,10 @@ From `docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` at this main:
 
 | class | meaning | topics |
 | --- | --- | --- |
-| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 176 |
+| AUDITED_ROW | a committed matrix row names this exact command and carries its verdict | 201 |
 | AREA_REVIEWED | a committed spec measures the area, but no row names this topic | 709 |
 | OUT_OF_SCOPE | the Help text itself places it outside CUBI Engineering (named rule per row) | 64 |
-| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 25 |
+| NOT_AUDITED | nothing committed covers it - the remaining audit queue | 0 |
 
 Per chapter:
 
@@ -48,7 +48,7 @@ Per chapter:
 | 9 Grouping, Filtering, Summarizing | 34 | 2 | 30 | 0 | 2 |
 | 10 Publishing Project Web sites | 12 | 1 | 0 | 11 | 0 |
 | 11 Tools | 65 | 32 | 25 | 8 | 0 |
-| 12 Administration | 105 | 4 | 69 | 7 | 25 |
+| 12 Administration | 105 | 29 | 69 | 7 | 0 |
 | 13 Reference | 29 | 1 | 12 | 16 | 0 |
 
 `NOT_AUDITED` is an audit backlog, not a statement that the product is missing the
@@ -117,16 +117,16 @@ missing contract or surface. Grouped by blocker:
 These are not silently relabelled. Each row stays a GAP until its own contract and tests
 exist; none is blocked by a document that is present.
 
-### 5.3 Audit backlog (25 NOT_AUDITED topics)
+### 5.3 Audit backlog (0 NOT_AUDITED topics)
 
-The 25 topics listed in `help-coverage-matrix.tsv` still need a Help-row-level assertion, not a
-product change. The next action is written per row. This pass converted 114 topics from
-NOT_AUDITED to AUDITED_ROW with explicit verdicts and code/test evidence, in waves: Chapter 5
-activities (5.6), Chapter 3 activity codes (5.7), WBS and custom fields with locally run E2E
-(5.8), Chapter 2 workspace/menu/preferences (5.9), Chapters 5-9 and 13 (5.10), and Chapter 11
-Tools (5.11). Nine topics were moved to OUT_OF_SCOPE by named rules (six Primavera Cache Service,
-three EPPM Approvals). The remaining 25 topics are Chapter 12 Administration, and they are not
-reported as MATCH.
+The audit queue is empty. All 974 topics are classified: 201 AUDITED_ROW, 709 AREA_REVIEWED and
+64 OUT_OF_SCOPE. This pass converted 139 topics from NOT_AUDITED to AUDITED_ROW in waves:
+Chapter 5 activities (5.6), Chapter 3 activity codes (5.7), WBS and custom fields with locally run
+E2E (5.8), Chapter 2 workspace/menu/preferences (5.9), Chapters 5-9 and 13 (5.10), Chapter 11
+Tools (5.11) and Chapter 12 Administration (5.12). Nine topics were moved to OUT_OF_SCOPE by named
+rules (six Primavera Cache Service, three EPPM Approvals). Removing the NOT_AUDITED count does not
+promote anything: every verdict still carries its own code/test evidence and named missing part,
+and the 32 toolbar GAP commands remain open.
 
 ### 5.4 Closed in this pass
 
@@ -245,6 +245,22 @@ to 64.
 Global Change and Top-down Estimation are recorded as full GAPs because a repository search finds
 only reference-catalogue prose: there is no model, route, evaluator or UI for either.
 
+### 5.12 Chapter 12 Administration procedures audited (G57530-01 still missing)
+
+25 verdicts close the Chapter 12 queue: 1 MATCH, 9 PARTIAL, 15 GAP. The missing G57530-01
+Administration Guide (section 5.1) still blocks a full administrative verdict, so every PARTIAL
+names the part the present source cannot settle, and the GAPs state only what the repository can
+show.
+
+| verdict | topics |
+| --- | --- |
+| MATCH (1) | Create a financial period - form plus POST /p6/financial-periods, API test creates an OPEN period |
+| PARTIAL (9) | Set default workhours (calendar-level hours, no admin default); Defining Administrative Categories and Administrative categories (five seeded category dictionaries, no P6 taxonomy); Units of Measure (single global unit string); Defining Currencies and Define a base currency (single currency preference, no dictionary/rates); Managing Financial Periods (create/read, no batch/delete); Module access and Global Privilege Definitions (role/capability matrix, no P6 module/privilege catalogue) |
+| GAP (15) | Consent notice configuration and audit (2); invalid upload types, clickable websites, global code separator, week start day, default activity duration, maximum ID lengths, time abbreviations, online-help location (8); Industry Type; Delete Units of Measure; Add a view currency; batch period creation; delete a financial period |
+
+The audit queue is therefore empty, but the administrative semantics stay BLOCKED on the
+G57530-01 PDF; none of these PARTIAL rows is promoted to MATCH.
+
 
 
 
@@ -280,5 +296,5 @@ only reference-catalogue prose: there is no model, route, evaluator or UI for ei
 - No capability in this matrix is promoted because a window opens or a build is green.
 - Rows 4.1-4.6 are not reported as passed; the Preview is unreachable and the owner
   session was not available.
-- The 32 toolbar GAPs and the 25 audit-queue topics remain open.
+- The 32 toolbar GAPs remain open; the NOT_AUDITED queue is empty and every topic carries a verdict with evidence.
 - No existing project, user, credential or database row was modified in this pass.
