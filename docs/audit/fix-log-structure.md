@@ -174,7 +174,8 @@ model for Grid and Gantt (ACT-007).
     same record).
   - `apps/web/src/workspace-presentation-css.test.ts` - "the WBS chart paints its back and box
     colours from the presentation" pins that the stylesheet, not a constant, decides.
-- Evidence (local gate, `qoder/structure-wbs-chart-colors-20261204`): `npm test` in `apps/web` = 1537
-  pass / 0 fail plus the 16 `preview-server.test.mjs` cases against 1532 + 16 on the STR-02 merge
-  (`a5644b091`), so the delta is exactly the five new cases. `npm run typecheck`,
+- Evidence (local gate, `qoder/structure-wbs-chart-colors-20261204` at `36bd9a655`, rebased on
+  `origin/main` `9ae6e3e4b`): `npm test` in `apps/web` = 1537
+  pass / 0 fail plus the 16 `preview-server.test.mjs` cases; the five new cases above are the unit's
+  own delta over the STR-02 merge (`a5644b091`, 1532 + 16). `npm run typecheck`,
   `tsc -p tsconfig.test.json` and `npm run build` are clean.
