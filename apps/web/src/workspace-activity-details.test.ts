@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createWorkspaceState, type WorkspaceActivityRow } from "./workspace-model.js";
+import { createWorkspaceState, type WorkspaceActivityRow, type WorkspaceRelationshipRow } from "./workspace-model.js";
 import {
   ACTIVITY_DETAILS_STORAGE_KEY,
   ACTIVITY_DETAILS_TABS,
@@ -691,3 +691,61 @@ test("stored column visibility keeps registry order and falls back to all column
     "a corrupt entry falls back instead of hiding every column",
   );
 });
+
+const RELATIONSHIP_LINKS: WorkspaceRelationshipRow[] = [
+  { id: "rel-1", predecessorId: "act-1", successorId: "act-2", type: "FS", lagValue: "2", lagUnit: "working-day", recordRevision: 4 },
+  { id: "rel-2", predecessorId: "act-2", successorId: "act-1", type: "SS", lagValue: "-1", lagUnit: "working-day", recordRevision: 7 },
+];
+
+function renderRelationshipTab(canWrite: boolean, relationships = RELATIONSHIP_LINKS): string {
+  // Only the active tab body is rendered into the markup; ask for Relationships
+  // through the same storage contract the browser uses.
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { getItem: (key: string) => (key === ACTIVITY_DETAILS_STORAGE_KEY ? "relationships" : null) } },
+  });
+  try {
+    return renderActivityDetailsPanel({
+      locale: "en",
+      activities: ACTIVITIES,
+      selectedActivityId: "act-1",
+      relationships,
+      projectName: "project-1",
+      dataDate: "2026-10-07",
+      calendarMode: "gregorian",
+      canWrite,
+    });
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+}
+
+test("the Details relationships row removes through the shell's relationship command", () => {
+  const html = renderRelationshipTab(true);
+  // Each row names the stored link and its revision: that is the contract the
+  // shell delegation needs in order to ask first and to delete under
+  // expected_revision, the same route the Gantt arrow menu already uses.
+  assert.match(html, /data-relationship-delete="rel-1" data-relationship-revision="4"/);
+  assert.match(html, /data-relationship-delete="rel-2" data-relationship-revision="7"/);
+  assert.equal((html.match(/data-relationship-delete=/g) ?? []).length, 2, "one remove per loaded link");
+  assert.match(html, /2 d/);
+  assert.match(html, /-1 d/);
+  // The pane no longer claims the command is unwired.
+  assert.doesNotMatch(html, /not wired to the project service/);
+  assert.match(html, /carries its own Remove/);
+});
+
+test("a read-only or empty relationships tab offers no removal", () => {
+  const readOnly = renderRelationshipTab(false);
+  assert.doesNotMatch(readOnly, /data-relationship-delete=/);
+  assert.match(readOnly, /disabled title="This details pane is read-only/);
+  const empty = renderRelationshipTab(true, []);
+  assert.doesNotMatch(empty, /data-relationship-delete=/);
+  assert.match(empty, /No relationship is loaded for this activity/);
+  // A link without a usable stored revision cannot be deleted blindly.
+  const stale = renderRelationshipTab(true, [
+    { id: "rel-3", predecessorId: "act-1", successorId: "act-2", type: "FF", lagValue: "0", lagUnit: "working-day", recordRevision: 0 },
+  ]);
+  assert.doesNotMatch(stale, /data-relationship-delete="rel-3"/);
+});
+

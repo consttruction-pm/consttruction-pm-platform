@@ -3693,3 +3693,34 @@ test("a preference repaint keeps the mounted register windows instead of reloadi
   endRepaint();
   assert.equal(isWorkspaceRepaint(workspaceContainer), false, "releasing twice must not close another sequence");
 });
+
+test("a relationship row command deletes once and only after confirmation", () => {
+  const deletes: Array<[string, number]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
+    {
+      onRelationshipDelete: (relationshipId, recordRevision) => {
+        deletes.push([relationshipId, recordRevision]);
+      },
+    },
+  );
+  // The Details relationships tab, the Logic panel and the Gantt arrow menu all
+  // name the link and its revision on the control, so one delegation carries the
+  // same revision-guarded delete for every surface.
+  fire({ relationshipDelete: "rel-1", relationshipRevision: "4" });
+  assert.deepEqual(deletes, [["rel-1", 4]]);
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: { confirm: () => boolean } }).window = { confirm: () => false };
+  try {
+    fire({ relationshipDelete: "rel-2", relationshipRevision: "9" });
+  } finally {
+    if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = previousWindow;
+  }
+  assert.deepEqual(deletes, [["rel-1", 4]], "a declined confirmation must not unlink anything");
+  fire({ relationshipDelete: "rel-3", relationshipRevision: "0" });
+  assert.deepEqual(deletes, [["rel-1", 4]], "a link without a usable revision is never deleted blindly");
+});
+
