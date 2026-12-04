@@ -8,7 +8,15 @@ companion guides and ``-enc UTF-8`` for the Help, with CRLF folded to LF.
 Poppler's ``pdftotext`` accepts the same flags but indents and reflows the
 companion guides differently, so a byte mismatch under a non-reference build is
 recorded as an environment limitation (a warning) instead of failing the gate.
-Under the reference build the same mismatch is a real failure.
+
+A build that *reports* the reference version is not enough to promise byte
+identity: Git for Windows ships xpdf 4.06, and on 2026-12-03 its ``-layout``
+output for the Help differed from the committed file (same 815 pages, different
+TOC gutter and indentation). Only a producer environment verified to reproduce
+the committed bytes may enforce the gate, and it opts in explicitly with
+``CUBI_V26_REFERENCE_EXTRACTOR=1``. Checkouts with ``core.autocrlf=true`` are
+hashed after the same CRLF->LF fold the producer applied, so a Windows checkout
+is not mistaken for a changed citation base.
 
 Run without pytest::
 
@@ -19,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import os
 import shutil
 import tempfile
 import unittest
@@ -55,8 +64,20 @@ class CommittedHashTests(unittest.TestCase):
         for slug, expected in EXPECTED_PAGES_SHA256.items():
             committed = HELP / slug / "pages.txt"
             self.assertTrue(committed.exists(), f"{slug}: pages.txt is missing")
-            digest = hashlib.sha256(committed.read_bytes()).hexdigest()
+            digest = hashlib.sha256(indexer.normalize_line_endings(committed.read_bytes())).hexdigest()
             self.assertEqual(digest, expected, f"{slug}: committed pages.txt changed")
+
+    def test_a_crlf_checkout_still_matches_the_recorded_hash(self):
+        """core.autocrlf=true must not look like a changed citation base."""
+        for slug, expected in EXPECTED_PAGES_SHA256.items():
+            committed = HELP / slug / "pages.txt"
+            lf = committed.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            crlf = lf.replace(b"\n", b"\r\n")
+            self.assertEqual(
+                hashlib.sha256(indexer.normalize_line_endings(crlf)).hexdigest(),
+                expected,
+                f"{slug}: a CRLF checkout changed the digest",
+            )
 
     def test_every_document_is_covered(self):
         self.assertEqual(set(EXPECTED_PAGES_SHA256), set(indexer.DOCUMENTS))
@@ -99,15 +120,16 @@ class ReproductionTests(unittest.TestCase):
                 expected = EXPECTED_PAGES_SHA256[slug]
                 if digest == expected:
                     continue
-                if reference:
+                if reference and os.environ.get("CUBI_V26_REFERENCE_EXTRACTOR") == "1":
                     self.fail(f"{slug}: xpdf 4.06 produced {digest[:16]} instead of {expected[:16]}")
                 limitations.append(f"{slug}: {digest[:16]} != {expected[:16]}")
         if limitations:
             warnings.warn(
-                "pages.txt reproduction is limited to xpdf "
-                f"{indexer.REFERENCE_PDFTOTEXT['version']}; installed build is "
-                f"{toolchain['vendor']} {toolchain['version']}. "
-                f"Different bytes: {', '.join(limitations)}",
+                "pages.txt reproduction is limited to the producer build of xpdf "
+                f"{indexer.REFERENCE_PDFTOTEXT['version']} (a matching version string is not a matching build); "
+                f"installed build is {toolchain['vendor']} {toolchain['version']}. "
+                f"Different bytes: {', '.join(limitations)}. "
+                "Set CUBI_V26_REFERENCE_EXTRACTOR=1 only in an environment verified to reproduce the committed bytes.",
                 stacklevel=2,
             )
 
