@@ -4,7 +4,7 @@ Owner: the parallel "command bar, toolbars, menus and command paths" line. Work 
 one `fix/v26-*` branch per unit, cut from `origin/main`, one unit per PR, rebased on `origin/main`
 before each merge (CB-01: `fix/v26-commandbar-parity-2026-12-04`; CB-02: `fix/v26-page-setup-cb02`;
 CB-03: `fix/v26-default-project-cb03`; CB-11: `fix/v26-print-setup-cb04`; CB-12:
-`fix/v26-set-default-letter-cb05`).
+`fix/v26-set-default-letter-cb05`; CB-13: `fix/v26-online-help-cb06`).
 
 This file is the line's own log. The shared audit ledger
 (`docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`,
@@ -39,6 +39,7 @@ work and PR #2254 are outside this line and are never merged from here.
 | CB-10 | Shortcut menu matrix: 9 BLOCKED rows | `DATA_SAFETY_SCOPE` (mutating commands kept off seeded data) and `EMPTY_REGISTER_SCOPE` (no rows in the audit dataset) | not taken - the menus ship and are executed against fixtures by `apps/web/e2e/register-context-menus-v26.mjs`; directive 6 forbids touching real data |
 | CB-11 | Print Toolbar > File > Print Setup (p66) - GAP, with keyboard row K005 (Alt+F, S) | the row did not exist; Help's `S` letter was spent on CUBI's own Save Layout row | **fixed** - File > Print Setup and the Print rail run `file.print`, which opens the browser sheet that *is* P6's printer dialog, and take Help's `S` back; Save Layout moves to `Y` and keeps Ctrl+S |
 | CB-12 | Keyboard row K067, Project > Set Default Project (Alt+P, P) | CB-03 shipped the command but `ITEM_ACCESS_KEYS` still gave Help's `P` to CUBI's own Properties row, and the comment above it said CUBI does not model Set Default Project | **fixed** - `project.set-default` takes `p` and prints `Alt+P, P` on the row; Properties keeps `project.settings` and moves to `J`, so all nine Project letters Help prints (A S W E D T I R P) now run their documented rows |
+| CB-13 | Help menu > Online Help (Alt+H, O) and the Ctrl+Alt+F1 chord - keyboard rows K113/K136, toolbar ledger Display Toolbar row | recorded DOCUMENTED DIVERGENCE on the premise that CUBI has one Help destination; the premise is contradicted by `openContextHelp`, which already opens the active window's official P6 V26 topic in a new tab | **fixed** - the Help menu gains the row on `O` and the catalogue gains `Ctrl+Alt+F1`, both running the existing `help.context` command; no new destination and no capability removed |
 
 Clipboard, right-click, filter/search and the View display commands are otherwise closed on `main`:
 `CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv` records 180 VERIFIED of 193, and
@@ -191,6 +192,69 @@ K121-K128 as VERIFIED, so no code work was needed there.
   full `npm test` = 1527 pass / 0 fail + 16 pass / 0 fail (EXIT=0, zero `✖` lines); `npm run build` =
   EXIT=0. No new test case was needed, so the suite count matches CB-11.
 
+### CB-13 - Help's Online Help row and chord were missing, though the shell already opens the topic
+
+- Rows: keyboard matrix ENG-KEY-K113 (`Help: Online Help`, `Alt-H, O`) and ENG-KEY-K136
+  (`Ctrl+Alt+<F1>`, Help "Using Shortcut Keys", PDF p.46), both recorded DOCUMENTED DIVERGENCE;
+  `help-toolbar-parity.tsv` > Display Toolbar > Help > Online Help (PARTIAL, "no rail command opens an
+  external help site").
+- BEFORE: the Help menu had three rows (Keyboard shortcuts, Local Help, About). `Alt+H, O` answered
+  nothing and `Ctrl+Alt+F1` was claimed by no catalogue entry, because the shell's comment recorded
+  Online Help as "a divergence rather than a second row pointing at the same page".
+- Root cause: that premise is the one the product contradicts. `openContextHelp` - the command F1 runs -
+  resolves the active window's official P6 V26 topic through the traceability registry and calls
+  `window.open(topic.url, …)` (`apps/web/src/workspace-desktop-shell.ts`), and
+  `workspace-desktop-shell.test.ts` ("Help p.85: F1 resolves the topic of the active window") asserts
+  it. CUBI therefore already has an online destination; only the documented row and chord were missing.
+- Decision this line took, stated for the owner: the audit's `DIVERGENCE_BY_DECISION` note ("one Help
+  destination") is not reversed as a product stance - it is corrected to match shipped behaviour. The
+  unit adds a capability, removes none, and reaches an existing command instead of opening a second
+  help path. If the owner wants the workspace to never leave the product, the change to revert is this
+  commit alone, and `help.context` on F1 would have to stop opening the Oracle topic.
+- Fix: Help menu gains `help.online` ("Online Help (this window's P6 topic)") running `help.context`,
+  with Help's `Alt+H, O` letter and `Ctrl+Alt+F1` printed in its shortcut column. The shortcut catalogue
+  gains `shortcut.online-help` on `{ key: "F1", ctrlOrMeta, alt }` so the chord is claimed by a row the
+  user can find and rebind, and the dialog groups the three Help rows together. No new command id, no
+  new dispatcher branch, no rail button (Help's toolbars print no Online Help button, so the rail gains
+  none).
+- Tests: `workspace-desktop-shell.test.ts` - the Help-menu test now asserts the row's letter, command,
+  shortcut and enabled state, and that it is a *different* destination from Local Help; the F1 chord
+  list is asserted as `F1 / Ctrl+F1 / Ctrl+Alt+F1`, and the matcher test proves the three chords do not
+  shadow each other and that bare `Alt+F1` stays unclaimed. `workspace-desktop-hotkeys.test.ts` -
+  `HELP_HOT_KEYS` gains `"help.online": "o"`, so the "one letter never runs two rows of the same popup"
+  test covers the new row.
+- Evidence: `npx tsc --noEmit` clean; the five shell/hotkey/rail/help/view suites = 94 pass / 0 fail;
+  full `npm test` = 1527 pass / 0 fail + 16 pass / 0 fail (EXIT=0, zero `✖` lines); `npm run build` =
+  EXIT=0.
+
+## Queue state at the boundary (2026-12-04)
+
+With CB-01, CB-02, CB-03, CB-11, CB-12 and CB-13 merged, every open row left in this boundary needs
+something this line does not own:
+
+- **server contract**: Replace (CB-04, bulk field write), Dissolve and Fill Down (CB-05, delete-and-join
+  and editable cells), Resource/Project Codes, Currencies, Resource Shifts/Curves, Cost Account and
+  Funding Source maintenance, Activity Step Templates (no HTTP read route for the stored templates),
+  Private/Public Document (no per-activity document field), EPS and OBS (no hierarchy store).
+- **owner decision**: Tools > Summarize / Open Projects / All Projects (CB-06, multi-project summarize
+  scope, recorded in `docs/workspace/architecture/workspace-toolbar-inventory.md`), the
+  portfolio/commit File hot keys that stay documented divergences (CB-08).
+- **another line's boundary**: the Reports submenu and layout managers (CB-07), Level Resources, Apply
+  Actuals, Check Schedule, Recalculate Assignment Costs, Job Services/Status (scheduler), Chart Box
+  Template and Arrange/Align Children (Gantt), Progress Spotlight and Progress Line (grid/Gantt),
+  Resource Usage profile/spreadsheet bottom layout (grid), the shortcut-menu rows held by
+  `DATA_SAFETY_SCOPE`/`EMPTY_REGISTER_SCOPE` (CB-10).
+- **permission/auth surface this line must not touch**: Global Administration users and security
+  profiles (CB-09).
+
+The permanently disabled rail and menu rows were re-checked against shipped surfaces (the CB-01 class):
+`edit.fill-down`, `edit.dissolve`, `project.level`, `project.compare`, `project.additional-activities`,
+`org.obs`, `tools.generate-report`, `admin.users`, `admin.security`, `admin.currencies`,
+`enterprise.currencies`, `dict.resource-codes`, `dict.project-codes`, `publish.*` and `reports.wizard`
+each still name a missing contract the product does not contradict, so they stay honest rather than
+become decoration. No rail command is hidden by default in `cubi-command-register.tsv`, and the 112
+registered commands all carry a target.
+
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
@@ -199,5 +263,6 @@ K121-K128 as VERIFIED, so no code work was needed there.
 | CB-02 | #2264 (merged 2026-12-04T11:13:40Z) | `edde0e76c` | `48c6c8b8ab5a97c397c68dc5105d69cdeab21d38` | 1516 + 16 pass / 0 fail |
 | CB-03 | #2266 (merged 2026-12-04T11:37:55Z) | `c5a10906d` | `d166d118de63bc250c29b7d68666fbc31ed07825` | 1522 + 16 pass / 0 fail |
 | CB-11 | #2267 (merged 2026-12-04T12:06:53Z) | `a1c44fe4f` | `bea119ccfb94113b34a7cf12b5101a1a41367693` | 1527 + 16 pass / 0 fail |
-| CB-12 | pending (branch `fix/v26-set-default-letter-cb05`) | pending | pending | 1527 + 16 pass / 0 fail |
+| CB-12 | #2269 (merged 2026-12-04T12:46:02Z) | `474920d3c` | `5c69b35e8d1ec1f25358458c87517275918b8669` | 1527 + 16 pass / 0 fail |
+| CB-13 | pending (branch `fix/v26-online-help-cb06`) | pending | pending | 1527 + 16 pass / 0 fail |
 

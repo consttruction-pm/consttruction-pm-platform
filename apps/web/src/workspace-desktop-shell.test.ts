@@ -877,6 +877,14 @@ test("the shortcut matcher honours every modifier and the availability gate", ()
   assert.equal(match({ key: "1", altKey: true }), "shortcut.window.schedule");
   assert.equal(match({ key: "NumpadAdd", code: "NumpadAdd", ctrlKey: true }), "shortcut.expand-all");
 
+  // Help's F1 family (PDF p.46): plain F1 is this window's topic, Ctrl+F1 is Local
+  // Help, Ctrl+Alt+F1 is Online Help. The three chords must not shadow each other,
+  // and a bare Alt+F1 stays unclaimed so the browser keeps whatever it does with it.
+  assert.equal(match({ key: "F1" }), "shortcut.help");
+  assert.equal(match({ key: "F1", ctrlKey: true }), "shortcut.documentation");
+  assert.equal(match({ key: "F1", ctrlKey: true, altKey: true }), "shortcut.online-help");
+  assert.equal(match({ key: "F1", altKey: true }), undefined);
+
   const expand = getDesktopShortcuts().find((item) => item.id === "shortcut.expand-all");
   assert.ok(expand);
   assert.equal(shortcutUnavailableReason(expand, capable), null);
@@ -1334,10 +1342,22 @@ test("File's Print Preview and Help's Local Help answer the letters Help documen
   assert.equal(local?.accessKey, "l", "Help: Alt+H, L");
   assert.equal(local?.command, "help.documentation");
   assert.equal(local?.disabledReason, undefined, "the documentation ships with this build");
+
+  // Help v26 (p.44) documents Alt+H, O for Online Help and (PDF p.46) Ctrl+Alt+F1
+  // for the same row. Its CUBI target already exists: the command F1 runs opens the
+  // active window's official P6 V26 topic, so the row and the chord run it rather
+  // than adding a second help path.
+  const online = item("help", "help.online");
+  assert.equal(online?.accessKey, "o", "Help: Alt+H, O");
+  assert.equal(online?.command, "help.context", "Online Help opens the documented topic, not a stub");
+  assert.equal(online?.shortcut, "Ctrl+Alt+F1");
+  assert.equal(online?.disabledReason, undefined, "the target command ships");
+  assert.notEqual(online?.command, local?.command, "local and online help stay two different destinations");
+
   const f1 = getDesktopShortcuts(["schedule"]).filter((entry) => /f1\b/i.test(entry.chord.key ?? ""));
   assert.deepEqual(
     f1.map((entry) => [entry.keys, entry.command]),
-    [["F1", "help.context"], ["Ctrl+F1", "help.documentation"]],
+    [["F1", "help.context"], ["Ctrl+F1", "help.documentation"], ["Ctrl+Alt+F1", "help.context"]],
   );
   assert.equal(
     getDesktopShortcuts(["schedule"]).some((entry) => /f12/i.test(entry.chord.key ?? "") || /f12/i.test(entry.keys)),
