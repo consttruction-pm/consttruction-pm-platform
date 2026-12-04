@@ -4,7 +4,8 @@ Owner: the parallel "command bar, toolbars, menus and command paths" line. Work 
 one `fix/v26-*` branch per unit, cut from `origin/main`, one unit per PR, rebased on `origin/main`
 before each merge (CB-01: `fix/v26-commandbar-parity-2026-12-04`; CB-02: `fix/v26-page-setup-cb02`;
 CB-03: `fix/v26-default-project-cb03`; CB-11: `fix/v26-print-setup-cb04`; CB-12:
-`fix/v26-set-default-letter-cb05`; CB-13: `fix/v26-online-help-cb06`).
+`fix/v26-set-default-letter-cb05`; CB-13: `fix/v26-online-help-cb06`; log close-out:
+`fix/v26-log-closeout`).
 
 This file is the line's own log. The shared audit ledger
 (`docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`,
@@ -255,6 +256,65 @@ each still name a missing contract the product does not contradict, so they stay
 become decoration. No rail command is hidden by default in `cubi-command-register.tsv`, and the 112
 registered commands all carry a target.
 
+## What the audit line has to regenerate
+
+This line does not write the ledgers, so the rows below are stale until
+`docs/qa/tools/v26-help-parity-audit` is re-run against `main`:
+
+| ledger | row | was | now |
+| --- | --- | --- | --- |
+| `cubi-command-register.tsv` | `enterprise.audit` | hard-disabled, "no audit surface" | runs `admin.audit` (CB-01) |
+| `help-toolbar-parity.tsv` | Print Toolbar > Page Setup | GAP | `print.page-setup` → `dialog.page-setup` (CB-02) |
+| `help-toolbar-parity.tsv` | Print Toolbar > Print Setup | GAP | `print.print-setup` → `file.print` (CB-11) |
+| `help-toolbar-parity.tsv` | Project Toolbar > Set Default Project | GAP | `project.set-default` writes the per-user register (CB-03) |
+| `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` | K004 (Alt+F, U) | BLOCKED | bound to `file.page-setup` (CB-02) |
+| `…` | K005 (Alt+F, S) | BLOCKED | bound to `file.print-setup` (CB-11) |
+| `…` | K067 (Alt+P, P) | VERIFIED against the wrong row (the probe ran `project.settings`) | bound to `project.set-default` (CB-12) |
+| `…` | K113 (Alt+H, O), K136 (Ctrl+Alt+F1) | DOCUMENTED DIVERGENCE | bound to `help.online`, which runs the existing `help.context` (CB-13) |
+| `toolbar-verdicts.tsv` | the four toolbar rows above | GAP | rail commands ship with real targets |
+
+K067 is worth the auditor's attention: it was scored VERIFIED while its own evidence column recorded
+that the row answering `Alt+P, P` was `project.settings`. The letter pair worked; the command behind it
+was a different row. The product is now correct, but a probe that only checks "something ran" will keep
+scoring such rows VERIFIED, so the rule is worth tightening in the tool rather than in the matrix.
+
+## Owner decisions this line needs
+
+- **CB-13 premise** - the shell ships an Online Help row and chord that open Oracle's topic page,
+  because `openContextHelp` (F1) already opened it and the recorded divergence rested on the opposite
+  premise. If the workspace must never leave the product, revert `9fd321013` **and** stop `help.context`
+  from opening the external topic; otherwise the divergence note and the product disagree either way.
+- **CB-06** - Tools > Summarize / Open Projects / All Projects still waits for the multi-project
+  summarize scope decision recorded in
+  `docs/workspace/architecture/workspace-toolbar-inventory.md` (line 83).
+- **CB-10** - the nine BLOCKED shortcut-menu rows are blocked by the audit's own
+  `DATA_SAFETY_SCOPE`/`EMPTY_REGISTER_SCOPE` directives, not by missing code; closing them needs
+  permission to execute mutating commands against seeded fixtures beyond
+  `apps/web/e2e/register-context-menus-v26.mjs`.
+
+## Close-out (line queue finished on `main` = `9fd321013`, 2026-12-04)
+
+Six units merged, each cut from `origin/main`, rebased before merge, one unit per PR, no force-push,
+no existing capability removed:
+
+| unit | GAP / ledger row closed | merge SHA |
+| --- | --- | --- |
+| CB-01 | `cubi-command-register.tsv`: `enterprise.audit` disabled while the Audit tab ships | `e75e823089a8c482699df4325abdc2d579a15fab` |
+| CB-02 | Display/Print Toolbar > Page Setup (Help p.66) + File hot key K004 (`Alt+F, U`) | `48c6c8b8ab5a97c397c68dc5105d69cdeab21d38` |
+| CB-03 | Project Toolbar > Set Default Project (Help p.68) | `d166d118de63bc250c29b7d68666fbc31ed07825` |
+| CB-11 | Print Toolbar > File > Print Setup (Help p.66) + File hot key K005 (`Alt+F, S`) | `bea119ccfb94113b34a7cf12b5101a1a41367693` |
+| CB-12 | Keyboard row K067 (`Alt+P, P`), which CB-03 left on the wrong row | `5c69b35e8d1ec1f25358458c87517275918b8669` |
+| CB-13 | Keyboard rows K113 (`Alt+H, O`) and K136 (`Ctrl+Alt+F1`): Help's Online Help path | `9fd321013c70cd578b9ac3a1c1608925a5b42154` |
+
+Tests run per unit: `npx tsc --noEmit`, the targeted `npx tsx --test` suites listed in each unit
+above, full `npm test`, and `npm run build`. Final state on merged `main`: **1532 + 16 tests pass,
+0 fail**, typecheck and build clean, zero `✖` lines in the suite logs. How the web suite grew:
+1509 → 1516 (CB-02: the six new `workspace-page-setup.test.ts` cases plus the page-setup dialog case),
+1516 → 1522 (CB-03: two preference, three bootstrap and one menu-row cases), 1522 → 1527 (CB-11: the
+Print Setup row, chord and rail cases), then 1527 → 1532 across CB-12/CB-13, of which five cases are
+the parallel line's `a5644b091` (WBS move arrows) - these last two units strengthened existing cases
+rather than adding new ones.
+
 ## Merge register
 
 | unit | PR | branch commit | merge SHA | web suite |
@@ -264,5 +324,21 @@ registered commands all carry a target.
 | CB-03 | #2266 (merged 2026-12-04T11:37:55Z) | `c5a10906d` | `d166d118de63bc250c29b7d68666fbc31ed07825` | 1522 + 16 pass / 0 fail |
 | CB-11 | #2267 (merged 2026-12-04T12:06:53Z) | `a1c44fe4f` | `bea119ccfb94113b34a7cf12b5101a1a41367693` | 1527 + 16 pass / 0 fail |
 | CB-12 | #2269 (merged 2026-12-04T12:46:02Z) | `474920d3c` | `5c69b35e8d1ec1f25358458c87517275918b8669` | 1527 + 16 pass / 0 fail |
-| CB-13 | pending (branch `fix/v26-online-help-cb06`) | pending | pending | 1527 + 16 pass / 0 fail |
+| CB-13 | #2271 (merged 2026-12-04T13:03:41Z) | `be9f8f73f` | `9fd321013c70cd578b9ac3a1c1608925a5b42154` | 1532 + 16 pass / 0 fail (rebased on `a5644b091`) |
+
+Merged-main verification after CB-13 (`9fd321013`, which includes the other line's `a5644b091`):
+`npx tsc --noEmit` clean, `npm test` = 1532 pass / 0 fail + 16 pass / 0 fail (EXIT=0, zero `✖` lines),
+`npm run build` = EXIT=0. This line's queue inside the declared boundary is closed with that run; the
+rows still open are listed above with the reason each one waits on a server contract, an owner
+decision, or the parallel line.
+
+What these units did **not** do: no browser re-probe was run from this line. The changes are menu
+model, hot-key, rail-target and browser-preference behaviour, and every one of them is asserted at the
+model and markup level (the same level the parity tool reads for its STATIC column). The runtime
+cascade probes belong to `docs/qa/tools/v26-help-parity-audit`, and the ledger rows this line closed
+are listed above for its next run. No ledger file, verdict matrix, WBS/Details/Grid-Gantt file,
+Preview deployment, database, auth, permission, scheduler module or real project data was touched:
+`git show --name-only` for all six merge commits (`e75e82308`, `48c6c8b8a`, `d166d118d`, `bea119ccf`,
+`5c69b35e8`, `9fd321013`) lists only `apps/web/src/*.ts` (plus the new `apps/web/src/workspace-page-setup.ts`)
+and this file - no CSS, no ledger, no server, no deployment configuration.
 
