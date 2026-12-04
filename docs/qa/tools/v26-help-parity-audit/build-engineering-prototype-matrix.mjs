@@ -511,10 +511,11 @@ ${counts.REMAINING} topics have no prototype behaviour. Grouped by why:
 | --- | --- |
 ${remainingTable}
 
-Write-side capabilities are the bulk of the open rows: the prototype is a display surface with a read-only
-data contract, so every "add / edit / delete / assign" procedure that would mutate the project is present as a
-command but refuses with a reason (see A29, A30). Those rows are listed in the TSV with \`open\` and need a
-product decision before implementation — they are recorded in \`11-decision-log.md\` under *requires user approval*.
+Write-side capabilities split in two. Where the prototype carries the command, the row is \`partial\`: the
+button exists, the mutation is refused by the read-only data contract and the reason is shown (A29, A30) —
+67 rows on basis \`section-write-blocked\` and 40 on \`section-write-session\` where only the in-session part
+works. The remaining rows above have no prototype behaviour at all. Both kinds need a product decision before
+implementation and are recorded in \`11-decision-log.md\` under *items that need the owner's approval*.
 
 ## Reproduce
 
