@@ -267,6 +267,18 @@ test("disabled commands expose a reason and administrator commands respect the r
     "a non-administrator must not be able to run the security command",
   );
 
+  // The UDF definition editor now exists on the Administration window's User
+  // Defined Fields tab, so the dictionary rail command opens that surface instead
+  // of staying disabled; the role gate still applies.
+  const udfs = toolbarCommand("enterprise.udfs");
+  assert.ok(udfs);
+  assert.equal(toolbarCommandDisabledReason(udfs, context()), null, "UDF definitions is still disabled");
+  assert.deepEqual(udfs.target, { kind: "command", command: "admin.udfs" });
+  assert.ok(
+    toolbarCommandDisabledReason(udfs, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to open the UDF definitions",
+  );
+
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
   assert.ok(toolbarCommandDisabledReason(edit, context()));

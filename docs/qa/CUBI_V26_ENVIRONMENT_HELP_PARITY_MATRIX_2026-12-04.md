@@ -141,6 +141,19 @@ MATCH claims.
   colours named by Help pp.23-30 are still out of the shipped surface, so the row is not
   promoted to MATCH.
 
+### 5.5 UDF definition editor (row stays PARTIAL, honestly)
+
+The Administration window's User Defined Fields tab now defines and updates fields - id, display
+name, data type, unit, allowed values, writable and nullable - through the versioned
+`POST /p6/udfs/{version}` route, and lists one subject area per read through the new
+`subject_area` filter on `GET /p6/udfs/{version}`. Activity Details keeps reading and saving
+values. The toolbar row `enterprise.udfs` now opens that tab instead of staying disabled.
+
+The row is not promoted to MATCH: Help's dialog also names Activity Steps, Expenses, Issues and
+Work Products & Documents subject areas, an Indicator data type and UDF deletion, and the field
+registry has no contract for those. Evidence: `apps/web/src/workspace-administration.test.ts`
+and `tests/test_project_lifecycle_http_routes.py`.
+
 ## 6. Sample oil-and-gas project
 
 - `preview-rps-01` (Riverside Pump Station Upgrade) exists only in the fixture seed
