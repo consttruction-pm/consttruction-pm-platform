@@ -9523,6 +9523,30 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-admin-body .cp-register-table button { min-height: 22px; padding: 2px 6px; margin-inline-end: 3px; border: 1px solid #b9c6d5; border-radius: 2px; background: #fff; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
 .cp-p6 .cp-admin-body [data-admin-matrix] td { text-align: center; font-variant-numeric: tabular-nums; }
 .cp-p6 .cp-admin-body [data-admin-matrix] th[scope="row"] { white-space: nowrap; text-align: start; }
+/* Security Profiles dialog (G57530-01 pp. 76-78): profile list beside the
+   privilege grid, so the shipped matrix reads like the printed one. */
+.cp-p6 .cp-security-layout { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); gap: 8px; align-items: start; }
+.cp-p6 .cp-security-layout h4 { margin: 0 0 4px; color: #52657a; font-size: 9px; font-weight: 700; }
+.cp-p6 .cp-security-list { border: 1px solid #dbe3ec; background: #f8fafc; padding: 6px; }
+.cp-p6 .cp-security-profiles { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
+.cp-p6 .cp-security-profiles li { margin-bottom: 3px; }
+.cp-p6 .cp-security-profiles button { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; width: 100%; padding: 4px 6px; border: 1px solid #c2cfdd; border-radius: 2px; background: #fff; color: #31465e; font: inherit; font-size: 9px; text-align: start; cursor: pointer; }
+.cp-p6 .cp-security-profiles button:hover { background: #eef4fb; }
+.cp-p6 .cp-security-profiles button[aria-current="true"] { border-color: #173d68; background: #e8f0fa; color: #173d68; font-weight: 700; box-shadow: inset 3px 0 0 #173d68; }
+.cp-p6 .cp-security-profiles span { color: #66788c; font-size: 8.5px; }
+.cp-p6 .cp-security-detail { display: grid; gap: 6px; padding: 6px 8px; border: 1px solid #dbe3ec; background: #fff; }
+.cp-p6 .cp-security-detail > label { display: flex; flex-direction: column; gap: 3px; color: #52657a; font-size: 9px; }
+.cp-p6 .cp-security-detail input[name="admin-profile-name"] { min-height: 26px; padding: 3px 6px; border: 1px solid #cbd5e1; color: #31465e; font: inherit; font-size: 9px; }
+.cp-p6 .cp-security-detail .cp-check { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+.cp-p6 .cp-privilege-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; border: 1px solid #e1e7ee; padding: 6px; background: #fbfdff; }
+.cp-p6 .cp-priv-group { border: 1px solid #dbe3ec; background: #fff; padding: 4px 6px; }
+.cp-p6 .cp-priv-group h4 { margin: 0 0 3px; padding-bottom: 2px; border-bottom: 1px solid #e1e7ee; color: #173d68; font-size: 9px; }
+.cp-p6 .cp-priv-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 2px 0; color: #31465e; font-size: 9px; cursor: pointer; }
+.cp-p6 .cp-priv-row input { margin: 0; }
+.cp-p6 .cp-priv-row em { color: #7a6a1f; font-size: 8.5px; font-style: normal; }
+.cp-p6 .cp-priv-row code { margin-inline-start: auto; color: #8494a8; font-size: 8.5px; }
+.cp-p6 .cp-priv-row[data-admin-priv-blocked] span { text-decoration: underline dotted #b08a2e; }
+@media(max-width:900px){.cp-p6 .cp-security-layout{grid-template-columns:minmax(0,1fr)}}
 
 /* Stage F3 — Import / Export window */
 .cp-p6 .cp-exchange-window .cp-register-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 4px 0 6px; }

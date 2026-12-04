@@ -23,7 +23,14 @@ export const ADMIN_DICTIONARY_CODES = [
 
 export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
-export type AdminTab = "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit";
+export type AdminTab =
+  | "preferences"
+  | "dictionaries"
+  | "udfs"
+  | "security"
+  | "matrix"
+  | "periods"
+  | "audit";
 
 export type AdminPreferences = {
   currency: string;
@@ -654,6 +661,409 @@ export async function createFinancialPeriod(
   }
 }
 
+// ------------------------------------------------------------ security profiles
+//
+// Administration Guide G57530-01, Chapter 8 (PDF pp. 58-78). A user's privileges
+// come from a global profile (application-wide options, pp. 61-67) and, per
+// project, from a project profile (pp. 68-73). Admin > Security Profiles edits
+// those rows; the server stores them and answers what is actually applied, so
+// the checkboxes here are not a decorative copy of a matrix.
+
+export const SECURITY_API_VERSION = "cubi-security-profiles.v1";
+
+export type SecurityScope = "global" | "project";
+
+export type SecurityPrivilege = {
+  key: string;
+  label: string;
+  labelFa: string;
+  group: string;
+  page: number;
+  summary: string;
+  implies: string[];
+  requires: string[];
+  alsoRequires: string[];
+};
+
+export type SecurityProfile = {
+  profileId: string;
+  tenantId: string;
+  scope: SecurityScope;
+  name: string;
+  privileges: string[];
+  isBuiltin: boolean;
+  isDefault: boolean;
+  revision: number;
+  assignedUsers: number;
+  editable: boolean;
+};
+
+export type SecurityProfilesView = {
+  scope: SecurityScope;
+  profiles: SecurityProfile[];
+  privileges: SecurityPrivilege[];
+  groups: string[];
+  canEdit: boolean;
+  canEditUsers: boolean;
+  assigned: string[];
+  effective: string[];
+};
+
+export type PrivilegeCatalogue = {
+  scope: SecurityScope;
+  privileges: SecurityPrivilege[];
+  groups: string[];
+  modules: Array<{ key: string; labelEn: string; labelFa: string; route: string }>;
+  passwordPolicy: {
+    loginNameMaxLength: number;
+    policyOnMinLength: number;
+    policyOnMaxLength: number;
+    policyOffMaxLength: number;
+  };
+  canEdit: boolean;
+  canEditUsers: boolean;
+};
+
+export type SecurityProfileDraft = {
+  profileId: string | null;
+  scope: SecurityScope;
+  name: string;
+  privileges: string[];
+  isDefault: boolean;
+  revision: number | null;
+};
+
+function securityScope(value: unknown): SecurityScope {
+  if (value !== "global" && value !== "project") throw new Error("INVALID_SECURITY_SCOPE");
+  return value;
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new Error("INVALID_SECURITY_PRIVILEGES");
+  return value.map((item) => requiredText(item, "INVALID_SECURITY_PRIVILEGES"));
+}
+
+export function parseSecurityPrivilege(value: unknown): SecurityPrivilege {
+  if (!isRecord(value)) throw new Error("INVALID_SECURITY_PRIVILEGE");
+  return {
+    key: requiredText(value.key, "INVALID_SECURITY_PRIVILEGE"),
+    label: requiredText(value.label_en, "INVALID_SECURITY_PRIVILEGE"),
+    labelFa: typeof value.label_fa === "string" ? value.label_fa : "",
+    group: requiredText(value.group, "INVALID_SECURITY_PRIVILEGE"),
+    page: integer(value.page, "INVALID_SECURITY_PRIVILEGE"),
+    summary: typeof value.summary_en === "string" ? value.summary_en : "",
+    implies: stringList(value.implies),
+    requires: stringList(value.requires),
+    alsoRequires: stringList(value.also_requires),
+  };
+}
+
+export function parseSecurityProfile(value: unknown): SecurityProfile {
+  if (!isRecord(value)) throw new Error("INVALID_SECURITY_PROFILE");
+  return {
+    profileId: requiredText(value.profile_id, "INVALID_SECURITY_PROFILE"),
+    tenantId: requiredText(value.tenant_id, "INVALID_SECURITY_PROFILE"),
+    scope: securityScope(value.scope),
+    name: requiredText(value.name, "INVALID_SECURITY_PROFILE"),
+    privileges: stringList(value.privileges),
+    isBuiltin: value.is_builtin === true,
+    isDefault: value.is_default === true,
+    revision: integer(value.revision, "INVALID_SECURITY_PROFILE"),
+    assignedUsers: integer(value.assigned_users, "INVALID_SECURITY_PROFILE"),
+    editable: value.editable === true,
+  };
+}
+
+function parsePrivilegeList(value: unknown): SecurityPrivilege[] {
+  if (!Array.isArray(value) || !value.length) throw new Error("INVALID_SECURITY_PRIVILEGES");
+  return value.map(parseSecurityPrivilege);
+}
+
+export function parseSecurityProfilesView(value: unknown): SecurityProfilesView {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_SECURITY_PROFILE_LIST");
+  }
+  const scope = securityScope(value.scope);
+  if (!Array.isArray(value.profiles)) throw new Error("INVALID_SECURITY_PROFILE_LIST");
+  if (!Array.isArray(value.groups)) throw new Error("INVALID_SECURITY_PROFILE_LIST");
+  return {
+    scope,
+    profiles: value.profiles.map(parseSecurityProfile),
+    privileges: parsePrivilegeList(value.privileges),
+    groups: value.groups.map((group) => requiredText(group, "INVALID_SECURITY_PROFILE_LIST")),
+    canEdit: value.can_edit_security_profiles === true,
+    canEditUsers: value.can_edit_users === true,
+    assigned: stringList(value.assigned_profile_ids),
+    effective: stringList(value.effective_privileges),
+  };
+}
+
+export function parsePrivilegeCatalogue(value: unknown): PrivilegeCatalogue {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_PRIVILEGE_CATALOGUE");
+  }
+  const scope = securityScope(value.scope);
+  // An empty module list would silently remove every Module Access checkbox from
+  // the Users dialog (p. 60), so it is treated as a broken contract.
+  if (!Array.isArray(value.modules) || !value.modules.length || !Array.isArray(value.groups)) {
+    throw new Error("INVALID_PRIVILEGE_CATALOGUE");
+  }
+  const policy = isRecord(value.password_policy) ? value.password_policy : {};
+  return {
+    scope,
+    privileges: parsePrivilegeList(value.privileges),
+    groups: value.groups.map((group) => requiredText(group, "INVALID_PRIVILEGE_CATALOGUE")),
+    modules: value.modules.map((module) => {
+      if (!isRecord(module)) throw new Error("INVALID_PRIVILEGE_CATALOGUE");
+      return {
+        key: requiredText(module.key, "INVALID_PRIVILEGE_CATALOGUE"),
+        labelEn: requiredText(module.label_en, "INVALID_PRIVILEGE_CATALOGUE"),
+        labelFa: typeof module.label_fa === "string" ? module.label_fa : "",
+        route: typeof module.route === "string" ? module.route : "",
+      };
+    }),
+    passwordPolicy: {
+      loginNameMaxLength: integer(policy.login_name_max_length, "INVALID_PRIVILEGE_CATALOGUE"),
+      policyOnMinLength: integer(policy.policy_on_min_length, "INVALID_PRIVILEGE_CATALOGUE"),
+      policyOnMaxLength: integer(policy.policy_on_max_length, "INVALID_PRIVILEGE_CATALOGUE"),
+      policyOffMaxLength: integer(policy.policy_off_max_length, "INVALID_PRIVILEGE_CATALOGUE"),
+    },
+    canEdit: value.can_edit_security_profiles === true,
+    canEditUsers: value.can_edit_users === true,
+  };
+}
+
+/**
+ * The options the guide says are selected along with the checked ones.
+ *
+ * p. 63 words these as "This privilege also selects …", so the dialog ticks them
+ * for the administrator instead of waiting for a server refusal. The closure is
+ * transitive: an implied option can imply another one.
+ */
+export function autoSelectedPrivileges(
+  privileges: SecurityPrivilege[],
+  selected: Iterable<string>,
+): Set<string> {
+  const byKey = new Map(privileges.map((privilege) => [privilege.key, privilege]));
+  const result = new Set<string>([...selected].filter((key) => byKey.has(key)));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const key of [...result]) {
+      for (const implied of byKey.get(key)?.implies ?? []) {
+        if (byKey.has(implied) && !result.has(implied)) {
+          result.add(implied);
+          grew = true;
+        }
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Options that cannot be selected until another one is (p. 69: "You must assign
+ * … before you can select this privilege"). Evaluated on the closed set, because
+ * an auto-selected option satisfies a precondition just like a manual one.
+ */
+export function missingPrivilegePrerequisites(
+  privileges: SecurityPrivilege[],
+  selected: Iterable<string>,
+): Array<{ privilege: SecurityPrivilege; requires: SecurityPrivilege[] }> {
+  const byKey = new Map(privileges.map((privilege) => [privilege.key, privilege]));
+  const closed = autoSelectedPrivileges(privileges, selected);
+  const missing: Array<{ privilege: SecurityPrivilege; requires: SecurityPrivilege[] }> = [];
+  for (const key of [...closed].sort()) {
+    const definition = byKey.get(key);
+    if (!definition) continue;
+    const unmet = definition.requires.filter((need) => !closed.has(need));
+    if (unmet.length) {
+      missing.push({
+        privilege: definition,
+        requires: unmet.map((need) => byKey.get(need)).filter(Boolean) as SecurityPrivilege[],
+      });
+    }
+  }
+  return missing;
+}
+
+export function securityProfilesPath(context: ProjectContext, scope: SecurityScope): string {
+  return `${adminPath(context, "/security-profiles")}?scope=${scope}`;
+}
+
+export async function loadSecurityProfiles(
+  transport: ApiTransport,
+  context: ProjectContext,
+  scope: SecurityScope,
+): Promise<ApiResult<SecurityProfilesView>> {
+  const result = await transport.get<unknown>(securityProfilesPath(context, scope), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseSecurityProfilesView(result.data) };
+  } catch {
+    return localError("INVALID_SECURITY_PROFILE_LIST");
+  }
+}
+
+export async function loadPrivilegeCatalogue(
+  transport: ApiTransport,
+  context: ProjectContext,
+  scope: SecurityScope,
+): Promise<ApiResult<PrivilegeCatalogue>> {
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/privileges")}?scope=${scope}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePrivilegeCatalogue(result.data) };
+  } catch {
+    return localError("INVALID_PRIVILEGE_CATALOGUE");
+  }
+}
+
+export async function createSecurityProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: SecurityProfileDraft,
+): Promise<ApiResult<SecurityProfile>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/security-profiles"),
+    {
+      scope: draft.scope,
+      name: draft.name,
+      privileges: draft.privileges,
+      is_default: draft.isDefault,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (!isRecord(result.data) || !isRecord(result.data.profile)) {
+      throw new Error("INVALID_SECURITY_PROFILE");
+    }
+    return { ok: true, data: parseSecurityProfile(result.data.profile) };
+  } catch {
+    return localError("INVALID_SECURITY_PROFILE");
+  }
+}
+
+export async function updateSecurityProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: SecurityProfileDraft,
+): Promise<ApiResult<SecurityProfile>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  if (!draft.profileId || draft.revision === null) return localError("INVALID_SECURITY_PROFILE");
+  const body: Record<string, unknown> = { expected_revision: draft.revision };
+  if (draft.name) body.name = draft.name;
+  // Sent even when empty: clearing every option is a valid save, and omitting the
+  // field would leave the stored privileges untouched.
+  body.privileges = [...draft.privileges].sort();
+  body.is_default = draft.isDefault;
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    `${adminPath(context, "/security-profiles")}/${encodeURIComponent(draft.profileId)}`,
+    body,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (!isRecord(result.data) || !isRecord(result.data.profile)) {
+      throw new Error("INVALID_SECURITY_PROFILE");
+    }
+    return { ok: true, data: parseSecurityProfile(result.data.profile) };
+  } catch {
+    return localError("INVALID_SECURITY_PROFILE");
+  }
+}
+
+export async function deleteSecurityProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  profileId: string,
+): Promise<ApiResult<{ deleted: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${adminPath(context, "/security-profiles")}/${encodeURIComponent(profileId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || typeof result.data.deleted !== "string") {
+    return localError("INVALID_SECURITY_PROFILE");
+  }
+  return { ok: true, data: { deleted: result.data.deleted } };
+}
+
+/**
+ * What the dialog says when the server refuses a profile change.
+ *
+ * The wording follows the guide's own sentences, so an administrator can connect
+ * the message on screen to the documented rule (pp. 61, 63, 69, 76, 78).
+ */
+export function securityFailure(
+  say: (en: string, fa: string) => string,
+  code: string,
+): string {
+  switch (code) {
+    case "PROFILE_IS_BUILTIN":
+      return say(
+        "The shipped superuser profile cannot be edited or deleted (p. 61).",
+        "پروفایل سوپرکاربری همراه محصول قابل ویرایش یا حذف نیست (ص ۶۱).",
+      );
+    case "PROFILE_IS_DEFAULT":
+      return say(
+        "Clear the Default checkbox before deleting this profile (p. 76).",
+        "پیش از حذف، تیک پیش‌فرض را بردارید (ص ۷۶).",
+      );
+    case "PROFILE_IN_USE":
+      return say(
+        "This profile is assigned to users; remove the assignment first (p. 78).",
+        "این پروفایل به کاربرانی اختصاص یافته؛ نخست اختصاص آن را بردارید (ص ۷۸).",
+      );
+    case "PRIVILEGE_PREREQUISITE_MISSING":
+      return say(
+        "A selected privilege requires a privilege that is not selected (p. 69).",
+        "یکی از دسترسی‌های انتخابی پیش‌نیازی دارد که انتخاب نشده است (ص ۶۹).",
+      );
+    case "PRIVILEGE_NOT_IN_CATALOGUE":
+      return say(
+        "That privilege is not in the Administration privilege list.",
+        "آن دسترسی در فهرست دسترسی‌های مدیریت نیست.",
+      );
+    case "PROFILE_NAME_DUPLICATE":
+      return say(
+        "A profile with this name already exists in this scope (p. 76).",
+        "پروفایلی با همین نام در این دامنه وجود دارد (ص ۷۶).",
+      );
+    case "PROFILE_NAME_INVALID":
+      return say("Enter a name for the profile (p. 76).", "برای پروفایل نام وارد کنید (ص ۷۶).");
+    case "REVISION_CONFLICT":
+      return say(
+        "Someone saved this profile first; the list was reloaded.",
+        "تغییر دیگری زودتر ذخیره شده بود؛ فهرست تازه شد.",
+      );
+    case "SUPERUSER_PROFILE_REQUIRES_OWNER":
+      return say(
+        "Only an Admin Superuser can apply the Admin Superuser profile (p. 61).",
+        "تنها سوپرکاربر مدیریت می‌تواند پروفایل سوپرکاربر را اختصاص دهد (ص ۶۱).",
+      );
+    case "GLOBAL_ADMIN_PROTECTED":
+      return say(
+        "The platform owner's account is not managed from this surface.",
+        "حساب مالک پلتفرم از این سطح مدیریت نمی‌شود.",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Your profile does not include Add/Edit/Delete Security Profiles (p. 63).",
+        "پروفایل شما افزودن/ویرایش/حذف پروفایل‌های امنیتی را ندارد (ص ۶۳).",
+      );
+    default:
+      return `${say("Security profile was not saved", "پروفایل امنیتی ذخیره نشد")} (${code})`;
+  }
+}
+
 type PageState = {
   tab: AdminTab;
   status: "loading" | "loaded" | "error";
@@ -673,6 +1083,12 @@ type PageState = {
   udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  security: SecurityProfilesView | null;
+  securityError: string | null;
+  securityScope: SecurityScope;
+  securityDraft: SecurityProfileDraft;
+  securityMode: "browse" | "create";
+  securitySort: "name" | "selected";
   audit: CentralAuditEvent[];
   auditError: string | null;
   busy: boolean;
@@ -691,6 +1107,23 @@ function defaultDraft(): DictionaryDraft {
 
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+/** A new profile starts empty: the guide adds a name first, then the options. */
+function defaultSecurityDraft(scope: SecurityScope): SecurityProfileDraft {
+  return { profileId: null, scope, name: "", privileges: [], isDefault: false, revision: null };
+}
+
+/** The stored state of a profile, so the form can be reset to it after a cancel. */
+function securityDraftOf(profile: SecurityProfile): SecurityProfileDraft {
+  return {
+    profileId: profile.profileId,
+    scope: profile.scope,
+    name: profile.name,
+    privileges: [...profile.privileges],
+    isDefault: profile.isDefault,
+    revision: profile.revision,
+  };
 }
 
 function defaultUdf(subjectArea: string = "Activity"): UdfDraft {
@@ -743,6 +1176,12 @@ export function mountWorkspaceAdministrationPage(
     udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
+    security: null,
+    securityError: null,
+    securityScope: "global",
+    securityDraft: defaultSecurityDraft("global"),
+    securityMode: "browse",
+    securitySort: "name",
     audit: [],
     auditError: null,
     busy: false,
@@ -763,13 +1202,14 @@ export function mountWorkspaceAdministrationPage(
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     render();
-    const [prefs, matrix, dictionaries, periods, audit, udfs] = await Promise.all([
+    const [prefs, matrix, dictionaries, periods, audit, udfs, security] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
       loadDictionaries(transport, context, state.filters),
       loadFinancialPeriods(transport, context),
       loadProjectAudit(transport, context),
       loadUdfDefinitions(transport, context, state.udfSubjectArea),
+      loadSecurityProfiles(transport, context, state.securityScope),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -799,6 +1239,15 @@ export function mountWorkspaceAdministrationPage(
     } else {
       state.udfs = [];
       state.udfError = udfs.error.code;
+    }
+    // Security profiles are optional for the same reason: a runtime without
+    // migration step 31 must still open Preferences.
+    if (security.ok) {
+      state.security = security.data;
+      state.securityError = null;
+    } else {
+      state.security = null;
+      state.securityError = security.error.code;
     }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
@@ -845,11 +1294,36 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  /** Re-read the profile list; the server's answer is the only source here. */
+  async function reloadSecurity(): Promise<void> {
+    const result = await loadSecurityProfiles(transport, context, state.securityScope);
+    if (result.ok) {
+      state.security = result.data;
+      state.securityError = null;
+      // Keep the draft on the profile the dialog actually shows, so an unsaved
+      // selection is replaced by the stored one after a reload instead of
+      // drifting onto a different profile.
+      if (state.securityMode !== "create") {
+        const shown =
+          result.data.profiles.find(
+            (profile) => profile.profileId === state.securityDraft.profileId,
+          ) ?? result.data.profiles[0];
+        if (shown) state.securityDraft = securityDraftOf(shown);
+      }
+    } else {
+      state.security = null;
+      state.securityError = result.error.code;
+      notice("error", `${say("Security profiles were not read", "پروفایل‌های امنیتی خوانده نشد")} (${result.error.code})`);
+    }
+    render();
+  }
+
   function renderTabs(): string {
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
       ["udfs", "User Defined Fields", "فیلدهای سفارشی"],
+      ["security", "Security Profiles", "پروفایل‌های امنیتی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
       ["audit", "Audit History", "تاریخچهٔ ممیزی"],
@@ -940,6 +1414,146 @@ export function mountWorkspaceAdministrationPage(
       ${form}${body}`;
   }
 
+  /**
+   * The Security Profiles dialog (G57530-01 pp. 76-78).
+   *
+   * Left: the profile list with Add, Delete, Name and the Default checkbox.
+   * Right: the privilege options of the selected profile, grouped as the guide
+   * groups them and carrying its page reference, so a row can be checked against
+   * the printed definition. The locked Admin/Project Superuser pair is shown
+   * complete and uneditable (p. 61).
+   */
+  function renderSecurity(): string {
+    if (state.securityError && !state.security) {
+      return `<p class="cp-register-notice" role="alert" data-admin-security-error>${escapeHtml(say("Security profiles are not available in this workspace", "پروفایل‌های امنیتی در این محیط در دسترس نیست"))} (${escapeHtml(state.securityError)})</p>`;
+    }
+    const view = state.security;
+    if (!view) {
+      return `<div class="cp-calendar-empty">${escapeHtml(say("Reading security profiles…", "در حال خواندن پروفایل‌های امنیتی…"))}</div>`;
+    }
+    const scopeSwitch = (["global", "project"] as SecurityScope[])
+      .map(
+        (scope) =>
+          `<button type="button" data-admin-security-scope="${scope}" aria-pressed="${view.scope === scope}" class="${view.scope === scope ? "is-active" : ""}">${escapeHtml(scope === "global" ? say("Global Profiles", "پروفایل‌های جهانی") : say("Project Profiles", "پروفایل‌های پروژه"))}</button>`,
+      )
+      .join("");
+    // "Add" opens an empty profile, so the grid must describe the draft rather
+    // than fall back to the first (locked, shipped) row of the list.
+    const creating = state.securityMode === "create";
+    const selected = creating
+      ? undefined
+      : view.profiles.find((profile) => profile.profileId === state.securityDraft.profileId) ??
+        view.profiles[0];
+    const draftIsSelected = creating || state.securityDraft.profileId === selected?.profileId;
+    const checked = new Set(
+      draftIsSelected
+        ? state.securityDraft.privileges
+        : selected
+          ? selected.privileges
+          : [],
+    );
+    const listItems = view.profiles
+      .map(
+        (profile) =>
+          `<li><button type="button" data-admin-security-profile="${escapeHtml(profile.profileId)}" aria-current="${profile.profileId === selected?.profileId}" class="${profile.profileId === selected?.profileId ? "is-active" : ""}">${escapeHtml(profile.name)}${profile.isDefault ? ` <span>${escapeHtml(say("default", "پیش‌فرض"))}</span>` : ""}${profile.isBuiltin ? ` <span>${escapeHtml(say("locked", "قفل"))}</span>` : ""}${profile.assignedUsers ? ` <span>${profile.assignedUsers} ${escapeHtml(say("users", "کاربر"))}</span>` : ""}</button></li>`,
+      )
+      .join("");
+    const locked = !view.canEdit || (!creating && !selected?.editable);
+    const uneditable = !creating && !selected?.editable;
+    // A new profile needs a name before the server will accept it (p. 76); an
+    // existing one is editable only when it is not shipped and the caller holds
+    // Add/Edit/Delete Security Profiles (p. 63).
+    const canSave =
+      view.canEdit &&
+      (creating ? Boolean(state.securityDraft.name.trim()) : Boolean(selected?.editable));
+    const blocked = missingPrivilegePrerequisites(view.privileges, checked);
+    // A box is ticked "by itself" only when no other selection drags it in. The
+    // guide words those rows as "This privilege also selects …" (p. 63), so the
+    // dialog marks them instead of leaving an unexplained check.
+    const impliedByOthers = (key: string): boolean => {
+      const without = new Set(checked);
+      without.delete(key);
+      return autoSelectedPrivileges(view.privileges, without).has(key);
+    };
+    const labelOf = (privilege: SecurityPrivilege): string =>
+      locale.split("-")[0] === "fa" && privilege.labelFa ? privilege.labelFa : privilege.label;
+    const blockedKeys = new Map(
+      blocked.map((item) => [item.privilege.key, item.requires.map(labelOf).join(", ")]),
+    );
+    const ordered = view.privileges.slice().sort((left, right) => {
+      if (state.securitySort === "selected") {
+        const rank = (key: string): number => (checked.has(key) ? 0 : 1);
+        if (rank(left.key) !== rank(right.key)) return rank(left.key) - rank(right.key);
+      }
+      return labelOf(left).localeCompare(labelOf(right));
+    });
+    const groupOf = new Map<string, SecurityPrivilege[]>();
+    for (const privilege of ordered) {
+      const bucket = groupOf.get(privilege.group) ?? [];
+      bucket.push(privilege);
+      groupOf.set(privilege.group, bucket);
+    }
+    const groups = view.groups
+      .filter((group) => groupOf.has(group))
+      .map((group) => {
+        const rows = (groupOf.get(group) ?? [])
+          .map((privilege) => {
+            const isSet = checked.has(privilege.key);
+            const implied = isSet && impliedByOthers(privilege.key);
+            const blockedBy = blockedKeys.get(privilege.key);
+            return `<label class="cp-priv-row" data-admin-priv-row="${escapeHtml(privilege.key)}"${blockedBy ? ` data-admin-priv-blocked="${escapeHtml(blockedBy)}"` : ""} title="${escapeHtml(blockedBy ? `${say("Requires", "پیش‌نیاز")}: ${blockedBy}` : privilege.summary)} · p. ${privilege.page}">
+              <input type="checkbox" data-admin-privilege="${escapeHtml(privilege.key)}" ${isSet ? "checked" : ""} ${locked ? "disabled" : ""}>
+              <span>${escapeHtml(labelOf(privilege))}</span>
+              ${implied ? `<em>${escapeHtml(say("also selected", "انتخاب خودکار"))}</em>` : ""}
+              <code>p. ${privilege.page}</code>
+            </label>`;
+          })
+          .join("");
+        return `<section class="cp-priv-group"><h4>${escapeHtml(group)}</h4>${rows}</section>`;
+      })
+      .join("");
+    const nameValue = draftIsSelected ? state.securityDraft.name : (selected?.name ?? "");
+    const defaultValue = draftIsSelected
+      ? state.securityDraft.isDefault
+      : (selected?.isDefault ?? false);
+    const actions = `<div class="cp-calendar-panel-actions">
+        <button type="button" data-admin-action="new-profile" ${view.canEdit ? "" : "disabled"}>${escapeHtml(say("Add", "افزودن"))}</button>
+        <button type="submit" ${!canSave || state.busy ? "disabled" : ""}>${creating ? escapeHtml(say("Add profile", "افزودن پروفایل")) : escapeHtml(say("Save privileges", "ذخیرهٔ دسترسی‌ها"))}</button>
+        <button type="button" data-admin-security-delete="${escapeHtml(selected?.profileId ?? "")}" ${!view.canEdit || !selected?.editable || creating ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button>
+        ${creating ? `<button type="button" data-admin-action="cancel-profile">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}
+        <span data-admin-privilege-count>${checked.size} / ${view.privileges.length}</span>
+      </div>`;
+    const blockedNotice = blocked.length
+      ? `<p class="cp-register-notice" role="alert" data-admin-privilege-blocked>${escapeHtml(
+          say(
+            "You must assign these privileges before you can select the marked ones",
+            "پیش از انتخاب گزینه‌های نشان‌دار باید این دسترسی‌ها را اختصاص دهید",
+          ),
+        )}: ${escapeHtml(blocked.map((item) => `${item.privilege.label} ← ${item.requires.map(labelOf).join(", ")}`).join(" · "))}</p>`
+      : "";
+    const appliedNotice = `<p class="cp-register-notice" data-admin-security-applied>${escapeHtml(
+      say(
+        `Applied to your session: ${view.effective.length} privilege(s) from ${view.assigned.length ? "the assigned profile" : `the default profile "${view.profiles.find((profile) => profile.isDefault)?.name ?? "—"}"`}`,
+        `اعمال‌شده برای نشست شما: ${view.effective.length} دسترسی از ${view.assigned.length ? "پروفایل اختصاص‌یافته" : `پروفایل پیش‌فرض «${view.profiles.find((profile) => profile.isDefault)?.name ?? "—"}»`}`,
+      ),
+    )}</p>`;
+    return `<div class="cp-register-filters" role="group" aria-label="${escapeHtml(say("Profile scope", "دامنهٔ پروفایل"))}">${scopeSwitch}
+        <button type="button" data-admin-action="sort-privileges" aria-pressed="${state.securitySort === "selected"}">${escapeHtml(say("Sort by privileges", "مرتب‌سازی بر اساس دسترسی"))}</button>
+      </div>
+      ${uneditable && selected ? `<p class="cp-register-notice">${escapeHtml(say(`"${selected.name}" is shipped by the product and cannot be edited; apply it to a user instead.`, `«${selected.name}» محصولی است و قابل ویرایش نیست؛ آن را به کاربر اختصاص دهید.`))}</p>` : ""}
+      ${blockedNotice}
+      ${appliedNotice}
+      <div class="cp-security-layout">
+        <div class="cp-security-list"><h4>${escapeHtml(say("Profiles", "پروفایل‌ها"))}</h4><ul class="cp-security-profiles" data-admin-security-list>${listItems}</ul></div>
+        <form data-admin-profile-form class="cp-security-detail">
+          <label>${escapeHtml(say("Name", "نام"))}<input name="admin-profile-name" value="${escapeHtml(nameValue)}" maxlength="80" ${locked ? "disabled" : ""}></label>
+          <label class="cp-check"><input type="checkbox" name="admin-profile-default" ${defaultValue ? "checked" : ""} ${locked ? "disabled" : ""}> ${escapeHtml(say("Default", "پیش‌فرض"))}</label>
+          ${actions}
+          <div class="cp-privilege-grid" data-admin-privilege-grid>${groups}</div>
+        </form>
+      </div>`;
+  }
+
   function renderMatrix(): string {
     if (!state.matrix) {
       return `<p class="cp-register-notice" role="alert">${escapeHtml(say("The permission matrix is not available.", "ماتریس دسترسی در دسترس نیست."))}</p>`;
@@ -1016,11 +1630,13 @@ export function mountWorkspaceAdministrationPage(
           ? renderDictionaries()
           : state.tab === "udfs"
             ? renderUdfs()
-            : state.tab === "matrix"
-              ? renderMatrix()
-              : state.tab === "periods"
-                ? renderPeriods()
-                : renderAudit();
+            : state.tab === "security"
+              ? renderSecurity()
+              : state.tab === "matrix"
+                ? renderMatrix()
+                : state.tab === "periods"
+                  ? renderPeriods()
+                  : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}
@@ -1094,6 +1710,52 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
+    const securityScopeButton = target.closest<HTMLElement>("[data-admin-security-scope]");
+    if (securityScopeButton) {
+      const scope = securityScopeButton.dataset.adminSecurityScope as SecurityScope;
+      if (scope === "global" || scope === "project") {
+        state.securityScope = scope;
+        state.securityDraft = defaultSecurityDraft(scope);
+        state.securityMode = "browse";
+        state.notice = null;
+        void reloadSecurity();
+      }
+      return;
+    }
+    const securityProfile = target.closest<HTMLElement>("[data-admin-security-profile]");
+    if (securityProfile) {
+      const profile = state.security?.profiles.find(
+        (item) => item.profileId === securityProfile.dataset.adminSecurityProfile,
+      );
+      if (profile) {
+        state.securityMode = "browse";
+        state.securityDraft = securityDraftOf(profile);
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const securityDelete = target.closest<HTMLElement>("[data-admin-security-delete]");
+    if (securityDelete && state.security?.canEdit) {
+      const profileId = securityDelete.dataset.adminSecurityDelete ?? "";
+      const profile = state.security.profiles.find((item) => item.profileId === profileId);
+      if (profile && profile.editable) {
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await deleteSecurityProfile(transport, context, profile.profileId);
+          state.busy = false;
+          if (!result.ok) {
+            notice("error", securityFailure(say, result.error.code));
+          } else {
+            state.securityDraft = defaultSecurityDraft(state.securityScope);
+            notice("ok", say("Security profile deleted.", "پروفایل امنیتی حذف شد."));
+          }
+          await reloadSecurity();
+        })();
+      }
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-admin-action]")?.dataset.adminAction;
     if (!action) return;
     if (action === "reload") {
@@ -1117,6 +1779,22 @@ export function mountWorkspaceAdministrationPage(
       state.udfMode = "browse";
       state.udfDraft = defaultUdf(state.udfSubjectArea);
       state.notice = null;
+      render();
+    } else if (action === "new-profile" && state.security?.canEdit) {
+      state.securityMode = "create";
+      state.securityDraft = defaultSecurityDraft(state.securityScope);
+      state.notice = null;
+      render();
+    } else if (action === "cancel-profile") {
+      state.securityMode = "browse";
+      const shown = state.security?.profiles[0];
+      state.securityDraft = shown
+        ? securityDraftOf(shown)
+        : defaultSecurityDraft(state.securityScope);
+      state.notice = null;
+      render();
+    } else if (action === "sort-privileges") {
+      state.securitySort = state.securitySort === "selected" ? "name" : "selected";
       render();
     }
   });
@@ -1142,6 +1820,18 @@ export function mountWorkspaceAdministrationPage(
       case "admin-period-name": state.periodDraft.name = target.value; break;
       case "admin-period-start": state.periodDraft.startDate = target.value; break;
       case "admin-period-end": state.periodDraft.endDate = target.value; break;
+      case "admin-profile-name": {
+        state.securityDraft.name = target.value;
+        // A new profile is only submittable once it is named (p. 76). Toggling the
+        // button directly keeps the caret in the field instead of re-rendering.
+        if (state.securityMode === "create") {
+          const submit = target
+            .closest("form")
+            ?.querySelector<HTMLButtonElement>("button[type=submit]");
+          if (submit) submit.disabled = !target.value.trim();
+        }
+        break;
+      }
       default: break;
     }
   });
@@ -1188,6 +1878,23 @@ export function mountWorkspaceAdministrationPage(
           state.udfDraft.writable = (target as HTMLInputElement).checked;
         } else if (target.name === "admin-udf-nullable") {
           state.udfDraft.nullable = (target as HTMLInputElement).checked;
+        } else if (target.name === "admin-profile-default") {
+          state.securityDraft.isDefault = (target as HTMLInputElement).checked;
+          render();
+        } else {
+          const privilegeKey = (target as HTMLElement).dataset.adminPrivilege;
+          if (privilegeKey && state.security) {
+            const next = new Set(state.securityDraft.privileges);
+            if ((target as HTMLInputElement).checked) next.add(privilegeKey);
+            else next.delete(privilegeKey);
+            // "This privilege also selects …" (p. 63): the stored set is the
+            // closure of what is ticked, exactly as the server will save it.
+            state.securityDraft.privileges = [
+              ...autoSelectedPrivileges(state.security.privileges, next),
+            ].sort();
+            state.notice = null;
+            render();
+          }
         }
         break;
     }
@@ -1196,7 +1903,11 @@ export function mountWorkspaceAdministrationPage(
   host.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
     event.preventDefault();
-    if (state.busy || !canAdmin) return;
+    if (state.busy) return;
+    const securityForm = form.matches("[data-admin-profile-form]");
+    // Security writes are gated by the privilege the guide names (p. 63), which the
+    // server reports through canEdit; the other forms keep the coarse admin gate.
+    if (securityForm ? !state.security?.canEdit : !canAdmin) return;
     if (form.matches("[data-admin-preferences-form]")) {
       void (async () => {
         if (!state.preferences) return;
@@ -1292,6 +2003,40 @@ export function mountWorkspaceAdministrationPage(
         state.periodDraft = defaultPeriod();
         notice("ok", say("Financial period saved.", "دورهٔ مالی ذخیره شد."));
         await reloadPeriods();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-profile-form]")) {
+      void (async () => {
+        const creating = state.securityMode === "create";
+        if (creating && !state.securityDraft.name.trim()) return;
+        if (!creating && !state.securityDraft.profileId) return;
+        state.busy = true;
+        render();
+        const result = creating
+          ? await createSecurityProfile(transport, context, state.securityDraft)
+          : await updateSecurityProfile(transport, context, state.securityDraft);
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", securityFailure(say, result.error.code));
+          if (result.error.code === "REVISION_CONFLICT") {
+            // The stored revision moved under the dialog; reload so the next save
+            // carries the right expected_revision instead of failing again.
+            await reloadSecurity();
+          } else {
+            render();
+          }
+          return;
+        }
+        state.securityMode = "browse";
+        state.securityDraft = securityDraftOf(result.data);
+        notice(
+          "ok",
+          creating
+            ? say("Security profile added.", "پروفایل امنیتی افزوده شد.")
+            : say("Security profile saved.", "پروفایل امنیتی ذخیره شد."),
+        );
+        await reloadSecurity();
       })();
     }
   });
