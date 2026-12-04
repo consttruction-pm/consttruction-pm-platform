@@ -572,6 +572,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "admin.calendar": "a", // CUBI
   // Help (Alt+H)
   "help.local": "l", // Help: Alt+H, L Local Help
+  "help.online": "o", // Help: Alt+H, O Online Help
   "help.about": "a", // Help: About Primavera P6 Professional
 };
 
@@ -1156,11 +1157,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     label: { en: "Help", fa: "راهنما" },
     items: [
       { id: "help.shortcuts", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts" },
-      // Help v26 documents Local Help (Alt+H, L) and Online Help (Alt+H, O). CUBI
-      // ships one documentation surface, served by this build for every interface
-      // language, so the documented Alt+H, L opens it; Alt+H, O is recorded as a
-      // divergence rather than a second row pointing at the same page.
+      // Help v26 documents Local Help (Alt+H, L, Ctrl+F1) and Online Help
+      // (Alt+H, O, Ctrl+Alt+F1). CUBI ships one documentation surface, served by
+      // this build for every interface language, so Alt+H, L opens it. Online Help
+      // is the other half and it has a real target: the command palette row F1
+      // already runs (help.context) resolves the active window's official P6 V26
+      // HTML Help topic through the traceability registry and opens that page, so
+      // the documented row and chord run the same command instead of adding a
+      // second help path to keep in step.
       { id: "help.local", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, command: "help.documentation", shortcut: "Ctrl+F1" },
+      { id: "help.online", label: { en: "Online Help (this window's P6 topic)", fa: "راهنمای آنلاین (موضوع این پنجره در P6)" }, command: "help.context", shortcut: "Ctrl+Alt+F1" },
       { id: "help.about", label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, command: "help.about" },
     ],
   });
@@ -1483,6 +1489,10 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   // Help v26 binds Ctrl+F1 to Local Help. CUBI's documentation page answers it, so
   // the chord is real rather than reserved.
   { id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, keys: "Ctrl+F1", chord: { key: "F1", ctrlOrMeta: true }, command: "help.documentation" },
+  // Help v26 (Using Shortcut Keys, PDF p.46) binds Ctrl+Alt+F1 to Online Help. The
+  // shell already has the command that opens the active window's official P6 V26
+  // topic, so the documented chord runs it instead of being recorded as reserved.
+  { id: "shortcut.online-help", label: { en: "Online Help (this window's P6 topic)", fa: "راهنمای آنلاین (موضوع این پنجره در P6)" }, keys: "Ctrl+Alt+F1", chord: { key: "F1", ctrlOrMeta: true, alt: true }, command: "help.context" },
   // Shift+F12 belonged here until the parity audit: Help v26 documents that chord
   // as Tools > Disable Auto-Reorganization, so the shell must not answer it with a
   // different window. About stays reachable from its own menu row (Alt+H, A).
@@ -1610,7 +1620,7 @@ function renderShortcutsDialog(state: DesktopShellState): string {
   ];
   const bucket = (shortcut: DesktopShortcut): number => {
     if (shortcut.id.startsWith("shortcut.window.")) return 0;
-    if (/^shortcut\.(new|open|close-window|print|save-layout|help|about|refresh)$/.test(shortcut.id)) return 0;
+    if (/^shortcut\.(new|open|close-window|print|save-layout|help|documentation|online-help|about|refresh)$/.test(shortcut.id)) return 0;
     if (/^shortcut\.(undo|redo|cut|copy|paste|delete|insert|find|select-all)$/.test(shortcut.id)) return 1;
     return 2;
   };

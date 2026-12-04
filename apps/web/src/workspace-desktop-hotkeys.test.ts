@@ -102,6 +102,9 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "admin.categories": "c",
   "admin.periods": "f",
   "help.about": "a",
+  // Help p.44 documents Alt+H, O for Online Help; the letter had been recorded as a
+  // divergence while no row carried it.
+  "help.online": "o",
 };
 
 function rowsOf(items: readonly DesktopMenuItem[]): DesktopMenuItem[] {
