@@ -176,6 +176,7 @@ from construction_pm.document_storage import LocalDocumentStorage
 from construction_pm.administration_api import AdministrationAPI
 from construction_pm.administration_application import AdministrationApplicationService
 from construction_pm.administration_persistence import SQLiteAdministrationStore
+from construction_pm.security_profiles import SecurityProfileService, SecurityProfileStore
 from construction_pm.backup_application import BackupService
 from construction_pm.backup_api import BackupAPI
 from construction_pm.backup_persistence import SQLiteBackupStore
@@ -521,6 +522,7 @@ class PreviewRepositories:
     reports: SQLiteReportStore
     report_schedules: SQLiteReportScheduleStore
     administration: SQLiteAdministrationStore
+    security_profiles: SecurityProfileStore
     exchange: SQLiteExchangeStore
     backup: SQLiteBackupStore
     transaction_manager: SQLiteTransactionManager
@@ -662,6 +664,11 @@ class PreviewRepositories:
         report_schedules.initialize()
         administration = SQLiteAdministrationStore(connection)
         administration.initialize()
+        # Security profiles are tenant-wide (G57530-01 p. 58), so the preview
+        # tenant is seeded here rather than per project. The shipped Admin and
+        # Project Superuser profiles come from the same seed.
+        security_profiles = SecurityProfileStore(connection, dialect="sqlite")
+        security_profiles.initialize(PREVIEW_TENANT_ID)
         exchange = SQLiteExchangeStore(connection)
         exchange.initialize()
         backup = SQLiteBackupStore(connection)
@@ -734,6 +741,7 @@ class PreviewRepositories:
             reports=reports,
             report_schedules=report_schedules,
             administration=administration,
+            security_profiles=security_profiles,
             exchange=exchange,
             backup=backup,
             transaction_manager=transaction_manager,
@@ -2076,7 +2084,8 @@ def open_preview_runtime(
     administration_api = AdministrationAPI(
         AdministrationApplicationService(
             repositories.administration, policy, repositories.transaction_manager
-        )
+        ),
+        security_profiles=SecurityProfileService(repositories.security_profiles),
     )
     exchange_api = ExchangeAPI(
         ExchangeService(

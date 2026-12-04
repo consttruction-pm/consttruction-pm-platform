@@ -207,6 +207,30 @@ def _initialize_central_audit(connection: Any) -> None:
     _harden_tables(connection, ("cubi_audit_event",))
 
 
+def _initialize_security_profiles(connection: Any) -> None:
+    """Create the durable store behind Security Profiles and Module Access.
+
+    G57530-01 pp. 58-78 makes the global and project security profiles, plus the
+    per-user module access flags, the source of a user's privileges. The
+    Administration surface could not offer an editable privilege matrix until
+    these tables existed. Seeding one tenant's starter profiles happens on first
+    use rather than here, because a migration runs before any tenant is known.
+    """
+
+    from ..security_profiles import SecurityProfileStore
+
+    SecurityProfileStore(connection, dialect="postgres").initialize()
+    _harden_tables(
+        connection,
+        (
+            "security_profiles",
+            "security_profile_privileges",
+            "user_module_access",
+            "user_security_profiles",
+        ),
+    )
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -689,6 +713,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(28, "project-documents", 1, _initialize_documents),
     MigrationStep(29, "project-exchange", 1, _initialize_exchange),
     MigrationStep(30, "central-audit-register", 1, _initialize_central_audit),
+    MigrationStep(31, "security-profiles", 1, _initialize_security_profiles),
 )
 
 

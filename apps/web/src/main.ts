@@ -287,7 +287,15 @@ function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageS
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
-let pendingAdminTab: "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit" | null = null;
+let pendingAdminTab:
+  | "preferences"
+  | "dictionaries"
+  | "udfs"
+  | "security"
+  | "matrix"
+  | "periods"
+  | "audit"
+  | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -2450,6 +2458,12 @@ function renderApp(
         // Help's Enterprise > User Defined Fields surface. The Administration
         // window owns the definition editor, so the command selects that tab.
         pendingAdminTab = "udfs";
+        activateWindow("administration");
+        return;
+      case "admin.security":
+        // Help's Admin > Security Profiles window (G57530-01 pp. 76-78) is the
+        // profile dialog, which CUBI ships as a tab of the Administration window.
+        pendingAdminTab = "security";
         activateWindow("administration");
         return;
       case "admin.preferences":

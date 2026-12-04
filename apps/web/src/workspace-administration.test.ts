@@ -6,28 +6,43 @@ import {
   ADMIN_API_VERSION,
   CENTRAL_AUDIT_API_VERSION,
   PERIOD_API_VERSION,
+  autoSelectedPrivileges,
   createFinancialPeriod,
+  createSecurityProfile,
   deleteDictionary,
+  deleteSecurityProfile,
   loadDictionaries,
   loadFinancialPeriods,
   loadPermissionMatrix,
   loadPreferences,
+  loadPrivilegeCatalogue,
   loadProjectAudit,
+  loadSecurityProfiles,
   loadUdfDefinitions,
+  missingPrivilegePrerequisites,
   mountWorkspaceAdministrationPage,
   parseDictionaryEntry,
   parseDictionaryList,
   parseFinancialPeriodList,
   parsePermissionMatrix,
   parsePreferences,
+  parsePrivilegeCatalogue,
+  parseSecurityPrivilege,
+  parseSecurityProfile,
+  parseSecurityProfilesView,
   parseUdfDefinitionList,
   saveDictionary,
   savePreferences,
   saveUdfDefinition,
+  securityFailure,
+  securityProfilesPath,
+  updateSecurityProfile,
   UDF_API_VERSION,
   UDF_REGISTRY_VERSION,
   type DictionaryDraft,
   type FinancialPeriodDraft,
+  type SecurityProfileDraft,
+  type SecurityPrivilege,
   type UdfDraft,
 } from "./workspace-administration.js";
 
@@ -189,6 +204,357 @@ const periodDraft: FinancialPeriodDraft = {
   endDate: "2026-02-28",
   status: "OPEN",
 };
+
+/**
+ * A cut of the global catalogue that keeps both coupling kinds the guide uses:
+ * "This privilege also selects …" (p. 63) and "You must assign … before you can
+ * select this privilege" (p. 69). Written in the server's wire shape, because the
+ * dialog only ever sees the response through the parsers.
+ */
+const securityPrivilegeRows = [
+  {
+    key: "global.add_delete_secure_codes",
+    label_en: "Add/Delete Secure Codes",
+    label_fa: "افزودن/حذف کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "This privilege also selects Edit, Assign and View Secure Codes.",
+    implies: ["global.edit_secure_codes", "global.assign_secure_codes", "global.view_secure_codes"],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.edit_secure_codes",
+    label_en: "Edit Secure Codes",
+    label_fa: "ویرایش کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "Edit secure codes.",
+    implies: ["global.view_secure_codes"],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.assign_secure_codes",
+    label_en: "Assign Secure Codes",
+    label_fa: "اختصاص کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "Assign secure codes.",
+    implies: [] as string[],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.view_secure_codes",
+    label_en: "View Secure Codes",
+    label_fa: "مشاهده کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "View secure codes.",
+    implies: [] as string[],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.add_edit_delete_template_documents",
+    label_en: "Add/Edit/Delete Template Documents",
+    label_fa: "افزودن/ویرایش/حذف اسناد الگو",
+    group: "Documents",
+    page: 69,
+    summary_en: "Requires Add/Edit/Delete Documents.",
+    implies: [] as string[],
+    requires: ["global.add_edit_delete_documents"],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.add_edit_delete_documents",
+    label_en: "Add/Edit/Delete Documents",
+    label_fa: "افزودن/ویرایش/حذف اسناد",
+    group: "Documents",
+    page: 69,
+    summary_en: "Manage project documents.",
+    implies: [] as string[],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+];
+
+/** The parsed half, which is what the coupling helpers take. */
+const securityPrivileges: SecurityPrivilege[] = securityPrivilegeRows.map(parseSecurityPrivilege);
+
+const securityProfileRow = {
+  contract_version: ADMIN_API_VERSION,
+  profile_id: "sp-codes",
+  tenant_id: "T-1",
+  scope: "global" as const,
+  name: "Secure Codes",
+  privileges: [] as string[],
+  is_builtin: false,
+  is_default: false,
+  revision: 3,
+  assigned_users: 0,
+  editable: true,
+};
+
+function securityViewPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    scope: "global",
+    profiles: [
+      {
+        ...securityProfileRow,
+        profile_id: "sp-global-admin-superuser",
+        name: "Admin Superuser",
+        privileges: securityPrivileges.map((privilege) => privilege.key),
+        is_builtin: true,
+        revision: 1,
+        assigned_users: 2,
+        editable: false,
+      },
+      {
+        ...securityProfileRow,
+        profile_id: "sp-global-read-only",
+        name: "Read Only",
+        privileges: ["global.view_secure_codes"],
+        is_default: true,
+        revision: 1,
+        assigned_users: 1,
+      },
+      securityProfileRow,
+    ],
+    privileges: securityPrivilegeRows,
+    groups: ["Secure Codes", "Documents"],
+    can_edit_security_profiles: true,
+    can_edit_users: true,
+    assigned_profile_ids: ["sp-global-read-only"],
+    effective_privileges: ["global.view_secure_codes"],
+    ...overrides,
+  };
+}
+
+function securityProfilePayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...securityProfileRow,
+    privileges: [
+      "global.add_delete_secure_codes",
+      "global.assign_secure_codes",
+      "global.edit_secure_codes",
+      "global.view_secure_codes",
+    ],
+    revision: 4,
+    ...overrides,
+  };
+}
+
+const cataloguePayload = {
+  contract_version: ADMIN_API_VERSION,
+  scope: "global",
+  privileges: securityPrivilegeRows,
+  groups: ["Secure Codes", "Documents"],
+  modules: [
+    { key: "engineering", label_en: "Engineering", label_fa: "مهندسی", route: "/app" },
+    { key: "enterprise", label_en: "Enterprise", label_fa: "سازمانی", route: "/enterprise" },
+  ],
+  password_policy: {
+    login_name_max_length: 255,
+    policy_on_min_length: 8,
+    policy_on_max_length: 20,
+    policy_off_max_length: 20,
+  },
+  can_edit_security_profiles: true,
+  can_edit_users: true,
+};
+
+test("security view and profile parsers pin the contract and fail closed", () => {
+  const view = parseSecurityProfilesView(securityViewPayload());
+  assert.equal(view.scope, "global");
+  assert.equal(view.profiles.length, 3);
+  assert.equal(view.canEdit, true);
+  assert.equal(view.canEditUsers, true);
+  assert.deepEqual(view.assigned, ["sp-global-read-only"]);
+  assert.equal(view.profiles[0].isBuiltin, true);
+  assert.equal(view.profiles[0].editable, false);
+  assert.equal(view.profiles[2].revision, 3);
+
+  assert.equal(parseSecurityProfile(securityProfilePayload()).name, "Secure Codes");
+
+  for (const bad of [
+    securityViewPayload({ contract_version: "p6-administration-api.v2" }),
+    securityViewPayload({ scope: "nonsense" }),
+    securityViewPayload({ profiles: "none" }),
+    securityViewPayload({ privileges: [] }),
+    securityViewPayload({ groups: "Secure Codes" }),
+    securityViewPayload({ assigned_profile_ids: undefined }),
+    securityViewPayload({ effective_privileges: "global.view_secure_codes" }),
+  ]) {
+    assert.throws(() => parseSecurityProfilesView(bad));
+  }
+  for (const bad of [
+    { ...securityProfileRow, profile_id: " " },
+    { ...securityProfileRow, scope: "tenant" },
+    { ...securityProfileRow, privileges: undefined },
+    { ...securityProfileRow, revision: "3" },
+    { ...securityProfileRow, name: "" },
+    { ...securityProfileRow, assigned_users: null },
+  ]) {
+    assert.throws(() => parseSecurityProfile(bad));
+  }
+  // Only a real `true` unlocks a row: a stray truthy flag must not make the
+  // shipped superuser profile editable.
+  assert.equal(parseSecurityProfile({ ...securityProfileRow, editable: "yes" }).editable, false);
+
+  const catalogue = parsePrivilegeCatalogue(cataloguePayload);
+  assert.deepEqual(catalogue.modules.map((module) => module.key), ["engineering", "enterprise"]);
+  assert.equal(catalogue.passwordPolicy.policyOnMinLength, 8);
+  assert.equal(catalogue.privileges.length, securityPrivileges.length);
+  assert.throws(() => parsePrivilegeCatalogue({ ...cataloguePayload, modules: [] }));
+  assert.throws(() =>
+    parsePrivilegeCatalogue({
+      ...cataloguePayload,
+      password_policy: { ...cataloguePayload.password_policy, policy_on_min_length: "8" },
+    }),
+  );
+});
+
+test("the privilege grid applies the guide's coupling rules before saving", () => {
+  // p. 63: Add/Delete Secure Codes "also selects" Edit, Assign and View, and the
+  // closure is transitive through Edit -> View.
+  assert.deepEqual(
+    [...autoSelectedPrivileges(securityPrivileges, ["global.add_delete_secure_codes"])].sort(),
+    [
+      "global.add_delete_secure_codes",
+      "global.assign_secure_codes",
+      "global.edit_secure_codes",
+      "global.view_secure_codes",
+    ],
+  );
+  // Unknown keys are never invented, and an already closed set does not grow.
+  assert.deepEqual(
+    [...autoSelectedPrivileges(securityPrivileges, ["global.not_a_privilege"])],
+    [],
+  );
+
+  // p. 69: Template Documents cannot be selected before Documents is.
+  const refused = missingPrivilegePrerequisites(securityPrivileges, [
+    "global.add_edit_delete_template_documents",
+  ]);
+  assert.deepEqual(
+    refused.map((item) => [item.privilege.key, item.requires.map((need) => need.key)]),
+    [["global.add_edit_delete_template_documents", ["global.add_edit_delete_documents"]]],
+  );
+  assert.deepEqual(
+    missingPrivilegePrerequisites(securityPrivileges, [
+      "global.add_edit_delete_template_documents",
+      "global.add_edit_delete_documents",
+    ]),
+    [],
+  );
+  // The implied half of a pair never counts as a missing prerequisite.
+  assert.deepEqual(
+    missingPrivilegePrerequisites(securityPrivileges, ["global.add_delete_secure_codes"]),
+    [],
+  );
+});
+
+test("security reads, writes and deletes use the administration routes", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET" && call.path.endsWith("/privileges?scope=project")) {
+      return { ok: true, data: { ...cataloguePayload, scope: "project" } };
+    }
+    if (call.method === "GET" && call.path.endsWith("/security-profiles?scope=global")) {
+      return { ok: true, data: securityViewPayload() };
+    }
+    if (call.method === "POST") {
+      assert.equal(call.path, `${BASE}/security-profiles`);
+      assert.deepEqual(call.body, {
+        scope: "global",
+        name: "Secure Codes",
+        privileges: ["global.add_delete_secure_codes"],
+        is_default: false,
+      });
+      return { ok: true, data: { profile: securityProfilePayload() } };
+    }
+    if (call.method === "PUT") {
+      assert.equal(call.path, `${BASE}/security-profiles/sp-codes`);
+      assert.deepEqual(call.body, {
+        expected_revision: 3,
+        name: "Renamed",
+        // An empty selection is a valid save, so the field is never dropped.
+        privileges: [],
+        is_default: false,
+      });
+      return { ok: true, data: { profile: securityProfilePayload({ name: "Renamed" }) } };
+    }
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, `${BASE}/security-profiles/sp-codes`);
+    assert.deepEqual(call.body, {});
+    return { ok: true, data: { deleted: "sp-codes" } };
+  });
+
+  assert.equal(securityProfilesPath(context, "global"), `${BASE}/security-profiles?scope=global`);
+  const view = await loadSecurityProfiles(stub.transport, context, "global");
+  assert.equal(view.ok, true);
+  if (view.ok) assert.equal(view.data.profiles[0].name, "Admin Superuser");
+
+  const catalogue = await loadPrivilegeCatalogue(stub.transport, context, "project");
+  assert.equal(catalogue.ok, true);
+  if (catalogue.ok) assert.equal(catalogue.data.scope, "project");
+
+  const created = await createSecurityProfile(stub.transport, context, {
+    profileId: null,
+    scope: "global",
+    name: "Secure Codes",
+    privileges: ["global.add_delete_secure_codes"],
+    isDefault: false,
+    revision: null,
+  });
+  assert.equal(created.ok, true);
+  if (created.ok) assert.equal(created.data.revision, 4);
+
+  const updated = await updateSecurityProfile(stub.transport, context, {
+    profileId: "sp-codes",
+    scope: "global",
+    name: "Renamed",
+    privileges: [],
+    isDefault: false,
+    revision: 3,
+  } satisfies SecurityProfileDraft);
+  assert.equal(updated.ok, true);
+  if (updated.ok) assert.equal(updated.data.name, "Renamed");
+
+  const removed = await deleteSecurityProfile(stub.transport, context, "sp-codes");
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.equal(removed.data.deleted, "sp-codes");
+
+  // A malformed success answer is refused rather than rendered as a profile.
+  const broken = transport(() => ({ ok: true, data: { profile: { name: "Ghost" } } }));
+  const rejected = await createSecurityProfile(broken.transport, context, {
+    profileId: null,
+    scope: "global",
+    name: "Ghost",
+    privileges: [],
+    isDefault: false,
+    revision: null,
+  });
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_SECURITY_PROFILE");
+});
+
+test("refusals are said in the guide's own terms", () => {
+  const say = (en: string, _fa: string): string => en;
+  assert.match(securityFailure(say, "PROFILE_IS_BUILTIN"), /cannot be edited or deleted/);
+  assert.match(securityFailure(say, "PROFILE_IS_DEFAULT"), /Default checkbox/);
+  assert.match(securityFailure(say, "PROFILE_IN_USE"), /assigned to users/);
+  assert.match(securityFailure(say, "PRIVILEGE_PREREQUISITE_MISSING"), /p\. 69/);
+  assert.match(securityFailure(say, "SUPERUSER_PROFILE_REQUIRES_OWNER"), /Admin Superuser/);
+  assert.match(securityFailure(say, "GLOBAL_ADMIN_PROTECTED"), /platform owner/);
+  assert.match(securityFailure(say, "ADMIN_PERMISSION_DENIED"), /Add\/Edit\/Delete Security Profiles/);
+  assert.equal(
+    securityFailure(say, "SOMETHING_ELSE"),
+    "Security profile was not saved (SOMETHING_ELSE)",
+  );
+});
 
 test("preference parser accepts the administrative defaults and fails closed", () => {
   const parsed = parsePreferences(preferences());
@@ -496,6 +862,8 @@ test("UDF parsing fails closed on contract drift and unknown data types", () => 
 function mountHost(): {
   host: HTMLElement;
   click: (tab: string) => void;
+  fire: (type: string, target: Record<string, unknown>) => void;
+  element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
 } {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
@@ -507,31 +875,61 @@ function mountHost(): {
     querySelector: () => null,
     contains: () => true,
   };
-  const click = (tab: string): void => {
-    const target = {
-      dataset: { adminTab: tab },
-      closest: (selector: string) => (selector === "[data-admin-tab]" ? target : null),
+  /** An element that answers the selectors the page handlers look for. */
+  const element = (
+    selectors: string[],
+    props: Record<string, unknown> = {},
+  ): Record<string, unknown> => {
+    const wanted = new Set(selectors);
+    const node: Record<string, unknown> = {
+      dataset: {},
+      name: "",
+      value: "",
+      checked: false,
+      closest: (selector: string) => (wanted.has(selector) ? node : null),
+      matches: (selector: string) => wanted.has(selector),
+      querySelector: () => null,
+      ...props,
     };
-    listeners.get("click")?.({ target } as unknown as Event);
+    return node;
   };
-  return { host: host as unknown as HTMLElement, click };
+  const fire = (type: string, target: Record<string, unknown>): void => {
+    listeners.get(type)?.({ target, preventDefault: () => {} } as unknown as Event);
+  };
+  const click = (tab: string): void => {
+    fire("click", element(["[data-admin-tab]"], { dataset: { adminTab: tab } }));
+  };
+  return { host: host as unknown as HTMLElement, click, fire, element };
 }
 
-function mountTransport(): ApiTransport {
-  return transport((call) => {
+function mountTransport(
+  securityOverrides: Record<string, unknown> = {},
+): { transport: ApiTransport; calls: Call[] } {
+  const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
     if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) {
+      return { ok: true, data: cataloguePayload };
+    }
+    if (call.path.includes("/security-profiles/sp-codes") && call.method === "PUT") {
+      return { ok: true, data: { profile: securityProfilePayload() } };
+    }
+    if (call.path.includes("/security-profiles")) {
+      if (call.method === "POST") return { ok: true, data: { profile: securityProfilePayload() } };
+      return { ok: true, data: securityViewPayload(securityOverrides) };
+    }
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
     if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
     return { ok: true, data: periodList };
-  }).transport;
+  });
+  return stub;
 }
 
 test("viewer mode renders the authoritative tabs read-only", async () => {
   const { host, click } = mountHost();
   mountWorkspaceAdministrationPage(host, {
-    transport: mountTransport(),
+    transport: mountTransport().transport,
     context,
     locale: "en",
     canAdmin: false,
@@ -572,7 +970,7 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
 test("administrator mode exposes write controls and the matrix keeps every policy grant", async () => {
   const { host, click } = mountHost();
   mountWorkspaceAdministrationPage(host, {
-    transport: mountTransport(),
+    transport: mountTransport().transport,
     context,
     locale: "fa",
     canAdmin: true,
@@ -596,4 +994,199 @@ test("administrator mode exposes write controls and the matrix keeps every polic
   click("matrix");
   assert.match(host.innerHTML, /data-admin-permission="project.write"/);
   assert.match(host.innerHTML, /data-admin-grant="viewer"/);
+});
+
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("the security tab presents the shipped profiles and the documented grid", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  assert.equal(stub.calls.some((call) => call.path === `${BASE}/security-profiles?scope=global`), true);
+  assert.match(host.innerHTML, /data-admin-tab="security"/);
+  assert.match(host.innerHTML, /data-admin-security-profile="sp-global-admin-superuser"/);
+  assert.match(host.innerHTML, /data-admin-security-profile="sp-codes"/);
+  // p. 61: the shipped superuser profile is listed, marked locked and read-only.
+  assert.match(host.innerHTML, /Admin Superuser <span>locked<\/span>/);
+  assert.match(host.innerHTML, /Read Only <span>default<\/span>/);
+  assert.match(host.innerHTML, /is shipped by the product and cannot be edited/);
+  assert.match(
+    host.innerHTML,
+    /<input type="checkbox" data-admin-privilege="global\.view_secure_codes" checked disabled/,
+  );
+  // The dialog states what is actually applied to the signed-in account, which is
+  // the difference between a stored matrix and an enforced one.
+  assert.match(host.innerHTML, /Applied to your session: 1 privilege\(s\) from the assigned profile/);
+  assert.match(host.innerHTML, /data-admin-privilege-count>6 \/ 6</);
+  assert.match(host.innerHTML, /type="submit" disabled>Save privileges/);
+});
+
+test("ticking a privilege applies the guide's auto-select and prerequisite rules", async () => {
+  const stub = mountTransport();
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  // Move onto the editable "Secure Codes" profile, which stores nothing yet.
+  fire(
+    "click",
+    element(["[data-admin-security-profile]"], {
+      dataset: { adminSecurityProfile: "sp-codes" },
+    }),
+  );
+  // p. 69: Template Documents cannot be held without Documents, so ticking it
+  // alone is refused in the dialog before any request is made.
+  fire(
+    "change",
+    element([], {
+      dataset: { adminPrivilege: "global.add_edit_delete_template_documents" },
+      checked: true,
+    }),
+  );
+  assert.match(
+    host.innerHTML,
+    /You must assign these privileges before you can select the marked ones/,
+  );
+  assert.match(host.innerHTML, /data-admin-priv-blocked="Add\/Edit\/Delete Documents"/);
+  fire(
+    "change",
+    element([], {
+      dataset: { adminPrivilege: "global.add_edit_delete_template_documents" },
+      checked: false,
+    }),
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-priv-blocked=/);
+
+  // p. 63: Add/Delete Secure Codes also selects Edit, Assign and View, so the grid
+  // shows the closed set and the save carries it.
+  fire(
+    "change",
+    element([], {
+      dataset: { adminPrivilege: "global.add_delete_secure_codes" },
+      checked: true,
+    }),
+  );
+  assert.match(
+    host.innerHTML,
+    /<input type="checkbox" data-admin-privilege="global\.edit_secure_codes" checked/,
+  );
+  assert.match(host.innerHTML, /data-admin-privilege-count>4 \/ 6</);
+  assert.match(host.innerHTML, /<em>also selected<\/em>/);
+
+  fire("submit", element(["[data-admin-profile-form]"]));
+  await tick();
+  const saved = stub.calls.filter((call) => call.method === "PUT").at(-1);
+  assert.equal(saved?.path, `${BASE}/security-profiles/sp-codes`);
+  assert.deepEqual(saved?.body, {
+    expected_revision: 3,
+    name: "Secure Codes",
+    privileges: [
+      "global.add_delete_secure_codes",
+      "global.assign_secure_codes",
+      "global.edit_secure_codes",
+      "global.view_secure_codes",
+    ],
+    is_default: false,
+  });
+});
+
+test("Add opens an empty draft and posts the new profile", async () => {
+  const stub = mountTransport();
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  fire(
+    "click",
+    element(["[data-admin-action]"], { dataset: { adminAction: "new-profile" } }),
+  );
+  // The create draft is its own profile: the locked shipped row must not bleed
+  // into the new form, and Add waits for a name (p. 76).
+  assert.match(host.innerHTML, /<button type="submit" disabled>Add profile<\/button>/);
+  assert.match(host.innerHTML, /data-admin-action="cancel-profile"/);
+  assert.match(host.innerHTML, /name="admin-profile-name" value="" maxlength="80"/);
+  assert.doesNotMatch(host.innerHTML, /is shipped by the product and cannot be edited/);
+  assert.match(host.innerHTML, /data-admin-privilege-count>0 \/ 6</);
+
+  fire("input", element([], { name: "admin-profile-name", value: "Planner Codes" }));
+  fire(
+    "change",
+    element([], { name: "admin-profile-default", checked: true }),
+  );
+  fire("submit", element(["[data-admin-profile-form]"]));
+  await tick();
+
+  const created = stub.calls.find(
+    (call) => call.method === "POST" && call.path === `${BASE}/security-profiles`,
+  );
+  assert.deepEqual(created?.body, {
+    scope: "global",
+    name: "Planner Codes",
+    privileges: [],
+    is_default: true,
+  });
+});
+
+test("without Add/Edit/Delete Security Profiles the dialog stays read-only", async () => {
+  const stub = mountTransport({ can_edit_security_profiles: false, can_edit_users: false });
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  assert.match(host.innerHTML, /data-admin-action="new-profile" disabled/);
+  assert.match(host.innerHTML, /data-admin-privilege="global\.view_secure_codes"[^>]*disabled/);
+  assert.doesNotMatch(host.innerHTML, /type="submit">ذخیرهٔ دسترسی‌ها/);
+  assert.match(host.innerHTML, /type="submit" disabled>ذخیرهٔ دسترسی‌ها/);
+  // Deleting a profile is refused the same way the server would refuse it.
+  fire(
+    "click",
+    element(["[data-admin-security-delete]"], {
+      dataset: { adminSecurityDelete: "sp-codes" },
+    }),
+  );
+  fire("submit", element(["[data-admin-profile-form]"]));
+  await tick();
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method !== "GET").map((call) => call.method),
+    [],
+  );
+
+  // The scope switch is a read, so it still works and asks for the project half.
+  fire(
+    "click",
+    element(["[data-admin-security-scope]"], {
+      dataset: { adminSecurityScope: "project" },
+    }),
+  );
+  await tick();
+  assert.equal(
+    stub.calls.some((call) => call.path === `${BASE}/security-profiles?scope=project`),
+    true,
+  );
 });

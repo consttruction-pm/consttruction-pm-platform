@@ -135,6 +135,9 @@ export type DesktopCommand =
   // page.
   | "admin.preferences"
   | "admin.permissions"
+  // G57530-01 pp. 76-78: Admin > Security Profiles is the profile dialog, served
+  // by the security tab of the same Administration window.
+  | "admin.security"
   | "admin.categories"
   | "admin.periods"
   | "admin.audit"
@@ -413,10 +416,10 @@ const REASONS = {
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
   dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید" },
   additionalActivities: { en: "CUBI keeps one canonical Activities window per project; use the window tabs instead of a second synchronized table", fa: "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های پنجره استفاده کنید" },
-  // Chapter 2 follow-up: reasons for the UDF, categories, financial-period, audit and
-  // recovery rows were dropped once those Admin commands and Administration tabs
-  // shipped. Nothing renders these strings any more, and a "not available yet" reason
-  // the product contradicts is worse than no reason at all.
+  // Chapter 2 follow-up: reasons for the UDF, categories, financial-period, audit,
+  // recovery and security-profile rows were dropped once those commands and
+  // Administration tabs shipped. Nothing renders these strings any more, and a
+  // "not available yet" reason the product contradicts is worse than no reason at all.
   // Chapter 2 audit: Baselines and Update Progress are no longer reported as missing.
   // Both commands exist on canonical pages - the Cost page lists stored baselines and
   // captures a new one through /p6/baselines/capture, and the Progress window is the
@@ -425,7 +428,6 @@ const REASONS = {
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
   reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
   users: { en: "User administration is owned by Global Administration; open that environment from the Personal Workbench", fa: "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید" },
-  security: { en: "Security profiles are not available in this workspace yet", fa: "پروفایل‌های امنیتی هنوز در این محیط کار در دسترس نیستند" },
   currencies: { en: "Currency administration is not available in this workspace yet", fa: "مدیریت ارزها هنوز در این محیط کار در دسترس نیست" },
 } satisfies Record<string, LocalizedLabel>;
 
@@ -1140,7 +1142,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.calendar", label: { en: "Calendar display", fa: "نمایش تقویم" }, command: "admin.calendar" },
         separator("admin.sep1"),
         { id: "admin.users", label: { en: "Users…", fa: "کاربران…" }, disabledReason: unavailable(REASONS.users, locale) },
-        { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, disabledReason: unavailable(REASONS.security, locale) },
+        { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, command: "admin.security" },
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
         { id: "admin.udfs", label: { en: "User Defined Fields…", fa: "فیلدهای سفارشی…" }, command: "admin.udfs" },

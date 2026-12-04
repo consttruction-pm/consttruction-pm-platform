@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from .administration_application import AdministrationApplicationService
+from .administration_application import (
+    AdministrationApplicationService,
+    AdministrationAuthorizationError,
+)
 from .administration_persistence import (
     DICTIONARY_CODES,
     AdministrationPreferences,
@@ -17,8 +20,35 @@ from .application.authorization import (
     Permission,
     default_role_permissions,
 )
+from .security_privileges import (
+    GLOBAL_SCOPE,
+    PRIVILEGE_BY_KEY,
+    PROJECT_SCOPE,
+    catalogue_payload,
+)
+from .security_profiles import (
+    CONTRACT_VERSION,
+    INVALID_SCOPE,
+    Actor,
+    SecurityProfileError,
+    SecurityProfileService,
+    TargetUser,
+)
 
 ADMIN_API_VERSION = "p6-administration-api.v1"
+
+# G57530-01 p. 63 names the privilege that owns each half of the security area.
+SECURITY_PROFILE_WRITE_PRIVILEGE = "global.add_edit_delete_security_profiles"
+USER_WRITE_PRIVILEGE = "global.add_edit_delete_users"
+
+# Accounts that hold the coarse CUBI administrator role before any profile has
+# been assigned to them keep the write path open, so switching the Administration
+# surface onto security profiles cannot lock out an administrator who could
+# already reach it. The bridge disappears the moment a profile is assigned.
+LEGACY_ADMIN_ROLE = "project_admin"
+LEGACY_ADMIN_PRIVILEGES = frozenset(
+    {SECURITY_PROFILE_WRITE_PRIVILEGE, USER_WRITE_PRIVILEGE}
+)
 
 
 def _preferences_dto(preferences: AdministrationPreferences) -> dict[str, Any]:
@@ -34,6 +64,7 @@ class AdministrationAPI:
     """Thin DTO boundary over the administration application service."""
 
     service: AdministrationApplicationService
+    security_profiles: SecurityProfileService | None = None
 
     def permission_matrix(self) -> dict[str, Any]:
         grants = default_role_permissions()
@@ -234,5 +265,238 @@ class AdministrationAPI:
         except Exception as exc:
             return self.service.error_dto(exc)
 
+    # ------------------------------------------------ security profiles
+    #
+    # G57530-01 Chapter 8 (PDF pp. 58-78). The global and project security
+    # profiles are the native P6 mechanism for "what may this user do", so the
+    # Administration window edits them directly instead of keeping the coarse
+    # role matrix as the only answer. Reads stay inside the administration scope
+    # check; writes additionally require the privilege the guide names (p. 63).
 
-__all__ = ["ADMIN_API_VERSION", "AdministrationAPI"]
+    def _security_actor(self, context: AuthorizationContext) -> Actor:
+        return Actor(context.user_id, context.tenant_id, frozenset(context.roles))
+
+    def _security_error(self, exc: Exception) -> dict[str, Any]:
+        if isinstance(exc, SecurityProfileError):
+            return {"contract_version": ADMIN_API_VERSION, **exc.as_dict()}
+        return self.service.error_dto(exc)
+
+    def security_write_allowed(self, actor: Actor, privilege_key: str) -> bool:
+        """Whether this session may use the privilege-named write path.
+
+        The security-profile model answers first. The coarse-role bridge only
+        applies to an account that has never been assigned a global profile, so
+        assigning "Read Only" to an administrator really does take it away.
+        """
+
+        service = self.security_profiles
+        if service is None:
+            return False
+        target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
+        if service.can(target, privilege_key):
+            return True
+        if actor.is_platform_owner:
+            return True
+        return bool(
+            LEGACY_ADMIN_ROLE in actor.roles
+            and privilege_key in LEGACY_ADMIN_PRIVILEGES
+            and not service.assigned_profile_ids(target, GLOBAL_SCOPE)
+        )
+
+    def _require_security(self, actor: Actor, privilege_key: str) -> SecurityProfileService:
+        service = self.security_profiles
+        if service is None:
+            raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+        if not self.security_write_allowed(actor, privilege_key):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+        return service
+
+    def privilege_catalogue(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        scope: str = GLOBAL_SCOPE,
+    ) -> dict[str, Any]:
+        """The Global/Project Privilege Definitions list, with its guide pages."""
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            if self.security_profiles is not None:
+                self.security_profiles.ensure_tenant(tenant_id)
+            if scope not in (GLOBAL_SCOPE, PROJECT_SCOPE):
+                raise SecurityProfileError(INVALID_SCOPE, {"scope": scope})
+            payload = catalogue_payload()
+            actor = self._security_actor(context)
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "scope": scope,
+                "privileges": payload[scope],
+                "groups": payload["groups"][scope],
+                "modules": payload["modules"],
+                "password_policy": payload["password_policy"],
+                "can_edit_security_profiles": self.security_write_allowed(
+                    actor, SECURITY_PROFILE_WRITE_PRIVILEGE
+                ),
+                "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def security_profiles_view(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        scope: str = GLOBAL_SCOPE,
+    ) -> dict[str, Any]:
+        """The Security Profiles dialog: its profile list and applied privileges."""
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            service = self.security_profiles
+            if service is None:
+                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+            service.ensure_tenant(tenant_id)
+            view = service.profiles(tenant_id, scope)
+            actor = self._security_actor(context)
+            target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
+            return {
+                **view,
+                "contract_version": ADMIN_API_VERSION,
+                "can_edit_security_profiles": self.security_write_allowed(
+                    actor, SECURITY_PROFILE_WRITE_PRIVILEGE
+                ),
+                "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
+                "assigned_profile_ids": list(
+                    service.assigned_profile_ids(target, scope, project_id)
+                ),
+                "effective_privileges": sorted(
+                    service.effective_privileges(target, scope, project_id)
+                ),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def create_security_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        scope: str,
+        name: str,
+        privileges: list[str] | None = None,
+        is_default: bool = False,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
+            created = service.create_profile(
+                actor,
+                scope=scope,
+                name=name,
+                privileges=privileges or [],
+                is_default=is_default,
+            )
+            return {"contract_version": ADMIN_API_VERSION, "profile": created["profile"]}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def update_security_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        profile_id: str,
+        expected_revision: int,
+        name: str | None = None,
+        privileges: list[str] | None = None,
+        is_default: bool | None = None,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
+            updated = service.update_profile(
+                actor,
+                profile_id,
+                expected_revision=expected_revision,
+                name=name,
+                privileges=privileges,
+                is_default=is_default,
+            )
+            return {"contract_version": ADMIN_API_VERSION, "profile": updated["profile"]}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def delete_security_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        profile_id: str,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
+            result = service.delete_profile(actor, profile_id)
+            return {"contract_version": ADMIN_API_VERSION, "deleted": result["deleted"]}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def effective_security(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """What the signed-in account actually holds, once profiles are applied.
+
+        This is the read-back that proves a saved matrix row has an effect; the
+        platform owner answers with the full catalogue whatever is stored.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            service = self.security_profiles
+            if service is None:
+                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+            service.ensure_tenant(tenant_id)
+            actor = self._security_actor(context)
+            target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
+            return {
+                **service.user_security_view(target, project_id),
+                "contract_version": ADMIN_API_VERSION,
+                "security_contract_version": CONTRACT_VERSION,
+                "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+
+__all__ = [
+    "ADMIN_API_VERSION",
+    "SECURITY_PROFILE_WRITE_PRIVILEGE",
+    "USER_WRITE_PRIVILEGE",
+    "AdministrationAPI",
+]
