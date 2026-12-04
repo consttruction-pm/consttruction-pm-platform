@@ -22,6 +22,7 @@ import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, loadIssues, saveIssue, t
 import { loadActivitySteps, type ActivityStepRecord } from "./workspace-activity-steps.js";
 import {
   codeCellText,
+  createActivityCodeDefinition,
   loadActivityCodes,
   loadCodeDictionary,
   removeActivityCode,
@@ -940,6 +941,31 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         t(locale, "This activity has no code value assigned in the project dictionary.", "هیچ مقدار کدی برای این فعالیت در فرهنگ واژگان کد تخصیص نیافته است."))}
       ${notice ?? ""}
       ${removals}
+      ${input.canWrite
+        ? `<form class="cp-detail-form" data-details-form="code-definition" novalidate>
+          <div class="cp-detail-form-grid">
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</span>
+              <input name="codeId" required autocomplete="off" placeholder="DISCIPLINE">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "Code name", "نام کد"))}</span>
+              <input name="codeName" required autocomplete="off" placeholder="Discipline">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "First value ID", "شناسهٔ نخستین مقدار"))}</span>
+              <input name="valueId" required autocomplete="off" placeholder="CW">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "First value", "نخستین مقدار"))}</span>
+              <input name="value" required autocomplete="off" placeholder="CW">
+            </label>
+            <label class="cp-detail-form-field is-wide"><span>${esc(t(locale, "Value description (optional)", "توضیح مقدار (اختیاری)"))}</span>
+              <input name="valueDescription" autocomplete="off" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}">
+            </label>
+          </div>
+          <div class="cp-detail-form-actions">
+            <button type="submit" class="cp-detail-action">${esc(t(locale, "Define code", "تعریف کد"))}</button>
+            <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+          </div>
+        </form>`
+        : ""}
       ${input.canWrite && dictionary.records.length
         ? `<form class="cp-detail-form" data-details-form="codes" novalidate>
           <div class="cp-detail-form-grid">
@@ -2237,6 +2263,21 @@ export function enhanceActivityDetails(
           remainingCost: null,
           currency: value("currency"),
           note: optional("note"),
+        });
+        await finish(saved.ok ? null : saved.error.code);
+        return;
+      }
+      if (kind === "code-definition") {
+        // Help pp.23-26: a project activity code starts with its first value.
+        // The service owns uniqueness; the reload below only reports the row
+        // after the dictionary read returns it.
+        const saved = await createActivityCodeDefinition(transport, context, {
+          codeId: value("codeId"),
+          name: value("codeName"),
+          subjectArea: "ACTIVITY",
+          valueId: value("valueId"),
+          value: value("value"),
+          description: value("valueDescription"),
         });
         await finish(saved.ok ? null : saved.error.code);
         return;
