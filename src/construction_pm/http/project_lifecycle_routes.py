@@ -5192,13 +5192,23 @@ class ProjectLifecycleHttpRoutes:
                                 return self._json(200, result)
                             code = str(result["code"])
                             category = str(result["category"])
+                            # A refusal that names the offending rows (a missing
+                            # prerequisite, a profile still assigned to users)
+                            # carries them so the dialog can say what to fix.
+                            specifics = result.get("detail")
+                            detail = specifics if isinstance(specifics, dict) else None
                             if category == "authorization":
-                                return self._error(403, code, "error.authorization.denied")
+                                return self._error(
+                                    403,
+                                    code,
+                                    "error.authorization.denied",
+                                    detail,
+                                )
                             if code.endswith("_NOT_FOUND"):
-                                return self._error(404, code, "error.admin.not_found")
+                                return self._error(404, code, "error.admin.not_found", detail)
                             if category == "conflict":
-                                return self._error(409, code, "error.admin.conflict")
-                            return self._error(400, code, "error.request.invalid")
+                                return self._error(409, code, "error.admin.conflict", detail)
+                            return self._error(400, code, "error.request.invalid", detail)
 
                         def _entry_from_payload(
                             dictionary_code: str, entry_id: str, revision: int = 1
@@ -5224,6 +5234,107 @@ class ProjectLifecycleHttpRoutes:
                                 return self._json(
                                     200, self._administration_api.permission_matrix()
                                 )
+                            # Security profiles (Administration Guide G57530-01
+                            # Chapter 8, PDF pp. 58-78): the editable privilege
+                            # matrix behind Admin > Security Profiles.
+                            if method == "GET" and parts == ["privileges"]:
+                                return _admin_reply(
+                                    self._administration_api.privilege_catalogue(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        scope=str(query.get("scope", "global")),
+                                    )
+                                )
+                            if method == "GET" and parts == ["security", "effective"]:
+                                return _admin_reply(
+                                    self._administration_api.effective_security(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if parts[:1] == ["security-profiles"]:
+                                if len(parts) == 1:
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.security_profiles_view(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                scope=str(query.get("scope", "global")),
+                                            )
+                                        )
+                                    if method == "POST":
+                                        grants = payload.get("privileges", [])
+                                        if not isinstance(grants, list) or any(
+                                            not isinstance(item, str) for item in grants
+                                        ):
+                                            raise ValueError("INVALID_PRIVILEGE_LIST")
+                                        return _admin_reply(
+                                            self._administration_api.create_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                scope=str(payload.get("scope", "global")),
+                                                name=str(payload.get("name", "")),
+                                                privileges=[str(g) for g in grants],
+                                                is_default=bool(
+                                                    payload.get("is_default", False)
+                                                ),
+                                            )
+                                        )
+                                elif len(parts) == 2:
+                                    profile_id = parts[1]
+                                    if method in {"PUT", "PATCH"}:
+                                        expected = payload.get("expected_revision")
+                                        if isinstance(expected, bool) or not isinstance(
+                                            expected, int
+                                        ):
+                                            raise ValueError("INVALID_ADMIN_REVISION")
+                                        grants = payload.get("privileges")
+                                        if grants is not None and (
+                                            not isinstance(grants, list)
+                                            or any(
+                                                not isinstance(item, str)
+                                                for item in grants
+                                            )
+                                        ):
+                                            raise ValueError("INVALID_PRIVILEGE_LIST")
+                                        is_default = payload.get("is_default")
+                                        if is_default is not None and not isinstance(
+                                            is_default, bool
+                                        ):
+                                            raise ValueError("INVALID_DEFAULT_FLAG")
+                                        return _admin_reply(
+                                            self._administration_api.update_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                profile_id=profile_id,
+                                                expected_revision=expected,
+                                                name=(
+                                                    str(payload["name"])
+                                                    if "name" in payload
+                                                    else None
+                                                ),
+                                                privileges=(
+                                                    [str(g) for g in grants]
+                                                    if grants is not None
+                                                    else None
+                                                ),
+                                                is_default=is_default,
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.delete_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                profile_id=profile_id,
+                                            )
+                                        )
                             if method == "GET" and parts == ["preferences"]:
                                 return _admin_reply(
                                     self._administration_api.preferences(

@@ -44,6 +44,21 @@ class AdministrationApplicationService:
         if not self.authorization_policy.is_allowed(context, permission):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
 
+    def authorize(
+        self,
+        context: AuthorizationContext,
+        tenant_id: str,
+        project_id: str,
+        permission: Permission,
+    ) -> None:
+        """Public form of the administration guard.
+
+        Security profiles are reached through the same administration routes and
+        must not develop a second, weaker notion of "may administer".
+        """
+
+        self._check(context, tenant_id, project_id, permission)
+
     def preferences(
         self,
         *,
