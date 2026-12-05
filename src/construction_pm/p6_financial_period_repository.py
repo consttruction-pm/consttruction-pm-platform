@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import calendar
 import sqlite3
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Protocol
 
 from .backend_p0.models import BackendScope, MAX_SAFE_REVISION
@@ -59,6 +60,184 @@ def _ranges_overlap(a_start: str, a_end: str, b_start: str, b_end: str) -> bool:
     overlap existing financial period dates." ISO dates order lexicographically."""
 
     return a_start <= b_end and b_start <= a_end
+
+
+# --------------------------------------------------------------------------- #
+# Batch Create Financial Periods (G57530-01 p. 56)
+# --------------------------------------------------------------------------- #
+
+# The dialog offers exactly three durations, together with a Period Ends On picker
+# whose contents depend on which one is selected.
+BATCH_INTERVAL_WEEKS = "WEEKS"
+BATCH_INTERVAL_MONTHS = "MONTHS"
+BATCH_INTERVAL_YEARS = "YEARS"
+BATCH_INTERVALS = (BATCH_INTERVAL_WEEKS, BATCH_INTERVAL_MONTHS, BATCH_INTERVAL_YEARS)
+
+_WEEKDAY_NAMES = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_MONTH_NAMES = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
+
+# p. 56: "When creating a batch of financial periods, the financial periods must be
+# at least one week in duration."
+MIN_PERIOD_DAYS = 7
+
+
+def _iso_batch_date(value: object, code: str) -> date:
+    if not isinstance(value, str) or not value.strip():
+        raise P6FinancialPeriodPersistenceError(code)
+    try:
+        parsed = date.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise P6FinancialPeriodPersistenceError(code) from exc
+    if parsed.isoformat() != value.strip():
+        raise P6FinancialPeriodPersistenceError(code)
+    return parsed
+
+
+def _month_end(year: int, month: int) -> date:
+    return date(year, month, calendar.monthrange(year, month)[1])
+
+
+def _first_of_month_after(anchor: date, months: int) -> date:
+    """The first day of the month that is ``months`` after ``anchor``'s month."""
+
+    total = anchor.year * 12 + anchor.month - 1 + months
+    return date(total // 12, total % 12 + 1, 1)
+
+
+def _weekday_slot(name: str) -> int:
+    try:
+        return _WEEKDAY_NAMES.index(name.strip().lower())
+    except ValueError as exc:
+        raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ENDS_ON") from exc
+
+
+def _month_slot(name: str) -> int:
+    try:
+        return _MONTH_NAMES.index(name.strip().lower())
+    except ValueError as exc:
+        raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ENDS_ON") from exc
+
+
+@dataclass(frozen=True)
+class P6FinancialPeriodBatch:
+    """The Batch Create Financial Periods section of the dialog (p. 56).
+
+    Batch Start Date, Batch End Date, one of Every n Weeks / Every n Months /
+    Every Year, and Period Ends On, which the guide describes as a weekday for
+    weeks, a month for years, and disabled for months.
+    """
+
+    scope: BackendScope
+    batch_start: str
+    batch_end: str
+    interval: str
+    every: int = 1
+    ends_on: str = ""
+
+    @property
+    def normalized_interval(self) -> str:
+        return (self.interval or "").strip().upper()
+
+    def validate(self) -> None:
+        self.scope.validate()
+        start = _iso_batch_date(self.batch_start, "INVALID_BATCH_START_DATE")
+        end = _iso_batch_date(self.batch_end, "INVALID_BATCH_END_DATE")
+        interval = self.normalized_interval
+        if interval not in BATCH_INTERVALS:
+            raise P6FinancialPeriodPersistenceError("INVALID_BATCH_INTERVAL")
+        if isinstance(self.every, bool) or not isinstance(self.every, int) or self.every < 1:
+            raise P6FinancialPeriodPersistenceError("INVALID_BATCH_INTERVAL_COUNT")
+        if interval == BATCH_INTERVAL_YEARS and self.every != 1:
+            # Step 4 says "Select Every Year to make each financial period in the
+            # batch one year long": that option carries no count (p. 56).
+            raise P6FinancialPeriodPersistenceError("INVALID_BATCH_INTERVAL_COUNT")
+        if end < start:
+            raise P6FinancialPeriodPersistenceError("BATCH_END_BEFORE_BATCH_START")
+        if (end - start).days + 1 < MIN_PERIOD_DAYS:
+            raise P6FinancialPeriodPersistenceError("BATCH_RANGE_SHORTER_THAN_ONE_WEEK")
+        picker = (self.ends_on or "").strip()
+        if interval == BATCH_INTERVAL_MONTHS:
+            # Period Ends On is disabled for months, so no value is expected and
+            # none is required.
+            return
+        if not picker:
+            raise P6FinancialPeriodPersistenceError("MISSING_PERIOD_ENDS_ON")
+        if interval == BATCH_INTERVAL_WEEKS:
+            _weekday_slot(picker)
+        else:
+            _month_slot(picker)
+
+    def _month_cadence_end(self, start: date) -> date:
+        first = _first_of_month_after(start, self.every - 1)
+        return _month_end(first.year, first.month)
+
+    def _period_end(self, start: date, interval: str) -> date:
+        picker = (self.ends_on or "").strip()
+        if interval == BATCH_INTERVAL_WEEKS:
+            # Each period is n weeks long and ends on the chosen weekday; the first
+            # one of the batch begins at Batch Start Date, so it absorbs whatever
+            # stands between that date and the cadence.
+            target = _weekday_slot(picker)
+            end = start + timedelta(days=7 * self.every - 1)
+            return end + timedelta(days=(target - end.weekday()) % 7)
+        if interval == BATCH_INTERVAL_MONTHS:
+            # "each financial period will end on the last day of the month".
+            end = self._month_cadence_end(start)
+            while (end - start).days + 1 < MIN_PERIOD_DAYS:
+                end = self._month_cadence_end(end + timedelta(days=1))
+            return end
+        month = _month_slot(picker) + 1
+        end = _month_end(start.year, month)
+        while end < start or (end - start).days + 1 < MIN_PERIOD_DAYS:
+            end = _month_end(end.year + 1, month)
+        return end
+
+    def expand(self) -> tuple[tuple[str, str], ...]:
+        """Every period the Batch Create button would add, in date order.
+
+        Periods run forward from Batch Start Date and stop at Batch End Date. Each
+        one is exactly the chosen interval - n weeks, n calendar months, or one year
+        - except the first, which carries the remainder before the cadence settles
+        and is never shorter than the week the guide demands. A trailing fragment is
+        dropped rather than created, because a period that breaks its own interval
+        contradicts step 4.
+        """
+
+        self.validate()
+        interval = self.normalized_interval
+        cursor = _iso_batch_date(self.batch_start, "INVALID_BATCH_START_DATE")
+        limit = _iso_batch_date(self.batch_end, "INVALID_BATCH_END_DATE")
+        periods: list[tuple[date, date]] = []
+        while True:
+            end = self._period_end(cursor, interval)
+            if end > limit:
+                break
+            periods.append((cursor, end))
+            cursor = end + timedelta(days=1)
+        if not periods:
+            raise P6FinancialPeriodPersistenceError("BATCH_RANGE_TOO_SMALL_FOR_INTERVAL")
+        return tuple((start.isoformat(), end.isoformat()) for start, end in periods)
+
+    def periods(self) -> tuple[P6FinancialPeriod, ...]:
+        """The register rows the batch creates, each keyed by its start date."""
+
+        return tuple(
+            P6FinancialPeriod(self.scope, start, f"{start} to {end}", start, end)
+            for start, end in self.expand()
+        )
 
 
 class P6FinancialPeriodRepository(Protocol):
@@ -196,6 +375,14 @@ class P6FinancialPeriodApplicationService:
         with self.transaction_manager.transaction():
             return self.repository.delete(scope, period_id)
 
+    def save_many(self, periods: tuple[P6FinancialPeriod, ...]) -> tuple[P6FinancialPeriod, ...]:
+        """G57530-01 p. 56: a batch whose periods would overlap the register creates
+        nothing. Each upsert re-checks the no-overlap rule and the whole batch is one
+        transaction, so a rejected period rolls the accepted ones back with it."""
+
+        with self.transaction_manager.transaction():
+            return tuple(self.repository.upsert(period) for period in periods)
+
     def delete_many(
         self, scope: BackendScope, period_ids: tuple[str, ...]
     ) -> tuple[str, ...]:
@@ -301,7 +488,12 @@ class PostgresP6FinancialPeriodRepository:
 
 
 __all__ = [
+    "BATCH_INTERVALS",
+    "BATCH_INTERVAL_MONTHS",
+    "BATCH_INTERVAL_WEEKS",
+    "BATCH_INTERVAL_YEARS",
     "P6FinancialPeriod",
+    "P6FinancialPeriodBatch",
     "P6FinancialPeriodApplicationService",
     "P6FinancialPeriodPersistenceError",
     "PostgresP6FinancialPeriodRepository",

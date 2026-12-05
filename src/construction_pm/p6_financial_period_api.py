@@ -14,6 +14,7 @@ from .p6_activity_period_actual_repository import P6ActivityPeriodActualReposito
 from .p6_financial_period_repository import (
     P6FinancialPeriod,
     P6FinancialPeriodApplicationService,
+    P6FinancialPeriodBatch,
     P6FinancialPeriodPersistenceError,
 )
 
@@ -113,6 +114,38 @@ class P6FinancialPeriodAPI:
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_READ)
         return tuple(_dto(item) for item in self.service.list(scope))
 
+    def create_batch(
+        self,
+        batch: P6FinancialPeriodBatch,
+        *,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Batch Create (G57530-01 p. 56): "You can create a batch of financial
+        periods when each financial period will have the same duration ... over an
+        extended period of time."
+
+        The cadence is expanded before anything is written and the batch is saved as
+        one transaction, so a period that overlaps the register leaves the dialog
+        exactly as it stood instead of half-filled.
+        """
+
+        _require_scope(batch.scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        created = self.service.save_many(batch.periods())
+        return {
+            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
+            "kind": "p6_financial_period_batch_create",
+            "scope": _scope_dto(batch.scope),
+            "batch": {
+                "batch_start": batch.batch_start,
+                "batch_end": batch.batch_end,
+                "interval": batch.normalized_interval,
+                "every": batch.every,
+                "ends_on": (batch.ends_on or "").strip().lower(),
+            },
+            "financial_periods": [_dto(item) for item in created],
+        }
+
     def _carries_actuals(self, scope: BackendScope, period_id: str) -> bool:
         if self.period_actuals is None:
             return False
@@ -176,5 +209,6 @@ class P6FinancialPeriodAPI:
 __all__ = [
     "P6_FINANCIAL_PERIOD_API_VERSION",
     "P6FinancialPeriodAPI",
+    "P6FinancialPeriodBatch",
     "P6FinancialPeriodDeletionBlocked",
 ]

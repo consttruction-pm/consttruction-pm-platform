@@ -173,7 +173,10 @@ from ..p6_financial_period_api import (
     P6FinancialPeriodDeletionBlocked,
     P6_FINANCIAL_PERIOD_API_VERSION,
 )
-from ..p6_financial_period_repository import P6FinancialPeriodPersistenceError
+from ..p6_financial_period_repository import (
+    P6FinancialPeriodBatch,
+    P6FinancialPeriodPersistenceError,
+)
 from ..p6_expense_api import P6ExpenseAPI, P6_EXPENSE_API_VERSION
 from ..p6_issue_api import P6IssueAPI, P6_ISSUE_API_VERSION
 from ..p6_activity_step_api import P6ActivityStepReadAPI
@@ -1574,6 +1577,66 @@ class ProjectLifecycleHttpRoutes:
                 if result is None:
                     return self._error(404, "P6_FINANCIAL_PERIOD_NOT_FOUND", "error.p6.financial_period.not_found")
                 return self._json(200, result)
+            if (
+                method == "POST"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods/batch-create")
+            ):
+                # Admin, Financial Period Calendars, Batch Create (G57530-01 p. 56):
+                # Batch Start Date, Batch End Date, Every n Weeks / Every n Months /
+                # Every Year, and Period Ends On, which is a weekday for weeks, a
+                # month for years, and disabled for months.
+                if self._p6_financial_period_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                project_id = path[len("/api/projects/"):-len("/p6/financial-periods/batch-create")].rstrip("/")
+                if not project_id:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                if not isinstance(payload, dict):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                raw_every = payload.get("every", 1)
+                try:
+                    every = int(raw_every) if isinstance(raw_every, (int, str)) and not isinstance(raw_every, bool) else -1
+                except (TypeError, ValueError):
+                    every = -1
+                batch = P6FinancialPeriodBatch(
+                    scope=BackendScope(context.tenant_id, context.project_id, context.revision),
+                    batch_start=str(payload.get("batch_start", "")),
+                    batch_end=str(payload.get("batch_end", "")),
+                    interval=str(payload.get("interval", "")),
+                    every=every,
+                    ends_on=str(payload.get("ends_on", "")),
+                )
+                try:
+                    return self._json(
+                        200, self._p6_financial_period_api.create_batch(batch, auth_context=auth)
+                    )
+                except P6FinancialPeriodPersistenceError as exc:
+                    # p. 56 twice over: the cadence has to be expressible in the
+                    # dialog, and no generated period may overlap the register.
+                    if str(exc) == "OVERLAPPING_FINANCIAL_PERIOD":
+                        return self._error(
+                            409, str(exc), "error.p6.financial_period.overlaps"
+                        )
+                    return self._error(
+                        400, str(exc), "error.p6.financial_period.batch_invalid"
+                    )
+                except (TypeError, ValueError) as exc:
+                    return self._error(
+                        400, _stable_error_code(exc, "P6_FINANCIAL_PERIOD_REQUEST_INVALID"),
+                        "error.request.invalid",
+                    )
             if method == "POST" and path.startswith("/api/projects/") and path.endswith("/p6/financial-periods"):
                 if self._p6_financial_period_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
