@@ -55,7 +55,7 @@ def service(tmp_path: Path) -> SecurityProfileService:
 
 # ---------------------------------------------------------------- catalogue
 def test_catalogue_matches_the_guide_counts_and_order() -> None:
-    # G57530-01 pp. 61-67 document 55 distinct global options; pp. 68-73
+    # G57530-01 pp. 61-67 document 55 distinct global options; pp. 68-72
     # document 44 distinct project options. The guide repeats five project rows
     # and one global row across its functional groups; the dialogue shows each
     # once, so the catalogue holds the distinct set.

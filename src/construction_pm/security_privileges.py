@@ -13,7 +13,7 @@ Covered sections:
 
 * "Global Privilege Definitions (P6 Professional Only)" — PDF pp. 61-67
 * "Admin superuser" — PDF p. 67
-* "Project Privilege Definitions (P6 Professional Only)" — PDF pp. 68-73
+* "Project Privilege Definitions (P6 Professional Only)" — PDF pp. 68-72
 * "Project superuser" — PDF p. 73
 * "Module access (P6 Professional Only)" — PDF p. 60
 * "Rules for Usernames and Passwords" — PDF pp. 58-59
@@ -567,7 +567,7 @@ GLOBAL_PRIVILEGES: tuple[PrivilegeDefinition, ...] = (
 
 
 # --------------------------------------------------------------------------
-# Project Privilege Definitions — G57530-01 Chapter 8, PDF pp. 68-73.
+# Project Privilege Definitions — G57530-01 Chapter 8, PDF pp. 68-72.
 # --------------------------------------------------------------------------
 PROJECT_PRIVILEGES: tuple[PrivilegeDefinition, ...] = (
     _p(

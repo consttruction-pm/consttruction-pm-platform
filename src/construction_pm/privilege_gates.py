@@ -16,7 +16,7 @@ Guide basis for the mechanism, quoted from Chapter 8:
 * p. 58 (PDF p. 58): security is managed with *modules* and *profiles* — a
   module decides whether an account can enter the product, a profile decides
   which commands inside it work.
-* pp. 61-67: the 55 global privileges; pp. 68-73: the 44 project privileges.
+* pp. 61-67: the 55 global privileges; pp. 68-72: the 44 project privileges.
   Each is the named owner of a concrete command in the reference product, which
   is what the table below maps onto CUBI's endpoints.
 * p. 67: an Admin Superuser profile holds every global privilege; p. 73: a
