@@ -1,8 +1,8 @@
 {
   "generatedAt": "2026-12-05T05:13:33.668Z",
   "base": "http://localhost:4173/",
-  "passed": 99,
-  "total": 99,
+  "passed": 105,
+  "total": 105,
   "errors": 0,
   "environment": {
     "acceptanceReference": "the prototype local preview on http://localhost:4173 (this design line), not the official product Preview",
@@ -17,7 +17,7 @@
       "__cubiEngPhases"
     ],
     "phases": {
-      "main": 85,
+      "main": 91,
       "reload": 6,
       "mobile": 6,
       "rtl": 1,
@@ -30,7 +30,8 @@
       "dir": "ltr",
       "lang": "en",
       "theme": "light",
-      "activities": 17
+      "activities": 17,
+      "wbsElements": 19
     },
     "geometryNote": "The automation tab runs unattached, so window.innerWidth/innerHeight read 0 and viewport-relative rects are not usable. Every geometry assertion in this run is box-relative (element scrollWidth/clientWidth, or an element edge compared with its own container edge), and the checks that rely on it print the box sizes so a zero-width measurement cannot pass silently.",
     "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors. The Command Bar checks need that order: A81 leaves a customized bar that only a real page reload can prove is a saved preference, so the reload phase is run after reloading the page and exactly once (running it twice resets the bar in A82 and makes A64/A67/A82 report the state the first pass consumed). The main phase now normalizes the bar first: if the stored command-bar preference is not the shipped one it opens Customize Bar, clicks Reset to Defaults and applies, so A74-A81 cannot inherit a bar edited by an earlier session. Package 4 adds A84-A93 and one reload check (A92). A92prep runs last in the main phase: it opens the Details panel on A410/Relationships so A92 can prove the panel, tab and activity survive the real reload. The harness driver must re-read the checks file before every injection; a stale in-memory copy once reported an old A89 failure that had already been fixed. Package 5 adds A94-A97: add/edit/delete activity (and undo/redo) are session-only and end with the project back at its 17 shipped activities, so A40/A64 keep their counts; A97 proves the reload restores the shipped project.",
@@ -38,7 +39,8 @@
       "ui": "in-page functional checks A01-A97 (this file)",
       "logic": "pure CPM tests C01-C15 in engineering-cpm-tests-2026-12-05.json",
       "backend": "none — static page, no API/database/auth; nothing claimed for a backend"
-    }
+    },
+    "targetedRun": "A98-A103 (package 5: WBS element authoring, activity WBS reassignment and the activity-row clipboard) were run against this build with __cubiEngRun({ phase: \"main\", ids: [\"A98\",\"A99\",\"A100\",\"A101\",\"A102\",\"A103\"] }) on a freshly reloaded page after __cubiEngReset(); the other 99 rows come from the earlier five-phase run and are unchanged."
   },
   "logicTests": {
     "file": "engineering-cpm-tests-2026-12-05.json",
@@ -1265,6 +1267,116 @@
       "pass": true,
       "steps": [
         "reload"
+      ]
+    },
+    {
+      "id": "A98",
+      "name": "A subordinate WBS element is added from the element's shortcut menu",
+      "pass": true,
+      "detail": "before=19 code=SY-630 parent=W6 dup=\"Add WBS elementThat code is already used in \" refused=19 after=20 id=W7 level=1 underParent=true toast=\"WBS elementSY-630 added to this session.\" bars=35→35",
+      "steps": [
+        "main",
+        "click Expand all",
+        "right-click the SY-600 element row",
+        "choose Add subordinate element",
+        "name the element",
+        "give it a code the WBS already uses",
+        "add element → Save (expected refusal)",
+        "right-click the SY-600 element row again",
+        "choose Add subordinate element again",
+        "name the element",
+        "add element → Save"
+      ]
+    },
+    {
+      "id": "A99",
+      "name": "A WBS element is renamed, recoded and moved under another element",
+      "pass": true,
+      "detail": "id=W7 level=1→2 renamed=true oldCodeGone=true saved=\"WBS elementWBS element updated.\" cycle=\"Edit WBS elementAn element cannot be moved u\" topLevel=0 rows=20",
+      "steps": [
+        "main",
+        "click Expand all",
+        "right-click the SY-630 element row",
+        "choose Edit WBS element",
+        "rename the element",
+        "recode it as SY-640",
+        "move it under SY-610",
+        "edit element → Save",
+        "right-click the SY-600 element row",
+        "choose Edit WBS element for SY-600",
+        "put SY-600 under its own subordinate",
+        "edit element → Save (expected refusal)"
+      ]
+    },
+    {
+      "id": "A100",
+      "name": "An activity's WBS assignment is changed and the roll-ups follow it",
+      "pass": true,
+      "detail": "from=W1-2 to=W7 PM-120=1→0 SY-640=1 SY-600=4 rowOrder=true activities=17 wbsRows=20",
+      "steps": [
+        "main",
+        "click Expand all",
+        "open A120 details",
+        "WBS element → SY-640",
+        "close details"
+      ]
+    },
+    {
+      "id": "A101",
+      "name": "A WBS element deletes only when empty, and Undo restores the hierarchy",
+      "pass": true,
+      "detail": "start=20 kids=\"Delete WBS elementDelete or move the 2 subor\" dialog=false acts=\"Delete WBS elementReassign or delete the 1 a\" confirm=true deleted=19 undo=20 redo=19 PM-120=1 activities=17",
+      "steps": [
+        "main",
+        "click Expand all",
+        "right-click SY-600, which has subordinates",
+        "choose Delete WBS element",
+        "right-click the new element, which has an activity",
+        "choose Delete WBS element",
+        "open A120 details",
+        "move A120 back to PM-120",
+        "close details",
+        "right-click the now-empty element",
+        "choose Delete WBS element",
+        "delete element → Delete",
+        "click Undo in the command bar",
+        "click Redo in the command bar"
+      ]
+    },
+    {
+      "id": "A102",
+      "name": "Copy and paste duplicates an activity in the Activity Table",
+      "pass": true,
+      "detail": "start=17 copy=\"Copy1 activity row(s) copied.\" dialog=\"1 activity(ies) on the clipboard are pasted here as new acti\" new=A620 rows=18 underPR-320=true done=\"Paste1 activity(ies) duplicated in this \" undo=17 name=\"Structural steel procurement\"",
+      "steps": [
+        "main",
+        "click row A300",
+        "right-click activity A300",
+        "choose Copy on the activity row",
+        "click the target row A310",
+        "right-click the target activity A310",
+        "choose Paste on the target row",
+        "paste activities → Paste",
+        "click Undo to remove the duplicate"
+      ]
+    },
+    {
+      "id": "A103",
+      "name": "Cut and paste moves activities to another WBS element",
+      "pass": true,
+      "detail": "rows=17→17 cut=\"Cut1 activity row(s) cut.\" marked=true dialog=\"1 activity(ies) on the clipboard are pasted here as \" underPR-320=true PR-310=0 PR-320=2 done=\"Paste1 activity(ies) moved to PR-320.\" undoBack=true PR-310afterUndo=1",
+      "steps": [
+        "main",
+        "clear row selection",
+        "close details",
+        "click row A300",
+        "right-click activity A300",
+        "choose Cut on the activity row",
+        "click the target row A310",
+        "right-click the target activity A310",
+        "choose Paste on the target row",
+        "paste activities → Paste",
+        "click Undo to move it back"
       ]
     }
   ]

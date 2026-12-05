@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A97)
+   CUBI Engineering prototype — functional acceptance checks (A01…A103)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -1237,6 +1237,183 @@
       const final = actIds().length;
       return ok(start === 18 && confirmOpen && afterDelete === 17 && afterUndo === 18 && afterRedo === 17 && final === 17 && !$('.row-activity[data-id="A620"]'),
         `start=${start} confirm=${confirmOpen} delete=${afterDelete} undo=${afterUndo} redo=${afterRedo} final=${final}`);
+    } },
+    /* Package 5 — Activities / WBS. Help p.128-131 (add, edit and delete a WBS element) and p.202
+       (change an activity's WBS assignment) describe element authoring as ordinary project work, so the
+       prototype does it in the same session as the activity edits above: the element added here is the one
+       edited in A99, given an activity in A100 and deleted in A101, which leaves the shipped 19-element
+       hierarchy behind for the checks that follow. */
+    { id: "A98", name: "A subordinate WBS element is added from the element's shortcut menu", run: async () => {
+      await go("#/engineering/activities");
+      await resetView();
+      await click('[data-action="expand-all"]', "click Expand all");
+      const before = $$(".row-wbs").length;
+      const barsBefore = bars().length;
+      await contextMenu('.row-wbs[data-node="W6"]', "right-click the SY-600 element row");
+      await click($$(".menu__item").find((b) => /Add subordinate element/.test(txt(b))), "choose Add subordinate element");
+      const codeDefault = txt(dlg('[data-field="code"]')) || dlg('[data-field="code"]').value;
+      const parentDefault = dlg('[data-field="parent"]').value;
+      await setVal('#dialog-root [data-field="name"]', "Platform works", "name the element");
+      await setVal('#dialog-root [data-field="code"]', "SY-610", "give it a code the WBS already uses");
+      await confirm("add element → Save (expected refusal)");
+      const dupToast = toastNow();
+      const refused = $$(".row-wbs").length;
+      await contextMenu('.row-wbs[data-node="W6"]', "right-click the SY-600 element row again");
+      await click($$(".menu__item").find((b) => /Add subordinate element/.test(txt(b))), "choose Add subordinate element again");
+      await setVal('#dialog-root [data-field="name"]', "Platform works", "name the element");
+      await confirm("add element → Save");
+      const addedToast = toastNow();
+      const row = $$(".row-wbs").find((r) => txt($(".pkg-code", r)) === codeDefault);
+      const id = row ? row.dataset.node : "";
+      probe.wbsId = id; probe.wbsCode = codeDefault; probe.wbsBefore = before; probe.wbsBars = barsBefore;
+      const cells = row ? txt(row) : "";
+      const level = row ? (row.className.match(/wbs-level-(\d)/) || [])[1] : "";
+      const order = $$(".dt tbody tr").map((r) => r.dataset.node || r.dataset.id || "");
+      const afterParent = id && order.indexOf(id) > order.indexOf("W6");
+      const undoable = !!$('[data-action="undo"]');
+      return ok(before === 19 && codeDefault === "SY-630" && parentDefault === "W6" && /already used/i.test(dupToast)
+          && refused === before && !!row && /Platform works/.test(cells) && level === "1" && afterParent
+          && /added to this session/i.test(addedToast) && $$(".row-wbs").length === 20 && undoable,
+        `before=${before} code=${codeDefault} parent=${parentDefault} dup="${dupToast.slice(0, 44)}" refused=${refused} after=${$$(".row-wbs").length} id=${id} level=${level} underParent=${afterParent} toast="${addedToast.slice(0, 40)}" bars=${barsBefore}→${bars().length}`);
+    } },
+    { id: "A99", name: "A WBS element is renamed, recoded and moved under another element", run: async () => {
+      await click('[data-action="expand-all"]', "click Expand all");
+      const id = probe.wbsId || "W7";
+      const code = probe.wbsCode || "SY-630";
+      const row = $$(".row-wbs").find((r) => (r.dataset.node || "") === id);
+      const levelBefore = row ? (row.className.match(/wbs-level-(\d)/) || [])[1] : "";
+      await contextMenu(`.row-wbs[data-node="${id}"]`, `right-click the ${code} element row`);
+      await click($$(".menu__item").find((b) => /Edit WBS element/.test(txt(b))), "choose Edit WBS element");
+      await setVal('#dialog-root [data-field="name"]', "Platform and signalling works", "rename the element");
+      await setVal('#dialog-root [data-field="code"]', "SY-640", "recode it as SY-640");
+      await setVal('#dialog-root [data-field="parent"]', "W6-1", "move it under SY-610");
+      await confirm("edit element → Save");
+      const savedToast = toastNow();
+      const moved = $$(".row-wbs").find((r) => txt($(".pkg-code", r)) === "SY-640");
+      const levelAfter = moved ? (moved.className.match(/wbs-level-(\d)/) || [])[1] : "";
+      const oldCodeGone = !$$(".row-wbs").some((r) => txt($(".pkg-code", r)) === code);
+      probe.wbsCode = "SY-640";
+      // The reference refuses an element moved under one of its own descendants.
+      await contextMenu('.row-wbs[data-node="W6"]', "right-click the SY-600 element row");
+      await click($$(".menu__item").find((b) => /Edit WBS element/.test(txt(b))), "choose Edit WBS element for SY-600");
+      await setVal('#dialog-root [data-field="parent"]', id, "put SY-600 under its own subordinate");
+      await confirm("edit element → Save (expected refusal)");
+      const cycleToast = toastNow();
+      const stillTop = ($('.row-wbs[data-node="W6"]') ? ( $('.row-wbs[data-node="W6"]').className.match(/wbs-level-(\d)/) || [])[1] : "");
+      return ok(!!row && levelBefore === "1" && !!moved && /Platform and signalling works/.test(txt(moved))
+          && oldCodeGone && Number(levelAfter) === Number(levelBefore) + 1 && /updated/i.test(savedToast)
+          && /under itself/i.test(cycleToast) && stillTop === "0" && $$(".row-wbs").length === 20,
+        `id=${id} level=${levelBefore}→${levelAfter} renamed=${!!moved} oldCodeGone=${oldCodeGone} saved="${savedToast.slice(0, 34)}" cycle="${cycleToast.slice(0, 44)}" topLevel=${stillTop} rows=${$$(".row-wbs").length}`);
+    } },
+    { id: "A100", name: "An activity's WBS assignment is changed and the roll-ups follow it", run: async () => {
+      await click('[data-action="expand-all"]', "click Expand all");
+      const id = probe.wbsId || "W7";
+      const code = probe.wbsCode || "SY-640";
+      const wbsCell = (node) => { const r = $$(".row-wbs").find((x) => (x.dataset.node || "") === node); const b = r ? $(".badge--outline", r) : null; return b ? (txt(b).match(/^([\d.,\u06f0-\u06f9]+)/) || [])[1] || "" : ""; };
+      const srcBefore = wbsCell("W1-2");
+      await click('.row-activity[data-id="A120"] [data-action="open-details"]', "open A120 details");
+      const nodeSel = '#details-panel [data-action="edit-activity"][data-field="node"]';
+      const from = $(nodeSel).value;
+      await setVal(nodeSel, id, `WBS element → ${code}`);
+      const to = $(nodeSel).value;
+      const srcAfter = wbsCell("W1-2");
+      const dstAfter = wbsCell(id);
+      const top = wbsCell("W6");
+      const order = $$(".dt tbody tr").map((r) => r.dataset.node || r.dataset.id || "");
+      const movedInDom = order.indexOf("A120") > order.indexOf(id) && order.indexOf(id) > order.indexOf("W6-1");
+      const still17 = actIds().length === 17;
+      await click('#details-panel [data-action="toggle-details"]', "close details");
+      return ok(from === "W1-2" && to === id && srcBefore !== "0" && srcAfter === "0" && dstAfter === "1"
+          && Number(top) >= 1 && movedInDom && still17 && $$(".row-wbs").length === 20,
+        `from=${from} to=${to} PM-120=${srcBefore}→${srcAfter} ${code}=${dstAfter} SY-600=${top} rowOrder=${movedInDom} activities=${actIds().length} wbsRows=${$$(".row-wbs").length}`);
+    } },
+    { id: "A101", name: "A WBS element deletes only when empty, and Undo restores the hierarchy", run: async () => {
+      await click('[data-action="expand-all"]', "click Expand all");
+      const id = probe.wbsId || "W7";
+      const start = $$(".row-wbs").length;
+      await contextMenu('.row-wbs[data-node="W6"]', "right-click SY-600, which has subordinates");
+      await click($$(".menu__item").find((b) => /Delete WBS element/.test(txt(b))), "choose Delete WBS element");
+      const kidToast = toastNow();
+      const kidDialog = !!$("#dialog-root .dialog");
+      if (kidDialog) await cancel();
+      const afterKid = $$(".row-wbs").length;
+      await contextMenu(`.row-wbs[data-node="${id}"]`, "right-click the new element, which has an activity");
+      await click($$(".menu__item").find((b) => /Delete WBS element/.test(txt(b))), "choose Delete WBS element");
+      const actToast = toastNow();
+      const actDialog = !!$("#dialog-root .dialog");
+      if (actDialog) await cancel();
+      await click('.row-activity[data-id="A120"] [data-action="open-details"]', "open A120 details");
+      await setVal('#details-panel [data-action="edit-activity"][data-field="node"]', "W1-2", "move A120 back to PM-120");
+      await click('#details-panel [data-action="toggle-details"]', "close details");
+      await contextMenu(`.row-wbs[data-node="${id}"]`, "right-click the now-empty element");
+      await click($$(".menu__item").find((b) => /Delete WBS element/.test(txt(b))), "choose Delete WBS element");
+      const confirmOpen = !!$("#dialog-root .dialog");
+      const delToast = (await confirm("delete element → Delete"), toastNow());
+      const deleted = $$(".row-wbs").length;
+      const gone = !$$(".row-wbs").some((r) => (r.dataset.node || "") === id);
+      await click('[data-action="undo"]', "click Undo in the command bar");
+      const undone = $$(".row-wbs").length;
+      const back = $$(".row-wbs").some((r) => (r.dataset.node || "") === id);
+      await click('[data-action="redo"]', "click Redo in the command bar");
+      const redone = $$(".row-wbs").length;
+      const wbsCountOf = (node) => { const r = $$(".row-wbs").find((x) => (x.dataset.node || "") === node); const b = r ? $(".badge--outline", r) : null; return b ? (txt(b).match(/^([\d.,\u06f0-\u06f9]+)/) || [])[1] || "" : ""; };
+      const home = wbsCountOf("W1-2");
+      return ok(start === 20 && /subordinate element/i.test(kidToast) && !kidDialog && afterKid === 20
+          && /assigned activity/i.test(actToast) && !actDialog && confirmOpen && /deleted from this session/i.test(delToast)
+          && deleted === 19 && gone && undone === 20 && back && redone === 19 && home === "1" && actIds().length === 17,
+        `start=${start} kids="${kidToast.slice(0, 44)}" dialog=${kidDialog} acts="${actToast.slice(0, 44)}" confirm=${confirmOpen} deleted=${deleted} undo=${undone} redo=${redone} PM-120=${home} activities=${actIds().length}`);
+    } },
+    { id: "A102", name: "Copy and paste duplicates an activity in the Activity Table", run: async () => {
+      await resetView();
+      const start = actIds().length;
+      await selectRow("A300", "click row A300");
+      await contextMenu('.row-activity[data-id="A300"]', "right-click activity A300");
+      await click($$(".menu__item").find((b) => txt(b) === "Copy"), "choose Copy on the activity row");
+      const copyToast = toastNow();
+      const pastedCell = $(`#dialog-root [data-action="dialog-confirm"]`);
+      await selectRow("A310", "click the target row A310");
+      await contextMenu('.row-activity[data-id="A310"]', "right-click the target activity A310");
+      await click($$(".menu__item").find((b) => txt(b) === "Paste"), "choose Paste on the target row");
+      const body = txt($("#dialog-root .dialog__body"));
+      await confirm("paste activities → Paste");
+      const ids = actIds();
+      const newId = ids.find((x) => !["A100", "A110", "A120", "A200", "A210", "A220", "A230", "A240", "A300", "A310", "A400", "A410", "A500", "A510", "A520", "A600", "A610"].includes(x)) || "";
+      const dupName = txt($(`.row-activity[data-id="${newId}"] .act-name`)) || txt($(`.row-activity[data-id="${newId}"]`));
+      const order = $$(".dt tbody tr").map((r) => r.dataset.node || r.dataset.id || "");
+      const underTarget = order.indexOf(newId) > order.indexOf("W3-2");
+      const toastAfter = toastNow();
+      await click('[data-action="undo"]', "click Undo to remove the duplicate");
+      const afterUndo = actIds().length;
+      return ok(start === 17 && /activity row\(s\) copied/i.test(copyToast) && /new activities under the target/i.test(body)
+          && ids.length === 18 && !!newId && underTarget && /duplicated in this session/i.test(toastAfter) && afterUndo === 17,
+        `start=${start} copy="${copyToast.slice(0, 40)}" dialog="${body.slice(0, 60)}" new=${newId} rows=${ids.length} underPR-320=${underTarget} done="${toastAfter.slice(0, 40)}" undo=${afterUndo} name="${dupName.slice(0, 30)}"`);
+    } },
+    { id: "A103", name: "Cut and paste moves activities to another WBS element", run: async () => {
+      await resetView();
+      const count = actIds().length;
+      const wbsCountOf = (node) => { const r = $$(".row-wbs").find((x) => (x.dataset.node || "") === node); const b = r ? $(".badge--outline", r) : null; return b ? (txt(b).match(/^([\d.,\u06f0-\u06f9]+)/) || [])[1] || "" : ""; };
+      await selectRow("A300", "click row A300");
+      await contextMenu('.row-activity[data-id="A300"]', "right-click activity A300");
+      await click($$(".menu__item").find((b) => txt(b) === "Cut"), "choose Cut on the activity row");
+      const cutToast = toastNow();
+      const marked = !!$('.row-activity[data-id="A300"].is-cut');
+      await selectRow("A310", "click the target row A310");
+      await contextMenu('.row-activity[data-id="A310"]', "right-click the target activity A310");
+      await click($$(".menu__item").find((b) => txt(b) === "Paste"), "choose Paste on the target row");
+      const body = txt($("#dialog-root .dialog__body"));
+      await confirm("paste activities → Paste");
+      const after = actIds().length;
+      const order = $$(".dt tbody tr").map((r) => r.dataset.node || r.dataset.id || "");
+      const movedUnder = order.indexOf("A300") > order.indexOf("W3-2");
+      const srcCount = wbsCountOf("W3-1");
+      const dstCount = wbsCountOf("W3-2");
+      const moveToast = toastNow();
+      await click('[data-action="undo"]', "click Undo to move it back");
+      const backUnder = ($$(".dt tbody tr").map((r) => r.dataset.node || r.dataset.id || "").indexOf("A300")) > ($$(".dt tbody tr").map((r) => r.dataset.node || r.dataset.id || "").indexOf("W3-1"));
+      const restored = wbsCountOf("W3-1");
+      return ok(count === 17 && /activity row\(s\) cut/i.test(cutToast) && marked && /came from Cut/i.test(body) && after === 17
+          && movedUnder && srcCount === "0" && dstCount === "2" && /moved to PR-320/i.test(moveToast) && backUnder && restored === "1",
+        `rows=${count}→${after} cut="${cutToast.slice(0, 34)}" marked=${marked} dialog="${body.slice(0, 52)}" underPR-320=${movedUnder} PR-310=${srcCount} PR-320=${dstCount} done="${moveToast.slice(0, 40)}" undoBack=${backUnder} PR-310afterUndo=${restored}`);
     } },
     { id: "A40prep", name: "Leave a reload probe in place", run: async () => {
       await resetView();
