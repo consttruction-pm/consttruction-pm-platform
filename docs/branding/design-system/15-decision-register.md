@@ -19,16 +19,22 @@
 
 ## 2. Split by what is actually blocking
 
+Status, basis and evidence come from the live matrix
+([`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv)), not from the
+export snapshot, so a row never asks the owner for something the prototype has already settled.
+
 | blocker | rows | approver |
 |---|---|---|
 | surface / workspace scope (Enterprise, EPS/OBS, registers, admin, Activity Network, tools) | 289 | product owner |
-| preference / chrome model (menus, docks, tabs, layout files) | 232 | product owner |
-| write contract (add/edit/delete procedures under the read-only prototype) | 103 | product owner |
-| implementation / test gap (capability rule; engineering work) | 175 | engineering |
+| preference / chrome model (menus, docks, tabs, layout files) | 225 | product owner |
+| write contract (add/edit/delete procedures still display-only; none in Activities/WBS, see D-42) | 63 | product owner |
+| implementation / test gap (capability rule; engineering work) | 207 | engineering |
 | display procedure not reproduced | 17 | engineering |
+| closed — implemented and evidenced in the prototype | 15 | engineering |
 
-**624 rows wait on a product-owner decision; 192 are engineering work and need no decision.**
-No decision has been invented: every owner row carries `decision_status = awaiting owner`.
+**577 rows wait on a product-owner decision; 239 are engineering work or already closed and need
+no decision.** No decision has been invented: every owner row carries
+`decision_status = awaiting owner`, and every closed row cites the matrix evidence that closed it.
 
 ## 3. Fields
 
@@ -56,7 +62,9 @@ the blocker histogram, so a mismatch is visible instead of swallowed.
 - `analysis-numbers.json` agrees with this repository at export time: 82 verified / 255 partial /
   572 remaining, 84 acceptance checks. The export snapshot is 06:15, i.e. **before** the Command Bar
   and Details/Relationships packages landed; its per-row verdicts must not be compared against the
-  current matrix without regenerating it.
+  current matrix without regenerating it. For that reason the generator reads the matrix for
+  status, basis and evidence and uses the export only for the topic list and the rows the matrix
+  does not carry.
 - The Codes section has 61 topics across four scopes (project 17, activity 26, resource 10,
   role 8), not one scope — the three-way Project/Resource/Role framing in the plan is incomplete.
 - **Effort is a hypothesis, not a schedule:** `bundle-summary.csv` estimates sum to 795 minutes

@@ -61,7 +61,7 @@ function classify(basis, bundle) {
     case "section-write-session":
       return {
         blocker: "write contract", approver: OWNER, status: "awaiting owner",
-        decision: "Approve or decline an in-session write contract for this procedure (the prototype is read-only today, D-12).",
+        decision: "Approve or decline an in-session write contract for this procedure; Activities and WBS authoring already have one (D-42), the rest of the prototype stays display-only (D-22).",
         next: "Owner decision, then implement and evidence it with its own checks.",
       };
     case "reference-rule":
@@ -142,7 +142,7 @@ for (const r of body) {
     out.push([
       id, pick(r, "chapter"), pick(r, "section"), pick(r, "help_page"), topic, pick(r, "bundle_id"),
       "VERIFIED", basis, "closed - implemented and evidenced",
-      "None — Help v26 defines this as a standard Engineering capability, and the owner's 2026-12-05 amendment removed D-12 as a blocker for it.",
+      "None — Help v26 defines this as a standard Engineering capability, and the owner's 2026-12-05 direction put it inside the session write contract (D-42).",
       ENG, evidence, "closed - verified in prototype",
       `None — verified in the prototype by ${(evidence === "-" ? "-" : evidence).replace(/\s+/g, ", ")}.`,
     ]);

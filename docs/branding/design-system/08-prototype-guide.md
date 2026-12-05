@@ -74,15 +74,19 @@ Example:
    is restored. The **Logic (CPM)** card under the tables recalculates on every edit: early/late
    start and finish, total float, critical flag, and a logic check that names how far the stored
    start sits from the earliest date the links allow.
-8. **Context menu:** right-click a row. Delete/assign/set-baseline are disabled with a reason;
-   copy ID writes to the clipboard.
+8. **Context menu:** right-click a row. An activity row offers Details, Relationships, Codes,
+   Cut/Copy/Paste of the whole row, Duplicate, Copy ID, Set baseline (explains why the write is
+   refused) and Delete with a confirmation. A WBS element row offers collapse/expand, Add subordinate
+   element, Edit element and Delete. Everything that changes data happens in the session, is marked and
+   undoable, and a reload brings back the shipped project.
 9. **Command Bar:** click the Customize Bar gear. Pick a command, then Remove/Add to take it off the
    bar and back on, Move Up/Down to reorder it inside its group, Show Text Labels for icons only,
    Lock the Toolbars to freeze positions, Reset to Defaults to get the shipped bar back. Choices
    apply on Apply and are saved as a preference for the whole Engineering area, across pages and
    reloads.
 10. **Columns:** open the column chooser and toggle baseline/cost/status.
-11. **Dialogs:** Add activity (read-only form), Apply scenario (consequence confirmation).
+11. **Dialogs:** Add activity and Add/Edit WBS element (validated in-session forms: proposed code,
+    prefilled parent, duplicate and cyclic references refused), Apply scenario (consequence confirmation).
 12. **Scenario:** toggle assumptions and watch finish/cost/crew update; reset; apply.
 13. **AI:** open assistant; try quick prompts; Review scenario → confirmation → Scenario.
 14. **Language:** EN/فا; observe RTL tables, mirrored rail, LTR Gantt, localized numbers.
@@ -134,7 +138,7 @@ Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, 
 | 11 mobile/tablet/accessibility assertions | **11 pass** |
 | Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
 | A4 print PDF | Generated, 1 file |
-| Engineering functional suite — 95 in-page checks (A01–A93) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **95/95 pass**, 0 page errors, 0 console errors/warnings, 17 network requests held for the run (16 per load) with no 4xx/5xx |
+| Engineering functional suite — 103 in-page checks (A01–A103) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **105/105 pass**, 0 page errors, 0 console errors/warnings, 64 network requests held for the run (16 per load) with no 4xx/5xx |
 | CPM logic suite — 15 checks (C01–C15) run with `node` against the pure engine, no browser | **15/15 pass** — FS/SS/FF/SF with lag and lead, 24h lag calendar, float and critical path, cycle detection, link validation |
 | Official preview login reference | Captured, HTTP 200, no authentication |
 
