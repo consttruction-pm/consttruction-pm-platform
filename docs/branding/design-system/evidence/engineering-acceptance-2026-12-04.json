@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-05T01:06:38.234Z",
+  "generatedAt": "2026-12-05T02:19:12.065Z",
   "base": "http://localhost:4173/",
-  "passed": 74,
-  "total": 74,
+  "passed": 84,
+  "total": 84,
   "errors": 0,
   "environment": {
     "acceptanceReference": "the prototype local preview on http://localhost:4173 (this design line), not the official product Preview",
@@ -13,11 +13,12 @@
       "__cubiEngFresh()",
       "__cubiEngRun({ phase })",
       "__cubiEngProgress()",
-      "__cubiEngResults()"
+      "__cubiEngResults()",
+      "__cubiEngPhases"
     ],
     "phases": {
-      "main": 63,
-      "reload": 3,
+      "main": 72,
+      "reload": 4,
       "mobile": 6,
       "rtl": 1,
       "nudge": 1
@@ -28,10 +29,16 @@
       "device": "desktop",
       "dir": "ltr",
       "lang": "en",
-      "theme": "light"
+      "theme": "light",
+      "cmdBar": {
+        "hidden": [],
+        "order": [],
+        "text": true,
+        "locked": false
+      }
     },
     "geometryNote": "The automation tab runs unattached, so window.innerWidth/innerHeight read 0 and viewport-relative rects are not usable. Every geometry assertion in this run is box-relative (element scrollWidth/clientWidth, or an element edge compared with its own container edge), and the checks that rely on it print the box sizes so a zero-width measurement cannot pass silently.",
-    "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors."
+    "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors. The Command Bar checks need that order: A81 leaves a customized bar that only a real page reload can prove is a saved preference, so the reload phase is run after reloading the page and exactly once (running it twice resets the bar in A82 and makes A64/A67/A82 report the state the first pass consumed). The main phase now normalizes the bar first: if the stored command-bar preference is not the shipped one it opens Customize Bar, clicks Reset to Defaults and applies, so A74-A81 cannot inherit a bar edited by an earlier session."
   },
   "console": {
     "observed": 0,
@@ -40,10 +47,13 @@
   },
   "network": {
     "requests": 60,
-    "requestsOnFinalLoad": 14,
+    "requestsOnFinalLoad": 15,
     "failed": [],
     "non2xx": 0,
-    "counting": "the network log kept 60 requests for the run (it holds the recent loads); each load pulls the document plus 13 assets = 14 requests, and every logged request answered 200."
+    "statuses": [
+      200
+    ],
+    "counting": "the preserved network log held 60 requests for the run (it keeps the recent loads); a load pulls the document plus 14 asset requests (8 ES modules, 3 stylesheets, 1 logo sprite, 2-3 self-hosted fonts) = 15, and every logged request answered 200 — no 4xx/5xx. Console after the run and after a fresh reload: 0 errors, 0 warnings."
   },
   "results": [
     {
@@ -523,7 +533,7 @@
       ]
     },
     {
-      "detail": "device=mobile overflowX=auto buttons=20/21 clipped=0 scroll=1802>285 cards=36 (wbs=19 act=17) grid=hidden",
+      "detail": "device=mobile overflowX=auto buttons=21/22 clipped=0 scroll=1914>285 cards=36 (wbs=19 act=17) grid=hidden",
       "id": "A42",
       "name": "Mobile shows the workspace as cards under a reachable command bar",
       "pass": true,
@@ -685,7 +695,7 @@
       ]
     },
     {
-      "detail": "groups=5 buttons=21",
+      "detail": "groups=5 buttons=22 hidden=undefined savedOrder=0",
       "id": "A55",
       "name": "Command bar carries the documented groups",
       "pass": true,
@@ -854,7 +864,7 @@
       ]
     },
     {
-      "detail": "device=mobile cards=19 listBox=270/270 cardW=254 outsideList=0 clippedCards=0 hScroll=0px clippedBtns=0/20 table=replaced by cards vScroll=1649>16",
+      "detail": "device=mobile cards=19 listBox=270/270 cardW=254 outsideList=0 clippedCards=0 hScroll=0px clippedBtns=0/21 table=replaced by cards vScroll=1649>16",
       "id": "A69",
       "name": "WBS explorer shows the hierarchy as cards on a phone",
       "pass": true,
@@ -913,6 +923,151 @@
         "drag the Details resizer 80px to the right",
         "press ArrowLeft on the focused resizer",
         "drag the resizer back to the shipped width"
+      ]
+    },
+    {
+      "detail": "bar=23 listed=23 missing=none extra=none sameOrder=true add/remove/move disabled before a pick=true,true,true itemLabels=23 note=\"Saved as a preference on this device, the way the product ke…\"",
+      "id": "A74",
+      "name": "Customize Bar lists the bar and gates its actions until a command is picked",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Customize Bar in the command bar",
+        "dialog → close"
+      ]
+    },
+    {
+      "detail": "command=bar-styles offBar=true listedAsCommand=true hiddenAfterRemove=[\"bar-styles\"] backOnBar=true hiddenAfterAdd=[] bar=23",
+      "id": "A75",
+      "name": "A command can be taken off the bar and put back",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Customize Bar in the command bar",
+        "select bar-styles in the On the bar list",
+        "click Remove",
+        "select bar-styles in the Commands list",
+        "click Add",
+        "customize dialog → Apply"
+      ]
+    },
+    {
+      "detail": "swapped=filters↔columns direction=down index=17→18 sameSet=true stillInOneGroup=true savedOrder=23 restored=true groups=5",
+      "id": "A76",
+      "name": "Moving a command swaps its place inside its own group",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Customize Bar in the command bar",
+        "select Columns",
+        "click Move Down against filters",
+        "re-select Columns",
+        "move back to the shipped place"
+      ]
+    },
+    {
+      "detail": "group=\"Format\" head=bar-styles order unchanged=true index=15→15 toast=\"Customize BarThis command is already first or last in its group.\"",
+      "id": "A77",
+      "name": "Moving past the edge of a group is refused and says why",
+      "pass": true,
+      "steps": [
+        "main",
+        "the Customize Bar dialog is already open",
+        "select bar-styles (the Format group head)",
+        "click Move Up on the group head"
+      ]
+    },
+    {
+      "detail": "iconOnlyText=\"\" class=\"cmd-btn cmd-btn--icon\" aria=\"Undo\" namelessButtons=0 icons=22/22 labelsBack=\"Undo\" text=true",
+      "id": "A78",
+      "name": "Text labels can be switched off without losing the accessible names",
+      "pass": true,
+      "steps": [
+        "main",
+        "the Customize Bar dialog is already open",
+        "uncheck Show Text Labels",
+        "re-check Show Text Labels"
+      ]
+    },
+    {
+      "detail": "moveButtonsDisabled=true reason=\"The bar is locked, so command positions cannot move.|The bar is locked, so command positions cannot move.\" clickChangedBar=false removeFromBarWhileLocked=true addedBack=true locked=false — the lock covers positions only, which is what the Help page locks",
+      "id": "A79",
+      "name": "Locking the bar blocks position moves, states why, and still allows add/remove",
+      "pass": true,
+      "steps": [
+        "main",
+        "the Customize Bar dialog is already open",
+        "tick Lock the Toolbars",
+        "select Columns",
+        "try the disabled Move Up anyway",
+        "click Remove while locked",
+        "click Add to put it back",
+        "untick Lock the Toolbars"
+      ]
+    },
+    {
+      "detail": "bar=22→23 dirty=true restored=true hidden=[] order=0 text=true locked=false toast=\"Reset to DefaultsThe Command Bar is back to the shipped set of commands.\"",
+      "id": "A80",
+      "name": "Reset to Defaults returns the shipped bar and clears the saved choices",
+      "pass": true,
+      "steps": [
+        "main",
+        "the Customize Bar dialog is already open",
+        "take bar-styles off the bar first",
+        "click Remove",
+        "uncheck Show Text Labels",
+        "tick Lock the Toolbars",
+        "click Reset to Defaults",
+        "customize dialog → Apply"
+      ]
+    },
+    {
+      "detail": "bar=22 hidden=[\"filters\"] order=undo,cut,copy,paste,delete,eng-view-table,eng-view-split,eng-view-gantt,toggle-details,too barStyles=16 after groupSort=15 — A82 reads the same bar after the document reloads",
+      "id": "A81",
+      "name": "A customized bar is left in place for the reload phase",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Customize Bar in the command bar",
+        "take Filters off the bar",
+        "click Remove",
+        "select Bar styles",
+        "click Move Down",
+        "customize dialog → Apply"
+      ]
+    },
+    {
+      "detail": "barAfterReload=22 hidden=[\"filters\"] stillMissingFilters=true savedOrderKept=true listedInCommands=true addedBack=true prefsAfterReset={\"text\":true,\"hidden\":[],\"order\":[],\"locked\":false}",
+      "id": "A82",
+      "name": "Command bar customization survives a reload",
+      "pass": true,
+      "steps": [
+        "reload",
+        "click Customize Bar in the command bar",
+        "select Filters in the Commands list",
+        "click Add to put Filters back on the bar",
+        "click Reset to Defaults so the later phases start from the shipped bar",
+        "customize dialog → Apply"
+      ]
+    },
+    {
+      "detail": "hiddenOnActivities=[\"toolbars\"] toolbarsOnBaselines=false hiddenAfterSecondRemove=[add-activity,toolbars] listedForRestore=true restored=23 commands",
+      "id": "A83",
+      "name": "The bar is one Engineering-wide preference, not one per page",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Customize Bar in the command bar",
+        "take Toolbars off the bar on the Activities page",
+        "click Remove",
+        "customize dialog → Apply",
+        "navigate #/engineering/baselines",
+        "click Customize Bar in the command bar",
+        "take Add activity off the bar on the Baselines page",
+        "click Remove",
+        "click Reset to Defaults so the phases that follow see the shipped bar",
+        "customize dialog → Apply",
+        "navigate #/engineering/activities"
       ]
     }
   ]

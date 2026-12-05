@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A73)
+   CUBI Engineering prototype — functional acceptance checks (A01…A83)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -16,7 +16,8 @@
    results accumulate in sessionStorage under "cubi-design-proto:acceptance:v1"
    so they survive the reload. The "main" phase ends with a probe that leaves a
    collapsed branch, three session cell edits and one hidden toolbar in place for
-   the "reload" phase to assert.
+   the "reload" phase to assert, and A81 additionally leaves a customized Command
+   Bar (one command taken off, one moved inside its group) that A82 reads back.
 
    Every check drives a real control — click, change, keydown, contextmenu — and
    reads back the rendered DOM, never a screenshot. The interaction path is
@@ -84,6 +85,18 @@
   /* Token values can be "7px" or "calc(7px * 1)"; pull the pixel number out of either. */
   const num = (v) => { const m = /(-?[\d.]+)px/.exec(String(v == null ? "" : v)); return m ? parseFloat(m[1]) : NaN; };
   const stored = () => { try { return JSON.parse(sessionStorage.getItem(ENG_VIEW_KEY) || "{}"); } catch { return {}; } };
+  /* The Command Bar choices are a preference (localStorage, under PREF_KEY), not session view state,
+     so a check that claims the customization is saved has to read the store the app actually writes. */
+  const prefStore = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}") || {}; } catch { return {}; } };
+  const barPref = () => prefStore().cmdBar || null;
+  const barIds = () => $$(".cmdbar [data-cmd]").map((b) => b.dataset.cmd);
+  const barList = (where) => $$(`#dialog-root [data-bar-list="${where}"] .bar-item`).map((b) => b.dataset.cmd);
+  const barBtn = (action) => $(`#dialog-root [data-action="${action}"]`);
+  const barBoxSel = (action) => `#dialog-root input[data-action="${action}"]`;
+  async function openCustomize() {
+    if (!barList("on").length) await click('.cmdbar [data-action="customize-bar"]', "click Customize Bar in the command bar");
+    else step("the Customize Bar dialog is already open");
+  }
 
   let steps = [];
   const step = (s) => { steps.push(s); if (steps.length > 14) steps.shift(); };
@@ -301,9 +314,17 @@
       /* Entry point for the phase: put the workspace back at the shipped defaults so the
          structural checks that follow read the full dataset, not a leftover session state. */
       await resetView();
+      /* The bar is a preference, not session state, so a run whose store still carries an earlier
+         customization has to put it back through its own dialog before anything counts buttons. */
+      const p = barPref() || {};
+      if ((p.hidden || []).length || (p.order || []).length || p.text === false || p.locked === true) {
+        await click('.cmdbar [data-action="customize-bar"]', "click Customize Bar");
+        await click(barBtn("bar-reset"), "click Reset to Defaults so the run starts from the shipped bar");
+        await confirm("customize dialog → Apply");
+      }
       const groups = $$(".cmdbar .cmdbar__group").length;
       const buttons = $$(".cmdbar .cmd-btn").length;
-      return ok(groups >= 5 && buttons >= 20, `groups=${groups} buttons=${buttons}`);
+      return ok(groups >= 5 && buttons >= 20, `groups=${groups} buttons=${buttons} hidden=${JSON.stringify((barPref() || {}).hidden)} savedOrder=${((barPref() || {}).order || []).length}`);
     } },
     { id: "A01", name: "Multi-level WBS renders 19 nodes", run: async () => {
       await go("#/engineering/wbs");
@@ -558,6 +579,186 @@
         `width=${before}→${dragged}→${keyed}px clamp=${clamped} persisted=${storedW}`);
       await dragX(handle(), before - keyed, "drag the resizer back to the shipped width");
       return res;
+    } },
+    /* Help p.47–51 (Tools ▸ Customize ▸ Toolbars) describes a bar the user edits: commands on and off
+       the bar, their order, whether they carry a label, a position lock, and a reset. The dialog
+       applies every choice as it is made — the same model the rest of this dialog uses — so each
+       check reads the rendered bar back, not only the stored preference. */
+    { id: "A74", name: "Customize Bar lists the bar and gates its actions until a command is picked", run: async () => {
+      await go("#/engineering/activities");
+      /* Opening the dialog from the bar is the only path a user has, and it clears any leftover
+         selection — so close whatever is open first instead of reusing an already-open dialog. */
+      if (barList("on").length) await cancel();
+      const on = barIds();
+      await click('.cmdbar [data-action="customize-bar"]', "click Customize Bar in the command bar");
+      const listed = barList("on");
+      const missing = on.filter((id) => !listed.includes(id));
+      const extra = listed.filter((id) => !on.includes(id));
+      const gated = ["bar-add", "bar-remove", "bar-move"].map((a) => { const b = barBtn(a); return b ? String(b.disabled) : "gone"; });
+      const unnamed = $$('#dialog-root [data-bar-list="on"] .bar-item').filter((b) => !txt(b)).length;
+      const note = txt($("#dialog-root .context-note"));
+      const res = ok(listed.length === on.length && !missing.length && !extra.length && gated.every((x) => x === "true") &&
+        unnamed === 0 && /preference/i.test(note),
+        `bar=${on.length} listed=${listed.length} missing=${missing.join(",") || "none"} extra=${extra.join(",") || "none"} sameOrder=${listed.join() === on.join()} add/remove/move disabled before a pick=${gated.join(",")} itemLabels=${listed.length - unnamed} note="${note.slice(0, 60)}…"`);
+      await cancel();
+      return res;
+    } },
+    { id: "A75", name: "A command can be taken off the bar and put back", run: async () => {
+      const target = barIds().find((id) => ["filters", "group-sort", "bar-styles"].includes(id));
+      if (!target) throw new Error("no removable Format command is on the bar to test with");
+      await openCustomize();
+      await click(`#dialog-root [data-bar-list="on"] [data-cmd="${target}"]`, `select ${target} in the On the bar list`);
+      await click(barBtn("bar-remove"), "click Remove");
+      const removed = { onBar: barIds().includes(target), inCommands: barList("off").includes(target), hidden: (barPref() || {}).hidden };
+      await click(`#dialog-root [data-bar-list="off"] [data-cmd="${target}"]`, `select ${target} in the Commands list`);
+      await click(barBtn("bar-add"), "click Add");
+      const added = barIds().includes(target);
+      const hidden = (barPref() || {}).hidden;
+      const res = ok(!removed.onBar && removed.inCommands && (removed.hidden || []).includes(target) && added &&
+        !(hidden || []).includes(target),
+        `command=${target} offBar=${!removed.onBar} listedAsCommand=${removed.inCommands} hiddenAfterRemove=${JSON.stringify(removed.hidden)} backOnBar=${added} hiddenAfterAdd=${JSON.stringify(hidden)} bar=${barIds().length}`);
+      await confirm("customize dialog → Apply");
+      return res;
+    } },
+    { id: "A76", name: "Moving a command swaps its place inside its own group", run: async () => {
+      const el = $('.cmdbar [data-cmd="columns"]');
+      if (!el) throw new Error("Columns is not on the bar to move");
+      const group = el.closest(".cmdbar__group");
+      const inGroup = (x) => Boolean(x) && x.closest(".cmdbar__group") === group;
+      const sib = inGroup(el.nextElementSibling) ? el.nextElementSibling : el.previousElementSibling;
+      if (!inGroup(sib)) throw new Error("Columns has no neighbour inside its own group to move against");
+      const dir = sib === el.nextElementSibling ? 1 : -1;
+      const neighbour = sib.dataset.cmd;
+      await openCustomize();
+      await click(`#dialog-root [data-bar-list="on"] [data-cmd="columns"]`, "select Columns");
+      const before = barIds(), bi = before.indexOf("columns");
+      await click(`#dialog-root [data-action="bar-move"][data-dir="${dir}"]`, `click Move ${dir > 0 ? "Down" : "Up"} against ${neighbour}`);
+      const after = barIds(), ai = after.indexOf("columns");
+      const sameSet = after.length === before.length && after.slice().sort().join() === before.slice().sort().join();
+      const swapped = after.indexOf(neighbour) === bi && ai === bi + dir && sameSet;
+      const sameGroup = (() => {
+        const a = $('.cmdbar [data-cmd="columns"]'), b = $(`.cmdbar [data-cmd="${neighbour}"]`);
+        return Boolean(a && b && a.closest(".cmdbar__group") === b.closest(".cmdbar__group"));
+      })();
+      await click('#dialog-root [data-bar-list="on"] [data-cmd="columns"]', "re-select Columns");
+      await click(`#dialog-root [data-action="bar-move"][data-dir="${-dir}"]`, "move back to the shipped place");
+      const restored = barIds().join() === before.join();
+      return ok(swapped && sameGroup && restored && ((barPref() || {}).order || []).length > 0,
+        `swapped=${neighbour}↔columns direction=${dir > 0 ? "down" : "up"} index=${bi}→${ai} sameSet=${sameSet} stillInOneGroup=${sameGroup} savedOrder=${((barPref() || {}).order || []).length} restored=${restored} groups=${$$(".cmdbar__group").length}`);
+    } },
+    { id: "A77", name: "Moving past the edge of a group is refused and says why", run: async () => {
+      const col = $('.cmdbar [data-cmd="columns"]');
+      if (!col) throw new Error("Columns is not on the bar; the group head cannot be located");
+      const group = col.closest(".cmdbar__group");
+      const head = $$("[data-cmd]", group)[0];
+      const label = txt($(".cmdbar__label", group));
+      if (!head) throw new Error("the Format group renders no command to move");
+      await openCustomize();
+      await click(`#dialog-root [data-bar-list="on"] [data-cmd="${head.dataset.cmd}"]`, `select ${head.dataset.cmd} (the ${label} group head)`);
+      clearToasts();
+      const before = barIds();
+      await click('#dialog-root [data-action="bar-move"][data-dir="-1"]', "click Move Up on the group head");
+      const after = barIds();
+      const toast = toasts();
+      return ok(before.join() === after.join() && /already first or last/i.test(toast),
+        `group="${label}" head=${head.dataset.cmd} order unchanged=${before.join() === after.join()} index=${before.indexOf(head.dataset.cmd)}→${after.indexOf(head.dataset.cmd)} toast="${toast}"`);
+    } },
+    { id: "A78", name: "Text labels can be switched off without losing the accessible names", run: async () => {
+      await openCustomize();
+      await clickBox(barBoxSel("bar-text"), false, "uncheck Show Text Labels");
+      const undo = $('.cmdbar [data-cmd="undo"]');
+      const iconOnly = { text: txt(undo), cls: undo ? undo.className : "", aria: undo ? undo.getAttribute("aria-label") : null, span: !!(undo && $("span", undo)) };
+      const nameless = $$(".cmdbar [data-cmd]").filter((b) => !b.getAttribute("aria-label") && !txt(b)).length;
+      const btns = $$(".cmdbar .cmd-btn").length;
+      const icons = $$(".cmdbar .cmd-btn svg").length;
+      await clickBox(barBoxSel("bar-text"), true, "re-check Show Text Labels");
+      const back = txt($('.cmdbar [data-cmd="undo"]'));
+      return ok(iconOnly.text === "" && /cmd-btn--icon/.test(iconOnly.cls) && !iconOnly.span && iconOnly.aria === "Undo" &&
+        nameless === 0 && icons === btns && back === "Undo" && (barPref() || {}).text === true,
+        `iconOnlyText="${iconOnly.text}" class="${iconOnly.cls}" aria="${iconOnly.aria}" namelessButtons=${nameless} icons=${icons}/${btns} labelsBack="${back}" text=${(barPref() || {}).text}`);
+    } },
+    { id: "A79", name: "Locking the bar blocks position moves, states why, and still allows add/remove", run: async () => {
+      await openCustomize();
+      await clickBox(barBoxSel("bar-lock"), true, "tick Lock the Toolbars");
+      await click('#dialog-root [data-bar-list="on"] [data-cmd="columns"]', "select Columns");
+      const mv = $$('#dialog-root [data-action="bar-move"]');
+      const disabled = mv.length === 2 && mv.every((b) => b.disabled);
+      const why = mv.map((b) => b.getAttribute("title")).join("|");
+      const before = barIds();
+      await click(mv[0], "try the disabled Move Up anyway");
+      const blocked = barIds().join() === before.join();
+      await click(barBtn("bar-remove"), "click Remove while locked");
+      const removed = !barIds().includes("columns");
+      await click(barBtn("bar-add"), "click Add to put it back");
+      const back = barIds().includes("columns");
+      await clickBox(barBoxSel("bar-lock"), false, "untick Lock the Toolbars");
+      const p = barPref() || {};
+      return ok(disabled && blocked && removed && back && p.locked === false,
+        `moveButtonsDisabled=${disabled} reason="${why}" clickChangedBar=${!blocked} removeFromBarWhileLocked=${removed} addedBack=${back} locked=${p.locked} — the lock covers positions only, which is what the Help page locks`);
+    } },
+    { id: "A80", name: "Reset to Defaults returns the shipped bar and clears the saved choices", run: async () => {
+      const shipped = barIds().join();
+      const target = barIds().find((id) => ["filters", "group-sort", "bar-styles"].includes(id));
+      if (!target) throw new Error("no removable command is on the bar to dirty the state with");
+      await openCustomize();
+      await click(`#dialog-root [data-bar-list="on"] [data-cmd="${target}"]`, `take ${target} off the bar first`);
+      await click(barBtn("bar-remove"), "click Remove");
+      await clickBox(barBoxSel("bar-text"), false, "uncheck Show Text Labels");
+      await clickBox(barBoxSel("bar-lock"), true, "tick Lock the Toolbars");
+      const dirty = barIds();
+      clearToasts();
+      await click(barBtn("bar-reset"), "click Reset to Defaults");
+      const fixed = barIds();
+      const p = barPref() || {};
+      const toast = toasts();
+      const res = ok(dirty.join() !== shipped && fixed.join() === shipped && !(p.hidden || []).length && !(p.order || []).length &&
+        p.text === true && p.locked === false && /shipped set of commands/i.test(toast),
+        `bar=${dirty.length}→${fixed.length} dirty=${dirty.join() !== shipped} restored=${fixed.join() === shipped} hidden=${JSON.stringify(p.hidden)} order=${(p.order || []).length} text=${p.text} locked=${p.locked} toast="${toast}"`);
+      await confirm("customize dialog → Apply");
+      return res;
+    } },
+    /* The customization is one preference for Engineering as a whole — the product stores it in the
+       user profile, not per screen — so a choice made on one screen still applies on the next, and a
+       command hidden elsewhere stays listed so it can be restored. A81 follows on purpose: it leaves
+       the hand-off state that the reload phase reads. */
+    { id: "A83", name: "The bar is one Engineering-wide preference, not one per page", run: async () => {
+      await go("#/engineering/activities");
+      if (((barPref() || {}).hidden || []).length) {
+        await openCustomize();
+        await click(barBtn("bar-reset"), "clear an earlier customization first");
+        await confirm("customize dialog → Apply");
+      }
+      await openCustomize();
+      await click('#dialog-root [data-bar-list="on"] [data-cmd="toolbars"]', "take Toolbars off the bar on the Activities page");
+      await click(barBtn("bar-remove"), "click Remove");
+      await confirm("customize dialog → Apply");
+      const here = ((barPref() || {}).hidden || []).slice();
+      await go("#/engineering/baselines");
+      const there = barIds();
+      await openCustomize();
+      await click('#dialog-root [data-bar-list="on"] [data-cmd="add-activity"]', "take Add activity off the bar on the Baselines page");
+      await click(barBtn("bar-remove"), "click Remove");
+      const both = ((barPref() || {}).hidden || []).slice().sort().join();
+      const restorable = barList("off").includes("toolbars");
+      clearToasts();
+      await click(barBtn("bar-reset"), "click Reset to Defaults so the phases that follow see the shipped bar");
+      await confirm("customize dialog → Apply");
+      await go("#/engineering/activities");
+      return ok(!there.includes("toolbars") && here.join() === "toolbars" && both === "add-activity,toolbars" &&
+        restorable && barIds().includes("toolbars") && !((barPref() || {}).hidden || []).length,
+        `hiddenOnActivities=${JSON.stringify(here)} toolbarsOnBaselines=${there.includes("toolbars")} hiddenAfterSecondRemove=[${both}] listedForRestore=${restorable} restored=${barIds().length} commands`);
+    } },
+    { id: "A81", name: "A customized bar is left in place for the reload phase", run: async () => {
+      await openCustomize();
+      await click('#dialog-root [data-bar-list="on"] [data-cmd="filters"]', "take Filters off the bar");
+      await click(barBtn("bar-remove"), "click Remove");
+      await click('#dialog-root [data-bar-list="on"] [data-cmd="bar-styles"]', "select Bar styles");
+      await click('[data-action="bar-move"][data-dir="1"]', "click Move Down");
+      await confirm("customize dialog → Apply");
+      const ids = barIds(), p = barPref() || {};
+      return ok(!ids.includes("filters") && (p.hidden || []).join() === "filters" &&
+        ids.indexOf("bar-styles") > ids.indexOf("group-sort"),
+        `bar=${ids.length} hidden=${JSON.stringify(p.hidden)} order=${(p.order || []).join(",").slice(0, 90)} barStyles=${ids.indexOf("bar-styles")} after groupSort=${ids.indexOf("group-sort")} — A82 reads the same bar after the document reloads`);
     } },
     { id: "A27", name: "Undo restores the previous view state", run: async () => {
       await collapse("CW-200");
@@ -887,6 +1088,21 @@
       const res = ok(t.view === false && viewbar === 0 && chip, `stored=${JSON.stringify(t)} viewbar=${viewbar} restoreChip=${chip}`);
       await restoreToolbars();
       return res;
+    } },
+    { id: "A82", name: "Command bar customization survives a reload", run: async () => {
+      await go("#/engineering/activities");
+      const ids = barIds(), p = barPref() || {};
+      const swapped = ids.indexOf("bar-styles") > ids.indexOf("group-sort");
+      await openCustomize();
+      const listedOff = barList("off").includes("filters");
+      await click('#dialog-root [data-bar-list="off"] [data-cmd="filters"]', "select Filters in the Commands list");
+      await click(barBtn("bar-add"), "click Add to put Filters back on the bar");
+      await click(barBtn("bar-reset"), "click Reset to Defaults so the later phases start from the shipped bar");
+      await confirm("customize dialog → Apply");
+      const after = barPref() || {};
+      return ok(!ids.includes("filters") && (p.hidden || []).includes("filters") && listedOff && swapped &&
+        barIds().includes("filters") && !(after.hidden || []).length && !(after.order || []).length && after.text === true,
+        `barAfterReload=${ids.length} hidden=${JSON.stringify(p.hidden)} stillMissingFilters=${!ids.includes("filters")} savedOrderKept=${swapped} listedInCommands=${listedOff} addedBack=${barIds().includes("filters")} prefsAfterReset=${JSON.stringify(after)}`);
     } },
   ];
 
