@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-05T03:59:12.198Z",
+  "generatedAt": "2026-12-05T05:13:33.668Z",
   "base": "http://localhost:4173/",
-  "passed": 95,
-  "total": 95,
+  "passed": 99,
+  "total": 99,
   "errors": 0,
   "environment": {
     "acceptanceReference": "the prototype local preview on http://localhost:4173 (this design line), not the official product Preview",
@@ -17,8 +17,8 @@
       "__cubiEngPhases"
     ],
     "phases": {
-      "main": 82,
-      "reload": 5,
+      "main": 85,
+      "reload": 6,
       "mobile": 6,
       "rtl": 1,
       "nudge": 1
@@ -30,19 +30,14 @@
       "dir": "ltr",
       "lang": "en",
       "theme": "light",
-      "cmdBar": {
-        "hidden": [],
-        "order": [],
-        "text": true,
-        "locked": false
-      }
+      "activities": 17
     },
     "geometryNote": "The automation tab runs unattached, so window.innerWidth/innerHeight read 0 and viewport-relative rects are not usable. Every geometry assertion in this run is box-relative (element scrollWidth/clientWidth, or an element edge compared with its own container edge), and the checks that rely on it print the box sizes so a zero-width measurement cannot pass silently.",
-    "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors. The Command Bar checks need that order: A81 leaves a customized bar that only a real page reload can prove is a saved preference, so the reload phase is run after reloading the page and exactly once (running it twice resets the bar in A82 and makes A64/A67/A82 report the state the first pass consumed). The main phase now normalizes the bar first: if the stored command-bar preference is not the shipped one it opens Customize Bar, clicks Reset to Defaults and applies, so A74-A81 cannot inherit a bar edited by an earlier session. Package 4 adds A84-A93 and one reload check (A92). A92prep runs last in the main phase: it opens the Details panel on A410/Relationships so A92 can prove the panel, tab and activity survive the real reload. The harness driver must re-read the checks file before every injection; a stale in-memory copy once reported an old A89 failure that had already been fixed.",
+    "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors. The Command Bar checks need that order: A81 leaves a customized bar that only a real page reload can prove is a saved preference, so the reload phase is run after reloading the page and exactly once (running it twice resets the bar in A82 and makes A64/A67/A82 report the state the first pass consumed). The main phase now normalizes the bar first: if the stored command-bar preference is not the shipped one it opens Customize Bar, clicks Reset to Defaults and applies, so A74-A81 cannot inherit a bar edited by an earlier session. Package 4 adds A84-A93 and one reload check (A92). A92prep runs last in the main phase: it opens the Details panel on A410/Relationships so A92 can prove the panel, tab and activity survive the real reload. The harness driver must re-read the checks file before every injection; a stale in-memory copy once reported an old A89 failure that had already been fixed. Package 5 adds A94-A97: add/edit/delete activity (and undo/redo) are session-only and end with the project back at its 17 shipped activities, so A40/A64 keep their counts; A97 proves the reload restores the shipped project.",
     "testLayers": {
-      "ui": "in-page functional checks A01-A93 (this file)",
+      "ui": "in-page functional checks A01-A97 (this file)",
       "logic": "pure CPM tests C01-C15 in engineering-cpm-tests-2026-12-05.json",
-      "backend": "none — the prototype is a static page with no API, database or auth; nothing is claimed for a backend"
+      "backend": "none — static page, no API/database/auth; nothing claimed for a backend"
     }
   },
   "logicTests": {
@@ -58,14 +53,14 @@
     "items": []
   },
   "network": {
-    "requests": 17,
+    "requests": 64,
     "requestsOnFinalLoad": 16,
     "failed": [],
     "non2xx": 0,
     "statuses": [
       200
     ],
-    "counting": "the preserved log held 17 requests for the run; each load pulls the document plus 15 assets (9 ES modules now, including cpm.js, 3 stylesheets, 1 logo, 2 fonts) = 16, and every logged request answered 200."
+    "counting": "preserved log held 64 requests; each load is the document plus 15 assets = 16, all 200."
   },
   "results": [
     {
@@ -546,7 +541,7 @@
       ]
     },
     {
-      "detail": "device=mobile overflowX=auto buttons=21/22 clipped=0 scroll=1914>285 cards=36 (wbs=19 act=17) grid=hidden",
+      "detail": "device=mobile overflowX=auto buttons=22/23 clipped=0 scroll=1976>285 cards=36 (wbs=19 act=17) grid=hidden",
       "id": "A42",
       "name": "Mobile shows the workspace as cards under a reachable command bar",
       "pass": true,
@@ -599,7 +594,7 @@
       ]
     },
     {
-      "detail": "items=9 missing=none list=Open details↵ / Relationships / Codes & UDF / Cut / Copy / Paste / Copy activity ID / Set baseline / Delete",
+      "detail": "items=10 missing=none list=Open details↵ / Relationships / Codes & UDF / Cut / Copy / Paste / Duplicate activity / Copy activity ID / Set baseline / Delete activity",
       "id": "A47",
       "name": "Activity right-click menu exposes the command set",
       "pass": true,
@@ -708,7 +703,7 @@
       ]
     },
     {
-      "detail": "groups=5 buttons=22 hidden=undefined savedOrder=0",
+      "detail": "groups=5 buttons=23 hidden=undefined savedOrder=0",
       "id": "A55",
       "name": "Command bar carries the documented groups",
       "pass": true,
@@ -877,7 +872,7 @@
       ]
     },
     {
-      "detail": "device=mobile cards=19 listBox=270/270 cardW=254 outsideList=0 clippedCards=0 hScroll=0px clippedBtns=0/21 table=replaced by cards vScroll=1649>16",
+      "detail": "device=mobile cards=19 listBox=270/270 cardW=254 outsideList=0 clippedCards=0 hScroll=0px clippedBtns=0/22 table=replaced by cards vScroll=1649>16",
       "id": "A69",
       "name": "WBS explorer shows the hierarchy as cards on a phone",
       "pass": true,
@@ -939,7 +934,7 @@
       ]
     },
     {
-      "detail": "bar=23 listed=23 missing=none extra=none sameOrder=true add/remove/move disabled before a pick=true,true,true itemLabels=23 note=\"Saved as a preference on this device, the way the product ke…\"",
+      "detail": "bar=24 listed=24 missing=none extra=none sameOrder=true add/remove/move disabled before a pick=true,true,true itemLabels=24 note=\"Saved as a preference on this device, the way the product ke…\"",
       "id": "A74",
       "name": "Customize Bar lists the bar and gates its actions until a command is picked",
       "pass": true,
@@ -950,7 +945,7 @@
       ]
     },
     {
-      "detail": "command=bar-styles offBar=true listedAsCommand=true hiddenAfterRemove=[\"bar-styles\"] backOnBar=true hiddenAfterAdd=[] bar=23",
+      "detail": "command=bar-styles offBar=true listedAsCommand=true hiddenAfterRemove=[\"bar-styles\"] backOnBar=true hiddenAfterAdd=[] bar=24",
       "id": "A75",
       "name": "A command can be taken off the bar and put back",
       "pass": true,
@@ -965,7 +960,7 @@
       ]
     },
     {
-      "detail": "swapped=filters↔columns direction=down index=17→18 sameSet=true stillInOneGroup=true savedOrder=23 restored=true groups=5",
+      "detail": "swapped=filters↔columns direction=down index=18→19 sameSet=true stillInOneGroup=true savedOrder=24 restored=true groups=5",
       "id": "A76",
       "name": "Moving a command swaps its place inside its own group",
       "pass": true,
@@ -979,7 +974,7 @@
       ]
     },
     {
-      "detail": "group=\"Format\" head=bar-styles order unchanged=true index=15→15 toast=\"Customize BarThis command is already first or last in its group.\"",
+      "detail": "group=\"Format\" head=bar-styles order unchanged=true index=16→16 toast=\"Customize BarThis command is already first or last in its group.\"",
       "id": "A77",
       "name": "Moving past the edge of a group is refused and says why",
       "pass": true,
@@ -991,7 +986,7 @@
       ]
     },
     {
-      "detail": "iconOnlyText=\"\" class=\"cmd-btn cmd-btn--icon\" aria=\"Undo\" namelessButtons=0 icons=22/22 labelsBack=\"Undo\" text=true",
+      "detail": "iconOnlyText=\"\" class=\"cmd-btn cmd-btn--icon\" aria=\"Undo\" namelessButtons=0 icons=23/23 labelsBack=\"Undo\" text=true",
       "id": "A78",
       "name": "Text labels can be switched off without losing the accessible names",
       "pass": true,
@@ -1019,7 +1014,7 @@
       ]
     },
     {
-      "detail": "bar=22→23 dirty=true restored=true hidden=[] order=0 text=true locked=false toast=\"Reset to DefaultsThe Command Bar is back to the shipped set of commands.\"",
+      "detail": "bar=23→24 dirty=true restored=true hidden=[] order=0 text=true locked=false toast=\"Reset to DefaultsThe Command Bar is back to the shipped set of commands.\"",
       "id": "A80",
       "name": "Reset to Defaults returns the shipped bar and clears the saved choices",
       "pass": true,
@@ -1035,7 +1030,7 @@
       ]
     },
     {
-      "detail": "bar=22 hidden=[\"filters\"] order=undo,cut,copy,paste,delete,eng-view-table,eng-view-split,eng-view-gantt,toggle-details,too barStyles=16 after groupSort=15 — A82 reads the same bar after the document reloads",
+      "detail": "bar=23 hidden=[\"filters\"] order=undo,redo,cut,copy,paste,delete,eng-view-table,eng-view-split,eng-view-gantt,toggle-detail barStyles=17 after groupSort=16 — A82 reads the same bar after the document reloads",
       "id": "A81",
       "name": "A customized bar is left in place for the reload phase",
       "pass": true,
@@ -1050,7 +1045,7 @@
       ]
     },
     {
-      "detail": "barAfterReload=22 hidden=[\"filters\"] stillMissingFilters=true savedOrderKept=true listedInCommands=true addedBack=true prefsAfterReset={\"text\":true,\"hidden\":[],\"order\":[],\"locked\":false}",
+      "detail": "barAfterReload=23 hidden=[\"filters\"] stillMissingFilters=true savedOrderKept=true listedInCommands=true addedBack=true prefsAfterReset={\"text\":true,\"hidden\":[],\"order\":[],\"locked\":false}",
       "id": "A82",
       "name": "Command bar customization survives a reload",
       "pass": true,
@@ -1064,7 +1059,7 @@
       ]
     },
     {
-      "detail": "hiddenOnActivities=[\"toolbars\"] toolbarsOnBaselines=false hiddenAfterSecondRemove=[add-activity,toolbars] listedForRestore=true restored=23 commands",
+      "detail": "hiddenOnActivities=[\"toolbars\"] toolbarsOnBaselines=false hiddenAfterSecondRemove=[add-activity,toolbars] listedForRestore=true restored=24 commands",
       "id": "A83",
       "name": "The bar is one Engineering-wide preference, not one per page",
       "pass": true,
@@ -1207,6 +1202,69 @@
         "switch that lag to the 24-hour calendar",
         "restore the project calendar",
         "restore lag 0"
+      ]
+    },
+    {
+      "detail": "before=17 after=18 bars=35→36 row=\"|A620|Platform screen doors|SY-600|5 d|20 Nov\" dupToast=\"Activity editorThat activity ID already exists.\" still=18",
+      "id": "A94",
+      "name": "An activity is added to the project from the command bar",
+      "pass": true,
+      "steps": [
+        "main",
+        "close details",
+        "click Add activity",
+        "name the new activity",
+        "duration 5 days",
+        "start 2026-11-20",
+        "WBS element SY-600",
+        "add activity → Save",
+        "click Add activity for the duplicate test",
+        "reuse the existing ID A620",
+        "name the duplicate",
+        "add activity → Save (expected refusal)"
+      ]
+    },
+    {
+      "detail": "finish@3=Finish24 Nov 2026 status=Active rowPct=50% bad=\"Activity editorDuration must be a whole number of days (0-99\" restored=3 milestoneDuration=0 backToTask=0",
+      "id": "A95",
+      "name": "Activity duration, start, percent and type are edited in Details",
+      "pass": true,
+      "steps": [
+        "main",
+        "open the new activity's details",
+        "duration → 3",
+        "start → 2026-12-01",
+        "percent complete → 50",
+        "type letters into duration",
+        "type → milestone",
+        "type → task"
+      ]
+    },
+    {
+      "detail": "start=18 confirm=true delete=17 undo=18 redo=17 final=17",
+      "id": "A96",
+      "name": "Delete, undo and redo work on project data",
+      "pass": true,
+      "steps": [
+        "main",
+        "right-click the new activity",
+        "choose Delete activity",
+        "delete activity → Delete",
+        "click Undo in the command bar",
+        "click Redo in the command bar",
+        "click Undo again to bring it back",
+        "right-click the restored activity",
+        "delete it for good",
+        "delete activity → Delete"
+      ]
+    },
+    {
+      "detail": "activities=17 stray= storedActivities=none",
+      "id": "A97",
+      "name": "Session activity edits are not persisted: a reload restores the shipped project",
+      "pass": true,
+      "steps": [
+        "reload"
       ]
     }
   ]

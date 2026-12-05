@@ -20,14 +20,14 @@ its checks - and an evidence id that does not exist or did not pass makes the ge
 | status | topics |
 | --- | --- |
 | done | 84 |
-| partial | 254 |
-| open | 571 |
+| partial | 234 |
+| open | 591 |
 | **total** | **909** |
 
 | chapter | topics | done | partial | open |
 | --- | --- | --- | --- | --- |
 | 2 Getting Started | 89 | 13 | 58 | 18 |
-| 3 Structuring Projects | 172 | 15 | 62 | 95 |
+| 3 Structuring Projects | 172 | 15 | 42 | 115 |
 | 4 Working with the EPS | 18 | 0 | 0 | 18 |
 | 5 Developing Projects | 122 | 16 | 41 | 65 |
 | 6 Managing Projects | 122 | 3 | 24 | 95 |
@@ -175,7 +175,7 @@ One row per Help section, with the reason that drives every default in it.
 | 3 Structuring Projects § Setting up and starting to work with the EPS | 8 | 0 | 0 | 8 | Reference/overview page for Setting up and starting to work with the EPS; no matching surface in the Engineering prototype. EPS/OBS administration is  |
 | 3 Structuring Projects § Defining the WBS | 18 | 7 | 6 | 5 | WBS and Activity are distinct row types over one shared model. |
 | 3 Structuring Projects § Working with and defining the OBS | 17 | 0 | 0 | 17 | OBS is an administrative structure; no Engineering surface exists for it. |
-| 3 Structuring Projects § Defining Project, Resource, and Activity Codes | 61 | 5 | 30 | 26 | Reference/overview page for Defining Project, Resource, and Activity Codes; no matching surface in the Engineering prototype. Project-scope code dicti |
+| 3 Structuring Projects § Defining Project, Resource, and Activity Codes | 61 | 5 | 10 | 46 | Reference/overview page for Defining Project, Resource, and Activity Codes; no matching surface in the Engineering prototype. Project-scope code dicti |
 | 3 Structuring Projects § Defining Custom Fields | 5 | 3 | 1 | 1 | Defined fields render in the Codes tab; creating a field writes to the project definition. |
 | 3 Structuring Projects § Defining Calendars | 23 | 0 | 16 | 7 | Reference/overview page for Defining Calendars; no matching surface in the Engineering prototype. Calendar page, activity calendar field and non-worki |
 | 3 Structuring Projects § Defining Resources and Roles | 36 | 0 | 9 | 27 | Reference/overview page for Defining Resources and Roles; no matching surface in the Engineering prototype. Resources page and the Details Resources t |
@@ -256,7 +256,7 @@ One row per Help section, with the reason that drives every default in it.
 
 ## Remaining items
 
-571 topics have no prototype behaviour. Grouped by why:
+591 topics have no prototype behaviour. Grouped by why:
 
 | topics | reason |
 | --- | --- |
@@ -265,10 +265,10 @@ One row per Help section, with the reason that drives every default in it.
 | 87 | Surfaces with no Engineering prototype equivalent — Activity Network, Trace Logic, profiles and spreadsheets, Resource Analysis, print pagination. |
 | 76 | Project registers (issues, risks, thresholds, work products, documents, steps, notebooks, reflections) — outside the Engineering prototype. |
 | 55 | Server and desktop tooling — Global Change, services, approvals, checkers; no prototype surface. |
+| 50 | Global/EPS activity-code administration and value colours — needs a product decision before any colour leaves the approved palette. |
 | 39 | Resource and role pool administration, curves and profiles — Resources-workspace scope. |
 | 34 | EPS/OBS and project-level configuration — owned by the Enterprise workspace; Engineering only consumes the resolved values. |
 | 31 | Product shell and multi-project behaviours (window management, wizards, HTML editor, remote/multiple projects) — no web analogue here. |
-| 30 | Global/EPS activity-code administration and value colours — needs a product decision before any colour leaves the approved palette. |
 | 18 | Future-period bucket planning — a product planning tool with no prototype surface. |
 | 14 | Other — no prototype behaviour and no single owning area. |
 | 2 | Toolbar and menu customisation, saved layouts and user preference files — product preference storage. |

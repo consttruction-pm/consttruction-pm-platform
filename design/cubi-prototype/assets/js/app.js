@@ -5,10 +5,10 @@
 
 import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
 import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines } from "./data.js";
-import { workingDaysBetween } from "./i18n.js";
+import { workingDaysBetween, addWorkingDays } from "./i18n.js";
 import { renderWorkbench, statusBadge, esc, icon } from "./screens-core.js";
 import { renderEngineering, renderActivityDrawer, cmdbarRegistry, cmdbarLabel } from "./screens-eng.js";
-import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes } from "./eng-model.js";
+import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes, rebuildModel } from "./eng-model.js";
 import { validateLink, LAG_LIMIT } from "./cpm.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 
@@ -641,24 +641,54 @@ function closeDrawers() {
   render();
 }
 
-/* Display-only undo stack for Engineering view state. */
+/* Undo/redo for Engineering state — view keys and the session project data (activities, links,
+   per-activity meta). Data edits are session-only: a reload returns the shipped project (D-33). */
 let engUndo = [];
+let engRedo = [];
 const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork", "showLegend", "toolbars", "edits", "clipMarked"];
+function dataSnapshot() {
+  return {
+    acts: activities.map((a) => ({ ...a, name: { ...a.name } })),
+    links: state.eng.links.map((l) => ({ ...l })),
+    meta: JSON.parse(JSON.stringify(state.eng.meta || {})),
+  };
+}
+function restoreData(d) {
+  activities.length = 0;
+  for (const a of d.acts) activities.push(a);
+  state.eng.links = d.links.map((l) => ({ ...l }));
+  state.eng.meta = JSON.parse(JSON.stringify(d.meta));
+  rebuildModel();
+}
 function pushUndo() {
   const snap = {};
   for (const k of ENG_SNAPSHOT_KEYS) snap[k] = JSON.parse(JSON.stringify(state.eng[k] ?? null));
+  snap.data = dataSnapshot();
   engUndo.push(snap);
   if (engUndo.length > 40) engUndo.shift();
+  engRedo = [];
   return snap;
 }
 function undoEng() {
   const snap = engUndo.pop();
   if (!snap) { toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoEmpty"), "info"); return; }
-  for (const [k, v] of Object.entries(snap)) if (v !== null) state.eng[k] = v;
+  engRedo.push({ keys: Object.fromEntries(ENG_SNAPSHOT_KEYS.map((k) => [k, JSON.parse(JSON.stringify(state.eng[k] ?? null))])), data: dataSnapshot() });
+  for (const [k, v] of Object.entries(snap)) if (k !== "data" && v !== null) state.eng[k] = v;
+  if (snap.data) restoreData(snap.data);
   if (snap.rows) restoreRows(snap.rows);
   saveEngView();
   render();
   toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoDone"), "success");
+}
+function redoEng() {
+  const snap = engRedo.pop();
+  if (!snap) { toast(t(state.lang, "eng.redo"), t(state.lang, "eng.redoEmpty"), "info"); return; }
+  engUndo.push({ ...snap.keys, data: dataSnapshot() });
+  for (const [k, v] of Object.entries(snap.keys)) if (v !== null) state.eng[k] = v;
+  restoreData(snap.data);
+  saveEngView();
+  render();
+  toast(t(state.lang, "eng.redo"), t(state.lang, "eng.redoDone"), "success");
 }
 function selectedEditIds() {
   if (state.eng.checked.length) return [...state.eng.checked];
@@ -1263,26 +1293,182 @@ function columnDialog() {
   });
 }
 
+/* ---------------- Activity authoring (session-only CRUD) ---------------- */
+
+function nextActivityId() {
+  const nums = activities.map((a) => Number((a.id.match(/^A(\d+)$/) || [])[1])).filter(Number.isFinite);
+  return "A" + String(Math.max(0, ...nums, 600) + 10).padStart(3, "0");
+}
+
+/** Validate one or more edited fields; returns { error } or { patch, finishFrom } . */
+function activityPatch(fields, editingId) {
+  const L = state.lang;
+  const patch = {};
+  if ("id" in fields) {
+    const id = String(fields.id || "").trim().toUpperCase();
+    if (!/^[A-Z]\d{2,3}$/.test(id)) return { error: t(L, "eng.badActivityId") };
+    if (activities.some((a) => a.id === id && a.id !== editingId)) return { error: t(L, "eng.duplicateActivityId") };
+    patch.id = id;
+  }
+  if ("name" in fields) {
+    const name = String(fields.name || "").trim();
+    if (!name) return { error: t(L, "eng.badActivityName") };
+    patch.name = { en: name, fa: name };
+  }
+  if ("duration" in fields) {
+    const n = Number(fields.duration);
+    if (!Number.isInteger(n) || n < 0 || n > 999) return { error: t(L, "eng.badDuration") };
+    patch.duration = n;
+  }
+  if ("pct" in fields) {
+    const n = Number(fields.pct);
+    if (!Number.isInteger(n) || n < 0 || n > 100) return { error: t(L, "eng.badPct") };
+    patch.pct = n;
+  }
+  if ("start" in fields) {
+    const s = String(fields.start || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(`${s}T00:00:00Z`))) return { error: t(L, "eng.badDate") };
+    patch.start = s;
+  }
+  if ("finish" in fields) {
+    const f = String(fields.finish || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(f + "T00:00:00Z"))) return { error: t(L, "eng.badDate") };
+    patch.finish = f;
+  }
+  if ("node" in fields) {
+    if (!nodesById.has(fields.node)) return { error: t(L, "eng.badNode") };
+    patch.node = fields.node;
+    patch.wbs = fields.node;
+  }
+  if ("kind" in fields) {
+    if (!["task", "milestone"].includes(fields.kind)) return { error: t(L, "eng.badKind") };
+    patch.kind = fields.kind;
+    if (fields.kind === "milestone") patch.duration = 0;
+  }
+  return { patch };
+}
+
+function finishOf(a) {
+  return a.duration ? addWorkingDays(a.start, a.duration - 1) : a.start;
+}
+
+function addActivity(fields) {
+  const L = state.lang;
+  const check = activityPatch({ ...fields, id: fields.id || nextActivityId() }, null);
+  if (check.error) return check.error;
+  const p = check.patch;
+  pushUndo();
+  const a = {
+    id: p.id, wbs: p.node || "W6", name: p.name, duration: p.duration ?? 0, pct: p.pct ?? 0,
+    start: p.start, finish: "2026-09-21", baselineFinish: "2026-09-21", float: 0, cost: 0,
+    status: (p.pct || 0) >= 100 ? "complete" : (p.pct || 0) > 0 ? "active" : "planned",
+    critical: false, kind: p.kind || "task",
+  };
+  a.node = p.node || "W6";
+  a.finish = finishOf(a);
+  a.baselineFinish = a.finish;
+  activities.push(a);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.activityEditor"), t(L, "eng.activityAdded", { id: a.id }));
+  return null;
+}
+
+function editActivity(id, fields) {
+  const L = state.lang;
+  const a = activities.find((x) => x.id === id);
+  if (!a) return t(L, "eng.activityMissing");
+  const check = activityPatch(fields, id);
+  if (check.error) return check.error;
+  pushUndo();
+  Object.assign(a, check.patch);
+  if (check.patch.finish) {
+    if (a.start > check.patch.finish) { a.start = check.patch.finish; }
+    a.finish = check.patch.finish;
+    a.duration = Math.max(1, workingDaysBetween(a.start, a.finish) + 1);
+    a.baselineFinish = a.finish;
+  } else if ("duration" in check.patch || "start" in check.patch || "kind" in check.patch) {
+    a.finish = finishOf(a);
+    a.baselineFinish = a.finish;
+  }
+  if (check.patch.pct !== undefined) {
+    a.status = a.pct >= 100 ? "complete" : a.pct > 0 ? "active" : "planned";
+  }
+  if (check.patch.id && state.eng.selectedId === id) state.eng.selectedId = check.patch.id;
+  rebuildModel();
+  render();
+  toast(t(L, "eng.activityEditor"), t(L, "eng.activitySaved"));
+  return null;
+}
+
+function deleteActivity(id) {
+  const L = state.lang;
+  const a = activities.find((x) => x.id === id);
+  if (!a) return;
+  const n = state.eng.links.filter((l) => l.from === id || l.to === id).length;
+  openDialog({
+    title: t(L, "eng.deleteActivity"),
+    subtitle: `${a.id} — ${tr(L, a.name)}`,
+    tone: "danger",
+    iconName: "trash",
+    body: `<p>${esc(t(L, "eng.deleteActivityNote", { n }))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.delete"),
+    autofocus: "cancel",
+    onConfirm: () => {
+      pushUndo();
+      const at = activities.findIndex((x) => x.id === id);
+      activities.splice(at, 1);
+      state.eng.links = state.eng.links.filter((l) => l.from !== id && l.to !== id);
+      if (state.eng.selectedId === id) state.eng.selectedId = activities[Math.min(at, activities.length - 1)]?.id || null;
+      rebuildModel();
+      render();
+      toast(t(L, "eng.deleteActivity"), t(L, "eng.activityDeleted", { id }));
+    },
+  });
+}
+
+function duplicateActivity(id) {
+  const L = state.lang;
+  const src = activities.find((x) => x.id === id);
+  if (!src) return;
+  pushUndo();
+  const copy = {
+    ...src, id: nextActivityId(),
+    name: { en: `${src.name.en} (copy)`, fa: `${src.name.fa} (کپی)` },
+    pct: 0, status: "planned", critical: false, float: 0,
+    start: src.start, finish: src.finish, baselineFinish: src.baselineFinish,
+  };
+  activities.push(copy);
+  state.eng.selectedId = copy.id;
+  rebuildModel();
+  render();
+  toast(t(L, "eng.duplicateActivity"), t(L, "eng.activityAdded", { id: copy.id }));
+}
+
 function addActivityDialog() {
   const L = state.lang;
+  const nodes = wbsNodes.map((n) => `<option value="${esc(n.id)}" ${n.id === "W6" ? "selected" : ""}>${esc(n.code)} · ${esc(tr(L, n.name))}</option>`).join("");
   openDialog({
     title: t(L, "eng.activityEditor"),
-    subtitle: `${project.id} · ${t(L, "common.demoOnly")}`,
+    subtitle: `${project.id} · ${t(L, "eng.sessionOnlyShort")}`,
     iconName: "plus",
     body: `
-      <div class="context-note" style="margin-bottom:12px">${icon("lock", "icon-sm")}<span>${esc(t(L, "eng.editDisabled"))}</span></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <label class="field"><span class="field-label">${esc(t(L, "common.activityId"))}</span><input class="input" value="A620" /></label>
-        <label class="field"><span class="field-label">${esc(t(L, "common.type"))}</span><select class="select"><option>Task dependent</option><option>Resource dependent</option><option>${esc(t(L, "common.milestone"))}</option></select></label>
-        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "common.activityName"))}</span><input class="input" value="Platform screen doors — installation" /></label>
-        <label class="field"><span class="field-label">${esc(t(L, "common.duration"))}</span><input class="input" value="12" inputmode="numeric" /></label>
-        <label class="field"><span class="field-label">${esc(t(L, "eng.tabCalendars"))}</span><select class="select"><option>5-Day Workweek (demo)</option></select></label>
-        <label class="field"><span class="field-label">${esc(t(L, "common.wbs"))}</span><select class="select"><option>SY-600 · Systems and commissioning</option></select></label>
-        <label class="field"><span class="field-label">${esc(t(L, "common.predecessor"))}</span><select class="select"><option>A610 — FS +0</option></select></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.activityId"))}</span><input class="input" value="${esc(nextActivityId())}" data-field="id" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.type"))}</span><select class="select" data-field="kind"><option value="task">${esc(t(L, "common.task"))}</option><option value="milestone">${esc(t(L, "common.milestone"))}</option></select></label>
+        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "common.activityName"))}</span><input class="input" value="" data-field="name" placeholder="${esc(t(L, "eng.activityNameHint"))}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.duration"))}</span><input class="input" value="10" inputmode="numeric" data-field="duration" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.start"))}</span><input class="input" value="${esc(project.dataDate)}" data-field="start" placeholder="YYYY-MM-DD" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.pctComplete"))}</span><input class="input" value="0" inputmode="numeric" data-field="pct" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.wbs"))}</span><select class="select" data-field="node">${nodes}</select></label>
       </div>
-      <div class="permission-line">${icon("info", "icon-xs")}${esc(t(L, "eng.calendarNote"))}</div>`,
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
     confirmLabel: t(L, "common.save"),
-    onConfirm: () => { closeDialog(); toast(t(L, "common.readOnly"), t(L, "eng.editDisabled"), "warning"); },
+    onConfirm: (data) => {
+      const error = addActivity(data);
+      if (error) toast(t(L, "eng.activityEditor"), error, "warning");
+    },
     autofocus: "confirm",
   });
 }
@@ -1297,11 +1483,11 @@ function activityMenu(x, y, id) {
     { action: "cut", label: t(L, "eng.cut"), icon: "cut" },
     { action: "copy", label: t(L, "eng.copy"), icon: "cite" },
     { action: "paste", label: t(L, "eng.paste"), icon: "paste", disabled: !engClipboard, title: engClipboard ? "" : t(L, "eng.clipboardEmpty") },
+    { action: "duplicate", label: t(L, "eng.duplicateActivity"), icon: "copy" },
     { action: "copyid", label: t(L, "eng.copyId"), icon: "cite" },
     { sep: true },
     { action: "baseline", label: t(L, "eng.setBaseline"), icon: "flag" },
-    { action: "delete", label: t(L, "common.delete"), icon: "trash" },
-    { labelOnly: t(L, "eng.deleteBlocked") },
+    { action: "delete-activity", label: t(L, "eng.deleteActivity"), icon: "trash" },
   ], { type: "activity", id });
 }
 
@@ -1349,7 +1535,9 @@ document.addEventListener("click", (e) => {
       } else if (item.action === "delete") {
         state.eng.checked = [meta.id];
         deleteSelection();
-      } else if (item.action === "baseline") blockedWrite("eng.setBaseline");
+      } else if (item.action === "delete-activity") deleteActivity(meta.id);
+      else if (item.action === "duplicate") duplicateActivity(meta.id);
+      else if (item.action === "baseline") blockedWrite("eng.setBaseline");
     } else if (meta.type === "node") {
       if (item.action === "toggle") toggleWbsBranch(meta.id);
       else if (item.action === "expandAll") setAllBranches(false);
@@ -1400,6 +1588,7 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "undo": undoEng(); break;
+    case "redo": redoEng(); break;
     case "cut": copySelection("cut"); break;
     case "copy": copySelection("copy"); break;
     case "paste": pasteClipboard(); break;
@@ -1662,6 +1851,9 @@ document.addEventListener("change", (e) => {
   } else if (el.matches('[data-action="rel-cal"]')) {
     updateRelationship(el.dataset.from, el.dataset.to, { cal: el.value === "24h" ? "24h" : "project" });
     toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+  } else if (el.matches('[data-action="edit-activity"]')) {
+    const err = editActivity(el.dataset.id, { [el.dataset.field]: el.value });
+    if (err) { render(); toast(t(state.lang, "eng.activityEditor"), err, "warning"); }
   } else if (el.matches('[data-action="rel-filter"]')) {
     state.eng.relTypeFilter = el.value;
     render();
@@ -1752,7 +1944,9 @@ document.addEventListener("keydown", (e) => {
     if (state.route.name === "engineering" && state.eng.detailsOpen && state.device !== "desktop") { closeDetails(); return; }
   }
   if (state.route.name === "engineering" && !dialogState && !menuState && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey) { e.preventDefault(); redoEng(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoEng(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEng(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copySelection("copy"); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "x") { e.preventDefault(); copySelection("cut"); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteClipboard(); return; }

@@ -12,14 +12,48 @@ export const nodeChildren = new Map();
 export const activityByNode = new Map();
 export const topNodes = [];
 
-for (const n of wbsNodes) {
-  if (!nodeChildren.has(n.parent)) nodeChildren.set(n.parent, []);
-  nodeChildren.get(n.parent).push(n);
-  if (!n.parent) topNodes.push(n);
-}
-for (const a of activities) {
-  if (!activityByNode.has(a.node)) activityByNode.set(a.node, []);
-  activityByNode.get(a.node).push(a);
+/* The indexes are rebuilt after an activity edit, so a new or deleted activity is visible to the
+   grid, the Gantt and the roll-ups in the same render. */
+export function rebuildModel() {
+  nodeChildren.clear();
+  activityByNode.clear();
+  topNodes.length = 0;
+  for (const n of wbsNodes) {
+    if (!nodeChildren.has(n.parent)) nodeChildren.set(n.parent, []);
+    nodeChildren.get(n.parent).push(n);
+    if (!n.parent) topNodes.push(n);
+  }
+  for (const a of activities) {
+    if (!activityByNode.has(a.node)) activityByNode.set(a.node, []);
+    activityByNode.get(a.node).push(a);
+  }
+  nodeStats.clear();
+  for (const n of wbsNodes) {
+    const list = allDescActivities(n.id);
+    if (!list.length) {
+      nodeStats.set(n.id, { start: null, finish: null, baselineFinish: null, cost: 0, pct: 0, count: 0, critical: false, status: "planned", duration: 0 });
+      continue;
+    }
+    const start = list.reduce((m, a) => (a.start < m ? a.start : m), list[0].start);
+    const finish = list.reduce((m, a) => (a.finish > m ? a.finish : m), list[0].finish);
+    const baselineFinish = list.reduce((m, a) => (a.baselineFinish > m ? a.baselineFinish : m), list[0].baselineFinish);
+    const cost = list.reduce((s, a) => s + a.cost, 0);
+    const weight = cost || list.reduce((s, a) => s + Math.max(1, a.duration), 0);
+    const pct = Math.round(list.reduce((s, a) => s + a.pct * (cost ? a.cost : Math.max(1, a.duration)), 0) / weight);
+    const complete = list.every((a) => a.status === "complete");
+    const active = list.some((a) => a.status === "active" || a.pct > 0 && a.pct < 100);
+    nodeStats.set(n.id, {
+      start, finish, baselineFinish, cost, pct,
+      count: list.length,
+      critical: list.some((a) => a.critical),
+      status: complete ? "complete" : active ? "active" : "planned",
+      duration: Math.max(0, workingDaysBetween(start, finish) + 1),
+    });
+  }
+  for (const [id, st] of nodeStats) {
+    const n = nodesById.get(id);
+    if (n) Object.assign(n, { start: st.start, finish: st.finish, pct: st.pct, cost: st.cost, status: st.status });
+  }
 }
 
 const allDescActivities = (id) => {
@@ -30,32 +64,7 @@ const allDescActivities = (id) => {
 
 /** Roll-up values derived only from leaf activities (dates, cost, weighted %). */
 export const nodeStats = new Map();
-for (const n of wbsNodes) {
-  const list = allDescActivities(n.id);
-  if (!list.length) {
-    nodeStats.set(n.id, { start: null, finish: null, baselineFinish: null, cost: 0, pct: 0, count: 0, critical: false, status: "planned", duration: 0 });
-    continue;
-  }
-  const start = list.reduce((m, a) => (a.start < m ? a.start : m), list[0].start);
-  const finish = list.reduce((m, a) => (a.finish > m ? a.finish : m), list[0].finish);
-  const baselineFinish = list.reduce((m, a) => (a.baselineFinish > m ? a.baselineFinish : m), list[0].baselineFinish);
-  const cost = list.reduce((s, a) => s + a.cost, 0);
-  const weight = cost || list.reduce((s, a) => s + Math.max(1, a.duration), 0);
-  const pct = Math.round(list.reduce((s, a) => s + a.pct * (cost ? a.cost : Math.max(1, a.duration)), 0) / weight);
-  const complete = list.every((a) => a.status === "complete");
-  const active = list.some((a) => a.status === "active" || a.pct > 0 && a.pct < 100);
-  nodeStats.set(n.id, {
-    start, finish, baselineFinish, cost, pct,
-    count: list.length,
-    critical: list.some((a) => a.critical),
-    status: complete ? "complete" : active ? "active" : "planned",
-    duration: Math.max(0, workingDaysBetween(start, finish) + 1),
-  });
-}
-for (const [id, st] of nodeStats) {
-  const n = nodesById.get(id);
-  if (n) Object.assign(n, { start: st.start, finish: st.finish, pct: st.pct, cost: st.cost, status: st.status });
-}
+rebuildModel();
 
 export function nodePath(id) {
   const out = [];

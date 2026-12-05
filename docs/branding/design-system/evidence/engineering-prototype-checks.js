@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A92)
+   CUBI Engineering prototype — functional acceptance checks (A01…A97)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -1170,6 +1170,65 @@
       return ok(project === "2026-12-25" && hours === "2026-12-23" && restored === "2026-12-21",
         `project-cal=${project} 24h-cal=${hours} restored=${restored}`);
     } },
+    { id: "A94", name: "An activity is added to the project from the command bar", run: async () => {
+      await resetView();
+      const before = actIds().length, barsBefore = bars().length;
+      await click('[data-action="add-activity"]', "click Add activity");
+      await setVal('#dialog-root [data-field="name"]', "Platform screen doors", "name the new activity");
+      await setVal('#dialog-root [data-field="duration"]', "5", "duration 5 days");
+      await setVal('#dialog-root [data-field="start"]', "2026-11-20", "start 2026-11-20");
+      await setVal('#dialog-root [data-field="node"]', "W6", "WBS element SY-600");
+      await confirm("add activity → Save");
+      const ids = actIds();
+      const row = $('.row-activity[data-id="A620"]');
+      const cells = row ? $$("td", row).map(txt) : [];
+      await click('[data-action="add-activity"]', "click Add activity for the duplicate test");
+      await setVal('#dialog-root [data-field="id"]', "A620", "reuse the existing ID A620");
+      await setVal('#dialog-root [data-field="name"]', "Duplicate", "name the duplicate");
+      await confirm("add activity → Save (expected refusal)");
+      const dupToast = toastNow();
+      const still = actIds().length;
+      return ok(before === 17 && ids.length === 18 && !!row && bars().length === barsBefore + 1 && cells.join(" ").indexOf("26 Nov") !== -1 && /already exists/i.test(dupToast) && still === 18,
+        `before=${before} after=${ids.length} bars=${barsBefore}→${bars().length} row="${cells.slice(0, 6).join("|").slice(0, 90)}" dupToast="${dupToast}" still=${still}`);
+    } },
+    { id: "A95", name: "Activity duration, start, percent and type are edited in Details", run: async () => {
+      await click('.row-activity[data-id="A620"] [data-action="open-details"]', "open the new activity's details");
+      const dur = '#details-panel [data-action="edit-activity"][data-field="duration"]';
+      await setVal(dur, "3", "duration → 3");
+      const finish3 = txt($$("#details-panel .field").find((d) => /Finish|پایان/.test(txt(d))));
+      await setVal('#details-panel [data-action="edit-activity"][data-field="start"]', "2026-12-01", "start → 2026-12-01");
+      await setVal('#details-panel [data-action="edit-activity"][data-field="pct"]', "50", "percent complete → 50");
+      const status = txt($("#details-panel .badge"));
+      const rowPct = txt($('.row-activity[data-id="A620"] .pct-cell'));
+      await setVal(dur, "abc", "type letters into duration");
+      const badToast = toastNow();
+      const restored = $(dur).value;
+      await setVal('#details-panel [data-action="edit-activity"][data-field="kind"]', "milestone", "type → milestone");
+      const zero = $(dur).value;
+      await setVal('#details-panel [data-action="edit-activity"][data-field="kind"]', "task", "type → task");
+      const back = $(dur).value;
+      return ok(/24 Nov/.test(finish3) && /Active/.test(status) && rowPct.indexOf("50") !== -1 && /whole number/.test(badToast) && restored === "3" && zero === "0",
+        `finish@3=${finish3.slice(0, 40)} status=${status} rowPct=${rowPct} bad="${badToast.slice(0, 60)}" restored=${restored} milestoneDuration=${zero} backToTask=${back}`);
+    } },
+    { id: "A96", name: "Delete, undo and redo work on project data", run: async () => {
+      const start = actIds().length;
+      await contextMenu('.row-activity[data-id="A620"]', "right-click the new activity");
+      await click($$(".menu__item").find((b) => /Delete activity/.test(txt(b))), "choose Delete activity");
+      const confirmOpen = !!$("#dialog-root .dialog");
+      await confirm("delete activity → Delete");
+      const afterDelete = actIds().length;
+      await click('[data-action="undo"]', "click Undo in the command bar");
+      const afterUndo = actIds().length;
+      await click('[data-action="redo"]', "click Redo in the command bar");
+      const afterRedo = actIds().length;
+      await click('[data-action="undo"]', "click Undo again to bring it back");
+      await contextMenu('.row-activity[data-id="A620"]', "right-click the restored activity");
+      await click($$(".menu__item").find((b) => /Delete activity/.test(txt(b))), "delete it for good");
+      await confirm("delete activity → Delete");
+      const final = actIds().length;
+      return ok(start === 18 && confirmOpen && afterDelete === 17 && afterUndo === 18 && afterRedo === 17 && final === 17 && !$('.row-activity[data-id="A620"]'),
+        `start=${start} confirm=${confirmOpen} delete=${afterDelete} undo=${afterUndo} redo=${afterRedo} final=${final}`);
+    } },
     { id: "A40prep", name: "Leave a reload probe in place", run: async () => {
       await resetView();
       await selectRow("A300", "click row A300");
@@ -1240,6 +1299,13 @@
       const storedView = stored();
       return ok(panel && tabKey === "relationships" && l && l.id === "A410" && storedView.selectedId === "A410",
         `panel=${panel} tab=${tabKey} logicFor=${l ? l.id : "none"} storedSelected=${storedView.selectedId}`);
+    } },
+    { id: "A97", name: "Session activity edits are not persisted: a reload restores the shipped project", run: async () => {
+      const ids = actIds();
+      const stray = ids.filter((id) => id === "A620" || id === "A630");
+      const storedView = stored();
+      return ok(ids.length === 17 && stray.length === 0 && storedView.activities === undefined,
+        `activities=${ids.length} stray=${stray.join(",")} storedActivities=${storedView.activities === undefined ? "none" : "present"}`);
     } },
   ];
 

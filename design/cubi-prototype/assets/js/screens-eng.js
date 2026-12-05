@@ -5,7 +5,7 @@
    ========================================================================== */
 
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
-import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines } from "./data.js";
+import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
 import { esc, icon, statusBadge, renderResources, renderCosts, renderProgress, renderCalendars, renderEngReports } from "./screens-core.js";
 import { lineChart } from "./charts.js";
@@ -133,6 +133,7 @@ export function cmdbarRegistry(state, sub, view) {
   const schedule = ["activities", "gantt", "wbs"].includes(sub);
   const edit = [
     { id: "undo", group: "common.edit", label: "eng.undo", action: "undo", ic: "history" },
+    { id: "redo", group: "common.edit", label: "eng.redo", action: "redo", ic: "redo" },
     { id: "cut", group: "common.edit", label: "eng.cut", action: "cut", ic: "cut" },
     { id: "copy", group: "common.edit", label: "eng.copy", action: "copy", ic: "cite" },
     { id: "paste", group: "common.edit", label: "eng.paste", action: "paste", ic: "paste", args: (s) => ({ title: t(s.lang, "eng.pasteSession") }) },
@@ -817,14 +818,27 @@ function detailsBody(state, a, tab) {
   return `<div class="detail-section"><div class="detail-grid">
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.activityId"))}</div><div class="detail-field__value mono">${a.id}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.status"))}</div><div class="detail-field__value">${statusBadge(L, a.status)}</div></div>
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.type"))}</div><div class="detail-field__value">${esc(d ? d.type : "Task")}</div></div>
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.wbs"))}</div><div class="detail-field__value">${esc(path || a.wbs)} — ${esc(tr(L, node?.name))}</div></div>
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.start"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.start))}</div></div>
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.finish"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.finish))}</div></div>
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.duration"))}</div><div class="detail-field__value">${fmtNum(L, a.duration)} ${L === "fa" ? "روز" : "days"}</div></div>
+      <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "common.activityName"))}</span>
+        <input class="input" value="${esc(a.name[state.lang] || a.name.en)}" data-action="edit-activity" data-id="${a.id}" data-field="name" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.type"))}</span>
+        <select class="select" data-action="edit-activity" data-id="${a.id}" data-field="kind">
+          <option value="task" ${a.kind !== "milestone" ? "selected" : ""}>${esc(t(L, "common.task"))}</option>
+          <option value="milestone" ${a.kind === "milestone" ? "selected" : ""}>${esc(t(L, "common.milestone"))}</option>
+        </select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.wbs"))}</span>
+        <select class="select" data-action="edit-activity" data-id="${a.id}" data-field="node">
+          ${wbsNodes.map((n) => `<option value="${esc(n.id)}" ${a.node === n.id ? "selected" : ""}>${esc(n.code)} · ${esc(tr(L, n.name))}</option>`).join("")}
+        </select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.start"))}</span>
+        <input class="input" value="${esc(a.start)}" data-action="edit-activity" data-id="${a.id}" data-field="start" placeholder="YYYY-MM-DD" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.finish"))}</span><div class="detail-field__value">${esc(fmtDate(L, a.finish))}</div></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.duration"))}</span>
+        <input class="input" value="${a.duration}" inputmode="numeric" data-action="edit-activity" data-id="${a.id}" data-field="duration" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.pctComplete"))}</span>
+        <input class="input" value="${a.pct}" inputmode="numeric" data-action="edit-activity" data-id="${a.id}" data-field="pct" /></label>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.float"))}</div><div class="detail-field__value ${a.float === 0 ? "strong" : ""}">${fmtNum(L, a.float)} ${L === "fa" ? "روز" : "days"}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.baseline"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.baselineFinish))}</div></div>
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.pctComplete"))}</div><div class="detail-field__value">${pct(L, a.pct)}</div></div>
+      <div class="detail-field" style="grid-column:1/-1"><div class="detail-field__label">${esc(t(L, "common.wbs"))}</div><div class="detail-field__value">${esc(path || a.wbs)} — ${esc(tr(L, node?.name))}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "eng.costAccounts"))}</div><div class="detail-field__value">${esc(d ? d.costAccount : "—")}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.owner"))}</div><div class="detail-field__value">${esc(d ? d.responsible : "—")}</div></div>
     </div></div>

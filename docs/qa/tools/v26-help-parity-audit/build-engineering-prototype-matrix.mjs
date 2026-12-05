@@ -224,7 +224,13 @@ const CAPABILITY = [
   [/^Choose a calendar for relationship lag$/i, "VERIFIED", "A84 A93", "Each relationship carries a lag calendar: with the 5-day project calendar a 4-day lag reaches Fri 25 Dec, with the 24-hour calendar it reaches Wed 23 Dec, and the CPM block shows the difference; the logic tests cover the same rule (C10).", "6"],
   [/^Change Predecessors tab columns|^Change Successors tab columns/i, "PARTIAL", "A34", "The relationship register uses the shared column picker; per-tab column definitions are product layout data."],
 
-  [/^Activity Codes$|^Activity codes and values/i, "VERIFIED", "A31", "The code dictionary lists every project-scope code and its values."],
+  /* Codes scopes are separate capabilities (owner correction 2026-12-05). The prototype's only code
+     surface is activity codes, so activity-code evidence cannot prove a Project, Resource or Role
+     code row; those rows are REMAINING unless their own surface is built. */
+  [/^Project Codes$|^Project codes and values$|^(Create|Edit|Delete) project codes?$|^(Create|Edit|Delete) project code values$|^Assign project codes and values$/i, "REMAINING", "", "Project-scope codes have no surface in the prototype. The code tables are activity codes; activity checks (A31 A32 A54) cannot prove a project-code capability, so the row is open until a project-code surface exists.", "3"],
+  [/^Resource Codes$|^Resource codes$|^(Create|Edit|Delete) resource codes?$|^(Create|Edit|Delete) resource code values$|^Assign resource codes and values$/i, "REMAINING", "", "Resource-scope codes have no surface in the prototype. Activity-code checks cannot prove them, so the row is open until a resource-code surface exists.", "3"],
+  [/^Role Codes$|^Role codes$|^(Create|Edit|Delete) role codes?$|^(Create|Edit|Delete) role code values$|^Assign role codes and values$/i, "REMAINING", "", "Role-scope codes have no surface in the prototype. Activity-code checks cannot prove them, so the row is open until a role-code surface exists.", "3"],
+  [/^Activity Codes$|^Activity codes and values/i, "VERIFIED", "A31", "The activity-code dictionary lists every activity code and its values."],
   [/^Assign activity codes and values to activities|^Remove activity codes and values from activities/i, "VERIFIED", "A54 A31", "Codes and UDF values edit in the Details Codes tab and drive the code column and bar colour."],
   [/^Create project-level activity codes$|^Add.*activity code value/i, "VERIFIED", "A32", "New code values can be defined in-session and appear in the picker."],
   [/^Edit project-level activity codes$|^Delete project-level activity codes/i, "PARTIAL", "A31 A32", "Values are addable in-session; editing a code definition is a project write."],
