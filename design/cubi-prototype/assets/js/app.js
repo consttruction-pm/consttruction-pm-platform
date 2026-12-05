@@ -649,6 +649,7 @@ const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group"
 function dataSnapshot() {
   return {
     acts: activities.map((a) => ({ ...a, name: { ...a.name } })),
+    nodes: wbsNodes.map((n) => ({ ...n, name: { ...n.name } })),
     links: state.eng.links.map((l) => ({ ...l })),
     meta: JSON.parse(JSON.stringify(state.eng.meta || {})),
   };
@@ -656,6 +657,10 @@ function dataSnapshot() {
 function restoreData(d) {
   activities.length = 0;
   for (const a of d.acts) activities.push(a);
+  if (d.nodes) {
+    wbsNodes.length = 0;
+    for (const n of d.nodes) wbsNodes.push(n);
+  }
   state.eng.links = d.links.map((l) => ({ ...l }));
   state.eng.meta = JSON.parse(JSON.stringify(d.meta));
   rebuildModel();
@@ -1333,6 +1338,8 @@ function activityPatch(fields, editingId) {
   if ("finish" in fields) {
     const f = String(fields.finish || "").trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(f + "T00:00:00Z"))) return { error: t(L, "eng.badDate") };
+    const startIso = patch.start || (editingId ? activities.find((x) => x.id === editingId)?.start : null);
+    if (startIso && f < startIso) return { error: t(L, "eng.finishBeforeStart") };
     patch.finish = f;
   }
   if ("node" in fields) {
@@ -1446,6 +1453,141 @@ function duplicateActivity(id) {
   toast(t(L, "eng.duplicateActivity"), t(L, "eng.activityAdded", { id: copy.id }));
 }
 
+/* ---- WBS element authoring (Help p.190-194: add, edit and delete a WBS element) ----
+   The hierarchy is project data, so element edits follow the same session-only contract as
+   activity edits: they rebuild the indexes that the grid, the Gantt and the roll-ups read, they
+   are undoable, and a reload returns the shipped WBS. Deletion follows the reference product and
+   refuses an element that still has subordinate elements or assigned activities. */
+function nextWbsId() {
+  let max = 0;
+  for (const n of wbsNodes) { const m = /^W(\d+)/.exec(n.id); if (m) max = Math.max(max, Number(m[1])); }
+  return `W${max + 1}`;
+}
+
+function nextWbsCode(parentId) {
+  const parent = nodesById.get(parentId);
+  const prefix = parent ? String(parent.code).replace(/-?\d+\s*$/, "") : "";
+  const nums = wbsNodes
+    .filter((n) => prefix && n.code.startsWith(prefix))
+    .map((n) => Number(String(n.code).match(/(\d+)\s*$/)?.[1] || 0));
+  const value = (nums.length ? Math.max(...nums) : 0) + 10;
+  return `${prefix || "WBS"}-${value}`;
+}
+
+function isUnderNode(id, ancestorId) {
+  let cur = nodesById.get(id);
+  while (cur) { if (cur.id === ancestorId) return true; cur = cur.parent ? nodesById.get(cur.parent) : null; }
+  return false;
+}
+
+function wbsPatch(fields, editingId) {
+  const L = state.lang;
+  const patch = {};
+  const code = String(fields.code || "").trim();
+  if (!code || code.length > 40) return { error: t(L, "eng.badWbsCode") };
+  if (wbsNodes.some((n) => n.code === code && n.id !== editingId)) return { error: t(L, "eng.duplicateWbsCode") };
+  patch.code = code;
+  const name = String(fields.name || "").trim();
+  if (!name) return { error: t(L, "eng.badWbsName") };
+  patch.name = { en: name, fa: name };
+  if ("parent" in fields) {
+    const p = fields.parent || "";
+    if (p && !nodesById.has(p)) return { error: t(L, "eng.badWbsParent") };
+    if (editingId && p && (p === editingId || isUnderNode(p, editingId))) return { error: t(L, "eng.wbsCycle") };
+    patch.parent = p || null;
+  }
+  return { patch };
+}
+
+function addWbsNode(fields) {
+  const L = state.lang;
+  const check = wbsPatch(fields, null);
+  if (check.error) return check.error;
+  const id = String(fields.id || "").trim() || nextWbsId();
+  if (nodesById.has(id)) return t(L, "eng.duplicateWbsCode");
+  pushUndo();
+  const node = { id, parent: check.patch.parent || null, code: check.patch.code, name: check.patch.name };
+  wbsNodes.push(node);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.wbsEditor"), t(L, "eng.wbsAdded", { code: node.code }));
+  return null;
+}
+
+function editWbsNode(id, fields) {
+  const L = state.lang;
+  const node = nodesById.get(id);
+  if (!node) return t(L, "eng.wbsMissing");
+  const check = wbsPatch(fields, id);
+  if (check.error) return check.error;
+  const before = node.parent;
+  pushUndo();
+  Object.assign(node, check.patch);
+  rebuildModel();
+  if (before !== node.parent && state.eng.collapsed) delete state.eng.collapsed[id];
+  render();
+  toast(t(L, "eng.wbsEditor"), t(L, "eng.wbsSaved"));
+  return null;
+}
+
+function deleteWbsNode(id) {
+  const L = state.lang;
+  const node = nodesById.get(id);
+  if (!node) return;
+  const kids = (nodeChildren.get(id) || []).length;
+  const assigned = activities.filter((a) => a.node === id).length;
+  if (kids || assigned) {
+    toast(t(L, "eng.deleteWbs"), t(L, kids ? "eng.wbsHasChildren" : "eng.wbsHasActivities", { n: kids || assigned }), "warning");
+    return;
+  }
+  openDialog({
+    title: t(L, "eng.deleteWbs"),
+    subtitle: `${node.code} — ${tr(L, node.name)}`,
+    tone: "danger",
+    iconName: "trash",
+    body: `<p>${esc(t(L, "eng.deleteWbsNote"))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.delete"),
+    autofocus: "cancel",
+    onConfirm: () => {
+      pushUndo();
+      const at = wbsNodes.findIndex((n) => n.id === id);
+      if (at !== -1) wbsNodes.splice(at, 1);
+      if (state.eng.collapsed) delete state.eng.collapsed[id];
+      rebuildModel();
+      render();
+      toast(t(L, "eng.deleteWbs"), t(L, "eng.wbsDeleted", { code: node.code }));
+    },
+  });
+}
+
+function wbsDialog(node, parentId) {
+  const L = state.lang;
+  const editing = Boolean(node);
+  const options = [`<option value="">${esc(t(L, "eng.wbsNoParent"))}</option>`]
+    .concat(wbsNodes.filter((n) => !editing || n.id !== node.id)
+      .map((n) => `<option value="${esc(n.id)}" ${((editing ? node.parent : parentId) || "") === n.id ? "selected" : ""}>${esc(n.code)} · ${esc(tr(L, n.name))}</option>`))
+    .join("");
+  openDialog({
+    title: t(L, editing ? "eng.editWbs" : "eng.addWbs"),
+    subtitle: `${project.id} · ${t(L, "eng.sessionOnlyShort")}`,
+    iconName: editing ? "tool" : "branch",
+    body: `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "common.name"))}</span><input class="input" value="${esc(editing ? tr(L, node.name) : "")}" data-field="name" placeholder="${esc(t(L, "eng.wbsNameHint"))}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.wbsCode"))}</span><input class="input" value="${esc(editing ? node.code : nextWbsCode(parentId))}" data-field="code" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.wbsParent"))}</span><select class="select" data-field="parent">${options}</select></label>
+      </div>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.save"),
+    onConfirm: (data) => {
+      const error = editing ? editWbsNode(node.id, data) : addWbsNode(data);
+      if (error) toast(t(L, editing ? "eng.editWbs" : "eng.addWbs"), error, "warning");
+    },
+    autofocus: "confirm",
+  });
+}
+
 function addActivityDialog() {
   const L = state.lang;
   const nodes = wbsNodes.map((n) => `<option value="${esc(n.id)}" ${n.id === "W6" ? "selected" : ""}>${esc(n.code)} · ${esc(tr(L, n.name))}</option>`).join("");
@@ -1502,6 +1644,10 @@ function nodeMenu(x, y, id) {
     { sep: true },
     { action: "activities", label: t(L, "eng.tabActivities"), icon: "table" },
     { labelOnly: node ? node.code : "" },
+    { sep: true },
+    { action: "wbs-add", label: t(L, "eng.addWbsChild"), icon: "branch" },
+    { action: "wbs-edit", label: t(L, "eng.editWbs"), icon: "tool" },
+    { action: "wbs-delete", label: t(L, "eng.deleteWbs"), icon: "trash" },
   ], { type: "node", id });
 }
 
@@ -1543,6 +1689,9 @@ document.addEventListener("click", (e) => {
       else if (item.action === "expandAll") setAllBranches(false);
       else if (item.action === "collapseAll") setAllBranches(true);
       else if (item.action === "activities") navigateTo("#/engineering/activities");
+      else if (item.action === "wbs-add") wbsDialog(null, meta.id);
+      else if (item.action === "wbs-edit") wbsDialog(nodesById.get(meta.id));
+      else if (item.action === "wbs-delete") deleteWbsNode(meta.id);
     }
     return;
   }
@@ -1673,6 +1822,7 @@ document.addEventListener("click", (e) => {
       break;
     case "columns": columnDialog(); break;
     case "add-activity": addActivityDialog(); break;
+    case "add-wbs": wbsDialog(null, null); break;
     case "select-activity":
       selectActivity(el.dataset.id);
       break;

@@ -274,6 +274,7 @@ function renderWbsExplorer(state) {
       <div class="row">
         <button class="btn btn--sm" type="button" data-action="expand-all">${icon("expand", "icon-xs")}${esc(t(L, "eng.expandAll"))}</button>
         <button class="btn btn--sm" type="button" data-action="collapse-all">${icon("collapse", "icon-xs")}${esc(t(L, "eng.collapseAll"))}</button>
+        <button class="btn btn--sm" type="button" data-action="add-wbs">${icon("branch", "icon-xs")}${esc(t(L, "eng.addWbs"))}</button>
         <button class="btn btn--sm btn--primary" type="button" data-action="show-activities">${icon("table", "icon-xs")}${esc(t(L, "eng.tabActivities"))}</button>
       </div>
     </div>
@@ -831,7 +832,8 @@ function detailsBody(state, a, tab) {
         </select></label>
       <label class="field"><span class="field-label">${esc(t(L, "common.start"))}</span>
         <input class="input" value="${esc(a.start)}" data-action="edit-activity" data-id="${a.id}" data-field="start" placeholder="YYYY-MM-DD" /></label>
-      <label class="field"><span class="field-label">${esc(t(L, "common.finish"))}</span><div class="detail-field__value">${esc(fmtDate(L, a.finish))}</div></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.finish"))}</span>
+        <input class="input" value="${esc(a.finish)}" data-action="edit-activity" data-id="${a.id}" data-field="finish" placeholder="YYYY-MM-DD" /></label>
       <label class="field"><span class="field-label">${esc(t(L, "common.duration"))}</span>
         <input class="input" value="${a.duration}" inputmode="numeric" data-action="edit-activity" data-id="${a.id}" data-field="duration" /></label>
       <label class="field"><span class="field-label">${esc(t(L, "common.pctComplete"))}</span>

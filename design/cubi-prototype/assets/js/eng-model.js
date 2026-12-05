@@ -15,6 +15,8 @@ export const topNodes = [];
 /* The indexes are rebuilt after an activity edit, so a new or deleted activity is visible to the
    grid, the Gantt and the roll-ups in the same render. */
 export function rebuildModel() {
+  nodesById.clear();
+  for (const n of wbsNodes) nodesById.set(n.id, n);
   nodeChildren.clear();
   activityByNode.clear();
   topNodes.length = 0;
@@ -149,7 +151,9 @@ export function buildRows(state) {
   if (!levels.length || levels[0] === "wbs" || levels[0] === "none") {
     const rows = [];
     const walk = (node, level) => {
-      if (!subtreeHasMatch(node.id, matchSet)) return;
+      /* A WBS element is project data of its own: an element with no activities yet still belongs in
+         the hierarchy (Help p.190-194), so rows are pruned by match only when a filter is active. */
+      if (forceOpen && !subtreeHasMatch(node.id, matchSet)) return;
       const acts = sortActivities((activityByNode.get(node.id) || []).filter((a) => matchSet.has(a.id)), state.eng.sort);
       const kids = nodeChildren.get(node.id) || [];
       const isCollapsed = collapsed(state, node.id) && !forceOpen;

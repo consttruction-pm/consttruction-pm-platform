@@ -1191,12 +1191,14 @@
       return ok(before === 17 && ids.length === 18 && !!row && bars().length === barsBefore + 1 && cells.join(" ").indexOf("26 Nov") !== -1 && /already exists/i.test(dupToast) && still === 18,
         `before=${before} after=${ids.length} bars=${barsBefore}→${bars().length} row="${cells.slice(0, 6).join("|").slice(0, 90)}" dupToast="${dupToast}" still=${still}`);
     } },
-    { id: "A95", name: "Activity duration, start, percent and type are edited in Details", run: async () => {
+    { id: "A95", name: "Activity duration, start, finish, percent and type are edited in Details", run: async () => {
       await click('.row-activity[data-id="A620"] [data-action="open-details"]', "open the new activity's details");
       const dur = '#details-panel [data-action="edit-activity"][data-field="duration"]';
+      const fin = '#details-panel [data-action="edit-activity"][data-field="finish"]';
+      const sta = '#details-panel [data-action="edit-activity"][data-field="start"]';
       await setVal(dur, "3", "duration → 3");
-      const finish3 = txt($$("#details-panel .field").find((d) => /Finish|پایان/.test(txt(d))));
-      await setVal('#details-panel [data-action="edit-activity"][data-field="start"]', "2026-12-01", "start → 2026-12-01");
+      const finish3 = $(fin).value;
+      await setVal(sta, "2026-12-01", "start → 2026-12-01");
       await setVal('#details-panel [data-action="edit-activity"][data-field="pct"]', "50", "percent complete → 50");
       const status = txt($("#details-panel .badge"));
       const rowPct = txt($('.row-activity[data-id="A620"] .pct-cell'));
@@ -1206,9 +1208,16 @@
       await setVal('#details-panel [data-action="edit-activity"][data-field="kind"]', "milestone", "type → milestone");
       const zero = $(dur).value;
       await setVal('#details-panel [data-action="edit-activity"][data-field="kind"]', "task", "type → task");
-      const back = $(dur).value;
-      return ok(/24 Nov/.test(finish3) && /Active/.test(status) && rowPct.indexOf("50") !== -1 && /whole number/.test(badToast) && restored === "3" && zero === "0",
-        `finish@3=${finish3.slice(0, 40)} status=${status} rowPct=${rowPct} bad="${badToast.slice(0, 60)}" restored=${restored} milestoneDuration=${zero} backToTask=${back}`);
+      await setVal(fin, "2026-12-31", "finish → 2026-12-31");
+      const durFromFinish = $(dur).value;
+      const rowCells = txt($('.row-activity[data-id="A620"]'));
+      await setVal(fin, "2026-11-01", "finish before start (expected refusal)");
+      const finToast = toastNow();
+      const finKept = $(fin).value;
+      const startKept = $(sta).value;
+      return ok(finish3 === "2026-11-24" && /Active/.test(status) && rowPct.indexOf("50") !== -1 && /whole number/.test(badToast) && restored === "3" && zero === "0"
+          && durFromFinish === "23" && /31 Dec/.test(rowCells) && /earlier than start/i.test(finToast) && finKept === "2026-12-31" && startKept === "2026-12-01",
+        `finish@3=${finish3} status=${status} rowPct=${rowPct} bad="${badToast.slice(0, 50)}" restored=${restored} milestoneDuration=${zero} durFromFinish=${durFromFinish} grid="${rowCells.slice(0, 60)}" badFinish="${finToast.slice(0, 50)}" kept=${finKept}/${startKept}`);
     } },
     { id: "A96", name: "Delete, undo and redo work on project data", run: async () => {
       const start = actIds().length;
