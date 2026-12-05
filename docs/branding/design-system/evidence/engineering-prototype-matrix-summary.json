@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-05T04:40:36.728Z",
+  "generatedAt": "2026-12-05T11:02:22.422Z",
   "inventoryTopics": 909,
   "counts": {
-    "VERIFIED": 84,
-    "PARTIAL": 234,
-    "REMAINING": 591
+    "VERIFIED": 97,
+    "PARTIAL": 220,
+    "REMAINING": 592
   },
   "byChapter": {
     "2 Getting Started": {
@@ -14,9 +14,9 @@
       "total": 89
     },
     "3 Structuring Projects": {
-      "VERIFIED": 15,
+      "VERIFIED": 18,
       "PARTIAL": 42,
-      "REMAINING": 115,
+      "REMAINING": 112,
       "total": 172
     },
     "4 Working with the EPS": {
@@ -26,9 +26,9 @@
       "total": 18
     },
     "5 Developing Projects": {
-      "VERIFIED": 16,
-      "PARTIAL": 41,
-      "REMAINING": 65,
+      "VERIFIED": 26,
+      "PARTIAL": 27,
+      "REMAINING": 69,
       "total": 122
     },
     "6 Managing Projects": {
@@ -75,7 +75,7 @@
     }
   },
   "remainingByBasis": {
-    "named in a capability rule": 114,
+    "named in a capability rule": 115,
     "section has no prototype surface": 477
   }
 }

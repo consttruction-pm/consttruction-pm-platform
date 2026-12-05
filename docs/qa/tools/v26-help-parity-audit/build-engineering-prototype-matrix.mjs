@@ -169,7 +169,27 @@ const CAPABILITY = [
   [/^Using a WBS for top-down planning|^Using weighted milestones|^WBS status types|^Determine a WBS element/i, "PARTIAL", "A01 A10", "Roll-up dates, duration, cost, weighted %T and criticality are computed per element; the status-type workflow itself is product data."],
   [/^Move around the WBS chart/i, "VERIFIED", "A42 A49", "The WBS tree scrolls with the grid and keeps its sticky header."],
   [/^Copy and paste a work breakdown structure element|^Cut and paste a work breakdown structure element/i, "PARTIAL", "A28 A29 A30", "Cut/Copy/Paste commands exist and clipboard copy works; the paste target writes WBS rows, which the read-only contract refuses."],
-  [/^Add a WBS element|^Edit a work breakdown structure element|^Delete a work breakdown structure element/i, "REMAINING", "", "WBS authoring needs the product write contract; the prototype exposes the command and explains the refusal (A30)."],
+  /* Package 5 (Activities / WBS): element authoring is ordinary Engineering work in Help p.128-131 and
+     p.202-206, so it follows the same session-only contract the activity rows already use — the edits are
+     undoable and a reload returns the shipped project (A97). Each row cites the check that clicked it. */
+  [/^Add a WBS element$/i, "VERIFIED", "A98", "A subordinate element is added from the element's shortcut menu (Help p.128): the code continues the parent's series, the parent is preselected, a code the WBS already uses is refused, and the new element appears under its parent in the grid, the roll-ups and the hierarchy."],
+  [/^Edit a work breakdown structure element$/i, "VERIFIED", "A99", "The same dialog renames, recodes and reparents an element (Help p.128); an element cannot be moved under one of its own subordinates, and the level indent follows the new parent."],
+  [/^Delete a work breakdown structure element$/i, "VERIFIED", "A101", "Deletion follows Help p.131: an element with subordinates or with assigned activities is refused with the count to fix, an empty element deletes after a confirmation, and Undo/Redo restore and re-apply the hierarchy."],
+  [/^Change an activity.s work breakdown structure assignment$/i, "VERIFIED", "A100 A94", "The WBS element field in Details moves the activity between elements (Help p.202); the element roll-ups and the row order follow, and the activity count of the project is unchanged."],
+  [/^Adding Activities to a Project$/i, "VERIFIED", "A94", "The Add command creates an activity in the session (Help p.195): the next free ID is proposed, an existing ID is refused, and the row appears in the grid, the Gantt and the element roll-up."],
+  [/^Define general activity information$/i, "VERIFIED", "A94 A95", "Activity name, ID, type, duration, start, finish, WBS element and percent complete are entered in the same editor and Details (Help p.199); invalid values are refused and keep the stored value."],
+  [/^Enter activity durations$/i, "VERIFIED", "A95", "Duration is editable in Details and drives the finish date and the bar (Help p.202); a non-integer or out-of-range value is refused and the stored duration is restored."],
+  [/^Enter activity start and finish dates$/i, "VERIFIED", "A95", "Start and finish are both date fields (Help p.203); a finish earlier than the start is refused, and a valid finish recomputes the duration and the grid cell."],
+  [/^Delete an activity$/i, "VERIFIED", "A96", "Delete from the row's shortcut menu confirms first, removes the activity, and Undo/Redo re-apply it (Help p.206); the session keeps the shipped 17 activities once the probe is cleaned up."],
+  [/^Copy and paste activities in the Activity Table$/i, "VERIFIED", "A102", "Copy on an activity row puts the activity on the clipboard and Paste creates a duplicate under the target's WBS element with the next free ID (Help p.208); Undo removes the duplicate."],
+  [/^Cut and paste activities in the Activity Table$/i, "VERIFIED", "A103", "Cut marks the row and Paste moves the activity to the target's WBS element instead of duplicating it (Help p.209); the element roll-ups change and Undo moves it back."],
+  [/^Enter a physical percent complete for activities$/i, "VERIFIED", "A95 A15", "Physical percent complete is entered in Details and drives the status badge, the grid cell and the bar (Help p.204); an out-of-range value is refused."],
+  [/^Define milestones$/i, "VERIFIED", "A95", "Setting an activity's type to milestone makes its duration zero and the chart draws the milestone marker (Help p.207); switching back restores the duration-driven bar."],
+  [/^Define activity types$|^Define activity duration types$|^Define activity percent complete types$/i, "PARTIAL", "A95", "The documented types are applied to activities in the prototype (task/milestone, duration in days, physical percent), but the type dictionaries themselves are product definition data (Help p.200-201), not an Activities/WBS write — engineering work with no check yet."],
+  [/^Enter unit information for resource assignments$|^Enter cost information for resource assignments$/i, "PARTIAL", "A12", "Assignment units and costs are displayed in Details and on the Resources and Costs pages (Help p.204-205); entering them is a Resources-workspace write, outside this package's Activities/WBS surface."],
+  [/^Add activities in the Activity Network$|^Copy and paste activities in the Activity Network$|^Cut and paste activities in the Activity Network$/i, "REMAINING", "", "The Activity Network is a separate layout that this prototype does not carry yet (Help p.199, p.208-209); the same table commands are proven on the Activity Table (A94, A102, A103). Engineering scope, not an owner decision."],
+  [/^Adding activities using a wizard$/i, "REMAINING", "", "Help p.200 describes a multi-page wizard; the prototype adds activities through the single Add dialog (A94), so the wizard flow is engineering work with no check yet."],
+
   [/^Assign WBS weighted milestones|^Define earned value settings for a specific work breakdown structure/i, "REMAINING", "", "Earned-value configuration is a project write, not a display operation."],
   [/^Use shortcut menus|^Using shortcut menus/i, "VERIFIED", "A47 A48", "Right-click on an activity row and on a WBS row opens the full command set for that object."],
   [/^Copy and paste a range of cells/i, "VERIFIED", "A28 A29 A60 A61 A62 A63", "The clipboard moves the editable block (name, % complete, cost) between rows: copy reports the payload, Paste writes the cells and marks each one, Cut marks the source and Paste moves the values, Delete clears them, and Undo takes every one of those steps back. The block lives in the session only and is dropped by a reload (A64)."],
@@ -549,7 +569,7 @@ cd design/cubi-prototype && node serve.mjs 4173      # http://localhost:4173/#/e
 \`\`\`js
 // In that page: paste docs/branding/design-system/evidence/engineering-prototype-checks.js, then
 __cubiEngFresh();
-__cubiEngRun({ phase: "main" });   // 82 checks; poll __cubiEngProgress() until done
+__cubiEngRun({ phase: "main" });   // ${evidenceDoc.environment && evidenceDoc.environment.phases ? evidenceDoc.environment.phases.main : "?"} checks; poll __cubiEngProgress() until done
 // reload the page, re-inject the harness, then run the phases that need a real reload:
 __cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars, command bar
 __cubiEngRun({ phase: "mobile" }); // device buttons -> cards (workspace and WBS explorer), collapse, drawer, Gantt
@@ -559,13 +579,13 @@ __cubiEngResults();                // [{ id, name, pass, detail, steps }] – st
 \`\`\`
 
 Inject the harness only after the page has mounted (the grid has rows). The checks act on the live
-DOM, so a phase started against a half-loaded shell fails every assertion at once — 95/95 in the
-committed run means 95/95 against the rendered workspace. \`__cubiEngFresh()\` has to run before the
+DOM, so a phase started against a half-loaded shell fails every assertion at once — ${evidenceDoc.passed}/${evidenceDoc.total} in the
+committed run means ${evidenceDoc.passed}/${evidenceDoc.total} against the rendered workspace. \`__cubiEngFresh()\` has to run before the
 first phase: the acceptance store keeps page errors in sessionStorage under the same key, so a run
 that skips it reports the previous run's errors under A46 and looks like a regression that never
 happened on this page. Run the \`reload\` phase once, after that reload — it asserts state the main
 phase deliberately left behind, and its A82 resets the Command Bar for the phases that follow, so a
-second pass reports the state the first pass consumed.
+second pass reports the state the first pass consumed. ${evidenceDoc.environment && evidenceDoc.environment.targetedRun ? evidenceDoc.environment.targetedRun : ""}
 
 \`\`\`bash
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs          # write TSV + this page

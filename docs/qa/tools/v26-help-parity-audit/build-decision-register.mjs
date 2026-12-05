@@ -105,20 +105,55 @@ const out = [[
 const counts = { rows: 0, owner: 0, eng: 0, excludedVerified: 0, excludedDedicated: 0 };
 const byBlocker = {};
 
+/* The audit export predates the prototype work on this line: a topic can still read PARTIAL/REMAINING here
+   after the matrix proved it, and it can still carry the D-12 write-blocked basis that the owner's 2026-12-05
+   amendment removed. The matrix is the live report for the prototype, so every field the matrix measures —
+   status, basis and evidence — is taken from it. The export still supplies the topic list and the rows the
+   matrix does not cover. Nothing is invented here: a row only leaves "awaiting owner" when the matrix carries
+   a different, evidenced basis for it. */
+const MATRIX_TSV = path.join(REPO, "docs/branding/design-system/evidence/engineering-help-parity.tsv");
+const matrixRows = new Map();
+if (fs.existsSync(MATRIX_TSV)) {
+  const [mh, ...mb] = fs.readFileSync(MATRIX_TSV, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean).map((l) => l.split("\t"));
+  const mi = Object.fromEntries(mh.map((h, i) => [h, i]));
+  for (const r of mb) matrixRows.set(`${r[mi.topic]}|${r[mi.page]}`, {
+    status: r[mi.prototype_status] || "", basis: r[mi.basis] || "", evidence: r[mi.evidence] || "",
+  });
+}
+const live = (topic, page) => matrixRows.get(`${topic}|${page}`);
+let basisFollowed = 0;
+
 for (const r of body) {
   if (!pick(r, "topic_id")) continue;
-  const status = pick(r, "status");
   const id = pick(r, "topic_id");
-  if (status === "VERIFIED") { counts.excludedVerified += 1; continue; }
+  if (pick(r, "status") === "VERIFIED") { counts.excludedVerified += 1; continue; }
   if (DEDICATED.has(id)) { counts.excludedDedicated += 1; continue; }
-  const basis = pick(r, "basis");
+  const topic = pick(r, "topic");
+  const m = live(topic, pick(r, "help_page"));
+  const basis = (m && m.basis) || pick(r, "basis");
+  const status = (m && m.status) || pick(r, "status");
+  const evidence = m ? m.evidence || "-" : pick(r, "evidence") || "-";
+  if (m && m.basis && m.basis !== pick(r, "basis")) basisFollowed += 1;
   const c = classify(basis, pick(r, "bundle_id"));
+  if (status === "VERIFIED") {
+    counts.rows += 1;
+    counts.eng += 1;
+    byBlocker["closed - implemented and evidenced"] = (byBlocker["closed - implemented and evidenced"] || 0) + 1;
+    out.push([
+      id, pick(r, "chapter"), pick(r, "section"), pick(r, "help_page"), topic, pick(r, "bundle_id"),
+      "VERIFIED", basis, "closed - implemented and evidenced",
+      "None — Help v26 defines this as a standard Engineering capability, and the owner's 2026-12-05 amendment removed D-12 as a blocker for it.",
+      ENG, evidence, "closed - verified in prototype",
+      `None — verified in the prototype by ${(evidence === "-" ? "-" : evidence).replace(/\s+/g, ", ")}.`,
+    ]);
+    continue;
+  }
   counts.rows += 1;
   counts[c.approver === OWNER ? "owner" : "eng"] += 1;
   byBlocker[c.blocker] = (byBlocker[c.blocker] || 0) + 1;
   out.push([
-    id, pick(r, "chapter"), pick(r, "section"), pick(r, "help_page"), pick(r, "topic"), pick(r, "bundle_id"),
-    status, basis, c.blocker, c.decision, c.approver, pick(r, "evidence") || "-", c.status, c.next,
+    id, pick(r, "chapter"), pick(r, "section"), pick(r, "help_page"), topic, pick(r, "bundle_id"),
+    status, basis, c.blocker, c.decision, c.approver, evidence, c.status, c.next,
   ]);
 }
 
@@ -127,5 +162,6 @@ fs.writeFileSync(OUT, tsv, "utf8");
 
 console.log(JSON.stringify({
   source: SRC, out: OUT, rows: counts.rows, owner: counts.owner, engineering: counts.eng,
-  excludedVerified: counts.excludedVerified, excludedDedicated: counts.excludedDedicated, byBlocker,
+  excludedVerified: counts.excludedVerified, excludedDedicated: counts.excludedDedicated,
+  basisFollowedMatrix: basisFollowed, byBlocker,
 }, null, 2));
