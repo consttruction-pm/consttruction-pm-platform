@@ -13,11 +13,13 @@ from .administration_persistence import (
     DETACHABLE_SOURCES,
     MAX_CATEGORY_DEPTH,
     REFERENCE_SOURCES,
+    AdminCurrency,
     AdministrationAuditEvent,
     AdministrationPersistenceError,
     AdministrationPreferences,
     AdministrationStore,
     DictionaryEntry,
+    base_currency_projection,
 )
 from .application.authorization import (
     AuthorizationContext,
@@ -213,6 +215,27 @@ class AdministrationApplicationService:
         if actor_id != context.user_id:
             raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
         with self.transaction_manager.transaction():
+            # §6 p.52: the view currency is chosen from the currencies defined
+            # in Admin, Currencies. Only a changed selection is checked, so a
+            # project that already stores a value keeps saving its preferences
+            # even if that currency was removed through another path.
+            if preferences.view_currency:
+                stored = self.store.read_preferences(
+                    preferences.tenant_id, preferences.project_id
+                )
+                if stored.view_currency != preferences.view_currency:
+                    known = {
+                        row.currency_id
+                        for row in self.store.list_currencies(
+                            preferences.tenant_id, preferences.project_id
+                        )
+                    }
+                    if not known:
+                        known = {base_currency_projection(stored).currency_id}
+                    if preferences.view_currency not in known:
+                        raise AdministrationPersistenceError(
+                            "ADMIN_CURRENCY_NOT_FOUND"
+                        )
             return self.store.write_preferences(
                 preferences,
                 expected_revision=expected_revision,
@@ -532,12 +555,235 @@ class AdministrationApplicationService:
                 decimal_places=current.decimal_places,
                 fiscal_year_start_month=current.fiscal_year_start_month,
                 wbs_category_name=name,
+                view_currency=current.view_currency,
             ),
             expected_revision=expected_revision,
             context=context,
             actor_id=actor_id,
             occurred_at=occurred_at,
         )
+
+    def currencies(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> tuple[AdminCurrency, ...]:
+        """Admin, Currencies rows: one base currency plus its view currencies.
+
+        G57530-01 §6 treats the base currency as always present, so a project
+        that has never saved a currency still shows its base row. That row is
+        projected from the stored base-currency preference and carries revision
+        ``0`` ("not stored yet") instead of writing on a read path.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        rows = self.store.list_currencies(tenant_id, project_id)
+        if any(row.is_base for row in rows):
+            return rows
+        preferences = self.store.read_preferences(tenant_id, project_id)
+        return (base_currency_projection(preferences),) + rows
+
+    def create_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        idempotency_key: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency:
+        """Add a view currency (§6 p.52, steps 1-10)."""
+        self._check(
+            context, currency.tenant_id, currency.project_id, Permission.PROJECT_ADMIN
+        )
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        with self.transaction_manager.transaction():
+            self.store.ensure_base_currency(
+                currency.tenant_id,
+                currency.project_id,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+            return self.store.create_currency(
+                currency,
+                idempotency_key=idempotency_key,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+
+    def update_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        current_currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency:
+        """Save a currency row, including the base row reconfigured in place.
+
+        §6 p.53 defines changing the base currency as typing a new ID, name and
+        symbol over the existing base row, so editing the projected base row
+        materialises it first and then applies the edit in the same transaction.
+        """
+        self._check(
+            context, currency.tenant_id, currency.project_id, Permission.PROJECT_ADMIN
+        )
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        with self.transaction_manager.transaction():
+            if expected_revision == 0:
+                base = self.store.ensure_base_currency(
+                    currency.tenant_id,
+                    currency.project_id,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+                if current_currency_id == base.currency_id:
+                    expected_revision = base.revision
+            return self.store.update_currency(
+                currency,
+                current_currency_id=current_currency_id,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+
+    def delete_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        """Delete a view currency; §6 leaves the base row only reconfigurable."""
+        self._check(context, tenant_id, project_id, Permission.PROJECT_ADMIN)
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        with self.transaction_manager.transaction():
+            target = self.store.read_currency(tenant_id, project_id, currency_id)
+            if target.is_base:
+                raise AdministrationPersistenceError("ADMIN_CURRENCY_IS_BASE")
+            if target.revision != expected_revision:
+                raise AdministrationPersistenceError(
+                    "ADMIN_CURRENCY_REVISION_CONFLICT"
+                )
+            preferences = self.store.read_preferences(tenant_id, project_id)
+            self.store.delete_currency(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                currency_id=currency_id,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+            return {
+                "deleted": True,
+                "currency_id": currency_id,
+                # The store clears a view-currency selection that disappears.
+                "cleared_view_currency": preferences.view_currency == currency_id,
+            }
+
+    def set_view_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdministrationPreferences:
+        """Choose the view currency costs are displayed in (§6 p.52)."""
+        current = self.preferences(
+            tenant_id=tenant_id, project_id=project_id, context=context
+        )
+        wanted = (currency_id or "").strip().upper()
+        if wanted:
+            rows = self.currencies(
+                tenant_id=tenant_id, project_id=project_id, context=context
+            )
+            if not any(row.currency_id == wanted for row in rows):
+                raise AdministrationPersistenceError("ADMIN_CURRENCY_NOT_FOUND")
+        return self.update_preferences(
+            AdministrationPreferences(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                currency=current.currency,
+                unit_of_measure=current.unit_of_measure,
+                date_display=current.date_display,
+                decimal_places=current.decimal_places,
+                fiscal_year_start_month=current.fiscal_year_start_month,
+                wbs_category_name=current.wbs_category_name,
+                view_currency=wanted,
+            ),
+            expected_revision=expected_revision,
+            context=context,
+            actor_id=actor_id,
+            occurred_at=occurred_at,
+        )
+
+    def currency_conversion(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        amount: object,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Convert a stored base amount into the selected view currency.
+
+        §6 p.52 states the rule and its example: base USD, view EUR, rate
+        ``0.75 = $1``, so ``10`` is displayed as ``7.5`` and entering ``7.5``
+        stores ``10``. This is the same arithmetic the cost fields use.
+        """
+        rows = {
+            row.currency_id: row
+            for row in self.currencies(
+                tenant_id=tenant_id, project_id=project_id, context=context
+            )
+        }
+        preferences = self.preferences(
+            tenant_id=tenant_id, project_id=project_id, context=context
+        )
+        display = rows.get(preferences.view_currency) or rows.get(
+            preferences.currency
+        )
+        if display is None:
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_NOT_FOUND")
+        try:
+            viewed = display.to_view(amount)
+            stored = display.to_base(amount)
+            text = display.format_amount(amount)
+        except AdministrationPersistenceError:
+            raise
+        except Exception as exc:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_AMOUNT") from exc
+        return {
+            "amount": str(amount),
+            "currency_id": display.currency_id,
+            "currency_name": display.name,
+            "symbol": display.symbol,
+            "exchange_rate": str(display.exchange_rate),
+            "is_base": display.is_base,
+            "decimal_places": display.decimal_places,
+            # §6 p.52 gives both directions of the same rule: a stored base
+            # amount is *displayed* multiplied by the rate, and an amount
+            # *entered* in the view currency is stored divided by it.
+            "display_amount": str(viewed),
+            "display_text": text,
+            "stored_amount": str(stored),
+            "base_currency": preferences.currency,
+            "view_currency": preferences.view_currency,
+        }
 
     def dictionary_grid(
         self,
@@ -623,6 +869,10 @@ class AdministrationApplicationService:
             elif code.endswith("_HAS_CHILDREN") or code.endswith("_IN_USE"):
                 # Both are the dialog's "this value is still used" prompts, so
                 # the client renders them as a confirmable conflict.
+                category = "conflict"
+            elif code.endswith("_IS_BASE"):
+                # §6 p.53: the base currency is reconfigured, never deleted, so
+                # the dialog reports it as a refusal rather than a form error.
                 category = "conflict"
             elif code.endswith("_CYCLE"):
                 category = "validation"

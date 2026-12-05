@@ -184,7 +184,11 @@ from ..administration_api import AdministrationAPI
 from ..exchange_api import ExchangeAPI
 from ..central_audit import CentralAuditAPI, CentralAuditRecorder
 from ..backup_api import BackupAPI
-from ..administration_persistence import AdministrationPreferences, DictionaryEntry
+from ..administration_persistence import (
+    AdminCurrency,
+    AdministrationPreferences,
+    DictionaryEntry,
+)
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
 from ..cost_persistence import (
@@ -5396,11 +5400,144 @@ class ProjectLifecycleHttpRoutes:
                                         payload.get("wbs_category_name", "")
                                     )
                                     or "Project Phase",
+                                    # §6 view currency; an empty choice means the
+                                    # base currency, which is the shipped default.
+                                    view_currency=str(
+                                        payload.get("view_currency", "")
+                                    ).strip().upper(),
                                     revision=expected,
                                 )
                                 return _admin_reply(
                                     self._administration_api.update_preferences(
                                         preferences,
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # G57530-01 §6 (printed pp. 52-53): Admin, Currencies
+                            # holds the one base currency plus its view
+                            # currencies. The base row is reconfigured in place,
+                            # so a save may also rename it.
+                            def _currency_from_body(currency_id: str) -> AdminCurrency:
+                                rate = payload.get("exchange_rate", "")
+                                return AdminCurrency(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    currency_id=str(
+                                        payload.get("currency_id", currency_id)
+                                    ).strip().upper(),
+                                    name=str(payload.get("name", "")),
+                                    symbol=str(payload.get("symbol", "")),
+                                    exchange_rate=Decimal(str(rate).strip() or "0"),
+                                    is_base=bool(payload.get("is_base", False)),
+                                    decimal_separator=str(
+                                        payload.get("decimal_separator", ".")
+                                    ),
+                                    thousands_separator=str(
+                                        payload.get("thousands_separator", ",")
+                                    ),
+                                    decimal_places=payload.get("decimal_places", 2),
+                                    negative_format=str(
+                                        payload.get("negative_format", "minus")
+                                    ),
+                                    revision=1,
+                                )
+
+                            if method == "GET" and parts == ["currencies"]:
+                                return _admin_reply(
+                                    self._administration_api.currencies(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method == "GET"
+                                and parts == ["currencies", "convert"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.convert_amount(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        amount=str(query.get("amount", "")),
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["currencies"]:
+                                idempotency_key = (
+                                    request_headers.get("Idempotency-Key")
+                                    or payload.get("idempotency_key")
+                                    or ""
+                                )
+                                return _admin_reply(
+                                    self._administration_api.create_currency(
+                                        _currency_from_body(""),
+                                        idempotency_key=str(idempotency_key),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "currencies"
+                                and parts[1] != "convert"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.update_currency(
+                                        _currency_from_body(parts[1]),
+                                        current_currency_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "currencies"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if expected is None:
+                                    expected = query.get("expected_revision")
+                                if isinstance(expected, str):
+                                    expected = int(expected) if expected.isdigit() else -1
+                                return _admin_reply(
+                                    self._administration_api.delete_currency(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        currency_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and parts == ["preferences", "view-currency"]
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.set_view_currency(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        currency_id=str(
+                                            payload.get("currency_id", "")
+                                        ),
                                         expected_revision=expected,
                                         context=auth,
                                         actor_id=session.user_id,

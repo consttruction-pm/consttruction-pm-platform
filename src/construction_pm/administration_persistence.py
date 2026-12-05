@@ -12,8 +12,9 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Protocol
 
 # G57530-01 §5 p.45: the WBS category has one administrative name and the
@@ -290,6 +291,7 @@ class AdministrationPreferences:
     decimal_places: int = PREFERENCE_DEFAULTS["decimal_places"]
     fiscal_year_start_month: int = PREFERENCE_DEFAULTS["fiscal_year_start_month"]
     wbs_category_name: str = PREFERENCE_DEFAULTS["wbs_category_name"]
+    view_currency: str = ""
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -300,6 +302,21 @@ class AdministrationPreferences:
         currency = _required_text(self.currency, "INVALID_ADMIN_CURRENCY", 3)
         if len(currency) != 3 or not currency.isalpha() or not currency.isupper():
             raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY")
+        # §6 pp.52-53 keeps a second currency choice beside the base one: the
+        # view currency only changes how amounts display. An empty value means
+        # "display in the base currency", which is the shipped default.
+        if not isinstance(self.view_currency, str) or self.view_currency != (
+            self.view_currency.strip()
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_VIEW_CURRENCY")
+        if self.view_currency:
+            view = self.view_currency
+            if (
+                len(view) != CURRENCY_ID_LENGTH
+                or not view.isalpha()
+                or not view.isupper()
+            ):
+                raise AdministrationPersistenceError("INVALID_ADMIN_VIEW_CURRENCY")
         _required_text(self.unit_of_measure, "INVALID_ADMIN_UNIT", 20)
         if self.date_display not in DATE_DISPLAY_VALUES:
             raise AdministrationPersistenceError("INVALID_ADMIN_DATE_DISPLAY")
@@ -327,6 +344,7 @@ class AdministrationPreferences:
             "decimal_places": self.decimal_places,
             "fiscal_year_start_month": self.fiscal_year_start_month,
             "wbs_category_name": self.wbs_category_name,
+            "view_currency": self.view_currency,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -404,6 +422,175 @@ class DictionaryEntry:
     def sibling_key(self) -> str | None:
         """Entries sharing a parent share one ordering group (Shift Up/Down)."""
         return self.parent_entry_id
+
+
+# G57530-01 §6 (printed pp.52-53) describes one currency record: the General tab
+# takes an ID, a name, a symbol and a global exchange rate, and the Appearance tab
+# takes the decimal separator, the thousands separator, the number of decimal
+# places and the positive/negative format. The guide fixes the base rate at 1.0
+# and makes the Base check box read-only, so the flags below are the whole legal
+# vocabulary of that dialog. The ID follows the code shape every other cost
+# surface already enforces (cost_persistence._CURRENCY_RE, budget_persistence and
+# backend_p0.models all require exactly three uppercase letters), so a currency
+# defined here is usable by an expense or budget line without a second mapping.
+CURRENCY_ID_LENGTH = 3
+CURRENCY_NAME_MAX = 60
+CURRENCY_SYMBOL_MAX = 6
+CURRENCY_DECIMAL_SEPARATORS = (".", ",")
+CURRENCY_THOUSANDS_SEPARATORS = (",", ".", " ", "-")
+# The guide lists none/one/two as examples; CUBI already accepts the same 0-4
+# span for the project-wide decimal places preference, so a currency cannot be
+# narrower than the preference it feeds.
+CURRENCY_DECIMAL_PLACES_MAX = 4
+CURRENCY_NEGATIVE_FORMATS = ("minus", "parentheses", "trailing_minus")
+BASE_EXCHANGE_RATE = Decimal("1")
+
+
+@dataclass(frozen=True)
+class AdminCurrency:
+    """One row of Admin, Currencies: a view currency, or the single base one."""
+
+    tenant_id: str
+    project_id: str
+    currency_id: str
+    name: str
+    symbol: str
+    exchange_rate: Decimal
+    is_base: bool = False
+    decimal_separator: str = "."
+    thousands_separator: str = ","
+    decimal_places: int = 2
+    negative_format: str = "minus"
+    revision: int = 1
+    updated_at: str | None = None
+    updated_by: str | None = None
+
+    def validate(self) -> None:
+        _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
+        _required_text(self.project_id, "INVALID_ADMIN_PROJECT")
+        currency_id = _required_text(
+            self.currency_id, "INVALID_ADMIN_CURRENCY_ID", CURRENCY_ID_LENGTH
+        )
+        if (
+            len(currency_id) != CURRENCY_ID_LENGTH
+            or not currency_id.isalpha()
+            or not currency_id.isupper()
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_ID")
+        _required_text(self.name, "INVALID_ADMIN_CURRENCY_NAME", CURRENCY_NAME_MAX)
+        symbol = _required_text(
+            self.symbol, "INVALID_ADMIN_CURRENCY_SYMBOL", CURRENCY_SYMBOL_MAX
+        )
+        if any(character.isspace() for character in symbol):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_SYMBOL")
+        if not isinstance(self.exchange_rate, Decimal):
+            raise AdministrationPersistenceError("INVALID_ADMIN_EXCHANGE_RATE")
+        if not self.exchange_rate.is_finite() or self.exchange_rate <= 0:
+            raise AdministrationPersistenceError("INVALID_ADMIN_EXCHANGE_RATE")
+        if self.exchange_rate.normalize().as_tuple().exponent < -9:
+            raise AdministrationPersistenceError("INVALID_ADMIN_EXCHANGE_RATE")
+        if not isinstance(self.is_base, bool):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_BASE")
+        if self.is_base and self.exchange_rate != BASE_EXCHANGE_RATE:
+            # §6: "The exchange rate for the base currency is always 1.0."
+            raise AdministrationPersistenceError("INVALID_ADMIN_EXCHANGE_RATE")
+        if self.decimal_separator not in CURRENCY_DECIMAL_SEPARATORS:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_SEPARATOR")
+        if self.thousands_separator not in CURRENCY_THOUSANDS_SEPARATORS:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_SEPARATOR")
+        if self.decimal_separator == self.thousands_separator:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_SEPARATOR")
+        if (
+            isinstance(self.decimal_places, bool)
+            or not isinstance(self.decimal_places, int)
+            or not 0 <= self.decimal_places <= CURRENCY_DECIMAL_PLACES_MAX
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_PLACES")
+        if self.negative_format not in CURRENCY_NEGATIVE_FORMATS:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_FORMAT")
+        if not isinstance(self.revision, int) or self.revision < 1:
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+
+    def to_view(self, base_amount: object) -> Decimal:
+        """Convert a stored base-currency amount into this currency (§6 p.52).
+
+        The guide's worked example is the contract: base USD, view EUR, rate
+        ``0.75 = $1``, so a stored ``10`` displays as ``7.5``.
+        """
+
+        amount = base_amount if isinstance(base_amount, Decimal) else Decimal(
+            str(base_amount)
+        )
+        if not amount.is_finite():
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_AMOUNT")
+        quantum = Decimal(1).scaleb(-self.decimal_places)
+        return (amount * self.exchange_rate).quantize(
+            quantum, rounding=ROUND_HALF_UP
+        )
+
+    def to_base(self, view_amount: object) -> Decimal:
+        """Convert an amount typed in this currency back to the base currency.
+
+        §6 p.52 states the reverse of the display rule: "if you enter 7.5 in a
+        cost field, it is stored in the database as $10". Cost columns keep four
+        decimals, so the result is rounded into that scale.
+        """
+
+        amount = view_amount if isinstance(view_amount, Decimal) else Decimal(
+            str(view_amount)
+        )
+        if not amount.is_finite():
+            raise AdministrationPersistenceError("INVALID_ADMIN_CURRENCY_AMOUNT")
+        if self.exchange_rate == 0:
+            raise AdministrationPersistenceError("INVALID_ADMIN_EXCHANGE_RATE")
+        return (amount / self.exchange_rate).quantize(
+            Decimal("0.0001"), rounding=ROUND_HALF_UP
+        )
+
+    def format_amount(self, base_amount: object) -> str:
+        """Render a stored base amount with this currency's Appearance settings.
+
+        §6 pp.52-53 gives the four controls the Appearance tab owns: the decimal
+        separator, the thousands separator, the decimal places and the
+        positive/negative format. The currency symbol is not prepended here; the
+        cost fields show it beside the value.
+        """
+
+        value = self.to_view(base_amount)
+        text = str(abs(value))
+        whole, _, fraction = text.partition(".")
+        groups: list[str] = []
+        while len(whole) > 3:
+            groups.insert(0, whole[-3:])
+            whole = whole[:-3]
+        groups.insert(0, whole)
+        rendered = self.thousands_separator.join(groups)
+        if self.decimal_places:
+            fraction = (fraction + "0" * self.decimal_places)[: self.decimal_places]
+            rendered = f"{rendered}{self.decimal_separator}{fraction}"
+        if value >= 0:
+            return rendered
+        if self.negative_format == "parentheses":
+            return f"({rendered})"
+        if self.negative_format == "trailing_minus":
+            return f"{rendered}-"
+        return f"-{rendered}"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "currency_id": self.currency_id,
+            "name": self.name,
+            "symbol": self.symbol,
+            "exchange_rate": str(self.exchange_rate),
+            "is_base": self.is_base,
+            "decimal_separator": self.decimal_separator,
+            "thousands_separator": self.thousands_separator,
+            "decimal_places": self.decimal_places,
+            "negative_format": self.negative_format,
+            "revision": self.revision,
+            "updated_at": self.updated_at,
+            "updated_by": self.updated_by,
+        }
 
 
 @dataclass(frozen=True)
@@ -664,6 +851,53 @@ class AdministrationStore(Protocol):
         occurred_at: datetime,
     ) -> None: ...
 
+    def list_currencies(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[AdminCurrency, ...]: ...
+
+    def read_currency(
+        self, tenant_id: str, project_id: str, currency_id: str
+    ) -> AdminCurrency: ...
+
+    def ensure_base_currency(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency: ...
+
+    def create_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        idempotency_key: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency: ...
+
+    def update_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        current_currency_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency: ...
+
+    def delete_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None: ...
+
     def audit_history(
         self, tenant_id: str, project_id: str
     ) -> tuple[AdministrationAuditEvent, ...]: ...
@@ -683,6 +917,92 @@ class AdministrationStore(Protocol):
         dictionary_code: str,
         entry_ids: tuple[str, ...],
     ) -> dict[str, int]: ...
+
+
+_CURRENCY_COLUMNS = """currency_id, name, symbol, exchange_rate, is_base,
+                      decimal_separator, thousands_separator, decimal_places,
+                      negative_format, revision, updated_at, updated_by"""
+
+# G57530-01 §6 p.53: "The base currency, by default, is U.S. dollars." A database
+# that has never opened Admin, Currencies still needs its one base row, so it is
+# seeded from the stored base-currency preference with the guide's names for the
+# common codes and the code itself otherwise.
+CURRENCY_SEED_NAMES = {
+    "USD": ("U.S. Dollar", "$"),
+    "EUR": ("Euro", "\u20ac"),
+    "GBP": ("British Pound", "\u00a3"),
+    "IRR": ("Iranian Rial", "IR"),
+}
+
+
+def _currency_from_row(tenant_id: str, project_id: str, row: Any) -> AdminCurrency:
+    return AdminCurrency(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        currency_id=row[0],
+        name=row[1],
+        symbol=row[2],
+        exchange_rate=Decimal(str(row[3])),
+        is_base=bool(row[4]),
+        decimal_separator=row[5],
+        thousands_separator=row[6],
+        decimal_places=row[7],
+        negative_format=row[8],
+        revision=row[9],
+        updated_at=row[10],
+        updated_by=row[11],
+    )
+
+
+def _currency_request_hash(currency: AdminCurrency) -> str:
+    return hashlib.sha256(
+        json.dumps(currency.as_dict(), sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def _currency_from_payload(tenant_id: str, project_id: str, payload: dict) -> AdminCurrency:
+    return AdminCurrency(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        currency_id=payload["currency_id"],
+        name=payload["name"],
+        symbol=payload["symbol"],
+        exchange_rate=Decimal(str(payload["exchange_rate"])),
+        is_base=payload["is_base"],
+        decimal_separator=payload["decimal_separator"],
+        thousands_separator=payload["thousands_separator"],
+        decimal_places=payload["decimal_places"],
+        negative_format=payload["negative_format"],
+        revision=payload["revision"],
+        updated_at=payload["updated_at"],
+        updated_by=payload["updated_by"],
+    )
+
+
+def base_currency_projection(
+    preferences: AdministrationPreferences,
+) -> AdminCurrency:
+    """The §6 base row as implied by the stored base-currency preference.
+
+    §6 treats the base currency as always present, but a project that has never
+    saved a currency has no row yet. The dialog still has one base currency to
+    show, so it is projected here with revision ``0`` meaning "not stored yet";
+    the first save materialises it. Reading must not write.
+    """
+
+    currency_id = preferences.currency
+    name, symbol = CURRENCY_SEED_NAMES.get(currency_id, (currency_id, currency_id))
+    return AdminCurrency(
+        tenant_id=preferences.tenant_id,
+        project_id=preferences.project_id,
+        currency_id=currency_id,
+        name=name,
+        symbol=symbol,
+        exchange_rate=BASE_EXCHANGE_RATE,
+        is_base=True,
+        decimal_places=preferences.decimal_places,
+        revision=0,
+    )
 
 
 class SQLiteAdministrationStore:
@@ -705,10 +1025,28 @@ class SQLiteAdministrationStore:
                 decimal_places INTEGER NOT NULL,
                 fiscal_year_start_month INTEGER NOT NULL,
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
+                view_currency TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id)
+            );
+            CREATE TABLE IF NOT EXISTS project_administration_currency (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                currency_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                exchange_rate TEXT NOT NULL,
+                is_base INTEGER NOT NULL,
+                decimal_separator TEXT NOT NULL,
+                thousands_separator TEXT NOT NULL,
+                decimal_places INTEGER NOT NULL,
+                negative_format TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, currency_id)
             );
             CREATE TABLE IF NOT EXISTS project_administration_dictionary (
                 tenant_id TEXT NOT NULL,
@@ -761,6 +1099,11 @@ class SQLiteAdministrationStore:
                 " ADD COLUMN wbs_category_name TEXT NOT NULL"
                 " DEFAULT 'Project Phase'"
             )
+        if "view_currency" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN view_currency TEXT NOT NULL DEFAULT ''"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -784,8 +1127,8 @@ class SQLiteAdministrationStore:
     ) -> AdministrationPreferences:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
-                      fiscal_year_start_month, wbs_category_name, revision,
-                      updated_at, updated_by
+                      fiscal_year_start_month, wbs_category_name, view_currency,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -803,9 +1146,10 @@ class SQLiteAdministrationStore:
             decimal_places=row[3],
             fiscal_year_start_month=row[4],
             wbs_category_name=row[5],
-            revision=row[6],
-            updated_at=row[7],
-            updated_by=row[8],
+            view_currency=row[6],
+            revision=row[7],
+            updated_at=row[8],
+            updated_by=row[9],
         )
 
     def write_preferences(
@@ -836,8 +1180,9 @@ class SQLiteAdministrationStore:
                 """INSERT INTO project_administration_preferences
                        (tenant_id, project_id, currency, unit_of_measure,
                         date_display, decimal_places, fiscal_year_start_month,
-                        wbs_category_name, revision, updated_at, updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        wbs_category_name, view_currency, revision, updated_at,
+                        updated_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -845,6 +1190,7 @@ class SQLiteAdministrationStore:
                        decimal_places = excluded.decimal_places,
                        fiscal_year_start_month = excluded.fiscal_year_start_month,
                        wbs_category_name = excluded.wbs_category_name,
+                       view_currency = excluded.view_currency,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -857,6 +1203,7 @@ class SQLiteAdministrationStore:
                     preferences.decimal_places,
                     preferences.fiscal_year_start_month,
                     preferences.wbs_category_name,
+                    preferences.view_currency,
                     revision,
                     stamp,
                     actor,
@@ -882,6 +1229,7 @@ class SQLiteAdministrationStore:
             decimal_places=preferences.decimal_places,
             fiscal_year_start_month=preferences.fiscal_year_start_month,
             wbs_category_name=preferences.wbs_category_name,
+            view_currency=preferences.view_currency,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -1283,6 +1631,364 @@ class SQLiteAdministrationStore:
             entry_ids=tuple(entry_ids),
         )
 
+    def list_currencies(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[AdminCurrency, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CURRENCY_COLUMNS}
+               FROM project_administration_currency
+               WHERE tenant_id = ? AND project_id = ?
+               ORDER BY is_base DESC, currency_id""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(
+            _currency_from_row(tenant_id, project_id, row) for row in rows
+        )
+
+    def read_currency(
+        self, tenant_id: str, project_id: str, currency_id: str
+    ) -> AdminCurrency:
+        row = self.connection.execute(
+            f"""SELECT {_CURRENCY_COLUMNS}
+               FROM project_administration_currency
+               WHERE tenant_id = ? AND project_id = ? AND currency_id = ?""",
+            (tenant_id, project_id, currency_id),
+        ).fetchone()
+        if row is None:
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_NOT_FOUND")
+        return _currency_from_row(tenant_id, project_id, row)
+
+    def ensure_base_currency(
+        self, tenant_id: str, project_id: str, *, actor_id: str, occurred_at: datetime
+    ) -> AdminCurrency:
+        """Create the one base row from the stored base-currency preference."""
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            existing = self.connection.execute(
+                """SELECT currency_id FROM project_administration_currency
+                   WHERE tenant_id = ? AND project_id = ? AND is_base = 1
+                   LIMIT 1""",
+                (tenant_id, project_id),
+            ).fetchone()
+            if existing is not None:
+                return self.read_currency(tenant_id, project_id, str(existing[0]))
+            preferences = self.read_preferences(tenant_id, project_id)
+            stored = replace(
+                base_currency_projection(preferences),
+                revision=1,
+                updated_at=stamp,
+                updated_by=actor,
+            )
+            stored.validate()
+            self._insert_currency(stored)
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "currency",
+                stored.currency_id,
+                "created",
+                actor,
+                stamp,
+                1,
+                "base",
+            )
+        return stored
+
+    def _insert_currency(self, currency: AdminCurrency) -> None:
+        self.connection.execute(
+            """INSERT INTO project_administration_currency
+                   (tenant_id, project_id, currency_id, name, symbol,
+                    exchange_rate, is_base, decimal_separator,
+                    thousands_separator, decimal_places, negative_format,
+                    revision, updated_at, updated_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                currency.tenant_id,
+                currency.project_id,
+                currency.currency_id,
+                currency.name,
+                currency.symbol,
+                str(currency.exchange_rate),
+                1 if currency.is_base else 0,
+                currency.decimal_separator,
+                currency.thousands_separator,
+                currency.decimal_places,
+                currency.negative_format,
+                currency.revision,
+                currency.updated_at,
+                currency.updated_by,
+            ),
+        )
+
+    def create_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        idempotency_key: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency:
+        currency.validate()
+        if currency.is_base:
+            # §6 p.53: "You cannot mark or clear this check box."
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_BASE_LOCKED")
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        key = _required_text(
+            idempotency_key, "ADMIN_IDEMPOTENCY_KEY_REQUIRED", 120
+        )
+        request_hash = _currency_request_hash(currency)
+        with self.connection:
+            cached = self.connection.execute(
+                """SELECT request_hash, response_json
+                   FROM project_administration_idempotency
+                   WHERE tenant_id = ? AND project_id = ?
+                     AND idempotency_key = ?""",
+                (currency.tenant_id, currency.project_id, key),
+            ).fetchone()
+            if cached is not None:
+                if cached[0] != request_hash:
+                    raise AdministrationIdempotencyReuse(
+                        "ADMIN_IDEMPOTENCY_KEY_REUSE"
+                    )
+                return _currency_from_payload(
+                    currency.tenant_id, currency.project_id, json.loads(cached[1])
+                )
+            if not self.list_currencies(currency.tenant_id, currency.project_id):
+                raise AdministrationPersistenceError("ADMIN_CURRENCY_BASE_MISSING")
+            existing = self.connection.execute(
+                """SELECT 1 FROM project_administration_currency
+                   WHERE tenant_id = ? AND project_id = ? AND currency_id = ?""",
+                (currency.tenant_id, currency.project_id, currency.currency_id),
+            ).fetchone()
+            if existing is not None:
+                raise AdministrationPersistenceError(
+                    "ADMIN_CURRENCY_ID_ALREADY_EXISTS"
+                )
+            stored = replace(
+                currency, revision=1, updated_at=stamp, updated_by=actor
+            )
+            self._insert_currency(stored)
+            self.connection.execute(
+                """INSERT INTO project_administration_idempotency
+                       (tenant_id, project_id, idempotency_key, request_hash,
+                        response_json)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    currency.tenant_id,
+                    currency.project_id,
+                    key,
+                    request_hash,
+                    json.dumps(stored.as_dict(), sort_keys=True),
+                ),
+            )
+            self._append_audit(
+                currency.tenant_id,
+                currency.project_id,
+                "currency",
+                stored.currency_id,
+                "created",
+                actor,
+                stamp,
+                1,
+                stored.name,
+            )
+        return stored
+
+    def update_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        current_currency_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency:
+        currency.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        with self.connection:
+            current = self.read_currency(
+                currency.tenant_id, currency.project_id, current_currency_id
+            )
+            if current.revision != expected_revision:
+                raise AdministrationRevisionConflict(
+                    "ADMIN_CURRENCY_REVISION_CONFLICT"
+                )
+            if current.is_base:
+                # §6 p.53: reconfiguring the base row may change its ID, name,
+                # symbol and appearance; the rate stays 1.0 and the Base check
+                # box stays marked because it cannot be cleared.
+                currency = replace(
+                    currency, exchange_rate=BASE_EXCHANGE_RATE, is_base=True
+                )
+            elif currency.is_base:
+                raise AdministrationPersistenceError("ADMIN_CURRENCY_BASE_LOCKED")
+            if currency.currency_id != current.currency_id:
+                taken = self.connection.execute(
+                    """SELECT 1 FROM project_administration_currency
+                       WHERE tenant_id = ? AND project_id = ?
+                         AND currency_id = ?""",
+                    (
+                        currency.tenant_id,
+                        currency.project_id,
+                        currency.currency_id,
+                    ),
+                ).fetchone()
+                if taken is not None:
+                    raise AdministrationPersistenceError(
+                        "ADMIN_CURRENCY_ID_ALREADY_EXISTS"
+                    )
+            revision = current.revision + 1
+            stored = replace(
+                currency,
+                revision=revision,
+                updated_at=stamp,
+                updated_by=actor,
+            )
+            self.connection.execute(
+                """UPDATE project_administration_currency
+                   SET currency_id = ?, name = ?, symbol = ?, exchange_rate = ?,
+                       is_base = ?, decimal_separator = ?, thousands_separator = ?,
+                       decimal_places = ?, negative_format = ?, revision = ?,
+                       updated_at = ?, updated_by = ?
+                   WHERE tenant_id = ? AND project_id = ? AND currency_id = ?""",
+                (
+                    stored.currency_id,
+                    stored.name,
+                    stored.symbol,
+                    str(stored.exchange_rate),
+                    1 if stored.is_base else 0,
+                    stored.decimal_separator,
+                    stored.thousands_separator,
+                    stored.decimal_places,
+                    stored.negative_format,
+                    revision,
+                    stamp,
+                    actor,
+                    currency.tenant_id,
+                    currency.project_id,
+                    current_currency_id,
+                ),
+            )
+            self._append_audit(
+                currency.tenant_id,
+                currency.project_id,
+                "currency",
+                stored.currency_id,
+                "updated",
+                actor,
+                stamp,
+                revision,
+                stored.name,
+            )
+            if stored.currency_id != current.currency_id:
+                # Both preferences fields hold a currency code, so a re-keyed row
+                # (§6 p.53 changes the base currency by retyping its ID) has to
+                # carry them with it instead of leaving a dangling code behind.
+                # A project that never saved preferences gets its row here too:
+                # the defaults it reads *are* the currency it is using.
+                self._retarget_preferences_currency(
+                    currency.tenant_id,
+                    currency.project_id,
+                    old_currency_id=current_currency_id,
+                    new_currency_id=stored.currency_id,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+        return stored
+
+    def _retarget_preferences_currency(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        old_currency_id: str,
+        new_currency_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        """Follow a currency re-key inside the preferences row."""
+
+        preferences = self.read_preferences(tenant_id, project_id)
+        if (
+            preferences.currency != old_currency_id
+            and preferences.view_currency != old_currency_id
+        ):
+            return
+        self.write_preferences(
+            replace(
+                preferences,
+                currency=(
+                    new_currency_id
+                    if preferences.currency == old_currency_id
+                    else preferences.currency
+                ),
+                view_currency=(
+                    new_currency_id
+                    if preferences.view_currency == old_currency_id
+                    else preferences.view_currency
+                ),
+            ),
+            expected_revision=preferences.revision,
+            actor_id=actor_id,
+            occurred_at=occurred_at,
+        )
+
+    def delete_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        with self.connection:
+            current = self.read_currency(tenant_id, project_id, currency_id)
+            if current.is_base:
+                # §6 p.53: the base row is reconfigured, not deleted.
+                raise AdministrationPersistenceError("ADMIN_CURRENCY_IS_BASE")
+            if current.revision != expected_revision:
+                raise AdministrationRevisionConflict(
+                    "ADMIN_CURRENCY_REVISION_CONFLICT"
+                )
+            self.connection.execute(
+                """DELETE FROM project_administration_currency
+                   WHERE tenant_id = ? AND project_id = ? AND currency_id = ?""",
+                (tenant_id, project_id, currency_id),
+            )
+            # A view currency that disappears cannot stay selected for display.
+            self.connection.execute(
+                """UPDATE project_administration_preferences
+                   SET view_currency = ''
+                   WHERE tenant_id = ? AND project_id = ? AND view_currency = ?""",
+                (tenant_id, project_id, currency_id),
+            )
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "currency",
+                currency_id,
+                "deleted",
+                actor,
+                stamp,
+                current.revision + 1,
+                current.name,
+            )
+
     def _append_audit(
         self,
         tenant_id: str,
@@ -1339,10 +2045,30 @@ class PostgresAdministrationStore:
                 decimal_places INTEGER NOT NULL,
                 fiscal_year_start_month INTEGER NOT NULL,
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
+                view_currency TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_currency (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                currency_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                exchange_rate TEXT NOT NULL,
+                is_base INTEGER NOT NULL,
+                decimal_separator TEXT NOT NULL,
+                thousands_separator TEXT NOT NULL,
+                decimal_places INTEGER NOT NULL,
+                negative_format TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, currency_id)
             )"""
         )
         self.connection.execute(
@@ -1392,10 +2118,13 @@ class PostgresAdministrationStore:
         )
         # Databases created before the Admin Categories work get the new columns
         # in place; G57530-01 §5 keeps the WBS category name and the hierarchy
-        # beside the existing rows rather than requiring a rebuild.
+        # beside the existing rows rather than requiring a rebuild. §6 adds the
+        # view currency beside the base one.
         for statement in (
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase'",
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS view_currency TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -1408,8 +2137,8 @@ class PostgresAdministrationStore:
     ) -> AdministrationPreferences:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
-                      fiscal_year_start_month, wbs_category_name, revision,
-                      updated_at, updated_by
+                      fiscal_year_start_month, wbs_category_name, view_currency,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -1427,9 +2156,10 @@ class PostgresAdministrationStore:
             decimal_places=row[3],
             fiscal_year_start_month=row[4],
             wbs_category_name=row[5],
-            revision=row[6],
-            updated_at=row[7],
-            updated_by=row[8],
+            view_currency=row[6],
+            revision=row[7],
+            updated_at=row[8],
+            updated_by=row[9],
         )
 
     def write_preferences(
@@ -1452,8 +2182,9 @@ class PostgresAdministrationStore:
             """INSERT INTO project_administration_preferences
                    (tenant_id, project_id, currency, unit_of_measure,
                     date_display, decimal_places, fiscal_year_start_month,
-                    wbs_category_name, revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    wbs_category_name, view_currency, revision, updated_at,
+                    updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -1461,6 +2192,7 @@ class PostgresAdministrationStore:
                    decimal_places = EXCLUDED.decimal_places,
                    fiscal_year_start_month = EXCLUDED.fiscal_year_start_month,
                    wbs_category_name = EXCLUDED.wbs_category_name,
+                   view_currency = EXCLUDED.view_currency,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -1474,6 +2206,7 @@ class PostgresAdministrationStore:
                 preferences.decimal_places,
                 preferences.fiscal_year_start_month,
                 preferences.wbs_category_name,
+                preferences.view_currency,
                 revision,
                 stamp,
                 actor,
@@ -1504,6 +2237,7 @@ class PostgresAdministrationStore:
             decimal_places=preferences.decimal_places,
             fiscal_year_start_month=preferences.fiscal_year_start_month,
             wbs_category_name=preferences.wbs_category_name,
+            view_currency=preferences.view_currency,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -1907,6 +2641,368 @@ class PostgresAdministrationStore:
             project_id=project_id,
             dictionary_code=dictionary_code,
             entry_ids=tuple(entry_ids),
+        )
+
+    def list_currencies(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[AdminCurrency, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CURRENCY_COLUMNS}
+               FROM project_administration_currency
+               WHERE tenant_id = %s AND project_id = %s
+               ORDER BY is_base DESC, currency_id""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(
+            _currency_from_row(tenant_id, project_id, row) for row in rows
+        )
+
+    def read_currency(
+        self, tenant_id: str, project_id: str, currency_id: str
+    ) -> AdminCurrency:
+        row = self.connection.execute(
+            f"""SELECT {_CURRENCY_COLUMNS}
+               FROM project_administration_currency
+               WHERE tenant_id = %s AND project_id = %s AND currency_id = %s""",
+            (tenant_id, project_id, currency_id),
+        ).fetchone()
+        if row is None:
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_NOT_FOUND")
+        return _currency_from_row(tenant_id, project_id, row)
+
+    def ensure_base_currency(
+        self, tenant_id: str, project_id: str, *, actor_id: str, occurred_at: datetime
+    ) -> AdminCurrency:
+        """Create the one base row from the stored base-currency preference."""
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        existing = self.connection.execute(
+            """SELECT currency_id FROM project_administration_currency
+               WHERE tenant_id = %s AND project_id = %s AND is_base = 1
+               LIMIT 1""",
+            (tenant_id, project_id),
+        ).fetchone()
+        if existing is not None:
+            return self.read_currency(tenant_id, project_id, str(existing[0]))
+        preferences = self.read_preferences(tenant_id, project_id)
+        stored = replace(
+            base_currency_projection(preferences),
+            revision=1,
+            updated_at=stamp,
+            updated_by=actor,
+        )
+        stored.validate()
+        inserted = self.connection.execute(
+            """INSERT INTO project_administration_currency
+                   (tenant_id, project_id, currency_id, name, symbol,
+                    exchange_rate, is_base, decimal_separator,
+                    thousands_separator, decimal_places, negative_format,
+                    revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, currency_id) DO NOTHING""",
+            (
+                stored.tenant_id,
+                stored.project_id,
+                stored.currency_id,
+                stored.name,
+                stored.symbol,
+                str(stored.exchange_rate),
+                1,
+                stored.decimal_separator,
+                stored.thousands_separator,
+                stored.decimal_places,
+                stored.negative_format,
+                1,
+                stamp,
+                actor,
+            ),
+        )
+        if getattr(inserted, "rowcount", 1) == 1:
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "currency",
+                stored.currency_id,
+                "created",
+                actor,
+                stamp,
+                1,
+                "base",
+            )
+        return self.read_currency(
+            tenant_id, project_id, stored.currency_id
+        )
+
+    def create_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        idempotency_key: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency:
+        currency.validate()
+        if currency.is_base:
+            # §6 p.53: "You cannot mark or clear this check box."
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_BASE_LOCKED")
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        key = _required_text(
+            idempotency_key, "ADMIN_IDEMPOTENCY_KEY_REQUIRED", 120
+        )
+        request_hash = _currency_request_hash(currency)
+        cached = self.connection.execute(
+            """SELECT request_hash, response_json
+               FROM project_administration_idempotency
+               WHERE tenant_id = %s AND project_id = %s AND idempotency_key = %s""",
+            (currency.tenant_id, currency.project_id, key),
+        ).fetchone()
+        if cached is not None:
+            if cached[0] != request_hash:
+                raise AdministrationIdempotencyReuse("ADMIN_IDEMPOTENCY_KEY_REUSE")
+            return _currency_from_payload(
+                currency.tenant_id, currency.project_id, json.loads(cached[1])
+            )
+        if not self.list_currencies(currency.tenant_id, currency.project_id):
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_BASE_MISSING")
+        revision = 1
+        result = self.connection.execute(
+            """INSERT INTO project_administration_currency
+                   (tenant_id, project_id, currency_id, name, symbol,
+                    exchange_rate, is_base, decimal_separator,
+                    thousands_separator, decimal_places, negative_format,
+                    revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, currency_id) DO NOTHING""",
+            (
+                currency.tenant_id,
+                currency.project_id,
+                currency.currency_id,
+                currency.name,
+                currency.symbol,
+                str(currency.exchange_rate),
+                0,
+                currency.decimal_separator,
+                currency.thousands_separator,
+                currency.decimal_places,
+                currency.negative_format,
+                revision,
+                stamp,
+                actor,
+            ),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationPersistenceError(
+                "ADMIN_CURRENCY_ID_ALREADY_EXISTS"
+            )
+        stored = replace(
+            currency, revision=revision, updated_at=stamp, updated_by=actor
+        )
+        self.connection.execute(
+            """INSERT INTO project_administration_idempotency
+                   (tenant_id, project_id, idempotency_key, request_hash,
+                    response_json)
+               VALUES (%s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, idempotency_key) DO NOTHING""",
+            (
+                currency.tenant_id,
+                currency.project_id,
+                key,
+                request_hash,
+                json.dumps(stored.as_dict(), sort_keys=True),
+            ),
+        )
+        self._append_audit(
+            currency.tenant_id,
+            currency.project_id,
+            "currency",
+            stored.currency_id,
+            "created",
+            actor,
+            stamp,
+            revision,
+            stored.name,
+        )
+        return stored
+
+    def update_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        current_currency_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdminCurrency:
+        currency.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_currency(
+            currency.tenant_id, currency.project_id, current_currency_id
+        )
+        if current.revision != expected_revision:
+            raise AdministrationRevisionConflict("ADMIN_CURRENCY_REVISION_CONFLICT")
+        if current.is_base:
+            # §6 p.53: reconfiguring the base row may change its ID, name,
+            # symbol and appearance; the rate stays 1.0 and the Base check box
+            # stays marked because it cannot be cleared.
+            currency = replace(currency, exchange_rate=BASE_EXCHANGE_RATE, is_base=True)
+        elif currency.is_base:
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_BASE_LOCKED")
+        if currency.currency_id != current.currency_id:
+            taken = self.connection.execute(
+                """SELECT 1 FROM project_administration_currency
+                   WHERE tenant_id = %s AND project_id = %s AND currency_id = %s""",
+                (currency.tenant_id, currency.project_id, currency.currency_id),
+            ).fetchone()
+            if taken is not None:
+                raise AdministrationPersistenceError(
+                    "ADMIN_CURRENCY_ID_ALREADY_EXISTS"
+                )
+        revision = current.revision + 1
+        stored = replace(
+            currency, revision=revision, updated_at=stamp, updated_by=actor
+        )
+        result = self.connection.execute(
+            """UPDATE project_administration_currency
+               SET currency_id = %s, name = %s, symbol = %s, exchange_rate = %s,
+                   is_base = %s, decimal_separator = %s,
+                   thousands_separator = %s, decimal_places = %s,
+                   negative_format = %s, revision = %s, updated_at = %s,
+                   updated_by = %s
+               WHERE tenant_id = %s AND project_id = %s AND currency_id = %s
+                 AND revision = %s""",
+            (
+                stored.currency_id,
+                stored.name,
+                stored.symbol,
+                str(stored.exchange_rate),
+                1 if stored.is_base else 0,
+                stored.decimal_separator,
+                stored.thousands_separator,
+                stored.decimal_places,
+                stored.negative_format,
+                revision,
+                stamp,
+                actor,
+                currency.tenant_id,
+                currency.project_id,
+                current_currency_id,
+                expected_revision,
+            ),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict("ADMIN_CURRENCY_REVISION_CONFLICT")
+        if stored.currency_id != current.currency_id:
+            # Both preferences fields hold a currency code, so a re-keyed row
+            # (§6 p.53 changes the base currency by retyping its ID) has to carry
+            # them with it instead of leaving a dangling code behind.
+            self._retarget_preferences_currency(
+                currency.tenant_id,
+                currency.project_id,
+                old_currency_id=current_currency_id,
+                new_currency_id=stored.currency_id,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+        self._append_audit(
+            currency.tenant_id,
+            currency.project_id,
+            "currency",
+            stored.currency_id,
+            "updated",
+            actor,
+            stamp,
+            revision,
+            stored.name,
+        )
+        return stored
+
+    def _retarget_preferences_currency(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        old_currency_id: str,
+        new_currency_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        """Follow a currency re-key inside the preferences row."""
+
+        preferences = self.read_preferences(tenant_id, project_id)
+        if (
+            preferences.currency != old_currency_id
+            and preferences.view_currency != old_currency_id
+        ):
+            return
+        self.write_preferences(
+            replace(
+                preferences,
+                currency=(
+                    new_currency_id
+                    if preferences.currency == old_currency_id
+                    else preferences.currency
+                ),
+                view_currency=(
+                    new_currency_id
+                    if preferences.view_currency == old_currency_id
+                    else preferences.view_currency
+                ),
+            ),
+            expected_revision=preferences.revision,
+            actor_id=actor_id,
+            occurred_at=occurred_at,
+        )
+
+    def delete_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if isinstance(expected_revision, bool) or not isinstance(
+            expected_revision, int
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_currency(tenant_id, project_id, currency_id)
+        if current.is_base:
+            # §6 p.53: the base row is reconfigured, not deleted.
+            raise AdministrationPersistenceError("ADMIN_CURRENCY_IS_BASE")
+        result = self.connection.execute(
+            """DELETE FROM project_administration_currency
+               WHERE tenant_id = %s AND project_id = %s AND currency_id = %s
+                 AND revision = %s""",
+            (tenant_id, project_id, currency_id, expected_revision),
+        )
+        if getattr(result, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict("ADMIN_CURRENCY_REVISION_CONFLICT")
+        # A view currency that disappears cannot stay selected for display.
+        self.connection.execute(
+            """UPDATE project_administration_preferences SET view_currency = ''
+               WHERE tenant_id = %s AND project_id = %s AND view_currency = %s""",
+            (tenant_id, project_id, currency_id),
+        )
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "currency",
+            currency_id,
+            "deleted",
+            actor,
+            stamp,
+            current.revision + 1,
+            current.name,
         )
 
     def _append_audit(

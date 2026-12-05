@@ -12,6 +12,7 @@ from .administration_application import (
 )
 from .administration_persistence import (
     DICTIONARY_CODES,
+    AdminCurrency,
     AdministrationPreferences,
     DictionaryEntry,
 )
@@ -40,6 +41,9 @@ ADMIN_API_VERSION = "p6-administration-api.v1"
 # G57530-01 p. 63 names the privilege that owns each half of the security area.
 SECURITY_PROFILE_WRITE_PRIVILEGE = "global.add_edit_delete_security_profiles"
 USER_WRITE_PRIVILEGE = "global.add_edit_delete_users"
+# G57530-01 §6 p.52 reserves changing the base currency and adding view
+# currencies to an Admin Superuser; the catalogue names that privilege at p.66.
+CURRENCY_WRITE_PRIVILEGE = "global.add_edit_delete_currencies"
 
 # Accounts that hold the coarse CUBI administrator role before any profile has
 # been assigned to them keep the write path open, so switching the Administration
@@ -47,7 +51,11 @@ USER_WRITE_PRIVILEGE = "global.add_edit_delete_users"
 # already reach it. The bridge disappears the moment a profile is assigned.
 LEGACY_ADMIN_ROLE = "project_admin"
 LEGACY_ADMIN_PRIVILEGES = frozenset(
-    {SECURITY_PROFILE_WRITE_PRIVILEGE, USER_WRITE_PRIVILEGE}
+    {
+        SECURITY_PROFILE_WRITE_PRIVILEGE,
+        USER_WRITE_PRIVILEGE,
+        CURRENCY_WRITE_PRIVILEGE,
+    }
 )
 
 
@@ -57,6 +65,12 @@ def _preferences_dto(preferences: AdministrationPreferences) -> dict[str, Any]:
 
 def _entry_dto(entry: DictionaryEntry) -> dict[str, Any]:
     return {"contract_version": ADMIN_API_VERSION, **entry.as_dict()}
+
+
+def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
+    """One Admin, Currencies row, with the §6 exchange rate kept exact."""
+
+    return {"contract_version": ADMIN_API_VERSION, **currency.as_dict()}
 
 
 @dataclass(frozen=True)
@@ -349,6 +363,170 @@ class AdministrationAPI:
         except Exception as exc:
             return self.service.error_dto(exc)
 
+    # ------------------------------------------------------------- currencies
+    #
+    # G57530-01 §6 (printed pp. 52-53): Admin, Currencies keeps one base
+    # currency plus its view currencies, and the guide's note reserves changing
+    # the base currency and adding view currencies to an Admin Superuser. The P6
+    # privilege that names that authority is already in the catalogue as
+    # "Add/Edit/Delete Currencies" (p. 66), so the write path is checked against
+    # it the same way the security-profile writes are.
+
+    def currencies(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "currencies": [
+                    _currency_dto(currency)
+                    for currency in self.service.currencies(
+                        tenant_id=tenant_id, project_id=project_id, context=context
+                    )
+                ],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def create_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        idempotency_key: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._require_currency_write(context)
+            return _currency_dto(
+                self.service.create_currency(
+                    currency,
+                    idempotency_key=idempotency_key,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def update_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        current_currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._require_currency_write(context)
+            return _currency_dto(
+                self.service.update_currency(
+                    currency,
+                    current_currency_id=current_currency_id,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def delete_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._require_currency_write(context)
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.delete_currency(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    currency_id=currency_id,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def set_view_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _preferences_dto(
+                self.service.set_view_currency(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    currency_id=currency_id,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def convert_amount(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        amount: object,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Apply the §6 conversion to one base amount without writing anything."""
+
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.currency_conversion(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    amount=amount,
+                    context=context,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def _require_currency_write(self, context: AuthorizationContext) -> None:
+        """Enforce the guide's Admin Superuser note through its named privilege."""
+
+        if self.security_profiles is None:
+            return
+        if not self.security_write_allowed(
+            self._security_actor(context), CURRENCY_WRITE_PRIVILEGE
+        ):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+
     # ------------------------------------------------ security profiles
     #
     # G57530-01 Chapter 8 (PDF pp. 58-78). The global and project security
@@ -580,6 +758,7 @@ class AdministrationAPI:
 
 __all__ = [
     "ADMIN_API_VERSION",
+    "CURRENCY_WRITE_PRIVILEGE",
     "SECURITY_PROFILE_WRITE_PRIVILEGE",
     "USER_WRITE_PRIVILEGE",
     "AdministrationAPI",
