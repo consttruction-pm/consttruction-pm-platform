@@ -60,6 +60,16 @@ class P6FinancialPeriodRepository(Protocol):
     def list(self, scope: BackendScope) -> tuple[P6FinancialPeriod, ...]: ...
 
 
+# Help G57535-02 printed p.22 (and repeated on p.23) gives financial periods one
+# range rule: "The start and end dates of a financial period cannot overlap
+# existing financial period dates." Periods cover whole days ("All periods start
+# at midnight and end at 11:59 PM"), so the intervals are closed and two periods
+# may touch but never share a day: January ends 2026-01-31 and February starts
+# 2026-02-01. Dates are stored as canonical ISO text, validated above, so a
+# lexical comparison is also a chronological one. Both dialects ask the same
+# question before the row is written; only the placeholder style differs.
+
+
 class SQLiteP6FinancialPeriodRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
@@ -95,6 +105,19 @@ class SQLiteP6FinancialPeriodRepository:
             if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
                 raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
             return period
+        clash = self.connection.execute(
+            "SELECT period_id FROM p6_financial_period "
+            "WHERE tenant_id=? AND project_id=? AND project_revision=? "
+            "AND period_id<>? AND start_date<=? AND end_date>=? "
+            "ORDER BY period_id LIMIT 1",
+            (
+                period.scope.tenant_id, period.scope.project_id,
+                period.scope.project_revision, period.period_id,
+                period.end_date, period.start_date,
+            ),
+        ).fetchone()
+        if clash is not None:
+            raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
         self.connection.execute(
             "INSERT INTO p6_financial_period "
             "(tenant_id,project_id,project_revision,period_id,name,start_date,end_date,status) "
@@ -173,6 +196,19 @@ class PostgresP6FinancialPeriodRepository:
 
     def upsert(self, period: P6FinancialPeriod) -> P6FinancialPeriod:
         period.validate()
+        clash = self.connection.execute(
+            "SELECT period_id FROM p6_financial_period "
+            "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s "
+            "AND period_id<>%s AND start_date<=%s AND end_date>=%s "
+            "ORDER BY period_id LIMIT 1",
+            (
+                period.scope.tenant_id, period.scope.project_id,
+                period.scope.project_revision, period.period_id,
+                period.end_date, period.start_date,
+            ),
+        ).fetchone()
+        if clash is not None:
+            raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
         self.connection.execute(
             "INSERT INTO p6_financial_period "
             "(tenant_id,project_id,project_revision,period_id,name,start_date,end_date,status) "
