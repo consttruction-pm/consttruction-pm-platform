@@ -130,3 +130,31 @@ def test_delete_is_write_authorized_and_keeps_the_period_when_actuals_exist() ->
         instance.delete(
             scope(), "2026-09", auth_context=auth(project_id="other"), contains_actuals=lambda *_: False
         )
+
+
+def test_an_empty_register_is_the_answer_the_contract_has_to_allow() -> None:
+    """A project with no periods still answers the register read.
+
+    The preview runtime already returns "financial_periods": [] for that read (four
+    assertions in tests/test_preview_cost.py), so the published schema cannot demand
+    one item: the at-least-one minimum belongs to Batch Create alone, where the
+    caller asked for periods and none were stored.
+    """
+
+    schema_path = Path(__file__).parents[1] / "shared/contracts/p6-financial-period-api.v1.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert schema["properties"]["financial_periods"]["minItems"] == 0
+    batch_branch = next(
+        branch
+        for branch in schema["oneOf"]
+        if branch["properties"]["kind"]["const"] == "p6_financial_period_batch"
+    )
+    assert batch_branch["properties"]["financial_periods"]["minItems"] == 1
+
+    instance, service = _api_with_service()
+    assert instance.list(scope(), auth_context=auth()) == ()
+    assert service.list(scope()) == ()
+    instance.create(period(), auth_context=auth())
+    instance.delete(scope(), "2026-09", auth_context=auth(), contains_actuals=lambda *_: False)
+    # Back to the empty register, through the same read the window performs.
+    assert instance.list(scope(), auth_context=auth()) == ()

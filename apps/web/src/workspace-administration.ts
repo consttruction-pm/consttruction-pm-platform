@@ -1365,6 +1365,49 @@ export async function deleteFinancialPeriod(
   };
 }
 
+/**
+ * "Last Period End Date: Displays the latest period end date contained in the
+ * calendar. This field is read-only" (the Financial Periods dialog reference,
+ * Ch.14). The register the server returned is that calendar, so the display is
+ * read out of it instead of kept as a second copy the window could drift from.
+ */
+export function lastPeriodEndDate(periods: readonly FinancialPeriod[]): string | null {
+  let latest: string | null = null;
+  for (const period of periods) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(period.endDate)) continue;
+    if (latest === null || period.endDate > latest) latest = period.endDate;
+  }
+  return latest;
+}
+
+function addIsoDays(iso: string, days: number): string | null {
+  const start = Date.parse(`${iso}T00:00:00Z`);
+  if (Number.isNaN(start)) return null;
+  return new Date(start + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The defaults the dialog's Add button opens the timescale form with: "the default
+ * start date is the day after the previous period's end date; the default end date
+ * is seven days later", and "When you create a new financial period, the name
+ * defaults to the start date for the period" — YYYY-MM-DD (printed p. 22). Seven
+ * days later is read as a seven-day period, the shortest one the same dialog's
+ * batch rule allows (p. 23), so the end is the start plus six days inclusive. An
+ * empty calendar has no previous period, so the dates stay the planner's choice.
+ */
+export function nextPeriodDraft(periods: readonly FinancialPeriod[]): FinancialPeriodDraft {
+  const lastEnd = lastPeriodEndDate(periods);
+  const startDate = lastEnd === null ? "" : addIsoDays(lastEnd, 1) ?? "";
+  const endDate = startDate === "" ? "" : addIsoDays(startDate, 6) ?? "";
+  return {
+    periodId: startDate,
+    name: startDate,
+    startDate,
+    endDate,
+    status: "OPEN",
+  };
+}
+
 export type FinancialPeriodBatchResult = {
   created: number;
   periods: FinancialPeriod[];
@@ -2726,7 +2769,10 @@ export function mountWorkspaceAdministrationPage(
       state.entries = dictionaries.data.entries;
       state.codes = dictionaries.data.codes;
     }
-    if (periods.ok) state.periods = periods.data;
+    if (periods.ok) {
+      state.periods = periods.data;
+      primePeriodDraft();
+    }
     // The currency table is optional for the same reason as the audit trail: a
     // database that has not run migration step 34 must still open Preferences.
     if (currencies.ok) {
@@ -3001,10 +3047,24 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  /**
+   * Ch.14: the Add button opens on the day after the calendar's last period end.
+   * The create form is re-primed whenever the register is (re)read, but a draft
+   * someone is already typing into, or a stored period open for its name, is left
+   * alone.
+   */
+  function primePeriodDraft(): void {
+    if (state.periodEditingId !== null) return;
+    const draft = state.periodDraft;
+    if (draft.periodId || draft.name || draft.startDate || draft.endDate) return;
+    state.periodDraft = nextPeriodDraft(state.periods);
+  }
+
   async function reloadPeriods(): Promise<void> {
     const result = await loadFinancialPeriods(transport, context);
     if (result.ok) {
       state.periods = result.data;
+      primePeriodDraft();
     } else {
       notice("error", `${say("Financial periods were not read", "دوره‌های مالی خوانده نشد")} (${result.error.code})`);
     }
@@ -3687,12 +3747,17 @@ export function mountWorkspaceAdministrationPage(
       <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${stored}></label>
       <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${stored}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
       ${editing ? `<p class="cp-register-notice">${escapeHtml(say("Only the name is editable; the start and end dates of a period cannot change after it is created (p. 22).", "فقط نام قابل ویرایش است؛ تاریخ شروع و پایان دوره پس از ساخت تغییر نمی‌کند (ص ۲۲)."))}</p>` : ""}
+      ${!editing && state.periodDraft.startDate ? `<p class="cp-register-notice" data-admin-period-add-defaults>${escapeHtml(say("Add opens on the day after the last period end date, seven days long, named by its start date (Ch. 14, p. 22). Edit any of the three dates before you save.", "فرم افزودن، روزِ پس از تاریخ پایان آخرین دوره را با طول هفت روز و نامِ برابر تاریخ شروع آماده می‌آورد (باب ۱۴، ص ۲۲). می‌توانید پیش از ذخیره هر سه تاریخ را ویرایش کنید."))}</p>` : ""}
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save period name", "ذخیره نام دوره") : say("Save period", "ذخیره دوره"))}</button>` : ""}${editing ? `<button type="button" data-admin-action="cancel-period">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
     </form>`;
     const endsOnOptions: readonly string[] =
       state.periodBatch.unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : PERIOD_BATCH_MONTHS;
+    // Ch.14: the read-only Last Period End Date above the batch fields, and the
+    // Add defaults below them, both come from the register the server returned.
+    const lastPeriodEnd = lastPeriodEndDate(state.periods) ?? "";
     const batch = `<form data-admin-period-batch-form class="cp-expense-fields">
       <p class="cp-register-notice">${escapeHtml(say("Batch Create Financial Periods (p. 23): whole periods of the chosen length are created inside the batch window, each named by its start date.", "ساخت دسته‌ای دوره‌های مالی (ص ۲۳): دوره‌های کامل با طول انتخاب‌شده در بازهٔ دسته ساخته و هر کدام با تاریخ شروع نام‌گذاری می‌شوند."))}</p>
+      <label>${escapeHtml(say("Last Period End Date", "تاریخ پایان آخرین دوره"))}<input name="admin-period-last-end" data-admin-period-last-end type="text" value="${escapeHtml(lastPeriodEnd)}" readonly disabled placeholder="${escapeHtml(say("No periods yet", "هنوز دوره‌ای نیست"))}"></label>
       <label>${escapeHtml(say("Batch Start Date", "تاریخ شروع دسته"))}<input name="admin-period-batch-start" type="date" value="${escapeHtml(state.periodBatch.startDate)}" ${disabled}></label>
       <label>${escapeHtml(say("Batch End Date", "تاریخ پایان دسته"))}<input name="admin-period-batch-end" type="date" value="${escapeHtml(state.periodBatch.endDate)}" ${disabled}></label>
       <label>${escapeHtml(say("Financial Period", "طول دوره"))}<select name="admin-period-batch-unit" ${disabled}><option value="WEEK" ${state.periodBatch.unit === "WEEK" ? "selected" : ""}>${escapeHtml(say("Every n Weeks", "هر n هفته"))}</option><option value="MONTH" ${state.periodBatch.unit === "MONTH" ? "selected" : ""}>${escapeHtml(say("Every n Months", "هر n ماه"))}</option><option value="YEAR" ${state.periodBatch.unit === "YEAR" ? "selected" : ""}>${escapeHtml(say("Every Year", "هر سال"))}</option></select></label>
@@ -4239,7 +4304,7 @@ export function mountWorkspaceAdministrationPage(
       render();
     } else if (action === "cancel-period") {
       state.periodEditingId = null;
-      state.periodDraft = defaultPeriod();
+      state.periodDraft = nextPeriodDraft(state.periods);
       state.notice = null;
       render();
     } else if (action === "sort-privileges") {

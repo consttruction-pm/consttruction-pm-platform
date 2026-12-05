@@ -32,10 +32,12 @@ import {
   loadSecurityProfiles,
   loadUdfDefinitions,
   loadUsers,
+  lastPeriodEndDate,
   loginNameError,
   missingPrivilegePrerequisites,
   mountWorkspaceAdministrationPage,
   moveCategoryEntry,
+  nextPeriodDraft,
   parseCategoryGrid,
   parseCategoryTabs,
   parseCurrency,
@@ -1734,6 +1736,7 @@ function mountTransport(
   users: UsersStub = {},
   periodDelete: ApiResult<unknown> | null = null,
   periodBatch: ApiResult<unknown> | null = null,
+  periodsFixture: Record<string, unknown> = periodList,
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
@@ -1844,7 +1847,7 @@ function mountTransport(
         },
       };
     }
-    return { ok: true, data: periodList };
+    return { ok: true, data: periodsFixture };
   });
   return stub;
 }
@@ -3735,4 +3738,123 @@ test("a viewer reads the batch section without a way to write it", async () => {
   assert.match(host.innerHTML, /<input name="admin-period-batch-end"[^>]*disabled/);
   assert.match(host.innerHTML, /<select name="admin-period-batch-unit"[^>]*disabled/);
   assert.doesNotMatch(host.innerHTML, /data-admin-period-batch-create/);
+});
+
+type StoredPeriod = ReturnType<typeof parseFinancialPeriodList>[number];
+
+function storedPeriod(periodId: string, startDate: string, endDate: string): StoredPeriod {
+  return { periodId, name: periodId, startDate, endDate, status: "OPEN" } as StoredPeriod;
+}
+
+test("the calendar's last period end date is read from the register and Add continues from it", () => {
+  assert.equal(lastPeriodEndDate([]), null);
+  // "Displays the latest period end date contained in the calendar" — the newest
+  // end date, whatever order the rows arrive in.
+  assert.equal(
+    lastPeriodEndDate([
+      storedPeriod("2026-03", "2026-03-01", "2026-03-31"),
+      storedPeriod("2026-01", "2026-01-01", "2026-01-31"),
+      storedPeriod("2026-02", "2026-02-01", "2026-02-28"),
+    ]),
+    "2026-03-31",
+  );
+
+  // With no previous period there is nothing to continue from.
+  assert.deepEqual(nextPeriodDraft([]), {
+    periodId: "",
+    name: "",
+    startDate: "",
+    endDate: "",
+    status: "OPEN",
+  });
+
+  // "the default start date is the day after the previous period's end date; the
+  // default end date is seven days later", named by the start date (Ch.14, p. 22).
+  assert.deepEqual(
+    nextPeriodDraft([storedPeriod("2026-01", "2026-01-01", "2026-01-31")]),
+    {
+      periodId: "2026-02-01",
+      name: "2026-02-01",
+      startDate: "2026-02-01",
+      endDate: "2026-02-07",
+      status: "OPEN",
+    },
+  );
+
+  // The seven default days do not break across a month or a year boundary.
+  assert.deepEqual(nextPeriodDraft([storedPeriod("2026-12", "2026-12-01", "2026-12-31")]), {
+    periodId: "2027-01-01",
+    name: "2027-01-01",
+    startDate: "2027-01-01",
+    endDate: "2027-01-07",
+    status: "OPEN",
+  });
+});
+
+test("the periods tab shows the read-only Last Period End Date and opens Add on the next week", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /<input name="admin-period-last-end"[^>]*value="2026-01-31"[^>]*readonly/,
+  );
+  assert.match(host.innerHTML, /<input name="admin-period-last-end"[^>]*disabled/);
+
+  // Ch.14 opens the timescale form on the week after the calendar's last period.
+  assert.match(host.innerHTML, /<input name="admin-period-id" value="2026-02-01"/);
+  assert.match(host.innerHTML, /<input name="admin-period-name" value="2026-02-01"/);
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value="2026-02-01"/);
+  assert.match(host.innerHTML, /<input name="admin-period-end" type="date" value="2026-02-07"/);
+  assert.match(host.innerHTML, /Add opens on the day after the last period end date/);
+
+  // Read-only means read-only: typing into the field changes neither the register
+  // nor what the window would send.
+  stub.calls.length = 0;
+  fire("input", element([], { name: "admin-period-last-end", value: "1999-01-01" }));
+  await settled();
+  assert.equal(stub.calls.length, 0);
+  assert.match(
+    host.innerHTML,
+    /<input name="admin-period-last-end"[^>]*value="2026-01-31"/,
+  );
+
+  // Opening a stored period keeps its own dates; cancelling returns to the defaults.
+  clickAttr("[data-admin-period-edit]", { adminPeriodEdit: "2026-01" });
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value="2026-01-01"/);
+  assert.doesNotMatch(host.innerHTML, /Add opens on the day after the last period end date/);
+  clickAttr("[data-admin-action]", { adminAction: "cancel-period" });
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value="2026-02-01"/);
+});
+
+test("a calendar with no stored periods has no stop date and leaves Add blank", async () => {
+  const stub = mountTransport({}, {}, null, null, {
+    contract_version: PERIOD_API_VERSION,
+    financial_periods: [],
+  });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-period-empty/);
+  assert.match(host.innerHTML, /<input name="admin-period-last-end"[^>]*value=""/);
+  assert.match(host.innerHTML, /No periods yet/);
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value=""/);
+  assert.doesNotMatch(host.innerHTML, /Add opens on the day after the last period end date/);
 });

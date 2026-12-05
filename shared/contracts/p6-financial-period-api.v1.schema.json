@@ -38,7 +38,8 @@
     "created": {"type": "integer", "minimum": 1},
     "financial_periods": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
+      "description": "The periods a read or batch answer carries. A register read of a project with no periods is a legal empty array; only a batch answer has to have created at least one period, which the batch branch below requires.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -74,7 +75,10 @@
       "required": ["period_id", "deleted"]
     },
     {
-      "properties": {"kind": {"const": "p6_financial_period_batch"}},
+      "properties": {
+        "kind": {"const": "p6_financial_period_batch"},
+        "financial_periods": {"minItems": 1}
+      },
       "required": ["batch", "created", "financial_periods"]
     }
   ]

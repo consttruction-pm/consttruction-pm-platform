@@ -1829,7 +1829,11 @@ and the Pages deploy all succeeded on the first run.
   window offers that Delete command and repeats the rule when refused. Batch Create (p. 23) is on
   both the API and that window — every n weeks, n months or one year, anchored on the chosen Period
   Ends On weekday or month, refused whole when a period would fall under one week or overlap stored
-  dates, with Period Ends On disabled for a monthly batch the way the dialog disables it. There is
+  dates, with Period Ends On disabled for a monthly batch the way the dialog disables it. The
+  window also carries the dialog's read-only Last Period End Date (Ch.14) and opens Add on the day
+  after it, seven days long and named by its start date (Ch.14, p. 22); that field is not an input
+  path, and the contract now allows the empty register a project without periods answers with
+  (`minItems: 0` on the read, at least one period still required of a batch answer). There is
   still no close/reopen action and no period calendar, and period boundaries do not gate cost or
   budget postings.
 - Administration facts are SQLite-only with no Postgres mirror; deleting a dictionary entry hides
