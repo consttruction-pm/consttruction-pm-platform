@@ -53,6 +53,9 @@ USER_WRITE_PRIVILEGE = "global.add_edit_delete_users"
 # G57530-01 §6 p.52 reserves changing the base currency and adding view
 # currencies to an Admin Superuser; the catalogue names that privilege at p.66.
 CURRENCY_WRITE_PRIVILEGE = "global.add_edit_delete_currencies"
+# G57530-01 §5 pp.43-51 opens every Admin Categories tab for editing only to a
+# profile holding Add/Edit/Delete Categories; the catalogue names it at p.61.
+DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
 
 # Accounts that hold the coarse CUBI administrator role before any profile has
 # been assigned to them keep the write path open, so switching the Administration
@@ -64,6 +67,7 @@ LEGACY_ADMIN_PRIVILEGES = frozenset(
         SECURITY_PROFILE_WRITE_PRIVILEGE,
         USER_WRITE_PRIVILEGE,
         CURRENCY_WRITE_PRIVILEGE,
+        DICTIONARY_WRITE_PRIVILEGE,
     }
 )
 
@@ -206,6 +210,7 @@ class AdministrationAPI:
         occurred_at: datetime,
     ) -> dict[str, Any]:
         try:
+            self._require_category_write(context)
             return _entry_dto(
                 self.service.create_dictionary_entry(
                     entry,
@@ -228,6 +233,7 @@ class AdministrationAPI:
         occurred_at: datetime,
     ) -> dict[str, Any]:
         try:
+            self._require_category_write(context)
             return _entry_dto(
                 self.service.update_dictionary_entry(
                     entry,
@@ -255,6 +261,7 @@ class AdministrationAPI:
         confirm_in_use: bool = False,
     ) -> dict[str, Any]:
         try:
+            self._require_category_write(context)
             result = self.service.delete_dictionary_entry(
                 tenant_id=tenant_id,
                 project_id=project_id,
@@ -331,6 +338,7 @@ class AdministrationAPI:
         occurred_at: datetime,
     ) -> dict[str, Any]:
         try:
+            self._require_category_write(context)
             return {
                 "contract_version": ADMIN_API_VERSION,
                 "direction": direction,
@@ -534,6 +542,23 @@ class AdministrationAPI:
             return
         if not self.security_write_allowed(
             self._security_actor(context), CURRENCY_WRITE_PRIVILEGE
+        ):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+
+    def _require_category_write(self, context: AuthorizationContext) -> None:
+        """Enforce G57530-01 §5 pp.43-51 through the privilege it names at p.61.
+
+        Every Admin Categories tab - the dictionaries, the nesting, the Shift
+        Up/Down and Shift Left/Right moves - is editable only for a profile that
+        holds Add/Edit/Delete Categories, the same way the currency dialog is
+        gated on its own privilege. Reads stay on the administration scope check,
+        so a viewer can still see the list.
+        """
+
+        if self.security_profiles is None:
+            return
+        if not self.security_write_allowed(
+            self._security_actor(context), DICTIONARY_WRITE_PRIVILEGE
         ):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
 
@@ -1108,6 +1133,7 @@ class AdministrationAPI:
 __all__ = [
     "ADMIN_API_VERSION",
     "CURRENCY_WRITE_PRIVILEGE",
+    "DICTIONARY_WRITE_PRIVILEGE",
     "SECURITY_PROFILE_WRITE_PRIVILEGE",
     "USER_WRITE_PRIVILEGE",
     "AdministrationAPI",
