@@ -71,7 +71,7 @@ Help → Prototype matrix. It runs inside this page — no install, no build, no
 // open http://localhost:4173/#/engineering/activities, paste the harness, then:
 __cubiEngFresh();                    // clear stored prefs + session state + prior results
 // reload, re-inject, then one phase at a time:
-__cubiEngRun({ phase: "main" });     // 72 checks: structure, views, details, relationships, clipboard, timescale drags, Customize Bar
+__cubiEngRun({ phase: "main" });     // 82 checks: structure, views, details/relationships, CPM block, clipboard, timescale drags, Customize Bar
 __cubiEngRun({ phase: "reload" });   // persistence of collapsed branches, toolbars, command bar, session edits
 __cubiEngRun({ phase: "mobile" });   // device switch → cards (workspace + WBS explorer), collapse, drawer, Gantt
 __cubiEngRun({ phase: "rtl" });      // FA-RTL + dark, Gantt stays time-directed
@@ -85,6 +85,6 @@ back the rendered DOM; a missing control is recorded as a failure rather than sk
 id means the interaction actually happened. `13-help-parity-matrix.md` cites these ids, and
 `build-engineering-prototype-matrix.mjs` fails if a cited id is missing or did not pass.
 
-84 checks in total. Reload the page between phases — that reload *is* the persistence test — and run
+95 checks in total. Reload the page between phases — that reload *is* the persistence test — and run
 the `reload` phase exactly once after it: `A82` resets the Command Bar for the phases that follow, so
-a second pass would report the state the first pass consumed.
+a second pass would report the state the first pass consumed. The pure CPM engine is tested separately, without a browser: `node docs/branding/design-system/evidence/engineering-cpm-tests.mjs` (15 checks).

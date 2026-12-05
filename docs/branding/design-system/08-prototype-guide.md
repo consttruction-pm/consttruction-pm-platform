@@ -66,7 +66,14 @@ Example:
    visible area and the month strip to pan the window — re-clicking Month/Week clears the drag
    multiplier, which is also the keyboard path back (Help p.327).
 6. **Selection:** click a row; open details from the activity name or right-click row menu.
-7. **Details:** switch General → Relationships → Resources → Costs; close with Esc.
+7. **Details:** switch General → Relationships → Resources → Costs; close with Esc. The panel, its tab
+   and the activity it shows survive a reload. On the Relationships tab, use Add predecessor / Add
+   successor to create a link with a picked activity, edit FS/SS/FF/SF, Lag/Lead and the lag calendar
+   (5-day or 24h) in place, or remove a link with the row's trash button. Lag must be a whole number
+   between −365 and 365; text or an out-of-range number is refused with a message and the stored value
+   is restored. The **Logic (CPM)** card under the tables recalculates on every edit: early/late
+   start and finish, total float, critical flag, and a logic check that names how far the stored
+   start sits from the earliest date the links allow.
 8. **Context menu:** right-click a row. Delete/assign/set-baseline are disabled with a reason;
    copy ID writes to the clipboard.
 9. **Command Bar:** click the Customize Bar gear. Pick a command, then Remove/Add to take it off the
@@ -127,7 +134,8 @@ Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, 
 | 11 mobile/tablet/accessibility assertions | **11 pass** |
 | Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
 | A4 print PDF | Generated, 1 file |
-| Engineering functional suite — 84 in-page checks (A01–A83) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **84/84 pass**, 0 page errors, 0 console errors/warnings, 60 network requests (15 per load) with no 4xx/5xx |
+| Engineering functional suite — 95 in-page checks (A01–A93) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **95/95 pass**, 0 page errors, 0 console errors/warnings, 17 network requests held for the run (16 per load) with no 4xx/5xx |
+| CPM logic suite — 15 checks (C01–C15) run with `node` against the pure engine, no browser | **15/15 pass** — FS/SS/FF/SF with lag and lead, 24h lag calendar, float and critical path, cycle detection, link validation |
 | Official preview login reference | Captured, HTTP 200, no authentication |
 
 Reproduce screenshots/checks from the repository with any Playwright-capable environment;
@@ -148,6 +156,13 @@ by pasting it into the prototype page — phase-by-phase commands are in
   prototype consolidates the documented bars into. Per-toolbar docking and floating, the product's menu
   bar and its customization dialog, and a per-command icon picture are product chrome and are recorded
   as PARTIAL in the matrix, not passed off as implemented.
+- The CPM is a **logic check**, not a scheduler. `cpm.js` computes early/late dates, float and the
+  critical chain from the link table (FS/SS/FF/SF, lag/lead, 5-day and 24h lag calendars) and reports
+  where the stored dates contradict that logic; it does not rewrite the stored schedule, because the
+  demo dates carry progress and constraints the engine does not model and a reschedule would run past
+  the fixed chart window. Applying the logic to the board, progress-aware scheduling, activity
+  calendars per activity and constraints are recorded as gaps (D-39). There is no backend: the page is
+  static, so API, database and permission behaviour is not claimed.
 - Week zoom changes the timescale width and tick density, and dragging the minor time unit multiplies
   that width within a 0.6–2.4 clamp; neither adds day-level bars beyond the fixed 17-activity demo.
 - Gantt bar-to-bar keyboard navigation and a chart data-table toggle are not implemented.

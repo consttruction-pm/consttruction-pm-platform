@@ -92,7 +92,7 @@ const SURFACE = {
   "3 Structuring Projects|Defining Resource Curves": { display: "", write: "none", note: "Resource curves belong to the Resources workspace, not the Engineering prototype." },
   "4 Working with the EPS": { display: "", write: "none", note: "EPS/project-level configuration is Enterprise-workspace scope; the Engineering prototype consumes the resolved values." },
   "5 Developing Projects|Adding Activities to a Project": { display: "A02 A47", write: "blocked", note: "Activity rows and the New command are present; creating an activity writes to the project database." },
-  "5 Developing Projects|Linking Activities with Relationships": { display: "A13 A36 A37", write: "session", note: "Predecessor/successor lists, FS/SS/FF/SF, Lag/Lead, add/remove with duplicate and cycle validation all work against the shared model." },
+  "5 Developing Projects|Linking Activities with Relationships": { display: "A13 A36 A37 A85 A87 A88", write: "session", note: "Predecessor/successor lists, FS/SS/FF/SF, Lag/Lead, add/remove with duplicate and cycle validation all work against the shared model." },
   "5 Developing Projects|Assigning Resources and Roles to Activities": { display: "A12", write: "blocked", note: "Assignment table is shown in Details; assigning writes the assignment record." },
   "5 Developing Projects|Adding Expenses and Entering Cost Information for Activities": { display: "A12", write: "none", note: "Cost totals and the Costs page are rendered; expense rows and cost accounts are a product ledger." },
   "5 Developing Projects|Adding Activity Steps": { display: "", write: "none", note: "Steps have no Engineering prototype surface." },
@@ -220,6 +220,8 @@ const CAPABILITY = [
   [/^Remove predecessor relationships|^Remove successor relationships|^Delete relationships in the Gantt Chart/i, "VERIFIED", "A36 A37", "Deleting a link removes the register row and the drawn path."],
   [/^Create relationships in the Activity Network|^Edit relationships in the Activity Network|^Delete relationships in the Activity Network|^View activity relationships in the Activity Network/i, "REMAINING", "", "Activity Network is not part of the Engineering prototype surface."],
   [/^View activity relationships in Trace logic/i, "REMAINING", "", "Trace Logic has no prototype surface; recorded as remaining."],
+  [/^Linking Activities with Relationships$/i, "VERIFIED", "A13 A36 A37 A85 A87 A88", "Every way the page describes linking is exercised: the Details Relationships tab lists predecessors and successors, adds a link with a picked activity, edits type and Lag/Lead, refuses self/duplicate/loop attempts with a reason, and deletes the link again from the same panel.", "5"],
+  [/^Choose a calendar for relationship lag$/i, "VERIFIED", "A84 A93", "Each relationship carries a lag calendar: with the 5-day project calendar a 4-day lag reaches Fri 25 Dec, with the 24-hour calendar it reaches Wed 23 Dec, and the CPM block shows the difference; the logic tests cover the same rule (C10).", "6"],
   [/^Change Predecessors tab columns|^Change Successors tab columns/i, "PARTIAL", "A34", "The relationship register uses the shared column picker; per-tab column definitions are product layout data."],
 
   [/^Activity Codes$|^Activity codes and values/i, "VERIFIED", "A31", "The code dictionary lists every project-scope code and its values."],
@@ -390,7 +392,7 @@ const BLOCKING = [
   ["Independent per-branch Expand / Collapse, subtree hidden, order restored", /^Collapse or expand grouped data/, ["A05 A06 A07 A09 A40 A41 A43"]],
   ["Grid and Gantt share one data model and row order", /^Display the Gantt Chart$/, []],
   ["Summary Bar ranges correct and synced to collapse", /^Change the work breakdown structure chart display/, []],
-  ["Relationships quick-access with FS/SS/FF/SF and Lag/Lead editable in place", /^View activity relationships in Activity Details/, []],
+  ["Relationships quick-access with FS/SS/FF/SF and Lag/Lead editable in place, lag calendar per link", /^View activity relationships in Activity Details/, ["A85 A89 A93"]],
   ["Relationship register with duplicate, self and cycle validation", /^Adding relationships between activities/, []],
   ["Grouping and sorting never corrupt the WBS hierarchy", /^Group activities by field/, []],
   ["Filtering restores the full hierarchy when cleared", /^Apply a filter/, ["A21 A22"]],
@@ -541,7 +543,7 @@ cd design/cubi-prototype && node serve.mjs 4173      # http://localhost:4173/#/e
 \`\`\`js
 // In that page: paste docs/branding/design-system/evidence/engineering-prototype-checks.js, then
 __cubiEngFresh();
-__cubiEngRun({ phase: "main" });   // 72 checks; poll __cubiEngProgress() until done
+__cubiEngRun({ phase: "main" });   // 82 checks; poll __cubiEngProgress() until done
 // reload the page, re-inject the harness, then run the phases that need a real reload:
 __cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars, command bar
 __cubiEngRun({ phase: "mobile" }); // device buttons -> cards (workspace and WBS explorer), collapse, drawer, Gantt
@@ -551,8 +553,8 @@ __cubiEngResults();                // [{ id, name, pass, detail, steps }] – st
 \`\`\`
 
 Inject the harness only after the page has mounted (the grid has rows). The checks act on the live
-DOM, so a phase started against a half-loaded shell fails every assertion at once — 84/84 in the
-committed run means 84/84 against the rendered workspace. \`__cubiEngFresh()\` has to run before the
+DOM, so a phase started against a half-loaded shell fails every assertion at once — 95/95 in the
+committed run means 95/95 against the rendered workspace. \`__cubiEngFresh()\` has to run before the
 first phase: the acceptance store keeps page errors in sessionStorage under the same key, so a run
 that skips it reports the previous run's errors under A46 and looks like a regression that never
 happened on this page. Run the \`reload\` phase once, after that reload — it asserts state the main
@@ -562,6 +564,7 @@ second pass reports the state the first pass consumed.
 \`\`\`bash
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs          # write TSV + this page
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs --check  # fail on drift
+node docs/branding/design-system/evidence/engineering-cpm-tests.mjs                      # CPM logic tests (C01-C15), writes their JSON
 \`\`\`
 
 `;

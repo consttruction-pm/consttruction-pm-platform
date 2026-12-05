@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-05T02:27:07.953Z",
+  "generatedAt": "2026-12-05T04:07:43.945Z",
   "inventoryTopics": 909,
   "counts": {
-    "VERIFIED": 82,
-    "PARTIAL": 255,
-    "REMAINING": 572
+    "VERIFIED": 84,
+    "PARTIAL": 254,
+    "REMAINING": 571
   },
   "byChapter": {
     "2 Getting Started": {
@@ -26,15 +26,15 @@
       "total": 18
     },
     "5 Developing Projects": {
-      "VERIFIED": 15,
-      "PARTIAL": 42,
+      "VERIFIED": 16,
+      "PARTIAL": 41,
       "REMAINING": 65,
       "total": 122
     },
     "6 Managing Projects": {
-      "VERIFIED": 2,
+      "VERIFIED": 3,
       "PARTIAL": 24,
-      "REMAINING": 96,
+      "REMAINING": 95,
       "total": 122
     },
     "7 Customizing Activity Layouts": {
@@ -76,6 +76,6 @@
   },
   "remainingByBasis": {
     "named in a capability rule": 88,
-    "section has no prototype surface": 484
+    "section has no prototype surface": 483
   }
 }

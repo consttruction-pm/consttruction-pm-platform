@@ -100,8 +100,9 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
-| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 84 checks over WBS/grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar including the Customize Bar dialog and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **84/84 pass**, 0 page errors, 0 console errors/warnings, 60 network requests over the run (15 per load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A83 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
-| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **82 verified / 255 partial / 572 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
+| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 95 checks over WBS/grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar including the Customize Bar dialog and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **95/95 pass**, 0 page errors, 0 console errors/warnings, 17 network requests held for the run (16 per load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A93 plus the A40prep and A92prep probes), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **84 verified / 254 partial / 571 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
+| CPM logic suite | Pure-engine tests run with `node` (no browser, no driver): FS/SS/FF/SF with lag and lead, the 24-hour lag calendar, forward/backward pass and float, cycle detection, link validation, and the same logic over the demo link table | **15/15 pass** (`C01`–`C15`); the demo run reports 5 stored starts that precede their earliest logical start | [`evidence/engineering-cpm-tests.mjs`](evidence/engineering-cpm-tests.mjs), [`evidence/engineering-cpm-tests-2026-12-05.json`](evidence/engineering-cpm-tests-2026-12-05.json) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
 | Merge/deploy | Not performed | N/A | PR open, no merge |
@@ -131,6 +132,16 @@ temporary tooling.
   product's menu bar, dockable/floating toolbars, user-defined bars and a per-command icon picture
   are not reproduced, so those Help rows stay `PARTIAL`/`REMAINING` rather than riding on the
   Customize Bar evidence (`A74`–`A83`).
+- **CPM:** the engine is a logic calculation, not a scheduler. It computes early/late dates, float
+  and the critical chain from the link table and prints how far each stored start is from the
+  earliest date the logic allows; it never rewrites the stored dates, because the demo carries
+  progress and constraints the engine does not model and a reschedule would run past the fixed
+  chart window (the pure-CPM finish is 2027-08-23). The demo link table is itself inconsistent:
+  five activities (A500, A510, A600, A610, M700) are planned before their earliest logical start,
+  which the panel reports rather than silently "fixing". Progress-aware scheduling, activity
+  calendars and date constraints are gaps (D-39).
+- **Backend:** none. The prototype is a static page; there is no API, database, auth or permission
+  layer, so nothing is claimed for a backend (the logic suite runs the engine directly in Node).
 - **Mobile geometry:** the acceptance tab runs unattached, so `window.innerWidth`/`innerHeight`
   read 0 and viewport-relative rects are not usable there. Every mobile assertion is measured
   box-relative (a container's own `scrollWidth` vs `clientWidth`, a card edge against its list
@@ -224,8 +235,8 @@ coverage was turned into a generated matrix instead of a narrative claim.
 classifies every topic against the prototype and writes the TSV plus [13](13-help-parity-matrix.md).
 The honesty rules are mechanical: `VERIFIED` can only come from curated capability or
 reference rules that cite evidence ids, the generator throws on an unknown or failing id, and
-`--check` fails if the committed output no longer matches a rerun. Result: **82 verified,
-255 partial, 572 remaining**. Section defaults may only claim that a surface exists
+`--check` fails if the committed output no longer matches a rerun. Result: **84 verified,
+254 partial, 571 remaining**. Section defaults may only claim that a surface exists
 (`PARTIAL`) or that it does not (`REMAINING`) — never that a printed procedure is reproduced.
 
 **Acceptance environment for this line.** Every functional check was run against the prototype's
@@ -294,6 +305,31 @@ the hidden list was trimmed to the current page's registry, which silently undid
 another page (it is now a union, proved by `A83`). Menu-level customization (`Customizing menus`,
 `Delete menus and menu commands`, `Move menu commands`, `Create a custom menu`) and the
 factory-reset of *menus* stay recorded gaps rather than passing on Command-Bar evidence.
+
+**Details & Relationships package (2026-12-05).** The Relationships tab of the docked Details panel
+was read-only beyond type and lag, the lag input silently clamped to ±120 instead of validating, the
+panel forgot which activity it showed after a reload, and nothing calculated anything: the page said
+"dates are not recalculated". The tab now edits the link table in place — Add predecessor / Add
+successor pick an activity and create the link, the row's trash button removes it, and a per-link
+**lag calendar** (5-day or 24h) is what Help p.296 describes. Lag is validated as whole days
+−365…365; text and out-of-range numbers are refused with a message and the stored value is
+re-rendered rather than clamped. A pure engine (`assets/js/cpm.js`) runs the forward/backward pass
+over FS/SS/FF/SF links, computes early/late dates, total float and the critical chain, and prints a
+**Logic (CPM)** card under the tables that recounts on every edit and names how far the stored start
+sits from the earliest date the links allow. The panel, its tab and the activity survive a reload
+(`A92`), and grid/Gantt selection drive the same panel (`A91`).
+The layers are tested separately: 15 pure-logic checks (`C01`–`C15`, `node`, no browser) cover the
+four link types with lag and lead, the 24-hour lag calendar, float, cycle detection and validation;
+ten in-page checks (`A84`–`A93`) drive the real controls; there is no backend to test (static page).
+Help p.296 *Choose a calendar for relationship lag* and p.211 *Linking Activities with Relationships*
+moved to `VERIFIED`.
+The package also surfaced a real property of the demo data instead of hiding it: a pure CPM says the
+stored schedule of A500/A510/A600/A610/M700 starts **before** the logic allows (35–55 working days
+early) and would finish 2027-08-23, past the fixed chart window. The panel reports the five conflicts
+by name; the board is deliberately not rewritten (D-39). Two test defects were found on the way: the
+first A89 fixture assumed that flipping one non-binding predecessor would move A240's early start
+(it is A300's FS that binds), and a stale in-memory harness copy once reported an already-fixed
+failure — the driver now re-reads the checks file before every injection.
 
 **What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
 [11](11-decision-log.md) as approval items: the write contract behind every add/edit/delete
