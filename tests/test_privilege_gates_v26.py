@@ -132,6 +132,17 @@ def _target(*, owner: bool = False) -> TargetUser:
         ("POST", "/api/projects/p1/p6/cost-accounts", b"", "global.add_edit_delete_cost_accounts"),
         ("POST", "/api/projects/p1/p6/obs-nodes", b"", "global.add_edit_delete_obs"),
         ("POST", "/api/projects/p1/p6/udfs", b"", "global.add_edit_delete_user_defined_fields"),
+        # Families beside /p6 (p. 68 risks and thresholds, p. 69 documents).
+        ("POST", "/api/projects/p1/risks", b"", "project.add_edit_delete_risks"),
+        ("DELETE", "/api/projects/p1/risks/r-1", b"", "project.add_edit_delete_risks"),
+        ("POST", "/api/projects/p1/thresholds", b"", "project.add_edit_delete_issues"),
+        ("POST", "/api/projects/p1/documents", b"", "project.add_edit_delete_documents"),
+        ("POST", "/api/projects/p1/documents/d-1/content", b"", "project.add_edit_delete_documents"),
+        # Under /p6: project calendars (p. 68) and the financial-period register
+        # whose box is global (p. 67).
+        ("POST", "/api/projects/p1/p6/calendars", b"", "project.add_edit_delete_project_calendars"),
+        ("DELETE", "/api/projects/p1/p6/calendars/c-1", b"", "project.add_edit_delete_project_calendars"),
+        ("POST", "/api/projects/p1/p6/financial-periods", b"", "global.add_edit_delete_financial_period_calendars"),
     ],
 )
 def test_each_command_route_names_its_privilege(
@@ -177,13 +188,14 @@ def test_the_journal_route_follows_the_operation_it_carries() -> None:
         ("GET", "/api/projects/p1/p6/activities"),
         ("GET", "/api/projects/p1/p6/wbs"),
         ("GET", "/api/projects/p1/p6/baselines"),
+        ("GET", "/api/projects/p1/risks"),
+        ("GET", "/api/projects/p1/documents"),
+        ("GET", "/api/projects/p1/p6/financial-periods"),
         # Routes the guide gives no distinct box, or whose CUBI shape is wider
         # than the box, stay on the coarse policy. See the module docstring.
         ("POST", "/api/projects/p1/p6/resource-assignments"),
         ("POST", "/api/projects/p1/p6/constraints"),
         ("POST", "/api/projects/p1/p6/interchange/xml/import"),
-        ("POST", "/api/projects/p1/p6/calendars"),
-        ("POST", "/api/projects/p1/p6/financial-periods"),
         ("POST", "/api/projects/p1/administration/users"),
         ("POST", "/api/other"),
         ("PATCH", "/api/projects/p1/status"),

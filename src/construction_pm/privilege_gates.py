@@ -36,12 +36,16 @@ Deliberate limits, stated rather than hidden:
   ``project.read``/``form.read`` policy, because the guide's privilege list
   describes what a user may *change*, and gating reads would change the
   workspace's load behaviour without a Help basis.
-* ``project.add_edit_delete_project_calendars``,
-  ``project.add_edit_delete_risks``, ``project.add_edit_delete_documents`` and
-  the financial-period endpoints are **not** mapped yet: the guide words those
-  privileges across two help pages each and the CUBI endpoint covers a narrower
-  operation than the privilege does, so the mapping needs its own decision. They
-  stay on the coarse policy and are listed as remaining work.
+* Risk, document, threshold, calendar and financial-period routes are gated
+  only at the families listed in ``GATE_RULES``: ``/risks``, ``/documents`` and
+  ``/thresholds`` sit beside ``/p6`` on the project path, and the calendar and
+  financial-period families live under ``/p6``. The guide states each box
+  explicitly — "create, modify and remove risks", "…the project documents that
+  carry no security policy", "…the thresholds and issues", "…the calendars
+  assigned to projects", "…financial period calendars and their data" — and
+  CUBI's document register carries no P6 document security policies, so the
+  guide's qualifier has no separate endpoint to exclude. Subroutes the guide
+  does not name stay on the coarse policy.
 * Module access (p. 59, p. 60) is stored and edited but still not enforced at
   the shell entry point; that is a separate change on purpose.
 """
@@ -74,6 +78,10 @@ __all__ = [
 PRIVILEGE_DENIED = "PRIVILEGE_DENIED"
 
 _PROJECT_PREFIX = "/api/projects/"
+
+# Route families that carry mutations beside the /p6 namespace on the project
+# path; their privileges are still project-scope boxes of Chapter 8.
+_BESIDE_P6 = frozenset({"risks", "documents", "thresholds"})
 
 # The coarse grant an un-assigned account needs to keep working. Every guarded
 # route writes, so project.write is the honest equivalent of the pre-matrix
@@ -182,6 +190,10 @@ _V26_PAGES: dict[str, int] = {
     "global.add_edit_delete_cost_accounts": 482,
     "global.add_edit_delete_obs": 484,
     "global.add_edit_delete_user_defined_fields": 487,
+    "global.add_edit_delete_financial_period_calendars": 487,
+    "project.add_edit_delete_risks": 489,
+    "project.add_edit_delete_documents": 489,
+    "project.add_edit_delete_project_calendars": 488,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -309,6 +321,43 @@ GATE_RULES: tuple[_Rule, ...] = (
         "global.add_edit_delete_user_defined_fields",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/udfs[...]",
     ),
+    # Families that sit beside /p6 on the project path. The guide's boxes name
+    # the same operation set CUBI's routes expose: risks (p. 68), thresholds as
+    # part of "…thresholds and issues" (p. 68), work products and documents
+    # (p. 69).
+    _rule(
+        "risks",
+        WRITE_METHODS,
+        "project.add_edit_delete_risks",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/risks[...]",
+    ),
+    _rule(
+        "thresholds",
+        WRITE_METHODS,
+        "project.add_edit_delete_issues",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/thresholds[...]",
+    ),
+    _rule(
+        "documents",
+        WRITE_METHODS,
+        "project.add_edit_delete_documents",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/documents[...]",
+    ),
+    # Under /p6: calendars assigned to projects (p. 68) and the financial-period
+    # register, whose box lives in the global catalogue (p. 67) even though the
+    # route is project-scoped — the same pattern as resources and roles above.
+    _rule(
+        "calendars",
+        WRITE_METHODS,
+        "project.add_edit_delete_project_calendars",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/calendars[...]",
+    ),
+    _rule(
+        "financial-periods",
+        ("POST",),
+        "global.add_edit_delete_financial_period_calendars",
+        "POST /api/projects/<id>/p6/financial-periods",
+    ),
 )
 
 
@@ -354,10 +403,20 @@ def route_privilege(
             help_page=PRIVILEGE_BY_KEY["project.edit_project_details_except_costs"].page,
             v26_page=_V26_PAGES["project.edit_project_details_except_costs"],
         )
-    if len(segments) <= 4 or segments[3] != "p6":
+    if len(segments) <= 3:
         return None
-    namespace = segments[4]
-    suffix = "/" + "/".join(segments[5:]) if len(segments) > 5 else ""
+    root = segments[3]
+    if root == "p6":
+        if len(segments) <= 4:
+            return None
+        namespace = segments[4]
+        rest = segments[5:]
+    elif root in _BESIDE_P6:
+        namespace = root
+        rest = segments[4:]
+    else:
+        return None
+    suffix = "/" + "/".join(rest) if rest else ""
     for rule in GATE_RULES:
         if rule.namespace != namespace or verb not in rule.methods:
             continue

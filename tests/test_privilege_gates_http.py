@@ -51,9 +51,28 @@ ROOT_WBS = "WBS-RPS-ROOT"
 PASSWORD = "Gate-2026-Test!"  # a throwaway test password, never the owner's
 RESOURCE = {"resource_id": "GATE-R1", "name": "Gate Crew"}
 ROLE = {"role_id": "GATE-ROLE", "name": "Gate Role"}
+RISK = {
+    "risk_id": "GATE-RK1",
+    "title": "Gate Risk",
+    "description": "Gate probe",
+    "category": "schedule",
+    "owner": "Gate Owner",
+    "response_strategy": "mitigate",
+    "probability": 3,
+    "impact": 3,
+    "date_identified": "2026-12-05",
+}
 
 
-def _request(app, method: str, path: str, *, body: dict | None = None, cookie: str | None = None):
+def _request(
+    app,
+    method: str,
+    path: str,
+    *,
+    body: dict | None = None,
+    cookie: str | None = None,
+    headers: dict | None = None,
+):
     raw = b"" if body is None else json.dumps(body).encode()
     route, marker, query = path.partition("?")
     environ: dict[str, object] = {
@@ -71,6 +90,8 @@ def _request(app, method: str, path: str, *, body: dict | None = None, cookie: s
         environ["CONTENT_TYPE"] = "application/json"
     if cookie is not None:
         environ["HTTP_COOKIE"] = f"cp_session={cookie}"
+    for key, value in (headers or {}).items():
+        environ[f"HTTP_{key.upper().replace('-', '_')}"] = value
     captured: dict[str, object] = {}
 
     def start_response(status, response_headers, exc_info=None) -> None:
@@ -206,8 +227,11 @@ def _denial(runtime, method: str, path: str, *, cookie: str, body: dict | None =
     return details
 
 
-def _allowed(runtime, method: str, path: str, *, cookie: str, body: dict | None = None) -> tuple[int, dict]:
-    status, raw = _request(runtime.app, method, path, body=body, cookie=cookie)
+def _allowed(runtime, method: str, path: str, *, cookie: str, body: dict | None = None,
+             headers: dict | None = None) -> tuple[int, dict]:
+    status, raw = _request(
+        runtime.app, method, path, body=body, cookie=cookie, headers=headers
+    )
     payload = _json(raw) if raw else {}
     assert payload.get("code") != "PRIVILEGE_DENIED", (method, path, payload)
     return status, payload
@@ -531,6 +555,84 @@ def test_the_platform_owner_outranks_every_profile(tmp_path: Path) -> None:
         _delete_profile(runtime, owner, profile_id)
         assert _listed_logins(runtime, owner) == []
         assert _profile_ids(runtime, owner, "global") == baseline_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_risk_document_threshold_and_financial_boxes_are_enforced(
+    tmp_path: Path,
+) -> None:
+    """The four families beside the activity grid, each behind its own box.
+
+    p. 68 defines "Add/Edit/Delete Risks" and folds thresholds into "…Issues and
+    Issue Thresholds"; p. 69 defines "Add/Edit/Delete Work Products and
+    Documents"; p. 67 defines the financial-period register (a global box reached
+    from a project window, like resources and roles). A new account's default
+    profile holds none of them, and the granted profile opens only what it marks.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_project_profiles = _profile_ids(runtime, owner, "project")
+        user_id = _create_account(runtime, owner, "gate.families")
+        client = _member_session(runtime, user_id)
+
+        risk = _denial(runtime, "POST", f"/api/projects/{PROJECT}/risks",
+                       cookie=client, body=RISK)
+        assert risk["privilege"] == "project.add_edit_delete_risks", risk
+        assert risk["help_page"] == 68, risk
+        assert risk["v26_page"] == 489, risk
+
+        documents = _denial(runtime, "POST", f"/api/projects/{PROJECT}/documents",
+                            cookie=client, body={})
+        assert documents["privilege"] == "project.add_edit_delete_documents", documents
+        assert documents["help_page"] == 69, documents
+        assert documents["v26_page"] == 489, documents
+
+        thresholds = _denial(runtime, "POST", f"/api/projects/{PROJECT}/thresholds",
+                             cookie=client, body={})
+        assert thresholds["privilege"] == "project.add_edit_delete_issues", thresholds
+        assert thresholds["help_page"] == 68, thresholds
+        assert thresholds["v26_page"] == 488, thresholds
+
+        periods = _denial(runtime, "POST", f"{P6}/financial-periods",
+                          cookie=client, body={})
+        assert periods["privilege"] == (
+            "global.add_edit_delete_financial_period_calendars"
+        ), periods
+        assert periods["help_page"] == 67, periods
+        assert periods["v26_page"] == 487, periods
+
+        # Opening the risk box does not open the document box beside it.
+        profile_id = _create_profile(
+            runtime, owner, scope="project", name="Gate Risk Editor",
+            privileges=["project.add_edit_delete_risks"],
+        )
+        _assign(runtime, owner, user_id, scope="project", profile_id=profile_id)
+        status, created = _allowed(
+            runtime, "POST", f"/api/projects/{PROJECT}/risks",
+            cookie=client, body=RISK, headers={"Idempotency-Key": "gate-risk-1"},
+        )
+        assert status == 200, (status, created)
+        assert created["risk_id"] == "GATE-RK1", created
+
+        still_locked = _denial(runtime, "POST", f"/api/projects/{PROJECT}/documents",
+                               cookie=client, body={})
+        assert still_locked["privilege"] == "project.add_edit_delete_documents", still_locked
+
+        # The same box that created the risk removes it again.
+        status, removed = _allowed(
+            runtime, "DELETE", f"/api/projects/{PROJECT}/risks/GATE-RK1",
+            cookie=client, body={"expected_revision": int(created["revision"])},
+        )
+        assert status == 200, (status, removed)
+
+        _assign(runtime, owner, user_id, scope="project", profile_id=None)
+        _delete_profile(runtime, owner, profile_id)
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == []
+        assert _profile_ids(runtime, owner, "project") == baseline_project_profiles
     finally:
         runtime.connection.close()
 
