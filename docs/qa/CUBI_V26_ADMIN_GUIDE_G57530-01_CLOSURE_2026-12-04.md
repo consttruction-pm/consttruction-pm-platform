@@ -50,6 +50,14 @@ only: the p.61 privilege gate is implemented and tested on `feat/eng-admin-modul
 at `27eaedfc6`, which is not merged (§7, §11). The stale wording was wrong in the pessimistic
 direction, so no verdict here rests on it.
 
+Corrected a third time the same day, in the opposite direction: §4 of the guide lists fifteen
+topics in its own contents page and the ledger carried ten of them, so five procedures had never
+been audited. Each was measured against `origin/main` and added (§5 rows 26-30, §8.3): four are
+GAP and one is PARTIAL. The histogram is therefore **7 MATCH, 6 PARTIAL, 17 GAP over 30 rows** at
+the same `origin/main = 462856311`. No existing verdict moved and no existing row was renumbered;
+the correction adds coverage, it does not buy it - the five rows name the code that would have to
+change, and none of them is closer to MATCH than the day before.
+
 ## 2. Verified document identity
 
 | Field | Value | How it was checked |
@@ -124,12 +132,12 @@ and users routes of the same file start at ~5422 and ~5509. Frontend panel ancho
 **35-45**, `renderDictionaries` **2980**, `renderCurrencies` **3039**, `renderSecurity` **3124**,
 `renderUsers` **3264**, `renderPeriods` **3398**. Symbol anchors stay exact regardless.
 
-## 5. The 25 Chapter 12 rows
+## 5. The 30 Chapter 12 rows
 
 Verdict column: "before → after". In the 2026-12-04 pass every arrow was the same value; the
 2026-12-05 WS-2 pass moved three (`#` 17, 18, 19 below - the currency family, PR #2280) and left
 the other twenty-two verdicts where they were while replacing stale evidence text on nine of
-them. The ledger holds 25 Chapter 12 rows; the 2026-12-04 table listed 24 because it excluded
+them. The ledger holds 30 Chapter 12 rows since the §4 row-set correction of 2026-12-05 (25 before it); the 2026-12-04 table listed 24 because it excluded
 `Create a financial period`, the row that already matched - the footnote below states its number.
 
 | # | Chapter 12 row (Help p.) | G57530-01 section (printed p.) | CUBI UI location | Expected behavior per the guide | Actual implementation | Test evidence | Verdict |
@@ -158,6 +166,11 @@ them. The ledger holds 25 Chapter 12 rows; the 2026-12-04 table listed 24 becaus
 | 22 | Delete a financial period (478) | §7 Delete a financial period (57) | Administration → Financial Periods | delete refused when the period holds past-period actuals; all-or-none for a multi-select | main: GET list, GET one, POST only. 3ccebb0d9 (unmerged): `delete`/`delete_many` in `p6_financial_period_api.py:121,145`, the actuals block at `:116`, `_ranges_overlap`/`delete` in `p6_financial_period_repository.py:57,154,195,282`, routes at `project_lifecycle_routes.py:1620-1690`, gate reach at `privilege_gates.py:413-417` | `tests/test_p6_financial_periods_v26.py::test_a_selected_period_leaves_the_register`, `::test_a_period_with_past_period_actuals_cannot_be_deleted`, `::test_a_batch_selection_deletes_none_of_itself_when_one_period_is_blocked`, `::test_period_dates_may_not_overlap_the_register`, `::test_period_writes_need_the_financial_period_calendars_box`, `::test_the_platform_owner_deletes_periods_under_a_restricted_profile` | GAP → GAP (main basis) |
 | 23 | Module access (480) | §8 Module access (60, users 58-59) | Admin → Users → Module Access tab (`workspace-administration.ts:3264 renderUsers`) | per-user module checkboxes; the P6 Professional flag gates login; Admin Superuser is restricted | per-user flags are stored and decide entry (`user_directory.py:917 set_modules`, `security_profiles.py:1131 set_module_access`, `privilege_gates.py evaluate_module_gate`, owner exempt; PR #2279, #2284); no Visualizer module exists to gate | `tests/test_privilege_gates_v26.py`; `tests/test_privilege_gates_http.py::test_the_module_access_checkbox_decides_entry`; `tests/test_user_directory_v26.py::test_module_access_is_written_per_user_and_counted` | PARTIAL → PARTIAL |
 | 24 | Global Privilege Definitions (482) | §8 Global Privilege Definitions (61-67), profiles (76-78) | Admin → Security profiles (`workspace-desktop-shell.ts:1155`, enabled) + Admin → Users | named global and project privileges; create/assign/change/delete profiles; Admin Superuser and Project Superuser are not editable | 55 global + 44 project privileges with printed pages (`security_privileges.py`), editable profiles (PR #2277), 24 gated route families (`privilege_gates.py:256 GATE_RULES`, PR #2281, #2283); privileges whose P6 command has no CUBI surface (Global Change, exception site list, industry type) are catalogued but unenforceable | `tests/test_security_profiles_v26.py::test_catalogue_matches_the_guide_counts_and_order`, `::test_catalogue_pages_stay_inside_the_documented_sections`, `::test_seed_ships_the_two_locked_superuser_profiles`, `::test_admin_creates_and_edits_a_profile_with_the_auto_select_closure`; `tests/test_privilege_gates_v26.py` | PARTIAL → PARTIAL |
+| 26 | Define maximum hierarchy levels (460) | §4 Data Limits tab (38) | none | a stored maximum depth per hierarchy, applied on add/edit | no Data Limits tab, no column, no reader; the one depth bound is `MAX_CATEGORY_DEPTH = 8` for category nesting (`administration_persistence.py:177,211`) | none | GAP (added by the §4 row-set correction) |
+| 27 | Define maximum project activity codes (460) | §4 Data Limits tab (39) | none | maximum number of activity codes per project | OBS records are length-capped (`p6_obs_repository.py:15-18`) and never counted (`upsert` :119, :197) | none | GAP (added) |
+| 28 | Define maximum baselines (460) | §4 Data Limits tab (39) | none | maximum number of baselines per project | `P6BaselineAPI.create` checks scope + `PROJECT_WRITE` only (`p6_baseline_api.py:57-60`) | none | GAP (added) |
+| 29 | Define default earned value settings (461) | §4 Earned Value tab (40) | Project Details → Defaults (per project) | administrator defaults for the percent-complete technique, the ETC technique and the earned-value calculation mode | percent-complete default exists per project and is applied at activity add (`routes:2612-2646`, `project_lifecycle.py:85,273,807`); no Earned Value tab, no ETC technique, no calculation-mode choice | `tests/test_p6_earned_value_period_series.py` (project-level, not the admin default) | PARTIAL (added) |
+| 30 | Set global summarization options (461) | §4 Options tab (40-41) | none | By calendar / By financial period, with WBS-level and resource/role intervals | spreads store a caller-supplied period (`routes:7209-7216`, `p6_resource_spread_repository.py:63,74-80`); no interval switch, no summarizer | `tests/test_p6_resource_read_api.py`, `tests/test_p6_postgres_resource_spread.py` (storage, not summarization policy) | GAP (added) |
 
 The 25th row, missing from the 2026-12-04 table, is `Create a financial period
 (P6 Professional Only)` (Help p.476). It stays **MATCH** and its evidence text was not edited:
@@ -169,6 +182,14 @@ The "row 22" of the 2026-12-04 footnote was neither wrong nor right without a co
 this document's own table numbers it 25. The table therefore carries its own `#` column and every
 count in §1, §8.2 and the GAP record is stated as "ledger file line N" or as a histogram over the
 verdict column, never as a bare row number.
+
+Rows 26-30 arrived later than the rest of the table and deliberately keep the `#` sequence: the
+§4 row-set correction (§8.3) added five audited topics, appended at the **end** of the Chapter 12
+block in `help-topic-verdicts.tsv` (file lines 27-31) instead of in section order, because
+"file line N" is the convention this document cites and an insertion before file line 9 would
+have renumbered eighteen cited lines while changing nothing about them. The section order is
+therefore: §2 rows 1-2, §4 rows 3-11 plus 26-30, §3 row 12, §5 rows 13-15 plus 29's EVM
+neighbours, §6 rows 17-19, §7 rows 20-22, §8 rows 23-24.
 
 ## 6. Corrections outside Chapter 12
 
@@ -225,7 +246,8 @@ The seven Chapter 2 toolbar rows named in §5.2 of the parity matrix
 content) keep their verdicts; three of them had their reasons replaced and the parity file was
 regenerated, as §6 states.
 
-Blocked on implementation (the 25 rows above): consent notices, invalid file types, the
+Blocked on implementation (the 30 rows above, and the same list before the §4 row-set
+correction added the last five): consent notices, invalid file types, the
 exception site list, the code separator, the week start day, the default activity
 duration, ID-length maxima, time-period abbreviations, the Online Help location, the
 industry type, unit-of-measure deletion, financial-period batch create (closed on e06ff989c, unmerged), plus the partial
@@ -304,6 +326,41 @@ The tables above are left as the 2026-12-04 record. Measured again after this pa
 | `node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check` in `cubi-eng-admin` | PASS there too, with the three WS-2 verdict rows applied (74 MATCH / 31 GAP / 18 PARTIAL) |
 | `py -3 -m pytest` on the 10 WS-2 suites at `462856311` | 177 passed in 400.66s - recorded in the WS-2 report, not repeated here |
 
+### 8.3 2026-12-05 §4 row-set correction
+
+The parity audit counts rows against the ledger, so a ledger missing topics under-counts the
+domain instead of exposing it. §4 of G57530-01 is 7 pages (36-42) and its contents page (p.4)
+lists fifteen topics; `help-topic-verdicts.tsv` carried ten §4 rows (file lines 4-12 plus the
+ID Lengths row). Five were absent - not marked GAP, not marked anything:
+
+| §4 topic | Help p. | Measured at `origin/main` | Verdict |
+| --- | --- | --- | --- |
+| Define maximum hierarchy levels | 460 | Data Limits tab absent from the dialog and from the record; only `MAX_CATEGORY_DEPTH = 8` bounds nesting, and only for categories (`administration_persistence.py:177,211`) | GAP |
+| Define maximum project activity codes | 460 | OBS is length-capped (`p6_obs_repository.py:15-18`), never counted (`upsert` `:119,:197`) | GAP |
+| Define maximum baselines | 460 | `P6BaselineAPI.create` = scope + `PROJECT_WRITE` (`p6_baseline_api.py:57-60`) | GAP |
+| Define default earned value settings | 461 | per-project percent-complete default applied at activity add (`routes:2612-2646`); no Earned Value tab, no ETC technique, no calculation mode | PARTIAL |
+| Set global summarization options | 461 | spreads keyed to a caller-supplied period (`routes:7209-7216`, `p6_resource_spread_repository.py:63,74-80`); no summarization switch or job | GAP |
+
+Method, so this class of defect is checkable rather than trust-me: the §4 topic list was read
+from the guide's contents page (`py -3 tools/help_pdf_lookup.py page 4 --doc administration-v26`),
+the ledger's §4 rows were listed with `awk -F'\t' '$1=="12 Administration" && $2 ~ /Administrative Preferences/'`, and the two lists were compared by title. The same comparison
+against §5-§8 found no further omissions, and `Create a financial period`, which the 2026-12-04
+table footnoted, is present in the ledger.
+
+| Check | Result |
+| --- | --- |
+| Chapter 12 row count | 25 → **30** (5 appended at file lines 27-31; no existing line renumbered) |
+| Chapter 12 verdict histogram | 7 MATCH, 5 PARTIAL, 13 GAP over 25 rows → **7 MATCH, 6 PARTIAL, 17 GAP over 30 rows** (the added PARTIAL is row 29, earned value) |
+| Verdicts moved by the correction | **none** - five rows added, twenty-five untouched |
+| `build-help-coverage-matrix.mjs` + `--check` | regenerated, PASS - 974 Help topics |
+| `build-toolbar-parity.mjs --check` | PASS - 139 Help rows, 139 verdicts |
+
+Consequence for the workstream: the five rows are ordinary implementation gaps with cited
+sources, not blockers, and four of them are §4 Data Limits / Options settings that would ride the
+same preferences row as the ID Lengths tab if the owner prioritises them. The counting defect
+itself is closed here.
+
+
 ## 9. Traceability
 
 | Item | Value |
@@ -347,5 +404,6 @@ The tables above are left as the 2026-12-04 record. Measured again after this pa
 | Fourth change on branch: the batch half of §7 | `Create a batch of financial periods (P6 Professional Only)` (Help p.477, guide p.56) had no endpoint at all: origin/main accepts one period per POST. `e06ff989c` on `feat/eng-admin-module-access-enterprise` adds `P6FinancialPeriodBatch` (`src/construction_pm/p6_financial_period_repository.py:135-239`), which expands Batch Start Date / Batch End Date over Every n Weeks, Every n Months or Every Year under the guide's own constraints - at least one week per period, ends on the picked weekday, month ends for months (Period Ends On is disabled there, so a supplied value cannot move a boundary), the picked month for years, and Every Year with no count field because step 4 offers no such option - then `create_batch` (`src/construction_pm/p6_financial_period_api.py:117`) writes the cadence through `save_many` inside one transaction, so the p.56 no-overlap rule refuses a colliding batch instead of half-filling the register. Route `src/construction_pm/http/project_lifecycle_routes.py:1580-1639`; no gate rule was added because the financial-periods rule already maps every write method of that family to the p.67 box (`src/construction_pm/privilege_gates.py:413-417`), which the batch scenario re-tests as deny → grant → deny. Tests: six HTTP scenarios in `tests/test_p6_financial_periods_v26.py` (weekly weekday anchoring, monthly month-ends across a leap February, yearly month anchoring, a colliding batch rolling back, the refusals the dialog cannot express, and the box on the batch route) and twelve store-level cases in `tests/test_p6_financial_period_repository.py` (21 passed in 1.03s). Removing the transaction wrapper from `save_many` turns the rollback scenario into a register left holding 2038-01-01 to 2038-03-01, so that assertion measures the batch write. Regression on the same fifteen suites: **186 passed in 419.64s**. **No Chapter 12 verdict moved**: row 21 stays GAP until the branch merges, and it can reach PARTIAL at most, because the Batch Create section of the Financial Periods dialog sits behind the protected `apps/web/src/workspace-administration.ts:3398` `renderPeriods`. |
 | Fifth change on branch: the ID Lengths tab | `Define maximum ID lengths (P6 Professional Only)` (Help p.460, guide p.39) had no tab, no column and no reader - identifiers were checked for presence only. `9dc5fed84` on `feat/eng-admin-module-access-enterprise` adds `src/construction_pm/p6_id_lengths.py` (six dialog fields, 1-40, the Note's add/edit timing, unset tab = 40), an `id_lengths` column on the preferences row of both stores (appended last so the positional SELECT indexes held by other readers stay put), and `check()` calls on the WBS (id and code), activity, resource, role and cost-account add/edit paths, wired through `P6IdLengthPolicy` in `preview/runtime.py`, `http/production_composition.py` and `deployment/production_runtime.py` so a saved maximum is read live rather than at process start. Refusals keep their own code: `error_dto` now passes `P6IdLengthError` through, the Administration block and the cost-account block answer the length refusal instead of collapsing it into `ADMIN_REQUEST_INVALID` / `P6_COST_ACCOUNT_REQUEST_INVALID`. No new privilege: the tab rides the already-gated `PUT /administration/preferences`, and the scenario proves a profile without `global.edit_admin_preferences` reads the tab (p.36: "all users can view these settings") and cannot change it, with the grant and the removal both observed. Four falsifications: ignoring the stored maxima reddens the three enforcement scenarios, answering an omitted tab with defaults reddens the keep-the-stored-maximum scenario, and writing an empty blob reddens all eight. **No Chapter 12 verdict moved**: the row stays GAP until the branch merges, and it cannot reach MATCH on code alone: the window has no ID Lengths tab and adding one means `workspace-administration.ts` (one of the five protected files), so the functional Preview evidence for this row is blocked by that dependency, not by missing logic. Regression: the eighteen Administration and P6-master suites (`test_p6_id_lengths_v26`, `test_admin_preferences_v26`, `test_admin_categories_v26`, `test_admin_currencies_v26`, `test_administration_api`, `test_administration_production_composition`, `test_global_administration`, `test_global_administration_http`, `test_p6_activity_master_http_routes`, `test_p6_financial_periods_v26`, `test_p6_resource_master_api`, `test_postgres_administration_store`, `test_privilege_gates_v26`, `test_privilege_gates_http`, `test_security_profiles_v26`, `test_user_directory_v26`, `test_wbs_master_repository`, `test_activity_master_repository`) measured **301 passed, 2 skipped, 1 failed in 1047.09s**. That failure was this change's own and real, not artificial: `tests/test_postgres_administration_store.py`::test_update_currency_rekeys_the_preferences_alongside_the_row pins the preferences INSERT parameter for parameter, so the 14th column moved the CAS parameter from index 13 to 14. It is repinned in `9dc5fed84` and strengthened at the same time - the re-key now has to prove it carries the ID Lengths blob rather than blanking the tab, the failure mode its own `password_policy_enabled` comment warns about - after which `tests/test_postgres_administration_store.py`, `tests/test_admin_currencies_v26.py` and `tests/test_admin_preferences_v26.py` passed **34 in 170.28s**, and no other suite needed a second run |
 | Decision surfaced by that row (open, owner) | p.36 introduces the tab as "application-wide parameters and values that apply to all projects", but CUBI keys Admin Preferences on (tenant, project): the tab of one project cannot bound the ID of a project that does not exist yet. Five of six fields are enforced. For the sixth, `9dc5fed84` deliberately ships no `create_project` guard - a guard reading a row that can only be defaults would be decorative. Two ways out, owner's choice: (a) add a tenant-scoped Admin Preferences row (new storage scope, a route that writes it, and a place in the Administration window), or (b) accept that CUBI's maxima are per project and drop the Project ID field from the tab. Help is explicit about the field and silent about CUBI's scoping, so this is a modelling decision, not a gap to code around |
+| §4 row-set correction (audit defect, no code) | G57530-01's contents page for §4 (p.4) lists fifteen topics; `help-topic-verdicts.tsv` carried ten §4 rows, so five procedures - maximum hierarchy levels, maximum project activity codes, maximum baselines, default earned value settings, global summarization options - had never been audited, and every count derived from the ledger silently understated the domain. All five were measured against `origin/main = 462856311` with the code anchors quoted in their evidence, appended at file lines 27-31 so no cited line number moved, and added to the §5 table as rows 26-30: four GAP, one PARTIAL (percent-complete technique exists per project, `routes:2612-2646`). Histogram 7/5/13 over 25 rows → **7/6/17 over 30 rows** (four of the five added rows are GAP, earned value is PARTIAL); no existing verdict moved. §5, §7, the GAP record and the environment matrix counts were corrected in place, and §8.3 records the comparison method so the next pass can re-run it rather than trust this one |
 | Out of scope | the unresolved `workspace-activity-details.ts` conflict, the five protected files, PR #2254, Preview, deployment, merge |
 | Cross-branch dependency | `build-toolbar-parity.mjs --check` **failed** in this worktree before the pass: the committed `help-toolbar-parity.tsv` was stale in its derived columns (`rail_gate`, `menu_command`, proposed command ids) for rows 9, 13, 92, 93 and 105, because the registry and shell grew after it was generated. It was regenerated here, which moved **no verdict** (72 MATCH / 32 GAP / 18 PARTIAL before and after) and now passes `--check` together with the coverage check. The only remaining cross-branch difference is intentional: the three toolbar **verdict** rows (9/10/13) that the WS-2 branch edits in `toolbar-verdicts.tsv`, which read 74 MATCH / 31 GAP / 18 PARTIAL there. Neither `help-topic-verdicts.tsv` nor `toolbar-verdicts.tsv` was edited in both branches, so the merge has no ledger conflict to resolve |

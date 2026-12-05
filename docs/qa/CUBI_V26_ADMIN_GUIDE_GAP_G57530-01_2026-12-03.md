@@ -139,4 +139,4 @@ why, so the historical body stays readable:
 | A10 K107 | BLOCKED ("the editable profile dialog is recorded missing") | **reason stale, cell unchanged** | The dialog exists now, but `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`/`.md` are both generated from the stage-41 browser probe by `build-key-matrix.mjs` (`:1015-1016`); K106/K107 change only when that probe is re-run. Not hand-edited, and not closed - see closure §7 |
 
 A2, A3, A5, A6, A7, A9 keep their recorded state. The Chapter 12 side of the same re-audit is in
-closure §5 (7 MATCH / 5 PARTIAL / 13 GAP over 25 rows after the second 2026-12-05 pass; the first pass read 4/7/14).
+closure §5 (7 MATCH / 6 PARTIAL / **17 GAP** over **30 rows** after the §4 row-set correction; the second 2026-12-05 pass read 7/5/13 over 25 rows and the first 4/7/14). The five added rows are listed in closure §8.3 - they were never audited before, so this is coverage the ledger was missing, not a verdict that moved.
