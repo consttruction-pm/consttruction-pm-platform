@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
+from typing import Callable, Protocol
 
 from .backend_p0.models import BackendScope, MAX_SAFE_REVISION
 
@@ -58,6 +58,7 @@ class P6FinancialPeriodRepository(Protocol):
     def upsert(self, period: P6FinancialPeriod) -> P6FinancialPeriod: ...
     def get(self, scope: BackendScope, period_id: str) -> P6FinancialPeriod | None: ...
     def list(self, scope: BackendScope) -> tuple[P6FinancialPeriod, ...]: ...
+    def delete(self, scope: BackendScope, period_id: str) -> bool: ...
 
 
 # Help G57535-02 printed p.22 (and repeated on p.23) gives financial periods one
@@ -159,6 +160,26 @@ class SQLiteP6FinancialPeriodRepository:
             for r in rows
         )
 
+    def delete(self, scope: BackendScope, period_id: str) -> bool:
+        scope.validate()
+        if not isinstance(period_id, str) or not period_id.strip():
+            raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ID")
+        row = self.connection.execute(
+            "SELECT project_revision FROM p6_financial_period "
+            "WHERE tenant_id=? AND project_id=? AND period_id=?",
+            (scope.tenant_id, scope.project_id, period_id),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[0]) != scope.project_revision:
+            raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
+        cursor = self.connection.execute(
+            "DELETE FROM p6_financial_period "
+            "WHERE tenant_id=? AND project_id=? AND period_id=?",
+            (scope.tenant_id, scope.project_id, period_id),
+        )
+        return cursor.rowcount > 0
+
 
 
 
@@ -179,6 +200,29 @@ class P6FinancialPeriodApplicationService:
     def list(self, scope: BackendScope) -> tuple[P6FinancialPeriod, ...]:
         with self.transaction_manager.transaction():
             return self.repository.list(scope)
+
+    def delete(
+        self,
+        scope: BackendScope,
+        period_id: str,
+        *,
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> bool:
+        """Remove one period, unless past period actuals still live in it.
+
+        Help G57535-02 printed p.24: "You cannot delete a financial period that
+        contains past period actual data for at least one project." The check is
+        a callback rather than a second repository so it runs inside this
+        transaction; the caller cannot delete a period and then fail to notice
+        that an actual was written in between.
+        """
+
+        with self.transaction_manager.transaction():
+            if contains_actuals(scope, period_id):
+                raise P6FinancialPeriodPersistenceError(
+                    "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+                )
+            return self.repository.delete(scope, period_id)
 
 
 class PostgresP6FinancialPeriodRepository:
@@ -254,6 +298,26 @@ class PostgresP6FinancialPeriodRepository:
             (scope.tenant_id, scope.project_id, scope.project_revision),
         ).fetchall()
         return tuple(P6FinancialPeriod(scope, str(r[1]), str(r[2]), str(r[3]), str(r[4]), str(r[5])) for r in rows)
+
+    def delete(self, scope: BackendScope, period_id: str) -> bool:
+        scope.validate()
+        if not isinstance(period_id, str) or not period_id.strip():
+            raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ID")
+        row = self.connection.execute(
+            "SELECT project_revision FROM p6_financial_period "
+            "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+            (scope.tenant_id, scope.project_id, period_id),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[0]) != scope.project_revision:
+            raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
+        cursor = self.connection.execute(
+            "DELETE FROM p6_financial_period "
+            "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+            (scope.tenant_id, scope.project_id, period_id),
+        )
+        return cursor.rowcount > 0
 
 
 __all__ = [

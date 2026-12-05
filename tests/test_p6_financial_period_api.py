@@ -77,3 +77,56 @@ def test_cross_scope_and_missing_permission_are_rejected() -> None:
         instance.create(period(), auth_context=auth(tenant_id="other"))
     with pytest.raises(AuthorizationError, match="authorization denied"):
         instance.get(scope(), "2026-09", auth_context=auth(role="writer"))
+
+
+def _api_with_service() -> tuple[P6FinancialPeriodAPI, P6FinancialPeriodApplicationService]:
+    connection = sqlite3.connect(":memory:")
+    repository = SQLiteP6FinancialPeriodRepository(connection)
+    service = P6FinancialPeriodApplicationService(repository, TransactionManager(connection))
+    return P6FinancialPeriodAPI(service, default_project_policy()), service
+
+
+def test_delete_returns_the_acknowledgement_the_contract_allows() -> None:
+    """p.24: Delete on a period that holds no past period actuals."""
+
+    schema_path = Path(__file__).parents[1] / "shared/contracts/p6-financial-period-api.v1.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    ack_branch = next(
+        branch
+        for branch in schema["oneOf"]
+        if branch["properties"]["kind"]["const"] == "p6_financial_period_delete"
+    )
+    instance, service = _api_with_service()
+    created = instance.create(period(), auth_context=auth())
+
+    result = instance.delete(
+        scope(), "2026-09", auth_context=auth(), contains_actuals=lambda _s, _p: False
+    )
+    assert result["kind"] == "p6_financial_period_delete"
+    assert result["contract_version"] == P6_FINANCIAL_PERIOD_API_VERSION
+    assert result["deleted"] is True
+    assert result["period_id"] == "2026-09"
+    assert sorted(result) == sorted(
+        [*schema["required"], *ack_branch["required"]]
+    )
+    assert instance.list(scope(), auth_context=auth()) == ()
+    # The row is gone for every later read, not just in this response.
+    assert service.read(scope(), "2026-09") is None
+
+
+def test_delete_is_write_authorized_and_keeps_the_period_when_actuals_exist() -> None:
+    instance, _service = _api_with_service()
+    instance.create(period(), auth_context=auth())
+    with pytest.raises(AuthorizationError, match="authorization denied"):
+        instance.delete(
+            scope(), "2026-09", auth_context=auth(role="viewer"), contains_actuals=lambda *_: False
+        )
+    with pytest.raises(ValueError, match="FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"):
+        instance.delete(
+            scope(), "2026-09", auth_context=auth(), contains_actuals=lambda *_: True
+        )
+    assert instance.get(scope(), "2026-09", auth_context=auth()) is not None
+    with pytest.raises(AuthorizationError, match="CROSS_SCOPE_ACCESS"):
+        instance.delete(
+            scope(), "2026-09", auth_context=auth(project_id="other"), contains_actuals=lambda *_: False
+        )

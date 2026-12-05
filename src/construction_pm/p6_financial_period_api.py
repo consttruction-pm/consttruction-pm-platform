@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from .application.authorization import (
     AuthorizationContext,
@@ -95,6 +95,26 @@ class P6FinancialPeriodAPI:
         _require_scope(scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_READ)
         return tuple(_dto(item) for item in self.service.list(scope))
+
+    def delete(
+        self,
+        scope: BackendScope,
+        period_id: str,
+        *,
+        auth_context: AuthorizationContext,
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> dict[str, Any]:
+        """Admin, Financial Periods → Delete (Help printed p.24)."""
+
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        return {
+            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
+            "kind": "p6_financial_period_delete",
+            "scope": _scope_dto(scope),
+            "period_id": period_id,
+            "deleted": self.service.delete(scope, period_id, contains_actuals=contains_actuals),
+        }
 
 
 __all__ = ["P6_FINANCIAL_PERIOD_API_VERSION", "P6FinancialPeriodAPI"]

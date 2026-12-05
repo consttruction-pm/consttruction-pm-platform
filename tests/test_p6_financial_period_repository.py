@@ -1,10 +1,12 @@
 import sqlite3
+from contextlib import contextmanager
 
 import pytest
 
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.p6_financial_period_repository import (
     P6FinancialPeriod,
+    P6FinancialPeriodApplicationService,
     P6FinancialPeriodPersistenceError,
     PostgresP6FinancialPeriodRepository,
     SQLiteP6FinancialPeriodRepository,
@@ -200,3 +202,125 @@ def test_postgres_twin_checks_the_overlap_before_inserting():
     )
     assert stored.period_id == "2026-01"
     assert "INSERT INTO p6_financial_period" in free.calls[1][0]
+
+
+# ----------------------------------------------------------------------- delete
+# Help G57535-02 printed p.24: "You cannot delete a financial period that
+# contains past period actual data for at least one project."
+
+
+def test_delete_removes_the_period_and_reports_whether_it_was_there():
+    repo = SQLiteP6FinancialPeriodRepository(sqlite3.connect(":memory:"))
+    repo.upsert(
+        P6FinancialPeriod(scope(), "2026-01", "January 2026", "2026-01-01", "2026-01-31")
+    )
+
+    assert repo.delete(scope(), "2026-01") is True
+    assert repo.list(scope()) == ()
+    assert repo.delete(scope(), "2026-01") is False
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="INVALID_PERIOD_ID"):
+        repo.delete(scope(), " ")
+
+
+def test_delete_of_another_revisions_row_is_a_conflict():
+    repo = SQLiteP6FinancialPeriodRepository(sqlite3.connect(":memory:"))
+    repo.upsert(
+        P6FinancialPeriod(scope(), "2026-01", "January 2026", "2026-01-01", "2026-01-31")
+    )
+
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="REVISION_CONFLICT"):
+        repo.delete(scope(2), "2026-01")
+    assert repo.get(scope(), "2026-01") is not None
+
+
+class _Transactions:
+    """The service owns the boundary; the test only needs it to be re-entrant."""
+
+    def __init__(self, connection) -> None:
+        self.connection = connection
+
+    @contextmanager
+    def transaction(self):
+        try:
+            yield
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+
+
+def _service(repo_cls=SQLiteP6FinancialPeriodRepository):
+    connection = sqlite3.connect(":memory:")
+    repository = repo_cls(connection)
+    service = P6FinancialPeriodApplicationService(repository, _Transactions(connection))
+    # Seed through the service so the row is committed: the guard test has to
+    # prove a rollback leaves stored data behind, not uncommitted test setup.
+    service.save(
+        P6FinancialPeriod(scope(), "2026-01", "January 2026", "2026-01-01", "2026-01-31")
+    )
+    return repository, service
+
+
+def test_a_period_with_past_period_actuals_cannot_be_deleted():
+    repo, service = _service()
+
+    with pytest.raises(
+        P6FinancialPeriodPersistenceError, match="FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+    ):
+        service.delete(scope(), "2026-01", contains_actuals=lambda _s, _p: True)
+
+    assert repo.get(scope(), "2026-01") is not None
+    assert service.delete(scope(), "2026-01", contains_actuals=lambda _s, _p: False) is True
+    assert repo.list(scope()) == ()
+
+
+def test_the_actuals_check_runs_inside_the_delete_transaction():
+    """The guard is not a read the caller does first: p.24 refuses the delete, so
+    an actual written between the read and the write must still stop it."""
+
+    repo, service = _service()
+    seen: list[tuple[bool, tuple[str, ...]]] = []
+
+    def check(_scope, _period_id: str) -> bool:
+        seen.append((repo.list(_scope) != (), tuple(p.period_id for p in repo.list(_scope))))
+        return False
+
+    assert service.delete(scope(), "2026-01", contains_actuals=check) is True
+    assert seen and seen[0][0] is True
+
+
+def test_postgres_delete_uses_the_same_guard_and_placeholders():
+    class Result:
+        def __init__(self, rows=(), rowcount=1):
+            self.rows = list(rows)
+            self.rowcount = rowcount
+
+        def fetchone(self):
+            return self.rows[0] if self.rows else None
+
+    class Connection:
+        def __init__(self, *results):
+            self.calls = []
+            self.results = list(results)
+
+        def execute(self, sql, params=()):
+            self.calls.append((sql, tuple(params)))
+            return self.results.pop(0) if self.results else Result()
+
+    connection = Connection(Result([(7,)]), Result(rowcount=1))
+    repo = PostgresP6FinancialPeriodRepository(connection)
+    assert repo.delete(scope(7), "2026-01") is True
+    lookup_sql, lookup_params = connection.calls[0]
+    delete_sql, delete_params = connection.calls[1]
+    assert "%s" in lookup_sql and "?" not in lookup_sql
+    assert delete_sql.startswith("DELETE FROM p6_financial_period")
+    assert lookup_params == delete_params == ("tenant-a", "project-a", "2026-01")
+
+    missing = Connection(Result())
+    assert PostgresP6FinancialPeriodRepository(missing).delete(scope(7), "2026-01") is False
+    assert [sql for sql, _ in missing.calls] == [connection.calls[0][0]]
+
+    stale = Connection(Result([(6,)]))
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="REVISION_CONFLICT"):
+        PostgresP6FinancialPeriodRepository(stale).delete(scope(7), "2026-01")
+    assert len(stale.calls) == 1

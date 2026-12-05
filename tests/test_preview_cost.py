@@ -7,6 +7,10 @@ from io import BytesIO
 from pathlib import Path
 
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.p6_activity_period_actual_repository import (
+    P6ActivityPeriodActual,
+    SQLiteP6ActivityPeriodActualRepository,
+)
 from construction_pm.p6_baseline_activity_repository import (
     P6BaselineActivity,
     SQLiteP6BaselineActivityRepository,
@@ -109,6 +113,27 @@ def _seed_baseline(runtime) -> None:
     )
 
 
+def _seed_period_actual(runtime) -> None:
+    """Store one past period actual so the p.24 delete guard has real data.
+
+    Seeded straight into the authoritative repository because the period-actual
+    write route needs an activity master row that this preview project does not
+    carry; the guard only asks whether the period holds any actuals.
+    """
+    scope = BackendScope(PREVIEW_TENANT_ID, RPS_PROJECT, _revision(runtime))
+    SQLiteP6ActivityPeriodActualRepository(runtime.connection).upsert(
+        P6ActivityPeriodActual(
+            scope=scope,
+            actual_id="PA-PREVIEW-1",
+            activity_id="A100",
+            period_id="FY-2026-Q4",
+            actual_cost=Decimal("150.00"),
+            currency="USD",
+        )
+    )
+    runtime.connection.commit()
+
+
 def test_preview_financial_periods_are_composed_and_persisted(tmp_path: Path) -> None:
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
     try:
@@ -203,6 +228,103 @@ def test_preview_financial_period_writes_are_authorized_and_immutable(tmp_path: 
         )
         assert status == 400
         assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_REQUEST_INVALID"
+    finally:
+        runtime.close()
+
+
+def test_preview_financial_period_http_delete_removes_the_stored_period(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        status, body = _request(
+            runtime.app,
+            "POST",
+            PERIOD_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_period()).encode(),
+        )
+        assert status == 200, body[:300]
+
+        # Admin, Financial Periods -> Delete (Help printed p.24).
+        status, body = _request(
+            runtime.app, "DELETE", f"{PERIOD_PATH}/FY-2026-Q4", cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+        acknowledged = json.loads(body)
+        assert acknowledged["contract_version"] == "p6-financial-period-api.v1"
+        assert acknowledged["kind"] == "p6_financial_period_delete"
+        assert acknowledged["period_id"] == "FY-2026-Q4"
+        assert acknowledged["deleted"] is True
+        assert acknowledged["scope"]["project_id"] == RPS_PROJECT
+
+        status, body = _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)
+        assert status == 200, body[:300]
+        assert json.loads(body)["financial_periods"] == []
+
+        status, body = _request(
+            runtime.app, "GET", f"{PERIOD_PATH}/FY-2026-Q4", cookie=planner.session_id
+        )
+        assert status == 404, body[:300]
+        assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_NOT_FOUND"
+
+        reopened = open_preview_runtime(tmp_path / "preview.sqlite3")
+        try:
+            reader = reopened.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+            status, body = _request(reopened.app, "GET", PERIOD_PATH, cookie=reader.session_id)
+            assert status == 200, body[:300]
+            assert json.loads(body)["financial_periods"] == []
+        finally:
+            reopened.close()
+    finally:
+        runtime.close()
+
+
+def test_preview_financial_period_http_delete_is_privileged_and_data_guarded(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        status, body = _request(
+            runtime.app,
+            "POST",
+            PERIOD_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_period()).encode(),
+        )
+        assert status == 200, body[:300]
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{PERIOD_PATH}/FY-2026-Q4", cookie=viewer.session_id
+        )
+        assert status == 403, body[:300]
+        assert "AUTHORIZATION_PERMISSION_DENIED" in json.loads(body)["code"]
+        status, body = _request(
+            runtime.app, "GET", f"{PERIOD_PATH}/FY-2026-Q4", cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+
+        # p.24: "You cannot delete a financial period that contains past period
+        # actual data for at least one project."
+        _seed_period_actual(runtime)
+        status, body = _request(
+            runtime.app, "DELETE", f"{PERIOD_PATH}/FY-2026-Q4", cookie=planner.session_id
+        )
+        assert status == 409, body[:300]
+        assert json.loads(body)["code"] == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+        status, body = _request(
+            runtime.app, "GET", f"{PERIOD_PATH}/FY-2026-Q4", cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{PERIOD_PATH}/NOT-A-PERIOD", cookie=planner.session_id
+        )
+        assert status == 404, body[:300]
+        assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_NOT_FOUND"
     finally:
         runtime.close()
 

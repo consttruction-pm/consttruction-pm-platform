@@ -2,12 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://constructionpm.dev/contracts/v1/p6-financial-period-api.v1.schema.json",
   "title": "P6 Financial Period API v1",
+  "description": "One stored financial period, or the acknowledgement returned when the Administration window deletes one (Help G57535-02 printed p.24).",
   "type": "object",
+  "required": ["contract_version", "kind", "scope"],
   "additionalProperties": false,
-  "required": ["contract_version", "kind", "scope", "financial_period"],
   "properties": {
     "contract_version": {"const": "p6-financial-period-api.v1"},
-    "kind": {"const": "p6_financial_period"},
+    "kind": {
+      "enum": ["p6_financial_period", "p6_financial_period_delete"]
+    },
     "scope": {
       "type": "object",
       "additionalProperties": false,
@@ -29,6 +32,18 @@
         "end_date": {"type": "string", "format": "date"},
         "status": {"enum": ["OPEN", "CLOSED"]}
       }
+    },
+    "period_id": {"type": "string", "minLength": 1},
+    "deleted": {"const": true}
+  },
+  "oneOf": [
+    {
+      "properties": {"kind": {"const": "p6_financial_period"}},
+      "required": ["financial_period"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_delete"}},
+      "required": ["period_id", "deleted"]
     }
-  }
+  ]
 }
