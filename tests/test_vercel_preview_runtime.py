@@ -219,7 +219,9 @@ def test_deployment_database_is_scoped_to_the_deployment():
     first = vercel_preview._deployment_database({"VERCEL_URL": "cubi-a.example.vercel.app"})
     second = vercel_preview._deployment_database({"VERCEL_URL": "cubi-b.example.vercel.app"})
     assert first != second
-    assert str(first).startswith("/tmp/cubi-preview-")
+    # ``as_posix`` because ``Path("/tmp/…")`` stringifies with backslashes on a
+    # Windows host while naming the same POSIX-scoped location the runtime uses.
+    assert first.as_posix().startswith("/tmp/cubi-preview-")
     explicit = vercel_preview._deployment_database({"CUBI_PREVIEW_DATABASE": "/tmp/x.sqlite3"})
     assert explicit == Path("/tmp/x.sqlite3")
 

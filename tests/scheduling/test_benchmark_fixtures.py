@@ -1,9 +1,14 @@
 """Tests for the P0-A deterministic benchmark fixtures and canonical hashing."""
 
+import os
+import pathlib
+import subprocess
+import sys
 from decimal import Decimal
 
 import pytest
 
+from construction_pm.scheduling import benchmark_fixtures
 from construction_pm.scheduling.benchmark_fixtures import (
     SHAPES,
     _edges,
@@ -25,6 +30,16 @@ from construction_pm.scheduling.benchmark_fixtures import (
     time_network,
     time_schedule_payload,
 )
+
+#: Touches 32 MiB in a process with no earlier history, then reports its peak.
+_PEAK_RSS_CHILD = """
+from construction_pm.scheduling.benchmark_fixtures import peak_rss_kb
+
+held = bytearray(32 * 1024 * 1024)
+for offset in range(0, len(held), 4096):
+    held[offset] = 1
+print(peak_rss_kb())
+"""
 
 
 @pytest.mark.parametrize("shape", SHAPES)
@@ -133,9 +148,13 @@ def test_measure_reports_real_samples_and_process_peak_rss():
 def test_peak_rss_is_a_live_high_water_mark_on_every_host():
     """``resource`` is POSIX-only, so the figure must stay a real measurement.
 
-    The Windows branch reads PSAPI instead of ``getrusage``; touching 8 MiB
-    between the two calls has to raise a genuine high-water mark, which is what
-    separates that branch from a placeholder constant.
+    The Windows branch reads PSAPI instead of ``getrusage``. A high-water mark is
+    only observable in a process whose own history is short: inside a long pytest
+    session the peak already sits above any single allocation, so touching 8 MiB
+    legitimately leaves the number unchanged. The growth is therefore measured in
+    a fresh interpreter that allocates a known block, which is what separates the
+    branch from a placeholder constant, while this process keeps the cheaper
+    monotonicity check.
     """
 
     first = peak_rss_kb()
@@ -145,9 +164,23 @@ def test_peak_rss_is_a_live_high_water_mark_on_every_host():
     held = bytearray(8 * 1024 * 1024)
     for offset in range(0, len(held), 4096):
         held[offset] = 1
-    second = peak_rss_kb()
-    assert second >= first
-    assert second - first >= 1024
+    assert peak_rss_kb() >= first
+
+    allocated_kb = 32 * 1024
+    child = subprocess.run(
+        [sys.executable, "-B", "-c", _PEAK_RSS_CHILD],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(pathlib.Path(benchmark_fixtures.__file__).parents[2]),
+        },
+    )
+    child_peak_kb = int(child.stdout.strip())
+    assert child_peak_kb >= allocated_kb, (
+        "a fresh process that touches 32 MiB must report that much as its peak"
+    )
 
 
 def test_environment_fingerprint_reports_capacity():
