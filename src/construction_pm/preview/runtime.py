@@ -177,6 +177,8 @@ from construction_pm.administration_api import AdministrationAPI
 from construction_pm.administration_application import AdministrationApplicationService
 from construction_pm.administration_persistence import SQLiteAdministrationStore
 from construction_pm.security_profiles import SecurityProfileService, SecurityProfileStore
+from construction_pm.identity_session import SQLiteIdentityStore
+from construction_pm.user_directory import UserDirectoryService, UserDirectoryStore
 from construction_pm.backup_application import BackupService
 from construction_pm.backup_api import BackupAPI
 from construction_pm.backup_persistence import SQLiteBackupStore
@@ -523,6 +525,7 @@ class PreviewRepositories:
     report_schedules: SQLiteReportScheduleStore
     administration: SQLiteAdministrationStore
     security_profiles: SecurityProfileStore
+    user_directory: "UserDirectoryStore"
     exchange: SQLiteExchangeStore
     backup: SQLiteBackupStore
     transaction_manager: SQLiteTransactionManager
@@ -669,6 +672,13 @@ class PreviewRepositories:
         # Project Superuser profiles come from the same seed.
         security_profiles = SecurityProfileStore(connection, dialect="sqlite")
         security_profiles.initialize(PREVIEW_TENANT_ID)
+        # Admin > Users edits the real account rows (G57530-01 pp. 59, 73-76), so the
+        # preview harness carries the same identity table the deployed runtime uses
+        # plus the columns this window owns. Preview sign-in stays the demo
+        # identities; an account added here is a durable row either way.
+        SQLiteIdentityStore(connection).initialize()
+        user_directory = UserDirectoryStore(connection, dialect="sqlite")
+        user_directory.initialize()
         exchange = SQLiteExchangeStore(connection)
         exchange.initialize()
         backup = SQLiteBackupStore(connection)
@@ -742,6 +752,7 @@ class PreviewRepositories:
             report_schedules=report_schedules,
             administration=administration,
             security_profiles=security_profiles,
+            user_directory=user_directory,
             exchange=exchange,
             backup=backup,
             transaction_manager=transaction_manager,
@@ -2081,11 +2092,18 @@ def open_preview_runtime(
             repositories.transaction_manager,
         ),
     )
+    preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(
         AdministrationApplicationService(
             repositories.administration, policy, repositories.transaction_manager
         ),
-        security_profiles=SecurityProfileService(repositories.security_profiles),
+        security_profiles=preview_security_profiles,
+        # The Users window writes through the same profile service the Security
+        # Profiles dialog uses, so a profile assigned from either place is the one
+        # the login path reads (G57530-01 pp. 59, 76-77).
+        user_directory=UserDirectoryService(
+            repositories.user_directory, preview_security_profiles
+        ),
     )
     exchange_api = ExchangeAPI(
         ExchangeService(

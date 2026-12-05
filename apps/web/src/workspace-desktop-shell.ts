@@ -135,6 +135,10 @@ export type DesktopCommand =
   // page.
   | "admin.preferences"
   | "admin.permissions"
+  // G57530-01 pp. 73-76: Admin > Users is the account dialog (General, Contact,
+  // Global Access, Module Access, Resource Access), served by the users tab of the
+  // same Administration window.
+  | "admin.users"
   // G57530-01 pp. 76-78: Admin > Security Profiles is the profile dialog, served
   // by the security tab of the same Administration window.
   | "admin.security"
@@ -423,6 +427,9 @@ const REASONS = {
   // recovery and security-profile rows were dropped once those commands and
   // Administration tabs shipped. Nothing renders these strings any more, and a
   // "not available yet" reason the product contradicts is worse than no reason at all.
+  // Unit B (G57530-01 pp. 73-76): the Users reason went the same way once Admin >
+  // Users shipped as the users tab of this same window, so the Engineering
+  // environment no longer defers account administration to Global Administration.
   // Chapter 2 audit: Baselines and Update Progress are no longer reported as missing.
   // Both commands exist on canonical pages - the Cost page lists stored baselines and
   // captures a new one through /p6/baselines/capture, and the Progress window is the
@@ -430,9 +437,8 @@ const REASONS = {
   // reason the product contradicts.
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
   reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
-  users: { en: "User administration is owned by Global Administration; open that environment from the Personal Workbench", fa: "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید" },
-  // Currencies used to sit here as "not available yet"; G57530-01 §6 pp. 52-53
-  // is implemented, so the menu row runs its command instead.
+  // G57530-01 §6 pp. 52-53 shipped as the currencies tab of this same window, so
+  // the Currencies reason left the table the way the Categories and Users rows did.
 } satisfies Record<string, LocalizedLabel>;
 
 /**
@@ -1145,7 +1151,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.language", label: { en: "Language", fa: "زبان" }, command: "admin.language" },
         { id: "admin.calendar", label: { en: "Calendar display", fa: "نمایش تقویم" }, command: "admin.calendar" },
         separator("admin.sep1"),
-        { id: "admin.users", label: { en: "Users…", fa: "کاربران…" }, disabledReason: unavailable(REASONS.users, locale) },
+        { id: "admin.users", label: { en: "Users…", fa: "کاربران…" }, command: "admin.users" },
         { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, command: "admin.security" },
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },

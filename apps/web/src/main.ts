@@ -292,6 +292,7 @@ let pendingAdminTab:
   | "dictionaries"
   | "currencies"
   | "udfs"
+  | "users"
   | "security"
   | "matrix"
   | "periods"
@@ -2459,6 +2460,12 @@ function renderApp(
         // Help's Enterprise > User Defined Fields surface. The Administration
         // window owns the definition editor, so the command selects that tab.
         pendingAdminTab = "udfs";
+        activateWindow("administration");
+        return;
+      case "admin.users":
+        // Help's Admin > Users window (G57530-01 pp. 73-76) is the account dialog,
+        // which CUBI ships as a tab of the Administration window.
+        pendingAdminTab = "users";
         activateWindow("administration");
         return;
       case "admin.security":

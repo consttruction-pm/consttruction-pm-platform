@@ -556,6 +556,10 @@ class AdministrationApplicationService:
                 fiscal_year_start_month=current.fiscal_year_start_month,
                 wbs_category_name=name,
                 view_currency=current.view_currency,
+                # A rename rewrites the whole preferences row, so it has to carry
+                # the password policy flag too; dropping it would silently clear
+                # the checkbox the Users window follows (G57530-01 p. 59).
+                password_policy_enabled=current.password_policy_enabled,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -724,6 +728,9 @@ class AdministrationApplicationService:
                 fiscal_year_start_month=current.fiscal_year_start_month,
                 wbs_category_name=current.wbs_category_name,
                 view_currency=wanted,
+                # Choosing a display currency must not decide the password policy:
+                # the flag is carried over from the row that was just read.
+                password_policy_enabled=current.password_policy_enabled,
             ),
             expected_revision=expected_revision,
             context=context,

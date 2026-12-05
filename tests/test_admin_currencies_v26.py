@@ -687,6 +687,10 @@ def test_sqlite_initialize_converges_an_older_preferences_table(
     store.initialize()
 
     assert store.read_preferences("T", "P").view_currency == ""
+    # Migration step 33 only reaches Postgres, so a stored SQLite database from
+    # before the Admin Users window has no flag column either. Reading it must
+    # converge to the guide's clear default (p. 59) instead of failing.
+    assert store.read_preferences("T", "P").password_policy_enabled is False
     try:
         store.create_currency(
             AdminCurrency(
@@ -751,5 +755,73 @@ def test_renaming_a_view_currency_follows_the_selection(tmp_path: Path) -> None:
         payload = json.loads(body)
         assert payload["currency_id"] == "GBP"
         assert payload["view_currency"] == "GBP"
+    finally:
+        runtime.close()
+
+
+def test_a_currency_write_leaves_the_password_policy_flag_alone(
+    tmp_path: Path,
+) -> None:
+    """Steps 33 and 34 share the preferences row; writing one keeps the other.
+
+    ``set_view_currency`` rewrites the whole row, so a display-currency choice
+    made after "Enable Password Policy" (G57530-01 p. 59) must not switch the
+    policy off, and the delete that falls back to the base currency must not
+    either.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{BASE}/currencies",
+            body={**_currency(), "idempotency_key": "cur-policy"},
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/preferences",
+            body={
+                "currency": "USD",
+                "unit_of_measure": "day",
+                "date_display": "gregorian",
+                "decimal_places": 2,
+                "fiscal_year_start_month": 1,
+                "wbs_category_name": "Project Phase",
+                "password_policy_enabled": True,
+                "expected_revision": _preferences_revision(runtime, admin.session_id),
+            },
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+
+        _use_view_currency(runtime, admin.session_id, "EUR")
+        payload = json.loads(
+            _request(
+                runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+            )[1]
+        )
+        assert payload["view_currency"] == "EUR"
+        assert payload["password_policy_enabled"] is True
+
+        status, body = _request(
+            runtime.app,
+            "DELETE",
+            f"{BASE}/currencies/EUR?expected_revision="
+            f"{_currency_revision(runtime, admin.session_id, 'EUR')}",
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+        payload = json.loads(
+            _request(
+                runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+            )[1]
+        )
+        assert payload["view_currency"] == ""
+        assert payload["password_policy_enabled"] is True
     finally:
         runtime.close()

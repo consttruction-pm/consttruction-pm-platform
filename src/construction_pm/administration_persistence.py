@@ -28,6 +28,10 @@ PREFERENCE_DEFAULTS = {
     "decimal_places": 2,
     "fiscal_year_start_month": 1,
     "wbs_category_name": WBS_CATEGORY_DEFAULT_NAME,
+    # G57530-01 p. 59: the Admin Preferences "Enable Password Policy" checkbox is
+    # what decides whether a password must be at least 8 characters with one alpha
+    # and one numeric, or simply 1-20 characters.
+    "password_policy_enabled": False,
 }
 
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
@@ -292,6 +296,7 @@ class AdministrationPreferences:
     fiscal_year_start_month: int = PREFERENCE_DEFAULTS["fiscal_year_start_month"]
     wbs_category_name: str = PREFERENCE_DEFAULTS["wbs_category_name"]
     view_currency: str = ""
+    password_policy_enabled: bool = PREFERENCE_DEFAULTS["password_policy_enabled"]
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -333,6 +338,10 @@ class AdministrationPreferences:
         if not 1 <= self.fiscal_year_start_month <= 12:
             raise AdministrationPersistenceError("INVALID_ADMIN_FISCAL_MONTH")
         _required_text(self.wbs_category_name, "INVALID_ADMIN_WBS_CATEGORY", 80)
+        # Stored as 0/1 in both engines and accepted as a real boolean here, so a
+        # payload cannot smuggle a truthy string into the policy flag (p. 59).
+        if not isinstance(self.password_policy_enabled, bool):
+            raise AdministrationPersistenceError("INVALID_ADMIN_PASSWORD_POLICY")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -345,6 +354,7 @@ class AdministrationPreferences:
             "fiscal_year_start_month": self.fiscal_year_start_month,
             "wbs_category_name": self.wbs_category_name,
             "view_currency": self.view_currency,
+            "password_policy_enabled": self.password_policy_enabled,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1026,6 +1036,7 @@ class SQLiteAdministrationStore:
                 fiscal_year_start_month INTEGER NOT NULL,
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
+                password_policy_enabled INTEGER NOT NULL DEFAULT 0,
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1104,6 +1115,14 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN view_currency TEXT NOT NULL DEFAULT ''"
             )
+        # Migration step 33 only reaches a Postgres deployment, so a stored
+        # SQLite database predating the Admin Users window has no flag column and
+        # every preferences read would fail on it. Converge it the same way.
+        if "password_policy_enabled" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 0"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1128,7 +1147,7 @@ class SQLiteAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      revision, updated_at, updated_by
+                      password_policy_enabled, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1147,9 +1166,10 @@ class SQLiteAdministrationStore:
             fiscal_year_start_month=row[4],
             wbs_category_name=row[5],
             view_currency=row[6],
-            revision=row[7],
-            updated_at=row[8],
-            updated_by=row[9],
+            password_policy_enabled=bool(row[7]),
+            revision=row[8],
+            updated_at=row[9],
+            updated_by=row[10],
         )
 
     def write_preferences(
@@ -1180,9 +1200,10 @@ class SQLiteAdministrationStore:
                 """INSERT INTO project_administration_preferences
                        (tenant_id, project_id, currency, unit_of_measure,
                         date_display, decimal_places, fiscal_year_start_month,
-                        wbs_category_name, view_currency, revision, updated_at,
+                        wbs_category_name, view_currency,
+                        password_policy_enabled, revision, updated_at,
                         updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1191,6 +1212,7 @@ class SQLiteAdministrationStore:
                        fiscal_year_start_month = excluded.fiscal_year_start_month,
                        wbs_category_name = excluded.wbs_category_name,
                        view_currency = excluded.view_currency,
+                       password_policy_enabled = excluded.password_policy_enabled,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1204,6 +1226,7 @@ class SQLiteAdministrationStore:
                     preferences.fiscal_year_start_month,
                     preferences.wbs_category_name,
                     preferences.view_currency,
+                    1 if preferences.password_policy_enabled else 0,
                     revision,
                     stamp,
                     actor,
@@ -1230,6 +1253,7 @@ class SQLiteAdministrationStore:
             fiscal_year_start_month=preferences.fiscal_year_start_month,
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
+            password_policy_enabled=preferences.password_policy_enabled,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2046,6 +2070,7 @@ class PostgresAdministrationStore:
                 fiscal_year_start_month INTEGER NOT NULL,
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
+                password_policy_enabled INTEGER NOT NULL DEFAULT 0,
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2138,7 +2163,7 @@ class PostgresAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      revision, updated_at, updated_by
+                      password_policy_enabled, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2157,9 +2182,10 @@ class PostgresAdministrationStore:
             fiscal_year_start_month=row[4],
             wbs_category_name=row[5],
             view_currency=row[6],
-            revision=row[7],
-            updated_at=row[8],
-            updated_by=row[9],
+            password_policy_enabled=bool(row[7]),
+            revision=row[8],
+            updated_at=row[9],
+            updated_by=row[10],
         )
 
     def write_preferences(
@@ -2182,9 +2208,9 @@ class PostgresAdministrationStore:
             """INSERT INTO project_administration_preferences
                    (tenant_id, project_id, currency, unit_of_measure,
                     date_display, decimal_places, fiscal_year_start_month,
-                    wbs_category_name, view_currency, revision, updated_at,
-                    updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    wbs_category_name, view_currency,
+                    password_policy_enabled, revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2193,6 +2219,7 @@ class PostgresAdministrationStore:
                    fiscal_year_start_month = EXCLUDED.fiscal_year_start_month,
                    wbs_category_name = EXCLUDED.wbs_category_name,
                    view_currency = EXCLUDED.view_currency,
+                   password_policy_enabled = EXCLUDED.password_policy_enabled,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2207,6 +2234,7 @@ class PostgresAdministrationStore:
                 preferences.fiscal_year_start_month,
                 preferences.wbs_category_name,
                 preferences.view_currency,
+                1 if preferences.password_policy_enabled else 0,
                 revision,
                 stamp,
                 actor,
@@ -2238,6 +2266,7 @@ class PostgresAdministrationStore:
             fiscal_year_start_month=preferences.fiscal_year_start_month,
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
+            password_policy_enabled=preferences.password_policy_enabled,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

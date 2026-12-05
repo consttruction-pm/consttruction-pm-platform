@@ -97,23 +97,25 @@ def test_the_categories_step_widens_the_administration_tables_in_place() -> None
         assert f"CREATE TABLE IF NOT EXISTS {table}" in sql
 
 
-def test_the_step_is_registered_after_the_security_profiles_step() -> None:
-    step = next(
-        entry
-        for entry in PRODUCTION_STEPS
-        if entry.name == "project-administration-categories"
-    )
+def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
+    # Admin > Users took version 33 and Admin > Currencies version 34 when those
+    # windows shipped, so this registry test addresses the categories step by
+    # version instead of assuming it is last.
+    step = PRODUCTION_STEPS[31]
     assert step.version == 32
+    assert step.name == "project-administration-categories"
     assert step.run is _initialize_administration_categories
-    # The currencies step that follows it is its own version for the same reason:
-    # re-running a recorded step is not how this registry converges, so step 27
-    # keeps its recorded checksum.
+    assert [entry.name for entry in PRODUCTION_STEPS].count(
+        "project-administration-categories"
+    ) == 1
+    # Re-running a recorded step is not how this registry converges; the new
+    # columns ride on their own version so step 27 keeps its recorded checksum.
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
 
 
-def test_a_database_recorded_up_to_step_31_applies_the_administration_steps() -> None:
+def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     recorded = [
         (entry.version, entry.name, entry.checksum, None)
         for entry in PRODUCTION_STEPS
@@ -123,15 +125,19 @@ def test_a_database_recorded_up_to_step_31_applies_the_administration_steps() ->
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [32, 33]
+    # Steps 33 (the Admin > Users directory) and 34 (the Admin Currencies store)
+    # are pending too, and the registry runs the steps in version order, so a boot
+    # past step 31 converges on all three.
+    assert [step["version"] for step in report.applied] == [32, 33, 34]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
     sql = connection.statements()
     for column in _NEW_COLUMNS:
         assert column in sql, column
+    assert "CREATE TABLE IF NOT EXISTS project_administration_currency" in sql
 
 
-def test_a_converged_database_stays_converged_on_the_next_boot() -> None:
+def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:
     recorded = [
         (entry.version, entry.name, entry.checksum, None)
         for entry in PRODUCTION_STEPS

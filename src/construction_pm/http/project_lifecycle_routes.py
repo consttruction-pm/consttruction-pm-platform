@@ -5370,6 +5370,107 @@ class ProjectLifecycleHttpRoutes:
                                                 profile_id=profile_id,
                                             )
                                         )
+                            # Users (Administration Guide G57530-01 Chapter 8, PDF
+                            # pp. 58-78): the Admin > Users window, its General /
+                            # Contact / Global Access / Project Access / Module
+                            # Access tabs, the Password button and the Count dialog.
+                            if parts[:1] == ["users"]:
+                                def _body_list(key: str) -> list[str]:
+                                    value = payload.get(key, [])
+                                    if not isinstance(value, list) or any(
+                                        not isinstance(item, str) for item in value
+                                    ):
+                                        raise ValueError(f"INVALID_{key.upper()}")
+                                    return [str(item) for item in value]
+
+                                if len(parts) == 1:
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.users_view(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                query=str(query.get("q", "")),
+                                                status=str(query.get("status", "")),
+                                                module_key=str(query.get("module", "")),
+                                            )
+                                        )
+                                    if method == "POST":
+                                        # The password in the body is carried
+                                        # straight to the store, which hashes it; it
+                                        # is never echoed back or logged.
+                                        return _admin_reply(
+                                            self._administration_api.create_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                payload={
+                                                    **payload,
+                                                    "modules": _body_list("modules"),
+                                                },
+                                            )
+                                        )
+                                elif len(parts) == 2:
+                                    user_id = parts[1]
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.update_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=user_id,
+                                                payload=payload,
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.delete_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=user_id,
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "password":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_password(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                password=str(payload.get("password", "")),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "modules":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_modules(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                modules=_body_list("modules"),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "profiles":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                scope=str(payload.get("scope", "global")),
+                                                profile_id=str(
+                                                    payload.get("profile_id", "")
+                                                ),
+                                                assignment_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                remove=bool(payload.get("remove", False)),
+                                            )
+                                        )
                             if method == "GET" and parts == ["preferences"]:
                                 return _admin_reply(
                                     self._administration_api.preferences(
@@ -5384,6 +5485,19 @@ class ProjectLifecycleHttpRoutes:
                                     expected, int
                                 ):
                                     raise ValueError("INVALID_ADMIN_REVISION")
+                                # "Enable Password Policy" is absent from a payload
+                                # that does not show the checkbox, which means
+                                # "unchanged" rather than "off" (p. 59).
+                                policy_flag = payload.get("password_policy_enabled")
+                                if policy_flag is None:
+                                    current = self._administration_api.preferences(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                    policy_flag = current.get(
+                                        "password_policy_enabled", False
+                                    )
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5400,6 +5514,7 @@ class ProjectLifecycleHttpRoutes:
                                         payload.get("wbs_category_name", "")
                                     )
                                     or "Project Phase",
+                                    password_policy_enabled=bool(policy_flag),
                                     # §6 view currency; an empty choice means the
                                     # base currency, which is the shipped default.
                                     view_currency=str(
