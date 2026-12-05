@@ -91,13 +91,18 @@ These are recorded, not silently dropped. Each maps to matrix rows in
 9. **Mobile parity:** confirm that mobile remains review/inspection focused for scheduling.
 10. **High-fidelity design tooling:** if the team wants Figma/Design-Workspace source files,
     that is a separate deliverable; this package is the code-based demonstrator.
-11. **Write contract:** which Engineering mutations (activity/WBS edits, baseline capture,
-    calendar authoring, relationship persistence, progress posting) are in scope for the web
-    product, and with what validation, audit trail and data-level Undo? Until then those
-    93 Help rows stay recorded as refused commands (D-22).
+11. **Write contract:** which remaining Engineering mutations (baseline capture, calendar
+    authoring, relationship persistence beyond the session, progress posting) are in scope for the
+    web product, and with what validation, audit trail and data-level Undo? Until then those 63 Help
+    rows stay recorded as refused commands (D-22). Activities and WBS authoring are no longer part
+    of this question: they write in the session under D-42.
 12. **Code→colour mapping:** approve the discipline/activity-code bar colours used by Bar
     Styles, or restrict bar colour to status only (D-26).
 13. **Activity Network and Trace Logic:** add them to the Engineering redesign, or declare
     them out of the web scope (D-21 scope note)?
 14. **Mobile scheduling:** confirm mobile stays review-focused, since the toolbox is present
     but the writes are not (D-28, D-22).
+15. **CPM applied dates:** the Logic (CPM) card reports where the stored starts sit against the
+    earliest dates the links allow, and deliberately does not move the bars (D-39). Should the web
+    product apply the calculated dates to the schedule, or keep the check advisory — conflict
+    named, dates untouched?
