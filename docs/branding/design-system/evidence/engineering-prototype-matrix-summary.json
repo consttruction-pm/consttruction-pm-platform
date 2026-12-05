@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-05T11:02:22.422Z",
+  "generatedAt": "2026-12-05T16:51:42.095Z",
   "inventoryTopics": 909,
   "counts": {
-    "VERIFIED": 97,
-    "PARTIAL": 220,
-    "REMAINING": 592
+    "VERIFIED": 104,
+    "PARTIAL": 215,
+    "REMAINING": 590
   },
   "byChapter": {
     "2 Getting Started": {
@@ -14,9 +14,9 @@
       "total": 89
     },
     "3 Structuring Projects": {
-      "VERIFIED": 18,
-      "PARTIAL": 42,
-      "REMAINING": 112,
+      "VERIFIED": 24,
+      "PARTIAL": 38,
+      "REMAINING": 110,
       "total": 172
     },
     "4 Working with the EPS": {
@@ -26,8 +26,8 @@
       "total": 18
     },
     "5 Developing Projects": {
-      "VERIFIED": 26,
-      "PARTIAL": 27,
+      "VERIFIED": 27,
+      "PARTIAL": 26,
       "REMAINING": 69,
       "total": 122
     },
@@ -76,6 +76,6 @@
   },
   "remainingByBasis": {
     "named in a capability rule": 115,
-    "section has no prototype surface": 477
+    "section has no prototype surface": 475
   }
 }

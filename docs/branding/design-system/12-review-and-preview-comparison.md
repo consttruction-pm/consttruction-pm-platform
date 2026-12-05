@@ -100,8 +100,8 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
-| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 103 checks over WBS including element authoring, grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar including the Customize Bar dialog and toolbars, clipboard on cells and on activity rows, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **105/105 pass**, 0 page errors, 0 console errors/warnings, 64 network requests held for the run (16 per load, all 200, no 4xx/5xx) | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A103 plus the A40prep and A92prep probes), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
-| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **97 verified / 220 partial / 592 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
+| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 108 checks over WBS including element authoring, grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar including the Customize Bar dialog and toolbars, clipboard on cells and on activity rows, the Calendars window over its three scopes including authoring and assignment, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **110/110 pass**, 0 page errors, 0 console errors/warnings, 68 network requests held for the run (16 per load, all 200, no 4xx/5xx) | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A108 plus the A40prep and A92prep probes), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **104 verified / 215 partial / 590 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
 | CPM logic suite | Pure-engine tests run with `node` (no browser, no driver): FS/SS/FF/SF with lag and lead, the 24-hour lag calendar, forward/backward pass and float, cycle detection, link validation, and the same logic over the demo link table | **15/15 pass** (`C01`–`C15`); the demo run reports 5 stored starts that precede their earliest logical start | [`evidence/engineering-cpm-tests.mjs`](evidence/engineering-cpm-tests.mjs), [`evidence/engineering-cpm-tests-2026-12-05.json`](evidence/engineering-cpm-tests-2026-12-05.json) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
@@ -220,9 +220,10 @@ coverage was turned into a generated matrix instead of a narrative claim.
 - Display state persists across reload and is undoable (Command Bar and Ctrl+Z); the shipped
   project data stays immutable and a reload restores it (`A27`, `A29`, `A30`, `A40`, `A56`, `A97`).
   What does change is the session: the clipboard (Copy/Cut → Paste, Delete), the Details fields,
-  the relationship table and — since the Activities/WBS package — activity and WBS element
-  authoring. Every one of those is marked, counted by the session chip and undoable, and all of it
-  drops back to the shipped values on reload (`A60`–`A64`, `A84`–`A89`, `A94`–`A96`, `A98`–`A103`).
+  the relationship table, the calendar model and — since the Activities/WBS and Calendars packages —
+  activity, WBS element and project-calendar authoring with activity assignment. Every one of those
+  is marked, counted by the session chip and undoable, and all of it drops back to the shipped values
+  on reload (`A60`–`A64`, `A84`–`A89`, `A94`–`A96`, `A98`–`A103`, `A105`–`A107`).
 - Mobile keeps the whole toolbox on both hierarchy surfaces: horizontally scrollable command bar,
   WBS/activity cards, drawer details with tabs, labelled Gantt with summary bars (`A42`–`A45`),
   and the standalone WBS explorer rendering the same 19 nodes as cards instead of its 820px
@@ -235,8 +236,8 @@ coverage was turned into a generated matrix instead of a narrative claim.
 classifies every topic against the prototype and writes the TSV plus [13](13-help-parity-matrix.md).
 The honesty rules are mechanical: `VERIFIED` can only come from curated capability or
 reference rules that cite evidence ids, the generator throws on an unknown or failing id, and
-`--check` fails if the committed output no longer matches a rerun. Result: **97 verified,
-220 partial, 592 remaining**. Section defaults may only claim that a surface exists
+`--check` fails if the committed output no longer matches a rerun. Result: **104 verified,
+215 partial, 590 remaining**. Section defaults may only claim that a surface exists
 (`PARTIAL`) or that it does not (`REMAINING`) — never that a printed procedure is reproduced.
 
 **Acceptance environment for this line.** Every functional check was run against the prototype's
@@ -344,14 +345,30 @@ physical percent complete, milestone type and delete (`A94`–`A96`), the WBS el
 moves an activity and both roll-ups recount (`A100`), and a row Copy/Paste duplicates while a row
 Cut/Paste moves to the target's element (`A102`, `A103`). None of it persists: `A97` reloads the page
 and gets the shipped 19 elements and 17 activities back. Six checks were added (`A98`–`A103`), the
-suite is 105/105, and 13 matrix rows moved to `VERIFIED`; the Activity Network and wizard rows moved
+suite was 105/105 at that commit, and 13 matrix rows moved to `VERIFIED`; the Activity Network and wizard rows moved
 to `REMAINING` naming the missing surface instead of the contract, because the prototype carries no
 such layout (D-12 boundary, p.199–209).
 
+**Calendars package (2026-12-05).** Chapter 3's *Defining Calendars* was scored behind two
+assumptions that driving the page disproved: that a calendar is one project-wide setting rather than
+a Global/Project/Resource model an activity can be assigned to, and that a calendar change can only
+be described, not shown. `assets/js/calendars.js` is now the single calendar model behind the
+Calendars window — scope tabs over one list, workweek, hours per day with the week and month
+conversion figures, dated exceptions, inheritance of holidays and exceptions from a base calendar,
+the Default flag, the assignment list and the activities a change moves. `cpm.js` reads working days
+through that model, so the calendar assigned to an activity decides which dates its dates may land
+on. Authoring follows the D-42 session contract: create, edit, assign and delete work in the browser
+and a reload brings the shipped calendars back (`A108`), and deleting a calendar that still has
+activities assigned makes you say where they go instead of silently orphaning them (`A107`). Five checks were added (`A104`–`A108`), the suite is
+110/110, and 7 matrix rows moved to `VERIFIED`. Global- and resource-scope **authoring** is present
+in the same dialog but has no dedicated passing check yet, so those Help rows stay `PARTIAL` as an
+engineering test gap rather than an owner decision (D-43).
+
 **What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
 [11](11-decision-log.md) as approval items: the write contract behind the add/edit/delete
-procedures that are not yet in the session contract (63 rows; the Activities/WBS rows closed by
-D-42 are no longer counted here), Administration semantics now documented in the indexed G57530-01 guide
+procedures that are not yet in the session contract (51 matrix rows — 32 where a write is refused
+outright and 19 that sit on the session contract but have no passing check yet; the Activities/WBS
+rows closed by D-42 and the calendar rows closed by D-43 are no longer counted here), Administration semantics now documented in the indexed G57530-01 guide
 (93 rows), surfaces with no prototype equivalent such as Activity Network and Trace Logic
 (87 rows), project registers (76), server and desktop tooling (55), resource pool and
 profiles (39), EPS/OBS (34), shell and multi-project behaviour (31), global/EPS code

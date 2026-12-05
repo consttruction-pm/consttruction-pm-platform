@@ -13,9 +13,13 @@
 | bucket | rows |
 |---|---|
 | Help topics in the Engineering inventory | 909 |
-| minus `VERIFIED` (already carry passing evidence) | −82 |
+| minus `VERIFIED` in the export snapshot | −82 |
 | minus rows with a named dedicated test (engineering work, not a decision) | −11 |
 | **decision-bound rows** | **816** |
+
+The exclusion in the first line reads the export's own status column, which is older than this
+repository; the live matrix currently scores **104 `VERIFIED`**, and the register re-marks the 22
+newly settled rows as `closed — implemented and evidenced` rather than asking the owner about them.
 
 ## 2. Split by what is actually blocking
 
@@ -26,13 +30,13 @@ export snapshot, so a row never asks the owner for something the prototype has a
 | blocker | rows | approver |
 |---|---|---|
 | surface / workspace scope (Enterprise, EPS/OBS, registers, admin, Activity Network, tools) | 289 | product owner |
-| preference / chrome model (menus, docks, tabs, layout files) | 225 | product owner |
-| write contract (add/edit/delete procedures still display-only; none in Activities/WBS, see D-42) | 63 | product owner |
-| implementation / test gap (capability rule; engineering work) | 207 | engineering |
+| preference / chrome model (menus, docks, tabs, layout files) | 223 | product owner |
+| write contract (add/edit/delete procedures still display-only; none in Activities/WBS or Calendars, see D-42 and D-43) | 51 | product owner |
+| implementation / test gap (capability rule; engineering work) | 214 | engineering |
 | display procedure not reproduced | 17 | engineering |
-| closed — implemented and evidenced in the prototype | 15 | engineering |
+| closed — implemented and evidenced in the prototype | 22 | engineering |
 
-**577 rows wait on a product-owner decision; 239 are engineering work or already closed and need
+**563 rows wait on a product-owner decision; 253 are engineering work or already closed and need
 no decision.** No decision has been invented: every owner row carries
 `decision_status = awaiting owner`, and every closed row cites the matrix evidence that closed it.
 

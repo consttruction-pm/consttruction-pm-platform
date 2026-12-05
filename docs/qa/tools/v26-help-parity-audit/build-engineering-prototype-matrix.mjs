@@ -86,7 +86,7 @@ const SURFACE = {
   "3 Structuring Projects|Defining the WBS": { display: "A01 A03 A05 A06 A07 A08 A09 A10 A41 A48", write: "none", note: "Hierarchy, indentation, per-branch collapse and summary geometry are implemented; WBS authoring needs the product write contract." },
   "3 Structuring Projects|Defining Project, Resource, and Activity Codes": { display: "A31 A54", write: "session", note: "Project-scope code dictionary and per-activity code assignment work in-session; global/EPS code administration and value colours are open." },
   "3 Structuring Projects|Defining Custom Fields": { display: "A33", write: "blocked", note: "UDF definitions and their values are shown; defining a field is a product write." },
-  "3 Structuring Projects|Defining Calendars": { display: "A45 A52", write: "blocked", note: "Calendar page, activity calendar field and non-working shading are rendered; calendar authoring is a product write." },
+  "3 Structuring Projects|Defining Calendars": { display: "A45 A52 A104", write: "session", note: "One Calendars window carries the Global, Project and Resource scopes over a single calendar model: workweek, hours per day and week/month conversion figures, dated exceptions, inheritance from a global calendar and the Default flag. Project-calendar authoring works in-session (A105, A107) and a reload returns the shipped calendars (A108)." },
   "3 Structuring Projects|Defining Resources and Roles": { display: "A12", write: "none", note: "Resources page and the Details Resources tab show assignments; the resource pool is read-only." },
   "3 Structuring Projects|Working with and defining the OBS": { display: "", write: "none", note: "OBS is an administrative structure; no Engineering surface exists for it." },
   "3 Structuring Projects|Defining Resource Curves": { display: "", write: "none", note: "Resource curves belong to the Resources workspace, not the Engineering prototype." },
@@ -148,6 +148,7 @@ const CAPABILITY = [
   [/^Show or hide toolbar icons|^Set toolbar display options|^Change the display order of menus|^View Menu$|^Display Toolbar$|^Customize.*toolbar|^Print Toolbar|^.*Toolbar Commands/i, "PARTIAL", "A55 A47 A48", "Every documented command is reachable from the Command Bar and the right-click menus; the menu bar itself and its ordering are product preferences."],
   [/^Select calculation options/i, "REMAINING", "", "Assignment calculation options are product settings, not a display behaviour."],
   [/^Open a project$|^Working with Projects$/i, "PARTIAL", "A40", "Project navigation and the project header render in the prototype; opening a real project is a product session."],
+  [/^View project calendar assignments$/i, "VERIFIED", "A104 A106", "The selected project calendar lists the activities assigned to it, each one opens on its activity row, and the rows whose dates the calendar moves are reported."],
   [/View .*calendar assignments|^Display calendar assignments/i, "PARTIAL", "A12 A45", "The activity calendar shows in Details and the calendar page renders; global/resource assignment views are product windows."],
   [/^View resources$|^View roles$|^Display resource details|^Display role details/i, "PARTIAL", "A12", "Resource and role rows come from the shared demo pool in the Resources page and Details tab; the resource pool windows are product surfaces."],
   [/Change .*tab columns|^Modify .*columns in the/i, "PARTIAL", "A34", "Column visibility uses the shared Columns dialog; per-tab column sets are product layout data."],
@@ -271,7 +272,19 @@ const CAPABILITY = [
 
   [/^Baselines$|^Creating Baselines$|^View.*baseline.*|^Compare .*baseline/i, "VERIFIED", "A35", "The Baselines page and baseline columns show plan-vs-actual variance for every activity."],
   [/^Create a baseline$|^Assign baselines to projects$|^Update a baseline$|^Delete a baseline$|^Copy a baseline$|^Modify a baseline manually$|^Assign a baseline type$|^Create a baseline type$|^Define maximum baselines/i, "REMAINING", "", "Baseline capture and assignment are project writes; the prototype's Set Baseline command explains the refusal."],
-  [/^Assign a calendar to an activity|^Display a calendar|^View a calendar|^Show the calendar/i, "PARTIAL", "A12 A45", "The activity calendar and its exceptions render in Details and on the Calendars page; calendar editing is a product write."],
+  /* Package 6 - calendars (Help v26 G57535-02, p.159-170, p.201). The Calendars window is one model with
+     three scopes; project-calendar authoring and the activity assignment run in-session behind D-42, so the
+     rows the checks actually drive are VERIFIED, and the scopes whose authoring exists in the dialog but is
+     not yet exercised (global, resource) stay PARTIAL on the session write contract. */
+  [/^Defining default hours per time period in calendars$/i, "VERIFIED", "A104", "The selected calendar's hours per day, and the week and month figures counted on its real dates, are shown beside the month grid, which is the conversion factor the page describes for durations entered in other units."],
+  [/^Project Calendars$/i, "VERIFIED", "A104 A105", "The Project scope of the Calendars window lists the project calendars with their workweek, dated exceptions and assignments, and that list is authored in-session."],
+  [/^Create a project calendar$/i, "VERIFIED", "A105 A108", "Add opens the calendar dialog with the workweek and the exception editor; an empty or duplicate name and out-of-range hours are refused, and the saved calendar drives the working-day count."],
+  [/^Edit a project calendar$/i, "VERIFIED", "A105 A104 A108", "Modify edits the same draft: a weekday column on the month grid and the hours-per-day field change the working-day count and the finish of the assigned activities."],
+  [/^Delete a project calendar$/i, "VERIFIED", "A107 A105 A108", "Delete says how many activities are assigned and offers either to keep the record or to move those assignments to a calendar you select, as the page describes."],
+  [/^Create a (shared|personal) resource calendar$|^Edit (a|your personal) resource calendar$|^Delete a resource calendar$/i, "PARTIAL", "A45 A52 A104", "The Resource scope is offered with its shared/personal flag and inherits a global calendar's exceptions, but there is no resource pool to assign the calendar to, so the procedure stops at the calendar record."],
+  [/^Create a global calendar$|^Edit a global calendar$|^Delete a global calendar$|^Specify a default global calendar$/i, "PARTIAL", "A45 A52 A104", "The Global scope renders and is inherited through Holidays and Exceptions from Global Calendar, and one global calendar is marked Default; authoring the global record itself is not yet covered by a check."],
+  [/^Assign a calendar to an activity$/i, "VERIFIED", "A106 A108", "The Details Calendar tab assigns a calendar chosen by scope; Duration/Start/Finish follow its working days, the recomputed row is announced and Undo puts the dates back."],
+  [/^Display a calendar|^View a calendar|^Show the calendar/i, "PARTIAL", "A12 A45 A104", "The activity calendar and its exceptions render in Details and on the Calendars page."],
   [/^Assign resources to activities|^Assign roles to activities|^View.*resource assignment/i, "PARTIAL", "A12", "Assignments appear in the Details Resources tab and the Resources page; the assignment itself writes to the project."],
   [/^Level resources|^Resource leveling/i, "REMAINING", "", "Levelling is a scheduling-engine operation."],
 
@@ -308,7 +321,7 @@ const REFERENCE = [
   [/^Relationships$/, "VERIFIED", "A36 A37", "The Relationships page lists every link in the shared model and accepts a new one with validation."],
   [/^The Activity Table$/, "VERIFIED", "A02 A03 A34", "The activity table renders WBS-ordered rows with indentation and column control."],
   [/^Activity Details$/, "VERIFIED", "A11 A12", "Details docks beside the workspace with the specialised tabs the page lists."],
-  [/^Calendars$/, "PARTIAL", "A12 A45", "The Calendars page, the activity calendar field and the non-working shading render; calendar authoring is a product write."],
+  [/^Calendars$/, "PARTIAL", "A12 A45 A104", "One Calendars window shows the three scopes with their workweek, exceptions and assignments; the Global and Resource scopes are read from the model, their own assignment windows are product surfaces."],
   [/^(Resources|Roles)$/, "PARTIAL", "A12", "The Resources page and the Details Resources tab show assignments and rates; the resource and role dictionary windows are not reproduced."],
   [/^(Expenses|Cost Accounts|Cost accounts)$/, "PARTIAL", "A12", "Budget, actual and forecast figures render in Details and on the Costs page; the expense ledger and cost-account register are product data."],
   [/^Layouts?$/, "PARTIAL", "A34", "Column, density and view choices persist as layout state; layout files are product user data.", "7"],
@@ -391,9 +404,11 @@ const rows = topics.map((t) => {
 });
 
 const counts = { VERIFIED: 0, PARTIAL: 0, REMAINING: 0 };
+const basisCounts = {};
 const byChapter = new Map();
 for (const r of rows) {
   counts[r.status] += 1;
+  basisCounts[r.basis] = (basisCounts[r.basis] || 0) + 1;
   const c = byChapter.get(r.chapter) || { VERIFIED: 0, PARTIAL: 0, REMAINING: 0, total: 0 };
   c[r.status] += 1; c.total += 1;
   byChapter.set(r.chapter, c);
@@ -550,11 +565,13 @@ ${counts.REMAINING} topics have no prototype behaviour. Grouped by why:
 | --- | --- |
 ${remainingTable}
 
-Write-side capabilities split in two. Where the prototype carries the command, the row is \`partial\`: the
-button exists, the mutation is refused by the read-only data contract and the reason is shown (A29, A30) —
-67 rows on basis \`section-write-blocked\` and 40 on \`section-write-session\` where only the in-session part
-works. The remaining rows above have no prototype behaviour at all. Both kinds need a product decision before
-implementation and are recorded in \`11-decision-log.md\` under *items that need the owner's approval*.
+Write-side capabilities split in two. Where the prototype carries the command, the row is \`partial\`:
+${basisCounts["section-write-session"] || 0} rows work in-session (the mutation applies, Undo takes it back
+and a reload restores the shipped project — D-42, proved by A29/A30 for activities and WBS and by
+A105/A107/A108 for calendars), and ${basisCounts["section-write-blocked"] || 0} rows show the command but
+refuse the write under the still-standing read-only contract. The remaining rows above have no prototype
+behaviour at all. Both kinds are listed in \`11-decision-log.md\` under *items that need the owner's
+approval*.
 
 ## Reproduce
 

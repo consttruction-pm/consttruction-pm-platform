@@ -99,6 +99,11 @@ Example:
 20. **Settings:** theme, language, density, motion switches; preferences persist locally.
 21. **Design system:** swatches, live contrast ratios, type specimens, components, icons,
     spacing, states and motion.
+22. **Calendars:** switch Global / Project / Resource, select a calendar, flip a weekday column or
+    click a day cell, then Add / Edit / Delete. Exceptions inherited from the base calendar are
+    marked as inherited; the assignments list jumps to the activity, and a calendar edit that moves
+    dates names the affected activities. Undo restores the session state; a reload brings back the
+    shipped calendars.
 
 ## 5. Architecture
 
@@ -111,8 +116,12 @@ design/cubi-prototype/
 │  ├─ css/app.css             layout and components
 │  ├─ js/i18n.js              EN/FA strings + Intl formatters
 │  ├─ js/data.js              synthetic projects, WBS, activities, portfolio, scenario
+│  ├─ js/eng-model.js         Engineering table/Gantt model over data.js
+│  ├─ js/cpm.js               pure CPM engine: early/late dates, float, critical chain, link checks
+│  ├─ js/calendars.js         calendar model: scopes, workweek, exceptions, inheritance, assignments
 │  ├─ js/charts.js            dependency-free SVG line/bar/waterfall/sparkline
-│  ├─ js/screens-core.js      Workbench, Engineering, table, Gantt, drawer
+│  ├─ js/screens-core.js      Workbench, Engineering screens: table, Gantt, drawer, Resources, Calendars
+│  ├─ js/screens-eng.js       Engineering workspace shell: WBS tree, command bar, dialogs
 │  ├─ js/screens-other.js     Enterprise, Scenario, Reports, AI, Settings, System
 │  ├─ js/app.js               router, state, overlays, events, keyboard
 │  ├─ brand/                  canonical logo copy (unmodified)
@@ -138,7 +147,7 @@ Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, 
 | 11 mobile/tablet/accessibility assertions | **11 pass** |
 | Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
 | A4 print PDF | Generated, 1 file |
-| Engineering functional suite — 103 in-page checks (A01–A103) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **105/105 pass**, 0 page errors, 0 console errors/warnings, 64 network requests held for the run (16 per load) with no 4xx/5xx |
+| Engineering functional suite — 108 in-page checks (A01–A108) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **110/110 pass**, 0 page errors, 0 console errors/warnings, 68 network requests held for the run (16 per load) with no 4xx/5xx |
 | CPM logic suite — 15 checks (C01–C15) run with `node` against the pure engine, no browser | **15/15 pass** — FS/SS/FF/SF with lag and lead, 24h lag calendar, float and critical path, cycle detection, link validation |
 | Official preview login reference | Captured, HTTP 200, no authentication |
 
@@ -164,9 +173,14 @@ by pasting it into the prototype page — phase-by-phase commands are in
   critical chain from the link table (FS/SS/FF/SF, lag/lead, 5-day and 24h lag calendars) and reports
   where the stored dates contradict that logic; it does not rewrite the stored schedule, because the
   demo dates carry progress and constraints the engine does not model and a reschedule would run past
-  the fixed chart window. Applying the logic to the board, progress-aware scheduling, activity
-  calendars per activity and constraints are recorded as gaps (D-39). There is no backend: the page is
+  the fixed chart window. Applying the logic to the board, progress-aware scheduling and constraints
+  are recorded as gaps (D-39); the calendar an activity is assigned to **is** modelled and drives the
+  working days used for its dates (D-43). There is no backend: the page is
   static, so API, database and permission behaviour is not claimed.
+- Calendar authoring is the same session contract as Activities and WBS: create, edit, assign and
+  delete work in the browser session, are undoable, and a reload restores the shipped calendars
+  (`A105`, `A107`, `A108`). Global- and resource-scope **authoring** (not viewing) is an engineering
+  test gap and its Help rows stay PARTIAL in the matrix.
 - Week zoom changes the timescale width and tick density, and dragging the minor time unit multiplies
   that width within a 0.6–2.4 clamp; neither adds day-level bars beyond the fixed 17-activity demo.
 - Gantt bar-to-bar keyboard navigation and a chart data-table toggle are not implemented.

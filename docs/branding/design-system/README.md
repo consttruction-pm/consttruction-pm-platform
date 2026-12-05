@@ -48,7 +48,7 @@ node serve.mjs 4173
 - Contrast measurements (light + dark, 17 pairs): [`evidence/contrast-results.json`](evidence/contrast-results.json)
 - A4 print output: [`evidence/reports-monthly-nwx2-en.pdf`](evidence/reports-monthly-nwx2-en.pdf)
 - Official preview reference (public login page, no authentication attempted): [`evidence/reference/official-preview-login-2026-12-04.png`](evidence/reference/official-preview-login-2026-12-04.png)
-- Engineering acceptance run, 103 in-page functional checks with stable ids A01–A103 (105 recorded results including the two prep probes): [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json)
+- Engineering acceptance run, 108 in-page functional checks with stable ids A01–A108 (110 recorded results including the two prep probes): [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json)
 - Engineering screens from that run (`eng-01`…`eng-13`): [`evidence/screens/`](evidence/screens/)
 - Help → Prototype matrix, one row per Engineering Help topic: [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv)
 
