@@ -143,6 +143,9 @@ export type DesktopCommand =
   // by the security tab of the same Administration window.
   | "admin.security"
   | "admin.categories"
+  // G57530-01 §6 pp. 52-53: Admin > Currencies is the currency dialog, served by
+  // the currencies tab of the same Administration window.
+  | "admin.currencies"
   | "admin.periods"
   | "admin.audit"
   | "workspace.refresh"
@@ -434,7 +437,8 @@ const REASONS = {
   // reason the product contradicts.
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
   reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
-  currencies: { en: "Currency administration is not available in this workspace yet", fa: "مدیریت ارزها هنوز در این محیط کار در دسترس نیست" },
+  // G57530-01 §6 pp. 52-53 shipped as the currencies tab of this same window, so
+  // the Currencies reason left the table the way the Categories and Users rows did.
 } satisfies Record<string, LocalizedLabel>;
 
 /**
@@ -1152,7 +1156,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
         { id: "admin.udfs", label: { en: "User Defined Fields…", fa: "فیلدهای سفارشی…" }, command: "admin.udfs" },
-        { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
+        { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, command: "admin.currencies" },
         { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
         { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, command: "admin.audit" },
         { id: "admin.recovery", label: { en: "Recovery…", fa: "بازیابی…" }, window: "backup" },

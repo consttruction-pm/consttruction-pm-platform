@@ -98,9 +98,9 @@ def test_the_categories_step_widens_the_administration_tables_in_place() -> None
 
 
 def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
-    # Admin > Users took the next version (step 33) when its directory shipped, so
-    # this registry test addresses the categories step by version instead of
-    # assuming it is last.
+    # Admin > Users took version 33 and Admin > Currencies version 34 when those
+    # windows shipped, so this registry test addresses the categories step by
+    # version instead of assuming it is last.
     step = PRODUCTION_STEPS[31]
     assert step.version == 32
     assert step.name == "project-administration-categories"
@@ -115,7 +115,7 @@ def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
     )
 
 
-def test_a_database_recorded_up_to_step_31_applies_the_categories_step() -> None:
+def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     recorded = [
         (entry.version, entry.name, entry.checksum, None)
         for entry in PRODUCTION_STEPS
@@ -125,14 +125,16 @@ def test_a_database_recorded_up_to_step_31_applies_the_categories_step() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Step 33 (the Admin > Users directory) is pending too, and the registry runs
-    # the steps in order, so a boot past step 31 converges on both.
-    assert [step["version"] for step in report.applied] == [32, 33]
+    # Steps 33 (the Admin > Users directory) and 34 (the Admin Currencies store)
+    # are pending too, and the registry runs the steps in version order, so a boot
+    # past step 31 converges on all three.
+    assert [step["version"] for step in report.applied] == [32, 33, 34]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
     sql = connection.statements()
     for column in _NEW_COLUMNS:
         assert column in sql, column
+    assert "CREATE TABLE IF NOT EXISTS project_administration_currency" in sql
 
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:

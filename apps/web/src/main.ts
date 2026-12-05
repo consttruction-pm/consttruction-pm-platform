@@ -290,6 +290,7 @@ let pendingDesktopAction: (() => void) | null = null;
 let pendingAdminTab:
   | "preferences"
   | "dictionaries"
+  | "currencies"
   | "udfs"
   | "users"
   | "security"
@@ -2476,6 +2477,7 @@ function renderApp(
       case "admin.preferences":
       case "admin.permissions":
       case "admin.categories":
+      case "admin.currencies":
       case "admin.periods":
       case "admin.audit": {
         // Help's Admin menu names several surfaces. CUBI keeps one
@@ -2487,11 +2489,13 @@ function renderApp(
           ? "matrix"
           : command === "admin.categories"
             ? "dictionaries"
-            : command === "admin.periods"
-              ? "periods"
-              : command === "admin.audit"
-                ? "audit"
-                : "preferences";
+            : command === "admin.currencies"
+              ? "currencies"
+              : command === "admin.periods"
+                ? "periods"
+                : command === "admin.audit"
+                  ? "audit"
+                  : "preferences";
         pendingAdminTab = tab;
         activateWindow("administration");
         return;

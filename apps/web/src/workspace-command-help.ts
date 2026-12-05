@@ -135,6 +135,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   // Administration and enterprise.
   "admin.calendar": "ENG-WS-CALENDARS",
   "admin.categories": "ENG-WS-UDF",
+  // G57530-01 §6 pp. 52-53: Admin > Currencies is the administration currency
+  // dialog, so it resolves through the administration row like its siblings.
+  "admin.currencies": "ENG-WS-ADMIN",
   "admin.udfs": "ENG-WS-UDF",
   "admin.permissions": "ENG-WS-ADMIN",
   "admin.settings": "ENG-WS-ADMIN",

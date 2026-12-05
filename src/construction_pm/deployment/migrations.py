@@ -574,6 +574,23 @@ def _initialize_administration_categories(connection: Any) -> None:
     PostgresAdministrationStore(connection).initialize()
 
 
+def _initialize_administration_currencies(connection: Any) -> None:
+    """Converge an existing database on the Admin Currencies store.
+
+    G57530-01 §6 (printed pp. 52-53) puts the base currency, its view currencies
+    and the view-currency selection beside the preference rows this ledger
+    already owns. That DDL lives in the administration store's idempotent
+    ``initialize()`` again, so the same reason step 32 existed applies: a
+    recorded step is never replayed, so the currency table needs its own.
+    Without it an older deployment answers ``/administration/currencies`` with a
+    database error, which the service reports as a 400.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -767,6 +784,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         _initialize_administration_categories,
     ),
     MigrationStep(33, "user-directory", 1, _initialize_user_directory),
+    MigrationStep(
+        34,
+        "project-administration-currencies",
+        1,
+        _initialize_administration_currencies,
+    ),
 )
 
 

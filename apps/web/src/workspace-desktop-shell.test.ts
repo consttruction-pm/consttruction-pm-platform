@@ -611,6 +611,8 @@ test("the canonical menu bar reaches the reports, administration, exchange and b
       // ships it as the security tab of the same Administration page.
       "admin.security": "administration:security",
       "admin.categories": "administration:dictionaries",
+      // G57530-01 §6 pp. 52-53 give Currencies its own Admin window and menu row.
+      "admin.currencies": "administration:currencies",
       "admin.periods": "administration:periods",
       "admin.preferences": "administration:preferences",
       "admin.audit": "administration:audit",
