@@ -306,8 +306,10 @@ menu row with its stated reason - not a missing document. See §7 of the closure
 3. ~~Supply the **G57530-01 PDF** (84 pages, 9 Oct 2026) and re-run the indexer and the two
    build scripts.~~ **Done 2026-12-04**: the guide is archived, indexed and cited in
    `docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`. The remaining live-acceptance
-   blockers are items 1 and 2 only; the 24 Chapter 12 PARTIAL/GAP rows are implementation gaps
-   against a cited source, not source gaps.
+   blockers are items 1 and 2 only; the Chapter 12 rows that are not MATCH - 7 PARTIAL + 14 GAP of
+   the 25 rows measured at `origin/main = 462856311` (2026-12-05 WS-2 pass; it was 9 PARTIAL +
+   15 GAP = 24 when this line was written, before PR #2280 closed the currency family) - are
+   implementation gaps against a cited source, not source gaps.
 
 ## 8. Non-claims
 

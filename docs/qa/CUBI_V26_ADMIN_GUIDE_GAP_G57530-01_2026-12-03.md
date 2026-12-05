@@ -63,9 +63,17 @@ Row numbers refer to `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.ts
 | A9 | User Preferences > Application tab: Startup Window, Job Alert Polling, financial-period columns | `CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md` §3 - **DOCUMENTED DIVERGENCE** (no stored counterpart) | Help p.81 and pp.108-111 define the controls' placement | Default values and server-side behaviour of these options | Decide product scope from the guide; implement or keep the recorded divergence |
 | A10 | Key routing for Alt+A, S / C / F (Security Profiles, Currencies, Financial Periods) | `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md` K107 (BLOCKED), K110 and K111 (VERIFIED, routing only) | K110/K111 open the Administration window and select the tab; K107 is blocked because the editable profile dialog is recorded missing | Nothing for routing; content parity inherits A1 (K107), A4 (K110), A5 (K111) | No separate action; K110/K111 routing stays verified and K107 stays blocked with A1 |
 
-No other ledger row depends on G57530-01. A1-A7 account for 3 of the current 32 GAP
-rows and 1 of the 19 PARTIAL rows; the remaining 29 GAP / 18 PARTIAL toolbar rows
-name their own missing contract or surface and are not blocked by this document.
+No other ledger row depends on G57530-01. A1-A7 account for 3 of the GAP rows and 1 of the
+PARTIAL rows of `help-toolbar-parity.tsv`; the rest name their own missing contract or surface
+and are not blocked by this document. The counts written here on 2026-12-03 ("32 GAP / 19
+PARTIAL", "remaining 29 GAP / 18 PARTIAL") are superseded by the 2026-12-05 measurement: over the
+parity verdict column at `origin/main = 462856311` the file holds 139 rows - **72 MATCH / 32 GAP /
+18 PARTIAL / 7 ENTERPRISE_SCOPE / 6 DOCUMENTED_DIVERGENCE / 4 P6_DESKTOP_ONLY** - so PARTIAL is 18
+and the A-row share is 3 of 32 GAP and 1 of 18 PARTIAL, leaving 29 GAP / 17 PARTIAL. With the WS-2
+toolbar corrections applied in the `cubi-eng-admin` worktree (§9) the same file reads 74 MATCH /
+31 GAP / 18 PARTIAL. Counting is done with
+`awk -F'\t' 'NR>1{c[$13]++} END{for (k in c) print k, c[k]}' help-toolbar-parity.tsv`; a plain text
+search over the file over-reports, because those words also appear inside evidence prose.
 
 ## 5. What this GAP does not block
 
@@ -112,5 +120,23 @@ dependent rows were then re-audited against it. The full 24-row verdict table is
 | Committed path | `docs/reference/help/administration-v26/` |
 
 This section supersedes the `OPEN` status, not the historical absence record above.
-No dependent row was promoted merely because the source arrived: A1-A7 and the 24
+No dependent row was promoted merely because the source arrived: A1-A7 and the 25
 Chapter 12 rows keep the verdict their implementation and tests support.
+
+## 9. 2026-12-05 WS-2 amendment (which A-rows the merged work moved)
+
+§4 stays the 2026-12-03 absence record. Measured against main after PR #2277, #2279, #2280,
+#2281, #2283 and #2284 merged, four of its rows no longer describe the product; the ledger holds
+the corrected text (the toolbar verdicts live in `toolbar-verdicts.tsv`, which the WS-2 branch
+`feat/eng-admin-module-access-enforcement` edits), and this table only records what changed and
+why, so the historical body stays readable:
+
+| Row | 2026-12-03 | Now | What moved it |
+| --- | --- | --- | --- |
+| A1 `:10` Admin > Security Profiles | PARTIAL | **MATCH** | PR #2277 ships the editable profile dialog; `tests/test_security_profiles_v26.py::test_admin_creates_and_edits_a_profile_with_the_auto_select_closure`, `::test_catalogue_matches_the_guide_counts_and_order`, `::test_seed_ships_the_two_locked_superuser_profiles`, `::test_catalogue_pages_stay_inside_the_documented_sections`; menu row enabled at `workspace-desktop-shell.ts:1155` |
+| A4 `:13` Admin > Currencies | GAP | **MATCH** | PR #2280 ships the currency dictionary, rates and appearance fields (`administration_persistence.py:460-476`, `administration_api.py:385-528`); `tests/test_admin_currencies_v26.py` (five named tests); menu row enabled at `:1159` |
+| A8 `:9` Admin > Users | DOCUMENTED_DIVERGENCE ("user administration ships in Global Administration") | **PARTIAL** | PR #2279 put an Admin > Users window on the Engineering side (`workspace-administration.ts:3264 renderUsers`, `user_directory.py:917 set_modules`), so the divergence label is gone. Still PARTIAL for what the guide adds: LDAP import (G57530-01 pp.73-74), the Project Access tab (pp.75-76), the OBS responsible-manager assignment (p.59 step 5, p.75 step 4) |
+| A10 K107 | BLOCKED ("the editable profile dialog is recorded missing") | **reason stale, cell unchanged** | The dialog exists now, but `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`/`.md` are both generated from the stage-41 browser probe by `build-key-matrix.mjs` (`:1015-1016`); K106/K107 change only when that probe is re-run. Not hand-edited, and not closed - see closure §7 |
+
+A2, A3, A5, A6, A7, A9 keep their recorded state. The Chapter 12 side of the same re-audit is in
+closure §5 (4 MATCH / 7 PARTIAL / 14 GAP over 25 rows).
