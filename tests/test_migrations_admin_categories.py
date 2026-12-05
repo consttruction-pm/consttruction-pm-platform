@@ -98,10 +98,16 @@ def test_the_categories_step_widens_the_administration_tables_in_place() -> None
 
 
 def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
-    step = PRODUCTION_STEPS[-1]
-    assert step.version == len(PRODUCTION_STEPS)
+    # Admin > Users took the next version (step 33) when its directory shipped, so
+    # this registry test addresses the categories step by version instead of
+    # assuming it is last.
+    step = PRODUCTION_STEPS[31]
+    assert step.version == 32
     assert step.name == "project-administration-categories"
     assert step.run is _initialize_administration_categories
+    assert [entry.name for entry in PRODUCTION_STEPS].count(
+        "project-administration-categories"
+    ) == 1
     # Re-running a recorded step is not how this registry converges; the new
     # columns ride on their own version so step 27 keeps its recorded checksum.
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -109,7 +115,7 @@ def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
     )
 
 
-def test_a_database_recorded_up_to_step_31_applies_only_step_32() -> None:
+def test_a_database_recorded_up_to_step_31_applies_the_categories_step() -> None:
     recorded = [
         (entry.version, entry.name, entry.checksum, None)
         for entry in PRODUCTION_STEPS
@@ -119,7 +125,9 @@ def test_a_database_recorded_up_to_step_31_applies_only_step_32() -> None:
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [32]
+    # Step 33 (the Admin > Users directory) is pending too, and the registry runs
+    # the steps in order, so a boot past step 31 converges on both.
+    assert [step["version"] for step in report.applied] == [32, 33]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
     sql = connection.statements()
@@ -127,7 +135,7 @@ def test_a_database_recorded_up_to_step_31_applies_only_step_32() -> None:
         assert column in sql, column
 
 
-def test_a_database_at_step_32_stays_converged_on_the_next_boot() -> None:
+def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:
     recorded = [
         (entry.version, entry.name, entry.checksum, None)
         for entry in PRODUCTION_STEPS
@@ -138,6 +146,6 @@ def test_a_database_at_step_32_stays_converged_on_the_next_boot() -> None:
 
     assert report.applied == ()
     assert report.drift is None, report.drift
-    assert report.ledger_version == 32
+    assert report.ledger_version == len(PRODUCTION_STEPS)
     # Nothing is re-run, so an idle boot cannot rewrite the dictionary tables.
     assert "ALTER TABLE project_administration_dictionary" not in connection.statements()

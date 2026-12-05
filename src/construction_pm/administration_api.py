@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Mapping
 
 from .administration_application import (
     AdministrationApplicationService,
@@ -34,6 +34,7 @@ from .security_profiles import (
     SecurityProfileService,
     TargetUser,
 )
+from .user_directory import DIRECTORY_UNAVAILABLE, UserDirectoryService
 
 ADMIN_API_VERSION = "p6-administration-api.v1"
 
@@ -65,6 +66,7 @@ class AdministrationAPI:
 
     service: AdministrationApplicationService
     security_profiles: SecurityProfileService | None = None
+    user_directory: UserDirectoryService | None = None
 
     def permission_matrix(self) -> dict[str, Any]:
         grants = default_role_permissions()
@@ -574,6 +576,291 @@ class AdministrationAPI:
                 "security_contract_version": CONTRACT_VERSION,
                 "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
             }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    # ------------------------------------------------ users (Admin > Users)
+    #
+    # G57530-01 Chapter 8, PDF pp. 58-78. The Users window is where a profile is
+    # actually put on an account, so the write gate is the privilege the guide
+    # names on p. 63 ("Add/Edit/Delete Users") on top of PROJECT_ADMIN. Reads stay
+    # inside the administration scope so the window can show a list to anyone who
+    # can already see administration.
+
+    def _users(self, actor: Actor) -> UserDirectoryService:
+        service = self.user_directory
+        if service is None:
+            raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
+        self._require_security(actor, USER_WRITE_PRIVILEGE)
+        return service
+
+    def _password_policy_enabled(
+        self, *, tenant_id: str, project_id: str, context: AuthorizationContext
+    ) -> bool:
+        """The Admin Preferences checkbox the password rules follow (p. 59, p. 75)."""
+
+        try:
+            return bool(
+                self.service.preferences(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ).password_policy_enabled
+            )
+        except Exception:
+            # A project with no preferences row yet falls back to the guide's
+            # un-checked default, which is the looser 1-20 character rule.
+            return False
+
+    def users_view(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        query: str = "",
+        status: str = "",
+        module_key: str = "",
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            service = self.user_directory
+            if service is None:
+                raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
+            if self.security_profiles is not None:
+                self.security_profiles.ensure_tenant(tenant_id)
+            actor = self._security_actor(context)
+            payload = service.users(
+                tenant_id,
+                query=query,
+                status=status,
+                module_key=module_key,
+                password_policy_enabled=self._password_policy_enabled(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+            )
+            return {
+                **payload,
+                "contract_version": ADMIN_API_VERSION,
+                "can_edit_users": self.security_write_allowed(
+                    actor, USER_WRITE_PRIVILEGE
+                ),
+                "current_user_id": actor.user_id,
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def create_user(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._users(actor)
+            modules = payload.get("modules", [])
+            if not isinstance(modules, list) or any(
+                not isinstance(item, str) for item in modules
+            ):
+                raise SecurityProfileError("USER_DIRECTORY_INVALID_MODULES")
+            result = service.create_user(
+                actor,
+                login_name=str(payload.get("login_name", "")),
+                personal_name=str(payload.get("personal_name", "")),
+                password=str(payload.get("password", "")),
+                email=str(payload.get("email", "")),
+                office_phone=str(payload.get("office_phone", "")),
+                calendar_resource_id=str(payload.get("calendar_resource_id", "")),
+                global_profile_id=(
+                    str(payload["global_profile_id"])
+                    if payload.get("global_profile_id")
+                    else None
+                ),
+                modules=[str(item) for item in modules],
+                resource_all_access=bool(payload.get("resource_all_access", False)),
+                password_policy_enabled=self._password_policy_enabled(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+            )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def update_user(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._users(actor)
+            nodes = payload.get("resource_nodes")
+            if nodes is not None and (
+                not isinstance(nodes, list)
+                or any(not isinstance(item, str) for item in nodes)
+            ):
+                raise SecurityProfileError("USER_RESOURCE_NODES_INVALID")
+            expected = payload.get("expected_revision")
+            result = service.update_user(
+                actor,
+                user_id,
+                personal_name=(
+                    str(payload["personal_name"])
+                    if "personal_name" in payload
+                    else None
+                ),
+                email=str(payload["email"]) if "email" in payload else None,
+                status=str(payload["status"]) if "status" in payload else None,
+                office_phone=(
+                    str(payload["office_phone"])
+                    if "office_phone" in payload
+                    else None
+                ),
+                calendar_resource_id=(
+                    str(payload["calendar_resource_id"])
+                    if "calendar_resource_id" in payload
+                    else None
+                ),
+                resource_all_access=(
+                    bool(payload["resource_all_access"])
+                    if "resource_all_access" in payload
+                    else None
+                ),
+                resource_nodes=(
+                    [str(item) for item in nodes] if nodes is not None else None
+                ),
+                expected_revision=(
+                    expected
+                    if isinstance(expected, int) and not isinstance(expected, bool)
+                    else None
+                ),
+            )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def delete_user(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            result = self._users(actor).delete_user(actor, user_id)
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def set_user_password(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        password: str,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            result = self._users(actor).set_password(
+                actor,
+                user_id,
+                password,
+                password_policy_enabled=self._password_policy_enabled(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+            )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def set_user_modules(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        modules: list[str],
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            result = self._users(actor).set_modules(actor, user_id, modules)
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def assign_user_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        scope: str,
+        profile_id: str,
+        assignment_project_id: str = "",
+        remove: bool = False,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._users(actor)
+            if remove:
+                result = service.unassign_profile(
+                    actor,
+                    user_id,
+                    scope=scope,
+                    project_id=assignment_project_id,
+                )
+            else:
+                result = service.assign_profile(
+                    actor,
+                    user_id,
+                    scope=scope,
+                    profile_id=profile_id,
+                    project_id=assignment_project_id,
+                )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
         except Exception as exc:
             return self._security_error(exc)
 
