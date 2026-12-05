@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A103)
+   CUBI Engineering prototype — functional acceptance checks (A01…A108)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -293,7 +293,12 @@
       await setVal('#dialog-root [data-field="sortKey"]', "id", "sort by ID");
       await confirm("group & sort → Apply");
     }
-    if ($('input[data-action="row-select"]:checked')) await click('[data-action="select-all"]', "clear row selection");
+    /* The header box does not mirror a partial selection, so clicking it can widen the selection
+       instead of clearing it. Unchecking the selected rows one by one goes through the same
+       row-select handler every real click takes and always ends with an empty selection. */
+    for (let g = 0; g < 25 && $('input[data-action="row-select"]:checked'); g += 1) {
+      await click($('input[data-action="row-select"]:checked'), "clear row selection");
+    }
     if ($('#details-panel')) await click('#details-panel [data-action="toggle-details"]', "close details");
   }
   const state_sortKey = () => {
@@ -1415,6 +1420,166 @@
           && movedUnder && srcCount === "0" && dstCount === "2" && /moved to PR-320/i.test(moveToast) && backUnder && restored === "1",
         `rows=${count}→${after} cut="${cutToast.slice(0, 34)}" marked=${marked} dialog="${body.slice(0, 52)}" underPR-320=${movedUnder} PR-310=${srcCount} PR-320=${dstCount} done="${moveToast.slice(0, 40)}" undoBack=${backUnder} PR-310afterUndo=${restored}`);
     } },
+    { id: "A104", name: "The Calendars window reads one model: scopes, working days, inherited exceptions and assignments", run: async () => {
+      await resetView();
+      await go("#/engineering/calendars");
+      const st = () => { const c = $("[data-cal-stats]"); return c ? c.dataset : {}; };
+      const selRow = () => ($(".cal-row[data-selected]") || {}).dataset || {};
+      const listIds = () => $$(".cal-row").map((r) => r.dataset.id).join(",");
+      const toMonth = async (want) => {
+        let guard = 0;
+        while (st().month !== want && guard++ < 14) await click(`[data-action="cal-month"][data-dir="${st().month > want ? -1 : 1}"]`, `step the grid to ${want}`);
+      };
+      /* Project scope: the shipped 5-day calendar, 21 working days in Nov 2026, 8 h/day and 40 h in
+         the data-date week (Mon 16 – Fri 20 Nov), assigned to every activity in the demo. */
+      await click('[data-action="cal-scope"][data-scope="project"]', "choose the Project scope tab");
+      await toMonth("2026-11");
+      const p = st();
+      const impactNote = $("[data-cal-impact]");
+      const proj = { rows: listIds(), sel: selRow().id, scope: p.calScope, month: p.month, workdays: Number(p.monthWorkdays), hours: Number(p.monthHours), day: Number(p.hoursDay), week: Number(p.hoursWeek), base: p.base, exceptions: Number(p.exceptions), assigned: (p.assignments || "").split(",").filter(Boolean).length, impact: Number(p.impact) };
+      const satCell = $('.cal-cell[data-date="2026-11-21"]');
+      /* Global scope: its own holidays are the two dated exceptions, and nothing is assigned to it. */
+      await click('[data-action="cal-scope"][data-scope="global"]', "choose the Global scope tab");
+      const g = st();
+      const glob = { rows: listIds(), sel: selRow().id, base: p.base, exceptions: Number(g.exceptions), inherited: Number(g.exceptionsInherited), assigned: (g.assignments || "").split(",").filter(Boolean).length };
+      /* A project calendar that inherits the global calendar: own + inherited exceptions, and the
+         inherited holiday moves the December working days (23 weekdays − 24 Dec own − 25 Dec inherited). */
+      await click('[data-action="cal-scope"][data-scope="project"]', "choose the Project scope tab again");
+      await click('.cal-row[data-id="CAL-P-3"]', "select the calendar that inherits the global holidays");
+      const w = st();
+      const inh = { sel: selRow().id, scope: w.calScope, base: w.base, exceptions: Number(w.exceptions), inherited: Number(w.exceptionsInherited), workweek: w.workweek, assigned: (w.assignments || "").split(",").filter(Boolean).length };
+      await toMonth("2026-12");
+      const d = st();
+      const xmas = $('.cal-cell[data-date="2026-12-25"]');
+      const own = $('.cal-cell[data-date="2026-12-24"]');
+      /* Assignments are a real link: the id in the assignments table selects that activity in the grid. */
+      await click('.cal-row[data-id="CAL-P-1"]', "select the default project calendar");
+      const back = st();
+      const target = (back.assignments || "").split(",").filter(Boolean)[0] || "";
+      await click(`[data-action="cal-goto-activity"][data-id="${target}"]`, "open an assigned activity from the calendar");
+      const jumped = location.hash === "#/engineering/activities" && !!$(`.row-activity[data-id="${target}"][aria-selected="true"]`);
+      await go("#/engineering/calendars");
+      return ok(proj.rows === "CAL-P-1,CAL-P-2,CAL-P-3" && proj.sel === "CAL-P-1" && proj.scope === "project"
+          && proj.month === "2026-11" && proj.workdays === 21 && proj.hours === 168 && proj.day === 8 && proj.week === 40
+          && proj.base === "" && proj.exceptions === 0 && proj.assigned === 17
+          /* The shipped plan stores five finishes on calendar days, so the calendar itself reports them
+             as an impact instead of silently rewriting the plan. */
+          && proj.impact === 5 && impactNote && Number(impactNote.dataset.calImpact) === 5
+          && impactNote.dataset.calImpactIds === "A220,A230,A300,A310,A410"
+          && satCell && satCell.dataset.work === "false" && satCell.dataset.source === "workweek"
+          && glob.sel === "CAL-G-1" && glob.exceptions === 2 && glob.inherited === 0 && glob.assigned === 0
+          && inh.sel === "CAL-P-3" && inh.scope === "project" && inh.base === "CAL-G-1" && inh.exceptions === 3 && inh.inherited === 2 && inh.workweek === "0111110"
+          && Number(d.monthWorkdays) === 21 && xmas && xmas.dataset.work === "false" && xmas.dataset.source === "exception"
+          && own && own.dataset.work === "false" && (back.assignments || "").split(",").filter(Boolean).length === 17 && !!target && jumped,
+        `project=${JSON.stringify(proj)} sat=${satCell && satCell.dataset.work}/${satCell && satCell.dataset.source} global=${JSON.stringify(glob)} inherit=${JSON.stringify(inh)} decWorkdays=${d.monthWorkdays} dec25=${xmas && xmas.dataset.work}/${xmas && xmas.dataset.source} dec24=${own && own.dataset.work} backAssigned=${(back.assignments || "").split(",").filter(Boolean).length} goto=${target}:${jumped}`);
+    } },
+    { id: "A105", name: "A project calendar is created, edited and deleted for real, and Undo returns the shipped list", run: async () => {
+      await resetView();
+      await go("#/engineering/calendars");
+      const st = () => { const c = $("[data-cal-stats]"); return c ? c.dataset : {}; };
+      const ids = () => $$(".cal-row").map((r) => r.dataset.id).join(",");
+      const open = () => !!$("#dialog-root .dialog");
+      await click('[data-action="cal-scope"][data-scope="project"]', "choose the Project scope tab");
+      let guard = 0;
+      while (st().month !== "2026-11" && guard++ < 14) await click(`[data-action="cal-month"][data-dir="${st().month > "2026-11" ? -1 : 1}"]`, "step the grid back to November");
+      const before = ids();
+      await click('[data-action="cal-add"]', "click Add on the Calendars toolbar");
+      await setVal('#dialog-root [data-field="calName"]', "", "leave the name empty");
+      await confirm("new calendar → Save with no name");
+      const nameBlocked = open() && /calendar name/i.test(toastNow()) && ids() === before;
+      await setVal('#dialog-root [data-field="calName"]', "5-Day Workweek (demo)", "reuse a name that already exists in this scope");
+      await confirm("new calendar → Save a duplicate name");
+      const dupBlocked = open() && /already exists/i.test(toastNow()) && ids() === before;
+      await setVal('#dialog-root [data-field="calName"]', "QA Bench Calendar", "give the calendar a new name");
+      await confirm("new calendar → Save");
+      const added = ids();
+      const created = st();
+      /* Modify: Saturday becomes a working day and the day changes to 10 h, both read back from the
+         page rather than from a sentence — the month count and the hours column follow the model. */
+      await click('[data-action="cal-modify"][data-id="CAL-P-4"]', "click Modify on the new calendar row");
+      await click('#dialog-root [data-action="cal-draft-day"][data-dow="6"]', "switch Saturday on in the workweek editor");
+      await setVal('#dialog-root [data-field="calHours"]', "25", "enter an out-of-range hours per day");
+      await confirm("modify calendar → Save with 25 hours");
+      const hoursBlocked = open() && /between 0 and 24/i.test(toastNow());
+      await setVal('#dialog-root [data-field="calHours"]', "10", "set 10 hours per day");
+      await confirm("modify calendar → Save");
+      const edited = st();
+      /* Delete: the calendar has no assignments yet, so the dialog only confirms the removal. */
+      await click('[data-action="cal-delete"][data-id="CAL-P-4"]', "click Delete on the new calendar row");
+      const delBody = txt($("#dialog-root .dialog__body"));
+      await confirm("delete calendar → Delete");
+      const deleted = ids();
+      await click('[data-action="undo"]', "undo the delete");
+      const undoneDelete = ids();
+      await click('[data-action="undo"]', "undo the edit");
+      await click('[data-action="undo"]', "undo the add");
+      const undoneAll = ids();
+      await go("#/engineering/calendars");
+      return ok(before === "CAL-P-1,CAL-P-2,CAL-P-3" && nameBlocked && dupBlocked
+          && added === "CAL-P-1,CAL-P-2,CAL-P-3,CAL-P-4" && created.calId === "CAL-P-4" && created.calScope === "project"
+          && created.workweek === "0111110" && Number(created.monthWorkdays) === 21 && Number(created.hoursDay) === 8 && (created.assignments || "").split(",").filter(Boolean).length === 0
+          && hoursBlocked && edited.workweek === "0111111" && Number(edited.hoursDay) === 10 && Number(edited.monthWorkdays) === 25
+          && /0/.test(delBody) && deleted === before && undoneDelete === added && undoneAll === before,
+        `before=${before} nameBlocked=${nameBlocked} dupBlocked=${dupBlocked} added=${added} created=${created.calId}/${created.workweek}/${created.monthWorkdays}h/${created.hoursDay} hoursBlocked=${hoursBlocked} edited=${edited.workweek}/${edited.hoursDay}/${edited.monthWorkdays} delete="${delBody.slice(0, 46)}" deleted=${deleted} undoDelete=${undoneDelete} undoAll=${undoneAll}`);
+    } },
+    { id: "A106", name: "Assigning a calendar to an activity recomputes its finish on that calendar", run: async () => {
+      await resetView();
+      await selectRow("A240", "click row A240");
+      await click('.row-activity[data-id="A240"] [data-action="open-details"]', "open A240 details");
+      await click('#details-panel [data-action="detail-tab"][data-tab="calendar"]', "click the Calendar tab");
+      const read = () => { const c = $("[data-cal-assigned]"); return c ? c.dataset : {}; };
+      const first = read();
+      const sel = $('#details-panel [data-action="cal-assign-activity"]');
+      const options = $$("option", sel).map((o) => o.value).join(",");
+      await setVal('#details-panel [data-action="cal-assign-activity"]', "CAL-P-2", "assign the 7-day site calendar to A240");
+      const seven = read();
+      const assignToast = toastNow();
+      await click('[data-action="undo"]', "undo the assignment");
+      const back = read();
+      return ok(first.calAssigned === "CAL-P-1" && first.calFinish === "2027-03-05" && first.calSource === "activity"
+          && /CAL-P-2/.test(options) && seven.calAssigned === "CAL-P-2" && seven.calWorkdays === "7" && seven.calHours === "11"
+          && seven.calFinish === "2027-02-19" && seven.calStart === "2027-01-11" && /A240/.test(assignToast)
+          && back.calAssigned === "CAL-P-1" && back.calFinish === "2027-03-05",
+        `first=${first.calAssigned}:${first.calFinish} options=${options} seven=${seven.calAssigned}:${seven.calFinish} wd=${seven.calWorkdays} h=${seven.calHours} toast="${assignToast.slice(0, 46)}" undo=${back.calAssigned}:${back.calFinish}`);
+    } },
+    { id: "A107", name: "Deleting a calendar moves its assignments to the calendar you select", run: async () => {
+      const st = () => { const c = $("[data-cal-stats]"); return c ? c.dataset : {}; };
+      await resetView();
+      await selectRow("A240", "click row A240");
+      await click('.row-activity[data-id="A240"] [data-action="open-details"]', "open A240 details");
+      await click('#details-panel [data-action="detail-tab"][data-tab="calendar"]', "click the Calendar tab");
+      await setVal('#details-panel [data-action="cal-assign-activity"]', "CAL-P-2", "assign the 7-day site calendar to A240");
+      const assigned = ($("[data-cal-assigned]") || {}).dataset || {};
+      await go("#/engineering/calendars");
+      await click('[data-action="cal-scope"][data-scope="project"]', "choose the Project scope tab");
+      await click('.cal-row[data-id="CAL-P-2"]', "select the 7-day site calendar");
+      const before = $$(".cal-row").map((r) => r.dataset.id).join(",");
+      await click('[data-action="cal-delete"][data-id="CAL-P-2"]', "click Delete on the assigned calendar");
+      const body = txt($("#dialog-root .dialog__body"));
+      const move = $('#dialog-root [data-field="calMoveTo"]');
+      const options = move ? $$("option", move).map((o) => o.value).join(",") : "";
+      if (move) await setVal('#dialog-root [data-field="calMoveTo"]', "CAL-P-1", "move the assignments to the default project calendar");
+      await confirm("delete calendar → Delete");
+      const after = $$(".cal-row").map((r) => r.dataset.id).join(",");
+      const toastText = toastNow();
+      await go("#/engineering/activities");
+      await selectRow("A240", "click row A240");
+      await click('.row-activity[data-id="A240"] [data-action="open-details"]', "open A240 details");
+      await click('#details-panel [data-action="detail-tab"][data-tab="calendar"]', "click the Calendar tab");
+      const moved = ($("[data-cal-assigned]") || {}).dataset || {};
+      await click('[data-action="undo"]', "undo the delete");
+      await click('[data-action="undo"]', "undo the assignment too, so the session leaves A240 as shipped");
+      await go("#/engineering/calendars");
+      const restored = $$(".cal-row").map((r) => r.dataset.id).join(",");
+      await click('.cal-row[data-id="CAL-P-1"]', "select the default project calendar again");
+      const restats = st();
+      return ok(assigned.calAssigned === "CAL-P-2" && before === "CAL-P-1,CAL-P-2,CAL-P-3"
+          && /1 activities/.test(body) && options.split(",").includes("CAL-P-1")
+          && after === "CAL-P-1,CAL-P-3" && /moved to/i.test(toastText)
+          && moved.calAssigned === "CAL-P-1" && moved.calFinish === "2027-03-05" && restored === before
+          && (restats.assignments || "").split(",").filter(Boolean).length === 17,
+        `assigned=${assigned.calAssigned} body="${body.slice(0, 60)}" options=${options} after=${after} toast="${toastText.slice(0, 60)}" moved=${moved.calAssigned}:${moved.calFinish} restored=${restored} defaultAssigned=${(restats.assignments || "").split(",").filter(Boolean).length}`);
+    } },
     { id: "A40prep", name: "Leave a reload probe in place", run: async () => {
       await resetView();
       await selectRow("A300", "click row A300");
@@ -1492,6 +1657,32 @@
       const storedView = stored();
       return ok(ids.length === 17 && stray.length === 0 && storedView.activities === undefined,
         `activities=${ids.length} stray=${stray.join(",")} storedActivities=${storedView.activities === undefined ? "none" : "present"}`);
+    } },
+    { id: "A108", name: "Calendar writes are session-only: a reload restores the shipped calendars", run: async () => {
+      /* The main phase authored calendars (A105 created/edited/deleted, A106 assigned, A107 moved), so this
+         is the reload half of the D-42 contract on the calendar model: nothing may survive a reload. */
+      const st = () => { const c = $("[data-cal-stats]"); return c ? c.dataset : {}; };
+      const assignedCount = (d) => String(d.assignments || "").split(",").filter(Boolean).length;
+      await go("#/engineering/calendars");
+      await click('[data-action="cal-scope"][data-scope="project"]', "choose the Project scope tab");
+      const projIds = $$(".cal-row").map((r) => r.dataset.id).join(",");
+      await click('.cal-row[data-id="CAL-P-1"]', "select the default project calendar");
+      const p1 = st();
+      await click('.cal-row[data-id="CAL-P-2"]', "select the 7-day site calendar");
+      const p2 = st();
+      await click('.cal-row[data-id="CAL-P-3"]', "select the winter shutdown calendar");
+      const p3 = st();
+      await click('[data-action="cal-scope"][data-scope="global"]', "choose the Global scope tab");
+      const globalIds = $$(".cal-row").map((r) => r.dataset.id).join(",");
+      await click('[data-action="cal-scope"][data-scope="resource"]', "choose the Resource scope tab");
+      const resIds = $$(".cal-row").map((r) => r.dataset.id).join(",");
+      await click('[data-action="cal-scope"][data-scope="project"]', "return to the Project scope tab");
+      await click('.cal-row[data-id="CAL-P-1"]', "leave the default calendar selected");
+      return ok(projIds === "CAL-P-1,CAL-P-2,CAL-P-3" && globalIds === "CAL-G-1" && resIds === "CAL-R-1,CAL-R-2"
+          && p1.calId === "CAL-P-1" && p1.workweek === "0111110" && p1.hoursDay === "8" && p1.exceptions === "0"
+          && assignedCount(p1) === 17 && assignedCount(p2) === 0 && p3.base === "CAL-G-1"
+          && p3.exceptions === "3" && p3.exceptionsInherited === "2",
+        `project=${projIds} global=${globalIds} resource=${resIds} p1=${p1.calId}:${p1.workweek}:${p1.hoursDay}h exc=${p1.exceptions} assigned=${assignedCount(p1)} p2assigned=${assignedCount(p2)} p3base=${p3.base} p3exc=${p3.exceptions}/${p3.exceptionsInherited}`);
     } },
   ];
 
