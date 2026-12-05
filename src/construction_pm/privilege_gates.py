@@ -401,6 +401,10 @@ GATE_RULES: tuple[_Rule, ...] = (
     # Under /p6: calendars assigned to projects (p. 68) and the financial-period
     # register, whose box lives in the global catalogue (p. 67) even though the
     # route is project-scoped — the same pattern as resources and roles above.
+    # The box owns every write in the Financial Periods dialog, not just the add
+    # path: G57530-01 repeats "You must have the Add/Edit/Delete Financial Period
+    # Calendars global privilege to add or edit data in the Financial Periods
+    # dialog box" on pp. 55, 56 and 57, and p. 57 is the delete instruction.
     _rule(
         "calendars",
         WRITE_METHODS,
@@ -409,9 +413,9 @@ GATE_RULES: tuple[_Rule, ...] = (
     ),
     _rule(
         "financial-periods",
-        ("POST",),
+        WRITE_METHODS,
         "global.add_edit_delete_financial_period_calendars",
-        "POST /api/projects/<id>/p6/financial-periods",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/financial-periods[...]",
     ),
 )
 

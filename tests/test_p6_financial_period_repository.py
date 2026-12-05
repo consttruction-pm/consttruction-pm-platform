@@ -14,13 +14,14 @@ def scope(revision: int = 1) -> BackendScope:
     return BackendScope("tenant-a", "project-a", revision)
 
 
-def period(s, period_id="2026-09", status="OPEN"):
-    return P6FinancialPeriod(s, period_id, "September 2026", "2026-09-01", "2026-09-30", status)
+def period(s, period_id="2026-09", status="OPEN", start="2026-09-01", end="2026-09-30"):
+    return P6FinancialPeriod(s, period_id, "September 2026", start, end, status)
 
 
 def test_financial_period_round_trip_and_deterministic_list():
     repo = SQLiteP6FinancialPeriodRepository(sqlite3.connect(":memory:"))
-    repo.upsert(period(scope(), "b"))
+    # G57530-01 p. 56 forbids overlapping ranges, so the two rows are disjoint.
+    repo.upsert(period(scope(), "b", start="2026-10-01", end="2026-10-31"))
     repo.upsert(period(scope(), "a"))
 
     assert repo.get(scope(), "a") == period(scope(), "a")

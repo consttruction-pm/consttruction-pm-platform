@@ -2299,7 +2299,11 @@ def open_preview_runtime(
         ),
         p6_obs_node_api=P6OBSNodeAPI(repositories.obs_node_service, policy),
         p6_financial_period_api=P6FinancialPeriodAPI(
-            repositories.financial_period_service, policy
+            repositories.financial_period_service,
+            policy,
+            # G57530-01 p. 57: a period with past period actuals cannot be
+            # deleted, so the register is wired to the same actuals store.
+            period_actuals=activity_period_actuals,
         ),
         p6_issue_api=issue_api,
         p6_activity_step_api=P6ActivityStepReadAPI(

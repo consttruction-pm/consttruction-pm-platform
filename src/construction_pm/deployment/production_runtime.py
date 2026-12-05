@@ -1099,6 +1099,10 @@ class ProductionRuntime:
                 financial_period_repository, transaction_manager
             ),
             policy,
+            # G57530-01 p. 57 keeps a period that still carries past period
+            # actuals, so the delete paths are given the same actuals store the
+            # Progress entry path writes and Earned Value measures against.
+            period_actuals=activity_period_actuals,
         )
         earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
             P6EarnedValuePeriodSeriesService(

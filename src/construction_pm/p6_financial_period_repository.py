@@ -54,10 +54,18 @@ class P6FinancialPeriod:
             raise P6FinancialPeriodPersistenceError("END_DATE_BEFORE_START_DATE")
 
 
+def _ranges_overlap(a_start: str, a_end: str, b_start: str, b_end: str) -> bool:
+    """G57530-01 pp. 56-57: "The start and end dates of a financial period cannot
+    overlap existing financial period dates." ISO dates order lexicographically."""
+
+    return a_start <= b_end and b_start <= a_end
+
+
 class P6FinancialPeriodRepository(Protocol):
     def upsert(self, period: P6FinancialPeriod) -> P6FinancialPeriod: ...
     def get(self, scope: BackendScope, period_id: str) -> P6FinancialPeriod | None: ...
     def list(self, scope: BackendScope) -> tuple[P6FinancialPeriod, ...]: ...
+    def delete(self, scope: BackendScope, period_id: str) -> bool: ...
 
 
 class SQLiteP6FinancialPeriodRepository:
@@ -95,6 +103,13 @@ class SQLiteP6FinancialPeriodRepository:
             if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
                 raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
             return period
+        for existing in self.list(period.scope):
+            if existing.period_id == period.period_id:
+                continue  # re-saving this id is an update, answered below
+            if _ranges_overlap(
+                period.start_date, period.end_date, existing.start_date, existing.end_date
+            ):
+                raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
         self.connection.execute(
             "INSERT INTO p6_financial_period "
             "(tenant_id,project_id,project_revision,period_id,name,start_date,end_date,status) "
@@ -136,6 +151,26 @@ class SQLiteP6FinancialPeriodRepository:
             for r in rows
         )
 
+    def delete(self, scope: BackendScope, period_id: str) -> bool:
+        scope.validate()
+        if not isinstance(period_id, str) or not period_id.strip():
+            raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ID")
+        row = self.connection.execute(
+            "SELECT project_revision FROM p6_financial_period "
+            "WHERE tenant_id=? AND project_id=? AND period_id=?",
+            (scope.tenant_id, scope.project_id, period_id),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[0]) != scope.project_revision:
+            raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
+        self.connection.execute(
+            "DELETE FROM p6_financial_period "
+            "WHERE tenant_id=? AND project_id=? AND period_id=?",
+            (scope.tenant_id, scope.project_id, period_id),
+        )
+        return True
+
 
 
 
@@ -157,6 +192,24 @@ class P6FinancialPeriodApplicationService:
         with self.transaction_manager.transaction():
             return self.repository.list(scope)
 
+    def delete(self, scope: BackendScope, period_id: str) -> bool:
+        with self.transaction_manager.transaction():
+            return self.repository.delete(scope, period_id)
+
+    def delete_many(
+        self, scope: BackendScope, period_ids: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        """G57530-01 p. 57: deleting several periods at once deletes none of them
+        when any one is blocked, so the batch runs as a single transaction."""
+
+        with self.transaction_manager.transaction():
+            deleted: list[str] = []
+            for period_id in period_ids:
+                if not self.repository.delete(scope, period_id):
+                    raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_NOT_FOUND")
+                deleted.append(period_id)
+            return tuple(deleted)
+
 
 class PostgresP6FinancialPeriodRepository:
     def __init__(self, connection: object) -> None:
@@ -173,6 +226,13 @@ class PostgresP6FinancialPeriodRepository:
 
     def upsert(self, period: P6FinancialPeriod) -> P6FinancialPeriod:
         period.validate()
+        for existing in self.list(period.scope):
+            if existing.period_id == period.period_id:
+                continue  # re-saving this id is an update, answered below
+            if _ranges_overlap(
+                period.start_date, period.end_date, existing.start_date, existing.end_date
+            ):
+                raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
         self.connection.execute(
             "INSERT INTO p6_financial_period "
             "(tenant_id,project_id,project_revision,period_id,name,start_date,end_date,status) "
@@ -218,6 +278,26 @@ class PostgresP6FinancialPeriodRepository:
             (scope.tenant_id, scope.project_id, scope.project_revision),
         ).fetchall()
         return tuple(P6FinancialPeriod(scope, str(r[1]), str(r[2]), str(r[3]), str(r[4]), str(r[5])) for r in rows)
+
+    def delete(self, scope: BackendScope, period_id: str) -> bool:
+        scope.validate()
+        if not isinstance(period_id, str) or not period_id.strip():
+            raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ID")
+        row = self.connection.execute(
+            "SELECT project_revision FROM p6_financial_period "
+            "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+            (scope.tenant_id, scope.project_id, period_id),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[0]) != scope.project_revision:
+            raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
+        self.connection.execute(
+            "DELETE FROM p6_financial_period "
+            "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+            (scope.tenant_id, scope.project_id, period_id),
+        )
+        return True
 
 
 __all__ = [
