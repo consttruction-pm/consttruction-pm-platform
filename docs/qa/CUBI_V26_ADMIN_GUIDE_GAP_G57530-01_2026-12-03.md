@@ -139,4 +139,4 @@ why, so the historical body stays readable:
 | A10 K107 | BLOCKED ("the editable profile dialog is recorded missing") | **reason stale, cell unchanged** | The dialog exists now, but `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`/`.md` are both generated from the stage-41 browser probe by `build-key-matrix.mjs` (`:1015-1016`); K106/K107 change only when that probe is re-run. Not hand-edited, and not closed - see closure §7 |
 
 A2, A3, A5, A6, A7, A9 keep their recorded state. The Chapter 12 side of the same re-audit is in
-closure §5 (4 MATCH / 7 PARTIAL / 14 GAP over 25 rows).
+closure §5 (7 MATCH / 5 PARTIAL / 13 GAP over 25 rows after the second 2026-12-05 pass; the first pass read 4/7/14).
