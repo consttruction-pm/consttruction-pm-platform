@@ -255,6 +255,7 @@ from ..p6_financial_period_repository import (
     P6FinancialPeriod,
     P6FinancialPeriodPersistenceError,
 )
+from ..p6_financial_period_batch import P6FinancialPeriodBatchRequest
 from ..p6_mapping_api import P6MappingAPI, P6_MAPPING_API_VERSION
 from ..p6_interchange_api import P6InterchangeAPI, P6_INTERCHANGE_API_VERSION
 from .form_builder_routes import FormBuilderHttpRoutes, ORGANIZATION_ROUTE
@@ -1472,6 +1473,70 @@ class ProjectLifecycleHttpRoutes:
                     result = self._p6_financial_period_api.create(period, auth_context=auth)
                 except (TypeError, ValueError):
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
+            if (
+                method == "POST"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods/batch")
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods -> Batch Create (Help printed p.23).
+                suffix = "/p6/financial-periods/batch"
+                project_id = path[len("/api/projects/") : -len(suffix)].rstrip("/")
+                if not project_id:
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError:
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                if not isinstance(payload, dict):
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                request = P6FinancialPeriodBatchRequest(
+                    start_date=payload.get("start_date", ""),
+                    end_date=payload.get("end_date", ""),
+                    unit=payload.get("unit", ""),
+                    interval=payload.get("interval", 1),
+                    ends_on=payload.get("period_ends_on"),
+                )
+                try:
+                    result = self._p6_financial_period_api.batch_create(
+                        BackendScope(context.tenant_id, context.project_id, context.revision),
+                        request,
+                        auth_context=auth,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    if code == "OVERLAPPING_FINANCIAL_PERIOD":
+                        # p.23 repeats the p.22 range rule, and a clash refuses the
+                        # whole batch, so the window needs the conflict itself.
+                        return self._error(
+                            409, code, "error.p6.financial_period.overlapping"
+                        )
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                except (TypeError, ValueError):
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
                 return self._json(200, result)
             if (
                 method == "DELETE"

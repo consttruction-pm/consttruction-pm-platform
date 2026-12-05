@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from .application.authorization import (
     AuthorizationContext,
@@ -14,6 +14,9 @@ from .p6_financial_period_repository import (
     P6FinancialPeriod,
     P6FinancialPeriodApplicationService,
 )
+
+if TYPE_CHECKING:  # pragma: no cover - annotation only
+    from .p6_financial_period_batch import P6FinancialPeriodBatchRequest
 
 P6_FINANCIAL_PERIOD_API_VERSION = "p6-financial-period-api.v1"
 
@@ -114,6 +117,37 @@ class P6FinancialPeriodAPI:
             "scope": _scope_dto(scope),
             "period_id": period_id,
             "deleted": self.service.delete(scope, period_id, contains_actuals=contains_actuals),
+        }
+
+    def batch_create(
+        self,
+        scope: BackendScope,
+        request: "P6FinancialPeriodBatchRequest",
+        *,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Admin, Financial Periods → Batch Create (Help printed p.23).
+
+        The response carries the same period envelopes the list endpoint uses, so
+        the window reads a created batch exactly as it reads stored periods.
+        """
+
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        stored = self.service.create_batch(scope, request)
+        return {
+            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
+            "kind": "p6_financial_period_batch",
+            "scope": _scope_dto(scope),
+            "batch": {
+                "start_date": request.start_date,
+                "end_date": request.end_date,
+                "unit": request.normalized_unit,
+                "interval": request.interval,
+                "periods_end_on": request.ends_on,
+            },
+            "created": len(stored),
+            "financial_periods": tuple(_dto(item) for item in stored),
         }
 
 

@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://constructionpm.dev/contracts/v1/p6-financial-period-api.v1.schema.json",
   "title": "P6 Financial Period API v1",
-  "description": "One stored financial period, or the acknowledgement returned when the Administration window deletes one (Help G57535-02 printed p.24).",
+  "description": "One stored financial period, the acknowledgement returned when the Administration window deletes one (Help G57535-02 printed p.24), or the periods a Batch Create call stored (p.23).",
   "type": "object",
   "required": ["contract_version", "kind", "scope"],
   "additionalProperties": false,
   "properties": {
     "contract_version": {"const": "p6-financial-period-api.v1"},
     "kind": {
-      "enum": ["p6_financial_period", "p6_financial_period_delete"]
+      "enum": ["p6_financial_period", "p6_financial_period_delete", "p6_financial_period_batch"]
     },
     "scope": {
       "type": "object",
@@ -34,7 +34,35 @@
       }
     },
     "period_id": {"type": "string", "minLength": 1},
-    "deleted": {"const": true}
+    "deleted": {"const": true},
+    "created": {"type": "integer", "minimum": 1},
+    "financial_periods": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contract_version", "kind", "scope", "financial_period"],
+        "properties": {
+          "contract_version": {"const": "p6-financial-period-api.v1"},
+          "kind": {"const": "p6_financial_period"},
+          "scope": {"type": "object"},
+          "financial_period": {"type": "object"}
+        }
+      }
+    },
+    "batch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_date", "end_date", "unit", "interval", "periods_end_on"],
+      "properties": {
+        "start_date": {"type": "string", "format": "date"},
+        "end_date": {"type": "string", "format": "date"},
+        "unit": {"enum": ["WEEK", "MONTH", "YEAR"]},
+        "interval": {"type": "integer", "minimum": 1},
+        "periods_end_on": {"type": ["string", "integer", "null"]}
+      }
+    }
   },
   "oneOf": [
     {
@@ -44,6 +72,10 @@
     {
       "properties": {"kind": {"const": "p6_financial_period_delete"}},
       "required": ["period_id", "deleted"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_batch"}},
+      "required": ["batch", "created", "financial_periods"]
     }
   ]
 }

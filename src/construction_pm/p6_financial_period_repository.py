@@ -3,9 +3,12 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
-from typing import Callable, Protocol
+from typing import TYPE_CHECKING, Callable, Protocol
 
 from .backend_p0.models import BackendScope, MAX_SAFE_REVISION
+
+if TYPE_CHECKING:  # pragma: no cover - import cycle guard only
+    from .p6_financial_period_batch import P6FinancialPeriodBatchRequest
 
 
 class P6FinancialPeriodPersistenceError(ValueError):
@@ -197,6 +200,16 @@ class SQLiteP6FinancialPeriodRepository:
 
 
 
+def _plan_batch(
+    scope: BackendScope, request: "P6FinancialPeriodBatchRequest"
+) -> tuple[P6FinancialPeriod, ...]:
+    """Import the planner late: p6_financial_period_batch builds these rows."""
+
+    from .p6_financial_period_batch import plan_financial_period_batch
+
+    return plan_financial_period_batch(scope, request)
+
+
 @dataclass(frozen=True)
 class P6FinancialPeriodApplicationService:
     repository: P6FinancialPeriodRepository
@@ -214,6 +227,26 @@ class P6FinancialPeriodApplicationService:
     def list(self, scope: BackendScope) -> tuple[P6FinancialPeriod, ...]:
         with self.transaction_manager.transaction():
             return self.repository.list(scope)
+
+    def create_batch(
+        self,
+        scope: BackendScope,
+        request: "P6FinancialPeriodBatchRequest",
+    ) -> tuple[P6FinancialPeriod, ...]:
+        """Admin, Financial Periods -> Batch Create (Help printed p.23).
+
+        The batch is planned from the dialog fields first, then written inside a
+        single transaction. A period that clashes with stored dates raises here
+        and the whole batch is refused, the same all-or-nothing p.24 promises for
+        a multi-period delete: a half-created fiscal calendar is not a state the
+        window can reason about.
+        """
+
+        periods = _plan_batch(scope, request)
+        with self.transaction_manager.transaction():
+            for period in periods:
+                self.repository.upsert(period)
+            return periods
 
     def delete(
         self,

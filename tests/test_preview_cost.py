@@ -24,6 +24,7 @@ from construction_pm.preview.storage import DEMO_USERS_BY_ROLE, PREVIEW_TENANT_I
 
 RPS_PROJECT = "preview-rps-01"
 PERIOD_PATH = f"/api/projects/{RPS_PROJECT}/p6/financial-periods"
+BATCH_PATH = f"{PERIOD_PATH}/batch"
 EVM_PATH = f"/api/projects/{RPS_PROJECT}/p6/earned-value"
 
 
@@ -55,6 +56,20 @@ def _period(**overrides):
         "start_date": "2026-10-01",
         "end_date": "2026-12-31",
         "status": "OPEN",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _batch(**overrides) -> dict[str, object]:
+    """The Batch Create Financial Periods section, as Help prints it on p.23."""
+
+    payload = {
+        "start_date": "2026-01-05",
+        "end_date": "2026-03-01",
+        "unit": "WEEK",
+        "interval": 1,
+        "period_ends_on": "Friday",
     }
     payload.update(overrides)
     return payload
@@ -453,5 +468,130 @@ def test_preview_earned_value_read_model_measures_stored_baseline_facts(tmp_path
         )
         assert status == 404
         assert json.loads(body)["code"].startswith("EVM_BASELINE_ACTIVITIES_EMPTY")
+    finally:
+        runtime.close()
+
+
+def test_preview_financial_period_batch_create_stores_the_planned_weeks(tmp_path: Path) -> None:
+    """Admin, Financial Periods -> Batch Create (Help printed p.23), over HTTP."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        status, body = _request(
+            runtime.app,
+            "POST",
+            BATCH_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_batch()).encode(),
+        )
+        assert status == 200, body[:600]
+        created = json.loads(body)
+        assert created["contract_version"] == "p6-financial-period-api.v1"
+        assert created["kind"] == "p6_financial_period_batch"
+        assert created["created"] == 7
+        assert [item["financial_period"]["period_id"] for item in created["financial_periods"]] == [
+            "2026-01-10",
+            "2026-01-17",
+            "2026-01-24",
+            "2026-01-31",
+            "2026-02-07",
+            "2026-02-14",
+            "2026-02-21",
+        ]
+        assert created["batch"] == {
+            "start_date": "2026-01-05",
+            "end_date": "2026-03-01",
+            "unit": "WEEK",
+            "interval": 1,
+            "periods_end_on": "Friday",
+        }
+
+        status, body = _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)
+        assert status == 200, body[:300]
+        listed = json.loads(body)["financial_periods"]
+        assert len(listed) == 7
+        # The last weekly period ends 2026-02-27, inside the 2026-03-01 batch end.
+        assert listed[-1]["financial_period"]["end_date"] == "2026-02-27"
+        assert all(
+            item["financial_period"]["name"] == item["financial_period"]["period_id"]
+            for item in listed
+        )
+
+        reopened = open_preview_runtime(tmp_path / "preview.sqlite3")
+        try:
+            reader = reopened.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+            status, body = _request(reopened.app, "GET", PERIOD_PATH, cookie=reader.session_id)
+            assert status == 200, body[:300]
+            assert len(json.loads(body)["financial_periods"]) == 7
+        finally:
+            reopened.close()
+    finally:
+        runtime.close()
+
+
+def test_preview_financial_period_batch_refuses_clashes_and_short_windows(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        status, body = _request(
+            runtime.app,
+            "POST",
+            BATCH_PATH,
+            cookie=viewer.session_id,
+            body=json.dumps(_batch()).encode(),
+        )
+        assert status == 403, body[:300]
+        assert "AUTHORIZATION_PERMISSION_DENIED" in json.loads(body)["code"]
+        status, body = _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)
+        assert json.loads(body)["financial_periods"] == []
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            BATCH_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_batch()).encode(),
+        )
+        assert status == 200, body[:600]
+
+        # p.22/p.23: a monthly batch over the same window overlaps the stored
+        # weeks, and the whole batch is refused rather than half written.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            BATCH_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(
+                _batch(start_date="2026-01-01", end_date="2026-06-30", unit="MONTH", period_ends_on=None)
+            ).encode(),
+        )
+        assert status == 409, body[:300]
+        assert json.loads(body)["code"] == "OVERLAPPING_FINANCIAL_PERIOD"
+        status, body = _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)
+        assert len(json.loads(body)["financial_periods"]) == 7
+
+        # "the financial periods must be at least one week in duration" (p.23).
+        status, body = _request(
+            runtime.app,
+            "POST",
+            BATCH_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_batch(end_date="2026-01-09")).encode(),
+        )
+        assert status == 400, body[:300]
+        assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID"
+        status, body = _request(
+            runtime.app,
+            "POST",
+            BATCH_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_batch(unit="DAY")).encode(),
+        )
+        assert status == 400, body[:300]
+        assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID"
+        status, body = _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)
+        assert len(json.loads(body)["financial_periods"]) == 7
     finally:
         runtime.close()
