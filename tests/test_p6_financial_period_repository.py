@@ -57,9 +57,33 @@ def test_definition_is_immutable_but_identical_replay_is_idempotent():
     with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
         repo.upsert(
             P6FinancialPeriod(
-                scope(), "2026-09", "Changed", "2026-09-01", "2026-09-30", "OPEN"
+                scope(), "2026-09", "September 2026", "2026-09-01", "2026-09-30", "CLOSED"
             )
         )
+
+
+def test_only_the_period_name_is_editable_after_creation():
+    """p.22 edits the Period Name column; the same page fixes the dates."""
+
+    repo = SQLiteP6FinancialPeriodRepository(sqlite3.connect(":memory:"))
+    repo.upsert(period(scope()))
+    renamed = P6FinancialPeriod(
+        scope(), "2026-09", "September", "2026-09-01", "2026-09-30", "OPEN"
+    )
+    assert repo.upsert(renamed) == renamed
+    assert repo.get(scope(), "2026-09").name == "September"
+    assert repo.list(scope()) == (renamed,)
+
+    for start_date, end_date in (
+        ("2026-09-02", "2026-09-30"),
+        ("2026-09-01", "2026-10-01"),
+    ):
+        with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
+            repo.upsert(
+                P6FinancialPeriod(scope(), "2026-09", "September", start_date, end_date, "OPEN")
+            )
+    # The refused write leaves the stored name exactly as the accepted one set it.
+    assert repo.get(scope(), "2026-09") == renamed
 
 
 def test_invalid_status_fails_closed():
@@ -202,6 +226,49 @@ def test_postgres_twin_checks_the_overlap_before_inserting():
     )
     assert stored.period_id == "2026-01"
     assert "INSERT INTO p6_financial_period" in free.calls[1][0]
+
+
+def test_postgres_twin_renames_only_when_the_dates_are_unchanged():
+    class Result:
+        def __init__(self, rows=()):
+            self.rows = list(rows)
+
+        def fetchone(self):
+            return self.rows[0] if self.rows else None
+
+    class Connection:
+        def __init__(self, *results):
+            self.calls = []
+            self.results = list(results)
+
+        def execute(self, sql, params=()):
+            self.calls.append((sql, tuple(params)))
+            return self.results.pop(0) if self.results else Result()
+
+    renamed = Connection(
+        Result(),  # the overlap check never matches the period's own row
+        Result(),  # the insert is a no-op against the existing key
+        Result([(1, "January 2026", "2026-01-01", "2026-01-31", "OPEN")]),
+    )
+    stored = PostgresP6FinancialPeriodRepository(renamed).upsert(
+        P6FinancialPeriod(scope(), "2026-01", "Jan", "2026-01-01", "2026-01-31")
+    )
+    assert stored.name == "Jan"
+    update_sql, update_params = renamed.calls[-1]
+    assert update_sql.startswith("UPDATE p6_financial_period SET name=%s")
+    assert "?" not in update_sql
+    assert update_params == ("Jan", "tenant-a", "project-a", "2026-01")
+
+    moved = Connection(
+        Result(),
+        Result(),
+        Result([(1, "January 2026", "2026-01-01", "2026-01-31", "OPEN")]),
+    )
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
+        PostgresP6FinancialPeriodRepository(moved).upsert(
+            P6FinancialPeriod(scope(), "2026-01", "Jan", "2026-01-01", "2026-02-15")
+        )
+    assert not any("UPDATE" in sql for sql, _ in moved.calls)
 
 
 # ----------------------------------------------------------------------- delete

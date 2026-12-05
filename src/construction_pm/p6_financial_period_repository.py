@@ -103,8 +103,22 @@ class SQLiteP6FinancialPeriodRepository:
         if row is not None:
             if int(row[0]) != period.scope.project_revision:
                 raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-            if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
+            if tuple(row[2:]) != (period.start_date, period.end_date, period.status):
                 raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+            if str(row[1]) != period.name:
+                # p.22: "Click on a period in the Period Name column to edit the
+                # name." The name is the one field the window is allowed to
+                # change, so the row keeps its identity and gets the new label.
+                self.connection.execute(
+                    "UPDATE p6_financial_period SET name=? "
+                    "WHERE tenant_id=? AND project_id=? AND period_id=?",
+                    (
+                        period.name,
+                        period.scope.tenant_id,
+                        period.scope.project_id,
+                        period.period_id,
+                    ),
+                )
             return period
         clash = self.connection.execute(
             "SELECT period_id FROM p6_financial_period "
@@ -270,8 +284,20 @@ class PostgresP6FinancialPeriodRepository:
             raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_INSERT_FAILED")
         if int(row[0]) != period.scope.project_revision:
             raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-        if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
+        if tuple(row[2:]) != (period.start_date, period.end_date, period.status):
             raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+        if str(row[1]) != period.name:
+            # The same p.22 name edit as the SQLite store, on the same read-back row.
+            self.connection.execute(
+                "UPDATE p6_financial_period SET name=%s "
+                "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+                (
+                    period.name,
+                    period.scope.tenant_id,
+                    period.scope.project_id,
+                    period.period_id,
+                ),
+            )
         return period
 
     def get(self, scope: BackendScope, period_id: str) -> P6FinancialPeriod | None:

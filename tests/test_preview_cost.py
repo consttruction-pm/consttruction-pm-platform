@@ -219,6 +219,7 @@ def test_preview_financial_period_writes_are_authorized_and_immutable(tmp_path: 
         )
         assert status == 200, body[:300]
 
+        # p.22: the Period Name column is the field the window may edit.
         status, body = _request(
             runtime.app,
             "POST",
@@ -226,8 +227,50 @@ def test_preview_financial_period_writes_are_authorized_and_immutable(tmp_path: 
             cookie=planner.session_id,
             body=json.dumps(_period(name="Changed name")).encode(),
         )
+        assert status == 200, body[:300]
+        assert json.loads(body)["financial_period"]["name"] == "Changed name"
+        status, body = _request(
+            runtime.app,
+            "GET",
+            f"{PERIOD_PATH}/FY-2026-Q4",
+            cookie=planner.session_id,
+        )
+        assert status == 200, body[:300]
+        stored = json.loads(body)["financial_period"]
+        assert stored["name"] == "Changed name"
+        assert stored["start_date"] == "2026-10-01"
+
+        # The same page fixes the dates, so an edit that moves them is refused.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            PERIOD_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_period(name="Changed name", end_date="2026-11-30")).encode(),
+        )
         assert status == 400
         assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_REQUEST_INVALID"
+        status, body = _request(
+            runtime.app,
+            "POST",
+            PERIOD_PATH,
+            cookie=planner.session_id,
+            body=json.dumps(_period(name="Changed name", status="CLOSED")).encode(),
+        )
+        assert status == 400
+        assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_REQUEST_INVALID"
+
+        reopened = open_preview_runtime(tmp_path / "preview.sqlite3")
+        try:
+            reader = reopened.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+            status, body = _request(
+                reopened.app, "GET", f"{PERIOD_PATH}/FY-2026-Q4", cookie=reader.session_id
+            )
+            assert status == 200, body[:300]
+            survived = json.loads(body)["financial_period"]
+            assert survived == stored
+        finally:
+            reopened.close()
     finally:
         runtime.close()
 

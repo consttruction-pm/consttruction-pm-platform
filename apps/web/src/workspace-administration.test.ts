@@ -1624,6 +1624,24 @@ function mountTransport(
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
     if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path === PERIOD_BASE && call.method === "POST") {
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          financial_period: {
+            period_id: String(sent.period_id ?? ""),
+            name: String(sent.name ?? ""),
+            start_date: String(sent.start_date ?? ""),
+            end_date: String(sent.end_date ?? ""),
+            status: String(sent.status ?? "OPEN"),
+          },
+        },
+      };
+    }
     if (call.path.startsWith(`${PERIOD_BASE}/`) && call.method === "DELETE") {
       if (periodDelete) return periodDelete;
       return {
@@ -1677,6 +1695,7 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
   assert.match(host.innerHTML, /data-admin-period-row/);
   assert.doesNotMatch(host.innerHTML, /Save period/);
   assert.doesNotMatch(host.innerHTML, /data-admin-period-delete/);
+  assert.match(host.innerHTML, /<button type="button" data-admin-period-edit="2026-01" disabled/);
 
   click("audit");
   assert.match(host.innerHTML, /data-admin-audit-row/);
@@ -3283,6 +3302,55 @@ test("deleting a view currency reports the display falling back to the base", as
     host.innerHTML,
     /Currency deleted; amounts display in the base currency again\./,
   );
+});
+
+test("a stored period opens for its name only, and the rename posts the untouched dates", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-period-edit="2026-01"/);
+
+  clickAttr("[data-admin-period-edit]", { adminPeriodEdit: "2026-01" });
+  await settled();
+
+  // p.22: clicking the Period Name column opens the row for its name only.
+  assert.match(host.innerHTML, /<input name="admin-period-id"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-period-start"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-period-end"[^>]*disabled/);
+  assert.doesNotMatch(host.innerHTML, /<input name="admin-period-name"[^>]*disabled/);
+  assert.match(host.innerHTML, /Save period name/);
+  assert.match(
+    host.innerHTML,
+    /the start and end dates of a period cannot change after it is created \(p\. 22\)/,
+  );
+
+  stub.calls.length = 0;
+  // The period fields live on the typed-input path, like the other drafts.
+  fire("input", element([], { name: "admin-period-name", value: "January" }));
+  submit("[data-admin-period-form]");
+  await settled();
+
+  const posted = stub.calls.find((call) => call.method === "POST");
+  assert.ok(posted);
+  assert.equal(posted?.path, PERIOD_BASE);
+  assert.deepEqual(posted?.body, {
+    period_id: "2026-01",
+    name: "January",
+    start_date: "2026-01-01",
+    end_date: "2026-01-31",
+    status: "OPEN",
+  });
+  assert.match(host.innerHTML, /Financial period name saved\. 2026-01/);
+  await settled();
+  // After the save the form is a create form again, not still bound to the row.
+  assert.doesNotMatch(host.innerHTML, /Save period name/);
 });
 
 test("the periods tab deletes a stored period through the versioned contract", async () => {

@@ -2248,6 +2248,8 @@ type PageState = {
   udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  /** p.22: a stored period is open in the form for its name to be edited. */
+  periodEditingId: string | null;
   /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
   currencies: AdminCurrency[];
   currencyError: string | null;
@@ -2453,6 +2455,7 @@ export function mountWorkspaceAdministrationPage(
     udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
+    periodEditingId: null,
     currencies: [],
     currencyError: null,
     currencyMode: "browse",
@@ -3473,20 +3476,26 @@ export function mountWorkspaceAdministrationPage(
     const rows = state.periods
       .map(
         (period) =>
-          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}"><td><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td><td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
+          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}" data-selected="${state.periodEditingId === period.periodId ? "1" : ""}"><td><button type="button" data-admin-period-edit="${escapeHtml(period.periodId)}" ${canAdmin ? "" : "disabled"}><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></button></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td><td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
       )
       .join("");
     const body = state.periods.length
       ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-period-empty>${escapeHtml(say("No financial periods are stored for this project.", "هیچ دورهٔ مالی برای این پروژه ذخیره نشده است."))}</div>`;
     const disabled = canAdmin ? "" : "disabled";
+    const editing = state.periodEditingId !== null;
+    // p.22: "You cannot modify the start and end dates of a financial period
+    // after you create it", but "Click on a period in the Period Name column to
+    // edit the name." So an open period keeps its identity, dates and status.
+    const stored = editing ? "disabled" : disabled;
     const form = `<form data-admin-period-form class="cp-expense-fields">
-      <label>${escapeHtml(say("Period ID", "شناسه دوره"))}<input name="admin-period-id" value="${escapeHtml(state.periodDraft.periodId)}" ${disabled}></label>
+      <label>${escapeHtml(say("Period ID", "شناسه دوره"))}<input name="admin-period-id" value="${escapeHtml(state.periodDraft.periodId)}" ${stored}></label>
       <label>${escapeHtml(say("Name", "نام"))}<input name="admin-period-name" value="${escapeHtml(state.periodDraft.name)}" ${disabled}></label>
-      <label>${escapeHtml(say("Start date", "تاریخ شروع"))}<input name="admin-period-start" type="date" value="${escapeHtml(state.periodDraft.startDate)}" ${disabled}></label>
-      <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${disabled}></label>
-      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${disabled}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
-      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save period", "ذخیره دوره"))}</button>` : ""}</div>
+      <label>${escapeHtml(say("Start date", "تاریخ شروع"))}<input name="admin-period-start" type="date" value="${escapeHtml(state.periodDraft.startDate)}" ${stored}></label>
+      <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${stored}></label>
+      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${stored}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
+      ${editing ? `<p class="cp-register-notice">${escapeHtml(say("Only the name is editable; the start and end dates of a period cannot change after it is created (p. 22).", "فقط نام قابل ویرایش است؛ تاریخ شروع و پایان دوره پس از ساخت تغییر نمی‌کند (ص ۲۲)."))}</p>` : ""}
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save period name", "ذخیره نام دوره") : say("Save period", "ذخیره دوره"))}</button>` : ""}${editing ? `<button type="button" data-admin-action="cancel-period">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
     </form>`;
     return `${form}${body}`;
   }
@@ -3829,9 +3838,29 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    const periodEdit = target.closest<HTMLElement>("[data-admin-period-edit]")?.dataset
+      .adminPeriodEdit;
+    if (periodEdit) {
+      // p.22 opens the period from the Period Name column for its name only.
+      const row = state.periods.find((period) => period.periodId === periodEdit);
+      if (!row) return;
+      state.periodEditingId = row.periodId;
+      state.periodDraft = {
+        periodId: row.periodId,
+        name: row.name,
+        startDate: row.startDate,
+        endDate: row.endDate,
+        status: row.status,
+      };
+      state.notice = null;
+      render();
+      return;
+    }
     const periodDelete = target.closest<HTMLElement>("[data-admin-period-delete]")?.dataset
       .adminPeriodDelete;
     if (periodDelete && canAdmin) {
+      state.periodEditingId = null;
+      state.periodDraft = defaultPeriod();
       void (async () => {
         state.busy = true;
         render();
@@ -3997,6 +4026,11 @@ export function mountWorkspaceAdministrationPage(
       state.userPassword = "";
       state.userPasswordConfirm = "";
       selectUserFromList();
+      state.notice = null;
+      render();
+    } else if (action === "cancel-period") {
+      state.periodEditingId = null;
+      state.periodDraft = defaultPeriod();
       state.notice = null;
       render();
     } else if (action === "sort-privileges") {
@@ -4469,6 +4503,7 @@ export function mountWorkspaceAdministrationPage(
     }
     if (form.matches("[data-admin-period-form]")) {
       void (async () => {
+        const renaming = state.periodEditingId !== null;
         state.busy = true;
         render();
         const result = await createFinancialPeriod(transport, context, state.periodDraft);
@@ -4478,8 +4513,14 @@ export function mountWorkspaceAdministrationPage(
           render();
           return;
         }
+        state.periodEditingId = null;
         state.periodDraft = defaultPeriod();
-        notice("ok", say("Financial period saved.", "دورهٔ مالی ذخیره شد."));
+        notice(
+          "ok",
+          renaming
+            ? `${say("Financial period name saved.", "نام دورهٔ مالی ذخیره شد.")} ${result.data.periodId}`
+            : say("Financial period saved.", "دورهٔ مالی ذخیره شد."),
+        );
         await reloadPeriods();
       })();
       return;
