@@ -22,6 +22,10 @@ PREFERENCE_DEFAULTS = {
     "date_display": "gregorian",
     "decimal_places": 2,
     "fiscal_year_start_month": 1,
+    # G57530-01 p. 59: the Admin Preferences "Enable Password Policy" checkbox is
+    # what decides whether a password must be at least 8 characters with one alpha
+    # and one numeric, or simply 1-20 characters.
+    "password_policy_enabled": False,
 }
 
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
@@ -74,6 +78,7 @@ class AdministrationPreferences:
     date_display: str = PREFERENCE_DEFAULTS["date_display"]
     decimal_places: int = PREFERENCE_DEFAULTS["decimal_places"]
     fiscal_year_start_month: int = PREFERENCE_DEFAULTS["fiscal_year_start_month"]
+    password_policy_enabled: bool = PREFERENCE_DEFAULTS["password_policy_enabled"]
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -99,6 +104,10 @@ class AdministrationPreferences:
             raise AdministrationPersistenceError("INVALID_ADMIN_FISCAL_MONTH")
         if not 1 <= self.fiscal_year_start_month <= 12:
             raise AdministrationPersistenceError("INVALID_ADMIN_FISCAL_MONTH")
+        # Stored as 0/1 in both engines and accepted as a real boolean here, so a
+        # payload cannot smuggle a truthy string into the policy flag (p. 59).
+        if not isinstance(self.password_policy_enabled, bool):
+            raise AdministrationPersistenceError("INVALID_ADMIN_PASSWORD_POLICY")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -109,6 +118,7 @@ class AdministrationPreferences:
             "date_display": self.date_display,
             "decimal_places": self.decimal_places,
             "fiscal_year_start_month": self.fiscal_year_start_month,
+            "password_policy_enabled": self.password_policy_enabled,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -269,6 +279,7 @@ class SQLiteAdministrationStore:
                 date_display TEXT NOT NULL,
                 decimal_places INTEGER NOT NULL,
                 fiscal_year_start_month INTEGER NOT NULL,
+                password_policy_enabled INTEGER NOT NULL DEFAULT 0,
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -315,7 +326,8 @@ class SQLiteAdministrationStore:
     ) -> AdministrationPreferences:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
-                      fiscal_year_start_month, revision, updated_at, updated_by
+                      fiscal_year_start_month, password_policy_enabled,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -332,9 +344,10 @@ class SQLiteAdministrationStore:
             date_display=row[2],
             decimal_places=row[3],
             fiscal_year_start_month=row[4],
-            revision=row[5],
-            updated_at=row[6],
-            updated_by=row[7],
+            password_policy_enabled=bool(row[5]),
+            revision=row[6],
+            updated_at=row[7],
+            updated_by=row[8],
         )
 
     def write_preferences(
@@ -365,14 +378,15 @@ class SQLiteAdministrationStore:
                 """INSERT INTO project_administration_preferences
                        (tenant_id, project_id, currency, unit_of_measure,
                         date_display, decimal_places, fiscal_year_start_month,
-                        revision, updated_at, updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        password_policy_enabled, revision, updated_at, updated_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
                        date_display = excluded.date_display,
                        decimal_places = excluded.decimal_places,
                        fiscal_year_start_month = excluded.fiscal_year_start_month,
+                       password_policy_enabled = excluded.password_policy_enabled,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -384,6 +398,7 @@ class SQLiteAdministrationStore:
                     preferences.date_display,
                     preferences.decimal_places,
                     preferences.fiscal_year_start_month,
+                    1 if preferences.password_policy_enabled else 0,
                     revision,
                     stamp,
                     actor,
@@ -408,6 +423,7 @@ class SQLiteAdministrationStore:
             date_display=preferences.date_display,
             decimal_places=preferences.decimal_places,
             fiscal_year_start_month=preferences.fiscal_year_start_month,
+            password_policy_enabled=preferences.password_policy_enabled,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -801,6 +817,7 @@ class PostgresAdministrationStore:
                 date_display TEXT NOT NULL,
                 decimal_places INTEGER NOT NULL,
                 fiscal_year_start_month INTEGER NOT NULL,
+                password_policy_enabled INTEGER NOT NULL DEFAULT 0,
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -856,7 +873,8 @@ class PostgresAdministrationStore:
     ) -> AdministrationPreferences:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
-                      fiscal_year_start_month, revision, updated_at, updated_by
+                      fiscal_year_start_month, password_policy_enabled,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -873,9 +891,10 @@ class PostgresAdministrationStore:
             date_display=row[2],
             decimal_places=row[3],
             fiscal_year_start_month=row[4],
-            revision=row[5],
-            updated_at=row[6],
-            updated_by=row[7],
+            password_policy_enabled=bool(row[5]),
+            revision=row[6],
+            updated_at=row[7],
+            updated_by=row[8],
         )
 
     def write_preferences(
@@ -898,14 +917,15 @@ class PostgresAdministrationStore:
             """INSERT INTO project_administration_preferences
                    (tenant_id, project_id, currency, unit_of_measure,
                     date_display, decimal_places, fiscal_year_start_month,
-                    revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    password_policy_enabled, revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
                    date_display = EXCLUDED.date_display,
                    decimal_places = EXCLUDED.decimal_places,
                    fiscal_year_start_month = EXCLUDED.fiscal_year_start_month,
+                   password_policy_enabled = EXCLUDED.password_policy_enabled,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -918,6 +938,7 @@ class PostgresAdministrationStore:
                 preferences.date_display,
                 preferences.decimal_places,
                 preferences.fiscal_year_start_month,
+                1 if preferences.password_policy_enabled else 0,
                 revision,
                 stamp,
                 actor,
@@ -947,6 +968,7 @@ class PostgresAdministrationStore:
             date_display=preferences.date_display,
             decimal_places=preferences.decimal_places,
             fiscal_year_start_month=preferences.fiscal_year_start_month,
+            password_policy_enabled=preferences.password_policy_enabled,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
