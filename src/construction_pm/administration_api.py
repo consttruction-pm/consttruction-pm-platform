@@ -23,9 +23,11 @@ from .application.authorization import (
 )
 from .privilege_gates import (
     BRIDGE_PERMISSION,
+    ENGINEERING_MODULE,
     GateDecision,
     RoutePrivilege,
     evaluate_gate,
+    evaluate_module_gate,
 )
 from .security_privileges import (
     GLOBAL_SCOPE,
@@ -611,6 +613,28 @@ class AdministrationAPI:
             project_id=auth.project_id,
             service=self.security_profiles,
             coarse_allowed=coarse_allowed,
+        )
+
+    def module_gate(
+        self,
+        *,
+        user_id: str,
+        tenant_id: str,
+        roles: Any,
+        module_key: str = ENGINEERING_MODULE,
+    ) -> GateDecision:
+        """Whether Admin > Users lets this account into the Engineering module.
+
+        The other half of Chapter 8: the Module Access tab decides entry, the
+        profile matrix decides commands. No project and no coarse role is
+        consulted here — the guide makes the checkbox unconditional (p. 60), and
+        an environment the account may not enter cannot be reached through a
+        role either.
+        """
+
+        target = TargetUser(user_id, tenant_id, frozenset(roles))
+        return evaluate_module_gate(
+            module_key=module_key, target=target, service=self.security_profiles
         )
 
     def privilege_catalogue(

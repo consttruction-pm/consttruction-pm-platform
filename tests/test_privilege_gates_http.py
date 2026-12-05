@@ -123,8 +123,15 @@ def _owner_session(runtime) -> str:
     return runtime.sessions.create(OWNER).session_id
 
 
-def _create_account(runtime, owner: str, login_name: str) -> str:
-    """POST Admin > Users > Add (p. 76). Returns the directory user_id."""
+def _create_account(
+    runtime, owner: str, login_name: str, *, modules: tuple[str, ...] = ("engineering",)
+) -> str:
+    """POST Admin > Users > Add (p. 76). Returns the directory user_id.
+
+    The Module Access checkbox is ticked here (p. 60, committed p. 480) because
+    the privilege matrix speaks about commands *inside* the application; entry
+    itself is the subject of its own scenario below.
+    """
 
     status, body = _request(
         runtime.app,
@@ -134,13 +141,29 @@ def _create_account(runtime, owner: str, login_name: str) -> str:
             "login_name": login_name,
             "personal_name": f"Gate {login_name}",
             "password": PASSWORD,
+            "modules": list(modules),
         },
         cookie=owner,
     )
     assert status == 200, body[:400]
     created = _json(body)["user"]
     assert created["global_profile_id"] == DEFAULT_GLOBAL_PROFILE, created
+    assert created["module_access"]["engineering"] is ("engineering" in modules), created
     return str(created["user_id"])
+
+
+def _set_modules(runtime, owner: str, user_id: str, modules: list[str]) -> dict:
+    """PUT Admin > Users > Module Access (p. 60, p. 495)."""
+
+    status, body = _request(
+        runtime.app,
+        "PUT",
+        f"{ADMIN}/users/{user_id}/modules",
+        body={"modules": modules},
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+    return _json(body)
 
 
 def _member_session(runtime, user_id: str, *, owner: bool = False) -> str:
@@ -237,10 +260,10 @@ def _allowed(runtime, method: str, path: str, *, cookie: str, body: dict | None 
     return status, payload
 
 
-def _audit_actions(runtime, owner: str) -> list[dict]:
+def _audit_actions(runtime, owner: str, action: str = "privilege.denied") -> list[dict]:
     status, body = _request(runtime.app, "GET", AUDIT, cookie=owner)
     assert status == 200, body[:400]
-    return [event for event in _json(body)["events"] if event["action"] == "privilege.denied"]
+    return [event for event in _json(body)["events"] if event["action"] == action]
 
 
 # -- the scenarios ------------------------------------------------------------
@@ -673,5 +696,77 @@ def test_an_unnamed_command_keeps_the_coarse_role_answer(tmp_path: Path) -> None
         _delete_profile(runtime, owner, profile_id)
         _delete_account(runtime, owner, user_id)
         assert _listed_logins(runtime, owner) == []
+    finally:
+        runtime.connection.close()
+
+
+def test_the_module_access_checkbox_decides_entry(tmp_path: Path) -> None:
+    """p. 60, committed p. 480: "mark the checkbox … enables the user to access
+    the application".
+
+    The matrix gates commands; this gates the environment, so it speaks before
+    any command does — reads included — and it says something different from
+    ``PRIVILEGE_DENIED``. Ticking the box has to be enough to get back in
+    without a new session, and clearing it again has to lock the door again.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_users = _listed_logins(runtime, owner)
+        user_id = _create_account(runtime, owner, "gate.entry", modules=())
+        client = _member_session(runtime, user_id)
+
+        def module_denial(method: str, path: str) -> dict:
+            status, raw = _request(runtime.app, method, path, body={}, cookie=client)
+            assert status == 403, raw[:400]
+            payload = _json(raw)
+            assert payload["code"] == "MODULE_ACCESS_DENIED", payload
+            assert payload["message_key"] == "error.module.denied", payload
+            details = payload["details"]
+            assert details["reason"] == "module-denied", details
+            assert details["module"] == "engineering", details
+            assert details["help_document"] == "G57530-01", details
+            assert details["help_page"] == 60, details
+            assert details["v26_help_document"] == "G57535-02", details
+            assert details["v26_page"] == 480, details
+            return details
+
+        # A read and a write are refused for the same reason: the account may not
+        # enter, which is a different claim from lacking a command.
+        module_denial("GET", f"{P6}/wbs")
+        module_denial("POST", f"{P6}/wbs")
+
+        # Sign-in state stays reachable, or the refusal would strand the account.
+        status, who = _allowed(runtime, "GET", "/api/session", cookie=client)
+        assert status == 200, who
+        assert who["user_id"] == user_id, who
+
+        events = _audit_actions(runtime, owner, "module.denied")
+        assert [event["entity_id"] for event in events][:1] == ["engineering"], events
+        assert all(event["actor_user_id"] == user_id for event in events), events
+
+        # The owner is unaffected by another account's refusal, and can tick the box.
+        status, listing = _allowed(runtime, "GET", f"{P6}/wbs", cookie=owner)
+        assert status == 200, listing
+        _set_modules(runtime, owner, user_id, ["engineering"])
+
+        # Same cookie, same session: entry is decided per request, not at sign-in.
+        status, granted = _allowed(runtime, "GET", f"{P6}/wbs", cookie=client)
+        assert status == 200, granted
+        # And now the matrix is the one answering, not the module gate.
+        details = _denial(runtime, "POST", f"{P6}/wbs", cookie=client,
+                          body=_wbs_child("GATE-W9", "99"))
+        assert details["privilege"] == "project.add_edit_delete_wbs_except_costs", details
+
+        _set_modules(runtime, owner, user_id, [])
+        module_denial("GET", f"{P6}/wbs")
+        assert "GATE-W9" not in [
+            node["wbs"]["wbs_id"]
+            for node in _json(_request(runtime.app, "GET", f"{P6}/wbs", cookie=owner)[1])["wbs_nodes"]
+        ]
+
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == baseline_users
     finally:
         runtime.connection.close()

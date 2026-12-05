@@ -46,8 +46,12 @@ Deliberate limits, stated rather than hidden:
   CUBI's document register carries no P6 document security policies, so the
   guide's qualifier has no separate endpoint to exclude. Subroutes the guide
   does not name stay on the coarse policy.
-* Module access (p. 59, p. 60) is stored and edited but still not enforced at
-  the shell entry point; that is a separate change on purpose.
+* Module access (p. 59, p. 60) is gated at the environment entry points listed
+  in ``ENGINEERING_PATH_PREFIXES`` instead of at a command: the guide makes the
+  checkbox decide whether the user can *access the application* at all, so the
+  refusal is about reaching the Engineering data plane, reads included. Sign-in
+  status, session read and logout stay reachable, because refusing those would
+  strand an account rather than restrict it.
 """
 
 from __future__ import annotations
@@ -58,16 +62,27 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 from .application.authorization import Permission
-from .security_privileges import GLOBAL_SCOPE, PRIVILEGE_BY_KEY, PROJECT_SCOPE
+from .security_privileges import (
+    GLOBAL_SCOPE,
+    MODULES,
+    PRIVILEGE_BY_KEY,
+    PROJECT_SCOPE,
+)
 from .security_profiles import TargetUser
 
 __all__ = [
+    "ENGINEERING_MODULE",
+    "ENGINEERING_PATH_PREFIXES",
     "GATE_RULES",
+    "MODULE_DENIED",
     "PRIVILEGE_DENIED",
     "GateDecision",
     "RoutePrivilege",
     "denial_detail",
     "evaluate_gate",
+    "evaluate_module_gate",
+    "module_denial_detail",
+    "is_engineering_path",
     "route_privilege",
 ]
 
@@ -76,6 +91,46 @@ __all__ = [
 # so the dialog can say "your profile lacks this privilege" instead of "you may
 # not touch this project".
 PRIVILEGE_DENIED = "PRIVILEGE_DENIED"
+
+# The contract code for the other half of Chapter 8: the account may hold every
+# privilege in the world, but if the Module Access tab does not tick the module
+# it cannot enter the application (p. 60; G57535-02 p. 480, "mark the checkbox
+# for P6 Professional. This enables the user to access the application").
+MODULE_DENIED = "MODULE_ACCESS_DENIED"
+
+ENGINEERING_MODULE = "engineering"
+
+# Citation for the tab itself: the Administration Guide describes Module Access
+# on p. 60, and the same instruction is committed inside the help at p. 480.
+MODULE_HELP_PAGE = 60
+MODULE_V26_PAGE = 480
+
+# The Engineering environment, from the inside: everything the workbench reads
+# or writes. ``/api/session``, ``/api/health`` and logout stay outside the list
+# on purpose — an account that may not enter still has to be able to see who it
+# is signed in as and to sign out.
+ENGINEERING_PATH_PREFIXES: tuple[str, ...] = (
+    "/api/projects/",
+    "/api/shared-projects",
+    "/api/organization",
+    "/api/audit",
+    "/api/v1/schedule/",
+    "/api/v1/sync/",
+    "/api/v2/workspace/",
+)
+
+
+def is_engineering_path(path: str) -> bool:
+    """Whether this request belongs to the Engineering module's data plane."""
+
+    clean = urlsplit(path).path
+    if clean == "/api/projects":
+        # The project list is the first Engineering call the shell makes; the
+        # prefix above deliberately keeps its trailing slash so that
+        # "/api/projects-archive" (not a route here) is not swept in.
+        return True
+    return any(clean.startswith(prefix) for prefix in ENGINEERING_PATH_PREFIXES)
+
 
 _PROJECT_PREFIX = "/api/projects/"
 
@@ -501,4 +556,63 @@ def denial_detail(decision: GateDecision) -> Mapping[str, Any]:
         return {"reason": decision.reason}
     detail = dict(decision.route.as_dict())
     detail["reason"] = decision.reason
+    return detail
+
+
+_MODULE_BY_KEY = {module.key: module for module in MODULES}
+
+
+def evaluate_module_gate(
+    *,
+    module_key: str,
+    target: TargetUser,
+    service: Any,
+) -> GateDecision:
+    """Whether the account may enter the module at all (p. 60, p. 480).
+
+    The same precedence the profile matrix uses, with the module's own answer:
+
+    1. the platform owner always enters — the owner's own environment cannot be
+       restricted by a row this surface writes (Invariant 1);
+    2. without a profile store there is no Module Access tab, so nothing is
+       enforced;
+    3. an account the tab has never touched keeps the behaviour it had before
+       the tab existed. Seated identities and every account that signed up
+       belong here; only Admin > Users writes explicit rows, so this cannot
+       turn an existing login into a refusal by accident;
+    4. after that the checkbox is the answer: ticked enters, cleared does not.
+
+    Unlike :func:`evaluate_gate` this says nothing about individual commands — a
+    granted module still has to pass the privilege matrix.
+    """
+
+    if target.is_platform_owner:
+        return GateDecision(True, "platform-owner", None)
+    if service is None:
+        return GateDecision(True, "no-profile-store", None)
+    stored = service.stored_module_access(target)
+    if module_key not in stored:
+        return GateDecision(True, "legacy-module-bridge", None)
+    if stored[module_key]:
+        return GateDecision(True, "module-granted", None)
+    return GateDecision(False, "module-denied", None)
+
+
+def module_denial_detail(
+    module_key: str, decision: GateDecision | None = None
+) -> dict[str, Any]:
+    """What the client is told when the module checkbox refuses the account."""
+
+    module = _MODULE_BY_KEY.get(module_key)
+    detail: dict[str, Any] = {
+        "module": module_key,
+        "module_label": module.label_en if module is not None else module_key,
+        "route": module.route if module is not None else "",
+        "help_document": "G57530-01",
+        "help_page": MODULE_HELP_PAGE,
+        "v26_help_document": "G57535-02",
+        "v26_page": MODULE_V26_PAGE,
+    }
+    if decision is not None:
+        detail["reason"] = decision.reason
     return detail

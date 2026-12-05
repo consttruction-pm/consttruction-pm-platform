@@ -1232,6 +1232,19 @@ class SecurityProfileService:
             target, definition.scope, project_id if definition.scope == PROJECT_SCOPE else ""
         )
 
+    def stored_module_access(self, target: TargetUser) -> Mapping[str, bool]:
+        """The raw Module Access rows, so a gate can tell "cleared" from "never set".
+
+        ``user_module_access`` only carries a row once the tab has been used for
+        that account (Admin > Users > Module Access, G57530-01 p. 60; G57535-02
+        p. 480). A missing row therefore means the surface never spoke about this
+        account — which is what the legacy bridge of
+        :func:`construction_pm.privilege_gates.evaluate_module_gate` needs — while
+        a cleared checkbox is an explicit ``False`` row and means something.
+        """
+
+        return dict(self.store.module_access(target.tenant_id, target.user_id))
+
     def effective_module_access(self, target: TargetUser) -> Mapping[str, bool]:
         """Module access as enforced: the owner is never locked out (invariant 1)."""
         stored = dict(self.store.module_access(target.tenant_id, target.user_id))
