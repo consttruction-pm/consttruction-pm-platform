@@ -9,6 +9,7 @@ import { project, activities, activityDetails, activityCodeSets, udfDefs, baseli
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
 import { esc, icon, statusBadge, renderResources, renderCosts, renderProgress, renderCalendars, renderEngReports } from "./screens-core.js";
 import { lineChart } from "./charts.js";
+import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 
 const ENG_TABS = [
   ["wbs", "eng.tabWbs", "layers"],
@@ -685,10 +686,16 @@ function renderGantt(state) {
 
 /* ============================== Details ============================== */
 
+/** Pure CPM over the current link table; unconstrained starts are anchored at the stored plan. */
+export function scheduleNow(eng) {
+  const anchors = Object.fromEntries(activities.filter((a) => !eng.links.some((l) => l.to === a.id)).map((a) => [a.id, a.start]));
+  return computeSchedule(activities, eng.links, { start: project.start, anchors });
+}
+
 function relRows(state, id, dir) {
   const L = state.lang;
   const rows = state.eng.links.filter((l) => (dir === "pred" ? l.to === id : l.from === id));
-  if (!rows.length) return `<tr><td colspan="4" class="tertiary">${esc(t(L, "eng.noRelationships"))}</td></tr>`;
+  if (!rows.length) return `<tr><td colspan="5" class="tertiary">${esc(t(L, "eng.noRelationships"))}</td></tr>`;
   return rows.map((l) => {
     const other = activities.find((a) => a.id === (dir === "pred" ? l.from : l.to));
     return `<tr class="rel-row" data-from="${l.from}" data-to="${l.to}">
@@ -696,10 +703,48 @@ function relRows(state, id, dir) {
       <td><select class="select rel-select" data-action="rel-type" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.type"))}">
         ${["FS", "SS", "FF", "SF"].map((ty) => `<option value="${ty}" ${l.type === ty ? "selected" : ""}>${ty}</option>`).join("")}
       </select></td>
-      <td><input class="input rel-lag" type="text" inputmode="numeric" pattern="-?[0-9]{1,3}" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" /></td>
+      <td><input class="input rel-lag" type="text" inputmode="numeric" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" title="${esc(t(L, "eng.lagHint"))}" /></td>
+      <td><select class="select rel-cal" data-action="rel-cal" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lagCalendar"))}">
+        ${["project", "24h"].map((c) => `<option value="${c}" ${(l.cal || "project") === c ? "selected" : ""}>${esc(t(L, c === "24h" ? "eng.cal24" : "eng.calProject"))}</option>`).join("")}
+      </select></td>
       <td><button class="row-icon" type="button" data-action="rel-remove" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.remove"))}">${icon("trash", "icon-xs")}</button></td>
     </tr>`;
   }).join("");
+}
+
+/** Live CPM answer for the selected activity plus a logic check against its stored dates. */
+function relLogic(state, a) {
+  const L = state.lang;
+  const sched = scheduleNow(state.eng);
+  if (!sched.ok) {
+    return `<div class="detail-section logic-card logic-card--bad"><div class="caps-label">${esc(t(L, "eng.logicTitle"))}</div>
+      <p class="field-hint">${esc(t(L, "eng.logicCycle"))} ${esc(sched.cycle.join(" → "))}</p></div>`;
+  }
+  const c = sched.byId[a.id];
+  const report = logicReport(sched, activities);
+  const mine = report.conflicts.find((x) => x.id === a.id);
+  const delta = workdaysBetween(c.es, a.start);
+  const verdict = delta < 0
+    ? t(L, "eng.logicConflict", { n: Math.abs(delta), date: fmtDateShort(L, c.es) })
+    : delta > 0
+      ? t(L, "eng.logicLater", { n: delta })
+      : t(L, "eng.logicMatch");
+  const cell = (label, value) => `<div class="detail-field"><div class="detail-field__label">${esc(label)}</div><div class="detail-field__value">${esc(value)}</div></div>`;
+  return `<div class="detail-section logic-card${mine ? " logic-card--bad" : ""}" data-logic-for="${esc(a.id)}" data-logic-es="${esc(c.es)}" data-logic-ef="${esc(c.ef)}" data-logic-ls="${esc(c.ls)}" data-logic-lf="${esc(c.lf)}" data-logic-tf="${c.tf}" data-logic-critical="${c.critical}" data-logic-conflict="${mine ? mine.days : 0}">
+    <div class="caps-label" style="display:flex;justify-content:space-between;align-items:center">
+      <span>${esc(t(L, "eng.logicTitle"))}</span>
+      <span class="badge ${c.critical ? "badge--danger" : "badge--neutral"}">${esc(c.critical ? t(L, "eng.critical") : t(L, "eng.nonCritical"))}</span>
+    </div>
+    <div class="detail-grid logic-grid">
+      ${cell(t(L, "eng.earlyStart"), fmtDateShort(L, c.es))}
+      ${cell(t(L, "eng.earlyFinish"), fmtDateShort(L, c.ef))}
+      ${cell(t(L, "eng.lateStart"), fmtDateShort(L, c.ls))}
+      ${cell(t(L, "eng.lateFinish"), fmtDateShort(L, c.lf))}
+      ${cell(t(L, "eng.totalFloat"), fmtNum(L, c.tf))}
+    </div>
+    <p class="field-hint" data-logic-verdict="${mine ? "conflict" : delta > 0 ? "later" : "match"}">${esc(verdict)}</p>
+    <p class="field-hint">${esc(t(L, "eng.logicNote", { finish: fmtDateShort(L, sched.projectFinish), n: report.conflicts.length }))}</p>
+  </div>`;
 }
 
 function detailsBody(state, a, tab) {
@@ -708,16 +753,24 @@ function detailsBody(state, a, tab) {
   const node = nodesById.get(a.node);
   const path = nodePath(a.node).map((n) => n.code).join(" › ");
   if (tab === "relationships") {
+    const head = (dir) => `<th>ID</th><th>${esc(t(L, "eng.type"))}</th><th>${esc(t(L, "eng.lag"))}</th><th>${esc(t(L, "eng.lagCalendar"))}</th><th></th>`;
     return `<div class="detail-section">
       <div class="context-note" style="margin-bottom:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.relEditNote"))}</span></div>
-      <div class="caps-label" style="margin-bottom:6px">${esc(t(L, "common.predecessor"))}</div>
-      <table class="detail-table rel-table"><thead><tr><th>ID</th><th>${esc(t(L, "eng.type"))}</th><th>${esc(t(L, "eng.lag"))}</th><th></th></tr></thead>
+      <div class="caps-label rel-head" style="margin-bottom:6px">
+        <span>${esc(t(L, "common.predecessor"))}</span>
+        <button class="btn btn--sm" type="button" data-action="rel-add" data-dir="pred" data-id="${a.id}">${icon("plus", "icon-xs")}${esc(t(L, "eng.addPred"))}</button>
+      </div>
+      <table class="detail-table rel-table"><thead><tr>${head("pred")}</tr></thead>
         <tbody>${relRows(state, a.id, "pred")}</tbody></table>
-      <div class="caps-label" style="margin:14px 0 6px">${esc(t(L, "common.successor"))}</div>
-      <table class="detail-table rel-table"><thead><tr><th>ID</th><th>${esc(t(L, "eng.type"))}</th><th>${esc(t(L, "eng.lag"))}</th><th></th></tr></thead>
+      <div class="caps-label rel-head" style="margin:14px 0 6px">
+        <span>${esc(t(L, "common.successor"))}</span>
+        <button class="btn btn--sm" type="button" data-action="rel-add" data-dir="succ" data-id="${a.id}">${icon("plus", "icon-xs")}${esc(t(L, "eng.addSucc"))}</button>
+      </div>
+      <table class="detail-table rel-table"><thead><tr>${head("succ")}</tr></thead>
         <tbody>${relRows(state, a.id, "succ")}</tbody></table>
       <p class="field-hint">${esc(t(L, "eng.lagHint"))}</p>
-    </div>`;
+    </div>
+    ${relLogic(state, a)}`;
   }
   if (tab === "codes") {
     const m = meta(state, a.id);

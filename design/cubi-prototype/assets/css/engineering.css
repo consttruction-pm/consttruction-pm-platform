@@ -219,6 +219,17 @@
 .detail-table .num { text-align: end; }
 .rel-table .select { height: 24px; font-size: 10.5px; padding-inline: 5px; }
 .rel-lag { width: 58px; height: 24px; font-size: 10.5px; padding-inline: 5px; }
+.rel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rel-head .btn { height: 22px; padding-inline: 6px; font-size: 10px; }
+.rel-table .rel-cal { max-width: 76px; }
+.logic-card {
+  border: 1px solid var(--cubi-border-default); border-radius: var(--cubi-radius-sm);
+  padding: 10px; background: var(--cubi-bg-sunken);
+}
+.logic-card--bad { border-color: var(--cubi-warning-border); background: var(--cubi-warning-soft); }
+.logic-card .field-hint { margin: 6px 0 0; }
+.logic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.logic-grid .detail-field__value { font-variant-numeric: tabular-nums; }
 .evidence-box {
   display: flex; gap: 7px; align-items: flex-start; padding: 8px 9px;
   border: 1px solid var(--cubi-accent-border); background: var(--cubi-accent-soft);

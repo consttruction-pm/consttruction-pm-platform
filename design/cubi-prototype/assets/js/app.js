@@ -9,6 +9,7 @@ import { workingDaysBetween } from "./i18n.js";
 import { renderWorkbench, statusBadge, esc, icon } from "./screens-core.js";
 import { renderEngineering, renderActivityDrawer, cmdbarRegistry, cmdbarLabel } from "./screens-eng.js";
 import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes } from "./eng-model.js";
+import { validateLink, LAG_LIMIT } from "./cpm.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -108,6 +109,9 @@ for (const key of ["groupLevels", "checked"]) {
 for (const key of ["group", "codeFilter", "barStyle", "detailTab", "zoom"]) {
   if (typeof storedEng[key] === "string") state.eng[key] = storedEng[key];
 }
+/* The docked panel restores with the activity it was showing, so a reload cannot silently swap
+   the panel under the reader. A ?drawer= deep link still wins below. */
+if (typeof storedEng.selectedId === "string" && activities.some((a) => a.id === storedEng.selectedId)) state.eng.selectedId = storedEng.selectedId;
 if (storedEng.sort && typeof storedEng.sort.key === "string") state.eng.sort = { key: storedEng.sort.key, dir: storedEng.sort.dir === -1 ? -1 : 1 };
 for (const key of ["showLinks", "showLinkLabels", "showNonWork", "showLegend", "detailsOpen", "criticalOnly"]) {
   if (typeof storedEng[key] === "boolean") state.eng[key] = storedEng[key];
@@ -131,6 +135,7 @@ function saveEngView() {
       sort: state.eng.sort, showLinks: state.eng.showLinks, showLinkLabels: state.eng.showLinkLabels,
       showNonWork: state.eng.showNonWork, showLegend: state.eng.showLegend, detailsOpen: state.eng.detailsOpen,
       detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
+      selectedId: state.eng.selectedId,
       toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -985,58 +990,64 @@ function demoFeature(featureKey) {
   });
 }
 
-/* ---------------- Relationship editing (illustrative) ---------------- */
+/* ---------------- Relationship editing ---------------- */
 
-function pathExists(from, to) {
-  if (from === to) return true;
-  const seen = new Set();
-  const stack = [from];
-  while (stack.length) {
-    const cur = stack.pop();
-    if (seen.has(cur)) continue;
-    seen.add(cur);
-    for (const l of state.eng.links) if (l.from === cur) {
-      if (l.to === to) return true;
-      stack.push(l.to);
-    }
-  }
-  return false;
-}
-
-function addRelationship(from, to, type, lag) {
+function addRelationship(from, to, type, lag, cal = "project") {
   const L = state.lang;
-  if (!from || !to || from === to) return t(L, "eng.relSelf");
-  if (state.eng.links.some((l) => l.from === from && l.to === to)) return t(L, "eng.relDuplicate");
-  if (pathExists(to, from)) return L === "fa" ? "این رابطه یک حلقهٔ منطقی می‌سازد." : "That link would create a logic loop.";
-  state.eng.links.push({ from, to, type, lag, critical: false });
+  const check = validateLink(state.eng.links, { from, to, type, lag, cal });
+  if (!check.ok) {
+    const key = { self: "eng.relSelf", duplicate: "eng.relDuplicate", cycle: "eng.relCycle", lag: "eng.lagInvalid", type: "eng.relTypeInvalid", calendar: "eng.calInvalid", invalid: "eng.relInvalid" }[check.error] || "eng.relInvalid";
+    return t(L, key);
+  }
+  pushUndo();
+  state.eng.links.push({ from, to, type, lag: Number(lag), cal: cal === "24h" ? "24h" : "project", critical: false });
   render();
   toast(t(L, "eng.addRelationship"), t(L, "eng.relAdded"));
   return null;
 }
 
-function addRelationshipDialog() {
+function lagValue(raw) {
+  const text = String(raw ?? "").trim();
+  if (!/^-?\d{1,3}$/.test(text)) return null;
+  const n = Number.parseInt(text, 10);
+  return Math.abs(n) <= LAG_LIMIT ? n : null;
+}
+
+function addRelationshipDialog(dir = null, id = null) {
   const L = state.lang;
-  const options = activities.map((a) => `<option value="${a.id}">${a.id} — ${esc(tr(L, a.name))}</option>`).join("");
+  const fixedFrom = dir === "succ" ? id : null;
+  const fixedTo = dir === "pred" ? id : null;
+  const picks = activities.filter((a) => a.id !== id);
+  const options = picks.map((a) => `<option value="${a.id}">${a.id} — ${esc(tr(L, a.name))}</option>`).join("");
+  const picker = (field, label, fixed) => (fixed
+    ? `<label class="field"><span class="field-label">${esc(label)}</span><input class="input" value="${esc(fixed)}" readonly /></label>`
+    : `<label class="field"><span class="field-label">${esc(label)}</span><select class="select" data-field="${field}">${options}</select></label>`);
   openDialog({
     title: t(L, "eng.addRelationship"),
-    subtitle: t(L, "eng.relEditNote"),
+    subtitle: dir === "pred" ? t(L, "eng.addPredHint") : dir === "succ" ? t(L, "eng.addSuccHint") : t(L, "eng.relEditNote"),
     iconName: "network",
     body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <label class="field"><span class="field-label">${esc(t(L, "common.predecessor"))}</span>
-        <select class="select" data-field="from">${options}</select></label>
-      <label class="field"><span class="field-label">${esc(t(L, "common.successor"))}</span>
-        <select class="select" data-field="to">${options}</select></label>
+      ${picker("from", t(L, "common.predecessor"), fixedFrom)}
+      ${picker("to", t(L, "common.successor"), fixedTo)}
       <label class="field"><span class="field-label">${esc(t(L, "eng.type"))}</span>
         <select class="select" data-field="type"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select></label>
       <label class="field"><span class="field-label">${esc(t(L, "eng.lag"))}</span>
-        <input class="input" type="text" inputmode="numeric" pattern="-?[0-9]{1,3}" value="0" data-field="lag" /></label>
+        <input class="input" type="text" inputmode="numeric" value="0" data-field="lag" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.lagCalendar"))}</span>
+        <select class="select" data-field="cal"><option value="project">${esc(t(L, "eng.calProject"))}</option><option value="24h">${esc(t(L, "eng.cal24"))}</option></select></label>
     </div>
     <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.lagHint"))} ${esc(t(L, "eng.relEditNote"))}</span></div>`,
     confirmLabel: t(L, "common.confirm"),
     autofocus: "confirm",
     onConfirm: (data) => {
-      const lag = Number.parseInt(data.lag, 10);
-      const error = addRelationship(data.from, data.to, data.type || "FS", Number.isFinite(lag) ? lag : 0);
+      const lag = lagValue(data.lag);
+      if (lag === null) {
+        toast(t(L, "eng.addRelationship"), t(L, "eng.lagInvalid"), "warning");
+        return;
+      }
+      const from = fixedFrom || data.from;
+      const to = fixedTo || data.to;
+      const error = addRelationship(from, to, data.type || "FS", lag, data.cal);
       if (error) toast(t(L, "eng.addRelationship"), error, "warning");
     },
   });
@@ -1407,6 +1418,7 @@ document.addEventListener("click", (e) => {
     case "group-sort": groupSortDialog(); break;
     case "filters": filtersDialog(); break;
     case "add-relationship": addRelationshipDialog(); break;
+    case "rel-add": addRelationshipDialog(el.dataset.dir, el.dataset.id); break;
     case "baselines": navigateTo("#/engineering/baselines"); break;
     case "relationships": navigateTo("#/engineering/relationships"); break;
     case "set-baseline": blockedWrite("eng.setBaseline"); break;
@@ -1637,8 +1649,18 @@ document.addEventListener("change", (e) => {
     updateRelationship(el.dataset.from, el.dataset.to, { type: el.value });
     toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
   } else if (el.matches('[data-action="rel-lag"]')) {
-    const lag = Number.parseInt(el.value, 10);
-    updateRelationship(el.dataset.from, el.dataset.to, { lag: Number.isFinite(lag) ? Math.max(-120, Math.min(120, lag)) : 0 });
+    const lag = lagValue(el.value);
+    if (lag === null) {
+      /* Reject rather than clamp: the stored value is re-rendered so the field cannot keep an
+         out-of-range number that the logic never received. */
+      render();
+      toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.lagInvalid"), "warning");
+    } else {
+      updateRelationship(el.dataset.from, el.dataset.to, { lag });
+      toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+    }
+  } else if (el.matches('[data-action="rel-cal"]')) {
+    updateRelationship(el.dataset.from, el.dataset.to, { cal: el.value === "24h" ? "24h" : "project" });
     toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
   } else if (el.matches('[data-action="rel-filter"]')) {
     state.eng.relTypeFilter = el.value;

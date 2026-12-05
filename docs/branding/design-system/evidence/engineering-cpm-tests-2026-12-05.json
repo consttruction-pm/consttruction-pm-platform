@@ -1,0 +1,295 @@
+{
+  "generatedAt": "2026-12-05T03:00:25.713Z",
+  "engine": "design/cubi-prototype/assets/js/cpm.js",
+  "run": "node docs/branding/design-system/evidence/engineering-cpm-tests.mjs",
+  "pass": 15,
+  "total": 15,
+  "demo": {
+    "projectFinish": "2027-08-23",
+    "order": [
+      "A100",
+      "A120",
+      "A300",
+      "A310",
+      "A400",
+      "A110",
+      "A200",
+      "A210",
+      "A220",
+      "A230",
+      "A240",
+      "A410",
+      "A500",
+      "A510",
+      "A600",
+      "A610",
+      "M700"
+    ],
+    "float": {
+      "A100": {
+        "es": "2026-09-21",
+        "ef": "2026-09-21",
+        "ls": "2026-10-01",
+        "lf": "2026-10-01",
+        "tf": 8,
+        "critical": false
+      },
+      "A110": {
+        "es": "2026-09-22",
+        "ef": "2026-09-24",
+        "ls": "2026-10-02",
+        "lf": "2026-10-06",
+        "tf": 8,
+        "critical": false
+      },
+      "A120": {
+        "es": "2027-06-28",
+        "ef": "2027-06-29",
+        "ls": "2027-08-20",
+        "lf": "2027-08-23",
+        "tf": 39,
+        "critical": false
+      },
+      "A200": {
+        "es": "2026-09-25",
+        "ef": "2026-09-30",
+        "ls": "2026-10-07",
+        "lf": "2026-10-12",
+        "tf": 8,
+        "critical": false
+      },
+      "A210": {
+        "es": "2026-10-01",
+        "ef": "2026-10-12",
+        "ls": "2026-10-13",
+        "lf": "2026-10-22",
+        "tf": 8,
+        "critical": false
+      },
+      "A220": {
+        "es": "2026-10-13",
+        "ef": "2026-12-03",
+        "ls": "2026-10-28",
+        "lf": "2026-12-18",
+        "tf": 11,
+        "critical": false
+      },
+      "A230": {
+        "es": "2026-10-08",
+        "ef": "2026-12-08",
+        "ls": "2026-10-20",
+        "lf": "2026-12-18",
+        "tf": 8,
+        "critical": false
+      },
+      "A240": {
+        "es": "2026-12-21",
+        "ef": "2027-02-12",
+        "ls": "2026-12-21",
+        "lf": "2027-02-12",
+        "tf": 0,
+        "critical": true
+      },
+      "A300": {
+        "es": "2026-10-19",
+        "ef": "2026-12-18",
+        "ls": "2026-10-19",
+        "lf": "2026-12-18",
+        "tf": 0,
+        "critical": true
+      },
+      "A310": {
+        "es": "2026-11-02",
+        "ef": "2027-01-22",
+        "ls": "2027-01-25",
+        "lf": "2027-04-16",
+        "tf": 60,
+        "critical": false
+      },
+      "A400": {
+        "es": "2026-10-23",
+        "ef": "2026-11-03",
+        "ls": "2027-08-12",
+        "lf": "2027-08-23",
+        "tf": 209,
+        "critical": false
+      },
+      "A410": {
+        "es": "2027-02-15",
+        "ef": "2027-04-30",
+        "ls": "2027-02-15",
+        "lf": "2027-04-30",
+        "tf": 0,
+        "critical": true
+      },
+      "A500": {
+        "es": "2027-05-03",
+        "ef": "2027-06-11",
+        "ls": "2027-05-03",
+        "lf": "2027-06-11",
+        "tf": 0,
+        "critical": true
+      },
+      "A510": {
+        "es": "2027-06-14",
+        "ef": "2027-07-16",
+        "ls": "2027-06-14",
+        "lf": "2027-07-16",
+        "tf": 0,
+        "critical": true
+      },
+      "A600": {
+        "es": "2027-05-03",
+        "ef": "2027-06-18",
+        "ls": "2027-05-31",
+        "lf": "2027-07-16",
+        "tf": 20,
+        "critical": false
+      },
+      "A610": {
+        "es": "2027-07-19",
+        "ef": "2027-08-20",
+        "ls": "2027-07-19",
+        "lf": "2027-08-20",
+        "tf": 0,
+        "critical": true
+      },
+      "M700": {
+        "es": "2027-08-23",
+        "ef": "2027-08-23",
+        "ls": "2027-08-23",
+        "lf": "2027-08-23",
+        "tf": 0,
+        "critical": true
+      }
+    },
+    "logic": {
+      "conflicts": [
+        {
+          "id": "A500",
+          "start": "2027-03-08",
+          "earliest": "2027-05-03",
+          "days": 40
+        },
+        {
+          "id": "A510",
+          "start": "2027-04-19",
+          "earliest": "2027-06-14",
+          "days": 40
+        },
+        {
+          "id": "A600",
+          "start": "2027-03-15",
+          "earliest": "2027-05-03",
+          "days": 35
+        },
+        {
+          "id": "A610",
+          "start": "2027-05-03",
+          "earliest": "2027-07-19",
+          "days": 55
+        },
+        {
+          "id": "M700",
+          "start": "2027-06-30",
+          "earliest": "2027-08-23",
+          "days": 38
+        }
+      ],
+      "deviations": 10,
+      "checked": 17
+    }
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "name": "FS: successor starts the next working day after the finish",
+      "pass": true,
+      "detail": "A 09-21→09-23, B 09-24→09-25"
+    },
+    {
+      "id": "C02",
+      "name": "FS +2 lag skips two more working days",
+      "pass": true,
+      "detail": "B.ES=09-28 (Mon)"
+    },
+    {
+      "id": "C03",
+      "name": "FS −1 lead lets the successor start on the predecessor's finish day",
+      "pass": true,
+      "detail": "B.ES=09-23"
+    },
+    {
+      "id": "C04",
+      "name": "SS +2 ties the successor start to the predecessor start",
+      "pass": true,
+      "detail": "B.ES=09-23"
+    },
+    {
+      "id": "C05",
+      "name": "FF 0 ties the successor finish to the predecessor finish",
+      "pass": true,
+      "detail": "B 09-22→09-23 ends with A"
+    },
+    {
+      "id": "C06",
+      "name": "SF 0 ties the successor finish to the predecessor start",
+      "pass": true,
+      "detail": "B ends on A's start (09-18→09-21)"
+    },
+    {
+      "id": "C07",
+      "name": "Backward pass: free branch carries float, the driving chain is critical",
+      "pass": true,
+      "detail": "C float=3, A/B/D critical"
+    },
+    {
+      "id": "C15",
+      "name": "Backward pass honours an SS bound on the predecessor's late finish",
+      "pass": true,
+      "detail": "A late window 09-21→09-24, float 0"
+    },
+    {
+      "id": "C08",
+      "name": "A cycle is reported instead of a schedule",
+      "pass": true,
+      "detail": "cycle=A→B"
+    },
+    {
+      "id": "C09",
+      "name": "Validation refuses self, duplicate, cycle, bad type, bad lag, bad calendar",
+      "pass": true,
+      "detail": "7 refusals + 1 accept"
+    },
+    {
+      "id": "C10",
+      "name": "A 24h lag calendar counts calendar days, then the start normalises to a workday",
+      "pass": true,
+      "detail": "project=09-29, 24h=09-28"
+    },
+    {
+      "id": "C11",
+      "name": "Date helpers stay on the 5-day week and round-trip",
+      "pass": true,
+      "detail": "5 assertions"
+    },
+    {
+      "id": "C12",
+      "name": "Demo project: every activity is scheduled and the start dates are workdays",
+      "pass": true,
+      "detail": "finish=2027-08-23"
+    },
+    {
+      "id": "C13",
+      "name": "Demo project: the critical chain runs to the milestone and float is consistent",
+      "pass": true,
+      "detail": "critical=A240,A300,A410,A500,A510,A610,M700"
+    },
+    {
+      "id": "C14",
+      "name": "Demo project: the stored dates are checked for logic conflicts instead of assumed",
+      "pass": true,
+      "detail": "conflicts=5 (A500+40d, A510+40d, A600+35d, A610+55d, M700+38d)"
+    }
+  ]
+}
