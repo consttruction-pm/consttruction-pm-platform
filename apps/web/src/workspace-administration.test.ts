@@ -11,6 +11,7 @@ import {
   chooseViewCurrency,
   convertAmount,
   createFinancialPeriod,
+  createFinancialPeriodBatch,
   createUser,
   createSecurityProfile,
   deleteCategoryValue,
@@ -52,6 +53,7 @@ import {
   parseUsersView,
   passwordRuleError,
   passwordsMatch,
+  periodBatchProblem,
   periodFailure,
   renameWbsCategory,
   saveDictionary,
@@ -1192,7 +1194,155 @@ test("the period window says the printed rule for every documented refusal", () 
   assert.match(periodFailure(say, "REVISION_CONFLICT"), /another project revision/);
   assert.match(periodFailure(say, "P6_FINANCIAL_PERIOD_NOT_FOUND"), /is stored in this project/);
   assert.match(periodFailure(say, "AUTHORIZATION_PERMISSION_DENIED"), /write privilege/);
+  assert.match(
+    periodFailure(say, "OVERLAPPING_FINANCIAL_PERIOD"),
+    /cannot overlap existing financial period dates, so none of the batch/,
+  );
+  assert.match(
+    periodFailure(say, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID"),
+    /periods at least one week long/,
+  );
   assert.equal(periodFailure(say, "SOMETHING_ELSE"), "(SOMETHING_ELSE)");
+});
+
+test("the batch window checks the p.23 fields before asking the server", () => {
+  const say = (en: string): string => en;
+  const weekly = {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK" as const,
+    interval: "1",
+    endsOn: "Friday",
+  };
+  assert.equal(periodBatchProblem(say, weekly), null);
+  assert.match(periodBatchProblem(say, { ...weekly, startDate: "" }) ?? "", /Batch Start Date/);
+  assert.match(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-01-01" }) ?? "",
+    /cannot precede the Batch Start Date/,
+  );
+  // "the financial periods must be at least one week in duration" (p.23).
+  assert.match(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-02-06" }) ?? "",
+    /at least one week in duration \(p\. 23\)/,
+  );
+  assert.match(periodBatchProblem(say, { ...weekly, interval: "0" }) ?? "", /how many weeks/);
+  assert.match(periodBatchProblem(say, { ...weekly, endsOn: "Mondayx" }) ?? "", /weekday/);
+  assert.equal(periodBatchProblem(say, { ...weekly, endsOn: "Monday" }), null);
+  // A yearly batch is one year long and ends on a month, not a weekday.
+  const yearly = { ...weekly, startDate: "2026-07-01", endDate: "2028-06-30", unit: "YEAR" as const };
+  assert.equal(periodBatchProblem(say, { ...yearly, endsOn: "June" }), null);
+  assert.match(
+    periodBatchProblem(say, { ...yearly, endsOn: "Friday" }) ?? "",
+    /the month you want the financial period batch to end on|Choose the month/,
+  );
+  assert.match(
+    periodBatchProblem(say, { ...yearly, interval: "2" }) ?? "",
+    /one year long \(p\. 23\)/,
+  );
+  // Every n Months disables Period Ends On.
+  assert.equal(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-12-31", unit: "MONTH", endsOn: "" }),
+    null,
+  );
+  assert.match(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-12-31", unit: "MONTH", endsOn: "Friday" }) ??
+      "",
+    /ends on the last day of the month/,
+  );
+});
+
+test("batch create posts the p.23 fields and reads back the periods it stored", async () => {
+  const stub = mountTransport();
+  const result = await createFinancialPeriodBatch(stub.transport, context, {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK",
+    interval: "1",
+    endsOn: "Friday",
+  });
+
+  assert.ok(result.ok, JSON.stringify(result));
+  if (result.ok) {
+    assert.equal(result.data.created, 3);
+    assert.deepEqual(
+      result.data.periods.map((period) => [period.periodId, period.startDate, period.endDate]),
+      [
+        ["2026-02-07", "2026-02-07", "2026-02-13"],
+        ["2026-02-14", "2026-02-14", "2026-02-20"],
+        ["2026-02-21", "2026-02-21", "2026-02-27"],
+      ],
+    );
+  }
+  const call = stub.calls.find((item) => item.path === `${PERIOD_BASE}/batch`);
+  assert.ok(call);
+  assert.equal(call?.method, "POST");
+  assert.deepEqual(call?.body, {
+    start_date: "2026-02-02",
+    end_date: "2026-02-27",
+    unit: "WEEK",
+    interval: 1,
+    period_ends_on: "Friday",
+  });
+
+  // Every n Months has no Period Ends On, so the field goes out empty.
+  stub.calls.length = 0;
+  const monthly = await createFinancialPeriodBatch(stub.transport, context, {
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    unit: "MONTH",
+    interval: "3",
+    endsOn: "",
+  });
+  assert.ok(monthly.ok);
+  assert.deepEqual(stub.calls[0]?.body, {
+    start_date: "2026-01-01",
+    end_date: "2026-12-31",
+    unit: "MONTH",
+    interval: 3,
+    period_ends_on: null,
+  });
+});
+
+test("a batch answer that is not the contract's batch shape fails closed", async () => {
+  // The single-period envelope is a valid period response but not a batch one.
+  const single = transport(() => ({ ok: true, data: periodList.financial_periods[0] }));
+  const rejected = await createFinancialPeriodBatch(single.transport, context, {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK",
+    interval: "1",
+    endsOn: "Friday",
+  });
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_FINANCIAL_PERIOD_BATCH");
+
+  // created must count the periods the response actually carries.
+  const miscounted = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: PERIOD_API_VERSION,
+      kind: "p6_financial_period_batch",
+      scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+      batch: {
+        start_date: "2026-02-02",
+        end_date: "2026-02-27",
+        unit: "WEEK",
+        interval: 1,
+        periods_end_on: "Friday",
+      },
+      created: 9,
+      financial_periods: periodList.financial_periods,
+    },
+  }));
+  const wrongCount = await createFinancialPeriodBatch(miscounted.transport, context, {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK",
+    interval: "1",
+    endsOn: "Friday",
+  });
+  assert.equal(wrongCount.ok, false);
+  if (!wrongCount.ok) assert.equal(wrongCount.error.code, "INVALID_FINANCIAL_PERIOD_BATCH");
 });
 
 test("UDF definitions read one subject area and save through the versioned registry", async () => {
@@ -1583,6 +1733,7 @@ function mountTransport(
   securityOverrides: Record<string, unknown> = {},
   users: UsersStub = {},
   periodDelete: ApiResult<unknown> | null = null,
+  periodBatch: ApiResult<unknown> | null = null,
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
@@ -1639,6 +1790,44 @@ function mountTransport(
             end_date: String(sent.end_date ?? ""),
             status: String(sent.status ?? "OPEN"),
           },
+        },
+      };
+    }
+    if (call.path === `${PERIOD_BASE}/batch` && call.method === "POST") {
+      if (periodBatch) return periodBatch;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      // The weeks a Monday-start, Friday-end, one-week batch covers Feb 2-27.
+      const weeks: Array<[string, string]> = [
+        ["2026-02-07", "2026-02-13"],
+        ["2026-02-14", "2026-02-20"],
+        ["2026-02-21", "2026-02-27"],
+      ];
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period_batch",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          batch: {
+            start_date: String(sent.start_date ?? ""),
+            end_date: String(sent.end_date ?? ""),
+            unit: String(sent.unit ?? ""),
+            interval: sent.interval ?? null,
+            periods_end_on: sent.period_ends_on ?? null,
+          },
+          created: weeks.length,
+          financial_periods: weeks.map(([start, end]) => ({
+            contract_version: PERIOD_API_VERSION,
+            kind: "p6_financial_period",
+            scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+            financial_period: {
+              period_id: start,
+              name: start,
+              start_date: start,
+              end_date: end,
+              status: "OPEN",
+            },
+          })),
         },
       };
     }
@@ -3402,4 +3591,148 @@ test("a period that holds past period actuals stays and the window repeats p. 24
     true,
   );
   assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("the periods tab creates a weekly batch through the versioned contract", async () => {
+  const stub = mountTransport();
+  const { host, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  // p.23 names the section and its four fields.
+  assert.match(host.innerHTML, /data-admin-period-batch-form/);
+  assert.match(host.innerHTML, /Batch Start Date/);
+  assert.match(host.innerHTML, /Batch End Date/);
+  assert.match(host.innerHTML, /<select name="admin-period-batch-unit"/);
+  assert.match(host.innerHTML, /<select name="admin-period-batch-ends-on"/);
+  assert.match(host.innerHTML, /<option value="Friday" selected>Friday<\/option>/);
+  assert.doesNotMatch(host.innerHTML, /Period Ends On stays disabled/);
+
+  stub.calls.length = 0;
+  fire("input", element([], { name: "admin-period-batch-start", value: "2026-02-02" }));
+  fire("input", element([], { name: "admin-period-batch-end", value: "2026-02-27" }));
+  submit("[data-admin-period-batch-form]");
+  await settled();
+
+  const posted = stub.calls.find((call) => call.method === "POST");
+  assert.ok(posted);
+  assert.equal(posted?.path, `${PERIOD_BASE}/batch`);
+  assert.deepEqual(posted?.body, {
+    start_date: "2026-02-02",
+    end_date: "2026-02-27",
+    unit: "WEEK",
+    interval: 1,
+    period_ends_on: "Friday",
+  });
+  assert.match(host.innerHTML, /Financial periods created in this batch\. 3/);
+  // The register is re-read, so the batch shows the stored rows rather than the echo.
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === PERIOD_BASE),
+    true,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("a batch window shorter than one week never reaches the network", async () => {
+  const stub = mountTransport();
+  const { host, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  fire("input", element([], { name: "admin-period-batch-start", value: "2026-02-02" }));
+  fire("input", element([], { name: "admin-period-batch-end", value: "2026-02-06" }));
+  submit("[data-admin-period-batch-form]");
+  await settled();
+
+  assert.equal(
+    stub.calls.some((call) => call.method === "POST"),
+    false,
+  );
+  assert.match(
+    host.innerHTML,
+    /Financial periods created in a batch must be at least one week in duration \(p\. 23\)\./,
+  );
+});
+
+test("an overlapping batch repeats the printed rule and keeps the stored register", async () => {
+  const stub = mountTransport({}, {}, null, httpError("OVERLAPPING_FINANCIAL_PERIOD"));
+  const { host, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  fire("input", element([], { name: "admin-period-batch-start", value: "2026-01-05" }));
+  fire("input", element([], { name: "admin-period-batch-end", value: "2026-02-01" }));
+  submit("[data-admin-period-batch-form]");
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /The batch was not created — The start and end dates of a financial period cannot overlap existing financial period dates, so none of the batch was created \(pp\. 22-23\)\./,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("the batch duration choice moves Period Ends On the way the dialog does", async () => {
+  const stub = mountTransport();
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  // Every n Months: "this field is disabled because each financial period will
+  // end on the last day of the month".
+  fire("change", element([], { name: "admin-period-batch-unit", value: "MONTH" }));
+  await settled();
+  assert.match(host.innerHTML, /<select name="admin-period-batch-ends-on"[^>]*disabled/);
+  assert.match(host.innerHTML, /Period Ends On stays disabled/);
+
+  // Every Year is one year long, so the count is fixed and the field lists months.
+  fire("change", element([], { name: "admin-period-batch-unit", value: "YEAR" }));
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-period-batch-interval"[^>]*disabled/);
+  assert.match(host.innerHTML, /<option value="June"[^>]*>June<\/option>/);
+  assert.doesNotMatch(host.innerHTML, /<option value="Friday"[^>]*>Friday<\/option>/);
+});
+
+test("a viewer reads the batch section without a way to write it", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-period-batch-form/);
+  assert.match(host.innerHTML, /<input name="admin-period-batch-start"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-period-batch-end"[^>]*disabled/);
+  assert.match(host.innerHTML, /<select name="admin-period-batch-unit"[^>]*disabled/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-batch-create/);
 });

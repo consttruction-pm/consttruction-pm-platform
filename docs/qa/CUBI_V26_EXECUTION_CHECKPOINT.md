@@ -1826,11 +1826,12 @@ and the Pages deploy all succeeded on the first run.
 - Financial periods list, create, rename and delete: the Period Name column is the only editable
   field (p. 22), overlapping start and end dates are refused in both stores (pp. 22-23), and a
   period that still holds past period actual data cannot be deleted (p. 24); the Administration
-  window offers that Delete command and repeats the rule when refused. Batch Create (p. 23) runs
-  on the API — every n weeks, n months or one year, anchored on the chosen Period Ends On weekday
-  or month, refused whole when a period would fall under one week or overlap stored dates — but
-  the window still adds periods one at a time. There is still no close/reopen action and no period
-  calendar, and period boundaries do not gate cost or budget postings.
+  window offers that Delete command and repeats the rule when refused. Batch Create (p. 23) is on
+  both the API and that window — every n weeks, n months or one year, anchored on the chosen Period
+  Ends On weekday or month, refused whole when a period would fall under one week or overlap stored
+  dates, with Period Ends On disabled for a monthly batch the way the dialog disables it. There is
+  still no close/reopen action and no period calendar, and period boundaries do not gate cost or
+  budget postings.
 - Administration facts are SQLite-only with no Postgres mirror; deleting a dictionary entry hides
   its audit trail from the API, and the history route reads one entry at a time.
 - New labels are inline English/Persian rather than part of the eight-locale dictionary.

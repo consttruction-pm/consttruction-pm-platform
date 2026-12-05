@@ -126,6 +126,69 @@ export type FinancialPeriodDraft = {
   status: "OPEN" | "CLOSED";
 };
 
+/**
+ * The Batch Create Financial Periods section of the Financial Periods dialog box
+ * (Help G57535-02 printed p.23): a batch window, a duration of every n weeks,
+ * every n months or every year, and the weekday or month each period ends on.
+ */
+export type FinancialPeriodBatchUnit = "WEEK" | "MONTH" | "YEAR";
+
+export type FinancialPeriodBatchDraft = {
+  startDate: string;
+  endDate: string;
+  unit: FinancialPeriodBatchUnit;
+  interval: string;
+  endsOn: string;
+};
+
+export const PERIOD_BATCH_WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+export const PERIOD_BATCH_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/** The Period Ends On list is a weekday or a month, so it needs its own labels. */
+export const PERIOD_BATCH_ENDS_ON_FA: Record<string, string> = {
+  Monday: "دوشنبه",
+  Tuesday: "سه‌شنبه",
+  Wednesday: "چهارشنبه",
+  Thursday: "پنجشنبه",
+  Friday: "جمعه",
+  Saturday: "شنبه",
+  Sunday: "یکشنبه",
+  January: "ژانویه",
+  February: "فوریه",
+  March: "مارس",
+  April: "آوریل",
+  May: "مه",
+  June: "ژوئن",
+  July: "ژوئیه",
+  August: "اوت",
+  September: "سپتامبر",
+  October: "اکتبر",
+  November: "نوامبر",
+  December: "دسامبر",
+};
+
 /** One immutable row of the central audit register. */
 export type CentralAuditEvent = {
   auditId: number;
@@ -1302,6 +1365,118 @@ export async function deleteFinancialPeriod(
   };
 }
 
+export type FinancialPeriodBatchResult = {
+  created: number;
+  periods: FinancialPeriod[];
+};
+
+/**
+ * The p.23 fields the window can honestly check before it asks the server: the
+ * batch needs both dates, at least a week of room, a positive count for the
+ * weeks/months option, and a Period Ends On choice only where the dialog offers
+ * one ("If you selected Every n Months, this field is disabled").
+ */
+export function periodBatchProblem(
+  say: (en: string, fa: string) => string,
+  draft: FinancialPeriodBatchDraft,
+): string | null {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(draft.startDate) || !iso.test(draft.endDate)) {
+    return say(
+      "Enter both the Batch Start Date and the Batch End Date (p. 23).",
+      "هم تاریخ شروع و هم تاریخ پایان دسته را وارد کنید (ص ۲۳).",
+    );
+  }
+  if (draft.endDate < draft.startDate) {
+    return say(
+      "The Batch End Date cannot precede the Batch Start Date.",
+      "تاریخ پایان دسته نمی‌تواند پیش از تاریخ شروع آن باشد.",
+    );
+  }
+  const days =
+    (Date.parse(`${draft.endDate}T00:00:00Z`) - Date.parse(`${draft.startDate}T00:00:00Z`)) /
+      86_400_000 +
+    1;
+  if (days < 7) {
+    return say(
+      "Financial periods created in a batch must be at least one week in duration (p. 23).",
+      "دوره‌های مالی ساخته‌شده به‌صورت دسته‌ای باید دست‌کم یک هفته باشند (ص ۲۳).",
+    );
+  }
+  const interval = Number.parseInt(draft.interval, 10);
+  if (!Number.isInteger(interval) || interval < 1 || String(interval) !== draft.interval.trim()) {
+    return say(
+      "Enter how many weeks or months each financial period in the batch covers.",
+      "بشکنید هر دورهٔ مالی چند هفته یا چند ماه باشد.",
+    );
+  }
+  if (draft.unit === "YEAR" && interval !== 1) {
+    return say(
+      "Every Year makes each financial period in the batch one year long (p. 23).",
+      "گزینهٔ «هر سال» هر دوره را یک ساله می‌کند (ص ۲۳).",
+    );
+  }
+  if (draft.unit === "MONTH") {
+    if (draft.endsOn) {
+      return say(
+        "Each monthly financial period ends on the last day of the month, so Period Ends On stays empty.",
+        "هر دورهٔ ماهانه در روز آخر ماه تمام می‌شود، پس «پایان دوره در» خالی می‌ماند.",
+      );
+    }
+    return null;
+  }
+  const allowed: readonly string[] =
+    draft.unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : PERIOD_BATCH_MONTHS;
+  if (!allowed.includes(draft.endsOn)) {
+    return draft.unit === "WEEK"
+      ? say(
+          "Choose the weekday you want each financial period to end on (p. 23).",
+          "روز هفتهٔ پایان هر دورهٔ مالی را انتخاب کنید (ص ۲۳).",
+        )
+      : say(
+          "Choose the month you want the financial period batch to end on (p. 23).",
+          "ماه پایان دستهٔ دوره‌های مالی را انتخاب کنید (ص ۲۳).",
+        );
+  }
+  return null;
+}
+
+export async function createFinancialPeriodBatch(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: FinancialPeriodBatchDraft,
+): Promise<ApiResult<FinancialPeriodBatchResult>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    `${periodPath(context)}/batch`,
+    {
+      start_date: input.startDate,
+      end_date: input.endDate,
+      unit: input.unit,
+      interval: Number.parseInt(input.interval, 10),
+      period_ends_on: input.unit === "MONTH" ? null : input.endsOn || null,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (
+      !isRecord(result.data) ||
+      result.data.kind !== "p6_financial_period_batch" ||
+      typeof result.data.created !== "number"
+    ) {
+      throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+    }
+    const periods = parseFinancialPeriodList(result.data);
+    if (periods.length !== result.data.created || periods.length === 0) {
+      throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+    }
+    return { ok: true, data: { created: result.data.created, periods } };
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+}
+
 /**
  * What the window says when the server refuses a period write. Each message
  * repeats the printed rule so the operator can find it in the help.
@@ -1327,6 +1502,16 @@ export function periodFailure(say: (en: string, fa: string) => string, code: str
       return say(
         "Period dates cannot overlap an existing period, and the start and end dates cannot change after the period is created (pp. 22-23).",
         "تاریخ دوره‌ها نمی‌تواند با دورهٔ موجود هم‌پوشانی داشته باشد و پس از ساخت دوره، تاریخ شروع و پایان تغییر نمی‌کند (ص ۲۲–۲۳).",
+      );
+    case "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID":
+      return say(
+        "A batch needs both dates, periods at least one week long, and a Period Ends On choice the selected duration allows (p. 23).",
+        "دسته‌سازی به هر دو تاریخ، دوره‌های دست‌کم یک‌هفته‌ای و انتخاب «پایان دوره در» متناسب با طول دوره نیاز دارد (ص ۲۳).",
+      );
+    case "OVERLAPPING_FINANCIAL_PERIOD":
+      return say(
+        "The start and end dates of a financial period cannot overlap existing financial period dates, so none of the batch was created (pp. 22-23).",
+        "تاریخ شروع و پایان دوره‌ها نمی‌تواند با دوره‌های موجود هم‌پوشانی داشته باشد؛ به همین دلیل هیچ بخشی از دسته ساخته نشد (ص ۲۲–۲۳).",
       );
     case "AUTHORIZATION_PERMISSION_DENIED":
       return say(
@@ -2250,6 +2435,8 @@ type PageState = {
   periodDraft: FinancialPeriodDraft;
   /** p.22: a stored period is open in the form for its name to be edited. */
   periodEditingId: string | null;
+  /** p.23: the Batch Create Financial Periods section keeps its own draft. */
+  periodBatch: FinancialPeriodBatchDraft;
   /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
   currencies: AdminCurrency[];
   currencyError: string | null;
@@ -2302,6 +2489,10 @@ function emptyCategoryDraft(): {
 
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+function defaultPeriodBatch(): FinancialPeriodBatchDraft {
+  return { startDate: "", endDate: "", unit: "WEEK", interval: "1", endsOn: "Friday" };
 }
 
 /**
@@ -2456,6 +2647,7 @@ export function mountWorkspaceAdministrationPage(
     periods: [],
     periodDraft: defaultPeriod(),
     periodEditingId: null,
+    periodBatch: defaultPeriodBatch(),
     currencies: [],
     currencyError: null,
     currencyMode: "browse",
@@ -3497,7 +3689,24 @@ export function mountWorkspaceAdministrationPage(
       ${editing ? `<p class="cp-register-notice">${escapeHtml(say("Only the name is editable; the start and end dates of a period cannot change after it is created (p. 22).", "فقط نام قابل ویرایش است؛ تاریخ شروع و پایان دوره پس از ساخت تغییر نمی‌کند (ص ۲۲)."))}</p>` : ""}
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save period name", "ذخیره نام دوره") : say("Save period", "ذخیره دوره"))}</button>` : ""}${editing ? `<button type="button" data-admin-action="cancel-period">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
     </form>`;
-    return `${form}${body}`;
+    const endsOnOptions: readonly string[] =
+      state.periodBatch.unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : PERIOD_BATCH_MONTHS;
+    const batch = `<form data-admin-period-batch-form class="cp-expense-fields">
+      <p class="cp-register-notice">${escapeHtml(say("Batch Create Financial Periods (p. 23): whole periods of the chosen length are created inside the batch window, each named by its start date.", "ساخت دسته‌ای دوره‌های مالی (ص ۲۳): دوره‌های کامل با طول انتخاب‌شده در بازهٔ دسته ساخته و هر کدام با تاریخ شروع نام‌گذاری می‌شوند."))}</p>
+      <label>${escapeHtml(say("Batch Start Date", "تاریخ شروع دسته"))}<input name="admin-period-batch-start" type="date" value="${escapeHtml(state.periodBatch.startDate)}" ${disabled}></label>
+      <label>${escapeHtml(say("Batch End Date", "تاریخ پایان دسته"))}<input name="admin-period-batch-end" type="date" value="${escapeHtml(state.periodBatch.endDate)}" ${disabled}></label>
+      <label>${escapeHtml(say("Financial Period", "طول دوره"))}<select name="admin-period-batch-unit" ${disabled}><option value="WEEK" ${state.periodBatch.unit === "WEEK" ? "selected" : ""}>${escapeHtml(say("Every n Weeks", "هر n هفته"))}</option><option value="MONTH" ${state.periodBatch.unit === "MONTH" ? "selected" : ""}>${escapeHtml(say("Every n Months", "هر n ماه"))}</option><option value="YEAR" ${state.periodBatch.unit === "YEAR" ? "selected" : ""}>${escapeHtml(say("Every Year", "هر سال"))}</option></select></label>
+      <label>${escapeHtml(say("Every n", "هر n عدد"))}<input name="admin-period-batch-interval" type="number" min="1" step="1" value="${escapeHtml(state.periodBatch.interval)}" ${state.periodBatch.unit === "YEAR" ? "disabled" : disabled}></label>
+      <label>${escapeHtml(say("Period Ends On", "پایان دوره در"))}<select name="admin-period-batch-ends-on" ${state.periodBatch.unit === "MONTH" ? "disabled" : disabled}><option value="" ${state.periodBatch.endsOn ? "" : "selected"}>—</option>${endsOnOptions
+        .map(
+          (option) =>
+            `<option value="${option}" ${state.periodBatch.endsOn === option ? "selected" : ""}>${escapeHtml(say(option, PERIOD_BATCH_ENDS_ON_FA[option] ?? option))}</option>`,
+        )
+        .join("")}</select></label>
+      ${state.periodBatch.unit === "MONTH" ? `<p class="cp-register-notice">${escapeHtml(say("Each monthly financial period ends on the last day of the month, so Period Ends On stays disabled (p. 23).", "هر دورهٔ ماهانه در روز آخر ماه تمام می‌شود، به همین دلیل «پایان دوره در» غیرفعال است (ص ۲۳)."))}</p>` : ""}
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" data-admin-period-batch-create ${state.busy ? "disabled" : ""}>${escapeHtml(say("Batch Create", "ساخت دسته‌ای"))}</button>` : ""}</div>
+    </form>`;
+    return `${form}${batch}${body}`;
   }
 
   function renderAudit(): string {
@@ -4078,6 +4287,9 @@ export function mountWorkspaceAdministrationPage(
       case "admin-period-name": state.periodDraft.name = target.value; break;
       case "admin-period-start": state.periodDraft.startDate = target.value; break;
       case "admin-period-end": state.periodDraft.endDate = target.value; break;
+      case "admin-period-batch-start": state.periodBatch.startDate = target.value; break;
+      case "admin-period-batch-end": state.periodBatch.endDate = target.value; break;
+      case "admin-period-batch-interval": state.periodBatch.interval = target.value; break;
       case "admin-profile-name": {
         state.securityDraft.name = target.value;
         // A new profile is only submittable once it is named (p. 76). Toggling the
@@ -4128,6 +4340,21 @@ export function mountWorkspaceAdministrationPage(
         break;
       case "admin-period-status":
         state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
+        break;
+      case "admin-period-batch-unit": {
+        const unit = target.value === "MONTH" || target.value === "YEAR" ? target.value : "WEEK";
+        state.periodBatch.unit = unit;
+        // p.23: Period Ends On takes a weekday for weeks, a month for years, and is
+        // disabled for months; Every Year makes each period one year long.
+        const allowed: readonly string[] =
+          unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : unit === "YEAR" ? PERIOD_BATCH_MONTHS : [];
+        if (!allowed.includes(state.periodBatch.endsOn)) state.periodBatch.endsOn = "";
+        if (unit === "YEAR") state.periodBatch.interval = "1";
+        render();
+        break;
+      }
+      case "admin-period-batch-ends-on":
+        state.periodBatch.endsOn = target.value;
         break;
       case "admin-cat-search":
         state.categorySearch = target.value.trim();
@@ -4520,6 +4747,49 @@ export function mountWorkspaceAdministrationPage(
           renaming
             ? `${say("Financial period name saved.", "نام دورهٔ مالی ذخیره شد.")} ${result.data.periodId}`
             : say("Financial period saved.", "دورهٔ مالی ذخیره شد."),
+        );
+        await reloadPeriods();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-period-batch-form]")) {
+      void (async () => {
+        const problem = periodBatchProblem(say, state.periodBatch);
+        if (problem) {
+          notice("error", problem);
+          render();
+          return;
+        }
+        if (!canAdmin) {
+          notice(
+            "error",
+            say(
+              "Batch creation needs the project write privilege.",
+              "ساخت دسته‌ای به دسترسی نوشتن روی پروژه نیاز دارد.",
+            ),
+          );
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = await createFinancialPeriodBatch(transport, context, state.periodBatch);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The batch was not created", "دسته ساخته نشد")} — ${periodFailure(say, result.error.code)}`,
+          );
+          await reloadPeriods();
+          return;
+        }
+        // The list the batch produced closes any open name edit.
+        state.periodEditingId = null;
+        state.periodDraft = defaultPeriod();
+        state.periodBatch = defaultPeriodBatch();
+        notice(
+          "ok",
+          `${say("Financial periods created in this batch.", "دوره‌های مالی این دسته ساخته شد.")} ${result.data.created}`,
         );
         await reloadPeriods();
       })();
