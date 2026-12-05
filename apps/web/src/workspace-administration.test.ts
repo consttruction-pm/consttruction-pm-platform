@@ -16,6 +16,7 @@ import {
   deleteCategoryValue,
   deleteCurrency,
   deleteDictionary,
+  deleteFinancialPeriod,
   deleteUser,
   deleteSecurityProfile,
   loadAdminCategoryGrid,
@@ -51,6 +52,7 @@ import {
   parseUsersView,
   passwordRuleError,
   passwordsMatch,
+  periodFailure,
   renameWbsCategory,
   saveDictionary,
   saveCurrency,
@@ -1148,6 +1150,51 @@ test("dictionary delete carries the read revision and financial periods use the 
   if (created.ok) assert.equal(created.data.periodId, "2026-01");
 });
 
+test("the period delete command reads its acknowledgement and fails closed", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, `${PERIOD_BASE}/2026-01`);
+    assert.deepEqual(call.body, {});
+    return {
+      ok: true,
+      data: {
+        contract_version: PERIOD_API_VERSION,
+        kind: "p6_financial_period_delete",
+        scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+        period_id: "2026-01",
+        deleted: true,
+      },
+    };
+  });
+
+  const removed = await deleteFinancialPeriod(stub.transport, context, "2026-01");
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.deepEqual(removed.data, { deleted: true, periodId: "2026-01" });
+
+  // p.24 is the server's decision, so a period object instead of the delete
+  // acknowledgement is refused rather than reported as a success.
+  const wrong = transport(() => ({ ok: true, data: periodList.financial_periods[0] }));
+  const rejected = await deleteFinancialPeriod(wrong.transport, context, "2026-01");
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_FINANCIAL_PERIOD_DELETE");
+});
+
+test("the period window says the printed rule for every documented refusal", () => {
+  const say = (en: string): string => en;
+  assert.match(
+    periodFailure(say, "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"),
+    /contains past period actual data cannot be deleted \(p\. 24\)/,
+  );
+  assert.match(
+    periodFailure(say, "P6_FINANCIAL_PERIOD_REQUEST_INVALID"),
+    /cannot overlap an existing period/,
+  );
+  assert.match(periodFailure(say, "REVISION_CONFLICT"), /another project revision/);
+  assert.match(periodFailure(say, "P6_FINANCIAL_PERIOD_NOT_FOUND"), /is stored in this project/);
+  assert.match(periodFailure(say, "AUTHORIZATION_PERMISSION_DENIED"), /write privilege/);
+  assert.equal(periodFailure(say, "SOMETHING_ELSE"), "(SOMETHING_ELSE)");
+});
+
 test("UDF definitions read one subject area and save through the versioned registry", async () => {
   const stub = transport((call) => {
     if (call.method === "GET") {
@@ -1535,6 +1582,7 @@ function mountHost(): {
 function mountTransport(
   securityOverrides: Record<string, unknown> = {},
   users: UsersStub = {},
+  periodDelete: ApiResult<unknown> | null = null,
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
@@ -1576,6 +1624,19 @@ function mountTransport(
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
     if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.startsWith(`${PERIOD_BASE}/`) && call.method === "DELETE") {
+      if (periodDelete) return periodDelete;
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period_delete",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          period_id: decodeURIComponent(call.path.slice(PERIOD_BASE.length + 1)),
+          deleted: true,
+        },
+      };
+    }
     return { ok: true, data: periodList };
   });
   return stub;
@@ -1615,6 +1676,7 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
   assert.match(host.innerHTML, /data-admin-period-form/);
   assert.match(host.innerHTML, /data-admin-period-row/);
   assert.doesNotMatch(host.innerHTML, /Save period/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete/);
 
   click("audit");
   assert.match(host.innerHTML, /data-admin-audit-row/);
@@ -3221,4 +3283,55 @@ test("deleting a view currency reports the display falling back to the base", as
     host.innerHTML,
     /Currency deleted; amounts display in the base currency again\./,
   );
+});
+
+test("the periods tab deletes a stored period through the versioned contract", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-period-delete="2026-01"/);
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-period-delete]", { adminPeriodDelete: "2026-01" });
+  await settled();
+
+  const del = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(del);
+  assert.equal(del?.path, `${PERIOD_BASE}/2026-01`);
+  assert.match(host.innerHTML, /Financial period deleted\. 2026-01/);
+});
+
+test("a period that holds past period actuals stays and the window repeats p. 24", async () => {
+  const stub = mountTransport({}, {}, httpError("FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"));
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-period-delete]", { adminPeriodDelete: "2026-01" });
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /Financial period was not deleted — A financial period that contains past period actual data cannot be deleted \(p\. 24\)\./,
+  );
+  // The register is read back from the server, so the surviving period stays visible.
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === PERIOD_BASE),
+    true,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
 });

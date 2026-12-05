@@ -1264,6 +1264,80 @@ export async function createFinancialPeriod(
   }
 }
 
+// Help G57535-02 printed p.24 gives the Financial Periods window a Delete command
+// and one refusal: a period that still holds past period actual data stays. The
+// server owns that check, so the window asks for the delete and repeats the rule
+// when the answer is no.
+export type FinancialPeriodDeletion = {
+  deleted: boolean;
+  periodId: string;
+};
+
+export async function deleteFinancialPeriod(
+  transport: ApiTransport,
+  context: ProjectContext,
+  periodId: string,
+): Promise<ApiResult<FinancialPeriodDeletion>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${periodPath(context)}/${encodeURIComponent(periodId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (
+    !isRecord(result.data) ||
+    result.data.contract_version !== PERIOD_API_VERSION ||
+    result.data.kind !== "p6_financial_period_delete" ||
+    result.data.deleted !== true
+  ) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  return {
+    ok: true,
+    data: {
+      deleted: true,
+      periodId: requiredText(result.data.period_id, "INVALID_FINANCIAL_PERIOD_DELETE"),
+    },
+  };
+}
+
+/**
+ * What the window says when the server refuses a period write. Each message
+ * repeats the printed rule so the operator can find it in the help.
+ */
+export function periodFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+      return say(
+        "A financial period that contains past period actual data cannot be deleted (p. 24).",
+        "دورهٔ مالی که دادهٔ واقعی دوره‌های گذشته دارد قابل حذف نیست (ص ۲۴).",
+      );
+    case "P6_FINANCIAL_PERIOD_NOT_FOUND":
+      return say(
+        "No period with that ID is stored in this project revision.",
+        "دوره‌ای با این شناسه در این نسخهٔ پروژه ذخیره نشده است.",
+      );
+    case "REVISION_CONFLICT":
+      return say(
+        "The period belongs to another project revision; refresh the window.",
+        "دوره به نسخهٔ دیگری از پروژه تعلق دارد؛ پنجره را به‌روزرسانی کنید.",
+      );
+    case "P6_FINANCIAL_PERIOD_REQUEST_INVALID":
+      return say(
+        "Period dates cannot overlap an existing period, and the start and end dates cannot change after the period is created (pp. 22-23).",
+        "تاریخ دوره‌ها نمی‌تواند با دورهٔ موجود هم‌پوشانی داشته باشد و پس از ساخت دوره، تاریخ شروع و پایان تغییر نمی‌کند (ص ۲۲–۲۳).",
+      );
+    case "AUTHORIZATION_PERMISSION_DENIED":
+      return say(
+        "Deleting a financial period needs the project write privilege.",
+        "حذف دورهٔ مالی به دسترسی نوشتن روی پروژه نیاز دارد.",
+      );
+    default:
+      return `(${code})`;
+  }
+}
+
 // ------------------------------------------------------------ security profiles
 //
 // Administration Guide G57530-01, Chapter 8 (PDF pp. 58-78). A user's privileges
@@ -3399,11 +3473,11 @@ export function mountWorkspaceAdministrationPage(
     const rows = state.periods
       .map(
         (period) =>
-          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}"><td><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td></tr>`,
+          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}"><td><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td><td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
       )
       .join("");
     const body = state.periods.length
-      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-period-empty>${escapeHtml(say("No financial periods are stored for this project.", "هیچ دورهٔ مالی برای این پروژه ذخیره نشده است."))}</div>`;
     const disabled = canAdmin ? "" : "disabled";
     const form = `<form data-admin-period-form class="cp-expense-fields">
@@ -3752,6 +3826,30 @@ export function mountWorkspaceAdministrationPage(
             : say("Currency deleted.", "ارز حذف شد."),
         );
         await reloadCurrencies();
+      })();
+      return;
+    }
+    const periodDelete = target.closest<HTMLElement>("[data-admin-period-delete]")?.dataset
+      .adminPeriodDelete;
+    if (periodDelete && canAdmin) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriod(transport, context, periodDelete);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period was not deleted", "دورهٔ مالی حذف نشد")} — ${periodFailure(say, result.error.code)}`,
+          );
+          await reloadPeriods();
+          return;
+        }
+        notice(
+          "ok",
+          `${say("Financial period deleted.", "دورهٔ مالی حذف شد.")} ${result.data.periodId}`,
+        );
+        await reloadPeriods();
       })();
       return;
     }
@@ -4376,7 +4474,7 @@ export function mountWorkspaceAdministrationPage(
         const result = await createFinancialPeriod(transport, context, state.periodDraft);
         state.busy = false;
         if (!result.ok) {
-          notice("error", `${say("Financial period was not saved", "دورهٔ مالی ذخیره نشد")} (${result.error.code})`);
+          notice("error", `${say("Financial period was not saved", "دورهٔ مالی ذخیره نشد")} — ${periodFailure(say, result.error.code)}`);
           render();
           return;
         }

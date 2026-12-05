@@ -1823,8 +1823,11 @@ and the Pages deploy all succeeded on the first run.
   editor, no role-to-user assignment, no custom roles and no per-project grant overrides.
 - Dictionaries are limited to five fixed codes and are not yet used as pickers by the document,
   cost, risk or issue windows; there is no bulk import/export, merge or reordering UI.
-- Financial periods support list and create only: no close/reopen action, no overlapping-period
-  detection across periods, and period boundaries do not gate cost or budget postings.
+- Financial periods list, create and delete: overlapping start and end dates are refused in both
+  stores (pp. 22-23), and a period that still holds past period actual data cannot be deleted
+  (p. 24); the Administration window offers that Delete command and repeats the rule when refused.
+  There is still no close/reopen action, no batch creation and no period calendar, and period
+  boundaries do not gate cost or budget postings.
 - Administration facts are SQLite-only with no Postgres mirror; deleting a dictionary entry hides
   its audit trail from the API, and the history route reads one entry at a time.
 - New labels are inline English/Persian rather than part of the eight-locale dictionary.
