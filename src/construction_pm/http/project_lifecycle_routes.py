@@ -5517,9 +5517,18 @@ class ProjectLifecycleHttpRoutes:
                                     password_policy_enabled=bool(policy_flag),
                                     # §6 view currency; an empty choice means the
                                     # base currency, which is the shipped default.
-                                    view_currency=str(
-                                        payload.get("view_currency", "")
-                                    ).strip().upper(),
+                                    # A body that never mentions the key comes from
+                                    # a dialog without that control, so it keeps the
+                                    # stored selection instead of wiping it.
+                                    view_currency=(
+                                        str(payload["view_currency"]).strip().upper()
+                                        if "view_currency" in payload
+                                        else self._administration_api.preferences(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            context=auth,
+                                        ).get("view_currency", "")
+                                    ),
                                     revision=expected,
                                 )
                                 return _admin_reply(
