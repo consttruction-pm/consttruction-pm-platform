@@ -10,6 +10,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
 from .p6_cost_account_repository import P6CostAccount, P6CostAccountApplicationService
 from .project_checkout import (
     ProjectCheckoutLease,
@@ -60,6 +61,8 @@ class P6CostAccountAPI:
     service: P6CostAccountApplicationService
     authorization_policy: AuthorizationPolicy
     checkout_lease: ProjectCheckoutLease | None = None
+    # G57530-01 §4 p. 39: Cost Account ID maximum characters.
+    id_lengths: P6IdLengthPolicy | None = None
 
     def create(
         self,
@@ -70,6 +73,9 @@ class P6CostAccountAPI:
         _require_scope(account.scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
         require_project_write_ownership(self.checkout_lease, account.scope, auth_context)
+        limits_or_defaults(
+            self.id_lengths, account.scope.tenant_id, account.scope.project_id
+        ).check("cost_account_id", account.account_id)
         return _dto(self.service.save(account))
 
     def get(

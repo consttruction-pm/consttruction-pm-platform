@@ -8,6 +8,7 @@ boolean-as-integer columns, ON CONFLICT + revision CAS) without a live server.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -380,9 +381,20 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     assert rekey_params[8] == ""  # view_currency stays unset
     # Migration step 33 put password_policy_enabled between the two currency
     # choices and the revision, so a re-key carries it (0 here: the read row had
-    # no policy) instead of dropping the flag, and the CAS revision is now 13th.
+    # no policy) instead of dropping the flag. The G57530-01 s4 ID Lengths tab is
+    # the 14th column, which moves the CAS parameter to index 14 - and a re-key
+    # has to carry the tab too: writing an empty blob here would silently reset
+    # every administrator-set maximum while renaming a currency.
     assert rekey_params[9] == 0  # password_policy_enabled
-    assert rekey_params[13] == 0  # expected_revision
+    assert json.loads(rekey_params[13]) == {  # id_lengths, defaults here
+        "wbs_code": 40,
+        "activity_id": 40,
+        "resource_id": 40,
+        "role_id": 40,
+        "cost_account_id": 40,
+        "project_id": 40,
+    }
+    assert rekey_params[14] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:

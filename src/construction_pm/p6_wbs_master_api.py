@@ -10,6 +10,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
 from .project_checkout import (
     ProjectCheckoutLease,
     require_project_write_ownership,
@@ -90,12 +91,22 @@ class P6WBSMasterAPI:
     repository: WBSMasterRepository
     authorization_policy: AuthorizationPolicy
     checkout_lease: ProjectCheckoutLease | None = None
+    # G57530-01 §4 p. 39: WBS Code maximum characters.
+    id_lengths: P6IdLengthPolicy | None = None
 
     def create(self, item: WBSMaster, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         _require_scope(item.scope, auth_context)
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_WRITE):
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, item.scope, auth_context)
+        # The tab has a single WBS field; CUBI keeps two typed identifiers on a
+        # WBS row - the id the register keys on and the code the WBS column
+        # shows - so the one maximum bounds both.
+        wbs_limits = limits_or_defaults(
+            self.id_lengths, item.scope.tenant_id, item.scope.project_id
+        )
+        for value in (item.wbs_id, item.code):
+            wbs_limits.check("wbs_code", value)
         return _dto(self.repository.save(item, expected_revision=0))
 
     def update(
@@ -115,6 +126,14 @@ class P6WBSMasterAPI:
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_WRITE):
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, item.scope, auth_context)
+        # The tab has a single WBS field; CUBI keeps two typed identifiers on a
+        # WBS row - the id the register keys on and the code the WBS column
+        # shows - so the one maximum bounds both.
+        wbs_limits = limits_or_defaults(
+            self.id_lengths, item.scope.tenant_id, item.scope.project_id
+        )
+        for value in (item.wbs_id, item.code):
+            wbs_limits.check("wbs_code", value)
         stored = self.repository.save(item, expected_revision=expected_revision)
         return _dto(stored, self.repository.list_milestones(item.scope, stored.wbs_id))
 

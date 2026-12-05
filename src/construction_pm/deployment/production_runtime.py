@@ -61,6 +61,7 @@ from ..p6_persisted_resource_leveling_resolver import (
 from ..form_builder_api import FormBuilderAPI
 from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
+from ..p6_id_lengths import policy_from_administration_store
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..security_profiles import SecurityProfileService, SecurityProfileStore
@@ -629,6 +630,12 @@ class ProductionRuntime:
         calendar_exception_repository = PostgresCalendarExceptionRepository(connection)
         obs_node_repository = PostgresP6OBSRepository(connection)
         obs_node_service = P6OBSApplicationService(obs_node_repository)
+        # G57530-01 §4 p. 39: the Admin Preferences ID Lengths tab, read
+        # live over the same store the Administration window writes.
+        administration_store = PostgresAdministrationStore(connection)
+        id_lengths_policy = policy_from_administration_store(
+            administration_store
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -749,7 +756,10 @@ class ProductionRuntime:
             resource_rate_repository, transaction_manager
         )
         resource_api = P6ResourceAPI(
-            resource_repository, policy, calendar_master_repository
+            resource_repository,
+            policy,
+            calendar_master_repository,
+            id_lengths=id_lengths_policy,
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
@@ -909,7 +919,10 @@ class ProductionRuntime:
             checkout_lease=checkout_lease,
         )
         activity_api = P6ActivityMasterAPI(
-            activity_repository, policy, checkout_lease=checkout_lease
+            activity_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
         # Cut/Copy/Paste/Delete is one transactional boundary over the same
         # activity and WBS repositories. The journal tables come from migration
@@ -968,7 +981,10 @@ class ProductionRuntime:
         # through the identical application services. Without this API the
         # router answers ROUTE_NOT_FOUND for every /exchange route.
         wbs_api = P6WBSMasterAPI(
-            wbs_repository, policy, checkout_lease=checkout_lease
+            wbs_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
         exchange_api = ExchangeAPI(
             ExchangeService(
@@ -1021,7 +1037,7 @@ class ProductionRuntime:
         )
         administration_api = AdministrationAPI(
             AdministrationApplicationService(
-                PostgresAdministrationStore(connection), policy, transaction_manager
+                administration_store, policy, transaction_manager
             ),
             security_profiles=administration_security,
             # Admin > Users edits the same ``identity_users`` rows the login path
@@ -1210,6 +1226,7 @@ class ProductionRuntime:
                 ),
                 policy,
                 checkout_lease=checkout_lease,
+                id_lengths=id_lengths_policy,
             ),
             p6_obs_node_api=P6OBSNodeAPI(obs_node_service, policy),
             p6_calendar_api=calendar_api,

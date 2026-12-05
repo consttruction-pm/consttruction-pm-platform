@@ -27,6 +27,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.transactions import TransactionManager
+from .p6_id_lengths import P6IdLengthError
 
 
 class AdministrationAuthorizationError(ValueError):
@@ -560,6 +561,10 @@ class AdministrationApplicationService:
                 # the password policy flag too; dropping it would silently clear
                 # the checkbox the Users window follows (G57530-01 p. 59).
                 password_policy_enabled=current.password_policy_enabled,
+                # Same reason as the flag above: a rebuild of the row has to
+                # carry the ID Lengths tab, or a rename would quietly widen it
+                # back to 40 (G57530-01 p. 39).
+                id_lengths=current.id_lengths,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -731,6 +736,10 @@ class AdministrationApplicationService:
                 # Choosing a display currency must not decide the password policy:
                 # the flag is carried over from the row that was just read.
                 password_policy_enabled=current.password_policy_enabled,
+                # Same reason as the flag above: a rebuild of the row has to
+                # carry the ID Lengths tab, or a rename would quietly widen it
+                # back to 40 (G57530-01 p. 39).
+                id_lengths=current.id_lengths,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -866,6 +875,12 @@ class AdministrationApplicationService:
         code = str(error)
         if isinstance(error, AdministrationAuthorizationError):
             category = "authorization"
+        elif isinstance(error, P6IdLengthError):
+            # G57530-01 §4 p. 39 gives the range (1-40) and G57535-02 p. 608
+            # the six fields, so the dialog can mark the box it refused rather
+            # than answer with a form-level request error.
+            category = "validation"
+            code = error.code
         elif isinstance(error, AdministrationPersistenceError):
             if code.endswith("_NOT_FOUND"):
                 category = "not_found"

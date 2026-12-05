@@ -13,6 +13,7 @@ from .application.authorization import (
 )
 from .activity_master_repository import ActivityMaster, ActivityMasterRepository
 from .backend_p0.models import BackendScope
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
 from .project_checkout import (
     ProjectCheckoutLease,
     require_project_write_ownership,
@@ -88,6 +89,8 @@ class P6ActivityMasterAPI:
     repository: ActivityMasterRepository
     authorization_policy: AuthorizationPolicy
     checkout_lease: ProjectCheckoutLease | None = None
+    # G57530-01 §4 p. 39: Admin Preferences, ID Lengths tab.
+    id_lengths: P6IdLengthPolicy | None = None
 
     def create(
         self,
@@ -99,6 +102,9 @@ class P6ActivityMasterAPI:
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_WRITE):
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, activity.scope, auth_context)
+        limits_or_defaults(
+            self.id_lengths, activity.scope.tenant_id, activity.scope.project_id
+        ).check("activity_id", activity.activity_id)
         return _dto(self.repository.save(activity, expected_revision=0))
 
     def update(
@@ -118,6 +124,11 @@ class P6ActivityMasterAPI:
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_WRITE):
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, activity.scope, auth_context)
+        # The guide's Note: a lowered maximum blocks the next edit of an
+        # existing code too, without touching the stored row.
+        limits_or_defaults(
+            self.id_lengths, activity.scope.tenant_id, activity.scope.project_id
+        ).check("activity_id", activity.activity_id)
         return _dto(self.repository.save(activity, expected_revision=expected_revision))
 
     def get(

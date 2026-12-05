@@ -10,6 +10,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
 from .calendar_master_repository import CalendarMasterRepository
 from .p6_resource_master_repository import (
     P6Resource,
@@ -75,6 +76,8 @@ class P6ResourceAPI:
     repository: P6ResourceRepository
     authorization_policy: AuthorizationPolicy
     calendar_repository: CalendarMasterRepository
+    # G57530-01 §4 p. 39: Resource ID maximum characters.
+    id_lengths: P6IdLengthPolicy | None = None
 
     def _validate_calendar(self, resource: P6Resource) -> None:
         if resource.calendar_id is None:
@@ -125,6 +128,9 @@ class P6ResourceAPI:
             raise ValueError("RESOURCE_ALREADY_EXISTS")
         self._validate_calendar(resource)
         self._validate_parent(resource)
+        limits_or_defaults(
+            self.id_lengths, resource.tenant_id, resource.project_id
+        ).check("resource_id", resource.resource_id)
         return _dto(self.repository.save(resource))
 
     def update(
@@ -143,6 +149,9 @@ class P6ResourceAPI:
         resource.validate()
         self._validate_calendar(resource)
         self._validate_parent(resource)
+        limits_or_defaults(
+            self.id_lengths, resource.tenant_id, resource.project_id
+        ).check("resource_id", resource.resource_id)
         return _dto(
             self.repository.save(resource, expected_revision=expected_revision)
         )

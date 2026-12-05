@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .application.authorization import AuthorizationContext, AuthorizationError, AuthorizationPolicy, Permission
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
 from .p6_role_repository import P6Role, P6RoleRepository, role_tree_order
 
 P6_ROLE_API_VERSION = "p6-role-api.v1"
@@ -50,6 +51,8 @@ def _dto(role: P6Role) -> dict[str, Any]:
 class P6RoleAPI:
     repository: P6RoleRepository
     authorization_policy: AuthorizationPolicy
+    # G57530-01 §4 p. 39: Role ID maximum characters.
+    id_lengths: P6IdLengthPolicy | None = None
 
     def _validate_parent(self, role: P6Role) -> None:
         if role.parent_role_id is None:
@@ -80,6 +83,9 @@ class P6RoleAPI:
             # uses PATCH with the expected revision for every change.
             raise ValueError("ROLE_ALREADY_EXISTS")
         self._validate_parent(role)
+        limits_or_defaults(
+            self.id_lengths, role.tenant_id, role.project_id
+        ).check("role_id", role.role_id)
         return _dto(self.repository.save(role))
 
     def update(self, role: P6Role, *, expected_revision: int, auth_context: AuthorizationContext) -> dict[str, Any]:
@@ -89,6 +95,9 @@ class P6RoleAPI:
             raise ValueError("ROLE_REVISION_REQUIRED")
         role.validate()
         self._validate_parent(role)
+        limits_or_defaults(
+            self.id_lengths, role.tenant_id, role.project_id
+        ).check("role_id", role.role_id)
         return _dto(self.repository.save(role, expected_revision=expected_revision))
 
     def delete(

@@ -71,6 +71,7 @@ from construction_pm.risk_api import RiskAPI
 from construction_pm.report_api import ReportAPI
 from construction_pm.project_closeout import ProjectCloseoutAPI
 from construction_pm.administration_api import AdministrationAPI
+from construction_pm.p6_id_lengths import P6IdLengthPolicy
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
 from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
@@ -184,6 +185,10 @@ def build_project_lifecycle_wsgi_app(
     report_api: ReportAPI | None = None,
     closeout_api: ProjectCloseoutAPI | None = None,
     administration_api: AdministrationAPI | None = None,
+    # G57530-01 §4 p. 39: Admin Preferences, ID Lengths tab. The policy
+    # reads the stored row per write, so a saved maximum applies to the
+    # next added or edited code.
+    id_lengths_policy: P6IdLengthPolicy | None = None,
     exchange_api: ExchangeAPI | None = None,
     central_audit_api: CentralAuditAPI | None = None,
     central_audit_recorder: CentralAuditRecorder | None = None,
@@ -363,6 +368,7 @@ def build_project_lifecycle_wsgi_app(
             activity_master_repository,
             authorization_policy,
             checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
     )
     if (
@@ -393,6 +399,7 @@ def build_project_lifecycle_wsgi_app(
             wbs_master_repository,
             authorization_policy,
             checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
     )
     relationship_api = (

@@ -206,6 +206,7 @@ from ..administration_persistence import (
     AdministrationPreferences,
     DictionaryEntry,
 )
+from ..p6_id_lengths import IdLengths, P6IdLengthError
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
 from ..cost_persistence import (
@@ -2093,6 +2094,20 @@ class ProjectLifecycleHttpRoutes:
                 except ProjectCheckoutConflict as exc:
                     return self._error(
                         409, exc.code, "error.project.checkout_conflict"
+                    )
+                except P6IdLengthError as exc:
+                    # G57530-01 §4 p. 39: the Cost Account ID maximum refused
+                    # this add, which is a different answer from a malformed
+                    # form and names the field that has to change.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "length": exc.length,
+                        },
                     )
                 except ValueError:
                     return self._error(400, "P6_COST_ACCOUNT_REQUEST_INVALID", "error.request.invalid")
@@ -5767,17 +5782,29 @@ class ProjectLifecycleHttpRoutes:
                                     raise ValueError("INVALID_ADMIN_REVISION")
                                 # "Enable Password Policy" is absent from a payload
                                 # that does not show the checkbox, which means
-                                # "unchanged" rather than "off" (p. 59).
+                                # "unchanged" rather than "off" (p. 59). The ID
+                                # Lengths tab (p. 39) follows the same rule: a
+                                # payload that does not show a field keeps the
+                                # stored maximum instead of resetting it to 40.
                                 policy_flag = payload.get("password_policy_enabled")
-                                if policy_flag is None:
+                                raw_id_lengths = payload.get("id_lengths")
+                                if policy_flag is None or raw_id_lengths is None:
                                     current = self._administration_api.preferences(
                                         tenant_id=context.tenant_id,
                                         project_id=context.project_id,
                                         context=auth,
                                     )
-                                    policy_flag = current.get(
-                                        "password_policy_enabled", False
-                                    )
+                                    if "code" in current and "category" in current:
+                                        # A failed read is not an empty tab.
+                                        # Saving defaults over it would clear a
+                                        # maximum the operator never touched.
+                                        return _admin_reply(current)
+                                    if policy_flag is None:
+                                        policy_flag = current.get(
+                                            "password_policy_enabled", False
+                                        )
+                                    if raw_id_lengths is None:
+                                        raw_id_lengths = current.get("id_lengths")
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5800,6 +5827,9 @@ class ProjectLifecycleHttpRoutes:
                                     view_currency=str(
                                         payload.get("view_currency", "")
                                     ).strip().upper(),
+                                    id_lengths=IdLengths.merged(
+                                        IdLengths.defaults(), raw_id_lengths
+                                    ),
                                     revision=expected,
                                 )
                                 return _admin_reply(
@@ -6072,6 +6102,19 @@ class ProjectLifecycleHttpRoutes:
                                 )
                             return self._error(
                                 400, "ADMIN_REQUEST_INVALID", "error.request.invalid"
+                            )
+                        except P6IdLengthError as exc:
+                            # The tab names the field it refused, so the answer
+                            # carries the field instead of a form-level code.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "kind": exc.kind,
+                                    "limit": exc.limit,
+                                    "length": exc.length,
+                                },
                             )
                         except (TypeError, ValueError, ArithmeticError):
                             return self._error(

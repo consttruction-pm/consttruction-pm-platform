@@ -17,6 +17,8 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Protocol
 
+from .p6_id_lengths import ID_LENGTH_KINDS, IdLengths
+
 # G57530-01 §5 p.45: the WBS category has one administrative name and the
 # guide's default is "Project Phase".
 WBS_CATEGORY_DEFAULT_NAME = "Project Phase"
@@ -297,6 +299,10 @@ class AdministrationPreferences:
     wbs_category_name: str = PREFERENCE_DEFAULTS["wbs_category_name"]
     view_currency: str = ""
     password_policy_enabled: bool = PREFERENCE_DEFAULTS["password_policy_enabled"]
+    # G57530-01 §4 p. 39: the ID Lengths tab of the same dialog sets the maximum
+    # characters per code. One JSON cell keeps the six fields beside the record
+    # instead of widening the table for six integers.
+    id_lengths: IdLengths = field(default_factory=IdLengths.defaults)
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -342,6 +348,14 @@ class AdministrationPreferences:
         # payload cannot smuggle a truthy string into the policy flag (p. 59).
         if not isinstance(self.password_policy_enabled, bool):
             raise AdministrationPersistenceError("INVALID_ADMIN_PASSWORD_POLICY")
+        # p. 39 gives the range the tab accepts; a value outside it never
+        # reaches the row, so the write paths can trust what they read.
+        for kind in ID_LENGTH_KINDS:
+            value = getattr(self.id_lengths, kind)
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise AdministrationPersistenceError("INVALID_ADMIN_ID_LENGTH")
+            if not 1 <= value <= 40:
+                raise AdministrationPersistenceError("ADMIN_ID_LENGTH_OUT_OF_RANGE")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -355,6 +369,7 @@ class AdministrationPreferences:
             "wbs_category_name": self.wbs_category_name,
             "view_currency": self.view_currency,
             "password_policy_enabled": self.password_policy_enabled,
+            "id_lengths": self.id_lengths.as_dict(),
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1037,6 +1052,7 @@ class SQLiteAdministrationStore:
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                id_lengths TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1123,6 +1139,11 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 0"
             )
+        if "id_lengths" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN id_lengths TEXT NOT NULL DEFAULT '{}'"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1147,7 +1168,8 @@ class SQLiteAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      password_policy_enabled, revision, updated_at, updated_by
+                      password_policy_enabled, revision, updated_at, updated_by,
+                      id_lengths
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1170,6 +1192,7 @@ class SQLiteAdministrationStore:
             revision=row[8],
             updated_at=row[9],
             updated_by=row[10],
+            id_lengths=IdLengths.from_json(row[11]),
         )
 
     def write_preferences(
@@ -1202,8 +1225,8 @@ class SQLiteAdministrationStore:
                         date_display, decimal_places, fiscal_year_start_month,
                         wbs_category_name, view_currency,
                         password_policy_enabled, revision, updated_at,
-                        updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        updated_by, id_lengths)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1213,6 +1236,7 @@ class SQLiteAdministrationStore:
                        wbs_category_name = excluded.wbs_category_name,
                        view_currency = excluded.view_currency,
                        password_policy_enabled = excluded.password_policy_enabled,
+                       id_lengths = excluded.id_lengths,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1230,6 +1254,7 @@ class SQLiteAdministrationStore:
                     revision,
                     stamp,
                     actor,
+                    preferences.id_lengths.to_json(),
                 ),
             )
             self._append_audit(
@@ -1254,6 +1279,7 @@ class SQLiteAdministrationStore:
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
+            id_lengths=preferences.id_lengths,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2071,6 +2097,7 @@ class PostgresAdministrationStore:
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                id_lengths TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2150,6 +2177,8 @@ class PostgresAdministrationStore:
             " EXISTS wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase'",
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS view_currency TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS id_lengths TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -2163,7 +2192,8 @@ class PostgresAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      password_policy_enabled, revision, updated_at, updated_by
+                      password_policy_enabled, revision, updated_at, updated_by,
+                      id_lengths
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2186,6 +2216,7 @@ class PostgresAdministrationStore:
             revision=row[8],
             updated_at=row[9],
             updated_by=row[10],
+            id_lengths=IdLengths.from_json(row[11]),
         )
 
     def write_preferences(
@@ -2209,8 +2240,9 @@ class PostgresAdministrationStore:
                    (tenant_id, project_id, currency, unit_of_measure,
                     date_display, decimal_places, fiscal_year_start_month,
                     wbs_category_name, view_currency,
-                    password_policy_enabled, revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    password_policy_enabled, revision, updated_at, updated_by,
+                    id_lengths)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2220,6 +2252,7 @@ class PostgresAdministrationStore:
                    wbs_category_name = EXCLUDED.wbs_category_name,
                    view_currency = EXCLUDED.view_currency,
                    password_policy_enabled = EXCLUDED.password_policy_enabled,
+                   id_lengths = EXCLUDED.id_lengths,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2238,6 +2271,7 @@ class PostgresAdministrationStore:
                 revision,
                 stamp,
                 actor,
+                preferences.id_lengths.to_json(),
                 expected_revision,
             ),
         )
@@ -2267,6 +2301,7 @@ class PostgresAdministrationStore:
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
+            id_lengths=preferences.id_lengths,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
