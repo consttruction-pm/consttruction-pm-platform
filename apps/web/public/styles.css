@@ -9546,6 +9546,19 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-priv-row em { color: #7a6a1f; font-size: 8.5px; font-style: normal; }
 .cp-p6 .cp-priv-row code { margin-inline-start: auto; color: #8494a8; font-size: 8.5px; }
 .cp-p6 .cp-priv-row[data-admin-priv-blocked] span { text-decoration: underline dotted #b08a2e; }
+/* Admin > Users (G57530-01 pp. 73-76): the account list, its tabs and the Count panel. */
+.cp-p6 .cp-users-layout { grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); }
+.cp-p6 .cp-user-login { font-family: Consolas, "Courier New", monospace; font-size: 8.5px; }
+.cp-p6 .cp-security-profiles button .cp-user-login { color: #8494a8; }
+.cp-p6 .cp-user-filters { display: grid; gap: 4px; margin-bottom: 6px; }
+.cp-p6 .cp-user-filters label { display: flex; flex-direction: column; gap: 2px; color: #52657a; font-size: 8.5px; }
+.cp-p6 .cp-user-filters input, .cp-p6 .cp-user-filters select { min-height: 22px; padding: 2px 5px; border: 1px solid #cbd5e1; border-radius: 2px; background: #fff; color: #31465e; font: inherit; font-size: 9px; }
+.cp-p6 .cp-user-counts { margin-top: 6px; padding: 5px 6px; border: 1px solid #dbe3ec; background: #fff; }
+.cp-p6 .cp-user-count-row { color: #52657a; font-size: 8.5px; line-height: 1.5; }
+.cp-p6 .cp-user-count-row strong { color: #31465e; }
+.cp-p6 .cp-users-layout .cp-security-detail input, .cp-p6 .cp-users-layout .cp-security-detail select { min-height: 24px; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 2px; background: #fff; color: #31465e; font: inherit; font-size: 9px; }
+.cp-p6 .cp-users-layout .cp-security-detail input[readonly] { background: #f1f5f9; color: #64748b; }
+.cp-p6 .cp-users-layout .cp-security-detail input:disabled, .cp-p6 .cp-users-layout .cp-security-detail select:disabled { background: #f8fafc; color: #94a3b8; }
 @media(max-width:900px){.cp-p6 .cp-security-layout{grid-template-columns:minmax(0,1fr)}}
 
 /* Stage F3 — Import / Export window */

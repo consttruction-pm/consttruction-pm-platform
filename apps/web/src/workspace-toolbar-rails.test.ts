@@ -245,10 +245,16 @@ test("disabled commands expose a reason and administrator commands respect the r
   assert.ok(toolbarCommandDisabledReason(permissions, context({ capabilities: { ...context().capabilities, canAdminister: false } })));
   assert.equal(toolbarCommandDisabledReason(permissions, context()), null);
 
-  // Commands without a server contract stay disabled for everyone and say so.
+  // G57530-01 pp. 73-76: the Users rail button reaches the shipped account window,
+  // so it is enabled for an administrator and disabled for everyone else.
   const users = toolbarCommand("enterprise.users");
   assert.ok(users);
-  assert.ok(toolbarCommandDisabledReason(users, context()));
+  assert.equal(toolbarCommandDisabledReason(users, context()), null, "Users is still disabled for an administrator");
+  assert.deepEqual(users.target, { kind: "command", command: "admin.users" });
+  assert.ok(
+    toolbarCommandDisabledReason(users, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to run the users command",
+  );
 
   // Chapter 2 audit: Baselines and Security Profiles are not missing services. The Cost
   // page stores and captures baselines, and the Permission Matrix tab is the shipped
@@ -462,9 +468,12 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   assert.match(markup.left, /cp-tool-rail-menu/);
   assert.match(markup.right, /cp-tool-rail-menu/);
 
-  // Disabled commands keep their label but carry no target attribute, so a
-  // click cannot fire a command that is not available. The former Enterprise
-  // placeholders now live under the role-gated Administrator family.
-  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"[^>]*>/);
-  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-desktop-command=/);
+  // G57530-01 pp. 73-76: Users shipped as the Administration window's account tab,
+  // so the rail button carries that command instead of a disabled placeholder.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-desktop-command="admin\.users"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"/);
+  // Commands still without a server contract keep their label but carry no target
+  // attribute, so a click cannot fire a command that is not available.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.currencies"[^>]*data-tool-disabled="true"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.currencies"[^>]*data-desktop-command=/);
 });
