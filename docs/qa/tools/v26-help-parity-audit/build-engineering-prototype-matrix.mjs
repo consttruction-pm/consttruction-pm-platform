@@ -153,9 +153,9 @@ const CAPABILITY = [
   [/^Open a tracking layout|^Expand all information in a tracking layout|^Collapse all information in a tracking layout|^Hide or show the (top|bottom|left).*tracking|Change the table font.*tracking|^Modify a column's title, width, and alignment|^Filter a tracking layout|^Group and sort a tracking layout/i, "PARTIAL", "A45 A52 A68", "Tracking layouts render from the same rows, timescale and density setting; the four-pane tracking window arrangement is product chrome."],
   [/^Display (project|resource) data as a profile|^Select spreadsheet data fields|^Modify a spreadsheet field title|profile legend|profile's background lines|resource availability in a profile|resource limits and overallocation|resource overtime|past period actuals in a profile|Specify a (project|resource) profile/i, "REMAINING", "", "Profiles and usage spreadsheets are Resources-workspace surfaces."],
 
-  [/^Change the work breakdown structure table display/i, "VERIFIED", "A01 A02 A03 A05 A06 A09 A41 A48", "WBS table shows the real hierarchy with per-branch Expand/Collapse; collapsing hides every descendant and expanding restores the same order."],
+  [/^Change the work breakdown structure table display/i, "VERIFIED", "A01 A02 A03 A05 A06 A09 A41 A48 A69 A70", "WBS table shows the real hierarchy with per-branch Expand/Collapse; collapsing hides every descendant and expanding restores the same order. On a phone the standalone explorer renders the same hierarchy as 19 cards with no horizontal overflow (A69) and the same collapse/Expand-All behaviour (A70)."],
   [/^Change the work breakdown structure chart display/i, "VERIFIED", "A01 A07 A08 A10", "Gantt mirrors the WBS structure: collapsed subtrees disappear and summary bar counts follow the visible levels."],
-  [/^View the WBS$|^Display work breakdown structure details/i, "VERIFIED", "A01 A03", "Four WBS levels render with code, indent and roll-up statistics."],
+  [/^View the WBS$|^Display work breakdown structure details/i, "VERIFIED", "A01 A03 A69", "Four WBS levels render with code, indent and roll-up statistics; on a phone the same 19 nodes render as cards with those fields, without the 820px table."],
   [/^Work Breakdown Structure$|^Defining the WBS$/i, "VERIFIED", "A01 A03 A04", "WBS and Activity are distinct row types over one shared model."],
   [/^Using a WBS for top-down planning|^Using weighted milestones|^WBS status types|^Determine a WBS element/i, "PARTIAL", "A01 A10", "Roll-up dates, duration, cost, weighted %T and criticality are computed per element; the status-type workflow itself is product data."],
   [/^Move around the WBS chart/i, "VERIFIED", "A42 A49", "The WBS tree scrolls with the grid and keeps its sticky header."],
@@ -396,7 +396,7 @@ const BLOCKING = [
   ["Resources and costs readable beside the schedule", /^View resources$/, []],
   ["Progress fields editable in Details and reflected in the row", /^Update progress for individual activities/, ["A15"]],
   ["Refresh and project return preserve the structure", /^Open a project$/, []],
-  ["Mobile keeps the full toolbox with an adapted layout", /^$/, ["A42 A43 A44 A45"]],
+  ["Mobile keeps the full toolbox with an adapted layout", /^$/, ["A42 A43 A44 A45 A69 A70"]],
   ["EN-LTR and FA-RTL with the official identity, Gantt time-directed", /^$/, ["A49"]],
 ];
 const findByTitle = (re) => rows.find((r) => re.test(r.title));
@@ -534,11 +534,15 @@ __cubiEngFresh();
 __cubiEngRun({ phase: "main" });   // 60 checks; poll __cubiEngProgress() until done
 // reload the page, re-inject the harness, then run the phases that need a real reload:
 __cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars
-__cubiEngRun({ phase: "mobile" }); // device buttons -> card list, card collapse, drawer, mobile Gantt
+__cubiEngRun({ phase: "mobile" }); // device buttons -> cards (workspace and WBS explorer), collapse, drawer, Gantt
 __cubiEngRun({ phase: "rtl" });    // FA-RTL + dark, Gantt stays time-directed
 __cubiEngRun({ phase: "nudge" });  // density reaches the grid row height and cell padding
 __cubiEngResults();                // [{ id, name, pass, detail, steps }] – steps is the recorded click path
 \`\`\`
+
+Inject the harness only after the page has mounted (the grid has rows). The checks act on the live
+DOM, so a phase started against a half-loaded shell fails every assertion at once — 71/71 in the
+committed run means 71/71 against the rendered workspace.
 
 \`\`\`bash
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs          # write TSV + this page

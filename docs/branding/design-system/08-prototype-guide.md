@@ -120,7 +120,7 @@ Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, 
 | 11 mobile/tablet/accessibility assertions | **11 pass** |
 | Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
 | A4 print PDF | Generated, 1 file |
-| Engineering functional suite — 69 in-page checks (A01–A68) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **69/69 pass**, 0 page errors, 0 console errors/warnings, no 4xx/5xx |
+| Engineering functional suite — 71 in-page checks (A01–A70) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **71/71 pass**, 0 page errors, 0 console errors/warnings, 60 network requests (final load 14) with no 4xx/5xx |
 | Official preview login reference | Captured, HTTP 200, no authentication |
 
 Reproduce screenshots/checks from the repository with any Playwright-capable environment;
@@ -138,7 +138,9 @@ by pasting it into the prototype page — phase-by-phase commands are in
   beyond the fixed 17-activity demo.
 - Gantt bar-to-bar keyboard navigation and a chart data-table toggle are not implemented.
 - The mobile experience is inspection/review focused; editing remains desktop-first. The card
-  layout is the Activities workspace (cards, drawer, labelled Gantt); the standalone WBS
-  explorer page keeps its table on a phone and scrolls it.
+  layout covers both hierarchy surfaces — the Activities workspace (cards, drawer, labelled
+  Gantt) and the standalone WBS explorer, which swaps its 820px table for the same cards on a
+  phone (`A69`, `A70`). Mobile geometry in the acceptance run is measured box-relative, because
+  an unattached automation tab reports a 0×0 viewport.
 - Screen-reader testing on NVDA/JAWS/VoiceOver and real hardware has not been performed.
 - The prototype is not merged or deployed and must not be treated as production code.

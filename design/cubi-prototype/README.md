@@ -73,7 +73,7 @@ __cubiEngFresh();                    // clear stored prefs + session state + pri
 // reload, re-inject, then one phase at a time:
 __cubiEngRun({ phase: "main" });     // 60 checks: structure, views, details, relationships, clipboard
 __cubiEngRun({ phase: "reload" });   // persistence of collapsed branches, toolbars, session edits
-__cubiEngRun({ phase: "mobile" });   // device switch → cards, card collapse, drawer, mobile Gantt
+__cubiEngRun({ phase: "mobile" });   // device switch → cards (workspace + WBS explorer), collapse, drawer, Gantt
 __cubiEngRun({ phase: "rtl" });      // FA-RTL + dark, Gantt stays time-directed
 __cubiEngRun({ phase: "nudge" });    // density reaches row height and cell padding
 __cubiEngProgress();                 // { phase, count, total, done, pass, fail, stored, pageErrors }

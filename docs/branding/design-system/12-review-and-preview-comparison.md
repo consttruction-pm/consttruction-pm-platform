@@ -66,7 +66,7 @@ the repository’s existing reviewer screenshots and current code.
 | Themes | Six workspace skins (classic, modern, graphite, arctic, copper, midnight) | Two complete base themes + four context accents | Prevents component fragmentation; product decision on migrating skins is open (D-06/D-07) |
 | RTL Gantt | Screenshots show mirrored table/chart context; current scheduling conventions vary | Table mirrors; Gantt stays chronological LTR; scroll container forced LTR so it opens at project start | Reading time backwards is unsafe for engineering; this is a deliberate, documented rule |
 | Details | Bottom grid with many tabs | Side drawer with four primary tabs, evidence note, read-only footer | Keeps the Gantt visible while inspecting; mobile becomes full-screen |
-| Mobile | Desktop-first shell | Purpose-built activity cards, bottom navigation, full-screen drawer, scrollable Gantt | A 13-column table at 430px is not usable; review tasks remain possible |
+| Mobile | Desktop-first shell | Purpose-built WBS and activity cards (workspace and the standalone explorer), bottom navigation, full-screen drawer, scrollable Gantt | A 13-column table at 430px is not usable; review tasks remain possible |
 | AI | Existing assistant chrome and cartoon avatar asset | Geometric C mark, evidence table, uncertainty, proposal + confirmation, no mascot | Mission requires a professional, non-mascot, evidence-led assistant (D-02) |
 | Brand philosophy | Not visible in login | One understated line on Workbench, localized | Mission allows selected brand moments, not every screen |
 | Reports | Existing report views | Paper layout with metadata, legends, footnotes, A4 print CSS | Formal, evidence-led output with explicit provenance |
@@ -100,7 +100,7 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
-| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 69 checks over WBS/grid/Gantt, details, relationships and the register, codes and UDFs, command bar and toolbars, clipboard, reload persistence, mobile cards, RTL and density — every check clicks a real control and records the path in `steps` | **69/69 pass**, 0 page errors, 0 console errors/warnings, 31 network requests with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A68 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 71 checks over WBS/grid/Gantt, details, relationships and the register, codes and UDFs, command bar and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks a real control and records the path in `steps` | **71/71 pass**, 0 page errors, 0 console errors/warnings, 60 network requests over the run (14 on the final load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A70 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
 | Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **74 verified / 260 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
@@ -126,9 +126,11 @@ temporary tooling.
   engine, and clearly labelled.
 - **AI:** no backend, model, retrieval, execution, audit or permission integration.
 - **Scheduling writes:** drag, relationship edit, baseline set and delete are disabled.
-- **Mobile WBS explorer:** the card layout (`A42`–`A45`) is the Activities workspace. The
-  standalone WBS explorer page keeps the desktop table on a phone and scrolls it; a card variant
-  there is not built, so no mobile claim is made for that page.
+- **Mobile geometry:** the acceptance tab runs unattached, so `window.innerWidth`/`innerHeight`
+  read 0 and viewport-relative rects are not usable there. Every mobile assertion is measured
+  box-relative (a container's own `scrollWidth` vs `clientWidth`, a card edge against its list
+  edge) and the check prints the box sizes, so a zero-width measurement cannot pass silently.
+  Physical phone/tablet testing is still not performed.
 - **Enterprise:** flat demo portfolio; no invented org hierarchy or role model.
 - **Logo:** dark-theme presentation depends on a white plate until an authorised variant.
 - **Existing cartoon avatar:** conflicts with the AI specification; retirement is an open
@@ -201,8 +203,10 @@ coverage was turned into a generated matrix instead of a narrative claim.
   Copy/Cut → Paste and Delete change name, % complete and cost **in the session only**, every
   touched cell is marked, a session chip counts the edits with Undo beside it, and a reload
   drops all of it back to the shipped values (`A60`–`A64`).
-- Mobile keeps the whole toolbox: horizontally scrollable command bar, WBS/activity cards,
-  drawer details with tabs, labelled Gantt with summary bars (`A42`–`A45`).
+- Mobile keeps the whole toolbox on both hierarchy surfaces: horizontally scrollable command bar,
+  WBS/activity cards, drawer details with tabs, labelled Gantt with summary bars (`A42`–`A45`),
+  and the standalone WBS explorer rendering the same 19 nodes as cards instead of its 820px
+  table, with working per-branch collapse and Expand All (`A69`, `A70`).
 - English LTR and Persian RTL both render the workspace; the Gantt stays time-directed while
   the table mirrors (`A49`).
 
@@ -233,6 +237,11 @@ two measurement bugs in the harness itself rather than in the prototype: the dev
 being read before the click landed, and row height was measured on a `<tr>` in a pane that the
 Gantt-only view keeps hidden — both checks now confirm `body[data-device]` and measure a laid-out
 data cell (`A42`–`A45`, `A68`).
+The gap recorded as D-35 is closed the same way instead of being documented away: the standalone
+WBS explorer now renders the shared hierarchy card on a phone (`wbsCard()` in
+`assets/js/screens-eng.js`, four `body[data-device="mobile"]` rules in `assets/css/engineering.css`)
+and `A69`/`A70` prove the 19 cards lay out inside their list with no horizontal overflow and that
+collapsing CW-200 takes its four child branches out until Expand All restores them.
 
 **What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
 [11](11-decision-log.md) as approval items: the write contract behind every add/edit/delete
