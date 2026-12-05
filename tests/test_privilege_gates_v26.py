@@ -31,16 +31,25 @@ from construction_pm.application.authorization import (
 )
 from construction_pm.privilege_gates import (
     BRIDGE_PERMISSION,
+    ENGINEERING_MODULE,
+    ENGINEERING_PATH_PREFIXES,
     GATE_RULES,
+    MODULE_DENIED,
+    MODULE_HELP_PAGE,
+    MODULE_V26_PAGE,
     PRIVILEGE_DENIED,
     RoutePrivilege,
     _V26_PAGES,
     denial_detail,
     evaluate_gate,
+    evaluate_module_gate,
+    is_engineering_path,
+    module_denial_detail,
     route_privilege,
 )
 from construction_pm.security_privileges import (
     GLOBAL_SCOPE,
+    MODULES,
     PRIVILEGE_BY_KEY,
     PROJECT_SCOPE,
 )
@@ -413,3 +422,129 @@ def test_the_denial_says_which_box_is_missing_and_where_it_is_documented() -> No
     assert detail["v26_page"] == 492
     assert detail["reason"] == "profile-denied"
     assert PRIVILEGE_DENIED == "PRIVILEGE_DENIED"
+
+
+# ---------------------------------------------------- module access (p. 60)
+
+CHAPTER_START = 478
+
+
+class _FakeModules:
+    """The one answer the module gate asks of the profile service."""
+
+    def __init__(self, stored: dict[str, bool] | None = None) -> None:
+        self.stored = {} if stored is None else stored
+        self.asked: list[str] = []
+
+    def stored_module_access(self, target: TargetUser) -> dict[str, bool]:
+        self.asked.append(target.user_id)
+        return dict(self.stored)
+
+
+def _module_gate(stored: dict[str, bool] | None, *, owner: bool = False):
+    return evaluate_module_gate(
+        module_key=ENGINEERING_MODULE,
+        target=_target(owner=owner),
+        service=_FakeModules(stored),
+    )
+
+
+def test_the_owner_enters_even_when_the_tab_cleared_every_module() -> None:
+    """Invariant 1 again: no row this surface writes can lock the owner out."""
+
+    decision = _module_gate({"engineering": False, "enterprise": False}, owner=True)
+    assert (decision.allowed, decision.reason) == (True, "platform-owner")
+
+
+def test_an_account_the_module_tab_never_touched_keeps_entering() -> None:
+    """Rows only appear once Admin > Users writes them; a seated identity has none.
+
+    Without this bridge the change would turn every pre-existing login into a
+    refusal the moment the gate ships.
+    """
+
+    assert _module_gate({}).reason == "legacy-module-bridge"
+    assert _module_gate({}).allowed is True
+
+
+def test_a_cleared_checkbox_is_a_refusal_and_a_ticked_one_is_not() -> None:
+    denied = _module_gate({"engineering": False})
+    assert (denied.allowed, denied.reason) == (False, "module-denied")
+    # Enterprise being ticked does not open Engineering.
+    other = _module_gate({"engineering": False, "enterprise": True})
+    assert other.allowed is False
+    granted = _module_gate({"engineering": True})
+    assert (granted.allowed, granted.reason) == (True, "module-granted")
+
+
+def test_without_a_module_store_nothing_is_enforced() -> None:
+    decision = evaluate_module_gate(
+        module_key=ENGINEERING_MODULE, target=_target(), service=None
+    )
+    assert (decision.allowed, decision.reason) == (True, "no-profile-store")
+
+
+def test_the_module_gate_cites_the_page_that_carries_the_checkbox() -> None:
+    """p. 480 of the committed help: "mark the checkbox … enables the user to
+    access the application", which is what MODULE_V26_PAGE records."""
+
+    pages = io.open(HELP_TEXT, encoding="utf-8", errors="replace").read().split("\f")
+    body = pages[MODULE_V26_PAGE - 1]
+    assert "Module Access tab" in body
+    assert "mark the checkbox" in body
+    assert "enables the user" in body
+    assert "Managing User Security (P6 Professional Only)" in body
+    assert CHAPTER_START <= MODULE_V26_PAGE <= CHAPTER_END
+    assert MODULE_HELP_PAGE == 60
+    assert MODULE_DENIED == "MODULE_ACCESS_DENIED"
+
+
+def test_the_module_denial_names_the_module_and_where_to_change_it() -> None:
+    service = _FakeModules({"engineering": False})
+    decision = evaluate_module_gate(
+        module_key=ENGINEERING_MODULE, target=_target(), service=service
+    )
+    detail = module_denial_detail(ENGINEERING_MODULE, decision)
+    assert detail["module"] == "engineering"
+    assert detail["module_label"] == "Engineering"
+    assert detail["route"] == "/app"
+    assert detail["help_document"] == "G57530-01"
+    assert detail["help_page"] == 60
+    assert detail["v26_help_document"] == "G57535-02"
+    assert detail["v26_page"] == 480
+    assert detail["reason"] == "module-denied"
+    assert service.asked == ["u-2"]
+
+
+def test_the_module_catalogue_and_the_gate_agree_on_keys() -> None:
+    assert ENGINEERING_MODULE in {module.key for module in MODULES}
+    assert {module.key for module in MODULES} == {"engineering", "enterprise"}
+
+
+@pytest.mark.parametrize(
+    "path, engineering",
+    [
+        ("/api/projects", True),
+        ("/api/projects/p1/p6/activities", True),
+        ("/api/projects/p1/administration/users", True),
+        ("/api/shared-projects", True),
+        ("/api/organization/forms", True),
+        ("/api/audit", True),
+        ("/api/v1/schedule/query", True),
+        ("/api/v1/sync/mutations", True),
+        ("/api/v2/workspace/control-room/read", True),
+        # Sign-in state stays reachable: an account that may not enter must still
+        # be able to see who it is and to sign out.
+        ("/api/session", False),
+        ("/api/session/logout", False),
+        ("/health", False),
+        ("/api/projects-archive/p1/p6/wbs", False),
+        ("/app", False),
+    ],
+)
+def test_the_gate_covers_the_environment_and_not_the_sign_in_state(
+    path: str, engineering: bool
+) -> None:
+    assert is_engineering_path(path) is engineering
+    if path != "/api/projects":
+        assert any(path.startswith(prefix) for prefix in ENGINEERING_PATH_PREFIXES) is engineering

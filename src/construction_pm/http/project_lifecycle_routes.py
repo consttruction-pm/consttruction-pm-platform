@@ -17,8 +17,12 @@ from ..application.authorization import (
     is_platform_owner,
 )
 from ..privilege_gates import (
+    ENGINEERING_MODULE,
+    MODULE_DENIED,
     PRIVILEGE_DENIED,
     denial_detail,
+    is_engineering_path,
+    module_denial_detail,
     route_privilege,
 )
 from ..change_claim_api import (
@@ -531,6 +535,60 @@ class ProjectLifecycleHttpRoutes:
             else None
         )
 
+    def _check_module_gate(
+        self,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse the Engineering environment to an account the tab excluded.
+
+        G57530-01 p. 60 (committed as G57535-02 p. 480): "On the Module Access
+        tab, mark the checkbox for P6 Professional. This enables the user to
+        access the application." CUBI's equivalent checkbox is the Module Access
+        row Admin > Users writes, so an explicit cleared row stops the request
+        before any command is examined. Reads are inside this gate even though
+        the privilege matrix only covers mutations: entry is what the box
+        governs here, not a command.
+
+        An account with no stored row, an unreadable session or a missing
+        administration API returns ``None``, so nothing about the shipped
+        personas or the pre-tab identities changes.
+        """
+
+        if self._administration_api is None:
+            return None
+        if not is_engineering_path(path):
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+        except SessionError:
+            return None
+        decision = self._administration_api.module_gate(
+            user_id=session.user_id,
+            tenant_id=session.tenant_id,
+            roles=session.roles,
+        )
+        if decision.allowed:
+            return None
+        detail = dict(module_denial_detail(ENGINEERING_MODULE, decision))
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        # Audit the refusal against the project the request aimed at, so the
+        # central audit window shows it beside the privilege denials; a path with
+        # no project scope is recorded at tenant level.
+        project_id = segments[2] if segments[:2] == ["api", "projects"] and len(segments) > 2 else None
+        self._record_audit(
+            tenant_id=session.tenant_id,
+            project_id=project_id,
+            actor_user_id=session.user_id,
+            action="module.denied",
+            entity_kind="security",
+            entity_id=ENGINEERING_MODULE,
+            detail=detail,
+        )
+        return self._error(403, MODULE_DENIED, "error.module.denied", detail)
+
     def _check_privilege_gate(
         self,
         method: str,
@@ -613,6 +671,11 @@ class ProjectLifecycleHttpRoutes:
 
         try:
             now = self._clock.now()
+            module_response = self._check_module_gate(
+                path, session_id=session_id, now=now
+            )
+            if module_response is not None:
+                return module_response
             gate_response = self._check_privilege_gate(
                 method, path, session_id=session_id, now=now, body=body
             )
