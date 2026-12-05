@@ -55,6 +55,7 @@ const state = {
     selectedId: params.get("drawer") || "A220",
     detailTab: "general",
     zoom: "month",
+    scale: 1,
     columns: { wbs: true, pct: true, baseline: false, cost: true, status: true, code: true, udf: true },
     collapsed: {},
     groupCollapsed: {},
@@ -100,6 +101,7 @@ for (const key of ["showLinks", "showLinkLabels", "showNonWork", "showLegend", "
   if (typeof storedEng[key] === "boolean") state.eng[key] = storedEng[key];
 }
 if (Number.isFinite(storedEng.detailsWidth)) state.eng.detailsWidth = Math.max(310, Math.min(560, storedEng.detailsWidth));
+if (Number.isFinite(storedEng.scale)) state.eng.scale = Math.max(0.6, Math.min(2.4, storedEng.scale));
 if (storedEng.columns) state.eng.columns = { ...state.eng.columns, ...storedEng.columns };
 if (storedEng.meta && typeof storedEng.meta === "object") state.eng.meta = { ...state.eng.meta, ...storedEng.meta };
 if (typeof storedEng.relTypeFilter === "string") state.eng.relTypeFilter = storedEng.relTypeFilter;
@@ -113,7 +115,7 @@ function saveEngView() {
     sessionStorage.setItem(ENG_VIEW_KEY, JSON.stringify({
       collapsed: state.eng.collapsed, groupCollapsed: state.eng.groupCollapsed,
       groupLevels: state.eng.groupLevels, group: state.eng.group, codeFilter: state.eng.codeFilter,
-      barStyle: state.eng.barStyle, detailTab: state.eng.detailTab, zoom: state.eng.zoom,
+      barStyle: state.eng.barStyle, detailTab: state.eng.detailTab, zoom: state.eng.zoom, scale: state.eng.scale,
       sort: state.eng.sort, showLinks: state.eng.showLinks, showLinkLabels: state.eng.showLinkLabels,
       showNonWork: state.eng.showNonWork, showLegend: state.eng.showLegend, detailsOpen: state.eng.detailsOpen,
       detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
@@ -261,6 +263,7 @@ function updateNav() {
 function afterRender() {
   bindSplit();
   bindDetailsResize();
+  bindGanttTimescaleDrag();
   if (restoreFocus) {
     const input = $('[data-role="eng-search"]');
     if (input) {
@@ -304,7 +307,7 @@ function bindSplit() {
     if (!resizer) return;
     dragging = true;
     resizer.classList.add("is-dragging");
-    resizer.setPointerCapture?.(e.pointerId);
+    try { resizer.setPointerCapture?.(e.pointerId); } catch { /* synthetic or released pointer */ }
     e.preventDefault();
   };
   const onMove = (e) => {
@@ -360,7 +363,7 @@ function bindDetailsResize() {
     startX = e.clientX;
     startW = state.eng.detailsWidth;
     handle.classList.add("is-dragging");
-    handle.setPointerCapture?.(e.pointerId);
+    try { handle.setPointerCapture?.(e.pointerId); } catch { /* synthetic or released pointer: window listeners still drive the drag */ }
     e.preventDefault();
   };
   const onMove = (e) => {
@@ -394,6 +397,60 @@ function bindDetailsResize() {
 }
 
 /* ============================== Dialogs, menus, toasts ============================== */
+
+/* Timescale drag, the way P6 documents it (Help p.327): grab the minor time unit row and drag it
+   right to expand the visible area, left to contract it; grab the major time unit row to move the
+   visible timeperiod. The scale multiplier is session view state; the pan is plain scrolling.
+   The state lives outside the binder because a scale change re-renders the chart, and afterRender
+   re-binds the handlers in the middle of the drag. */
+let ganttDrag = null;
+let ganttDragCleanup = null;
+function bindGanttTimescaleDrag() {
+  if (ganttDragCleanup) { ganttDragCleanup(); ganttDragCleanup = null; }
+  const ticks = $('[data-gantt-drag="scale"]');
+  const months = $('[data-gantt-drag="pan"]');
+  const pane = $(".split__pane--gantt");
+  if (!ticks && !months) return;
+  const clampScale = (s) => Math.round(Math.max(0.6, Math.min(2.4, s)) * 1000) / 1000;
+  const down = (kind, el) => (e) => {
+    ganttDrag = { kind, startX: e.clientX, startScale: state.eng.scale, startScroll: pane ? pane.scrollLeft : 0 };
+    el.classList.add("is-gantt-dragging");
+    /* Capture is best-effort: a synthetic or already-released pointer has no active pointer id, and
+       a drag that cannot capture still tracks fine through the window listeners. */
+    try { el.setPointerCapture?.(e.pointerId); } catch { /* no active pointer */ }
+    e.preventDefault();
+  };
+  const move = (e) => {
+    if (!ganttDrag) return;
+    const dx = e.clientX - ganttDrag.startX;
+    if (ganttDrag.kind === "scale") {
+      const next = clampScale(ganttDrag.startScale + dx / 400);
+      if (next === state.eng.scale) return;
+      state.eng.scale = next;
+      render();
+    } else if (pane) {
+      pane.scrollLeft = Math.max(0, ganttDrag.startScroll - dx);
+    }
+  };
+  const up = () => {
+    if (!ganttDrag) return;
+    document.querySelectorAll(".is-gantt-dragging").forEach((n) => n.classList.remove("is-gantt-dragging"));
+    if (ganttDrag.kind === "scale") saveEngView();
+    ganttDrag = null;
+  };
+  const onScaleDown = ticks ? down("scale", ticks) : null;
+  const onPanDown = months ? down("pan", months) : null;
+  if (ticks) ticks.addEventListener("pointerdown", onScaleDown);
+  if (months) months.addEventListener("pointerdown", onPanDown);
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  ganttDragCleanup = () => {
+    ticks.removeEventListener("pointerdown", onScaleDown);
+    months.removeEventListener("pointerdown", onPanDown);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+}
 
 let dialogState = null;
 
@@ -1341,7 +1398,10 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "gantt-zoom":
+      /* The segmented control picks the baseline scale, so it also clears any drag multiplier —
+         the keyboard-reachable way back from a dragged timescale. */
       state.eng.zoom = el.dataset.zoom;
+      state.eng.scale = 1;
       render();
       toast(t(state.lang, "gantt.zoom"), el.dataset.zoom === "week" ? (state.lang === "fa" ? "نمای هفتگی در محصول، روزها را نشان می‌دهد." : "Week zoom shows daily ticks in the product.") : (state.lang === "fa" ? "نمای ماهانه" : "Month timescale"), "info");
       break;

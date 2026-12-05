@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A70)
+   CUBI Engineering prototype — functional acceptance checks (A01…A73)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -161,8 +161,30 @@
     await settle();
   }
 
-  const dlg = (sel) => $(`#dialog-root ${sel}`);
-  const confirm = (label) => click('#dialog-root [data-action="dialog-confirm"]', label || "dialog → confirm");
+  /* Pointer drag by a horizontal delta. The handlers only ever compare clientX with the position the
+     pointer went down on, so a 0x0 automation viewport does not break the interaction. Moves go to
+     window because a scale change re-renders the chart and replaces the element under the pointer. */
+  async function dragX(target, dx, label) {
+    const el = typeof target === "string" ? $(target) : target;
+    if (!el) throw new Error("drag target not found: " + (typeof target === "string" ? target : "detached element"));
+    step(label || `drag ${typeof target === "string" ? target : "the element"} ${dx > 0 ? "right" : "left"} by ${Math.abs(dx)}px`);
+    const box = el.getBoundingClientRect();
+    const y = box.top + Math.max(2, box.height / 2);
+    const x = box.left + 6;
+    const fire = (type, target, cx, buttons) => target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: "mouse", isPrimary: true,
+      button: type === "pointerup" ? -1 : 0, buttons, clientX: cx, clientY: y,
+    }));
+    fire("pointerdown", el, x, 1);
+    await turn();
+    fire("pointermove", window, x + dx / 2, 1);
+    fire("pointermove", window, x + dx, 1);
+    await turn();
+    fire("pointerup", window, x + dx, 0);
+    await settle(60);
+  }
+
+  const dlg = (sel) => $(`#dialog-root ${sel}`);  const confirm = (label) => click('#dialog-root [data-action="dialog-confirm"]', label || "dialog → confirm");
   const cancel = () => click('#dialog-root [data-action="dialog-cancel"]', "dialog → close");
   const toasts = () => $$("#toast-root .toast").map(txt).join(" | ").slice(0, 300);
   /* Toasts auto-dismiss on a timer. A hidden automation tab throttles that timer, so feedback from
@@ -474,6 +496,68 @@
       await click('[data-action="gantt-zoom"][data-zoom="month"]', "click the Month zoom");
       return ok(week > ticks && pressed === "true" && $$(".gantt__ticks > *").length === ticks,
         `monthTicks=${ticks} weekTicks=${week} month=${month}`);
+    } },
+    /* Help p.327 describes expanding and contracting a timescaled layout by dragging the minor time
+       unit, so the interaction is a drag, not a second zoom button. Month/Week clear the multiplier,
+       which is also the keyboard path back. */
+    { id: "A71", name: "Dragging the minor time unit expands and contracts the visible area", run: async () => {
+      await ensureViewbar();
+      await go("#/engineering/gantt");
+      if (!$('[data-gantt-drag="scale"]')) throw new Error("the timescale has no drag target");
+      const width = () => num($(".gantt") ? $(".gantt").style.width : null);
+      const model = () => $$(".gantt-bar").map((b) => b.title || "").join("|");
+      const before = width(), ticks = $$(".gantt__ticks > *").length, bars = $$(".gantt-bar").length;
+      const snapshot = model();
+      await dragX('[data-gantt-drag="scale"]', 240, "drag the minor time unit 240px to the right (expand)");
+      const wide = width(), expanded = stored().scale;
+      await dragX('[data-gantt-drag="scale"]', -240, "drag the minor time unit 240px back to the left");
+      const back = width();
+      await dragX('[data-gantt-drag="scale"]', -800, "drag 800px to the left to reach the contracted floor");
+      const floor = width();
+      await click('[data-action="gantt-zoom"][aria-pressed="true"]', "re-click the active timescale (the keyboard-reachable reset)");
+      const reset = width();
+      const res = ok(wide > before * 1.2 && back === before && floor < before * 0.8 && reset === before &&
+        $$(".gantt__ticks > *").length === ticks && model() === snapshot,
+        `width=${before}→${wide}→${back}→${floor}→${reset}px scaleAfterExpand=${expanded} floorScale=${stored().scale} ticks=${ticks} unchanged bars=${bars} modelIdentical=${model() === snapshot}`);
+      await go("#/engineering/activities");
+      return res;
+    } },
+    { id: "A72", name: "Dragging the major time unit leaves the model and geometry untouched", run: async () => {
+      await go("#/engineering/gantt");
+      if (!$('[data-gantt-drag="pan"]')) throw new Error("the major time unit has no drag target");
+      const pane = $(".split__pane--gantt");
+      const width = () => num($(".gantt") ? $(".gantt").style.width : null);
+      const before = width(), bars = $$(".gantt-bar").length;
+      await dragX('[data-gantt-drag="pan"]', 150, "drag the major time unit 150px to the right (earlier in time)");
+      const dragging = $$(".is-gantt-dragging").length;
+      const scrolled = pane ? pane.scrollLeft : null;
+      const box = pane ? `${pane.clientWidth}/${pane.scrollWidth}` : "n/a";
+      const res = ok(width() === before && $$(".gantt-bar").length === bars && dragging === 0,
+        `width=${before}px unchanged bars=${bars} draggingClassLeftOn=${dragging} scrollLeft=${scrolled} paneBoxW/H=${box} — an unattached automation pane has no scroll range, so the pan offset itself is checked by hand, not claimed here`);
+      await go("#/engineering/activities");
+      return res;
+    } },
+    { id: "A73", name: "The Details panel resizes by drag and by arrow keys", run: async () => {
+      await go("#/engineering/activities");
+      if (!$("#details-panel")) await click('.row-activity[data-id="A220"] [data-action="open-details"]', "open A220 details");
+      const dock = $("#eng-dock");
+      if (!dock) throw new Error("the docked details are not rendered");
+      const handle = () => $("#eng-dock .details-resizer");
+      const width = () => num(dock.style.getPropertyValue("--details-w"));
+      const before = width();
+      await dragX(handle(), 80, "drag the Details resizer 80px to the right");
+      const dragged = width();
+      handle().focus();
+      step("press ArrowLeft on the focused resizer");
+      handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+      await settle(60);
+      const keyed = width();
+      const storedW = Number(stored().detailsWidth);
+      const clamped = Math.min(560, Math.max(310, before + 80));
+      const res = ok(dragged === clamped && keyed === clamped - 20 && storedW === keyed,
+        `width=${before}→${dragged}→${keyed}px clamp=${clamped} persisted=${storedW}`);
+      await dragX(handle(), before - keyed, "drag the resizer back to the shipped width");
+      return res;
     } },
     { id: "A27", name: "Undo restores the previous view state", run: async () => {
       await collapse("CW-200");

@@ -507,7 +507,9 @@ function barClass(state, a) {
 
 function renderGantt(state) {
   const L = state.lang;
-  const zoomScale = state.eng.zoom === "week" ? 1.55 : 1;
+  /* Month/Week pick the baseline; dragging the minor time unit multiplies it, which is how the
+     Help describes expanding and contracting a timescaled layout's visible area (p.327). */
+  const zoomScale = (state.eng.zoom === "week" ? 1.55 : 1) * (Number.isFinite(state.eng.scale) ? state.eng.scale : 1);
   const wide = state.eng.view === "gantt";
   const baseW = wide
     ? Math.max(980, Math.min(2200, (typeof window !== "undefined" ? window.innerWidth - 420 : 1100)))
@@ -619,10 +621,10 @@ function renderGantt(state) {
       <marker id="arrowC" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="var(--cubi-gantt-critical)"/></marker>
     </defs></svg>
     <div class="gantt__header">
-      <div class="gantt__months" style="grid-template-columns:${months.map((m) => `${m.width}fr`).join(" ")}">
+      <div class="gantt__months" data-gantt-drag="pan" title="${esc(t(L, "gantt.dragPan"))}" style="grid-template-columns:${months.map((m) => `${m.width}fr`).join(" ")}">
         ${months.map((m) => `<span style="text-align:center">${esc(m.label)}${m.label === (L === "fa" ? "ژانویه" : "Jan") ? ` ${m.year}` : ""}</span>`).join("")}
       </div>
-      <div class="gantt__ticks" style="position:relative">${ticks.map((tk) => `<span style="position:absolute;left:${tk.left}px">${esc(tk.label)}</span>`).join("")}</div>
+      <div class="gantt__ticks" data-gantt-drag="scale" title="${esc(t(L, "gantt.dragScale"))}" style="position:relative">${ticks.map((tk) => `<span style="position:absolute;left:${tk.left}px">${esc(tk.label)}</span>`).join("")}</div>
     </div>
     <div class="gantt__body" style="height:${totalH}px">
       ${nonwork}

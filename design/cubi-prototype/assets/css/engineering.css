@@ -213,6 +213,14 @@
 .gantt__today-label { z-index: 7; }
 .gantt__header { z-index: 8; }
 
+/* ---- Timescale drag (Help p.327: drag the minor time unit to expand/contract, the major one to
+   move the visible timeperiod). The cursor is the affordance; Month/Week stay the keyboard path and
+   clear the drag multiplier. */
+.gantt__ticks { cursor: ew-resize; }
+.gantt__months { cursor: grab; }
+.gantt__months.is-gantt-dragging { cursor: grabbing; background: var(--cubi-accent-soft); }
+.gantt__ticks.is-gantt-dragging { background: var(--cubi-accent-soft); }
+
 .gantt-bar.is-critical { box-shadow: inset 0 0 0 1.5px var(--cubi-gantt-critical); }
 .gantt-bar--normal { background: var(--cubi-gantt-bar); }
 .bar--status-complete { background: var(--cubi-success); }

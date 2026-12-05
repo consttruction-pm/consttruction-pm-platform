@@ -107,6 +107,8 @@ export const STR = {
     "gantt.month": "Month", "gantt.week": "Week", "gantt.criticalPath": "Critical path",
     "gantt.baselineBar": "Baseline", "gantt.progressBar": "Progress", "gantt.milestoneLegend": "Milestone",
     "gantt.today": "Today", "gantt.float": "Float", "gantt.zoom": "Timescale",
+    "gantt.dragScale": "Drag right to expand, left to contract the timescale",
+    "gantt.dragPan": "Drag to move the visible timeperiod",
     "gantt.relationships": "Relationships", "gantt.fit": "Fit", "gantt.showLinks": "Show links",
 
     "ent.title": "Enterprise portfolio", "ent.sub": "Read-only portfolio summary. Project detail stays in Engineering.",
@@ -416,6 +418,8 @@ export const STR = {
     "gantt.month": "ماه", "gantt.week": "هفته", "gantt.criticalPath": "مسیر بحرانی",
     "gantt.baselineBar": "مبنا", "gantt.progressBar": "پیشرفت", "gantt.milestoneLegend": "نقطهٔ عطف",
     "gantt.today": "امروز", "gantt.float": "شناوری", "gantt.zoom": "مقیاس زمانی",
+    "gantt.dragScale": "برای بزرگ‌تر یا کوچک‌تر کردن مقیاس زمانی، بکشید",
+    "gantt.dragPan": "برای جابه‌جایی بازهٔ زمانی نمایان، بکشید",
     "gantt.relationships": "روابط", "gantt.fit": "تناسب", "gantt.showLinks": "نمایش روابط",
 
     "ent.title": "پورتفولیوی سازمانی", "ent.sub": "خلاصهٔ فقط‌خواندنی پورتفولیو. جزئیات پروژه در مهندسی می‌ماند.",
