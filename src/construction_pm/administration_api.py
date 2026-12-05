@@ -56,6 +56,10 @@ CURRENCY_WRITE_PRIVILEGE = "global.add_edit_delete_currencies"
 # G57530-01 §5 pp.43-51 opens every Admin Categories tab for editing only to a
 # profile holding Add/Edit/Delete Categories; the catalogue names it at p.61.
 DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
+# G57530-01 §4 p.36 lets every user view the administrative settings but reserves
+# editing them for a profile with the named privilege; the catalogue names the
+# preferences box at p.66 (the categories box it pairs with is p.61).
+PREFERENCE_WRITE_PRIVILEGE = "global.edit_admin_preferences"
 
 # Accounts that hold the coarse CUBI administrator role before any profile has
 # been assigned to them keep the write path open, so switching the Administration
@@ -68,6 +72,7 @@ LEGACY_ADMIN_PRIVILEGES = frozenset(
         USER_WRITE_PRIVILEGE,
         CURRENCY_WRITE_PRIVILEGE,
         DICTIONARY_WRITE_PRIVILEGE,
+        PREFERENCE_WRITE_PRIVILEGE,
     }
 )
 
@@ -139,6 +144,7 @@ class AdministrationAPI:
         occurred_at: datetime,
     ) -> dict[str, Any]:
         try:
+            self._require_preference_write(preferences, context)
             return _preferences_dto(
                 self.service.update_preferences(
                     preferences,
@@ -561,6 +567,31 @@ class AdministrationAPI:
             self._security_actor(context), DICTIONARY_WRITE_PRIVILEGE
         ):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+
+    def _require_preference_write(
+        self, preferences: AdministrationPreferences, context: AuthorizationContext
+    ) -> None:
+        """Enforce G57530-01 §4 p.36 through the privileges named at pp.61 and 66.
+
+        Viewing stays on the project-read scope the service already applies, which
+        is what "all users can view these settings" means here. Editing needs
+        Edit Admin Preferences. A payload that renames the WBS category additionally
+        needs Add/Edit/Delete Categories, because p.45 makes that rename an action on
+        the Admin Categories dialog's WBS Category tab even though CUBI keeps the
+        value on the preferences row.
+        """
+
+        if self.security_profiles is None:
+            return
+        actor = self._security_actor(context)
+        if not self.security_write_allowed(actor, PREFERENCE_WRITE_PRIVILEGE):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+        stored = self.service.store.read_preferences(
+            preferences.tenant_id, preferences.project_id
+        )
+        if stored.wbs_category_name != preferences.wbs_category_name:
+            if not self.security_write_allowed(actor, DICTIONARY_WRITE_PRIVILEGE):
+                raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
 
     # ------------------------------------------------ security profiles
     #
@@ -1134,6 +1165,7 @@ __all__ = [
     "ADMIN_API_VERSION",
     "CURRENCY_WRITE_PRIVILEGE",
     "DICTIONARY_WRITE_PRIVILEGE",
+    "PREFERENCE_WRITE_PRIVILEGE",
     "SECURITY_PROFILE_WRITE_PRIVILEGE",
     "USER_WRITE_PRIVILEGE",
     "AdministrationAPI",
