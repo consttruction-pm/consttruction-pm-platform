@@ -378,7 +378,11 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     assert "ON CONFLICT (tenant_id, project_id) DO UPDATE" in rekey_sql
     assert rekey_params[2] == "IRR"  # currency
     assert rekey_params[8] == ""  # view_currency stays unset
-    assert rekey_params[12] == 0  # expected_revision
+    # Migration step 33 put password_policy_enabled between the two currency
+    # choices and the revision, so a re-key carries it (0 here: the read row had
+    # no policy) instead of dropping the flag, and the CAS revision is now 13th.
+    assert rekey_params[9] == 0  # password_policy_enabled
+    assert rekey_params[13] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:
