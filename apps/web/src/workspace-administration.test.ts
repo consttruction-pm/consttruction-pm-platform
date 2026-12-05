@@ -5,15 +5,19 @@ import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   ADMIN_API_VERSION,
   CENTRAL_AUDIT_API_VERSION,
+  chooseViewCurrency,
+  convertAmount,
   PERIOD_API_VERSION,
   autoSelectedPrivileges,
   createFinancialPeriod,
   createSecurityProfile,
   deleteCategoryValue,
+  deleteCurrency,
   deleteDictionary,
   deleteSecurityProfile,
   loadAdminCategoryGrid,
   loadCategoryTabs,
+  loadCurrencies,
   loadDictionaries,
   loadFinancialPeriods,
   loadPermissionMatrix,
@@ -27,6 +31,7 @@ import {
   moveCategoryEntry,
   parseCategoryGrid,
   parseCategoryTabs,
+  parseCurrency,
   parseDictionaryEntry,
   parseDictionaryList,
   parseFinancialPeriodList,
@@ -39,6 +44,7 @@ import {
   parseUdfDefinitionList,
   renameWbsCategory,
   saveDictionary,
+  saveCurrency,
   savePreferences,
   saveUdfDefinition,
   securityFailure,
@@ -92,6 +98,69 @@ function preferences(overrides: Record<string, unknown> = {}): Record<string, un
     revision: 1,
     updated_at: "2026-11-12T08:00:00+00:00",
     updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+/** G57530-01 §6 pp. 52-53: one base row (rate 1.0) and its view currencies. */
+function currencyBase(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    currency_id: "USD",
+    name: "US Dollar",
+    symbol: "$",
+    exchange_rate: "1.0",
+    is_base: true,
+    decimal_separator: ".",
+    thousands_separator: ",",
+    decimal_places: 2,
+    negative_format: "minus",
+    revision: 4,
+    updated_at: "2026-11-12T08:00:00+00:00",
+    updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+function currencyRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    currency_id: "EUR",
+    name: "Euro",
+    symbol: "€",
+    exchange_rate: "0.75",
+    is_base: false,
+    decimal_separator: ".",
+    thousands_separator: ",",
+    decimal_places: 2,
+    negative_format: "minus",
+    revision: 1,
+    updated_at: "2026-11-12T08:00:00+00:00",
+    updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+function currencyList(rows: Record<string, unknown>[]): Record<string, unknown> {
+  return { contract_version: ADMIN_API_VERSION, currencies: rows };
+}
+
+/** The §6 p.52 example: base USD, view EUR at 0.75, so 10 displays as 7.5. */
+function conversion(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    amount: "10",
+    currency_id: "EUR",
+    currency_name: "Euro",
+    symbol: "€",
+    exchange_rate: "0.75",
+    is_base: false,
+    decimal_places: 2,
+    display_amount: "7.50",
+    display_text: "€7.50",
+    stored_amount: "13.3333333333",
+    base_currency: "USD",
+    view_currency: "EUR",
     ...overrides,
   };
 }
@@ -1131,6 +1200,9 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
       decimal_places: 2,
       fiscal_year_start_month: 1,
       wbs_category_name: "Discipline",
+      // The rename writes the whole preferences row, so it carries the current
+      // view currency instead of resetting amounts to the base (§6 p.52).
+      view_currency: "EUR",
       expected_revision: 1,
     });
     return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
@@ -1167,7 +1239,7 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
   const renamed = await renameWbsCategory(
     stub.transport,
     context,
-    parsePreferences(preferences()),
+    parsePreferences(preferences({ view_currency: "EUR" })),
     "Discipline",
   );
   assert.equal(renamed.ok, true);
@@ -1235,6 +1307,25 @@ function mountTransport(
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/preferences/view-currency")) {
+      return { ok: true, data: preferences({ view_currency: "EUR", revision: 2 }) };
+    }
+    if (call.path.includes("/currencies/convert")) {
+      return { ok: true, data: conversion() };
+    }
+    if (call.path.endsWith("/currencies")) {
+      if (call.method === "POST") return { ok: true, data: currencyRow() };
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/currencies/")) {
+      if (call.method === "DELETE") {
+        return {
+          ok: true,
+          data: { deleted: true, currency_id: "EUR", cleared_view_currency: true },
+        };
+      }
+      return { ok: true, data: currencyRow() };
+    }
     if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
     if (call.path.includes("/privileges")) {
       return { ok: true, data: cataloguePayload };
@@ -1812,4 +1903,420 @@ test("an older runtime without the category routes still renders Administration"
   await settled();
   assert.match(host.innerHTML, /data-admin-category-error/);
   assert.match(host.innerHTML, /Admin Categories are not available \(HTTP_404\)/);
+});
+
+const httpError = (code: string): ApiResult<unknown> => ({
+  ok: false,
+  error: { code, retryable: false, message_key: "error.not_found", available_actions: [] },
+});
+
+test("the currency table reads a base row and its view currencies, and fails closed", async () => {
+  const stub = transport(() => ({
+    ok: true,
+    data: currencyList([currencyBase(), currencyRow({ negative_format: "parentheses" })]),
+  }));
+  const loaded = await loadCurrencies(stub.transport, context);
+  assert.equal(loaded.ok, true);
+  if (loaded.ok) {
+    assert.deepEqual(
+      loaded.data.map((row) => [
+        row.currencyId,
+        row.isBase,
+        row.exchangeRate,
+        row.decimalPlaces,
+        row.negativeFormat,
+        row.revision,
+      ]),
+      [
+        ["USD", true, "1.0", 2, "minus", 4],
+        ["EUR", false, "0.75", 2, "parentheses", 1],
+      ],
+    );
+  }
+  assert.deepEqual(
+    stub.calls.map((call) => [call.method, call.path]),
+    [["GET", `${BASE}/currencies`]],
+  );
+
+  // A row that repeats an ID cannot be addressed for a revision write.
+  const duplicated = await loadCurrencies(
+    transport(() => ({ ok: true, data: currencyList([currencyRow(), currencyRow()]) })).transport,
+    context,
+  );
+  assert.equal(duplicated.ok, false);
+  if (!duplicated.ok) assert.equal(duplicated.error.code, "INVALID_ADMIN_CURRENCY_LIST");
+
+  // §6 stores the ID as three uppercase characters, so a table that answers with
+  // anything else is a contract break rather than a row to display.
+  assert.throws(() => parseCurrency(currencyRow({ currency_id: "eur" })), /INVALID_ADMIN_CURRENCY_LIST/);
+  assert.throws(() => parseCurrency(currencyRow({ decimal_places: 9 })), /INVALID_ADMIN_CURRENCY_LIST/);
+  assert.throws(() => parseCurrency(currencyRow({ is_base: "true" })), /INVALID_ADMIN_CURRENCY_LIST/);
+});
+
+test("currency writes create by POST, re-key the base row by PATCH and delete with its revision", async () => {
+  const draft = {
+    currencyId: "aed",
+    name: "UAE Dirham",
+    symbol: "AED",
+    exchangeRate: "0.92",
+    isBase: false,
+    decimalSeparator: ",",
+    thousandsSeparator: " ",
+    decimalPlaces: 3,
+    negativeFormat: "trailing_minus" as const,
+  };
+
+  const created = transport((call) => {
+    assert.equal(call.method, "POST");
+    assert.equal(call.path, `${BASE}/currencies`);
+    // The ID is normalised where it is read back, but the separators keep their
+    // meaning: " " is the thousands separator §6 offers, not an accidental space.
+    assert.deepEqual(call.body, {
+      currency_id: "aed",
+      name: "UAE Dirham",
+      symbol: "AED",
+      exchange_rate: "0.92",
+      is_base: false,
+      decimal_separator: ",",
+      thousands_separator: " ",
+      decimal_places: 3,
+      negative_format: "trailing_minus",
+    });
+    assert.match(call.idempotencyKey ?? "", /^admin-cur-/);
+    return {
+      ok: true,
+      data: currencyRow({
+        currency_id: "AED",
+        name: "UAE Dirham",
+        symbol: "AED",
+        exchange_rate: "0.92",
+        decimal_separator: ",",
+        thousands_separator: " ",
+        decimal_places: 3,
+        negative_format: "trailing_minus",
+      }),
+    };
+  });
+
+  const saved = await saveCurrency(created.transport, context, draft, {
+    idempotencyKey: "admin-cur-test",
+  });
+  assert.equal(saved.ok, true);
+
+  // p. 53 changes the base currency by reconfiguring its row, so the write
+  // addresses the ID the row holds today and may store a new one.
+  const rekeyed = transport((call) => {
+    assert.equal(call.method, "PATCH");
+    assert.equal(call.path, `${BASE}/currencies/USD`);
+    const body = call.body as Record<string, unknown>;
+    assert.equal(body.currency_id, "IRR");
+    assert.equal(body.is_base, true);
+    assert.equal(body.expected_revision, 4);
+    return { ok: true, data: currencyBase({ currency_id: "IRR", revision: 5 }) };
+  });
+  const updated = await saveCurrency(
+    rekeyed.transport,
+    context,
+    { ...draft, currencyId: "IRR", exchangeRate: "1", isBase: true },
+    { currentCurrencyId: "USD", expectedRevision: 4 },
+  );
+  assert.equal(updated.ok, true);
+  if (updated.ok) assert.equal(updated.data.currencyId, "IRR");
+
+  const removed = transport((call) => {
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, `${BASE}/currencies/EUR`);
+    assert.deepEqual(call.body, { expected_revision: 1 });
+    return {
+      ok: true,
+      data: { deleted: true, currency_id: "EUR", cleared_view_currency: true },
+    };
+  });
+  const row = parseCurrency(currencyRow());
+  const deleted = await deleteCurrency(removed.transport, context, row);
+  assert.equal(deleted.ok, true);
+  if (deleted.ok) {
+    assert.deepEqual(deleted.data, {
+      deleted: true,
+      currencyId: "EUR",
+      clearedViewCurrency: true,
+    });
+  }
+
+  // A reply that does not confirm the deletion is not reported as a success.
+  const unconfirmed = await deleteCurrency(
+    transport(() => ({ ok: true, data: { currency_id: "EUR" } })).transport,
+    context,
+    row,
+  );
+  assert.equal(unconfirmed.ok, false);
+  if (!unconfirmed.ok) assert.equal(unconfirmed.error.code, "INVALID_ADMIN_CURRENCY_DELETE");
+});
+
+test("the display currency saves through preferences and the amount check reads both directions", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.method, "PUT");
+    assert.equal(call.path, `${BASE}/preferences/view-currency`);
+    assert.deepEqual(call.body, { currency_id: "EUR", expected_revision: 1 });
+    return { ok: true, data: preferences({ view_currency: "EUR", revision: 2 }) };
+  });
+  const chosen = await chooseViewCurrency(
+    stub.transport,
+    context,
+    parsePreferences(preferences()),
+    "EUR",
+  );
+  assert.equal(chosen.ok, true);
+  if (chosen.ok) assert.equal(chosen.data.viewCurrency, "EUR");
+
+  const convert = transport((call) => {
+    assert.equal(call.method, "GET");
+    assert.equal(call.path, `${BASE}/currencies/convert?amount=10`);
+    return { ok: true, data: conversion() };
+  });
+  const viewed = await convertAmount(convert.transport, context, "10");
+  assert.equal(viewed.ok, true);
+  if (viewed.ok) {
+    // p. 52's rule read both ways: 10 base displays as 7.50, and 10 entered in
+    // the view currency stores as its base equivalent.
+    assert.deepEqual(
+      [viewed.data.displayText, viewed.data.storedAmount, viewed.data.baseCurrency, viewed.data.viewCurrency],
+      ["€7.50", "13.3333333333", "USD", "EUR"],
+    );
+  }
+
+  assert.equal(
+    (
+      await convertAmount(
+        transport(() => ({ ok: true, data: { contract_version: ADMIN_API_VERSION } })).transport,
+        context,
+        "10",
+      )
+    ).ok,
+    false,
+  );
+});
+
+test("the currencies tab offers the base row for reconfiguring and view rows for editing", async () => {
+  const stub = mountTransport();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-tab="currencies"/);
+  assert.match(host.innerHTML, /data-admin-currency-row data-currency="USD" data-base="1"/);
+  assert.match(host.innerHTML, /data-admin-currency-row data-currency="EUR" data-base=""/);
+  // The base row has no delete control and is labelled the way p. 53 describes it.
+  assert.match(host.innerHTML, /data-admin-currency-edit="USD">Reconfigure</);
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-delete="USD"/);
+  assert.match(host.innerHTML, /data-admin-currency-delete="EUR">Delete</);
+  assert.match(host.innerHTML, /data-admin-action="new-currency"/);
+  // The stored preference is the base, so the empty choice is the only one that
+  // reads as the display currency.
+  assert.match(host.innerHTML, /<option value="">Base currency \(USD\)<\/option>/);
+  assert.match(host.innerHTML, /<option value="EUR" >EUR — Euro<\/option>/);
+  // The conversion preview is read with the table so the numbers shown are the
+  // server's arithmetic, not a client-side guess.
+  assert.equal(
+    stub.calls.some((call) => call.path.startsWith(`${BASE}/currencies/convert`)),
+    true,
+  );
+  assert.match(host.innerHTML, /data-admin-currency-conversion/);
+  assert.match(
+    host.innerHTML,
+    /10 USD displays as €7\.50\. An amount entered as 10 EUR stores as 13\.3333333333 USD\./,
+  );
+
+  // Reconfiguring fills the dialog from the stored row, including the appearance
+  // fields, and the base box stays what the guide calls it.
+  clickAttr("[data-admin-currency-edit]", { adminCurrencyEdit: "USD" });
+  assert.match(host.innerHTML, /data-admin-currency-form/);
+  assert.match(host.innerHTML, /<input name="admin-cur-id" maxlength="3" value="USD"/);
+  assert.match(host.innerHTML, /<input type="checkbox" name="admin-cur-base" checked disabled/);
+  assert.match(host.innerHTML, /Rate is always 1\.0/);
+  assert.match(host.innerHTML, /type="submit"[^>]*>Save currency</);
+
+  clickAttr("[data-admin-currency-cancel]", {});
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-form/);
+
+  click("preferences");
+  assert.match(host.innerHTML, /data-admin-preferences-form/);
+});
+
+test("a viewer reads the currency table without any write control", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: false,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-currency-table/);
+  assert.match(host.innerHTML, /<select name="admin-currency-view" disabled>/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-edit=/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-delete=/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="new-currency"/);
+  assert.doesNotMatch(host.innerHTML, /ارز جدید/);
+});
+
+test("a runtime without the currency table says so instead of showing an empty register", async () => {
+  const stub = transport((call) => {
+    if (call.path === `${BASE}/currencies`) return httpError("HTTP_404");
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) return { ok: true, data: securityViewPayload({}) };
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-currency-error/);
+  assert.match(host.innerHTML, /The currency table is not available \(HTTP_404\)/);
+  // Preferences stay usable: the missing table is an optional read.
+  assert.equal(stub.calls.some((call) => call.path === `${BASE}/preferences`), true);
+});
+
+test("saving a currency from the dialog posts the drafted row and reloads the table", async () => {
+  const stub = mountTransport();
+  const { host, fire, element, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  clickAttr("[data-admin-action]", { adminAction: "new-currency" });
+  assert.match(host.innerHTML, /type="submit"[^>]*>Add currency</);
+
+  const fields: Record<string, string> = {
+    "admin-cur-id": "irr",
+    "admin-cur-name": "  Iranian Rial  ",
+    "admin-cur-symbol": "﷼",
+    "admin-cur-rate": "42000",
+    "admin-cur-decimal-separator": ".",
+    // A space is one of the thousands separators the dialog offers, so the write
+    // must not trim it away.
+    "admin-cur-thousands-separator": " ",
+    "admin-cur-decimals": "0",
+    "admin-cur-format": "parentheses",
+  };
+  const form = element(["[data-admin-currency-form]"], {
+    querySelector: (selector: string) => {
+      const name = /^\[name="(.+)"\]$/.exec(selector)?.[1] ?? "";
+      return { value: fields[name] ?? "" };
+    },
+  });
+  stub.calls.length = 0;
+  fire("submit", form);
+  await settled();
+
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.ok(post);
+  assert.equal(post?.path, `${BASE}/currencies`);
+  assert.deepEqual(post?.body, {
+    currency_id: "IRR",
+    name: "Iranian Rial",
+    symbol: "﷼",
+    exchange_rate: "42000",
+    is_base: false,
+    decimal_separator: ".",
+    thousands_separator: " ",
+    decimal_places: 0,
+    negative_format: "parentheses",
+  });
+  // The dialog closes and the table is read again, so the row shown carries the
+  // stored revision rather than the drafted one.
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-form/);
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === `${BASE}/currencies`),
+    true,
+  );
+  assert.match(host.innerHTML, /EUR \(Euro\) saved\./);
+});
+
+test("choosing a display currency saves it and restates the preview amount in it", async () => {
+  const stub = mountTransport();
+  const { host, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  change(element([], { name: "admin-currency-view", value: "EUR" }));
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.ok(put);
+  assert.equal(put?.path, `${BASE}/preferences/view-currency`);
+  assert.deepEqual(put?.body, { currency_id: "EUR", expected_revision: 1 });
+  assert.match(host.innerHTML, /Amounts display in EUR\./);
+  assert.equal(
+    stub.calls.filter((call) => call.path.startsWith(`${BASE}/currencies/convert`)).length,
+    1,
+  );
+
+  // An amount typed by the user is checked through the same server arithmetic.
+  stub.calls.length = 0;
+  change(element([], { name: "admin-currency-amount", value: "250" }));
+  await settled();
+  assert.equal(
+    stub.calls.some((call) => call.path === `${BASE}/currencies/convert?amount=250`),
+    true,
+  );
+});
+
+test("deleting a view currency reports the display falling back to the base", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-currency-delete]", { adminCurrencyDelete: "EUR" });
+  await settled();
+
+  const del = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(del);
+  assert.equal(del?.path, `${BASE}/currencies/EUR`);
+  assert.deepEqual(del?.body, { expected_revision: 1 });
+  assert.match(
+    host.innerHTML,
+    /Currency deleted; amounts display in the base currency again\./,
+  );
 });

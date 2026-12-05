@@ -36,6 +36,7 @@ export type AdminTab =
   | "preferences"
   | "categories"
   | "dictionaries"
+  | "currencies"
   | "udfs"
   | "security"
   | "matrix"
@@ -52,6 +53,8 @@ export type AdminPreferences = {
   fiscalYearStartMonth: number;
   /** §5 p.45: the WBS Category tab is named by this project fact. */
   wbsCategoryName: string;
+  /** §6 p.52: the currency amounts are displayed in, empty meaning the base. */
+  viewCurrency: string;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -64,6 +67,8 @@ export type AdminPreferencesInput = {
   decimalPlaces: number;
   fiscalYearStartMonth: number;
   wbsCategoryName: string;
+  /** §6 p.52: an omitted or empty choice leaves amounts in the base currency */
+  viewCurrency?: string;
 };
 
 export type PermissionRole = {
@@ -220,6 +225,13 @@ export function parsePreferences(value: unknown): AdminPreferences {
   if (fiscalYearStartMonth < 1 || fiscalYearStartMonth > 12) {
     throw new Error("INVALID_ADMIN_PREFERENCES");
   }
+  // A runtime without the §6 column reads as "display in the base currency",
+  // which is the same answer the server gives and keeps Preferences usable.
+  const viewCurrency =
+    typeof value.view_currency === "string" ? value.view_currency.trim() : "";
+  if (viewCurrency && !/^[A-Z]{3}$/.test(viewCurrency)) {
+    throw new Error("INVALID_ADMIN_PREFERENCES");
+  }
   return {
     currency,
     unitOfMeasure: requiredText(value.unit_of_measure, "INVALID_ADMIN_PREFERENCES"),
@@ -230,6 +242,7 @@ export function parsePreferences(value: unknown): AdminPreferences {
       typeof value.wbs_category_name === "string" && value.wbs_category_name.trim()
         ? value.wbs_category_name
         : WBS_CATEGORY_DEFAULT_NAME,
+    viewCurrency,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -370,6 +383,11 @@ export async function savePreferences(
       decimal_places: input.decimalPlaces,
       fiscal_year_start_month: input.fiscalYearStartMonth,
       wbs_category_name: input.wbsCategoryName,
+      // Absent and empty both mean "display in the base currency" (§6 p.52),
+      // so a caller that has no view-currency control leaves the key out.
+      ...(input.viewCurrency === undefined
+        ? {}
+        : { view_currency: input.viewCurrency }),
       expected_revision: expectedRevision,
     },
     context,
@@ -718,6 +736,312 @@ export async function renameWbsCategory(
     { ...inputFrom(preferences), wbsCategoryName: name },
     preferences.revision,
   );
+}
+
+/**
+ * One row of the Admin, Currencies table of G57530-01 §6 (printed pp. 52-53).
+ *
+ * The guide gives the dialog its General tab (ID, name, symbol, global exchange
+ * rate) and its Appearance tab (decimal separator, thousands separator, decimal
+ * places and the positive or negative format). ``exchangeRate`` stays a string so
+ * a stored ``0.75`` renders exactly as the server holds it instead of through
+ * binary float rounding, and ``revision`` 0 marks the projected base row that has
+ * never been written to the table.
+ */
+export const CURRENCY_NEGATIVE_FORMATS = [
+  "minus",
+  "parentheses",
+  "trailing_minus",
+] as const;
+export type CurrencyNegativeFormat = (typeof CURRENCY_NEGATIVE_FORMATS)[number];
+export const CURRENCY_DECIMAL_SEPARATORS = [".", ","] as const;
+export const CURRENCY_THOUSANDS_SEPARATORS = [",", ".", " ", "-"] as const;
+
+export type AdminCurrency = {
+  currencyId: string;
+  name: string;
+  symbol: string;
+  exchangeRate: string;
+  isBase: boolean;
+  decimalSeparator: string;
+  thousandsSeparator: string;
+  decimalPlaces: number;
+  negativeFormat: CurrencyNegativeFormat;
+  revision: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type AdminCurrencyDraft = {
+  currencyId: string;
+  name: string;
+  symbol: string;
+  exchangeRate: string;
+  isBase: boolean;
+  decimalSeparator: string;
+  thousandsSeparator: string;
+  decimalPlaces: number;
+  negativeFormat: CurrencyNegativeFormat;
+};
+
+/** What §6 p.52 shows a user once a view currency is selected. */
+export type CurrencyConversion = {
+  amount: string;
+  currencyId: string;
+  currencyName: string;
+  symbol: string;
+  exchangeRate: string;
+  isBase: boolean;
+  decimalPlaces: number;
+  displayAmount: string;
+  displayText: string;
+  storedAmount: string;
+  baseCurrency: string;
+  viewCurrency: string;
+};
+
+function negativeFormat(value: unknown): CurrencyNegativeFormat {
+  if (
+    typeof value === "string" &&
+    (CURRENCY_NEGATIVE_FORMATS as readonly string[]).includes(value)
+  ) {
+    return value as CurrencyNegativeFormat;
+  }
+  throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+}
+
+/**
+ * A separator is read as the exact character it is. A space is one of the
+ * thousands separators §6 offers, so this cannot reuse the trim-based reader.
+ */
+function separator(value: unknown, allowed: readonly string[]): string {
+  if (typeof value === "string" && allowed.includes(value)) return value;
+  throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+}
+
+export function parseCurrency(value: unknown): AdminCurrency {
+  if (!isRecord(value)) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const currencyId = requiredText(value.currency_id, "INVALID_ADMIN_CURRENCY_LIST");
+  if (!/^[A-Z]{3}$/.test(currencyId)) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  if (typeof value.is_base !== "boolean") throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const decimalPlaces = integer(value.decimal_places, "INVALID_ADMIN_CURRENCY_LIST");
+  if (decimalPlaces < 0 || decimalPlaces > 4) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const decimalSeparator = separator(
+    value.decimal_separator,
+    CURRENCY_DECIMAL_SEPARATORS,
+  );
+  const thousandsSeparator = separator(
+    value.thousands_separator,
+    CURRENCY_THOUSANDS_SEPARATORS,
+  );
+  // The store refuses a row whose two separators are the same character, and a
+  // table that answers with one would render amounts nobody can read.
+  if (decimalSeparator === thousandsSeparator) {
+    throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  }
+  return {
+    currencyId,
+    name: requiredText(value.name, "INVALID_ADMIN_CURRENCY_LIST"),
+    symbol: requiredText(value.symbol, "INVALID_ADMIN_CURRENCY_LIST"),
+    exchangeRate: requiredText(value.exchange_rate, "INVALID_ADMIN_CURRENCY_LIST"),
+    isBase: value.is_base,
+    decimalSeparator,
+    thousandsSeparator,
+    decimalPlaces,
+    negativeFormat: negativeFormat(value.negative_format),
+    revision: integer(value.revision, "INVALID_ADMIN_CURRENCY_LIST"),
+    updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
+    updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
+  };
+}
+
+export function parseCurrencyList(value: unknown): AdminCurrency[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  }
+  if (!Array.isArray(value.currencies)) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const rows = value.currencies.map(parseCurrency);
+  if (new Set(rows.map((row) => row.currencyId)).size !== rows.length) {
+    throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  }
+  return rows;
+}
+
+function parseConversion(value: unknown): CurrencyConversion {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_CONVERSION");
+  }
+  const asText = (key: string): string =>
+    typeof value[key] === "string" ? (value[key] as string) : String(value[key] ?? "");
+  // The notice the page builds reads the amount, both results and the two
+  // currency IDs, so a reply that omits one of them is a contract break rather
+  // than a sentence with a blank in it. The symbol may be absent, and an empty
+  // view currency is the documented "display in the base" state.
+  for (const key of [
+    "amount",
+    "currency_id",
+    "display_amount",
+    "display_text",
+    "stored_amount",
+    "base_currency",
+  ]) {
+    if (typeof value[key] !== "string" || !value[key]) {
+      throw new Error("INVALID_ADMIN_CONVERSION");
+    }
+  }
+  if (typeof value.is_base !== "boolean") throw new Error("INVALID_ADMIN_CONVERSION");
+  return {
+    amount: asText("amount"),
+    currencyId: asText("currency_id"),
+    currencyName: asText("currency_name"),
+    symbol: asText("symbol"),
+    exchangeRate: asText("exchange_rate"),
+    isBase: value.is_base,
+    decimalPlaces: integer(value.decimal_places, "INVALID_ADMIN_CONVERSION"),
+    displayAmount: asText("display_amount"),
+    displayText: asText("display_text"),
+    storedAmount: asText("stored_amount"),
+    baseCurrency: asText("base_currency"),
+    viewCurrency: asText("view_currency"),
+  };
+}
+
+export async function loadCurrencies(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<AdminCurrency[]>> {
+  const result = await transport.get<unknown>(adminPath(context, "/currencies"), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCurrencyList(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CURRENCY_LIST");
+  }
+}
+
+/**
+ * Save one currency row.
+ *
+ * A create posts the new ID; §6 p.53 changes the base currency by typing a new
+ * ID over the existing row, so an edit addresses the row by the ID it holds
+ * today (``currentCurrencyId``) and may rename it.
+ */
+export async function saveCurrency(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: AdminCurrencyDraft,
+  options: { currentCurrencyId?: string; expectedRevision?: number; idempotencyKey?: string } = {},
+): Promise<ApiResult<AdminCurrency>> {
+  const body = {
+    currency_id: draft.currencyId,
+    name: draft.name,
+    symbol: draft.symbol,
+    exchange_rate: draft.exchangeRate,
+    is_base: draft.isBase,
+    decimal_separator: draft.decimalSeparator,
+    thousands_separator: draft.thousandsSeparator,
+    decimal_places: draft.decimalPlaces,
+    negative_format: draft.negativeFormat,
+  };
+  if (options.expectedRevision === undefined) {
+    if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+    const result = await transport.post<Record<string, unknown>, unknown>(
+      adminPath(context, "/currencies"),
+      body,
+      context,
+      options.idempotencyKey,
+    );
+    if (!result.ok) return result;
+    try {
+      return { ok: true, data: parseCurrency(result.data) };
+    } catch {
+      return localError("INVALID_ADMIN_CURRENCY_LIST");
+    }
+  }
+  if (!transport.patch || !options.currentCurrencyId) {
+    return localError("TRANSPORT_UNAVAILABLE");
+  }
+  const result = await transport.patch<Record<string, unknown>, unknown>(
+    adminPath(context, `/currencies/${encodeURIComponent(options.currentCurrencyId)}`),
+    { ...body, expected_revision: options.expectedRevision },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCurrency(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CURRENCY_LIST");
+  }
+}
+
+export type CurrencyDeletion = {
+  deleted: boolean;
+  currencyId: string;
+  clearedViewCurrency: boolean;
+};
+
+export async function deleteCurrency(
+  transport: ApiTransport,
+  context: ProjectContext,
+  currency: AdminCurrency,
+): Promise<ApiResult<CurrencyDeletion>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    adminPath(context, `/currencies/${encodeURIComponent(currency.currencyId)}`),
+    { expected_revision: currency.revision },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.deleted !== true) {
+    return localError("INVALID_ADMIN_CURRENCY_DELETE");
+  }
+  return {
+    ok: true,
+    data: {
+      deleted: true,
+      currencyId: requiredText(result.data.currency_id, "INVALID_ADMIN_CURRENCY_DELETE"),
+      clearedViewCurrency: result.data.cleared_view_currency === true,
+    },
+  };
+}
+
+/** §6 p.52: the view currency is a preferences field, so it saves through them. */
+export async function chooseViewCurrency(
+  transport: ApiTransport,
+  context: ProjectContext,
+  preferences: AdminPreferences,
+  currencyId: string,
+): Promise<ApiResult<AdminPreferences>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, "/preferences/view-currency"),
+    { currency_id: currencyId, expected_revision: preferences.revision },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePreferences(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+export async function convertAmount(
+  transport: ApiTransport,
+  context: ProjectContext,
+  amount: string,
+): Promise<ApiResult<CurrencyConversion>> {
+  const params = new URLSearchParams({ amount });
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/currencies/convert")}?${params.toString()}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConversion(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONVERSION");
+  }
 }
 
 export const UDF_API_VERSION = "p6-field-registry-api.v1";
@@ -1364,6 +1688,16 @@ type PageState = {
   udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
+  currencies: AdminCurrency[];
+  currencyError: string | null;
+  currencyMode: "browse" | "create" | "edit";
+  currencyEditingId: string | null;
+  currencyRevision: number | null;
+  currencyDraft: AdminCurrencyDraft;
+  /** The guide's own check: base USD, view EUR, so $10 displays as 7.5. */
+  currencyPreviewAmount: string;
+  currencyConversion: CurrencyConversion | null;
   security: SecurityProfilesView | null;
   securityError: string | null;
   securityScope: SecurityScope;
@@ -1396,6 +1730,40 @@ function emptyCategoryDraft(): {
 
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+/**
+ * A new view currency starts the way §6 p.52 describes one: rate 1 (the guide's
+ * example continues with 0.75 for EUR), two decimals, plain separators and a
+ * minus sign for a negative amount.
+ */
+function defaultCurrencyDraft(): AdminCurrencyDraft {
+  return {
+    currencyId: "",
+    name: "",
+    symbol: "",
+    exchangeRate: "1",
+    isBase: false,
+    decimalSeparator: ".",
+    thousandsSeparator: ",",
+    decimalPlaces: 2,
+    negativeFormat: "minus",
+  };
+}
+
+/** The stored state of a row, so a cancelled edit returns to it. */
+function currencyDraftOf(currency: AdminCurrency): AdminCurrencyDraft {
+  return {
+    currencyId: currency.currencyId,
+    name: currency.name,
+    symbol: currency.symbol,
+    exchangeRate: currency.exchangeRate,
+    isBase: currency.isBase,
+    decimalSeparator: currency.decimalSeparator,
+    thousandsSeparator: currency.thousandsSeparator,
+    decimalPlaces: currency.decimalPlaces,
+    negativeFormat: currency.negativeFormat,
+  };
 }
 
 /** A new profile starts empty: the guide adds a name first, then the options. */
@@ -1436,6 +1804,7 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     decimalPlaces: preferences.decimalPlaces,
     fiscalYearStartMonth: preferences.fiscalYearStartMonth,
     wbsCategoryName: preferences.wbsCategoryName,
+    viewCurrency: preferences.viewCurrency,
   };
 }
 
@@ -1476,6 +1845,14 @@ export function mountWorkspaceAdministrationPage(
     udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
+    currencies: [],
+    currencyError: null,
+    currencyMode: "browse",
+    currencyEditingId: null,
+    currencyRevision: null,
+    currencyDraft: defaultCurrencyDraft(),
+    currencyPreviewAmount: "10",
+    currencyConversion: null,
     security: null,
     securityError: null,
     securityScope: "global",
@@ -1494,6 +1871,7 @@ export function mountWorkspaceAdministrationPage(
     decimalPlaces: 2,
     fiscalYearStartMonth: 1,
     wbsCategoryName: WBS_CATEGORY_DEFAULT_NAME,
+    viewCurrency: "",
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -1503,15 +1881,17 @@ export function mountWorkspaceAdministrationPage(
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     render();
-    const [prefs, matrix, dictionaries, periods, audit, udfs, security] = await Promise.all([
-      loadPreferences(transport, context),
-      loadPermissionMatrix(transport, context),
-      loadDictionaries(transport, context, state.filters),
-      loadFinancialPeriods(transport, context),
-      loadProjectAudit(transport, context),
-      loadUdfDefinitions(transport, context, state.udfSubjectArea),
-      loadSecurityProfiles(transport, context, state.securityScope),
-    ]);
+    const [prefs, matrix, dictionaries, periods, audit, udfs, security, currencies] =
+      await Promise.all([
+        loadPreferences(transport, context),
+        loadPermissionMatrix(transport, context),
+        loadDictionaries(transport, context, state.filters),
+        loadFinancialPeriods(transport, context),
+        loadProjectAudit(transport, context),
+        loadUdfDefinitions(transport, context, state.udfSubjectArea),
+        loadSecurityProfiles(transport, context, state.securityScope),
+        loadCurrencies(transport, context),
+      ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
       preferenceDraft = inputFrom(prefs.data);
@@ -1522,6 +1902,15 @@ export function mountWorkspaceAdministrationPage(
       state.codes = dictionaries.data.codes;
     }
     if (periods.ok) state.periods = periods.data;
+    // The currency table is optional for the same reason as the audit trail: a
+    // database that has not run migration step 33 must still open Preferences.
+    if (currencies.ok) {
+      state.currencies = currencies.data;
+      state.currencyError = null;
+    } else {
+      state.currencies = [];
+      state.currencyError = currencies.error.code;
+    }
     // The audit trail is an optional read: an older runtime without the route
     // must not turn the whole Administration page into an error.
     if (audit.ok) {
@@ -1561,6 +1950,7 @@ export function mountWorkspaceAdministrationPage(
     // A menu command can open the page straight on Admin Categories, so the
     // tab is read here as well as when it is clicked.
     if (state.tab === "categories") await loadCategories();
+    if (state.tab === "currencies") await refreshConversion();
     render();
   }
 
@@ -1572,6 +1962,47 @@ export function mountWorkspaceAdministrationPage(
     } else {
       notice("error", `${say("Dictionaries were not read", "فهرست‌ها خوانده نشد")} (${result.error.code})`);
     }
+    render();
+  }
+
+  /**
+   * Re-read the §6 p.52 conversion for the amount typed in the dialog.
+   *
+   * The arithmetic is the server's, so the dialog shows the number an amount
+   * really displays and stores as instead of a client-side approximation. An
+   * amount the server refuses just leaves the previous answer out.
+   */
+  async function refreshConversion(): Promise<void> {
+    if (state.currencyError) {
+      state.currencyConversion = null;
+      return;
+    }
+    const result = await convertAmount(transport, context, state.currencyPreviewAmount);
+    state.currencyConversion = result.ok ? result.data : null;
+  }
+
+  /**
+   * Re-read §6 after a write.
+   *
+   * The base row can be re-keyed and a delete can clear the display choice, so
+   * both the table and the preferences come back from the server rather than
+   * being patched locally.
+   */
+  async function reloadCurrencies(): Promise<void> {
+    const result = await loadCurrencies(transport, context);
+    if (result.ok) {
+      state.currencies = result.data;
+      state.currencyError = null;
+    } else {
+      state.currencies = [];
+      state.currencyError = result.error.code;
+    }
+    const prefs = await loadPreferences(transport, context);
+    if (prefs.ok) {
+      state.preferences = prefs.data;
+      preferenceDraft = inputFrom(prefs.data);
+    }
+    await refreshConversion();
     render();
   }
 
@@ -1769,6 +2200,7 @@ export function mountWorkspaceAdministrationPage(
       ["preferences", "Preferences", "ترجیحات"],
       ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
+      ["currencies", "Currencies", "ارزها"],
       ["udfs", "User Defined Fields", "فیلدهای سفارشی"],
       ["security", "Security Profiles", "پروفایل‌های امنیتی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
@@ -1931,6 +2363,93 @@ export function mountWorkspaceAdministrationPage(
       ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Entry", "ورودی"))}</th><th>${escapeHtml(say("Dictionary", "فهرست"))}</th><th>${escapeHtml(say("Sequence", "ترتیب"))}</th><th>${escapeHtml(say("Active", "فعال"))}</th><th>${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-dict-empty>${escapeHtml(say("No dictionary entries match the current filters.", "هیچ ورودی فهرستی با پالایه‌های جاری مطابقت ندارد."))}</div>`;
     return `${renderDictionaryForm()}${body}`;
+  }
+
+  /**
+   * The General and Appearance tabs §6 p.52 describes for a currency row.
+   *
+   * The Base check box is read-only here on purpose: the same page states "You
+   * cannot mark or clear this check box", and the guide changes the base currency
+   * by reconfiguring its row instead.
+   */
+  function renderCurrencyForm(): string {
+    const editing = state.currencyMode === "edit";
+    const draft = state.currencyDraft;
+    const disabled = state.busy ? "disabled" : "";
+    const separators = (name: string, values: readonly string[], current: string) =>
+      `<select name="${name}" ${disabled}>${values
+        .map(
+          (value) =>
+            `<option value="${escapeHtml(value)}" ${current === value ? "selected" : ""}>${escapeHtml(
+              value === " " ? say("space", "فاصله") : value,
+            )}</option>`,
+        )
+        .join("")}</select>`;
+    return `<form data-admin-currency-form class="cp-expense-fields">
+      <fieldset class="cp-admin-currency-general"><legend>${escapeHtml(say("General", "عمومی"))}</legend>
+        <label>${escapeHtml(say("ID", "شناسه"))}<input name="admin-cur-id" maxlength="3" value="${escapeHtml(draft.currencyId)}" ${disabled} placeholder="${escapeHtml(say("EUR", "EUR"))}"></label>
+        <label>${escapeHtml(say("Name", "نام"))}<input name="admin-cur-name" maxlength="60" value="${escapeHtml(draft.name)}" ${disabled}></label>
+        <label>${escapeHtml(say("Symbol", "نماد"))}<input name="admin-cur-symbol" maxlength="6" value="${escapeHtml(draft.symbol)}" ${disabled} placeholder="$"></label>
+        <label>${escapeHtml(say("Exchange rate", "نرخ تبدیل"))}<input name="admin-cur-rate" inputmode="decimal" value="${escapeHtml(draft.exchangeRate)}" ${disabled}></label>
+        <label class="cp-report-field"><input type="checkbox" name="admin-cur-base" ${draft.isBase ? "checked" : ""} disabled> ${escapeHtml(say("Base currency", "ارز پایه"))}<span>${escapeHtml(say("Rate is always 1.0", "نرخ همیشه ۱٫۰ است"))}</span></label>
+      </fieldset>
+      <fieldset class="cp-admin-currency-appearance"><legend>${escapeHtml(say("Appearance", "نمایش"))}</legend>
+        <label>${escapeHtml(say("Decimal separator", "جداکننده اعشار"))}${separators("admin-cur-decimal-separator", CURRENCY_DECIMAL_SEPARATORS, draft.decimalSeparator)}</label>
+        <label>${escapeHtml(say("Thousands separator", "جداکننده هزارگان"))}${separators("admin-cur-thousands-separator", CURRENCY_THOUSANDS_SEPARATORS, draft.thousandsSeparator)}</label>
+        <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-cur-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${draft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+        <label>${escapeHtml(say("Positive/Negative", "مثبت/منفی"))}<select name="admin-cur-format" ${disabled}>${CURRENCY_NEGATIVE_FORMATS.map((value) => `<option value="${value}" ${draft.negativeFormat === value ? "selected" : ""}>${escapeHtml(say(value === "minus" ? "-123 (minus sign)" : value === "parentheses" ? "(123) (parentheses)" : "123- (trailing minus)", value === "minus" ? "-۱۲۳ (علامت منفی)" : value === "parentheses" ? "(۱۲۳) (پرانتز)" : "۱۲۳- (منفی انتهایی)"))}</option>`).join("")}</select></label>
+      </fieldset>
+      <div class="cp-calendar-panel-actions">
+        <button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save currency", "ذخیره ارز") : say("Add currency", "افزودن ارز"))}</button>
+        <button type="button" data-admin-currency-cancel>${escapeHtml(say("Cancel", "لغو"))}</button>
+      </div>
+    </form>`;
+  }
+
+  /**
+   * The Admin, Currencies window of G57530-01 §6 (printed pp. 52-53): one base
+   * row and its view currencies, their rates and appearance, and the display
+   * choice that turns a stored base amount into the view currency.
+   */
+  function renderCurrencies(): string {
+    if (state.currencyError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-currency-error>${escapeHtml(say("The currency table is not available", "جدول ارز در دسترس نیست"))} (${escapeHtml(state.currencyError)})</p>`;
+    }
+    const preferences = state.preferences;
+    const view = preferences?.viewCurrency ?? "";
+    const rows = state.currencies
+      .map(
+        (currency) =>
+          `<tr data-admin-currency-row data-currency="${escapeHtml(currency.currencyId)}" data-base="${currency.isBase ? "1" : ""}"><td><strong>${escapeHtml(currency.currencyId)}</strong>${currency.currencyId === view ? `<br><span>${escapeHtml(say("displayed in", "نمایش به"))}</span>` : ""}</td><td>${escapeHtml(currency.name)}</td><td>${escapeHtml(currency.symbol)}</td><td>${escapeHtml(currency.exchangeRate)}</td><td>${currency.isBase ? escapeHtml(say("Yes", "بله")) : escapeHtml(say("No", "خیر"))}</td><td>${escapeHtml(`0${currency.decimalSeparator}1`)}</td><td>${escapeHtml(say(currency.negativeFormat === "minus" ? "-x" : currency.negativeFormat === "parentheses" ? "(x)" : "x-", currency.negativeFormat === "minus" ? "-x" : currency.negativeFormat === "parentheses" ? "(x)" : "x-"))}</td><td>${currency.revision}</td><td>${canAdmin ? `<button type="button" data-admin-currency-edit="${escapeHtml(currency.currencyId)}">${escapeHtml(say(currency.isBase ? "Reconfigure" : "Edit", currency.isBase ? "بازپیکاری" : "ویرایش"))}</button>${currency.isBase ? "" : `<button type="button" data-admin-currency-delete="${escapeHtml(currency.currencyId)}">${escapeHtml(say("Delete", "حذف"))}</button>`}` : ""}</td></tr>`,
+      )
+      .join("");
+    const table = state.currencies.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table" data-admin-currency-table><thead><tr><th>${escapeHtml(say("ID", "شناسه"))}</th><th>${escapeHtml(say("Name", "نام"))}</th><th>${escapeHtml(say("Symbol", "نماد"))}</th><th>${escapeHtml(say("Rate", "نرخ"))}</th><th>${escapeHtml(say("Base", "پایه"))}</th><th>${escapeHtml(say("Decimal", "اعشار"))}</th><th>${escapeHtml(say("Negative", "منفی"))}</th><th>${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-currency-empty>${escapeHtml(say("The currency table has not been read yet.", "جدول ارز هنوز خوانده نشده است."))}</div>`;
+    const base = state.currencies.find((currency) => currency.isBase);
+    const conversion = state.currencyConversion;
+    return `<div class="cp-register-filters"><label>${escapeHtml(say("Display amounts in", "نمایش مبالغ به"))}<select name="admin-currency-view" ${canAdmin ? "" : "disabled"}><option value="">${escapeHtml(say(`Base currency (${base?.currencyId ?? preferences?.currency ?? "USD"})`, `ارز پایه (${base?.currencyId ?? preferences?.currency ?? "USD"})`))}</option>${state.currencies
+      .filter((currency) => !currency.isBase)
+      .map(
+        (currency) =>
+          `<option value="${escapeHtml(currency.currencyId)}" ${view === currency.currencyId ? "selected" : ""}>${escapeHtml(`${currency.currencyId} — ${currency.name}`)}</option>`,
+      )
+      .join("")}</select></label><label>${escapeHtml(say("Check an amount", "بررسی یک مبلغ"))}<input name="admin-currency-amount" inputmode="decimal" value="${escapeHtml(state.currencyPreviewAmount)}"></label>${canAdmin ? `<button type="button" data-admin-action="new-currency">${escapeHtml(say("New currency", "ارز جدید"))}</button>` : ""}</div>
+    ${
+      conversion
+        ? `<p class="cp-register-notice" data-admin-currency-conversion>${escapeHtml(
+            // The symbol is already inside display_text, which is the server's own
+            // rendering of rate, separators, decimals and negative format.
+            say(
+              `${conversion.amount} ${conversion.baseCurrency} displays as ${conversion.displayText}. An amount entered as ${conversion.amount} ${conversion.currencyId} stores as ${conversion.storedAmount} ${conversion.baseCurrency}.`,
+              `${conversion.amount} ${conversion.baseCurrency} به ${conversion.displayText} نمایش داده می‌شود. مبلغی که به صورت ${conversion.amount} ${conversion.currencyId} وارد شود به ${conversion.storedAmount} ${conversion.baseCurrency} ذخیره می‌شود.`,
+            ),
+          )}</p>`
+        : ""
+    }
+    ${state.currencyMode === "browse" ? "" : renderCurrencyForm()}
+    ${table}
+    <p class="cp-register-notice">${escapeHtml(say("The base currency keeps the rate 1.0 and is reconfigured rather than deleted. Only an administrator with the Add/Edit/Delete Currencies privilege can change this table.", "ارز پایه نرخ ۱٫۰ را نگه می‌دارد و به‌جای حذف، بازپیکاری می‌شود. فقط مدیری با اختیار افزودن/ویرایش/حذف ارز می‌تواند این جدول را تغییر دهد."))}</p>`;
   }
 
   function renderUdfs(): string {
@@ -2184,6 +2703,8 @@ export function mountWorkspaceAdministrationPage(
           ? renderCategories()
           : state.tab === "dictionaries"
           ? renderDictionaries()
+          : state.tab === "currencies"
+          ? renderCurrencies()
           : state.tab === "udfs"
             ? renderUdfs()
             : state.tab === "security"
@@ -2208,6 +2729,7 @@ export function mountWorkspaceAdministrationPage(
       state.notice = null;
       state.pendingDelete = null;
       if (tab === "categories" && !state.categories.length) void loadCategories();
+      if (tab === "currencies") void refreshConversion().then(render);
       render();
       return;
     }
@@ -2414,6 +2936,66 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
+    const currencyEdit = target.closest<HTMLElement>("[data-admin-currency-edit]")?.dataset
+      .adminCurrencyEdit;
+    if (currencyEdit && canAdmin) {
+      const row = state.currencies.find(
+        (currency) => currency.currencyId === currencyEdit,
+      );
+      if (row) {
+        state.currencyMode = "edit";
+        state.currencyEditingId = row.currencyId;
+        state.currencyRevision = row.revision;
+        state.currencyDraft = currencyDraftOf(row);
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const currencyDelete = target.closest<HTMLElement>("[data-admin-currency-delete]")?.dataset
+      .adminCurrencyDelete;
+    if (currencyDelete && canAdmin) {
+      const row = state.currencies.find(
+        (currency) => currency.currencyId === currencyDelete,
+      );
+      if (!row) return;
+      state.currencyEditingId = null;
+      state.currencyMode = "browse";
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteCurrency(transport, context, row);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Currency was not deleted", "ارز حذف نشد")} (${result.error.code})`,
+          );
+          await reloadCurrencies();
+          return;
+        }
+        notice(
+          "ok",
+          result.data.clearedViewCurrency
+            ? say(
+                "Currency deleted; amounts display in the base currency again.",
+                "ارز حذف شد؛ مبالغ دوباره به ارز پایه نمایش داده می‌شوند.",
+              )
+            : say("Currency deleted.", "ارز حذف شد."),
+        );
+        await reloadCurrencies();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-currency-cancel]")) {
+      state.currencyMode = "browse";
+      state.currencyEditingId = null;
+      state.currencyRevision = null;
+      state.currencyDraft = defaultCurrencyDraft();
+      state.notice = null;
+      render();
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-admin-action]")?.dataset.adminAction;
     if (!action) return;
     if (action === "reload") {
@@ -2426,6 +3008,13 @@ export function mountWorkspaceAdministrationPage(
       state.dictionaryMode = "create";
       state.editingRevision = null;
       state.draft = defaultDraft();
+      state.notice = null;
+      render();
+    } else if (action === "new-currency" && canAdmin) {
+      state.currencyMode = "create";
+      state.currencyEditingId = null;
+      state.currencyRevision = null;
+      state.currencyDraft = defaultCurrencyDraft();
       state.notice = null;
       render();
     } else if (action === "cancel-dict") {
@@ -2543,6 +3132,49 @@ export function mountWorkspaceAdministrationPage(
         state.categorySearch = target.value.trim();
         void loadCategoryGrid();
         break;
+      case "admin-currency-amount":
+        state.currencyPreviewAmount = target.value.trim() || "0";
+        void refreshConversion().then(render);
+        break;
+      case "admin-currency-view":
+        void (async () => {
+          const preferences = state.preferences;
+          if (!preferences) return;
+          state.busy = true;
+          render();
+          const result = await chooseViewCurrency(
+            transport,
+            context,
+            preferences,
+            target.value,
+          );
+          state.busy = false;
+          if (!result.ok) {
+            notice(
+              "error",
+              `${say("Display currency was not saved", "ارز نمایش ذخیره نشد")} (${result.error.code})`,
+            );
+            await reloadCurrencies();
+            return;
+          }
+          state.preferences = result.data;
+          preferenceDraft = inputFrom(result.data);
+          notice(
+            "ok",
+            result.data.viewCurrency
+              ? say(
+                  `Amounts display in ${result.data.viewCurrency}.`,
+                  `مبالغ به ${result.data.viewCurrency} نمایش داده می‌شوند.`,
+                )
+              : say(
+                  "Amounts display in the base currency.",
+                  "مبالغ به ارز پایه نمایش داده می‌شوند.",
+                ),
+          );
+          await refreshConversion();
+          render();
+        })();
+        break;
       default:
         if (target.matches("[data-draft-attr]")) {
           const draftKey = (target as HTMLElement).dataset.draftAttr ?? "";
@@ -2587,6 +3219,75 @@ export function mountWorkspaceAdministrationPage(
     // Security writes are gated by the privilege the guide names (p. 63), which the
     // server reports through canEdit; the other forms keep the coarse admin gate.
     if (securityForm ? !state.security?.canEdit : !canAdmin) return;
+    if (form.matches("[data-admin-currency-form]")) {
+      void (async () => {
+        const raw = (name: string): string =>
+          form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)
+            ?.value ?? "";
+        const value = (name: string): string => raw(name).trim();
+        const editing = state.currencyMode === "edit";
+        const row = editing
+          ? state.currencies.find((item) => item.currencyId === state.currencyEditingId)
+          : undefined;
+        const draft: AdminCurrencyDraft = {
+          currencyId: value("admin-cur-id").toUpperCase(),
+          name: value("admin-cur-name"),
+          symbol: value("admin-cur-symbol"),
+          exchangeRate: value("admin-cur-rate") || "1",
+          // §6 p.53: the Base box cannot be marked or cleared, so an edit keeps
+          // the stored flag and a new row is always a view currency.
+          isBase: editing ? row?.isBase === true : false,
+          // A space is a legal thousands separator, so these two are not trimmed.
+          decimalSeparator: raw("admin-cur-decimal-separator") || ".",
+          thousandsSeparator: raw("admin-cur-thousands-separator") || ",",
+          decimalPlaces: Number(value("admin-cur-decimals") || "2"),
+          negativeFormat: (value("admin-cur-format") || "minus") as CurrencyNegativeFormat,
+        };
+        state.busy = true;
+        render();
+        const result = await saveCurrency(transport, context, draft,
+          editing
+            ? {
+                currentCurrencyId: state.currencyEditingId ?? undefined,
+                expectedRevision: state.currencyRevision ?? 0,
+              }
+            : {
+                idempotencyKey: `admin-cur-${Date.now().toString(36)}-${Math.random()
+                  .toString(36)
+                  .slice(2)}`,
+              },
+        );
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Currency was not saved", "ارز ذخیره نشد")} (${result.error.code})`,
+          );
+          if (result.error.code === "ADMIN_CURRENCY_REVISION_CONFLICT") {
+            state.currencyMode = "browse";
+            state.currencyEditingId = null;
+            state.currencyRevision = null;
+            await reloadCurrencies();
+            return;
+          }
+          render();
+          return;
+        }
+        state.currencyMode = "browse";
+        state.currencyEditingId = null;
+        state.currencyRevision = null;
+        state.currencyDraft = defaultCurrencyDraft();
+        notice(
+          "ok",
+          say(
+            `${result.data.currencyId} (${result.data.name}) saved.`,
+            `${result.data.currencyId} (${result.data.name}) ذخیره شد.`,
+          ),
+        );
+        await reloadCurrencies();
+      })();
+      return;
+    }
     if (form.matches("[data-admin-preferences-form]")) {
       void (async () => {
         if (!state.preferences) return;

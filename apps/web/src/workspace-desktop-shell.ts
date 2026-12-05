@@ -139,6 +139,9 @@ export type DesktopCommand =
   // by the security tab of the same Administration window.
   | "admin.security"
   | "admin.categories"
+  // G57530-01 §6 pp. 52-53: Admin > Currencies is the currency dialog, served by
+  // the currencies tab of the same Administration window.
+  | "admin.currencies"
   | "admin.periods"
   | "admin.audit"
   | "workspace.refresh"
@@ -428,7 +431,8 @@ const REASONS = {
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
   reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
   users: { en: "User administration is owned by Global Administration; open that environment from the Personal Workbench", fa: "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید" },
-  currencies: { en: "Currency administration is not available in this workspace yet", fa: "مدیریت ارزها هنوز در این محیط کار در دسترس نیست" },
+  // Currencies used to sit here as "not available yet"; G57530-01 §6 pp. 52-53
+  // is implemented, so the menu row runs its command instead.
 } satisfies Record<string, LocalizedLabel>;
 
 /**
@@ -1146,7 +1150,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
         { id: "admin.udfs", label: { en: "User Defined Fields…", fa: "فیلدهای سفارشی…" }, command: "admin.udfs" },
-        { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
+        { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, command: "admin.currencies" },
         { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
         { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, command: "admin.audit" },
         { id: "admin.recovery", label: { en: "Recovery…", fa: "بازیابی…" }, window: "backup" },

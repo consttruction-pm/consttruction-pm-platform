@@ -325,6 +325,9 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("admin.calendar", { en: "Calendar Display", fa: "نمایش تقویم" }, "calendar", ["administrator"], run("admin.calendar")),
   cmd("admin.permissions", { en: "Permission Matrix", fa: "ماتریس دسترسی" }, "lock", ["administrator", "administration"], run("admin.permissions"), { adminOnly: true }),
   cmd("admin.categories", { en: "Categories", fa: "دسته‌ها" }, "group", ["administrator"], run("admin.categories"), { adminOnly: true }),
+  // G57530-01 §6 pp. 52-53: the Currencies dialog gets the same rail entry as the
+  // other administration windows the Admin menu names.
+  cmd("admin.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.currencies"), { adminOnly: true }),
   cmd("admin.settings", { en: "Administration", fa: "مدیریت" }, "administration", ["administrator"], win("settings"), { adminOnly: true }),
 
   // Right rail — Bottom Layout.
