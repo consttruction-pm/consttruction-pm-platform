@@ -108,3 +108,28 @@ M1 … M10: هر سطر = (زمان، کلیک، `METHOD path`، status، پیا
 نتیجه: PASS / PASS با نکته / BLOCKED (<دلیل: نشست نامعتبر، step اعمال‌نشده، …>)
 پیوست: خروجی __cubiDump()
 ```
+
+## ۷) وضعیت اجرا — ۲۰۲۶-۱۲-۰۵: «معلق تا اتصال تب»
+
+تب مالک در پنل Browser همین نشست دیده شد و نشست معتبر است: `…/app?project=67d1ccd9-a4ff-40c7-8947-19f8f642db35&view=live` با عنوان «فضای کاری کوبی» (نه `/login`). پیش‌نیازهای ۱، ۲ و ۴ از همان تب، فقط‌خواندنی تأیید شد:
+
+| بررسی | نتیجهٔ واقعی |
+|---|---|
+| `GET /api/session` | 200 · `global_admin` · انقضا `2026-12-06T00:49:23Z` (هیچ کوکی/رمزی خوانده یا ذخیره نشد) |
+| `GET /api/health/ready` | 200 · `components.database.healthy: true` · بدنهٔ `schema` با سابقهٔ مهاجرت |
+| `GET BASE/currencies` | 200 · `contract_version: p6-administration-api.v1` · ردیف پایه `USD` |
+| `GET BASE/preferences` | 200 · کلیدهای `view_currency` و `password_policy_enabled` هر دو در پاسخ‌اند (step 33 + 34 اعمال‌شده) |
+| DOM نوار ابزار | فرمان `admin.currencies` رندر شده: یک نمونهٔ enabled و یک نمونهٔ disabled با دلیل `cp-tool-reason-administrator-enterprise.currencies` |
+| console صفحه | ۰ پیام error/warn |
+
+**M1 تا M10 اجرا نشد (معلق تا اتصال تب).** هر تلاش برای عمل pointer روی همان تب با این خطای SDK برگشت:
+
+```
+NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide an attached surface with a
+positive viewport within 1000ms (operation=click, viewport=458x323, visible=false, attached=false,
+cdpAttached=true, visibilityState=hidden).
+```
+
+و `tab.activate()` نیز «The selected Browser tab did not become visible. Open this conversation's Browser and retry activation.» را برمی‌گرداند. طبق قرارداد ابزار، به‌جای کلیک واقعی از کلیک ساختگی (`evaluateScript`) استفاده نشد؛ بنابراین **هیچ نوشتنی روی Preview انجام نشده** و بخش پاک‌سازی (۵) چیزی برای پاک کردن ندارد — فقط تب مالک باز مانده است.
+
+**نکتهٔ واحد که از همین بازبینی read-only درآمد:** مسیر `PUT …/preferences` کلیدِ غایب `view_currency` را مثل مقدار خالی تفسیر می‌کرد و انتخاب ارز نمایش را پاک می‌کرد، درحالی‌که کلاینت وب (`workspace-administration.ts`) وقتی کنترلِ انتخاب ارز نمایش ندارد آن کلید را اصلاً نمی‌فرستد. با همان قرارداد «غایب = بدون تغییر» که برای چک‌باکس p.59 اعمال شده اصلاح شد و تست `test_preferences_put_without_the_key_keeps_the_view_currency` در `tests/test_admin_currencies_v26.py` اضافه شد (قبل از اصلاح قرمز: `'' == 'EUR'`، بعد از اصلاح سبز).
