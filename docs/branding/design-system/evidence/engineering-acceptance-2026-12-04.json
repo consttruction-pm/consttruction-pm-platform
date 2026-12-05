@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-05T02:19:12.065Z",
+  "generatedAt": "2026-12-05T03:59:12.198Z",
   "base": "http://localhost:4173/",
-  "passed": 84,
-  "total": 84,
+  "passed": 95,
+  "total": 95,
   "errors": 0,
   "environment": {
     "acceptanceReference": "the prototype local preview on http://localhost:4173 (this design line), not the official product Preview",
@@ -17,8 +17,8 @@
       "__cubiEngPhases"
     ],
     "phases": {
-      "main": 72,
-      "reload": 4,
+      "main": 82,
+      "reload": 5,
       "mobile": 6,
       "rtl": 1,
       "nudge": 1
@@ -38,7 +38,19 @@
       }
     },
     "geometryNote": "The automation tab runs unattached, so window.innerWidth/innerHeight read 0 and viewport-relative rects are not usable. Every geometry assertion in this run is box-relative (element scrollWidth/clientWidth, or an element edge compared with its own container edge), and the checks that rely on it print the box sizes so a zero-width measurement cannot pass silently.",
-    "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors. The Command Bar checks need that order: A81 leaves a customized bar that only a real page reload can prove is a saved preference, so the reload phase is run after reloading the page and exactly once (running it twice resets the bar in A82 and makes A64/A67/A82 report the state the first pass consumed). The main phase now normalizes the bar first: if the stored command-bar preference is not the shipped one it opens Customize Bar, clicks Reset to Defaults and applies, so A74-A81 cannot inherit a bar edited by an earlier session."
+    "runNote": "Five phases in order (main, reload, mobile, rtl, nudge) against the same local preview; one page reload between phases, results accumulated in sessionStorage under cubi-design-proto:acceptance:v1. The main phase clears the stored page-error list first (it shares that key), so A46 can only report errors from this run; that was checked by seeding a throw on the page, seeing A46 fail with the seeded message on a targeted re-run, and watching the full main phase start from zero errors. The Command Bar checks need that order: A81 leaves a customized bar that only a real page reload can prove is a saved preference, so the reload phase is run after reloading the page and exactly once (running it twice resets the bar in A82 and makes A64/A67/A82 report the state the first pass consumed). The main phase now normalizes the bar first: if the stored command-bar preference is not the shipped one it opens Customize Bar, clicks Reset to Defaults and applies, so A74-A81 cannot inherit a bar edited by an earlier session. Package 4 adds A84-A93 and one reload check (A92). A92prep runs last in the main phase: it opens the Details panel on A410/Relationships so A92 can prove the panel, tab and activity survive the real reload. The harness driver must re-read the checks file before every injection; a stale in-memory copy once reported an old A89 failure that had already been fixed.",
+    "testLayers": {
+      "ui": "in-page functional checks A01-A93 (this file)",
+      "logic": "pure CPM tests C01-C15 in engineering-cpm-tests-2026-12-05.json",
+      "backend": "none — the prototype is a static page with no API, database or auth; nothing is claimed for a backend"
+    }
+  },
+  "logicTests": {
+    "file": "engineering-cpm-tests-2026-12-05.json",
+    "pass": 15,
+    "total": 15,
+    "run": "node docs/branding/design-system/evidence/engineering-cpm-tests.mjs",
+    "generatedAt": "2026-12-05T03:00:25.713Z"
   },
   "console": {
     "observed": 0,
@@ -46,14 +58,14 @@
     "items": []
   },
   "network": {
-    "requests": 60,
-    "requestsOnFinalLoad": 15,
+    "requests": 17,
+    "requestsOnFinalLoad": 16,
     "failed": [],
     "non2xx": 0,
     "statuses": [
       200
     ],
-    "counting": "the preserved network log held 60 requests for the run (it keeps the recent loads); a load pulls the document plus 14 asset requests (8 ES modules, 3 stylesheets, 1 logo sprite, 2-3 self-hosted fonts) = 15, and every logged request answered 200 — no 4xx/5xx. Console after the run and after a fresh reload: 0 errors, 0 warnings."
+    "counting": "the preserved log held 17 requests for the run; each load pulls the document plus 15 assets (9 ES modules now, including cpm.js, 3 stylesheets, 1 logo, 2 fonts) = 16, and every logged request answered 200."
   },
   "results": [
     {
@@ -510,6 +522,7 @@
       "pass": true,
       "steps": [
         "main",
+        "close details",
         "click row A300",
         "click Copy",
         "click row A310",
@@ -1068,6 +1081,132 @@
         "click Reset to Defaults so the phases that follow see the shipped bar",
         "customize dialog → Apply",
         "navigate #/engineering/activities"
+      ]
+    },
+    {
+      "detail": "rows=4 add=pred:A240/succ:A240 lagCalendars=4 heads=ID|Type|Lag|Lag calendar||ID|Type|Lag|Lag calendar| logic={\"id\":\"A240\",\"es\":\"2026-12-21\",\"ef\":\"2027-02-12\",\"ls\":\"2026-12-21\",\"lf\":\"2027-02-12\",\"tf\":0,\"critical\":true,\"conflict\":0,\"verdict\":\"later\"}",
+      "id": "A84",
+      "name": "Details edits links in place and shows the logic calculation",
+      "pass": true,
+      "steps": [
+        "main",
+        "open A240 details",
+        "click the Relationships tab"
+      ]
+    },
+    {
+      "detail": "fixed=A240 options=16 esAfterAdd=2027-06-30 rowsAfterAdd=5 removed=true esRestored=2026-12-21",
+      "id": "A85",
+      "name": "A predecessor is added from the Details panel and removed again",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Add predecessor",
+        "pick A120 as the predecessor",
+        "add predecessor → Confirm",
+        "remove the new link"
+      ]
+    },
+    {
+      "detail": "toast=\"RelationshipsLag must be a whole number between −365 and 365 working days.\" afterText=0 afterRange=0 es@5=2026-12-28 esRestored=2026-12-21",
+      "id": "A86",
+      "name": "Lag validation refuses text and out-of-range values and keeps the stored lag",
+      "pass": true,
+      "steps": [
+        "main",
+        "type letters into lag",
+        "type 400 into lag",
+        "set a valid lag of 5",
+        "restore lag 0"
+      ]
+    },
+    {
+      "detail": "es@lead=2026-12-16 ganttTitle=\"A300 → A240 FS-3\"",
+      "id": "A87",
+      "name": "A lead is accepted and labelled on the Gantt link",
+      "pass": true,
+      "steps": [
+        "main",
+        "set a lead of 3 days",
+        "restore lag 0"
+      ]
+    },
+    {
+      "detail": "toast=\"Add relationshipThat link would create a logic loop.\" dialogOpen=false rows=4",
+      "id": "A88",
+      "name": "A successor that would close a loop is refused from Details",
+      "pass": true,
+      "steps": [
+        "main",
+        "click Add successor",
+        "pick A220 as the successor",
+        "add successor → Confirm"
+      ]
+    },
+    {
+      "detail": "start es=2026-12-21/FS → SS es=2026-12-09 type=SS → FS es=2026-12-21 tf=0",
+      "id": "A89",
+      "name": "Changing the type recalculates the CPM block",
+      "pass": true,
+      "steps": [
+        "main",
+        "set A300→A240 to SS",
+        "restore FS"
+      ]
+    },
+    {
+      "detail": "es=2026-12-21 ls=2026-12-21 ef=2027-02-12 lf=2027-02-12 tf=0 critical=true fields=5 note=\"Pure CPM, 5-day week: project finish 23 Aug; 5 activities start before their log\"",
+      "id": "A90",
+      "name": "CPM values are internally consistent and name the logic check",
+      "pass": true,
+      "steps": [
+        "main"
+      ]
+    },
+    {
+      "detail": "gantt→A410 gridRow=A410 grid→A220",
+      "id": "A91",
+      "name": "Grid and Gantt selection drive the same Details panel",
+      "pass": true,
+      "steps": [
+        "main",
+        "click the A410 Gantt row",
+        "click the A220 grid row"
+      ]
+    },
+    {
+      "detail": "panel=true tab=relationships logicFor=A410 storedSelected=A410",
+      "id": "A92",
+      "name": "The details panel, its tab and its activity survive a reload",
+      "pass": true,
+      "steps": [
+        "reload"
+      ]
+    },
+    {
+      "detail": "{\"id\":\"A410\",\"es\":\"2027-02-15\",\"ef\":\"2027-04-30\",\"ls\":\"2027-02-15\",\"lf\":\"2027-04-30\",\"tf\":0,\"critical\":true,\"conflict\":0,\"verdict\":\"later\"}",
+      "id": "A92prep",
+      "name": "Leave the details panel open on a known activity for the reload check",
+      "pass": true,
+      "steps": [
+        "main",
+        "open A410 details",
+        "click the Relationships tab"
+      ]
+    },
+    {
+      "detail": "project-cal=2026-12-25 24h-cal=2026-12-23 restored=2026-12-21",
+      "id": "A93",
+      "name": "The lag calendar changes the dates the logic allows",
+      "pass": true,
+      "steps": [
+        "main",
+        "open A240 details",
+        "click the Relationships tab",
+        "set a 4-day lag on the binding link",
+        "switch that lag to the 24-hour calendar",
+        "restore the project calendar",
+        "restore lag 0"
       ]
     }
   ]

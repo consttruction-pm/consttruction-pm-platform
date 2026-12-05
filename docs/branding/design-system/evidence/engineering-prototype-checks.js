@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A83)
+   CUBI Engineering prototype — functional acceptance checks (A01…A92)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -97,6 +97,23 @@
     if (!barList("on").length) await click('.cmdbar [data-action="customize-bar"]', "click Customize Bar in the command bar");
     else step("the Customize Bar dialog is already open");
   }
+  /* Details / Relationships helpers. The CPM block prints its numbers as data attributes so a check
+     reads the calculation, not a sentence about it. */
+  const toastNow = () => txt($$(".toast").pop());
+  const logicNow = () => {
+    const c = $("[data-logic-for]");
+    if (!c) return null;
+    return {
+      id: c.dataset.logicFor, es: c.dataset.logicEs, ef: c.dataset.logicEf, ls: c.dataset.logicLs, lf: c.dataset.logicLf,
+      tf: Number(c.dataset.logicTf), critical: c.dataset.logicCritical === "true", conflict: Number(c.dataset.logicConflict),
+      verdict: $("[data-logic-verdict]") ? $("[data-logic-verdict]").dataset.logicVerdict : "",
+    };
+  };
+  async function openRel(id) {
+    await click(`.row-activity[data-id="${id}"] [data-action="open-details"]`, `open ${id} details`);
+    await click('#details-panel [data-action="detail-tab"][data-tab="relationships"]', "click the Relationships tab");
+  }
+  const relLagSel = (from, to) => `#details-panel .rel-lag[data-from="${from}"][data-to="${to}"]`;
 
   let steps = [];
   const step = (s) => { steps.push(s); if (steps.length > 14) steps.shift(); };
@@ -1047,6 +1064,112 @@
       const errs = load().pageErrors;
       return ok(errs.length === 0, errs.slice(0, 3).join(" | "));
     } },
+    { id: "A84", name: "Details edits links in place and shows the logic calculation", run: async () => {
+      await resetView();
+      await openRel("A240");
+      const rows = $$("#details-panel .rel-row").length;
+      const adds = $$('#details-panel [data-action="rel-add"]').map((b) => b.dataset.dir + ":" + b.dataset.id);
+      const cals = $$("#details-panel .rel-cal").length;
+      const heads = $$("#details-panel .rel-table th").map(txt);
+      const l = logicNow();
+      return ok(rows === 4 && adds.join(",") === "pred:A240,succ:A240" && cals === 4 && heads.some((h) => /lag calendar/i.test(h)) && l && l.id === "A240" && l.tf === 0 && l.critical,
+        `rows=${rows} add=${adds.join("/")} lagCalendars=${cals} heads=${heads.join("|")} logic=${JSON.stringify(l)}`);
+    } },
+    { id: "A85", name: "A predecessor is added from the Details panel and removed again", run: async () => {
+      await click('#details-panel [data-action="rel-add"][data-dir="pred"]', "click Add predecessor");
+      const fixed = $("#dialog-root input[readonly]") ? $("#dialog-root input[readonly]").value : "";
+      const options = $$('#dialog-root select[data-field="from"] option').length;
+      await setVal('#dialog-root select[data-field="from"]', "A120", "pick A120 as the predecessor");
+      await confirm("add predecessor → Confirm");
+      const added = relRow("A120", "A240");
+      const es = (logicNow() || {}).es;
+      const rows = $$("#details-panel .rel-row").length;
+      await click('#details-panel .rel-row[data-from="A120"][data-to="A240"] [data-action="rel-remove"]', "remove the new link");
+      const gone = !relRow("A120", "A240");
+      const back = (logicNow() || {}).es;
+      return ok(fixed === "A240" && options === 16 && !!added && rows === 5 && es === "2027-06-30" && gone && back === "2026-12-21",
+        `fixed=${fixed} options=${options} esAfterAdd=${es} rowsAfterAdd=${rows} removed=${gone} esRestored=${back}`);
+    } },
+    { id: "A86", name: "Lag validation refuses text and out-of-range values and keeps the stored lag", run: async () => {
+      const sel = relLagSel("A300", "A240");
+      const before = (logicNow() || {}).es;
+      await setVal(sel, "abc", "type letters into lag");
+      const textToast = toastNow();
+      const textValue = $(sel).value;
+      await setVal(sel, "400", "type 400 into lag");
+      const rangeValue = $(sel).value;
+      await setVal(sel, "5", "set a valid lag of 5");
+      const afterValid = (logicNow() || {}).es;
+      await setVal(sel, "0", "restore lag 0");
+      const restored = (logicNow() || {}).es;
+      return ok(/whole number/i.test(textToast) && textValue === "0" && rangeValue === "0" && afterValid === "2026-12-28" && restored === before,
+        `toast="${textToast}" afterText=${textValue} afterRange=${rangeValue} es@5=${afterValid} esRestored=${restored}`);
+    } },
+    { id: "A87", name: "A lead is accepted and labelled on the Gantt link", run: async () => {
+      await setVal(relLagSel("A300", "A240"), "-3", "set a lead of 3 days");
+      const es = (logicNow() || {}).es;
+      const title = $$(".gantt-links title").map(txt).find((x) => x.indexOf("A300") === 0 && x.indexOf("A240") !== -1) || "";
+      await setVal(relLagSel("A300", "A240"), "0", "restore lag 0");
+      return ok(es === "2026-12-16" && title.indexOf("FS-3") !== -1, `es@lead=${es} ganttTitle="${title}"`);
+    } },
+    { id: "A88", name: "A successor that would close a loop is refused from Details", run: async () => {
+      await click('#details-panel [data-action="rel-add"][data-dir="succ"]', "click Add successor");
+      await setVal('#dialog-root select[data-field="to"]', "A220", "pick A220 as the successor");
+      await confirm("add successor → Confirm");
+      const toast = toastNow();
+      const open = !!$("#dialog-root .dialog");
+      if (open) await click('#dialog-root [data-action="dialog-cancel"]', "close the refused dialog");
+      const rows = $$("#details-panel .rel-row").length;
+      return ok(/logic loop/i.test(toast) && !open && rows === 4 && !relRow("A240", "A220"),
+        `toast="${toast}" dialogOpen=${open} rows=${rows}`);
+    } },
+    { id: "A89", name: "Changing the type recalculates the CPM block", run: async () => {
+      const type = (from, to) => `#details-panel .rel-select[data-from="${from}"][data-to="${to}"]`;
+      /* A300→A240 is the binding FS link: as SS it no longer waits for A300's finish, so the early
+         start moves from 12-21 (A300 finish + 1) back to 12-09 (the next binding predecessor). */
+      const before = logicNow();
+      const beforeType = $(type("A300", "A240")) ? $(type("A300", "A240")).value : "gone";
+      await setVal(type("A300", "A240"), "SS", "set A300→A240 to SS");
+      const ss = logicNow();
+      const ssType = $(type("A300", "A240")) ? $(type("A300", "A240")).value : "gone";
+      await setVal(type("A300", "A240"), "FS", "restore FS");
+      const fs = logicNow();
+      return ok(ss && ss.es === "2026-12-09" && ssType === "SS" && fs && fs.es === "2026-12-21" && fs.tf === 0,
+        `start es=${before && before.es}/${beforeType} → SS es=${ss && ss.es} type=${ssType} → FS es=${fs && fs.es} tf=${fs && fs.tf}`);
+    } },
+    { id: "A90", name: "CPM values are internally consistent and name the logic check", run: async () => {
+      const l = logicNow();
+      const note = txt($("[data-logic-for] .field-hint:last-child"));
+      const fields = $$("[data-logic-for] .logic-grid .detail-field").length;
+      const consistent = l && l.es <= l.ls && l.ef <= l.lf && l.tf >= 0 && (l.critical ? l.es === l.ls : l.es < l.ls);
+      return ok(consistent && fields === 5 && /5 activities/.test(note) && l.verdict.length > 0,
+        `es=${l.es} ls=${l.ls} ef=${l.ef} lf=${l.lf} tf=${l.tf} critical=${l.critical} fields=${fields} note="${note.slice(0, 80)}"`);
+    } },
+    { id: "A91", name: "Grid and Gantt selection drive the same Details panel", run: async () => {
+      await click('.gantt__row[data-id="A410"]', "click the A410 Gantt row");
+      const fromGantt = (logicNow() || {}).id;
+      const gridRow = $(".row-activity.is-selected") ? $(".row-activity.is-selected").dataset.id : "";
+      await click('.row-activity[data-id="A220"]', "click the A220 grid row");
+      const fromGrid = (logicNow() || {}).id;
+      return ok(fromGantt === "A410" && gridRow === "A410" && fromGrid === "A220",
+        `gantt→${fromGantt} gridRow=${gridRow} grid→${fromGrid}`);
+    } },
+    { id: "A93", name: "The lag calendar changes the dates the logic allows", run: async () => {
+      await openRel("A240");
+      const sel = relLagSel("A300", "A240");
+      const calSel = '#details-panel .rel-cal[data-from="A300"][data-to="A240"]';
+      await setVal(sel, "4", "set a 4-day lag on the binding link");
+      const project = (logicNow() || {}).es;
+      await setVal(calSel, "24h", "switch that lag to the 24-hour calendar");
+      const hours = (logicNow() || {}).es;
+      await setVal(calSel, "project", "restore the project calendar");
+      await setVal(sel, "0", "restore lag 0");
+      const restored = (logicNow() || {}).es;
+      /* 5 working days from Fri 12-18 reach Fri 12-25; 5 calendar days from the same finish reach
+         Wed 12-23, so the two calendars must not produce the same date. */
+      return ok(project === "2026-12-25" && hours === "2026-12-23" && restored === "2026-12-21",
+        `project-cal=${project} 24h-cal=${hours} restored=${restored}`);
+    } },
     { id: "A40prep", name: "Leave a reload probe in place", run: async () => {
       await resetView();
       await selectRow("A300", "click row A300");
@@ -1062,6 +1185,11 @@
       const s = stored();
       return ok(edited === 3 && Object.keys(s.collapsed || {}).length && s.toolbars && s.toolbars.view === false,
         `editedCells=${edited} collapsed=${JSON.stringify(s.collapsed)} toolbars=${JSON.stringify(s.toolbars)}`);
+    } },
+    { id: "A92prep", name: "Leave the details panel open on a known activity for the reload check", run: async () => {
+      await openRel("A410");
+      const l = logicNow();
+      return ok(!!l && l.id === "A410", JSON.stringify(l));
     } },
   ];
 
@@ -1103,6 +1231,15 @@
       return ok(!ids.includes("filters") && (p.hidden || []).includes("filters") && listedOff && swapped &&
         barIds().includes("filters") && !(after.hidden || []).length && !(after.order || []).length && after.text === true,
         `barAfterReload=${ids.length} hidden=${JSON.stringify(p.hidden)} stillMissingFilters=${!ids.includes("filters")} savedOrderKept=${swapped} listedInCommands=${listedOff} addedBack=${barIds().includes("filters")} prefsAfterReset=${JSON.stringify(after)}`);
+    } },
+    { id: "A92", name: "The details panel, its tab and its activity survive a reload", run: async () => {
+      const panel = !!$("#details-panel");
+      const tab = $('#details-panel [role="tab"][aria-selected="true"]');
+      const tabKey = tab ? tab.dataset.tab : "";
+      const l = logicNow();
+      const storedView = stored();
+      return ok(panel && tabKey === "relationships" && l && l.id === "A410" && storedView.selectedId === "A410",
+        `panel=${panel} tab=${tabKey} logicFor=${l ? l.id : "none"} storedSelected=${storedView.selectedId}`);
     } },
   ];
 
