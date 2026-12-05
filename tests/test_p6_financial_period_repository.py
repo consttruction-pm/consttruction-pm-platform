@@ -391,3 +391,75 @@ def test_postgres_delete_uses_the_same_guard_and_placeholders():
     with pytest.raises(P6FinancialPeriodPersistenceError, match="REVISION_CONFLICT"):
         PostgresP6FinancialPeriodRepository(stale).delete(scope(7), "2026-01")
     assert len(stale.calls) == 1
+
+
+# p.24 does not describe a one-period-only delete: "If you attempt to delete
+# multiple financial periods at the same time, none of the financial periods will
+# be deleted if any period contains past period actual data." The service therefore
+# answers a selection, and one refusal rolls the whole selection back.
+
+
+def _february(service):
+    return service.save(
+        P6FinancialPeriod(scope(), "2026-02", "February 2026", "2026-02-01", "2026-02-28")
+    )
+
+
+def test_deleting_several_periods_removes_the_whole_selection():
+    repo, service = _service()
+    _february(service)
+    service.save(P6FinancialPeriod(scope(), "2026-03", "March 2026", "2026-03-01", "2026-03-31"))
+
+    deleted = service.delete_many(
+        scope(), ["2026-02", "2026-01"], contains_actuals=lambda *_args: False
+    )
+
+    assert deleted == ("2026-02", "2026-01")
+    assert [item.period_id for item in repo.list(scope())] == ["2026-03"]
+
+
+def test_one_period_with_actuals_keeps_every_period_in_the_selection():
+    repo, service = _service()
+    _february(service)
+
+    def actuals(_scope, period_id):
+        return period_id == "2026-02"
+
+    with pytest.raises(
+        P6FinancialPeriodPersistenceError, match="FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+    ):
+        service.delete_many(scope(), ["2026-01", "2026-02"], contains_actuals=actuals)
+
+    assert [item.period_id for item in repo.list(scope())] == ["2026-01", "2026-02"]
+
+
+def test_a_selection_that_misses_one_period_deletes_none():
+    repo, service = _service()
+    _february(service)
+
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="P6_FINANCIAL_PERIOD_NOT_FOUND"):
+        service.delete_many(
+            scope(), ["2026-01", "2026-04"], contains_actuals=lambda *_args: False
+        )
+
+    assert [item.period_id for item in repo.list(scope())] == ["2026-01", "2026-02"]
+
+
+@pytest.mark.parametrize(
+    ("period_ids", "code"),
+    [
+        ((), "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY"),
+        (["2026-01", "  "], "INVALID_PERIOD_ID"),
+        (["2026-01", "2026-01"], "DUPLICATE_PERIOD_ID"),
+    ],
+)
+def test_a_selection_is_validated_before_any_period_is_touched(period_ids, code):
+    """The guard is never consulted for a selection that cannot be honoured, so a
+    bad request leaves the register exactly as the window last read it."""
+
+    repo, service = _service()
+
+    with pytest.raises(P6FinancialPeriodPersistenceError, match=code):
+        service.delete_many(scope(), period_ids, contains_actuals=lambda *_args: True)
+
+    assert [item.period_id for item in repo.list(scope())] == ["2026-01"]

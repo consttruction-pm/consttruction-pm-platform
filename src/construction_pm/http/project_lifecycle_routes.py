@@ -1591,6 +1591,69 @@ class ProjectLifecycleHttpRoutes:
                 if not result["deleted"]:
                     return self._error(404, "P6_FINANCIAL_PERIOD_NOT_FOUND", "error.p6.financial_period.not_found")
                 return self._json(200, result)
+            if (
+                method == "DELETE"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods")
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods → several periods selected, then Delete
+                # (Help printed p.24): "none of the financial periods will be deleted
+                # if any period contains past period actual data", so the answer is
+                # the whole selection or nothing, never a surviving half.
+                if self._p6_activity_period_actual_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                project_id = path[len("/api/projects/") : -len("/p6/financial-periods")].rstrip("/")
+                if not project_id:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                wanted = payload.get("period_ids") if isinstance(payload, dict) else None
+                if not isinstance(wanted, list) or not wanted or not all(
+                    isinstance(item, str) and item.strip() for item in wanted
+                ):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+
+                def selected_holds_actuals(requested: BackendScope, period_id: str) -> bool:
+                    # Same guard the single delete runs: an unreadable actuals store
+                    # must not let a period go.
+                    rows = self._p6_activity_period_actual_api.list(
+                        requested, period_id=period_id, auth_context=auth
+                    )
+                    return bool(rows)
+
+                try:
+                    result = self._p6_financial_period_api.delete_batch(
+                        scope,
+                        [str(item).strip() for item in wanted],
+                        auth_context=auth,
+                        contains_actuals=selected_holds_actuals,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+                        return self._error(409, code, "error.p6.financial_period.has_period_actuals")
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    if code == "P6_FINANCIAL_PERIOD_NOT_FOUND":
+                        return self._error(404, code, "error.p6.financial_period.not_found")
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                except (TypeError, ValueError):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
             if path.startswith("/api/projects/") and "/p6/roles" in path and self._p6_role_api is not None:
                 prefix = "/p6/roles"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from .application.authorization import (
     AuthorizationContext,
@@ -117,6 +117,33 @@ class P6FinancialPeriodAPI:
             "scope": _scope_dto(scope),
             "period_id": period_id,
             "deleted": self.service.delete(scope, period_id, contains_actuals=contains_actuals),
+        }
+
+    def delete_batch(
+        self,
+        scope: BackendScope,
+        period_ids: Iterable[str],
+        *,
+        auth_context: AuthorizationContext,
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> dict[str, Any]:
+        """Admin, Financial Periods → select periods, Delete (Help printed p.24).
+
+        The acknowledgement names every period the delete removed. One refusal —
+        a period that still carries past period actuals, or one that is not in the
+        register — means none of them were removed, so the answer never lists a
+        period the window could still read back.
+        """
+
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        deleted = self.service.delete_many(scope, period_ids, contains_actuals=contains_actuals)
+        return {
+            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
+            "kind": "p6_financial_period_delete_batch",
+            "scope": _scope_dto(scope),
+            "period_ids": list(deleted),
+            "deleted": True,
         }
 
     def batch_create(

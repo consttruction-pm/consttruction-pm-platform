@@ -595,3 +595,93 @@ def test_preview_financial_period_batch_refuses_clashes_and_short_windows(tmp_pa
         assert len(json.loads(body)["financial_periods"]) == 7
     finally:
         runtime.close()
+
+
+def test_preview_deletes_a_selected_group_of_periods_or_none_of_them(tmp_path: Path) -> None:
+    """Admin, Financial Periods → select periods, Delete (Help printed p.24).
+
+    The printed sentence is about a multi-period delete, and its promise is
+    all-or-nothing: a period that still holds past period actuals keeps every other
+    selected period in the register too.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        for payload in (_period(), _period(
+            period_id="FY-2026-Q3",
+            name="Q3 2026",
+            start_date="2026-07-01",
+            end_date="2026-09-30",
+        )):
+            status, body = _request(
+                runtime.app, "POST", PERIOD_PATH, cookie=planner.session_id,
+                body=json.dumps(payload).encode(),
+            )
+            assert status == 200, body[:300]
+
+        # A selection is validated at the boundary: an empty or malformed one never
+        # reaches the register.
+        for bad in (b'{"period_ids": []}', b'{"period_ids": "FY-2026-Q4"}', b"{}"):
+            status, body = _request(
+                runtime.app, "DELETE", PERIOD_PATH, cookie=planner.session_id, body=bad
+            )
+            assert status == 400, (bad, body[:200])
+            assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_REQUEST_INVALID"
+        status, body = _request(
+            runtime.app,
+            "DELETE",
+            PERIOD_PATH,
+            cookie=viewer.session_id,
+            body=json.dumps({"period_ids": ["FY-2026-Q4"]}).encode(),
+        )
+        assert status == 403, body[:200]
+        assert len(json.loads(_request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)[1])["financial_periods"]) == 2
+
+        # One period holding actuals refuses the whole selection.
+        _seed_period_actual(runtime)
+        status, body = _request(
+            runtime.app,
+            "DELETE",
+            PERIOD_PATH,
+            cookie=planner.session_id,
+            body=json.dumps({"period_ids": ["FY-2026-Q3", "FY-2026-Q4"]}).encode(),
+        )
+        assert status == 409, body[:300]
+        assert json.loads(body)["code"] == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+        stored = json.loads(
+            _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)[1]
+        )["financial_periods"]
+        assert [item["financial_period"]["period_id"] for item in stored] == [
+            "FY-2026-Q3",
+            "FY-2026-Q4",
+        ]
+
+        # With the actuals gone the same selection deletes, and the answer names both.
+        runtime.connection.execute("DELETE FROM p6_activity_period_actual")
+        runtime.connection.commit()
+        status, body = _request(
+            runtime.app,
+            "DELETE",
+            PERIOD_PATH,
+            cookie=planner.session_id,
+            body=json.dumps({"period_ids": ["FY-2026-Q3", "FY-2026-Q4"]}).encode(),
+        )
+        assert status == 200, body[:300]
+        ack = json.loads(body)
+        assert ack["kind"] == "p6_financial_period_delete_batch"
+        assert ack["deleted"] is True
+        assert ack["period_ids"] == ["FY-2026-Q3", "FY-2026-Q4"]
+        status, body = _request(runtime.app, "GET", PERIOD_PATH, cookie=planner.session_id)
+        assert json.loads(body)["financial_periods"] == []
+
+        reopened = open_preview_runtime(tmp_path / "preview.sqlite3")
+        try:
+            reader = reopened.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+            status, body = _request(reopened.app, "GET", PERIOD_PATH, cookie=reader.session_id)
+            assert json.loads(body)["financial_periods"] == []
+        finally:
+            reopened.close()
+    finally:
+        runtime.close()

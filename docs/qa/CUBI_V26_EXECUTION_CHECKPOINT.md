@@ -1825,8 +1825,12 @@ and the Pages deploy all succeeded on the first run.
   cost, risk or issue windows; there is no bulk import/export, merge or reordering UI.
 - Financial periods list, create, rename and delete: the Period Name column is the only editable
   field (p. 22), overlapping start and end dates are refused in both stores (pp. 22-23), and a
-  period that still holds past period actual data cannot be deleted (p. 24); the Administration
-  window offers that Delete command and repeats the rule when refused. Batch Create (p. 23) is on
+  period that still holds past period actual data cannot be deleted (p. 24). p. 24 is written
+  around a selection, so the delete is a selection command end to end: `delete_many` on the
+  service, `delete_batch` on the API, `DELETE /api/projects/{id}/p6/financial-periods` with a
+  `period_ids` body, and the Administration window ticks rows and sends one command — one period
+  with past period actuals keeps every period of the selection, the window repeats that sentence
+  and reads the register back. Batch Create (p. 23) is on
   both the API and that window — every n weeks, n months or one year, anchored on the chosen Period
   Ends On weekday or month, refused whole when a period would fall under one week or overlap stored
   dates, with Period Ends On disabled for a monthly batch the way the dialog disables it. The

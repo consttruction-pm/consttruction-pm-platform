@@ -18,6 +18,7 @@ import {
   deleteCurrency,
   deleteDictionary,
   deleteFinancialPeriod,
+  deleteFinancialPeriods,
   deleteUser,
   deleteSecurityProfile,
   loadAdminCategoryGrid,
@@ -1737,6 +1738,7 @@ function mountTransport(
   periodDelete: ApiResult<unknown> | null = null,
   periodBatch: ApiResult<unknown> | null = null,
   periodsFixture: Record<string, unknown> = periodList,
+  periodDeleteBatch: ApiResult<unknown> | null = null,
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
@@ -1831,6 +1833,22 @@ function mountTransport(
               status: "OPEN",
             },
           })),
+        },
+      };
+    }
+    if (call.path === PERIOD_BASE && call.method === "DELETE") {
+      // p. 24: the collection answers the whole selection, naming what it removed.
+      if (periodDeleteBatch) return periodDeleteBatch;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      const wanted = Array.isArray(sent.period_ids) ? sent.period_ids.map(String) : [];
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period_delete_batch",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          period_ids: wanted,
+          deleted: true,
         },
       };
     }
@@ -3857,4 +3875,222 @@ test("a calendar with no stored periods has no stop date and leaves Add blank", 
   assert.match(host.innerHTML, /No periods yet/);
   assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value=""/);
   assert.doesNotMatch(host.innerHTML, /Add opens on the day after the last period end date/);
+});
+
+// ------------------------------------------------------------------ p. 24 delete
+// Help G57535-02 printed p. 24: "If you attempt to delete multiple financial periods
+// at the same time, none of the financial periods will be deleted if any period
+// contains past period actual data." The window therefore selects rows and sends one
+// command for the whole selection.
+
+function periodRows(rows: Array<[string, string, string]>): Record<string, unknown> {
+  return {
+    contract_version: PERIOD_API_VERSION,
+    financial_periods: rows.map(([period_id, start_date, end_date]) => ({
+      contract_version: PERIOD_API_VERSION,
+      kind: "p6_financial_period",
+      scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+      financial_period: { period_id, name: period_id, start_date, end_date, status: "OPEN" },
+    })),
+  };
+}
+
+const threePeriods = periodRows([
+  ["2026-01", "2026-01-01", "2026-01-31"],
+  ["2026-02", "2026-02-01", "2026-02-28"],
+  ["2026-03", "2026-03-01", "2026-03-31"],
+]);
+
+test("the batch delete command sends the selection and only reports what came back", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, PERIOD_BASE);
+    assert.deepEqual(call.body, { period_ids: ["2026-01", "2026-03"] });
+    return {
+      ok: true,
+      data: {
+        contract_version: PERIOD_API_VERSION,
+        kind: "p6_financial_period_delete_batch",
+        scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+        period_ids: ["2026-01", "2026-03"],
+        deleted: true,
+      },
+    };
+  });
+
+  const removed = await deleteFinancialPeriods(stub.transport, context, ["2026-01", "2026-03"]);
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.deepEqual(removed.data, { deleted: true, periodIds: ["2026-01", "2026-03"] });
+
+  // An empty selection is never a request: p. 24 deletes nothing, so nothing is asked.
+  const silent = transport(() => ({ ok: true, data: {} }));
+  const none = await deleteFinancialPeriods(silent.transport, context, []);
+  assert.equal(none.ok, false);
+  if (!none.ok) assert.equal(none.error.code, "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY");
+  assert.equal(silent.calls.length, 0);
+
+  // An answer that drops a selected period is refused instead of reported as deleted.
+  const partial = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: PERIOD_API_VERSION,
+      kind: "p6_financial_period_delete_batch",
+      scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+      period_ids: ["2026-01"],
+      deleted: true,
+    },
+  }));
+  const rejected = await deleteFinancialPeriods(partial.transport, context, ["2026-01", "2026-03"]);
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+});
+
+test("the periods list multi-selects rows and one Delete command answers the selection", async () => {
+  const stub = mountTransport({}, {}, null, null, threePeriods);
+  const { host, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  for (const periodId of ["2026-01", "2026-02", "2026-03"]) {
+    assert.match(
+      host.innerHTML,
+      new RegExp(`<input type="checkbox" name="admin-period-select" data-admin-period-select="${periodId}`),
+    );
+  }
+  assert.match(host.innerHTML, /data-admin-period-delete-selected disabled/);
+  assert.match(host.innerHTML, /Delete selected \(0\)/);
+
+  // With nothing selected the window refuses on its own instead of asking the server
+  // to delete an empty selection.
+  stub.calls.length = 0;
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+  assert.equal(
+    stub.calls.filter((call) => call.method === "DELETE").length,
+    0,
+    "an empty selection is never sent",
+  );
+  assert.match(
+    host.innerHTML,
+    /Nothing was deleted — Select the financial periods you want to delete \(p\. 24\)\./,
+  );
+
+  const pick = (periodId: string, checked: boolean): void => {
+    fire(
+      "change",
+      element([], {
+        name: "admin-period-select",
+        dataset: { adminPeriodSelect: periodId },
+        checked,
+      }),
+    );
+  };
+  pick("2026-01", true);
+  pick("2026-02", true);
+  pick("2026-02", true);
+  await settled();
+  assert.match(host.innerHTML, /data-admin-period-select="2026-01" checked/);
+  assert.match(host.innerHTML, /data-admin-period-select="2026-02" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select="2026-03" checked/);
+  assert.match(host.innerHTML, /Delete selected \(2\)/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete-selected disabled/);
+
+  pick("2026-02", false);
+  pick("2026-03", true);
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select="2026-02" checked/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+  const sent = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(sent, "the selection is deleted through one command");
+  assert.equal(sent?.path, PERIOD_BASE);
+  assert.deepEqual(sent?.body, { period_ids: ["2026-01", "2026-03"] });
+  assert.match(host.innerHTML, /Financial periods deleted\. 2/);
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === PERIOD_BASE),
+    true,
+    "the register is read back from the server",
+  );
+  // A answered selection starts empty again, whatever the reload brought back.
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select="2026-01" checked/);
+  assert.match(host.innerHTML, /Delete selected \(0\)/);
+});
+
+test("a selected period with past period actuals keeps every period of the selection", async () => {
+  const stub = mountTransport(
+    {},
+    {},
+    null,
+    null,
+    threePeriods,
+    httpError("FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"),
+  );
+  const { host, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  fire(
+    "change",
+    element([], {
+      name: "admin-period-select",
+      dataset: { adminPeriodSelect: "2026-01" },
+      checked: true,
+    }),
+  );
+  fire(
+    "change",
+    element([], {
+      name: "admin-period-select",
+      dataset: { adminPeriodSelect: "2026-02" },
+      checked: true,
+    }),
+  );
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /Financial periods were not deleted — A financial period that contains past period actual data cannot be deleted \(p\. 24\)\. When several periods are selected, none of them are deleted\./,
+  );
+  // p. 24 keeps the whole selection, so the window shows the server's register again.
+  assert.equal(
+    stub.calls.filter((call) => call.method === "GET" && call.path === PERIOD_BASE).length,
+    1,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("a viewer sees no selection and no multi-period delete command", async () => {
+  const stub = mountTransport({}, {}, null, null, threePeriods);
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete-selected/);
+  assert.doesNotMatch(host.innerHTML, /<th>Select/);
+  assert.match(host.innerHTML, /data-admin-period-row/);
+  assert.equal(stub.calls.some((call) => call.method === "DELETE"), false);
 });

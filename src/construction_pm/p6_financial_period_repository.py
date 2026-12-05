@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING, Callable, Protocol
+from typing import TYPE_CHECKING, Callable, Iterable, Protocol
 
 from .backend_p0.models import BackendScope, MAX_SAFE_REVISION
 
@@ -270,6 +270,44 @@ class P6FinancialPeriodApplicationService:
                     "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
                 )
             return self.repository.delete(scope, period_id)
+
+    def delete_many(
+        self,
+        scope: BackendScope,
+        period_ids: Iterable[str],
+        *,
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> tuple[str, ...]:
+        """Delete the selected periods, or none of them (Help printed p.24).
+
+        "If you attempt to delete multiple financial periods at the same time, none
+        of the financial periods will be deleted if any period contains past period
+        actual data." A period that is not in the register at all refuses the set
+        for the same reason: the transaction rolls back, so the window never has to
+        work out which half of its selection survived.
+        """
+
+        wanted = tuple(period_ids)
+        if not wanted:
+            raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY")
+        seen: set[str] = set()
+        for period_id in wanted:
+            if not isinstance(period_id, str) or not period_id.strip():
+                raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ID")
+            if period_id in seen:
+                raise P6FinancialPeriodPersistenceError("DUPLICATE_PERIOD_ID")
+            seen.add(period_id)
+        deleted: list[str] = []
+        with self.transaction_manager.transaction():
+            for period_id in wanted:
+                if contains_actuals(scope, period_id):
+                    raise P6FinancialPeriodPersistenceError(
+                        "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+                    )
+                if not self.repository.delete(scope, period_id):
+                    raise P6FinancialPeriodPersistenceError("P6_FINANCIAL_PERIOD_NOT_FOUND")
+                deleted.append(period_id)
+        return tuple(deleted)
 
 
 class PostgresP6FinancialPeriodRepository:

@@ -1336,6 +1336,57 @@ export type FinancialPeriodDeletion = {
   periodId: string;
 };
 
+/**
+ * The same command on a selection: "If you attempt to delete multiple financial
+ * periods at the same time, none of the financial periods will be deleted if any
+ * period contains past period actual data" (p. 24). The server names the periods it
+ * removed, so the window reports a delete it can prove and nothing else.
+ */
+export type FinancialPeriodDeletionBatch = {
+  deleted: boolean;
+  periodIds: string[];
+};
+
+export async function deleteFinancialPeriods(
+  transport: ApiTransport,
+  context: ProjectContext,
+  periodIds: readonly string[],
+): Promise<ApiResult<FinancialPeriodDeletionBatch>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  if (!periodIds.length) return localError("FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    periodPath(context),
+    { period_ids: [...periodIds] },
+    context,
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (
+    !isRecord(payload) ||
+    payload.contract_version !== PERIOD_API_VERSION ||
+    payload.kind !== "p6_financial_period_delete_batch" ||
+    payload.deleted !== true ||
+    !Array.isArray(payload.period_ids)
+  ) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+  }
+  const deleted: string[] = [];
+  for (const item of payload.period_ids) {
+    if (typeof item !== "string" || !item) {
+      return localError("INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+    }
+    deleted.push(item);
+  }
+  // An answer that drops, adds or reorders a period is not the delete that was asked
+  // for; the window fails closed instead of reporting a register it cannot trust.
+  const same =
+    deleted.length === periodIds.length && deleted.every((id, index) => id === periodIds[index]);
+  if (!same || new Set(deleted).size !== deleted.length) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+  }
+  return { ok: true, data: { deleted: true, periodIds: deleted } };
+}
+
 export async function deleteFinancialPeriod(
   transport: ApiTransport,
   context: ProjectContext,
@@ -1528,8 +1579,18 @@ export function periodFailure(say: (en: string, fa: string) => string, code: str
   switch (code) {
     case "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
       return say(
-        "A financial period that contains past period actual data cannot be deleted (p. 24).",
-        "دورهٔ مالی که دادهٔ واقعی دوره‌های گذشته دارد قابل حذف نیست (ص ۲۴).",
+        "A financial period that contains past period actual data cannot be deleted (p. 24). When several periods are selected, none of them are deleted.",
+        "دورهٔ مالی که دادهٔ واقعی دوره‌های گذشته دارد قابل حذف نیست (ص ۲۴). وقتی چند دوره انتخاب شده باشد، هیچ‌کدام حذف نمی‌شوند.",
+      );
+    case "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY":
+      return say(
+        "Select the financial periods you want to delete (p. 24).",
+        "دوره‌های مالی مورد نظر برای حذف را انتخاب کنید (ص ۲۴).",
+      );
+    case "INVALID_FINANCIAL_PERIOD_DELETE_BATCH":
+      return say(
+        "The answer did not name every selected period, so nothing is reported as deleted until the register is read back (p. 24).",
+        "پاسخ همهٔ دوره‌های انتخابی را نام نبرده است، پس تا بازخوانی ثبت، چیزی حذف‌شده گزارش نمی‌شود (ص ۲۴).",
       );
     case "P6_FINANCIAL_PERIOD_NOT_FOUND":
       return say(
@@ -2480,6 +2541,8 @@ type PageState = {
   periodEditingId: string | null;
   /** p.23: the Batch Create Financial Periods section keeps its own draft. */
   periodBatch: FinancialPeriodBatchDraft;
+  /** p.24: the list selects periods, and one Delete command answers the selection. */
+  periodSelected: string[];
   /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
   currencies: AdminCurrency[];
   currencyError: string | null;
@@ -2691,6 +2754,7 @@ export function mountWorkspaceAdministrationPage(
     periodDraft: defaultPeriod(),
     periodEditingId: null,
     periodBatch: defaultPeriodBatch(),
+    periodSelected: [],
     currencies: [],
     currencyError: null,
     currencyMode: "browse",
@@ -3064,6 +3128,10 @@ export function mountWorkspaceAdministrationPage(
     const result = await loadFinancialPeriods(transport, context);
     if (result.ok) {
       state.periods = result.data;
+      // A period that is no longer in the register cannot stay selected for the next
+      // Delete command, which the server would refuse as P6_FINANCIAL_PERIOD_NOT_FOUND.
+      const stored = new Set(result.data.map((period) => period.periodId));
+      state.periodSelected = state.periodSelected.filter((id) => stored.has(id));
       primePeriodDraft();
     } else {
       notice("error", `${say("Financial periods were not read", "دوره‌های مالی خوانده نشد")} (${result.error.code})`);
@@ -3725,14 +3793,19 @@ export function mountWorkspaceAdministrationPage(
   }
 
   function renderPeriods(): string {
+    // p.24 is written around a selection: the list of financial periods is
+    // multi-select and one Delete command answers the whole selection.
     const rows = state.periods
       .map(
         (period) =>
-          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}" data-selected="${state.periodEditingId === period.periodId ? "1" : ""}"><td><button type="button" data-admin-period-edit="${escapeHtml(period.periodId)}" ${canAdmin ? "" : "disabled"}><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></button></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td><td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
+          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}" data-selected="${state.periodEditingId === period.periodId ? "1" : ""}">${canAdmin ? `<td><input type="checkbox" name="admin-period-select" data-admin-period-select="${escapeHtml(period.periodId)}" ${state.periodSelected.includes(period.periodId) ? "checked" : ""} ${state.busy ? "disabled" : ""}></td>` : ""}<td><button type="button" data-admin-period-edit="${escapeHtml(period.periodId)}" ${canAdmin ? "" : "disabled"}><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></button></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td><td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
       )
       .join("");
+    const deleteSelected = canAdmin
+      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-period-delete-selected ${state.periodSelected.length && !state.busy ? "" : "disabled"}>${escapeHtml(say("Delete selected", "حذف انتخاب‌ها"))} (${state.periodSelected.length})</button></div>`
+      : "";
     const body = state.periods.length
-      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ? `${deleteSelected}<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr>${canAdmin ? `<th>${escapeHtml(say("Select", "انتخاب"))}</th>` : ""}<th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-period-empty>${escapeHtml(say("No financial periods are stored for this project.", "هیچ دورهٔ مالی برای این پروژه ذخیره نشده است."))}</div>`;
     const disabled = canAdmin ? "" : "disabled";
     const editing = state.periodEditingId !== null;
@@ -4156,6 +4229,41 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    if (target.closest<HTMLElement>("[data-admin-period-delete-selected]") && canAdmin) {
+      // p.24 answers a selection: either every period in it goes, or none does.
+      const selected = state.periodSelected;
+      if (!selected.length) {
+        notice(
+          "error",
+          `${say("Nothing was deleted", "چیزی حذف نشد")} — ${periodFailure(say, "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY")}`,
+        );
+        render();
+        return;
+      }
+      state.periodEditingId = null;
+      state.periodDraft = defaultPeriod();
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriods(transport, context, selected);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial periods were not deleted", "دوره‌های مالی حذف نشدند")} — ${periodFailure(say, result.error.code)}`,
+          );
+          await reloadPeriods();
+          return;
+        }
+        state.periodSelected = [];
+        notice(
+          "ok",
+          `${say("Financial periods deleted.", "دوره‌های مالی حذف شدند.")} ${result.data.periodIds.length}`,
+        );
+        await reloadPeriods();
+      })();
+      return;
+    }
     if (target.closest<HTMLElement>("[data-admin-currency-cancel]")) {
       state.currencyMode = "browse";
       state.currencyEditingId = null;
@@ -4421,6 +4529,19 @@ export function mountWorkspaceAdministrationPage(
       case "admin-period-batch-ends-on":
         state.periodBatch.endsOn = target.value;
         break;
+      case "admin-period-select": {
+        // p. 24: the register is multi-select, so the selection is state the re-render
+        // after any reload has to keep rather than read back out of the DOM.
+        const picked = (target as HTMLElement).dataset.adminPeriodSelect ?? "";
+        if (picked) {
+          state.periodSelected = (target as HTMLInputElement).checked
+            ? [...new Set([...state.periodSelected, picked])]
+            : state.periodSelected.filter((id) => id !== picked);
+          state.notice = null;
+          render();
+        }
+        break;
+      }
       case "admin-cat-search":
         state.categorySearch = target.value.trim();
         void loadCategoryGrid();

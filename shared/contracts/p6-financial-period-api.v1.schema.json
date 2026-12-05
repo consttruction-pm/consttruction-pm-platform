@@ -2,14 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://constructionpm.dev/contracts/v1/p6-financial-period-api.v1.schema.json",
   "title": "P6 Financial Period API v1",
-  "description": "One stored financial period, the acknowledgement returned when the Administration window deletes one (Help G57535-02 printed p.24), or the periods a Batch Create call stored (p.23).",
+  "description": "One stored financial period, the acknowledgement returned when the Administration window deletes one (Help G57535-02 printed p.24), the acknowledgement returned when it deletes several at once (p.24: none are deleted if any holds past period actuals), or the periods a Batch Create call stored (p.23).",
   "type": "object",
   "required": ["contract_version", "kind", "scope"],
   "additionalProperties": false,
   "properties": {
     "contract_version": {"const": "p6-financial-period-api.v1"},
     "kind": {
-      "enum": ["p6_financial_period", "p6_financial_period_delete", "p6_financial_period_batch"]
+      "enum": [
+        "p6_financial_period",
+        "p6_financial_period_delete",
+        "p6_financial_period_delete_batch",
+        "p6_financial_period_batch"
+      ]
     },
     "scope": {
       "type": "object",
@@ -34,6 +39,12 @@
       }
     },
     "period_id": {"type": "string", "minLength": 1},
+    "period_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
     "deleted": {"const": true},
     "created": {"type": "integer", "minimum": 1},
     "financial_periods": {
@@ -73,6 +84,10 @@
     {
       "properties": {"kind": {"const": "p6_financial_period_delete"}},
       "required": ["period_id", "deleted"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_delete_batch"}},
+      "required": ["period_ids", "deleted"]
     },
     {
       "properties": {
