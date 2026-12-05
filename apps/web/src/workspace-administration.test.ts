@@ -7,10 +7,13 @@ import {
   CENTRAL_AUDIT_API_VERSION,
   PERIOD_API_VERSION,
   autoSelectedPrivileges,
+  assignUserProfile,
   createFinancialPeriod,
+  createUser,
   createSecurityProfile,
   deleteCategoryValue,
   deleteDictionary,
+  deleteUser,
   deleteSecurityProfile,
   loadAdminCategoryGrid,
   loadCategoryTabs,
@@ -22,6 +25,8 @@ import {
   loadProjectAudit,
   loadSecurityProfiles,
   loadUdfDefinitions,
+  loadUsers,
+  loginNameError,
   missingPrivilegePrerequisites,
   mountWorkspaceAdministrationPage,
   moveCategoryEntry,
@@ -29,6 +34,7 @@ import {
   parseCategoryTabs,
   parseDictionaryEntry,
   parseDictionaryList,
+  parseDirectoryUser,
   parseFinancialPeriodList,
   parsePermissionMatrix,
   parsePreferences,
@@ -37,13 +43,22 @@ import {
   parseSecurityProfile,
   parseSecurityProfilesView,
   parseUdfDefinitionList,
+  parseUsersView,
+  passwordRuleError,
+  passwordsMatch,
   renameWbsCategory,
   saveDictionary,
   savePreferences,
   saveUdfDefinition,
   securityFailure,
   securityProfilesPath,
+  setUserModules,
+  setUserPassword,
+  updateUser,
   updateSecurityProfile,
+  usersFailure,
+  usersListPath,
+  usersPath,
   UDF_API_VERSION,
   UDF_REGISTRY_VERSION,
   type DictionaryDraft,
@@ -51,6 +66,7 @@ import {
   type SecurityProfileDraft,
   type SecurityPrivilege,
   type UdfDraft,
+  type UserDraft,
 } from "./workspace-administration.js";
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 3 };
@@ -89,6 +105,7 @@ function preferences(overrides: Record<string, unknown> = {}): Record<string, un
     date_display: "gregorian",
     decimal_places: 2,
     fiscal_year_start_month: 1,
+    password_policy_enabled: false,
     revision: 1,
     updated_at: "2026-11-12T08:00:00+00:00",
     updated_by: "preview-admin",
@@ -371,6 +388,197 @@ const cataloguePayload = {
   },
   can_edit_security_profiles: true,
   can_edit_users: true,
+};
+
+/** One account row, shaped exactly as /administration/users returns it (pp. 73-76). */
+function directoryUserRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: "cubi-user-directory.v1",
+    user_id: "usr-1",
+    login_name: "qa.user",
+    personal_name: "QA User",
+    email: "qa@example.com",
+    status: "active",
+    roles: ["viewer"],
+    office_phone: "555-0134",
+    calendar_resource_id: "R-7",
+    resource_all_access: false,
+    resource_nodes: [],
+    module_access: { engineering: true, enterprise: false },
+    global_profile_id: "sp-global-read-only",
+    project_profiles: [],
+    protected: false,
+    created_at: "2026-12-05T00:45:08+00:00",
+    last_login_at: "",
+    revision: 1,
+    ...overrides,
+  };
+}
+
+function usersViewPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    users: [directoryUserRow()],
+    modules: [
+      {
+        key: "engineering",
+        label: "Engineering",
+        label_fa: "مهندسی",
+        route: "/app",
+        page: 60,
+        summary: "Controls whether the user can attempt to sign into the Engineering environment.",
+      },
+      {
+        key: "enterprise",
+        label: "Enterprise",
+        label_fa: "سازمانی",
+        route: "/enterprise",
+        page: 60,
+        summary: "Controls whether the user can attempt to sign into the Enterprise environment.",
+      },
+    ],
+    counts: {
+      engineering: { total: 1, login_names: ["qa.user"] },
+      enterprise: { total: 0, login_names: [] },
+    },
+    password_policy: { enabled: false, login_name_max_length: 255, resource_node_max: 5 },
+    can_edit_users: true,
+    current_user_id: "usr-1",
+    ...overrides,
+  };
+}
+
+type UsersStub = {
+  overrides?: Record<string, unknown>;
+  failure?: { code: string; on: string };
+  /** Stands in for a runtime whose migrations stop before step 32. */
+  unavailable?: boolean;
+};
+
+/**
+ * Serves the /users routes the way the preview runtime does, so the panel is driven
+ * against the real paths and bodies rather than a paraphrase of them.
+ */
+function usersStub(call: Call, state: UsersStub = {}): ApiResult<unknown> {
+  const overrides = state.overrides ?? {};
+  const suffix = call.path.slice(`${BASE}/users`.length);
+  const accountPath = suffix.split("?")[0];
+  const failed = state.failure && state.failure.on === call.method + accountPath;
+  if (state.unavailable) {
+    return {
+      ok: false,
+      error: {
+        code: "USER_DIRECTORY_UNAVAILABLE",
+        retryable: false,
+        message_key: "error.admin.unavailable",
+        available_actions: [],
+      },
+    };
+  }
+  if (failed) {
+    return {
+      ok: false,
+      error: {
+        code: state.failure?.code ?? "BOOM",
+        retryable: false,
+        message_key: "error.admin.conflict",
+        available_actions: [],
+      },
+    };
+  }
+  if (call.method === "GET") {
+    return { ok: true, data: usersViewPayload(overrides) };
+  }
+  if (call.method === "POST") {
+    const body = call.body as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        contract_version: "cubi-user-directory.v1",
+        user: directoryUserRow({
+          user_id: "usr-new",
+          login_name: body.login_name,
+          personal_name: body.personal_name,
+          email: body.email,
+          office_phone: body.office_phone,
+          calendar_resource_id: body.calendar_resource_id,
+          global_profile_id: body.global_profile_id,
+          resource_all_access: body.resource_all_access,
+          module_access: {
+            engineering: (body.modules as string[]).includes("engineering"),
+            enterprise: (body.modules as string[]).includes("enterprise"),
+          },
+          revision: 1,
+        }),
+        assigned_default_profile: body.global_profile_id === null,
+      },
+    };
+  }
+  if (call.path.endsWith("/password")) {
+    return {
+      ok: true,
+      data: { user_id: "usr-1", password_changed: true, contract_version: "cubi-user-directory.v1" },
+    };
+  }
+  if (call.path.endsWith("/modules")) {
+    const body = call.body as Record<string, unknown>;
+    const wanted = (body.modules as string[]) ?? [];
+    return {
+      ok: true,
+      data: {
+        user_id: "usr-1",
+        module_access: { engineering: wanted.includes("engineering"), enterprise: wanted.includes("enterprise") },
+      },
+    };
+  }
+  if (call.path.endsWith("/profiles")) {
+    const body = call.body as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        user: directoryUserRow({
+          global_profile_id: body.remove ? "sp-global-read-only" : body.profile_id,
+          revision: 3,
+        }),
+        effective_privileges: body.remove ? [] : ["global.view_secure_codes"],
+        unassigned: body.remove === true,
+      },
+    };
+  }
+  if (call.method === "PUT") {
+    const body = call.body as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        user: directoryUserRow({
+          personal_name: body.personal_name,
+          email: body.email,
+          status: body.status,
+          office_phone: body.office_phone,
+          resource_nodes: body.resource_nodes,
+          resource_all_access: body.resource_all_access,
+          revision: 2,
+        }),
+      },
+    };
+  }
+  const removedId = accountPath.replace(/^\//, "");
+  return {
+    ok: true,
+    data: {
+      deleted: {
+        user_id: removedId,
+        login_name: LOGIN_NAMES_BY_ID[removedId] ?? `user-${removedId}`,
+      },
+    },
+  };
+}
+
+/** The names the stub directory knows, so a delete can report the right one (p. 76). */
+const LOGIN_NAMES_BY_ID: Record<string, string> = {
+  "usr-1": "qa.user",
+  "usr-2": "other.user",
+  GLOBAL_ADMIN: "GLOBAL_ADMIN",
 };
 
 test("security view and profile parsers pin the contract and fail closed", () => {
@@ -676,13 +884,31 @@ test("preferences are read per project and saved with an expected revision", asy
       decimal_places: 3,
       fiscal_year_start_month: 4,
       wbs_category_name: "Project Phase",
+      password_policy_enabled: true,
       expected_revision: 7,
     });
-    return { ok: true, data: preferences({ currency: "EUR", revision: 8 }) };
+    return {
+      ok: true,
+      data: preferences({ currency: "EUR", revision: 8, password_policy_enabled: true }),
+    };
   });
 
   const read = await loadPreferences(stub.transport, context);
   assert.equal(read.ok, true);
+  // A runtime without migration step 33 has no key to read; the panel still loads
+  // and shows the guide's un-checked default (p. 59).
+  const legacy = transport(() => ({
+    ok: true,
+    data: preferences({ password_policy_enabled: undefined }),
+  }));
+  const legacyRead = await loadPreferences(legacy.transport, context);
+  assert.equal(legacyRead.ok, true);
+  assert.equal(legacyRead.data.passwordPolicyEnabled, false);
+  assert.equal(
+    parsePreferences(preferences({ password_policy_enabled: true })).passwordPolicyEnabled,
+    true,
+  );
+  assert.equal(read.data.passwordPolicyEnabled, false);
 
   const saved = await savePreferences(
     stub.transport,
@@ -694,6 +920,7 @@ test("preferences are read per project and saved with an expected revision", asy
       decimalPlaces: 3,
       fiscalYearStartMonth: 4,
       wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: true,
     },
     7,
   );
@@ -1131,6 +1358,9 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
       decimal_places: 2,
       fiscal_year_start_month: 1,
       wbs_category_name: "Discipline",
+      // The Users password rule reads this flag, so the panel always sends it
+      // rather than letting an omitted key mean "off" (G57530-01 p. 59).
+      password_policy_enabled: false,
       expected_revision: 1,
     });
     return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
@@ -1232,9 +1462,11 @@ function mountHost(): {
 
 function mountTransport(
   securityOverrides: Record<string, unknown> = {},
+  users: UsersStub = {},
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.startsWith(`${BASE}/users`)) return usersStub(call, users);
     if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
     if (call.path.includes("/privileges")) {
       return { ok: true, data: cataloguePayload };
@@ -1812,4 +2044,674 @@ test("an older runtime without the category routes still renders Administration"
   await settled();
   assert.match(host.innerHTML, /data-admin-category-error/);
   assert.match(host.innerHTML, /Admin Categories are not available \(HTTP_404\)/);
+});
+
+test("the users window parses account rows and fails closed on a broken contract", () => {
+  const view = parseUsersView(usersViewPayload());
+  assert.equal(view.users.length, 1);
+  assert.equal(view.users[0].loginName, "qa.user");
+  assert.equal(view.users[0].moduleAccess.engineering, true);
+  assert.equal(view.users[0].moduleAccess.enterprise, false);
+  assert.equal(view.users[0].globalProfileId, "sp-global-read-only");
+  assert.equal(view.users[0].isProtected, false);
+  assert.equal(view.counts.engineering?.total, 1);
+  assert.deepEqual(view.counts.engineering?.loginNames, ["qa.user"]);
+  assert.equal(view.modules[0].page, 60);
+  assert.equal(view.passwordPolicy.enabled, false);
+  assert.equal(view.passwordPolicy.resourceNodeMax, 5);
+  assert.equal(view.canEditUsers, true);
+  assert.equal(parseDirectoryUser(directoryUserRow({ protected: true })).isProtected, true);
+
+  // An empty module list would silently erase every Module Access checkbox (p. 60),
+  // so it counts as a broken contract rather than an empty window.
+  for (const bad of [
+    {},
+    { ...usersViewPayload(), contract_version: "other" },
+    { ...usersViewPayload(), users: {} },
+    { ...usersViewPayload(), modules: [] },
+    { ...usersViewPayload(), counts: { engineering: { total: 1 } } },
+    null,
+  ]) {
+    assert.throws(() => parseUsersView(bad), /INVALID_USER_LIST/);
+  }
+  for (const bad of [{}, { user_id: "u" }, { ...directoryUserRow(), user_id: 7 }]) {
+    assert.throws(() => parseDirectoryUser(bad), /INVALID_USER/);
+  }
+});
+
+test("the user list is addressed through the documented query parameters", () => {
+  assert.equal(usersPath(context), `${BASE}/users`);
+  assert.equal(usersPath(context, "/usr-1/password"), `${BASE}/users/usr-1/password`);
+  assert.equal(usersListPath(context, { query: "", status: "", module: "" }), `${BASE}/users`);
+  assert.equal(
+    usersListPath(context, { query: "  foroughi ", status: "active", module: "engineering" }),
+    `${BASE}/users?q=foroughi&status=active&module=engineering`,
+  );
+});
+
+test("every account write lands on the route the guide describes", async () => {
+  const stub = transport((call) => usersStub(call));
+
+  const list = await loadUsers(stub.transport, context, { query: "", status: "", module: "" });
+  assert.equal(list.ok, true);
+  assert.equal(stub.calls[0]?.path, `${BASE}/users`);
+
+  const draft: UserDraft = {
+    userId: null,
+    loginName: "  hasan.foroughi  ",
+    personalName: "  Hasan  ",
+    email: " hasan@example.com ",
+    officePhone: "555-0134",
+    calendarResourceId: "R-7",
+    status: "active",
+    modules: ["enterprise", "engineering"],
+    resourceAllAccess: false,
+    resourceNodes: [],
+    globalProfileId: "",
+    revision: null,
+  };
+  const created = await createUser(stub.transport, context, draft, "Passw0rd");
+  assert.equal(created.ok, true);
+  if (created.ok) assert.equal(created.data.loginName, "hasan.foroughi");
+  // The Add User dialog sends the credential with the account, and no confirm field
+  // travels (p. 73).
+  assert.deepEqual(stub.calls.at(-1)?.body, {
+    login_name: "hasan.foroughi",
+    personal_name: "Hasan",
+    password: "Passw0rd",
+    email: "hasan@example.com",
+    office_phone: "555-0134",
+    calendar_resource_id: "R-7",
+    global_profile_id: null,
+    modules: ["engineering", "enterprise"],
+    resource_all_access: false,
+  });
+
+  const edited = await updateUser(stub.transport, context, {
+    ...draft,
+    userId: "usr-1",
+    revision: 1,
+    resourceNodes: ["A", "B"],
+  });
+  assert.equal(edited.ok, true);
+  assert.equal(stub.calls.at(-1)?.path, `${BASE}/users/usr-1`);
+  assert.deepEqual(stub.calls.at(-1)?.body, {
+    expected_revision: 1,
+    personal_name: "Hasan",
+    email: "hasan@example.com",
+    status: "active",
+    office_phone: "555-0134",
+    calendar_resource_id: "R-7",
+    resource_all_access: false,
+    resource_nodes: ["A", "B"],
+  });
+  // Without a revision the optimistic write has no chance, so no request is made.
+  const putsBefore = stub.calls.filter((call) => call.method === "PUT").length;
+  const refused = await updateUser(stub.transport, context, {
+    ...draft,
+    userId: "usr-1",
+    revision: null,
+  });
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.error.code, "INVALID_USER");
+  assert.equal(stub.calls.filter((call) => call.method === "PUT").length, putsBefore);
+
+  const password = await setUserPassword(stub.transport, context, "usr 1", "Passw0rd");
+  assert.equal(password.ok, true);
+  assert.equal(stub.calls.at(-1)?.path, `${BASE}/users/usr%201/password`);
+  assert.deepEqual(stub.calls.at(-1)?.body, { password: "Passw0rd" });
+
+  const modules = await setUserModules(stub.transport, context, "usr-1", ["enterprise"]);
+  assert.equal(modules.ok, true);
+  if (modules.ok) assert.deepEqual(modules.data, { engineering: false, enterprise: true });
+
+  const profile = await assignUserProfile(stub.transport, context, {
+    userId: "usr-1",
+    scope: "global",
+    profileId: "sp-resource-manager",
+  });
+  assert.equal(profile.ok, true);
+  if (profile.ok) {
+    assert.equal(profile.data.user.globalProfileId, "sp-resource-manager");
+    assert.deepEqual(profile.data.effective, ["global.view_secure_codes"]);
+  }
+  assert.equal(stub.calls.at(-1)?.path, `${BASE}/users/usr-1/profiles`);
+  assert.deepEqual(stub.calls.at(-1)?.body, {
+    scope: "global",
+    profile_id: "sp-resource-manager",
+    project_id: "",
+    remove: false,
+  });
+
+  const removed = await deleteUser(stub.transport, context, "usr-1");
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.equal(removed.data.loginName, "qa.user");
+
+  // A success answer that carries no usable row is refused rather than rendered.
+  const broken = transport(() => ({ ok: true, data: { user: {} } }));
+  const rejected = await createUser(broken.transport, context, draft, "x");
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_USER");
+  const noChange = transport(() => ({ ok: true, data: { user_id: "usr-1" } }));
+  const unreadable = await setUserPassword(noChange.transport, context, "usr-1", "x");
+  assert.equal(unreadable.ok, false);
+});
+
+test("password and login-name rules follow the Admin Preferences checkbox", () => {
+  // p. 59, p. 75: with the policy off a password is simply 1-20 characters.
+  assert.equal(passwordRuleError("", false), "PASSWORD_REQUIRED");
+  assert.equal(passwordRuleError("x", false), null);
+  assert.equal(passwordRuleError("x".repeat(21), false), "PASSWORD_TOO_LONG");
+  // With it on, eight characters including one letter and one numeric are required.
+  assert.equal(passwordRuleError("abc", true), "PASSWORD_POLICY_TOO_SHORT");
+  assert.equal(passwordRuleError("abcdefgh", true), "PASSWORD_POLICY_NEEDS_DIGIT");
+  assert.equal(passwordRuleError("12345678", true), "PASSWORD_POLICY_NEEDS_ALPHA");
+  assert.equal(passwordRuleError("A1".padEnd(21, "b"), true), "PASSWORD_POLICY_TOO_LONG");
+  assert.equal(passwordRuleError("Passw0rd", true), null);
+  assert.equal(passwordRuleError("رمز۱۲۳۴۵۶۷", true), null);
+  assert.equal(passwordsMatch("Passw0rd", "Passw0rd"), true);
+  assert.equal(passwordsMatch("Passw0rd", "passw0rd"), false);
+
+  // p. 59: 1-255 characters, and separators are not allowed.
+  assert.equal(loginNameError(""), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("   "), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("a".repeat(255)), null);
+  assert.equal(loginNameError("a".repeat(256)), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("hasan foroughi"), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("hasan@example.com"), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError(" hasan.foroughi "), null);
+});
+
+test("account refusals are said in the guide's own terms", () => {
+  const en = (_en: string, _fa: string): string => _en;
+  const fa = (_en: string, _fa: string): string => _fa;
+  // The rules the guide states get their page number, so the operator can look it up.
+  for (const code of [
+    "USER_LOGIN_NAME_INVALID",
+    "USER_LOGIN_NAME_TAKEN",
+    "USER_PERSONAL_NAME_INVALID",
+    "USER_EMAIL_INVALID",
+    "USER_PASSWORD_REJECTED",
+    "PASSWORD_POLICY_TOO_SHORT",
+    "PASSWORD_POLICY_NEEDS_ALPHA",
+    "PASSWORD_POLICY_NEEDS_DIGIT",
+    "PASSWORD_TOO_LONG",
+    "PASSWORD_REQUIRED",
+    "USER_RESOURCE_NODES_LIMIT",
+    "SUPERUSER_PROFILE_REQUIRES_OWNER",
+    "PROFILE_NOT_FOUND",
+    "ADMIN_PERMISSION_DENIED",
+  ]) {
+    assert.match(usersFailure(en, code), /p\. \d+/, code);
+    assert.match(usersFailure(fa, code), /ص [۰-۹0-9]+/, code);
+  }
+  // Consequences are still prose, never a bare code dumped at the operator.
+  for (const code of [
+    "USER_EMAIL_TAKEN",
+    "USER_STATUS_INVALID",
+    "USER_NOT_FOUND",
+    "USER_REVISION_CONFLICT",
+    "USER_DELETE_SELF",
+    "GLOBAL_ADMIN_PROTECTED",
+    "USER_DIRECTORY_UNAVAILABLE",
+  ]) {
+    const message = usersFailure(en, code);
+    assert.ok(message.length > 20, code);
+    assert.notEqual(message, code, code);
+    assert.doesNotMatch(message, new RegExp(`\\(${code}\\)`), code);
+    assert.match(usersFailure(fa, code), /[؀-ۿ]/, code);
+  }
+  // An unexpected code is still reported, with the code kept for the log.
+  assert.match(usersFailure(en, "USER_SOMETHING_NEW"), /User was not saved \(USER_SOMETHING_NEW\)/);
+});
+
+test("the users tab renders the directory, module boxes and the count panel", async () => {
+  const stub = mountTransport();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+
+  click("users");
+  assert.equal(stub.calls.some((call) => call.path === `${BASE}/users`), true);
+  assert.match(host.innerHTML, /data-admin-tab="users"/);
+  assert.match(host.innerHTML, /data-admin-user="usr-1"/);
+  assert.match(host.innerHTML, /QA User <span class="cp-user-login">qa\.user<\/span>/);
+  // The signed-in account is marked, so Remove cannot be pressed by surprise.
+  assert.match(host.innerHTML, /<span>you<\/span>/);
+  // p. 60: each module is a named checkbox carrying the page that documents it.
+  assert.match(host.innerHTML, /data-admin-user-module="engineering" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-module="enterprise" checked/);
+  assert.match(host.innerHTML, /Module Access<\/h4>/);
+  // p. 74: the Count figures come from the same window, not a separate report.
+  assert.match(
+    host.innerHTML,
+    /data-admin-user-count="engineering"><strong>Engineering<\/strong>: 1 — qa\.user/,
+  );
+  assert.match(
+    host.innerHTML,
+    /data-admin-user-count="enterprise"><strong>Enterprise<\/strong>: 0/,
+  );
+  // p. 74: the default profile is named in the picker, not applied invisibly.
+  assert.match(host.innerHTML, /<option value="">Default — Read Only<\/option>/);
+  assert.match(host.innerHTML, /data-admin-user-meta>Revision 1/);
+  assert.match(host.innerHTML, /type="submit" >Save user/);
+});
+
+test("Add posts the account with its modules and profile in one write", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-action]"], { dataset: { adminAction: "new-user" } }));
+  assert.match(host.innerHTML, /type="submit" >Add user/);
+  assert.match(host.innerHTML, /data-admin-action="cancel-user"/);
+  // p. 59: an account exists before any module is granted, so Add starts unchecked.
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-module="engineering" checked/);
+
+  fire("input", element([], { name: "admin-user-login", value: "hasan.foroughi" }));
+  fire("input", element([], { name: "admin-user-name", value: "Hasan Foroughi" }));
+  fire("input", element([], { name: "admin-user-email", value: "hasan@example.com" }));
+  fire("input", element([], { name: "admin-user-password", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd" }));
+  fire("change", element([], { dataset: { adminUserModule: "enterprise" }, checked: true }));
+  assert.match(host.innerHTML, /data-admin-user-module="enterprise" checked/);
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.equal(post?.path, `${BASE}/users`);
+  assert.deepEqual(post?.body, {
+    login_name: "hasan.foroughi",
+    personal_name: "Hasan Foroughi",
+    password: "Passw0rd",
+    email: "hasan@example.com",
+    office_phone: "",
+    calendar_resource_id: "",
+    // The empty choice means "let the server apply the default profile" (p. 74).
+    global_profile_id: null,
+    modules: ["enterprise"],
+    resource_all_access: false,
+  });
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === `${BASE}/users`),
+    true,
+  );
+  // The credential is never left in the rendered panel.
+  assert.doesNotMatch(host.innerHTML, /Passw0rd/);
+});
+
+test("a weak or mistyped password never reaches the network", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: {
+        password_policy: { enabled: true, login_name_max_length: 255, resource_node_max: 5 },
+      },
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-action]"], { dataset: { adminAction: "new-user" } }));
+  // p. 59: the panel states which regime is in force.
+  assert.match(host.innerHTML, /At least 8 characters, with one letter and one digit \(p\. 59\)/);
+  const posts = (): number => stub.calls.filter((call) => call.method === "POST").length;
+  const before = posts();
+
+  fire("input", element([], { name: "admin-user-login", value: "hasan foroughi" }));
+  fire("input", element([], { name: "admin-user-name", value: "Hasan" }));
+  fire("input", element([], { name: "admin-user-password", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /login name is 1-255 characters/);
+
+  fire("input", element([], { name: "admin-user-login", value: "hasan.foroughi" }));
+  fire("input", element([], { name: "admin-user-password", value: "abcdefgh" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "abcdefgh" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /password does not match the rule set in Admin Preferences/);
+
+  // p. 73: the Add dialog asks for the same password twice.
+  fire("input", element([], { name: "admin-user-password", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd!" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /two passwords do not match/);
+
+  // p. 59: more than five resource nodes are refused here as well as by the store.
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-nodes", value: "a, b, c, d, e, f" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /up to five resource nodes/);
+});
+
+test("saving an account writes module access and the profile separately", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  // p. 59: the login name identifies the account, so the field is read-only.
+  assert.match(host.innerHTML, /name="admin-user-login"[^>]*readonly/);
+
+  fire("input", element([], { name: "admin-user-name", value: "Renamed QA" }));
+  fire("change", element([], { dataset: { adminUserModule: "enterprise" }, checked: true }));
+  fire("change", element([], { name: "admin-user-profile", value: "sp-resource-manager" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method !== "GET")
+      .map((call) => `${call.method} ${call.path}`),
+    [`PUT ${BASE}/users/usr-1`, `PUT ${BASE}/users/usr-1/modules`, `PUT ${BASE}/users/usr-1/profiles`],
+  );
+  const account = stub.calls.find((call) => call.path === `${BASE}/users/usr-1`);
+  assert.deepEqual((account?.body as Record<string, unknown>)?.personal_name, "Renamed QA");
+  assert.deepEqual((account?.body as Record<string, unknown>)?.expected_revision, 1);
+  assert.deepEqual(
+    (stub.calls.find((call) => call.path.endsWith("/modules"))?.body as Record<string, unknown>)
+      ?.modules,
+    ["engineering", "enterprise"],
+  );
+  assert.deepEqual(
+    stub.calls.find((call) => call.path.endsWith("/profiles"))?.body,
+    { scope: "global", profile_id: "sp-resource-manager", project_id: "", remove: false },
+  );
+});
+
+test("an untouched form writes nothing, so no spurious revision bump is stored", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  // The account write still happens (it carries the revision), but neither the
+  // module nor the profile endpoint is called when nothing moved.
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method !== "GET")
+      .map((call) => call.path.replace(`${BASE}/users/usr-1`, "account")),
+    ["account"],
+  );
+});
+
+test("the Password button changes the credential and then forgets it", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  fire("input", element([], { name: "admin-user-password", value: "NewPass1" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "NewPass1" }));
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "usr-1" } }),
+  );
+  await tick();
+
+  const call = stub.calls.find((item) => item.path.endsWith("/password"));
+  assert.deepEqual(call?.body, { password: "NewPass1" });
+  // p. 75: the new password is never echoed back into the panel.
+  assert.doesNotMatch(host.innerHTML, /NewPass1/);
+  assert.match(host.innerHTML, /data-admin-notice[^]*Password changed/);
+
+  // An empty field is not sent: the button refuses instead of clearing a password.
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "usr-1" } }),
+  );
+  await tick();
+  assert.equal(stub.calls.filter((item) => item.path.endsWith("/password")).length, 1);
+});
+
+test("a stale account revision reloads the directory instead of saving twice", async () => {
+  const stub = mountTransport({}, { failure: { code: "USER_REVISION_CONFLICT", on: "PUT/usr-1" } });
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  fire("input", element([], { name: "admin-user-name", value: "Too Late" }));
+  const putsBefore = stub.calls.filter((call) => call.method === "PUT").length;
+  const readsBefore = stub.calls.filter((call) => call.method === "GET").length;
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(stub.calls.filter((call) => call.method === "PUT").length, putsBefore + 1);
+  assert.match(host.innerHTML, /Someone saved this account first/);
+  // The panel re-read the directory, so the next save carries the stored revision.
+  assert.equal(stub.calls.filter((call) => call.method === "GET").length > readsBefore, true);
+  assert.match(host.innerHTML, /data-admin-user-meta>Revision 1/);
+});
+
+test("the owner account is listed but no control can touch it", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: {
+        users: [
+          directoryUserRow({
+            user_id: "GLOBAL_ADMIN",
+            login_name: "GLOBAL_ADMIN",
+            personal_name: "Product Owner",
+            protected: true,
+            roles: ["owner"],
+            module_access: { engineering: true, enterprise: true },
+          }),
+        ],
+        current_user_id: "usr-1",
+      },
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+
+  assert.match(host.innerHTML, /data-admin-user="GLOBAL_ADMIN"/);
+  assert.match(host.innerHTML, /<span>owner<\/span>/);
+  assert.match(host.innerHTML, /data-admin-user-protected/);
+  assert.match(
+    host.innerHTML,
+    /platform owner[^<]*account is not managed from this window/,
+  );
+  // The whole dialog is locked: password, email, status, modules and profile stay as
+  // the product owner left them.
+  assert.match(host.innerHTML, /type="submit" disabled>Save user/);
+  assert.match(host.innerHTML, /data-admin-user-password="GLOBAL_ADMIN" disabled/);
+  assert.match(host.innerHTML, /data-admin-user-delete="GLOBAL_ADMIN" disabled/);
+  assert.match(host.innerHTML, /data-admin-user-module="engineering"[^>]*disabled/);
+
+  // Even a scripted interaction cannot put a write through.
+  fire(
+    "click",
+    element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "GLOBAL_ADMIN" } }),
+  );
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "GLOBAL_ADMIN" } }),
+  );
+  fire("change", element([], { dataset: { adminUserModule: "enterprise" }, checked: false }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method !== "GET").map((call) => call.method),
+    [],
+  );
+});
+
+test("deleting an account is offered for others and refused for the signed-in user", async () => {
+  const stub = mountTransport();
+  const { host, fire, click, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  // The row is the signed-in account (current_user_id is usr-1), so Remove is inert.
+  assert.match(host.innerHTML, /data-admin-user-delete="usr-1" disabled/);
+  fire("click", element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "usr-1" } }));
+  await tick();
+  assert.equal(
+    stub.calls.some((call) => call.method === "DELETE"),
+    false,
+  );
+
+  // Another account is removable, and the list is re-read afterwards (p. 76).
+  const other = mountTransport(
+    {},
+    {
+      overrides: {
+        users: [directoryUserRow({ user_id: "usr-2", login_name: "other.user" })],
+        current_user_id: "usr-1",
+      },
+    },
+  );
+  const second = mountHost();
+  mountWorkspaceAdministrationPage(second.host, {
+    transport: other.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  second.click("users");
+  second.fire(
+    "click",
+    second.element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "usr-2" } }),
+  );
+  await tick();
+  const del = other.calls.find((call) => call.method === "DELETE");
+  assert.equal(del?.path, `${BASE}/users/usr-2`);
+  assert.match(second.host.innerHTML, /User other\.user removed/);
+});
+
+test("filters reload the directory through the documented query", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+
+  fire("change", element([], { name: "admin-user-search", value: "foroughi" }));
+  fire("change", element([], { name: "admin-user-status", value: "inactive" }));
+  fire("change", element([], { name: "admin-user-module-filter", value: "enterprise" }));
+  await tick();
+  assert.match(host.innerHTML, /name="admin-user-search" value="foroughi"/);
+  const queries = stub.calls
+    .filter((call) => call.method === "GET" && call.path.startsWith(`${BASE}/users?`))
+    .map((call) => call.path);
+  assert.equal(queries.includes(`${BASE}/users?q=foroughi`), true);
+  assert.equal(queries.includes(`${BASE}/users?q=foroughi&status=inactive`), true);
+  assert.equal(
+    queries.includes(`${BASE}/users?q=foroughi&status=inactive&module=enterprise`),
+    true,
+  );
+});
+
+test("a viewer sees the directory without any write control", async () => {
+  const stub = mountTransport({}, { overrides: { can_edit_users: false } });
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+
+  assert.match(host.innerHTML, /data-admin-user="usr-1"/);
+  assert.match(host.innerHTML, /data-admin-action="new-user" disabled/);
+  assert.match(host.innerHTML, /type="submit" disabled>Save user/);
+  assert.match(host.innerHTML, /data-admin-user-module="engineering"[^>]*disabled/);
+  assert.match(host.innerHTML, /name="admin-user-name"[^>]*disabled/);
+  fire("submit", element(["[data-admin-user-form]"]));
+  fire("click", element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "usr-1" } }));
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "usr-1" } }),
+  );
+  await tick();
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method !== "GET").map((call) => call.method),
+    [],
+  );
+});
+
+test("the users tab reports a directory the runtime cannot serve", async () => {
+  const stub = mountTransport({}, { unavailable: true });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  assert.match(host.innerHTML, /data-admin-users-error/);
+  assert.match(host.innerHTML, /فهرست کاربران در این محیط در دسترس نیست/);
 });

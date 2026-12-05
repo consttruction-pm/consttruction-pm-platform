@@ -136,7 +136,6 @@ const R = {
   // capability actually lives. A blanket "not available yet" is only allowed when no
   // shipped surface provides the behaviour, so each reason below names the surface or
   // the missing server contract the audit found.
-  users: reason("User administration is owned by Global Administration; open that environment from the Personal Workbench", "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید"),
   currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
   resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
@@ -276,11 +275,16 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("layout.font-row", { en: "Table Font", fa: "قلم جدول" }, "font", ["layout"], run("dialog.font-row"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
   cmd("prefs.user", { en: "User Preferences", fa: "ترجیحات کاربر" }, "settings", ["layout", "administrator", "administration"], run("dialog.user-preferences")),
 
-  // Right rail — Administrator. These commands remain placeholders without a
-  // server contract, but they belong to the role-gated Administrator group:
-  // the Engineering workspace never presents an Environment-wide "Enterprise"
+  // Right rail — Administrator. The commands that still have no server contract
+  // remain placeholders there, and they belong to the role-gated Administrator
+  // group: the Engineering workspace never presents an Environment-wide "Enterprise"
   // toolbar, because environment selection happens in the Personal Workbench.
-  cmd("enterprise.users", { en: "Users", fa: "کاربران" }, "roles", ["administrator"], run("admin.language"), { disabledReason: always(R.users), adminOnly: true }),
+  // G57530-01 pp. 73-76 give Users its own Admin window. CUBI ships that account
+  // dialog as the Administration window's Users tab (apps/web/src/
+  // workspace-administration.ts renderUsers over the /p6/users directory), so the
+  // rail button runs the same command the Admin menu row and Alt+A, U use instead of
+  // deferring to Global Administration, which never served these accounts.
+  cmd("enterprise.users", { en: "Users", fa: "کاربران" }, "roles", ["administrator"], run("admin.users"), { adminOnly: true, tooltip: { en: "Open the user accounts window", fa: "بازکردن پنجرهٔ حساب‌های کاربران" } }),
   // Help's "Security Profiles" is the surface that says what a role may do. CUBI
   // answers that with the Administration window's Permission Matrix tab, which is read
   // from the same authorization policy every API call is enforced against

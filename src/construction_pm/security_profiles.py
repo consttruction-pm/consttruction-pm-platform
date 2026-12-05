@@ -119,6 +119,21 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
 }
 
 
+def register_error_categories(mapping: Mapping[str, str]) -> None:
+    """Extend the code -> category table from a module that builds on this one.
+
+    :mod:`construction_pm.user_directory` refuses with its own stable codes; without
+    this hook it would have to import-edit this module (a cycle) or be answered with
+    the default ``conflict`` status, which would call a malformed request a clash
+    with stored state.
+    """
+
+    for code, category in mapping.items():
+        if category not in ("validation", "conflict", "authorization", "not_found"):
+            raise ValueError(f"UNSUPPORTED_ERROR_CATEGORY:{category}")
+        ERROR_CATEGORY_BY_CODE[code] = category
+
+
 class SecurityProfileError(ValueError):
     """A refused profile operation, with a stable machine code."""
 
