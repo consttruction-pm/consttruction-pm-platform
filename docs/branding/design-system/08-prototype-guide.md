@@ -69,19 +69,24 @@ Example:
 7. **Details:** switch General → Relationships → Resources → Costs; close with Esc.
 8. **Context menu:** right-click a row. Delete/assign/set-baseline are disabled with a reason;
    copy ID writes to the clipboard.
-9. **Columns:** open the column chooser and toggle baseline/cost/status.
-10. **Dialogs:** Add activity (read-only form), Apply scenario (consequence confirmation).
-11. **Scenario:** toggle assumptions and watch finish/cost/crew update; reset; apply.
-12. **AI:** open assistant; try quick prompts; Review scenario → confirmation → Scenario.
-13. **Language:** EN/فا; observe RTL tables, mirrored rail, LTR Gantt, localized numbers.
+9. **Command Bar:** click the Customize Bar gear. Pick a command, then Remove/Add to take it off the
+   bar and back on, Move Up/Down to reorder it inside its group, Show Text Labels for icons only,
+   Lock the Toolbars to freeze positions, Reset to Defaults to get the shipped bar back. Choices
+   apply on Apply and are saved as a preference for the whole Engineering area, across pages and
+   reloads.
+10. **Columns:** open the column chooser and toggle baseline/cost/status.
+11. **Dialogs:** Add activity (read-only form), Apply scenario (consequence confirmation).
+12. **Scenario:** toggle assumptions and watch finish/cost/crew update; reset; apply.
+13. **AI:** open assistant; try quick prompts; Review scenario → confirmation → Scenario.
+14. **Language:** EN/فا; observe RTL tables, mirrored rail, LTR Gantt, localized numbers.
     On mobile, language lives in the **More actions** sheet so the top bar stays compact.
-14. **Theme:** light/dark; context accents change per environment.
-15. **Density:** Compact / Standard / Comfortable; row heights and text update.
-16. **Device:** Desktop / Tablet / Mobile; mobile switches to cards and bottom navigation.
-17. **Search:** `Ctrl/Cmd+K`, type “A240”, open the activity; Escape closes.
-18. **Reports:** Print opens the print dialog; the print stylesheet removes chrome.
-19. **Settings:** theme, language, density, motion switches; preferences persist locally.
-20. **Design system:** swatches, live contrast ratios, type specimens, components, icons,
+15. **Theme:** light/dark; context accents change per environment.
+16. **Density:** Compact / Standard / Comfortable; row heights and text update.
+17. **Device:** Desktop / Tablet / Mobile; mobile switches to cards and bottom navigation.
+18. **Search:** `Ctrl/Cmd+K`, type “A240”, open the activity; Escape closes.
+19. **Reports:** Print opens the print dialog; the print stylesheet removes chrome.
+20. **Settings:** theme, language, density, motion switches; preferences persist locally.
+21. **Design system:** swatches, live contrast ratios, type specimens, components, icons,
     spacing, states and motion.
 
 ## 5. Architecture
@@ -122,7 +127,7 @@ Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, 
 | 11 mobile/tablet/accessibility assertions | **11 pass** |
 | Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
 | A4 print PDF | Generated, 1 file |
-| Engineering functional suite — 74 in-page checks (A01–A73) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **74/74 pass**, 0 page errors, 0 console errors/warnings, 60 network requests (14 per load) with no 4xx/5xx |
+| Engineering functional suite — 84 in-page checks (A01–A83) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **84/84 pass**, 0 page errors, 0 console errors/warnings, 60 network requests (15 per load) with no 4xx/5xx |
 | Official preview login reference | Captured, HTTP 200, no authentication |
 
 Reproduce screenshots/checks from the repository with any Playwright-capable environment;
@@ -138,6 +143,11 @@ by pasting it into the prototype page — phase-by-phase commands are in
 - No drag-rescheduling, drag relationship editing, activity-column width dragging or resource levelling.
   The drags that exist are the ones the Help describes: the split divider, the Details resizer (`A73`)
   and the Gantt timescale (`A71` to expand/contract, `A72` to pan).
+- The Command Bar is customizable (Customize Bar: add, remove, move inside a group, hide labels, lock
+  positions, reset — `A74`–`A83`), but it is one Engineering-wide preference over the single bar the
+  prototype consolidates the documented bars into. Per-toolbar docking and floating, the product's menu
+  bar and its customization dialog, and a per-command icon picture are product chrome and are recorded
+  as PARTIAL in the matrix, not passed off as implemented.
 - Week zoom changes the timescale width and tick density, and dragging the minor time unit multiplies
   that width within a 0.6–2.4 clamp; neither adds day-level bars beyond the fixed 17-activity demo.
 - Gantt bar-to-bar keyboard navigation and a chart data-table toggle are not implemented.

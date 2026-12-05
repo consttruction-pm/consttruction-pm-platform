@@ -100,8 +100,8 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
-| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 74 checks over WBS/grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **74/74 pass**, 0 page errors, 0 console errors/warnings, 60 network requests over the run (14 per load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A73 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
-| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **75 verified / 259 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
+| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 84 checks over WBS/grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar including the Customize Bar dialog and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **84/84 pass**, 0 page errors, 0 console errors/warnings, 60 network requests over the run (15 per load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A83 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **82 verified / 255 partial / 572 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
 | Merge/deploy | Not performed | N/A | PR open, no merge |
@@ -126,6 +126,11 @@ temporary tooling.
   engine, and clearly labelled.
 - **AI:** no backend, model, retrieval, execution, audit or permission integration.
 - **Scheduling writes:** drag, relationship edit, baseline set and delete are disabled.
+- **Command Bar customization:** what is editable is which commands sit on the single Engineering
+  Command Bar, their order inside a group, whether they show labels, and the position lock. The
+  product's menu bar, dockable/floating toolbars, user-defined bars and a per-command icon picture
+  are not reproduced, so those Help rows stay `PARTIAL`/`REMAINING` rather than riding on the
+  Customize Bar evidence (`A74`–`A83`).
 - **Mobile geometry:** the acceptance tab runs unattached, so `window.innerWidth`/`innerHeight`
   read 0 and viewport-relative rects are not usable there. Every mobile assertion is measured
   box-relative (a container's own `scrollWidth` vs `clientWidth`, a card edge against its list
@@ -219,8 +224,8 @@ coverage was turned into a generated matrix instead of a narrative claim.
 classifies every topic against the prototype and writes the TSV plus [13](13-help-parity-matrix.md).
 The honesty rules are mechanical: `VERIFIED` can only come from curated capability or
 reference rules that cite evidence ids, the generator throws on an unknown or failing id, and
-`--check` fails if the committed output no longer matches a rerun. Result: **74 verified,
-260 partial, 575 remaining**. Section defaults may only claim that a surface exists
+`--check` fails if the committed output no longer matches a rerun. Result: **82 verified,
+255 partial, 572 remaining**. Section defaults may only claim that a surface exists
 (`PARTIAL`) or that it does not (`REMAINING`) — never that a printed procedure is reproduced.
 
 **Acceptance environment for this line.** Every functional check was run against the prototype's
@@ -266,6 +271,29 @@ page-error list is stored under the same acceptance key, so a second run inherit
 run's errors and A46 reported a regression that had never happened on this page. The main phase now
 clears that list before it starts — checked by seeding a throw, watching A46 fail with the seeded
 message on a targeted re-run, and watching the full run start from zero errors.
+
+**Command Bar package (2026-12-05).** Help p.47–51 describes a bar the user edits — commands on and
+off, moved, icons shown without text, position locked, reset to factory defaults — and the prototype
+only *rendered* a fixed bar, so those rows were stuck at `PARTIAL` (four of them) and `REMAINING`
+(three). The bar is now built from one registry (`cmdbarRegistry`/`cmdbarOrder` in
+`assets/js/screens-eng.js`) that feeds both the rendered groups and the Customize Bar dialog, so the
+list a reviewer sees is the list the bar uses; the choices are stored in the existing preference key
+and applied on Apply. Help pages 47, 48, 49 and 50 moved to `VERIFIED` on real interaction evidence:
+`A74` (23 commands listed with the bar, actions gated until a pick), `A75` (remove → listed under
+Commands → add → back on the bar), `A76`/`A77` (a swap inside the group, and a refusal with a reason
+at the group edge), `A78` (labels off: `cmd-btn--icon`, empty visible text, `aria-label` kept),
+`A79` (lock disables both Move buttons and says why while Add/Remove keep working), `A80` (Reset to
+Defaults returns the shipped bar and clears the saved choices), `A81`+`A82` (a customized bar left in
+place survives a document reload) and `A83` (the bar is one Engineering-wide preference: hiding
+Toolbars on Activities hides it on Baselines). The full suite then ran clean: **84/84**, 0 page
+errors, 0 console errors or warnings, 15 requests per load with no 4xx/5xx.
+Two defects in this package were found by testing rather than by reading the code, and both are
+fixed with live proof: a value ticked in the dialog was discarded when an Add/Remove/Move rebuilt it
+(both checkboxes now apply on change, and focus returns to the control that caused the rebuild), and
+the hidden list was trimmed to the current page's registry, which silently undid a choice made on
+another page (it is now a union, proved by `A83`). Menu-level customization (`Customizing menus`,
+`Delete menus and menu commands`, `Move menu commands`, `Create a custom menu`) and the
+factory-reset of *menus* stay recorded gaps rather than passing on Command-Bar evidence.
 
 **What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
 [11](11-decision-log.md) as approval items: the write contract behind every add/edit/delete

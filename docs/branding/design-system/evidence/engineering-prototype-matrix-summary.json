@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-12-05T01:08:39.986Z",
+  "generatedAt": "2026-12-05T02:27:07.953Z",
   "inventoryTopics": 909,
   "counts": {
-    "VERIFIED": 75,
-    "PARTIAL": 259,
-    "REMAINING": 575
+    "VERIFIED": 82,
+    "PARTIAL": 255,
+    "REMAINING": 572
   },
   "byChapter": {
     "2 Getting Started": {
-      "VERIFIED": 6,
-      "PARTIAL": 62,
-      "REMAINING": 21,
+      "VERIFIED": 13,
+      "PARTIAL": 58,
+      "REMAINING": 18,
       "total": 89
     },
     "3 Structuring Projects": {
@@ -76,6 +76,6 @@
   },
   "remainingByBasis": {
     "named in a capability rule": 88,
-    "section has no prototype surface": 487
+    "section has no prototype surface": 484
   }
 }

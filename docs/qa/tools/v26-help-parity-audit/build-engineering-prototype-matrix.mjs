@@ -80,7 +80,7 @@ for (const line of raw.slice(start + 1, stop)) {
 // Display evidence shared by a whole section, and the write class for that section.
 const SURFACE = {
   "2 Getting Started|Workspace Basics": { display: "A49 A55", write: "blocked", note: "The prototype shell reproduces the window list, status bar, selection and shortcut surfaces; product window management is not a web-page behaviour." },
-  "2 Getting Started|Working with Toolbars and Menus": { display: "A47 A48 A55", write: "blocked", note: "Commands are reachable from the Command Bar, menus and right-click; toolbar/menu customisation is a product preference." },
+  "2 Getting Started|Working with Toolbars and Menus": { display: "A47 A48 A55 A74 A80", write: "blocked", note: "Commands are reachable from the Command Bar, menus and right-click; the Command Bar itself is customizable (Customize Bar), while the product's menu bar and dockable toolbars are not reproduced." },
   "2 Getting Started|Setting User Preferences": { display: "A49", write: "blocked", note: "Language, script direction and theme are honoured by the prototype; the preference store itself is product Settings." },
   "2 Getting Started|Working with Projects": { display: "A40", write: "none", note: "Project navigation exists; the project record is read-only in the prototype." },
   "3 Structuring Projects|Defining the WBS": { display: "A01 A03 A05 A06 A07 A08 A09 A10 A41 A48", write: "none", note: "Hierarchy, indentation, per-branch collapse and summary geometry are implemented; WBS authoring needs the product write contract." },
@@ -136,7 +136,16 @@ const SURFACE = {
 const CAPABILITY = [
   [/^Using the HTML editor/i, "REMAINING", "", "The in-product HTML editor has no web analogue in this prototype."],
   [/^Show or hide toolbars$/i, "VERIFIED", "A55 A57 A58 A59 A67", "Bar visibility is a working control: the Toolbars dialog hides and restores the Command, Filter and View bar, the choice persists for the session and across a reload, Undo brings a hidden bar back, and the header entry stays reachable when every bar is off."],
-  [/^Show or hide toolbar icons|^Set toolbar display options|^Change the display order of menus|^View Menu$|^Display Toolbar$|^Customize.*toolbar|^Print Toolbar|^.*Toolbar Commands/i, "PARTIAL", "A55 A47 A48", "Every documented command is reachable from the Command Bar and the right-click menus; toolbar icon mode and menu ordering are product preferences."],
+  [/^Customizing Toolbars$/i, "VERIFIED", "A55 A74 A75 A76 A77 A79 A80 A82", "The Command Bar is editable end to end from its own dialog: commands are listed with the bar, taken off it and put back, moved inside their group, locked against position changes, reset to the shipped set, and the result survives a reload.", "2"],
+  [/^Show or hide toolbar icons$/i, "VERIFIED", "A78", "Show Text Labels switches the bar between labelled buttons and icon-only, and the accessible name stays on every button either way.", "2"],
+  [/^Move toolbar icons$/i, "VERIFIED", "A76 A77", "Move Up/Down swaps a command with its neighbour inside the same group and refuses to cross the group edge, with the reason shown as feedback.", "2"],
+  [/^Delete icons from toolbars$/i, "VERIFIED", "A75 A81 A82", "Remove takes a command off the bar and lists it under Commands, Add puts it back, and the choice is kept as a preference across a reload.", "2"],
+  [/^Lock toolbars in position$/i, "VERIFIED", "A79", "Locking the bar disables both Move buttons and says why; a click on the disabled control changes nothing, while Add/Remove keep working because the lock covers positions.", "2"],
+  [/^Set toolbar display options$/i, "VERIFIED", "A74 A78 A79 A80", "The dialog exposes the documented display options — label visibility, position lock and a reset — and each one changes the rendered bar immediately.", "2"],
+  [/^Customize a toolbar icon$/i, "PARTIAL", "A74 A78", "Which commands appear and whether they carry a label is editable; the icon picture itself is a fixed sprite reference, not a per-command choice.", "2"],
+  [/^Move toolbars$|^Create a custom toolbar$/i, "PARTIAL", "A74 A75", "The prototype consolidates the documented bars into one Engineering Command Bar, so its commands move on and off a single bar; dockable toolbars and user-defined bars are product chrome.", "2"],
+  [/^Reset toolbars and menus to factory defaults$/i, "PARTIAL", "A80", "Reset to Defaults returns the Command Bar to the shipped commands, order and labels; there is no menu bar in the prototype to reset.", "2"],
+  [/^Show or hide toolbar icons|^Set toolbar display options|^Change the display order of menus|^View Menu$|^Display Toolbar$|^Customize.*toolbar|^Print Toolbar|^.*Toolbar Commands/i, "PARTIAL", "A55 A47 A48", "Every documented command is reachable from the Command Bar and the right-click menus; the menu bar itself and its ordering are product preferences."],
   [/^Select calculation options/i, "REMAINING", "", "Assignment calculation options are product settings, not a display behaviour."],
   [/^Open a project$|^Working with Projects$/i, "PARTIAL", "A40", "Project navigation and the project header render in the prototype; opening a real project is a product session."],
   [/View .*calendar assignments|^Display calendar assignments/i, "PARTIAL", "A12 A45", "The activity calendar shows in Details and the calendar page renders; global/resource assignment views are product windows."],
@@ -374,7 +383,7 @@ const evidenceLine = (r) => (r.evidence ? r.evidence.split(" ").map((id) => `[${
 // The redesign's acceptance list. Every entry names the Help topic it came from; the status and evidence
 // are read back from the classified rows, so a claim in this table can never disagree with the TSV.
 const BLOCKING = [
-  ["Command Bar with the task-specific commands (toolbar visibility and menu ordering stay product preferences)", /^Show or hide toolbars/, ["A55 A42"]],
+  ["Command Bar with the task-specific commands, customizable (toolbar docking and menu ordering stay product preferences)", /^Show or hide toolbars/, ["A42 A74"]],
   ["Right-click menus per row type", /^Use shortcut menus/, []],
   ["Undo / Cut / Copy / Paste / Delete present, nothing removed to simplify", /^Copy and paste a range of cells/, ["A27 A30 A56"]],
   ["WBS and Activity as distinct row types with exact indentation", /^Change the work breakdown structure table display/, []],
@@ -532,9 +541,9 @@ cd design/cubi-prototype && node serve.mjs 4173      # http://localhost:4173/#/e
 \`\`\`js
 // In that page: paste docs/branding/design-system/evidence/engineering-prototype-checks.js, then
 __cubiEngFresh();
-__cubiEngRun({ phase: "main" });   // 63 checks; poll __cubiEngProgress() until done
+__cubiEngRun({ phase: "main" });   // 72 checks; poll __cubiEngProgress() until done
 // reload the page, re-inject the harness, then run the phases that need a real reload:
-__cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars
+__cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars, command bar
 __cubiEngRun({ phase: "mobile" }); // device buttons -> cards (workspace and WBS explorer), collapse, drawer, Gantt
 __cubiEngRun({ phase: "rtl" });    // FA-RTL + dark, Gantt stays time-directed
 __cubiEngRun({ phase: "nudge" });  // density reaches the grid row height and cell padding
@@ -542,11 +551,13 @@ __cubiEngResults();                // [{ id, name, pass, detail, steps }] – st
 \`\`\`
 
 Inject the harness only after the page has mounted (the grid has rows). The checks act on the live
-DOM, so a phase started against a half-loaded shell fails every assertion at once — 74/74 in the
-committed run means 74/74 against the rendered workspace. \`__cubiEngFresh()\` has to run before the
+DOM, so a phase started against a half-loaded shell fails every assertion at once — 84/84 in the
+committed run means 84/84 against the rendered workspace. \`__cubiEngFresh()\` has to run before the
 first phase: the acceptance store keeps page errors in sessionStorage under the same key, so a run
 that skips it reports the previous run's errors under A46 and looks like a regression that never
-happened on this page.
+happened on this page. Run the \`reload\` phase once, after that reload — it asserts state the main
+phase deliberately left behind, and its A82 resets the Command Bar for the phases that follow, so a
+second pass reports the state the first pass consumed.
 
 \`\`\`bash
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs          # write TSV + this page
