@@ -20,6 +20,12 @@ from .application.authorization import (
     Permission,
     default_role_permissions,
 )
+from .privilege_gates import (
+    BRIDGE_PERMISSION,
+    GateDecision,
+    RoutePrivilege,
+    evaluate_gate,
+)
 from .security_privileges import (
     GLOBAL_SCOPE,
     PRIVILEGE_BY_KEY,
@@ -396,6 +402,38 @@ class AdministrationAPI:
         if not self.security_write_allowed(actor, privilege_key):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
         return service
+
+    # ------------------------------------------------ applied privileges
+    #
+    # G57530-01 Chapter 8 pairs every box of the privilege matrix with a command
+    # in the reference product. ``privilege_gates`` names that pair for the
+    # mutation routes; this is the one place a request asks the matrix about it,
+    # so the Administration window and the workspace cannot drift apart.
+
+    def mutation_gate(
+        self,
+        auth: AuthorizationContext,
+        *,
+        route: RoutePrivilege,
+    ) -> GateDecision:
+        """Whether the session's profiles let this mutation through.
+
+        The caller resolves ``route`` with
+        :func:`construction_pm.privilege_gates.route_privilege` first, so an
+        ungoverned route never reaches this method at all.
+        """
+
+        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
+        coarse_allowed = self.service.authorization_policy.is_allowed(
+            auth, BRIDGE_PERMISSION
+        )
+        return evaluate_gate(
+            route=route,
+            target=target,
+            project_id=auth.project_id,
+            service=self.security_profiles,
+            coarse_allowed=coarse_allowed,
+        )
 
     def privilege_catalogue(
         self,

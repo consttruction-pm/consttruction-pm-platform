@@ -2,8 +2,12 @@
 
 Authority: *P6 Professional Administration Guide*, G57530-01, October 9, 2026,
 Chapter 8 "Managing User Security (P6 Professional Only)". Every entry below
-carries the PDF page it was read from so a later audit can re-verify the claim
-with ``tools/help_pdf_lookup.py page --doc administration-v26 --page N``.
+carries the PDF page it was read from. The standalone guide is not committed to
+this repository, but the same chapter is, inside *P6 Professional Help*,
+G57535-02, Chapter 12: the Global Privilege Definitions section starts at PDF
+page 482 of ``docs/reference/help/engineering-v26/pages.txt`` and the Project
+Privilege Definitions at page 488, so an audit re-verifies a page N claim with
+``python tools/help_pdf_lookup.py page 48x`` and the matching label.
 
 Covered sections:
 
