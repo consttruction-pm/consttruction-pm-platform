@@ -37,6 +37,7 @@ export type AdminTab =
   | "categories"
   | "dictionaries"
   | "udfs"
+  | "users"
   | "security"
   | "matrix"
   | "periods"
@@ -52,6 +53,8 @@ export type AdminPreferences = {
   fiscalYearStartMonth: number;
   /** §5 p.45: the WBS Category tab is named by this project fact. */
   wbsCategoryName: string;
+  /** p. 59: the Admin Preferences checkbox the Users password rules follow. */
+  passwordPolicyEnabled: boolean;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -64,6 +67,7 @@ export type AdminPreferencesInput = {
   decimalPlaces: number;
   fiscalYearStartMonth: number;
   wbsCategoryName: string;
+  passwordPolicyEnabled: boolean;
 };
 
 export type PermissionRole = {
@@ -230,6 +234,10 @@ export function parsePreferences(value: unknown): AdminPreferences {
       typeof value.wbs_category_name === "string" && value.wbs_category_name.trim()
         ? value.wbs_category_name
         : WBS_CATEGORY_DEFAULT_NAME,
+    // A runtime without migration step 33 has no column to read, and the guide's
+    // default for the checkbox is clear (p. 59), so absence means false rather
+    // than making the whole preferences panel unreadable.
+    passwordPolicyEnabled: value.password_policy_enabled === true,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -370,6 +378,7 @@ export async function savePreferences(
       decimal_places: input.decimalPlaces,
       fiscal_year_start_month: input.fiscalYearStartMonth,
       wbs_category_name: input.wbsCategoryName,
+      password_policy_enabled: input.passwordPolicyEnabled,
       expected_revision: expectedRevision,
     },
     context,
@@ -1334,6 +1343,483 @@ export function securityFailure(
   }
 }
 
+/**
+ * Admin > Users (G57530-01 Chapter 8, PDF pp. 58-78).
+ *
+ * The window is where an account is given the three things the guide says an
+ * account needs before it can work: module access, a global profile and — for
+ * project work — a project profile (p. 58, p. 59). The client only mirrors the
+ * rules it can apply before sending (the login-name length and the two password
+ * regimes); the server remains the authority and refuses with the same codes.
+ */
+
+export type DirectoryUser = {
+  userId: string;
+  loginName: string;
+  personalName: string;
+  email: string;
+  status: "active" | "inactive";
+  roles: string[];
+  officePhone: string;
+  calendarResourceId: string;
+  resourceAllAccess: boolean;
+  resourceNodes: string[];
+  moduleAccess: Record<string, boolean>;
+  globalProfileId: string | null;
+  projectProfiles: Array<{ projectId: string; profileId: string }>;
+  isProtected: boolean;
+  revision: number;
+};
+
+export type UsersView = {
+  users: DirectoryUser[];
+  modules: Array<{ key: string; labelEn: string; labelFa: string; page: number }>;
+  counts: Record<string, { total: number; loginNames: string[] }>;
+  passwordPolicy: { enabled: boolean; loginNameMaxLength: number; resourceNodeMax: number };
+  canEditUsers: boolean;
+  currentUserId: string;
+};
+
+export type UserDraft = {
+  userId: string | null;
+  loginName: string;
+  personalName: string;
+  email: string;
+  officePhone: string;
+  calendarResourceId: string;
+  status: "active" | "inactive";
+  modules: string[];
+  resourceAllAccess: boolean;
+  resourceNodes: string[];
+  globalProfileId: string;
+  revision: number | null;
+};
+
+export type UserFilters = { query: string; status: string; module: string };
+
+function booleanMap(value: unknown): Record<string, boolean> {
+  if (!isRecord(value)) throw new Error("INVALID_USER_LIST");
+  const out: Record<string, boolean> = {};
+  for (const [key, item] of Object.entries(value)) {
+    out[key] = item === true;
+  }
+  return out;
+}
+
+export function parseDirectoryUser(value: unknown): DirectoryUser {
+  if (!isRecord(value)) throw new Error("INVALID_USER");
+  const status = value.status === "inactive" ? "inactive" : "active";
+  const projectProfiles = Array.isArray(value.project_profiles)
+    ? value.project_profiles.flatMap((assignment) =>
+        isRecord(assignment) && typeof assignment.project_id === "string"
+          ? [
+              {
+                projectId: assignment.project_id,
+                profileId: typeof assignment.profile_id === "string" ? assignment.profile_id : "",
+              },
+            ]
+          : [],
+      )
+    : [];
+  return {
+    userId: requiredText(value.user_id, "INVALID_USER"),
+    loginName: requiredText(value.login_name, "INVALID_USER"),
+    personalName: typeof value.personal_name === "string" ? value.personal_name : "",
+    email: typeof value.email === "string" ? value.email : "",
+    status,
+    roles: Array.isArray(value.roles)
+      ? value.roles.map((role) => requiredText(role, "INVALID_USER"))
+      : [],
+    officePhone: typeof value.office_phone === "string" ? value.office_phone : "",
+    calendarResourceId:
+      typeof value.calendar_resource_id === "string" ? value.calendar_resource_id : "",
+    resourceAllAccess: value.resource_all_access === true,
+    resourceNodes: stringList(value.resource_nodes),
+    moduleAccess: booleanMap(value.module_access),
+    globalProfileId:
+      typeof value.global_profile_id === "string" && value.global_profile_id
+        ? value.global_profile_id
+        : null,
+    projectProfiles,
+    // The server marks the platform owner's row; the dialog must not offer a
+    // control that can only fail.
+    isProtected: value.protected === true,
+    revision: integer(value.revision, "INVALID_USER"),
+  };
+}
+
+export function parseUsersView(value: unknown): UsersView {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_USER_LIST");
+  }
+  if (!Array.isArray(value.users) || !Array.isArray(value.modules) || !value.modules.length) {
+    // An empty module list would silently remove every Module Access checkbox
+    // (p. 60), so it is treated as a broken contract rather than an empty window.
+    throw new Error("INVALID_USER_LIST");
+  }
+  const policy = isRecord(value.password_policy) ? value.password_policy : {};
+  const counts = isRecord(value.counts) ? value.counts : {};
+  const parsedCounts: UsersView["counts"] = {};
+  for (const [key, entry] of Object.entries(counts)) {
+    if (!isRecord(entry) || !Array.isArray(entry.login_names)) {
+      throw new Error("INVALID_USER_LIST");
+    }
+    parsedCounts[key] = {
+      total: integer(entry.total, "INVALID_USER_LIST"),
+      loginNames: entry.login_names.map((name) => requiredText(name, "INVALID_USER_LIST")),
+    };
+  }
+  return {
+    users: value.users.map(parseDirectoryUser),
+    modules: value.modules.map((module) => {
+      if (!isRecord(module)) throw new Error("INVALID_USER_LIST");
+      return {
+        key: requiredText(module.key, "INVALID_USER_LIST"),
+        labelEn: requiredText(module.label, "INVALID_USER_LIST"),
+        labelFa: typeof module.label_fa === "string" ? module.label_fa : "",
+        page: integer(module.page, "INVALID_USER_LIST"),
+      };
+    }),
+    counts: parsedCounts,
+    passwordPolicy: {
+      enabled: policy.enabled === true,
+      loginNameMaxLength: integer(policy.login_name_max_length, "INVALID_USER_LIST"),
+      resourceNodeMax: integer(policy.resource_node_max, "INVALID_USER_LIST"),
+    },
+    canEditUsers: value.can_edit_users === true,
+    currentUserId: typeof value.current_user_id === "string" ? value.current_user_id : "",
+  };
+}
+
+/**
+ * The password rule the Add and Password buttons apply (p. 59, p. 75).
+ *
+ * With the Admin Preferences checkbox clear a password is 1-20 characters; with
+ * it set the password needs at least eight characters including one letter and
+ * one digit. The codes match the server's, so a message shown here and one
+ * returned by the store read the same.
+ */
+export function passwordRuleError(
+  password: string,
+  policyEnabled: boolean,
+  maxLength = 20,
+): string | null {
+  // Counted in characters, not UTF-16 units, and judged with the Unicode letter and
+  // decimal-digit classes, so a Persian password is measured here exactly as
+  // ``password_policy_error`` measures it in Python (p. 59, p. 75).
+  const length = [...password].length;
+  if (!password) return "PASSWORD_REQUIRED";
+  if (policyEnabled) {
+    if (length < 8) return "PASSWORD_POLICY_TOO_SHORT";
+    if (length > maxLength) return "PASSWORD_POLICY_TOO_LONG";
+    if (!/\p{L}/u.test(password)) return "PASSWORD_POLICY_NEEDS_ALPHA";
+    if (!/\p{Nd}/u.test(password)) return "PASSWORD_POLICY_NEEDS_DIGIT";
+    return null;
+  }
+  if (length > maxLength) return "PASSWORD_TOO_LONG";
+  return null;
+}
+
+/** p. 73: the Add dialog asks for the password twice. */
+export function passwordsMatch(password: string, confirm: string): boolean {
+  return password === confirm;
+}
+
+/** p. 59: a login name is 1-255 characters and carries no separators. */
+export function loginNameError(loginName: string, maxLength = 255): string | null {
+  const value = loginName.trim();
+  const length = [...value].length;
+  if (!value || length > maxLength) return "USER_LOGIN_NAME_INVALID";
+  if (/[\s@]/.test(value)) return "USER_LOGIN_NAME_INVALID";
+  return null;
+}
+
+export function usersPath(context: ProjectContext, suffix = ""): string {
+  return `${adminPath(context, "/users")}${suffix}`;
+}
+
+export function usersListPath(context: ProjectContext, filters: UserFilters): string {
+  const params = new URLSearchParams();
+  if (filters.query.trim()) params.set("q", filters.query.trim());
+  if (filters.status) params.set("status", filters.status);
+  if (filters.module) params.set("module", filters.module);
+  const query = params.toString();
+  return query ? `${usersPath(context)}?${query}` : usersPath(context);
+}
+
+export async function loadUsers(
+  transport: ApiTransport,
+  context: ProjectContext,
+  filters: UserFilters = { query: "", status: "", module: "" },
+): Promise<ApiResult<UsersView>> {
+  const result = await transport.get<unknown>(usersListPath(context, filters), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseUsersView(result.data) };
+  } catch {
+    return localError("INVALID_USER_LIST");
+  }
+}
+
+function userFromResult(result: unknown): DirectoryUser {
+  if (!isRecord(result) || !isRecord(result.user)) throw new Error("INVALID_USER");
+  return parseDirectoryUser(result.user);
+}
+
+export async function createUser(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: UserDraft,
+  password: string,
+): Promise<ApiResult<DirectoryUser>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    usersPath(context),
+    {
+      login_name: draft.loginName.trim(),
+      personal_name: draft.personalName.trim(),
+      password,
+      email: draft.email.trim(),
+      office_phone: draft.officePhone.trim(),
+      calendar_resource_id: draft.calendarResourceId.trim(),
+      global_profile_id: draft.globalProfileId || null,
+      modules: [...draft.modules].sort(),
+      resource_all_access: draft.resourceAllAccess,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: userFromResult(result.data) };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function updateUser(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: UserDraft,
+): Promise<ApiResult<DirectoryUser>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  if (!draft.userId || draft.revision === null) return localError("INVALID_USER");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(draft.userId)}`),
+    {
+      expected_revision: draft.revision,
+      personal_name: draft.personalName.trim(),
+      email: draft.email.trim(),
+      status: draft.status,
+      office_phone: draft.officePhone.trim(),
+      calendar_resource_id: draft.calendarResourceId.trim(),
+      resource_all_access: draft.resourceAllAccess,
+      resource_nodes: draft.resourceNodes,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: userFromResult(result.data) };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function setUserPassword(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+  password: string,
+): Promise<ApiResult<{ userId: string }>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(userId)}/password`),
+    { password },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.password_changed !== true) {
+    return localError("INVALID_USER");
+  }
+  return { ok: true, data: { userId } };
+}
+
+export async function setUserModules(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+  modules: string[],
+): Promise<ApiResult<Record<string, boolean>>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(userId)}/modules`),
+    { modules: [...modules].sort() },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data)) return localError("INVALID_USER");
+  try {
+    return { ok: true, data: booleanMap(result.data.module_access) };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function assignUserProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  args: {
+    userId: string;
+    scope: SecurityScope;
+    profileId: string;
+    projectId?: string;
+    remove?: boolean;
+  },
+): Promise<ApiResult<{ user: DirectoryUser; effective: string[] }>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(args.userId)}/profiles`),
+    {
+      scope: args.scope,
+      profile_id: args.profileId,
+      project_id: args.projectId ?? "",
+      remove: args.remove === true,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (!isRecord(result.data)) throw new Error("INVALID_USER");
+    return {
+      ok: true,
+      data: {
+        user: parseDirectoryUser(result.data.user),
+        effective: Array.isArray(result.data.effective_privileges)
+          ? stringList(result.data.effective_privileges)
+          : [],
+      },
+    };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function deleteUser(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+): Promise<ApiResult<{ loginName: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(userId)}`),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || !isRecord(result.data.deleted)) {
+    return localError("INVALID_USER");
+  }
+  const loginName = result.data.deleted.login_name;
+  if (typeof loginName !== "string") return localError("INVALID_USER");
+  return { ok: true, data: { loginName } };
+}
+
+/**
+ * What the window says when the server refuses an account change. The wording
+ * repeats the documented rule so the operator can find it in the guide.
+ */
+export function usersFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "USER_LOGIN_NAME_INVALID":
+      return say(
+        "A login name is 1-255 characters and cannot contain spaces (p. 59).",
+        "نام کاربری ۱ تا ۲۵۵ نویسه و بدون فاصله (ص ۵۹).",
+      );
+    case "USER_LOGIN_NAME_TAKEN":
+      return say(
+        "Another account already uses this login name (p. 59).",
+        "حساب دیگری همین نام کاربری را دارد (ص ۵۹).",
+      );
+    case "USER_PERSONAL_NAME_INVALID":
+      return say(
+        "Enter the personal name shown in lookups (p. 73).",
+        "نام نمایشی کاربر را وارد کنید (ص ۷۳).",
+      );
+    case "USER_EMAIL_INVALID":
+      return say(
+        "The Contact tab needs a valid email address (p. 73).",
+        "برای تب تماس، یک رایانامهٔ معتبر لازم است (ص ۷۳).",
+      );
+    case "USER_EMAIL_TAKEN":
+      return say(
+        "Another account already uses this email address.",
+        "حساب دیگری همین رایانامه را دارد.",
+      );
+    case "USER_PASSWORD_REJECTED":
+    case "PASSWORD_REQUIRED":
+    case "PASSWORD_POLICY_TOO_SHORT":
+    case "PASSWORD_POLICY_TOO_LONG":
+    case "PASSWORD_POLICY_NEEDS_ALPHA":
+    case "PASSWORD_POLICY_NEEDS_DIGIT":
+    case "PASSWORD_TOO_LONG":
+      return say(
+        "The password does not match the rule set in Admin Preferences (p. 59, p. 75).",
+        "رمز با قانون انتخاب‌شده در ترجیحات مدیریت نمی‌خواند (ص ۵۹، ۷۵).",
+      );
+    case "USER_STATUS_INVALID":
+      return say("Use an active or inactive status.", "وضعیت را فعال یا غیرفعال انتخاب کنید.");
+    case "USER_RESOURCE_NODES_LIMIT":
+      return say(
+        "Select up to five resource nodes for this user (p. 59).",
+        "حداکثر پنج گره منبع برای کاربر انتخاب کنید (ص ۵۹).",
+      );
+    case "USER_RESOURCE_NODES_INVALID":
+      return say("Resource nodes are entered as a list of identifiers.", "گره‌های منبع فهرست شناسه‌اند.");
+    case "USER_NOT_FOUND":
+      return say(
+        "That account is not in the user list any more.",
+        "این حساب دیگر در فهرست کاربران نیست.",
+      );
+    case "USER_REVISION_CONFLICT":
+      return say(
+        "Someone saved this account first; the list was reloaded.",
+        "تغییر دیگری زودتر ذخیره شده بود؛ فهرست تازه شد.",
+      );
+    case "USER_DELETE_SELF":
+      return say(
+        "Sign in as another administrator to remove your own account.",
+        "برای حذف حساب خودتان با مدیر دیگری وارد شوید.",
+      );
+    case "GLOBAL_ADMIN_PROTECTED":
+      return say(
+        "The platform owner's account is not managed from this window.",
+        "حساب مالک پلتفرم از این پنجره مدیریت نمی‌شود.",
+      );
+    case "SUPERUSER_PROFILE_REQUIRES_OWNER":
+      return say(
+        "Only an Admin Superuser can apply the Admin Superuser profile (p. 60).",
+        "تنها سوپرکاربر مدیریت می‌تواند پروفایل سوپرکاربر را اختصاص دهد (ص ۶۰).",
+      );
+    case "PROFILE_NOT_FOUND":
+      return say(
+        "That security profile does not exist in this scope (p. 76).",
+        "آن پروفایل امنیتی در این دامنه وجود ندارد (ص ۷۶).",
+      );
+    case "USER_DIRECTORY_UNAVAILABLE":
+      return say(
+        "The user directory is not available in this workspace (migration step 32).",
+        "فهرست کاربران در این محیط در دسترس نیست (مرحلهٔ ۳۲ مهاجرت).",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Your profile does not include Add/Edit/Delete Users (p. 63).",
+        "پروفایل شما افزودن/ویرایش/حذف کاربران را ندارد (ص ۶۳).",
+      );
+    default:
+      return `${say("User was not saved", "کاربر ذخیره نشد")} (${code})`;
+  }
+}
+
 type PageState = {
   tab: AdminTab;
   status: "loading" | "loaded" | "error";
@@ -1370,6 +1856,16 @@ type PageState = {
   securityDraft: SecurityProfileDraft;
   securityMode: "browse" | "create";
   securitySort: "name" | "selected";
+  users: UsersView | null;
+  usersError: string | null;
+  /** Global profiles for the Global Access tab, read independently of the other tab. */
+  userGlobalProfiles: SecurityProfile[];
+  userFilters: UserFilters;
+  userDraft: UserDraft;
+  userMode: "browse" | "create";
+  userSelected: string | null;
+  userPassword: string;
+  userPasswordConfirm: string;
   audit: CentralAuditEvent[];
   auditError: string | null;
   busy: boolean;
@@ -1415,6 +1911,43 @@ function securityDraftOf(profile: SecurityProfile): SecurityProfileDraft {
   };
 }
 
+/** A new account: the Add User dialog opens with the name fields empty (p. 73). */
+function defaultUserDraft(): UserDraft {
+  return {
+    userId: null,
+    loginName: "",
+    personalName: "",
+    email: "",
+    officePhone: "",
+    calendarResourceId: "",
+    status: "active",
+    modules: [],
+    resourceAllAccess: false,
+    resourceNodes: [],
+    globalProfileId: "",
+    revision: null,
+  };
+}
+
+/** The stored state of an account, so a cancel returns the form to it. */
+function userDraftOf(user: DirectoryUser, modules: string[]): UserDraft {
+  return {
+    userId: user.userId,
+    // p. 59: the login name identifies the account, so it is shown, not typed.
+    loginName: user.loginName,
+    personalName: user.personalName,
+    email: user.email,
+    officePhone: user.officePhone,
+    calendarResourceId: user.calendarResourceId,
+    status: user.status,
+    modules: modules.filter((key) => user.moduleAccess[key]),
+    resourceAllAccess: user.resourceAllAccess,
+    resourceNodes: [...user.resourceNodes],
+    globalProfileId: user.globalProfileId ?? "",
+    revision: user.revision,
+  };
+}
+
 function defaultUdf(subjectArea: string = "Activity"): UdfDraft {
   return {
     udfId: "",
@@ -1436,6 +1969,7 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     decimalPlaces: preferences.decimalPlaces,
     fiscalYearStartMonth: preferences.fiscalYearStartMonth,
     wbsCategoryName: preferences.wbsCategoryName,
+    passwordPolicyEnabled: preferences.passwordPolicyEnabled,
   };
 }
 
@@ -1482,6 +2016,15 @@ export function mountWorkspaceAdministrationPage(
     securityDraft: defaultSecurityDraft("global"),
     securityMode: "browse",
     securitySort: "name",
+    users: null,
+    usersError: null,
+    userGlobalProfiles: [],
+    userFilters: { query: "", status: "", module: "" },
+    userDraft: defaultUserDraft(),
+    userMode: "browse",
+    userSelected: null,
+    userPassword: "",
+    userPasswordConfirm: "",
     audit: [],
     auditError: null,
     busy: false,
@@ -1494,6 +2037,7 @@ export function mountWorkspaceAdministrationPage(
     decimalPlaces: 2,
     fiscalYearStartMonth: 1,
     wbsCategoryName: WBS_CATEGORY_DEFAULT_NAME,
+    passwordPolicyEnabled: false,
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -1503,15 +2047,18 @@ export function mountWorkspaceAdministrationPage(
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     render();
-    const [prefs, matrix, dictionaries, periods, audit, udfs, security] = await Promise.all([
-      loadPreferences(transport, context),
-      loadPermissionMatrix(transport, context),
-      loadDictionaries(transport, context, state.filters),
-      loadFinancialPeriods(transport, context),
-      loadProjectAudit(transport, context),
-      loadUdfDefinitions(transport, context, state.udfSubjectArea),
-      loadSecurityProfiles(transport, context, state.securityScope),
-    ]);
+    const [prefs, matrix, dictionaries, periods, audit, udfs, security, users, userProfiles] =
+      await Promise.all([
+        loadPreferences(transport, context),
+        loadPermissionMatrix(transport, context),
+        loadDictionaries(transport, context, state.filters),
+        loadFinancialPeriods(transport, context),
+        loadProjectAudit(transport, context),
+        loadUdfDefinitions(transport, context, state.udfSubjectArea),
+        loadSecurityProfiles(transport, context, state.securityScope),
+        loadUsers(transport, context, state.userFilters),
+        loadSecurityProfiles(transport, context, "global"),
+      ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
       preferenceDraft = inputFrom(prefs.data);
@@ -1549,6 +2096,21 @@ export function mountWorkspaceAdministrationPage(
     } else {
       state.security = null;
       state.securityError = security.error.code;
+    }
+    // Users is optional for the same reason: a runtime without migration step 32
+    // must still open Preferences instead of blanking the whole page.
+    if (users.ok) {
+      state.users = users.data;
+      state.usersError = null;
+      selectUserFromList();
+    } else {
+      state.users = null;
+      state.usersError = users.error.code;
+    }
+    if (userProfiles.ok) {
+      state.userGlobalProfiles = userProfiles.data.profiles.filter(
+        (profile) => profile.scope === "global",
+      );
     }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
@@ -1740,6 +2302,47 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  /** p. 74: the account list the window shows is always the server's answer. */
+  function selectUserFromList(): void {
+    const listed =
+      state.users?.users.find((user) => user.userId === state.userSelected) ??
+      state.users?.users[0];
+    if (!listed) {
+      state.userSelected = null;
+      if (state.userMode !== "create") state.userDraft = defaultUserDraft();
+      return;
+    }
+    state.userSelected = listed.userId;
+    if (state.userMode !== "create") {
+      state.userDraft = userDraftOf(listed, state.users?.modules.map((module) => module.key) ?? []);
+    }
+  }
+
+  async function reloadUsers(): Promise<void> {
+    const [result, profiles] = await Promise.all([
+      loadUsers(transport, context, state.userFilters),
+      loadSecurityProfiles(transport, context, "global"),
+    ]);
+    if (profiles.ok) {
+      state.userGlobalProfiles = profiles.data.profiles.filter(
+        (profile) => profile.scope === "global",
+      );
+    }
+    if (result.ok) {
+      state.users = result.data;
+      state.usersError = null;
+      selectUserFromList();
+    } else {
+      state.users = null;
+      state.usersError = result.error.code;
+      notice(
+        "error",
+        `${say("Users were not read", "کاربران خوانده نشد")} (${result.error.code})`,
+      );
+    }
+    render();
+  }
+
   /** Re-read the profile list; the server's answer is the only source here. */
   async function reloadSecurity(): Promise<void> {
     const result = await loadSecurityProfiles(transport, context, state.securityScope);
@@ -1770,6 +2373,7 @@ export function mountWorkspaceAdministrationPage(
       ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
       ["udfs", "User Defined Fields", "فیلدهای سفارشی"],
+      ["users", "Users", "کاربران"],
       ["security", "Security Profiles", "پروفایل‌های امنیتی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
@@ -1796,9 +2400,21 @@ export function mountWorkspaceAdministrationPage(
       <label>${escapeHtml(say("Date display", "نمایش تاریخ"))}<select name="admin-date-display" ${disabled}><option value="gregorian" ${preferenceDraft.dateDisplay === "gregorian" ? "selected" : ""}>${escapeHtml(say("Gregorian", "میلادی"))}</option><option value="jalali" ${preferenceDraft.dateDisplay === "jalali" ? "selected" : ""}>${escapeHtml(say("Jalali", "شمسی"))}</option></select></label>
       <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${preferenceDraft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Fiscal year starts", "آغاز سال مالی"))}<select name="admin-fiscal-month" ${disabled}>${months.map((value) => `<option value="${value}" ${preferenceDraft.fiscalYearStartMonth === value ? "selected" : ""}>${escapeHtml(say(`Month ${value}`, `ماه ${value}`))}</option>`).join("")}</select></label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
-    <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>`;
+    <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
+    <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
+      preferenceDraft.passwordPolicyEnabled
+        ? say(
+            "With the policy on, a new password needs at least 8 characters including one letter and one digit (p. 59, p. 75). Passwords already set stay valid.",
+            "با سیاست روشن، رمز تازه حداقل ۸ نویسه شامل یک حرف و یک رقم می‌خواهد (ص ۵۹، ۷۵). رمزهای قبلی معتبر می‌مانند.",
+          )
+        : say(
+            "With the policy off, a password is 1-20 characters and case-sensitive (p. 59, p. 75).",
+            "با سیاست خاموش، رمز ۱ تا ۲۰ نویسه و حساس به حروف بزرگ/کوچک است (ص ۵۹، ۷۵).",
+          ),
+    )}</p>`;
   }
 
   function renderDictionaryForm(): string {
@@ -2108,6 +2724,128 @@ export function mountWorkspaceAdministrationPage(
       </div>`;
   }
 
+  /**
+   * Admin > Users (pp. 73-76).
+   *
+   * The reference software puts one dialog per account with General, Contact,
+   * Global Access, Project Access and Module Access tabs plus the Add, Delete,
+   * Password and Count buttons, so this panel keeps that shape: the list on the
+   * left, one tabbed form on the right, and the Count figure the guide prints from
+   * the same window (p. 74).
+   */
+  function renderUsers(): string {
+    if (state.usersError && !state.users) {
+      return `<p class="cp-register-notice" role="alert" data-admin-users-error>${escapeHtml(say("The user directory is not available in this workspace", "فهرست کاربران در این محیط در دسترس نیست"))} (${escapeHtml(state.usersError)})</p>`;
+    }
+    const view = state.users;
+    if (!view) {
+      return `<div class="cp-calendar-empty">${escapeHtml(say("Reading users…", "در حال خواندن کاربران…"))}</div>`;
+    }
+    const creating = state.userMode === "create";
+    const selected = creating
+      ? undefined
+      : view.users.find((user) => user.userId === state.userSelected) ?? view.users[0];
+    const draftShowsSelected = creating || state.userDraft.userId === selected?.userId;
+    const draft = draftShowsSelected ? state.userDraft : selected ? userDraftOf(selected, view.modules.map((module) => module.key)) : defaultUserDraft();
+    const editable = view.canEditUsers && !selected?.isProtected;
+    const locked = creating ? !view.canEditUsers : !editable;
+    const labelOf = (module: { key: string; labelEn: string; labelFa: string }): string =>
+      locale.split("-")[0] === "fa" && module.labelFa ? module.labelFa : module.labelEn;
+    const listItems = view.users
+      .map((user) => {
+        const badges = [
+          user.status === "inactive" ? `<span>${escapeHtml(say("inactive", "غیرفعال"))}</span>` : "",
+          user.isProtected ? `<span>${escapeHtml(say("owner", "مالک"))}</span>` : "",
+          user.userId === view.currentUserId ? `<span>${escapeHtml(say("you", "شما"))}</span>` : "",
+        ].join("");
+        return `<li><button type="button" data-admin-user="${escapeHtml(user.userId)}" aria-current="${user.userId === selected?.userId && !creating}" class="${user.userId === selected?.userId && !creating ? "is-active" : ""}">${escapeHtml(user.personalName || user.loginName)} <span class="cp-user-login">${escapeHtml(user.loginName)}</span>${badges}</button></li>`;
+      })
+      .join("");
+    const moduleBoxes = view.modules
+      .map(
+        (module) =>
+          `<label class="cp-priv-row" title="${escapeHtml(say("Module Access", "دسترسی به ماژول"))} · p. ${module.page}">
+            <input type="checkbox" data-admin-user-module="${escapeHtml(module.key)}" ${draft.modules.includes(module.key) ? "checked" : ""} ${locked ? "disabled" : ""}>
+            <span>${escapeHtml(labelOf(module))}</span><code>p. ${module.page}</code>
+          </label>`,
+      )
+      .join("");
+    const profiles = state.userGlobalProfiles;
+    const globalProfiles = profiles.filter((profile) => profile.scope === "global");
+    const defaultProfile = globalProfiles.find((profile) => profile.isDefault);
+    const profileOptions = `<option value="">${escapeHtml(
+      defaultProfile
+        ? say(`Default — ${defaultProfile.name}`, `پیش‌فرض — ${defaultProfile.name}`)
+        : say("Default", "پیش‌فرض"),
+    )}</option>${globalProfiles
+      .map(
+        (profile) =>
+          `<option value="${escapeHtml(profile.profileId)}" ${draft.globalProfileId === profile.profileId ? "selected" : ""}>${escapeHtml(profile.name)}</option>`,
+      )
+      .join("")}`;
+    const nameOfProfile = (profileId: string | null): string =>
+      globalProfiles.find((profile) => profile.profileId === profileId)?.name ??
+      (profileId || "—");
+    const counts = view.modules
+      .map((module) => {
+        const entry = view.counts[module.key] ?? { total: 0, loginNames: [] };
+        return `<div class="cp-user-count-row" data-admin-user-count="${escapeHtml(module.key)}"><strong>${escapeHtml(labelOf(module))}</strong>: ${entry.total}${entry.loginNames.length ? ` — ${escapeHtml(entry.loginNames.join(", "))}` : ""}</div>`;
+      })
+      .join("");
+    // p. 73: the Add dialog collects the password twice. p. 75: the Password
+    // button changes it on an existing account, with the same rule applied.
+    const passwordFields = `<h4>${escapeHtml(creating ? say("Password", "رمز") : say("Change Password", "تغییر رمز"))}</h4>
+        <label>${escapeHtml(say("Password", "رمز"))}<input type="password" name="admin-user-password" autocomplete="new-password" maxlength="64" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Confirm Password", "تأیید رمز"))}<input type="password" name="admin-user-password-confirm" autocomplete="new-password" maxlength="64" ${locked ? "disabled" : ""}></label>
+        <p class="cp-register-notice" data-admin-user-password-hint>${escapeHtml(
+          view.passwordPolicy.enabled
+            ? say("At least 8 characters, with one letter and one digit (p. 59).", "حداقل ۸ نویسه شامل یک حرف و یک رقم (ص ۵۹).")
+            : say("1-20 characters, case-sensitive (p. 59).", "۱ تا ۲۰ نویسه، حساس به حروف (ص ۵۹)."),
+        )}</p>`;
+    const saveLabel = creating ? say("Add user", "افزودن کاربر") : say("Save user", "ذخیره کاربر");
+    return `<div class="cp-security-layout cp-users-layout">
+      <div class="cp-security-list">
+        <div class="cp-register-filters cp-user-filters">
+          <label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-user-search" value="${escapeHtml(state.userFilters.query)}" placeholder="${escapeHtml(say("Login or name", "نام کاربری یا نام"))}"></label>
+          <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-user-status"><option value="">${escapeHtml(say("All", "همه"))}</option><option value="active" ${state.userFilters.status === "active" ? "selected" : ""}>${escapeHtml(say("Active", "فعال"))}</option><option value="inactive" ${state.userFilters.status === "inactive" ? "selected" : ""}>${escapeHtml(say("Inactive", "غیرفعال"))}</option></select></label>
+          <label>${escapeHtml(say("Module", "ماژول"))}<select name="admin-user-module-filter"><option value="">${escapeHtml(say("All", "همه"))}</option>${view.modules.map((module) => `<option value="${escapeHtml(module.key)}" ${state.userFilters.module === module.key ? "selected" : ""}>${escapeHtml(labelOf(module))}</option>`).join("")}</select></label>
+        </div>
+        <ul class="cp-security-profiles" data-admin-user-list>${listItems || `<li class="cp-calendar-empty">${escapeHtml(say("No user matches this filter", "کاربری با این فیلتر نیست"))}</li>`}</ul>
+        <div class="cp-calendar-panel-actions">
+          <button type="button" data-admin-action="new-user" ${view.canEditUsers ? "" : "disabled"}>${escapeHtml(say("Add", "افزودن"))}</button>
+          <button type="button" data-admin-user-delete="${escapeHtml(selected?.userId ?? "")}" ${editable && selected && selected.userId !== view.currentUserId ? "" : "disabled"}>${escapeHtml(say("Delete", "حذف"))}</button>
+          <button type="button" data-admin-user-password="${escapeHtml(selected?.userId ?? "")}" ${editable && selected ? "" : "disabled"}>${escapeHtml(say("Password", "رمز"))}</button>
+        </div>
+        <div class="cp-user-counts" data-admin-user-counts>${counts}</div>
+      </div>
+      ${selected?.isProtected ? `<p class="cp-register-notice" role="status" data-admin-user-protected>${escapeHtml(say("The platform owner's account is not managed from this window; its password, email, status, modules and profile cannot be changed here.", "حساب مالک پلتفرم از این پنجره مدیریت نمی‌شود؛ رمز، رایانامه، وضعیت، ماژول‌ها و پروفایل آن اینجا تغییر نمی‌کند."))}</p>` : ""}
+      <form data-admin-user-form class="cp-security-detail">
+        <h4>${escapeHtml(say("General", "عمومی"))}</h4>
+        <label>${escapeHtml(say("Login Name", "نام کاربری"))}<input name="admin-user-login" value="${escapeHtml(draft.loginName)}" maxlength="255" ${creating ? "" : "readonly"} ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Personal Name", "نام نمایشی"))}<input name="admin-user-name" value="${escapeHtml(draft.personalName)}" maxlength="100" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-user-state" ${locked ? "disabled" : ""}><option value="active" ${draft.status === "active" ? "selected" : ""}>${escapeHtml(say("Active", "فعال"))}</option><option value="inactive" ${draft.status === "inactive" ? "selected" : ""}>${escapeHtml(say("Inactive", "غیرفعال"))}</option></select></label>
+        <h4>${escapeHtml(say("Contact", "تماس"))}</h4>
+        <label>${escapeHtml(say("Email", "رایانامه"))}<input name="admin-user-email" type="email" value="${escapeHtml(draft.email)}" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Office Phone", "تلفن دفتر"))}<input name="admin-user-phone" maxlength="30" value="${escapeHtml(draft.officePhone)}" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Resource ID", "شناسه منبع"))}<input name="admin-user-resource" maxlength="64" value="${escapeHtml(draft.calendarResourceId)}" ${locked ? "disabled" : ""}></label>
+        <h4>${escapeHtml(say("Module Access", "دسترسی به ماژول"))}</h4>
+        <div class="cp-privilege-grid" data-admin-user-modules>${moduleBoxes}</div>
+        <h4>${escapeHtml(say("Global Access", "دسترسی جهانی"))}</h4>
+        <label>${escapeHtml(say("Global Profile", "پروفایل جهانی"))}<select name="admin-user-profile" ${locked ? "disabled" : ""}>${profileOptions || `<option value="">${escapeHtml(say("No profile", "پروفایلی نیست"))}</option>`}</select></label>
+        <p class="cp-register-notice">${escapeHtml(say("Effective privileges are applied as soon as the profile is saved.", "دسترسی‌های مؤثر بلافاصله پس از ذخیرهٔ پروفایل اعمال می‌شوند."))} ${selected ? `— ${escapeHtml(nameOfProfile(selected.globalProfileId))}` : ""}</p>
+        <h4>${escapeHtml(say("Resource Access", "دسترسی به منبع"))}</h4>
+        <label class="cp-check"><input type="checkbox" name="admin-user-all-resources" ${draft.resourceAllAccess ? "checked" : ""} ${locked ? "disabled" : ""}> ${escapeHtml(say("All Resource Access", "دسترسی به همهٔ منابع"))}</label>
+        <label>${escapeHtml(say("Resource Nodes", "گره‌های منبع"))}<input name="admin-user-nodes" value="${escapeHtml(draft.resourceNodes.join(", "))}" ${locked ? "disabled" : ""}></label>
+        ${passwordFields}
+        <div class="cp-calendar-panel-actions">
+          <button type="submit" ${locked || state.busy ? "disabled" : ""}>${escapeHtml(saveLabel)}</button>
+          ${creating ? `<button type="button" data-admin-action="cancel-user">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}
+          <span data-admin-user-meta>${selected ? `${escapeHtml(say("Revision", "نسخه"))} ${selected.revision}` : ""}</span>
+        </div>
+      </form>
+    </div>`;
+  }
+
   function renderMatrix(): string {
     if (!state.matrix) {
       return `<p class="cp-register-notice" role="alert">${escapeHtml(say("The permission matrix is not available.", "ماتریس دسترسی در دسترس نیست."))}</p>`;
@@ -2186,13 +2924,15 @@ export function mountWorkspaceAdministrationPage(
           ? renderDictionaries()
           : state.tab === "udfs"
             ? renderUdfs()
-            : state.tab === "security"
-              ? renderSecurity()
-              : state.tab === "matrix"
-                ? renderMatrix()
-                : state.tab === "periods"
-                  ? renderPeriods()
-                  : renderAudit();
+            : state.tab === "users"
+              ? renderUsers()
+              : state.tab === "security"
+                ? renderSecurity()
+                : state.tab === "matrix"
+                  ? renderMatrix()
+                  : state.tab === "periods"
+                    ? renderPeriods()
+                    : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}
@@ -2414,6 +3154,94 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
+    const userPick = target.closest<HTMLElement>("[data-admin-user]");
+    if (userPick) {
+      const user = state.users?.users.find(
+        (item) => item.userId === userPick.dataset.adminUser,
+      );
+      if (user) {
+        state.userMode = "browse";
+        state.userSelected = user.userId;
+        state.userDraft = userDraftOf(
+          user,
+          state.users?.modules.map((module) => module.key) ?? [],
+        );
+        state.userPassword = "";
+        state.userPasswordConfirm = "";
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const userDelete = target.closest<HTMLElement>("[data-admin-user-delete]");
+    if (userDelete && state.users?.canEditUsers) {
+      const user = state.users.users.find(
+        (item) => item.userId === userDelete.dataset.adminUserDelete,
+      );
+      // p. 76: Remove asks for a yes before the account is taken away.
+      if (user && !user.isProtected && user.userId !== state.users.currentUserId) {
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await deleteUser(transport, context, user.userId);
+          state.busy = false;
+          if (!result.ok) {
+            notice("error", usersFailure(say, result.error.code));
+            await reloadUsers();
+            return;
+          }
+          state.userSelected = null;
+          state.userDraft = defaultUserDraft();
+          notice(
+            "ok",
+            say(
+              `User ${result.data.loginName} removed.`,
+              `کاربر ${result.data.loginName} حذف شد.`,
+            ),
+          );
+          await reloadUsers();
+        })();
+      }
+      return;
+    }
+    const userPassword = target.closest<HTMLElement>("[data-admin-user-password]");
+    if (userPassword && state.users?.canEditUsers) {
+      const user = state.users.users.find(
+        (item) => item.userId === userPassword.dataset.adminUserPassword,
+      );
+      if (user && !user.isProtected) {
+        void (async () => {
+          const rule = passwordRuleError(state.userPassword, state.users?.passwordPolicy.enabled ?? false);
+          if (rule) {
+            notice("error", usersFailure(say, rule));
+            render();
+            return;
+          }
+          if (!passwordsMatch(state.userPassword, state.userPasswordConfirm)) {
+            notice(
+              "error",
+              say("The two passwords do not match (p. 73).", "دو رمز با هم برابر نیستند (ص ۷۳)."),
+            );
+            render();
+            return;
+          }
+          state.busy = true;
+          render();
+          const result = await setUserPassword(transport, context, user.userId, state.userPassword);
+          state.busy = false;
+          // The credential is dropped from the form whether or not the save worked.
+          state.userPassword = "";
+          state.userPasswordConfirm = "";
+          if (!result.ok) {
+            notice("error", usersFailure(say, result.error.code));
+          } else {
+            notice("ok", say("Password changed.", "رمز تغییر کرد."));
+          }
+          await reloadUsers();
+        })();
+      }
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-admin-action]")?.dataset.adminAction;
     if (!action) return;
     if (action === "reload") {
@@ -2458,6 +3286,23 @@ export function mountWorkspaceAdministrationPage(
         : defaultSecurityDraft(state.securityScope);
       state.notice = null;
       render();
+    } else if (action === "new-user" && state.users?.canEditUsers) {
+      // p. 73: Add opens an empty dialog; the default global profile is applied by
+      // the server when the account is created without one.
+      state.userMode = "create";
+      state.userSelected = null;
+      state.userDraft = defaultUserDraft();
+      state.userPassword = "";
+      state.userPasswordConfirm = "";
+      state.notice = null;
+      render();
+    } else if (action === "cancel-user") {
+      state.userMode = "browse";
+      state.userPassword = "";
+      state.userPasswordConfirm = "";
+      selectUserFromList();
+      state.notice = null;
+      render();
     } else if (action === "sort-privileges") {
       state.securitySort = state.securitySort === "selected" ? "name" : "selected";
       render();
@@ -2485,6 +3330,21 @@ export function mountWorkspaceAdministrationPage(
           .filter(Boolean);
         break;
       case "admin-period-id": state.periodDraft.periodId = target.value; break;
+      case "admin-user-login": state.userDraft.loginName = target.value; break;
+      case "admin-user-name": state.userDraft.personalName = target.value; break;
+      case "admin-user-email": state.userDraft.email = target.value; break;
+      case "admin-user-phone": state.userDraft.officePhone = target.value; break;
+      case "admin-user-resource": state.userDraft.calendarResourceId = target.value; break;
+      case "admin-user-nodes":
+        // p. 59: up to five resource nodes; the server refuses more, so the form
+        // keeps what was typed and says why the save fails.
+        state.userDraft.resourceNodes = target.value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        break;
+      case "admin-user-password": state.userPassword = target.value; break;
+      case "admin-user-password-confirm": state.userPasswordConfirm = target.value; break;
       case "admin-period-name": state.periodDraft.name = target.value; break;
       case "admin-period-start": state.periodDraft.startDate = target.value; break;
       case "admin-period-end": state.periodDraft.endDate = target.value; break;
@@ -2543,7 +3403,47 @@ export function mountWorkspaceAdministrationPage(
         state.categorySearch = target.value.trim();
         void loadCategoryGrid();
         break;
-      default:
+      case "admin-password-policy":
+        // p. 59: the checkbox is what the Users password rules follow, so the
+        // panel restates the active rule as soon as it is toggled.
+        preferenceDraft.passwordPolicyEnabled = (target as HTMLInputElement).checked;
+        render();
+        break;
+      case "admin-user-state":
+        state.userDraft.status = target.value === "inactive" ? "inactive" : "active";
+        break;
+      case "admin-user-profile":
+        state.userDraft.globalProfileId = target.value;
+        render();
+        break;
+      case "admin-user-all-resources":
+        state.userDraft.resourceAllAccess = (target as HTMLInputElement).checked;
+        break;
+      case "admin-user-search":
+        state.userFilters.query = target.value.trim();
+        void reloadUsers();
+        break;
+      case "admin-user-status":
+        state.userFilters.status = target.value;
+        void reloadUsers();
+        break;
+      case "admin-user-module-filter":
+        state.userFilters.module = target.value;
+        void reloadUsers();
+        break;
+      default: {
+        const moduleKey = (target as HTMLElement).dataset.adminUserModule;
+        if (moduleKey !== undefined) {
+          const next = new Set(state.userDraft.modules);
+          if ((target as HTMLInputElement).checked) next.add(moduleKey);
+          else next.delete(moduleKey);
+          // p. 60: an Admin Superuser automatically holds every module; the box is
+          // still editable because the profile is what decides that server-side.
+          state.userDraft.modules = [...next].sort();
+          state.notice = null;
+          render();
+          break;
+        }
         if (target.matches("[data-draft-attr]")) {
           const draftKey = (target as HTMLElement).dataset.draftAttr ?? "";
           if (draftKey) {
@@ -2576,6 +3476,7 @@ export function mountWorkspaceAdministrationPage(
           }
         }
         break;
+      }
     }
   });
 
@@ -2584,9 +3485,10 @@ export function mountWorkspaceAdministrationPage(
     event.preventDefault();
     if (state.busy) return;
     const securityForm = form.matches("[data-admin-profile-form]");
+    const usersForm = form.matches("[data-admin-user-form]");
     // Security writes are gated by the privilege the guide names (p. 63), which the
     // server reports through canEdit; the other forms keep the coarse admin gate.
-    if (securityForm ? !state.security?.canEdit : !canAdmin) return;
+    if (securityForm ? !state.security?.canEdit : usersForm ? !state.users?.canEditUsers : !canAdmin) return;
     if (form.matches("[data-admin-preferences-form]")) {
       void (async () => {
         if (!state.preferences) return;
@@ -2771,6 +3673,143 @@ export function mountWorkspaceAdministrationPage(
         state.periodDraft = defaultPeriod();
         notice("ok", say("Financial period saved.", "دورهٔ مالی ذخیره شد."));
         await reloadPeriods();
+      })();
+      return;
+    }
+    if (usersForm) {
+      void (async () => {
+        const creating = state.userMode === "create";
+        const draft = state.userDraft;
+        // The disabled controls are the visible answer; this is the invisible one, so
+        // a scripted submit cannot put a write through to the owner's row either.
+        if (
+          !creating &&
+          state.users?.users.find((item) => item.userId === draft.userId)?.isProtected === true
+        ) {
+          notice("error", usersFailure(say, "GLOBAL_ADMIN_PROTECTED"));
+          render();
+          return;
+        }
+        const policy = state.users?.passwordPolicy;
+        if (creating) {
+          // Client-side pre-check only mirrors the documented rule (pp. 59, 73, 75);
+          // the store remains the authority and can still refuse.
+          const login = loginNameError(draft.loginName, policy?.loginNameMaxLength ?? 255);
+          if (login) {
+            notice("error", usersFailure(say, login));
+            render();
+            return;
+          }
+          if (!draft.personalName.trim()) {
+            notice("error", usersFailure(say, "USER_PERSONAL_NAME_INVALID"));
+            render();
+            return;
+          }
+          const rule = passwordRuleError(state.userPassword, policy?.enabled ?? false);
+          if (rule) {
+            notice("error", usersFailure(say, rule));
+            render();
+            return;
+          }
+          if (!passwordsMatch(state.userPassword, state.userPasswordConfirm)) {
+            notice(
+              "error",
+              say("The two passwords do not match (p. 73).", "دو رمز با هم برابر نیستند (ص ۷۳)."),
+            );
+            render();
+            return;
+          }
+        } else if (!draft.userId || draft.revision === null) {
+          return;
+        }
+        if (draft.resourceNodes.length > (policy?.resourceNodeMax ?? 5)) {
+          notice("error", usersFailure(say, "USER_RESOURCE_NODES_LIMIT"));
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = creating
+          ? await createUser(transport, context, draft, state.userPassword)
+          : await updateUser(transport, context, draft);
+        // Never leave the typed credential in the panel, whichever way the write went.
+        state.userPassword = "";
+        state.userPasswordConfirm = "";
+        if (!result.ok) {
+          state.busy = false;
+          notice("error", usersFailure(say, result.error.code));
+          if (result.error.code === "USER_REVISION_CONFLICT") {
+            // The row moved under the dialog: reload so the next save carries the
+            // current expected_revision instead of failing again.
+            state.userMode = "browse";
+            await reloadUsers();
+          } else {
+            render();
+          }
+          return;
+        }
+        let account = result.data;
+        const partial: string[] = [];
+        const moduleKeys = state.users?.modules.map((module) => module.key) ?? [];
+        // Creating sends modules and profile with the account (p. 73); the resource
+        // nodes are a follow-up write because the Add dialog creates the identity row
+        // first and the node list belongs to the directory extras.
+        if (creating && draft.resourceNodes.length) {
+          const nodes = await updateUser(
+            transport,
+            context,
+            { ...userDraftOf(account, moduleKeys), resourceNodes: draft.resourceNodes },
+          );
+          if (nodes.ok) account = nodes.data;
+          else partial.push(nodes.error.code);
+        }
+        // Editing is a three-part write because the reference dialog keeps the
+        // account, the module access and the profile separate (pp. 60, 76).
+        if (!creating) {
+          const wanted = [...draft.modules].sort();
+          const stored = Object.keys(account.moduleAccess).filter((key) => account.moduleAccess[key]);
+          if (wanted.join(",") !== stored.sort().join(",")) {
+            const modules = await setUserModules(transport, context, account.userId, wanted);
+            if (modules.ok) account = { ...account, moduleAccess: modules.data };
+            else partial.push(modules.error.code);
+          }
+          const wantedProfile = draft.globalProfileId;
+          if (wantedProfile !== (account.globalProfileId ?? "")) {
+            const profile = wantedProfile
+              ? await assignUserProfile(transport, context, {
+                  userId: account.userId,
+                  scope: "global",
+                  profileId: wantedProfile,
+                })
+              : await assignUserProfile(transport, context, {
+                  userId: account.userId,
+                  scope: "global",
+                  profileId: "",
+                  remove: true,
+                });
+            if (profile.ok) account = profile.data.user;
+            else partial.push(profile.error.code);
+          }
+        }
+        state.busy = false;
+        state.userMode = "browse";
+        state.userSelected = account.userId;
+        state.userDraft = userDraftOf(account, moduleKeys);
+        notice(
+          "ok",
+          partial.length
+            ? say(
+                `Account saved, but ${partial.join(", ")} was not applied.`,
+                `حساب ذخیره شد، اما ${partial.join("، ")} اعمال نشد.`,
+              )
+            : creating
+              ? say(
+                  `User ${account.loginName} added.`,
+                  `کاربر ${account.loginName} افزوده شد.`,
+                )
+              : say("User saved.", "کاربر ذخیره شد."),
+        );
+        await reloadUsers();
       })();
       return;
     }
