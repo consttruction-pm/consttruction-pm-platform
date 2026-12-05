@@ -17,6 +17,7 @@ from construction_pm.scheduling.benchmark_fixtures import (
     leveling_orchestration_payload,
     leveling_payload,
     measure,
+    peak_rss_kb,
     run_date_schedule,
     run_leveling,
     run_leveling_orchestration,
@@ -127,6 +128,26 @@ def test_measure_reports_real_samples_and_process_peak_rss():
     assert timing["wall"]["min_ms"] >= 0
     assert timing["peak_rss_kb"] > 0
     assert "result" in timing
+
+
+def test_peak_rss_is_a_live_high_water_mark_on_every_host():
+    """``resource`` is POSIX-only, so the figure must stay a real measurement.
+
+    The Windows branch reads PSAPI instead of ``getrusage``; touching 8 MiB
+    between the two calls has to raise a genuine high-water mark, which is what
+    separates that branch from a placeholder constant.
+    """
+
+    first = peak_rss_kb()
+    assert isinstance(first, int)
+    assert first > 0
+
+    held = bytearray(8 * 1024 * 1024)
+    for offset in range(0, len(held), 4096):
+        held[offset] = 1
+    second = peak_rss_kb()
+    assert second >= first
+    assert second - first >= 1024
 
 
 def test_environment_fingerprint_reports_capacity():

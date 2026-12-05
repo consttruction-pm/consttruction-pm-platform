@@ -691,7 +691,14 @@ def test_budget_admission_caps_the_pipeline_children(
         policy=FloatExecutionPolicy(workers=4, admission=admit),
     )
     _assert_same(sequential, parallel)
-    assert pipeline_counter["runs"] == 1
+    # The budget may only buy a pipeline the host can actually populate. Under
+    # ``fork`` granted slots start children, so exactly one pipeline run is
+    # counted; on a host with no safe start method (Windows default, where
+    # ``_select_float_start_method`` returns ``None`` unless the caller opts into
+    # ``allow_spawn``) the engine must take its exact sequential fallback and
+    # count no run at all.  ``test_time_float_execution_policy.py`` covers the
+    # ``allow_spawn=True`` path that makes the pipeline real on such a host.
+    assert pipeline_counter["runs"] == (1 if _pipeline_available() else 0)
     # Two slots total: one stays with the parent, so one child is created.
     assert budget.extra_peak <= 1
     assert budget.active == 0

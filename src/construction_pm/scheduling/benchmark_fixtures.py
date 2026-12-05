@@ -26,7 +26,6 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
-import resource
 import statistics
 import sys
 import time
@@ -61,6 +60,15 @@ from .time_calendar import TimeAwareWorkingTimeResolver, WorkingTimeCalendar
 from .time_duration import LagQuantity, TimeQuantity
 from .time_forward_pass import TimeActivity, TimeRelationship, time_forward_pass
 from .time_schedule import TimeScheduleResult, time_schedule
+
+if sys.platform.startswith("win"):
+    # Windows ships no POSIX ``resource`` module, and importing it unconditionally
+    # broke collection of every module under ``tests/scheduling`` on a Windows
+    # host.  Peak RSS is read from PSAPI instead (see :func:`peak_rss_kb`), so the
+    # benchmark figures stay real measurements rather than a stand-in constant.
+    resource = None
+else:
+    import resource
 
 PROJECT_START = date(2026, 1, 5)  # Monday
 TIME_PROJECT_START = datetime(2026, 1, 5, 8, 0, tzinfo=timezone.utc)
@@ -909,8 +917,45 @@ def summarize_ms(samples: Sequence[float]) -> TimingSummary:
     )
 
 
+def _windows_peak_rss_kb() -> int:
+    """Peak working set of this process in KiB, read from Windows PSAPI.
+
+    ``GetProcessMemoryInfo`` returns bytes, so the value is divided to match the
+    kibibyte unit the POSIX branch reports.
+    """
+
+    import ctypes
+    from ctypes import wintypes
+
+    class _ProcessMemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    counters = _ProcessMemoryCounters()
+    counters.cb = ctypes.sizeof(counters)
+    # -1 is the GetCurrentProcess() pseudo-handle; no handle is opened.
+    if not ctypes.WinDLL("Psapi.dll").GetProcessMemoryInfo(
+        ctypes.c_void_p(-1), ctypes.byref(counters), counters.cb
+    ):
+        raise OSError("GetProcessMemoryInfo failed for the current process")
+    return int(counters.PeakWorkingSetSize // 1024)
+
+
 def peak_rss_kb() -> int:
     """Process peak RSS in kibibytes (Linux ``ru_maxrss`` unit)."""
+
+    if resource is None:
+        return _windows_peak_rss_kb()
 
     return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
 
