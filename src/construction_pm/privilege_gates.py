@@ -1,0 +1,445 @@
+"""The privilege matrix applied to the real command endpoints.
+
+Authority: *P6 Professional Administration Guide*, G57530-01, October 9, 2026,
+Chapter 8 "Managing User Security (P6 Professional Only)". The same chapter is
+committed to this repository inside *P6 Professional Help*, G57535-02, Chapter
+12 "Managing User Security (P6 Professional Only)": the **Global Privilege
+Definitions** section starts at PDF page 482 and the **Project Privilege
+Definitions** section at PDF page 488, so every ``v26_page`` below is checkable
+with ``python tools/help_pdf_lookup.py search "<Label> option"`` and
+``python tools/help_pdf_lookup.py page <v26_page>``. ``help_page`` is the
+corresponding page of the standalone guide, as transcribed in
+:mod:`construction_pm.security_privileges`.
+
+Guide basis for the mechanism, quoted from Chapter 8:
+
+* p. 58 (PDF p. 58): security is managed with *modules* and *profiles* — a
+  module decides whether an account can enter the product, a profile decides
+  which commands inside it work.
+* pp. 61-67: the 55 global privileges; pp. 68-73: the 44 project privileges.
+  Each is the named owner of a concrete command in the reference product, which
+  is what the table below maps onto CUBI's endpoints.
+* p. 67: an Admin Superuser profile holds every global privilege; p. 73: a
+  Project Superuser profile holds every project privilege.
+
+Until this module, the matrix was only *editable*: :mod:`security_profiles`
+answered ``can()`` for the Administration window, while a project mutation was
+gated by the coarse role policy alone
+(:class:`construction_pm.application.authorization.RoleBasedAuthorizationPolicy`).
+Assigning a restricted profile to an account therefore changed nothing at the
+endpoint that actually writes the data. These rules close that gap: the guarded
+routes ask the account's effective privileges *before* the domain service runs.
+
+Deliberate limits, stated rather than hidden:
+
+* Only mutation routes are gated. Reads stay under the coarse
+  ``project.read``/``form.read`` policy, because the guide's privilege list
+  describes what a user may *change*, and gating reads would change the
+  workspace's load behaviour without a Help basis.
+* ``project.add_edit_delete_project_calendars``,
+  ``project.add_edit_delete_risks``, ``project.add_edit_delete_documents`` and
+  the financial-period endpoints are **not** mapped yet: the guide words those
+  privileges across two help pages each and the CUBI endpoint covers a narrower
+  operation than the privilege does, so the mapping needs its own decision. They
+  stay on the coarse policy and are listed as remaining work.
+* Module access (p. 59, p. 60) is stored and edited but still not enforced at
+  the shell entry point; that is a separate change on purpose.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any, Mapping
+from urllib.parse import urlsplit
+
+from .application.authorization import Permission
+from .security_privileges import GLOBAL_SCOPE, PRIVILEGE_BY_KEY, PROJECT_SCOPE
+from .security_profiles import TargetUser
+
+__all__ = [
+    "GATE_RULES",
+    "PRIVILEGE_DENIED",
+    "GateDecision",
+    "RoutePrivilege",
+    "denial_detail",
+    "evaluate_gate",
+    "route_privilege",
+]
+
+# The contract code a gated endpoint returns when the matrix says no. It is
+# distinct from AUTHORIZATION_DENIED, which the coarse role policy already owns,
+# so the dialog can say "your profile lacks this privilege" instead of "you may
+# not touch this project".
+PRIVILEGE_DENIED = "PRIVILEGE_DENIED"
+
+_PROJECT_PREFIX = "/api/projects/"
+
+# The coarse grant an un-assigned account needs to keep working. Every guarded
+# route writes, so project.write is the honest equivalent of the pre-matrix
+# behaviour; the matrix takes over as soon as a profile is assigned.
+BRIDGE_PERMISSION = Permission.PROJECT_WRITE
+
+
+@dataclass(frozen=True)
+class RoutePrivilege:
+    """One guarded mutation route and the privilege that owns it."""
+
+    key: str
+    """Catalogue key, e.g. ``project.delete_activities``."""
+
+    route: str
+    """Human-readable route pattern, for the audit detail and the docs."""
+
+    help_page: int
+    """Page of G57530-01 Chapter 8 the privilege is defined on."""
+
+    v26_page: int
+    """Page of the committed G57535-02 PDF carrying the same definition."""
+
+    @property
+    def label(self) -> str:
+        definition = PRIVILEGE_BY_KEY.get(self.key)
+        return definition.label_en if definition is not None else self.key
+
+    @property
+    def scope(self) -> str:
+        definition = PRIVILEGE_BY_KEY.get(self.key)
+        return definition.scope if definition is not None else PROJECT_SCOPE
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "privilege": self.key,
+            "privilege_label": self.label,
+            "scope": self.scope,
+            "route": self.route,
+            "help_document": "G57530-01",
+            "help_page": self.help_page,
+            "v26_help_document": "G57535-02",
+            "v26_page": self.v26_page,
+        }
+
+
+@dataclass(frozen=True)
+class _Rule:
+    """Matcher for :class:`RoutePrivilege`; first matching rule wins."""
+
+    namespace: str
+    methods: frozenset[str]
+    key: str
+    route: str
+    help_page: int
+    v26_page: int
+    suffix: str = ""
+    """Path suffix that must be present, for the routes that split by action."""
+
+    absent_suffix: str = ""
+    """Path suffix that must be absent, so a more specific rule can win first."""
+
+
+def _rule(
+    namespace: str,
+    methods: tuple[str, ...],
+    key: str,
+    route: str,
+    *,
+    suffix: str = "",
+    absent_suffix: str = "",
+) -> _Rule:
+    definition = PRIVILEGE_BY_KEY[key]
+    return _Rule(
+        namespace=namespace,
+        methods=frozenset(methods),
+        key=key,
+        route=route,
+        help_page=definition.page,
+        v26_page=_V26_PAGES[key],
+        suffix=suffix,
+        absent_suffix=absent_suffix,
+    )
+
+
+# Every v26_page below was read out of the committed G57535-02 text by locating
+# the "<Label> option" heading and the page footer that closes it. The paired
+# test re-derives each one, so a wrong number fails instead of rotting.
+_V26_PAGES: dict[str, int] = {
+    "project.add_edit_activities_except_relationships": 492,
+    "project.delete_activities": 492,
+    "project.add_edit_delete_activity_relationships": 492,
+    "project.add_edit_delete_wbs_except_costs": 491,
+    "project.add_edit_delete_issues": 488,
+    "project.add_edit_delete_expenses": 491,
+    "project.add_edit_delete_project_baselines": 488,
+    "project.run_baseline_update": 490,
+    "project.add_project_activity_codes": 490,
+    "project.edit_project_activity_codes": 490,
+    "project.add_edit_delete_project_level_layouts": 492,
+    "project.edit_project_details_except_costs": 488,
+    "global.add_resources": 482,
+    "global.edit_resources": 482,
+    "global.delete_resources": 482,
+    "global.add_edit_delete_roles": 483,
+    "global.add_edit_delete_cost_accounts": 482,
+    "global.add_edit_delete_obs": 484,
+    "global.add_edit_delete_user_defined_fields": 487,
+}
+
+WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+
+GATE_RULES: tuple[_Rule, ...] = (
+    # Admin > Project > Activities: F9-style edits, then the two delete paths.
+    # p. 72 says Add/Edit Activities Except Relationships covers "all activity
+    # information except relationships", and Delete Activities is its own box.
+    _rule(
+        "baselines",
+        ("POST",),
+        "project.run_baseline_update",
+        "POST /api/projects/<id>/p6/baselines/<baseline>/update/{preview,compare,apply}",
+        suffix="/update/",
+    ),
+    _rule(
+        "baselines",
+        ("POST",),
+        "project.add_edit_delete_project_baselines",
+        "POST /api/projects/<id>/p6/baselines (and /p6/baselines/capture)",
+        absent_suffix="/update/",
+    ),
+    _rule(
+        "activities",
+        ("DELETE",),
+        "project.delete_activities",
+        "DELETE /api/projects/<id>/p6/activities/<activity>",
+    ),
+    _rule(
+        "activities",
+        ("POST", "PUT", "PATCH"),
+        "project.add_edit_activities_except_relationships",
+        "POST|PUT|PATCH /api/projects/<id>/p6/activities[/<activity>]",
+    ),
+    _rule(
+        "activity-operations",
+        ("POST",),
+        "project.add_edit_activities_except_relationships",
+        "POST /api/projects/<id>/p6/activity-operations",
+    ),
+    _rule(
+        "relationships",
+        WRITE_METHODS,
+        "project.add_edit_delete_activity_relationships",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/relationships[...]",
+    ),
+    _rule(
+        "wbs",
+        WRITE_METHODS,
+        "project.add_edit_delete_wbs_except_costs",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/wbs[...]",
+    ),
+    _rule(
+        "issues",
+        WRITE_METHODS,
+        "project.add_edit_delete_issues",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/issues[...]",
+    ),
+    _rule(
+        "expenses",
+        WRITE_METHODS,
+        "project.add_edit_delete_expenses",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/expenses[...]",
+    ),
+    _rule(
+        "codes",
+        ("POST", "PUT", "PATCH", "DELETE"),
+        "project.add_project_activity_codes",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/codes[...]",
+    ),
+    _rule(
+        "code-assignments",
+        ("POST", "DELETE"),
+        "project.edit_project_activity_codes",
+        "POST|DELETE /api/projects/<id>/p6/code-assignments",
+    ),
+    _rule(
+        "layouts",
+        ("POST", "PUT", "PATCH", "DELETE"),
+        "project.add_edit_delete_project_level_layouts",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/layouts[...]",
+    ),
+    # Global-scope privileges reached through a project window: the reference
+    # product keeps these records tenant-wide, so their boxes live in the
+    # global catalogue (pp. 62-66) even though the request is project-scoped.
+    _rule(
+        "resources",
+        ("POST",),
+        "global.add_resources",
+        "POST /api/projects/<id>/p6/resources[...]",
+    ),
+    _rule(
+        "resources",
+        ("PUT", "PATCH"),
+        "global.edit_resources",
+        "PUT|PATCH /api/projects/<id>/p6/resources[...]",
+    ),
+    _rule(
+        "resources",
+        ("DELETE",),
+        "global.delete_resources",
+        "DELETE /api/projects/<id>/p6/resources[...]",
+    ),
+    _rule(
+        "roles",
+        WRITE_METHODS,
+        "global.add_edit_delete_roles",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/roles[...]",
+    ),
+    _rule(
+        "cost-accounts",
+        WRITE_METHODS,
+        "global.add_edit_delete_cost_accounts",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/cost-accounts[...]",
+    ),
+    _rule(
+        "obs-nodes",
+        WRITE_METHODS,
+        "global.add_edit_delete_obs",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/obs-nodes[...]",
+    ),
+    _rule(
+        "udfs",
+        ("POST", "PUT", "PATCH", "DELETE"),
+        "global.add_edit_delete_user_defined_fields",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/udfs[...]",
+    ),
+)
+
+
+@dataclass(frozen=True)
+class GateDecision:
+    """What the matrix said about one request."""
+
+    allowed: bool
+    reason: str
+    route: RoutePrivilege | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "allowed": self.allowed,
+            "reason": self.reason,
+            "privilege": self.route.key if self.route else None,
+        }
+
+
+def route_privilege(
+    method: str, path: str, body: bytes = b"", project_id: str = ""
+) -> RoutePrivilege | None:
+    """The privilege that owns this mutation, or ``None`` when unguarded.
+
+    ``project_id`` lets a caller that already resolved the scope skip the
+    parse; the path is authoritative when it is empty.
+    """
+
+    verb = (method or "").upper()
+    split = urlsplit(path)
+    segments = [segment for segment in split.path.split("/") if segment]
+    if segments[:2] != ["api", "projects"]:
+        return None
+    if not project_id:
+        project_id = segments[2] if len(segments) > 2 else ""
+    if not project_id:
+        return None
+    if len(segments) == 3 and verb == "PATCH":
+        # PATCH /api/projects/<id> is Project Details (p. 68).
+        return RoutePrivilege(
+            key="project.edit_project_details_except_costs",
+            route="PATCH /api/projects/<id>",
+            help_page=PRIVILEGE_BY_KEY["project.edit_project_details_except_costs"].page,
+            v26_page=_V26_PAGES["project.edit_project_details_except_costs"],
+        )
+    if len(segments) <= 4 or segments[3] != "p6":
+        return None
+    namespace = segments[4]
+    suffix = "/" + "/".join(segments[5:]) if len(segments) > 5 else ""
+    for rule in GATE_RULES:
+        if rule.namespace != namespace or verb not in rule.methods:
+            continue
+        if rule.suffix and rule.suffix not in suffix:
+            continue
+        if rule.absent_suffix and rule.absent_suffix in suffix:
+            continue
+        key = rule.key
+        if namespace == "activity-operations":
+            # The journal carries create/update/delete/move under one route, and
+            # the guide gives Delete Activities its own box (p. 72), so the
+            # operation decides which box applies.
+            if _operation_is_delete(body):
+                key = "project.delete_activities"
+        return RoutePrivilege(
+            key=key, route=rule.route,
+            help_page=PRIVILEGE_BY_KEY[key].page, v26_page=_V26_PAGES[key],
+        )
+    return None
+
+
+def _operation_is_delete(body: bytes) -> bool:
+    if not body:
+        return False
+    try:
+        payload = json.loads(body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    operation = payload.get("operation")
+    if isinstance(operation, list):
+        return any(str(item).strip().lower() == "delete" for item in operation)
+    return str(operation or "").strip().lower() == "delete"
+
+
+def evaluate_gate(
+    *,
+    route: RoutePrivilege,
+    target: TargetUser,
+    project_id: str,
+    service: Any,
+    coarse_allowed: bool,
+) -> GateDecision:
+    """Apply Chapter 8's precedence to one request.
+
+    1. the platform owner passes every gate (the invariants Unit A/B shipped for
+       the Administration window: nothing stored here can subtract the owner's
+       access);
+    2. without a security-profile store there is no matrix to consult, so the
+       coarse policy answer stands;
+    3. the assigned profiles decide, through
+       :meth:`construction_pm.security_profiles.SecurityProfileService.can`,
+       which already resolves superuser profiles, ``implies`` closure and the
+       project-profile requirement of p. 68/p. 77;
+    4. an account that has never been assigned a profile keeps the coarse role
+       answer, so switching the matrix on cannot lock out a legacy
+       administrator who could already reach the command. The bridge disappears
+       the moment any profile is assigned — assigning "Read Only" then really
+       takes the command away.
+    """
+
+    if target.is_platform_owner:
+        return GateDecision(True, "platform-owner", route)
+    if service is None:
+        return GateDecision(coarse_allowed, "no-profile-store", route)
+    if service.can(target, route.key, project_id if route.scope == PROJECT_SCOPE else ""):
+        return GateDecision(True, "profile-granted", route)
+    assigned = bool(
+        service.assigned_profile_ids(target, GLOBAL_SCOPE)
+        or service.assigned_profile_ids(target, PROJECT_SCOPE, project_id)
+    )
+    if not assigned:
+        return GateDecision(coarse_allowed, "legacy-role-bridge", route)
+    return GateDecision(False, "profile-denied", route)
+
+
+def denial_detail(decision: GateDecision) -> Mapping[str, Any]:
+    """What the client is told when the matrix refuses the command."""
+
+    if decision.route is None:
+        return {"reason": decision.reason}
+    detail = dict(decision.route.as_dict())
+    detail["reason"] = decision.reason
+    return detail

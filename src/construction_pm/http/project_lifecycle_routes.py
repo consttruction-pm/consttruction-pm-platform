@@ -16,6 +16,11 @@ from ..application.authorization import (
     Permission,
     is_platform_owner,
 )
+from ..privilege_gates import (
+    PRIVILEGE_DENIED,
+    denial_detail,
+    route_privilege,
+)
 from ..change_claim_api import (
     ChangeClaimAPI, ChangeClaimCreateRequest, ChangeClaimReadRequest,
     P0_CHANGE_CLAIM_API_VERSION,
@@ -526,6 +531,65 @@ class ProjectLifecycleHttpRoutes:
             else None
         )
 
+    def _check_privilege_gate(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse a mutation whose privilege the account's profile lacks.
+
+        Administration Guide G57530-01 Chapter 8 (PDF pp. 61-73) pairs each box
+        of the privilege matrix with a command; ``privilege_gates.GATE_RULES``
+        holds the pairs, and this is where a request meets them. Everything else
+        about the request is untouched: a route with no pair, an unresolvable
+        scope or a missing administration API returns ``None`` so the handler
+        below answers exactly as it did before.
+        """
+
+        if self._administration_api is None:
+            return None
+        verb = (method or "").upper()
+        if verb not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        if segments[:2] != ["api", "projects"] or len(segments) < 3:
+            return None
+        route = route_privilege(verb, path, body, project_id=segments[2])
+        if route is None:
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+            context = self._api.open_project(session_id, segments[2], now=now).context
+        except (ProjectLifecycleError, SessionError):
+            # Unknown project, no membership, expired session: the route that is
+            # about to run reports its own scope failure with its own code.
+            return None
+        decision = self._administration_api.mutation_gate(
+            context.authorization_context(session.roles), route=route
+        )
+        # Only a matrix refusal is reported here. When the coarse role policy is
+        # the one that says no — a viewer, or an account with no profile at all —
+        # the route below answers with the code it has always answered with, so
+        # switching the matrix on adds enforcement without re-labelling anything.
+        if decision.reason != "profile-denied":
+            return None
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="privilege.denied",
+            entity_kind="security",
+            entity_id=decision.route.key if decision.route else None,
+            detail=dict(denial_detail(decision)),
+        )
+        return self._error(
+            403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
+        )
+
     def handle(
         self,
         method: str,
@@ -549,6 +613,11 @@ class ProjectLifecycleHttpRoutes:
 
         try:
             now = self._clock.now()
+            gate_response = self._check_privilege_gate(
+                method, path, session_id=session_id, now=now, body=body
+            )
+            if gate_response is not None:
+                return gate_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (

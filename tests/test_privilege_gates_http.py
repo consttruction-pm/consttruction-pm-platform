@@ -1,0 +1,575 @@
+"""Runtime evidence that the privilege matrix is applied, not just editable.
+
+Units A and B made Admin > Security Profiles and Admin > Users store the matrix;
+this file drives the *workspace* commands those checkboxes describe, through the
+same composition the deployed Preview runs (:func:`open_preview_runtime`), so a
+green result means assigning a profile really takes a command away and granting
+it gives that command — and only that command — back.
+
+Every account here is created through the Admin > Users window itself (p. 76,
+"Add"), given project membership, and deleted again before the test returns; the
+last assertion of each cycle confirms the user list and the profile list are back
+to what they were. The one exception is the reproduction of the owner row, which
+is removed through the store because no Administration route may delete it —
+that refusal is part of what the test asserts. Project membership has no
+Administration route in CUBI yet, so that one step goes through the preview store
+and is labelled where it happens.
+
+Guide basis: Administration Guide G57530-01, Chapter 8, PDF pp. 58-78, committed
+to this repository inside P6 Professional Help G57535-02, Chapter 12, PDF pp.
+481-495. Each assertion cites the page the box is defined on.
+"""
+
+from __future__ import annotations
+
+import json
+from io import BytesIO
+from pathlib import Path
+
+from construction_pm.preview.runtime import open_preview_runtime
+from construction_pm.preview.storage import PREVIEW_TENANT_ID, DemoUser
+
+PROJECT = "preview-rps-01"
+ADMIN = f"/api/projects/{PROJECT}/administration"
+P6 = f"/api/projects/{PROJECT}/p6"
+AUDIT = f"/api/projects/{PROJECT}/audit"
+
+# The product owner of the deployed Preview holds ``global_admin``; the preview
+# composition has no such demo persona, so the owner identity is composed here.
+# No password is involved: preview sessions are opaque server-held tokens.
+OWNER = DemoUser(
+    "preview-admin",
+    "Owner",
+    "مالک",
+    "owner",
+    frozenset({"global_admin", "project_admin"}),
+)
+
+DEFAULT_GLOBAL_PROFILE = "sp-global-read-only"
+ROOT_WBS = "WBS-RPS-ROOT"
+
+PASSWORD = "Gate-2026-Test!"  # a throwaway test password, never the owner's
+RESOURCE = {"resource_id": "GATE-R1", "name": "Gate Crew"}
+ROLE = {"role_id": "GATE-ROLE", "name": "Gate Role"}
+
+
+def _request(app, method: str, path: str, *, body: dict | None = None, cookie: str | None = None):
+    raw = b"" if body is None else json.dumps(body).encode()
+    route, marker, query = path.partition("?")
+    environ: dict[str, object] = {
+        "REQUEST_METHOD": method,
+        "PATH_INFO": route,
+        "QUERY_STRING": query if marker else "",
+        "CONTENT_LENGTH": str(len(raw)),
+        "wsgi.input": BytesIO(raw),
+        "SERVER_NAME": "preview",
+        "SERVER_PORT": "80",
+        "HTTP_HOST": "preview",
+        "wsgi.url_scheme": "http",
+    }
+    if raw:
+        environ["CONTENT_TYPE"] = "application/json"
+    if cookie is not None:
+        environ["HTTP_COOKIE"] = f"cp_session={cookie}"
+    captured: dict[str, object] = {}
+
+    def start_response(status, response_headers, exc_info=None) -> None:
+        captured["status"] = status
+
+    chunks = b"".join(app(environ, start_response))
+    return int(str(captured["status"]).split(" ", 1)[0]), chunks
+
+
+def _json(body: bytes) -> dict:
+    return json.loads(body)
+
+
+def _wbs_child(wbs_id: str, code: str) -> dict:
+    """A child element of the seeded root; the root itself already exists (p. 71)."""
+
+    return {
+        "wbs_id": wbs_id,
+        "parent_kind": "wbs",
+        "parent_wbs_id": ROOT_WBS,
+        "name": f"Gate {code}",
+        "code": code,
+        "sequence_number": 900 + int(code),
+    }
+
+
+# -- administration surface (Unit A/B), used here as the fixture --------------
+def _owner_session(runtime) -> str:
+    return runtime.sessions.create(OWNER).session_id
+
+
+def _create_account(runtime, owner: str, login_name: str) -> str:
+    """POST Admin > Users > Add (p. 76). Returns the directory user_id."""
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        f"{ADMIN}/users",
+        body={
+            "login_name": login_name,
+            "personal_name": f"Gate {login_name}",
+            "password": PASSWORD,
+        },
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+    created = _json(body)["user"]
+    assert created["global_profile_id"] == DEFAULT_GLOBAL_PROFILE, created
+    return str(created["user_id"])
+
+
+def _member_session(runtime, user_id: str, *, owner: bool = False) -> str:
+    # CUBI has no Administration route for project membership yet, so the
+    # membership row is written through the preview store; everything the test
+    # then asserts travels over HTTP.
+    runtime.store.add_members(PREVIEW_TENANT_ID, PROJECT, [user_id])
+    roles = frozenset({"global_admin", "project_admin", "planner"}) if owner else frozenset({"planner"})
+    return runtime.sessions.create(
+        DemoUser(user_id, "Gate User", "کاربر آزمون", "planner", roles)
+    ).session_id
+
+
+def _create_profile(runtime, owner: str, *, scope: str, name: str, privileges: list[str]) -> str:
+    status, body = _request(
+        runtime.app,
+        "POST",
+        f"{ADMIN}/security-profiles",
+        body={"scope": scope, "name": name, "privileges": privileges},
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+    return _json(body)["profile"]["profile_id"]
+
+
+def _assign(
+    runtime, owner: str, user_id: str, *, scope: str, profile_id: str | None = None
+) -> None:
+    body: dict = {"scope": scope}
+    if profile_id is None:
+        body["remove"] = True
+        if scope == "project":
+            body["project_id"] = PROJECT
+    else:
+        body["profile_id"] = profile_id
+        if scope == "project":
+            body["project_id"] = PROJECT
+    status, response = _request(
+        runtime.app, "PUT", f"{ADMIN}/users/{user_id}/profiles", body=body, cookie=owner
+    )
+    assert status == 200, response[:400]
+
+
+def _delete_profile(runtime, owner: str, profile_id: str) -> None:
+    status, body = _request(
+        runtime.app, "DELETE", f"{ADMIN}/security-profiles/{profile_id}", cookie=owner
+    )
+    assert status == 200, body[:400]
+
+
+def _delete_account(runtime, owner: str, user_id: str) -> None:
+    status, body = _request(runtime.app, "DELETE", f"{ADMIN}/users/{user_id}", cookie=owner)
+    assert status == 200, body[:400]
+
+
+def _listed_logins(runtime, owner: str) -> list[str]:
+    status, body = _request(runtime.app, "GET", f"{ADMIN}/users", cookie=owner)
+    assert status == 200, body[:400]
+    return sorted(user["login_name"] for user in _json(body)["users"])
+
+
+def _profile_ids(runtime, owner: str, scope: str) -> list[str]:
+    status, body = _request(
+        runtime.app, "GET", f"{ADMIN}/security-profiles?scope={scope}", cookie=owner
+    )
+    assert status == 200, body[:400]
+    return sorted(profile["profile_id"] for profile in _json(body)["profiles"])
+
+
+def _denial(runtime, method: str, path: str, *, cookie: str, body: dict | None = None) -> dict:
+    """Run a command that must be refused by the matrix and return its details."""
+
+    status, raw = _request(runtime.app, method, path, body=body, cookie=cookie)
+    assert status == 403, raw[:400]
+    payload = _json(raw)
+    assert payload["code"] == "PRIVILEGE_DENIED", payload
+    assert payload["message_key"] == "error.privilege.denied", payload
+    # A refused command is not worth retrying, and the dialog must say so.
+    assert payload["retryable"] is False, payload
+    details = payload["details"]
+    assert details["reason"] == "profile-denied", details
+    assert details["help_document"] == "G57530-01", details
+    assert details["v26_help_document"] == "G57535-02", details
+    return details
+
+
+def _allowed(runtime, method: str, path: str, *, cookie: str, body: dict | None = None) -> tuple[int, dict]:
+    status, raw = _request(runtime.app, method, path, body=body, cookie=cookie)
+    payload = _json(raw) if raw else {}
+    assert payload.get("code") != "PRIVILEGE_DENIED", (method, path, payload)
+    return status, payload
+
+
+def _audit_actions(runtime, owner: str) -> list[dict]:
+    status, body = _request(runtime.app, "GET", AUDIT, cookie=owner)
+    assert status == 200, body[:400]
+    return [event for event in _json(body)["events"] if event["action"] == "privilege.denied"]
+
+
+# -- the scenarios ------------------------------------------------------------
+def test_a_new_account_holds_only_the_default_profile_and_can_write_nothing(
+    tmp_path: Path,
+) -> None:
+    """p. 74: a new user is assigned the default global profile, and p. 61-67 give
+    the boxes. The default profile here is the seeded Read Only one, which holds no
+    privilege, so every guarded command in the workspace is refused from the first
+    request — while reads, which the guide never gated, keep working."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_users = _listed_logins(runtime, owner)
+        baseline_profiles = _profile_ids(runtime, owner, "global")
+        user_id = _create_account(runtime, owner, "gate.new")
+        client = _member_session(runtime, user_id)
+
+        details = _denial(runtime, "POST", f"{P6}/resources", cookie=client, body=RESOURCE)
+        assert details["privilege"] == "global.add_resources", details
+        assert details["privilege_label"] == "Add Resources", details
+        assert details["scope"] == "global", details
+        assert details["help_page"] == 62, details
+        assert details["v26_page"] == 482, details
+
+        # p. 63 keeps roles in a box of their own; the refusal names that box.
+        roles = _denial(runtime, "POST", f"{P6}/roles", cookie=client, body=ROLE)
+        assert roles["privilege"] == "global.add_edit_delete_roles", roles
+        assert roles["help_page"] == 63, roles
+        assert roles["v26_page"] == 483, roles
+
+        # Reads are not privileges of this kind: the window still opens (p. 59).
+        status, _ = _allowed(runtime, "GET", f"{P6}/resources", cookie=client)
+        assert status == 200, status
+
+        denied = _audit_actions(runtime, owner)
+        # The audit trail is newest-first, and one row per refused command.
+        assert sorted(event["entity_id"] for event in denied) == [
+            "global.add_edit_delete_roles",
+            "global.add_resources",
+        ], denied
+        assert len(denied) == 2, denied
+        resource_event = next(
+            event for event in denied if event["entity_id"] == "global.add_resources"
+        )
+        assert resource_event["detail"]["privilege_label"] == "Add Resources", resource_event
+        assert resource_event["detail"]["help_page"] == 62, resource_event
+        assert str(resource_event["actor_user_id"]) == user_id, resource_event
+
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == baseline_users
+        assert _profile_ids(runtime, owner, "global") == baseline_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_a_profile_grants_exactly_the_box_it_marks(tmp_path: Path) -> None:
+    """The matrix is per-row. Giving "Add Resources" (p. 62) opens the resource
+    command and leaves "Add/Edit/Delete Roles" (p. 63) refused, on the same account
+    and in the same session."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_profiles = _profile_ids(runtime, owner, "global")
+        user_id = _create_account(runtime, owner, "gate.row")
+        client = _member_session(runtime, user_id)
+
+        _denial(runtime, "POST", f"{P6}/resources", cookie=client, body=RESOURCE)
+
+        profile_id = _create_profile(
+            runtime, owner, scope="global", name="Gate Resource Adder",
+            privileges=["global.add_resources"],
+        )
+        _assign(runtime, owner, user_id, scope="global", profile_id=profile_id)
+
+        status, created = _allowed(
+            runtime, "POST", f"{P6}/resources", cookie=client, body=RESOURCE
+        )
+        assert status == 200, (status, created)
+        assert created["resource"]["resource_id"] == "GATE-R1", created
+
+        still_locked = _denial(runtime, "POST", f"{P6}/roles", cookie=client, body=ROLE)
+        assert still_locked["privilege"] == "global.add_edit_delete_roles", still_locked
+
+        # Take the box away by unassigning (the Users dialog's Default row, p. 76)
+        # and the command is refused again — the gate reads the store per request.
+        _assign(runtime, owner, user_id, scope="global", profile_id=None)
+        back_to_default = _denial(
+            runtime, "POST", f"{P6}/resources", cookie=client,
+            body={"resource_id": "GATE-R2", "name": "Gate Crew 2"},
+        )
+        assert back_to_default["privilege"] == "global.add_resources", back_to_default
+
+        # Remove what the granted profile created, then the fixture itself.
+        revision = int(created["resource"]["record_revision"])
+        status, body = _request(
+            runtime.app, "DELETE", f"{P6}/resources/GATE-R1",
+            body={"expected_revision": revision}, cookie=owner,
+        )
+        assert status == 200, body[:400]
+        _delete_profile(runtime, owner, profile_id)
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == []
+        assert _profile_ids(runtime, owner, "global") == baseline_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_a_project_box_needs_a_project_profile(tmp_path: Path) -> None:
+    """p. 68 and p. 77: unless the global profile is Admin Superuser, an account
+    cannot touch project data without a project profile. So a global grant alone
+    leaves "Add/Edit/Delete WBS Except Costs/Financials" (p. 71) refused, and the
+    project profile is what opens it."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_project_profiles = _profile_ids(runtime, owner, "project")
+        user_id = _create_account(runtime, owner, "gate.project")
+        client = _member_session(runtime, user_id)
+
+        global_id = _create_profile(
+            runtime, owner, scope="global", name="Gate Global WBS",
+            privileges=["global.add_resources"],
+        )
+        _assign(runtime, owner, user_id, scope="global", profile_id=global_id)
+
+        denied = _denial(
+            runtime, "POST", f"{P6}/wbs", cookie=client, body=_wbs_child("GATE-W1", "91")
+        )
+        assert denied["privilege"] == "project.add_edit_delete_wbs_except_costs", denied
+        assert denied["privilege_label"] == (
+            "Add/Edit/Delete WBS Except Costs/Financials"
+        ), denied
+        assert denied["scope"] == "project", denied
+        assert denied["help_page"] == 71, denied
+        assert denied["v26_page"] == 491, denied
+
+        wbs_profile_id = _create_profile(
+            runtime, owner, scope="project", name="Gate WBS Editor",
+            privileges=["project.add_edit_delete_wbs_except_costs"],
+        )
+        _assign(runtime, owner, user_id, scope="project", profile_id=wbs_profile_id)
+
+        status, node = _allowed(
+            runtime, "POST", f"{P6}/wbs", cookie=client, body=_wbs_child("GATE-W1", "91")
+        )
+        assert status == 201, (status, node)
+        assert node["wbs"]["wbs_id"] == "GATE-W1", node
+
+        # The node exists because the profile said so; the same account may delete
+        # it again, which also cleans the fixture out of the project.
+        status, removed = _allowed(
+            runtime, "DELETE", f"{P6}/wbs/GATE-W1",
+            cookie=client, body={"expected_revision": int(node["wbs"]["record_revision"])},
+        )
+        assert status == 200, (status, removed)
+
+        _assign(runtime, owner, user_id, scope="project", profile_id=None)
+        _assign(runtime, owner, user_id, scope="global", profile_id=None)
+        _delete_profile(runtime, owner, global_id)
+        _delete_profile(runtime, owner, wbs_profile_id)
+        _delete_account(runtime, owner, user_id)
+        assert _profile_ids(runtime, owner, "project") == baseline_project_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_the_activity_journal_splits_edit_from_delete(tmp_path: Path) -> None:
+    """p. 72 gives "Delete Activities" its own box even though the reference
+    product reaches it from the same activity commands. CUBI's Cut/Copy/Paste and
+    delete journal is one route, so the body's operation decides which box applies,
+    and the enforcement has to follow it."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_project_profiles = _profile_ids(runtime, owner, "project")
+        user_id = _create_account(runtime, owner, "gate.journal")
+        client = _member_session(runtime, user_id)
+        profile_id = _create_profile(
+            runtime, owner, scope="project", name="Gate Editor No Deleter",
+            privileges=["project.add_edit_activities_except_relationships"],
+        )
+        _assign(runtime, owner, user_id, scope="project", profile_id=profile_id)
+
+        journal = f"{P6}/activity-operations"
+        denied = _denial(
+            runtime, "POST", journal,
+            cookie=client, body={"operation": "delete", "activity_ids": ["A-999"]},
+        )
+        assert denied["privilege"] == "project.delete_activities", denied
+        assert denied["privilege_label"] == "Delete Activities", denied
+        assert denied["help_page"] == 72, denied
+        assert denied["v26_page"] == 492, denied
+
+        # The same account, the same route, the create/update half: the delete box
+        # cannot reach it, so the request goes on to the journal's own validation.
+        status, payload = _allowed(
+            runtime, "POST", journal,
+            cookie=client, body={"operation": "update", "activity_ids": ["A-999"]},
+        )
+        assert status == 400, (status, payload)
+        assert payload["code"] == "P6_ACTIVITY_OPERATION_INVALID", payload
+
+        _assign(runtime, owner, user_id, scope="project", profile_id=None)
+        _delete_profile(runtime, owner, profile_id)
+        _delete_account(runtime, owner, user_id)
+        assert _profile_ids(runtime, owner, "project") == baseline_project_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_the_platform_owner_outranks_every_profile(tmp_path: Path) -> None:
+    """Product-owner invariant, proved on the command endpoints: a row that holds
+    ``global_admin`` keeps every command even while a profile that grants nothing
+    is assigned to it, and no Administration route can take that away.
+
+    Two identities for one directory row, because that is how the deployed
+    Preview's owner behaves: the session carries ``global_admin`` (what login
+    reads out of ``identity_users.roles_json``) and the row is promoted to it the
+    same way, so the Users window must also refuse to edit it."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_profiles = _profile_ids(runtime, owner, "global")
+        user_id = _create_account(runtime, owner, "gate.owner")
+        planner = _member_session(runtime, user_id)
+        profile_id = _create_profile(
+            runtime, owner, scope="global", name="Gate Nothing", privileges=[]
+        )
+        _assign(runtime, owner, user_id, scope="global", profile_id=profile_id)
+
+        _denial(runtime, "POST", f"{P6}/resources", cookie=planner, body=RESOURCE)
+
+        # The same account, holding the same empty profile, but signed in with the
+        # owner role: the command runs.
+        client = runtime.sessions.create(
+            DemoUser(
+                user_id, "Gate User", "کاربر آزمون", "planner",
+                frozenset({"global_admin", "project_admin", "planner"}),
+            )
+        ).session_id
+        status, created = _allowed(
+            runtime, "POST", f"{P6}/resources", cookie=client, body=RESOURCE
+        )
+        assert status == 200, (status, created)
+        assert created["resource"]["resource_id"] == "GATE-R1", created
+
+        # Mirror the deployed owner row in the identity store, then show that the
+        # Users window cannot restrict or remove it (p. 60, p. 76).
+        runtime.connection.execute(
+            "UPDATE identity_users SET roles_json = '[\"global_admin\"]',"
+            " username = 'GLOBAL_ADMIN_PROBE' WHERE user_id = ?",
+            (user_id,),
+        )
+        runtime.connection.commit()
+        for method, path, body in (
+            ("PUT", f"{ADMIN}/users/{user_id}", {"status": "inactive"}),
+            ("PUT", f"{ADMIN}/users/{user_id}/profiles",
+             {"scope": "global", "profile_id": profile_id}),
+            ("PUT", f"{ADMIN}/users/{user_id}/modules", {"modules": []}),
+            ("DELETE", f"{ADMIN}/users/{user_id}", None),
+        ):
+            status, raw = _request(runtime.app, method, path, body=body, cookie=owner)
+            assert status == 403, (method, raw[:300])
+            assert _json(raw)["code"] == "GLOBAL_ADMIN_PROTECTED", (method, raw[:300])
+
+        # Nothing about that account changed, and the command still works.
+        row = runtime.connection.execute(
+            "SELECT active, roles_json FROM identity_users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        assert [str(value) for value in row] == ["1", '["global_admin"]'], row
+        status, _ = _allowed(
+            runtime, "POST", f"{P6}/resources", cookie=client,
+            body={"resource_id": "GATE-R3", "name": "Gate Crew 3"},
+        )
+        assert status == 200, status
+
+        # The routes may not delete the owner row, so the fixture removes it the
+        # way the Unit B test does — through the store, which is the point.
+        for resource_id in ("GATE-R1", "GATE-R3"):
+            listing = _json(_request(runtime.app, "GET", f"{P6}/resources", cookie=owner)[1])
+            record = next(
+                (
+                    item["resource"]
+                    for item in listing["resources"]
+                    if item["resource"]["resource_id"] == resource_id
+                ),
+                None,
+            )
+            if record is not None:
+                status, _ = _request(
+                    runtime.app, "DELETE", f"{P6}/resources/{resource_id}",
+                    body={"expected_revision": int(record["record_revision"])}, cookie=owner,
+                )
+                assert status == 200, (resource_id, status)
+        for table in (
+            "user_security_profiles", "user_module_access", "user_directory_extras",
+            "identity_users",
+        ):
+            runtime.connection.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+        runtime.connection.execute(
+            "DELETE FROM preview_project_member WHERE tenant_id = ? AND project_id = ?"
+            " AND user_id = ?",
+            (PREVIEW_TENANT_ID, PROJECT, user_id),
+        )
+        runtime.connection.commit()
+        _delete_profile(runtime, owner, profile_id)
+        assert _listed_logins(runtime, owner) == []
+        assert _profile_ids(runtime, owner, "global") == baseline_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_an_unnamed_command_keeps_the_coarse_role_answer(tmp_path: Path) -> None:
+    """The gate is bounded by what Chapter 8 names. Resource assignment has no box
+    of its own among the 55 global and 44 project privileges, so a profile that
+    grants nothing must leave that route exactly as it was — answered by the coarse
+    policy and the request validator, never by PRIVILEGE_DENIED."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        user_id = _create_account(runtime, owner, "gate.unmapped")
+        client = _member_session(runtime, user_id)
+        profile_id = _create_profile(
+            runtime, owner, scope="project", name="Gate Nothing Here", privileges=[]
+        )
+        _assign(runtime, owner, user_id, scope="project", profile_id=profile_id)
+
+        status, payload = _allowed(
+            runtime, "POST", f"{P6}/resource-assignments", cookie=client, body={}
+        )
+        assert status == 400, (status, payload)
+        assert payload["code"] == "P6_RESOURCE_ASSIGNMENT_REQUEST_INVALID", payload
+
+        # A guarded sibling on the same page is refused, so the pass-through above
+        # is a scope decision, not a gate that never ran.
+        denied = _denial(
+            runtime, "POST", f"{P6}/wbs", cookie=client, body=_wbs_child("GATE-W7", "97")
+        )
+        assert denied["privilege"] == "project.add_edit_delete_wbs_except_costs", denied
+        # The refusal happened before the handler: the node was not created.
+        listing = _json(_request(runtime.app, "GET", f"{P6}/wbs", cookie=owner)[1])
+        assert "GATE-W7" not in [node["wbs"]["wbs_id"] for node in listing["wbs_nodes"]]
+
+        _assign(runtime, owner, user_id, scope="project", profile_id=None)
+        _delete_profile(runtime, owner, profile_id)
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == []
+    finally:
+        runtime.connection.close()
