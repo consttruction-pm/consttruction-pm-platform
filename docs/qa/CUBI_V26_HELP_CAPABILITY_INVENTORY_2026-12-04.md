@@ -1283,7 +1283,7 @@ Verdict vocabulary: MATCH = Help procedure reproduced with code/test evidence; P
 
 | # | decision | why it is yours |
 | --- | --- | --- |
-| 1 | Supply the G57530-01 Administration Guide (84 pages) and re-run the indexer | 15 Chapter 12 verdicts stay PARTIAL/BLOCKED on administrative semantics (section 5.1) |
+| 1 | ~~Supply the G57530-01 Administration Guide (84 pages) and re-run the indexer~~ **supplied 2026-12-04** (`docs/reference/help/administration-v26/`, SHA-256 `2d89d2f7…5465bac26`; re-audit in `CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md`) | 24 Chapter 12 verdicts stay PARTIAL/GAP as **implementation** gaps against cited guide pages; none was promoted by the source arriving |
 | 2 | Restore the canonical Preview URL and provide a global_admin session through the secure channel | checklist 4.1-4.6 and the sample project stay BLOCKED (sections 4 and 6) |
 | 3 | Decide whether to build or formally diverge on Global Change (16 procedures) and Top-down Estimation (3) | both are absent; a design match cannot infer their scope without your decision |
 | 4 | Decide build-vs-diverge for wizard framework, HTML editor, menu customization, reflections, external-app launcher and auto-reorganization | each is a whole surface with no contract today |
