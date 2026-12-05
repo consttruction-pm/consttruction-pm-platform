@@ -685,3 +685,214 @@ def test_preview_deletes_a_selected_group_of_periods_or_none_of_them(tmp_path: P
             reopened.close()
     finally:
         runtime.close()
+
+
+CALENDAR_PATH = f"/api/projects/{RPS_PROJECT}/p6/financial-period-calendars"
+CALENDAR_IN_FORCE_PATH = f"/api/projects/{RPS_PROJECT}/p6/financial-period-calendar"
+
+
+def test_preview_keeps_an_organization_calendar_register_and_assigns_one(tmp_path: Path) -> None:
+    """Admin, Financial Period Calendars (Help printed p.21) and Ch.14 assignment.
+
+    The printed procedure is four steps — choose Admin, Financial Period Calendars,
+    click Add, type a Financial Period Calendar Name, and "mar the Default option" if
+    this is the calendar new and imported projects should get. Chapter 14 names the
+    dialog that assigns a calendar to a project, and printed p.24 gates writing the
+    register behind "the Add/Edit/Delete Financial Period Calendars global privilege".
+    """
+
+    def register() -> dict:
+        return json.loads(_request(runtime.app, "GET", CALENDAR_PATH, cookie=admin.session_id)[1])
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+
+        # The register belongs to the organization and starts empty.
+        status, body = _request(runtime.app, "GET", CALENDAR_PATH, cookie=admin.session_id)
+        assert status == 200, body[:300]
+        assert json.loads(body)["kind"] == "p6_financial_period_calendar_list"
+        assert json.loads(body)["financial_period_calendars"] == []
+        assert json.loads(body)["default_calendar_id"] is None
+
+        # A planner may write the project's own periods but not the organization's
+        # calendar register, and a viewer may read it: p.24 gates "add or edit" only.
+        refused = json.dumps({"calendar_id": "NOPE", "name": "Not allowed"}).encode()
+        assert (
+            _request(
+                runtime.app, "POST", CALENDAR_PATH, cookie=planner.session_id, body=refused
+            )[0]
+            == 403
+        )
+        assert (
+            _request(
+                runtime.app, "POST", CALENDAR_PATH, cookie=viewer.session_id, body=refused
+            )[0]
+            == 403
+        )
+        assert _request(runtime.app, "GET", CALENDAR_PATH, cookie=viewer.session_id)[0] == 200
+        assert register()["financial_period_calendars"] == []
+
+        # Add, name it, mark one Default (p.21 steps 2-4).
+        for payload in (
+            {"calendar_id": "FY-2026", "name": "Fiscal Year 2026", "is_default": True},
+            {"calendar_id": "Q-2026", "name": "Quarterly 2026"},
+        ):
+            status, body = _request(
+                runtime.app,
+                "POST",
+                CALENDAR_PATH,
+                cookie=admin.session_id,
+                body=json.dumps(payload).encode(),
+            )
+            assert status == 200, body[:300]
+            created = json.loads(body)
+            assert created["kind"] == "p6_financial_period_calendar"
+            assert created["tenant_id"] == PREVIEW_TENANT_ID
+            assert created["financial_period_calendar"]["name"] == payload["name"]
+
+        assert [
+            row["financial_period_calendar"]["calendar_id"]
+            for row in register()["financial_period_calendars"]
+        ] == ["FY-2026", "Q-2026"]
+        assert register()["default_calendar_id"] == "FY-2026"
+
+        # "the default financial period calendar" is singular, so a second mark moves it.
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{CALENDAR_PATH}/Q-2026",
+            cookie=admin.session_id,
+            body=json.dumps({"name": "Quarterly 2026", "is_default": True}).encode(),
+        )
+        assert status == 200, body[:200]
+        assert register()["default_calendar_id"] == "Q-2026"
+        assert [
+            row["financial_period_calendar"]["is_default"]
+            for row in register()["financial_period_calendars"]
+        ] == [False, True]
+
+        # Modify (p.22 step 2) renames the selected calendar and leaves its flag alone.
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{CALENDAR_PATH}/Q-2026",
+            cookie=admin.session_id,
+            body=json.dumps({"name": "Fiscal Quarters"}).encode(),
+        )
+        assert status == 200, body[:200]
+        assert json.loads(body)["financial_period_calendar"] == {
+            "calendar_id": "Q-2026",
+            "name": "Fiscal Quarters",
+            "is_default": True,
+        }
+        status, body = _request(
+            runtime.app, "GET", f"{CALENDAR_PATH}/NO-SUCH", cookie=admin.session_id
+        )
+        assert status == 404, body[:200]
+        assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND"
+
+        # Ch.14, Assign Financial Period Calendars: OK points this project at one row.
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            CALENDAR_IN_FORCE_PATH,
+            cookie=admin.session_id,
+            body=json.dumps({"calendar_id": "FY-2026"}).encode(),
+        )
+        assert status == 200, body[:300]
+        assigned = json.loads(body)
+        assert assigned["kind"] == "p6_financial_period_calendar_assignment"
+        assert assigned["assigned"] is True
+        assert assigned["calendar_id"] == "FY-2026"
+        assert assigned["project_id"] == RPS_PROJECT
+        assert (
+            _request(
+                runtime.app,
+                "PUT",
+                CALENDAR_IN_FORCE_PATH,
+                cookie=admin.session_id,
+                body=json.dumps({"calendar_id": "NO-SUCH"}).encode(),
+            )[0]
+            == 404
+        )
+        status, body = _request(
+            runtime.app, "GET", CALENDAR_IN_FORCE_PATH, cookie=viewer.session_id
+        )
+        assert status == 200, body[:200]
+        assert json.loads(body)["calendar_id"] == "FY-2026"
+        assert json.loads(body)["assigned"] is True
+
+        # The calendar a project uses is not disposable: p.24 has the user open the
+        # calendar "containing the period you want to delete", so the link holds.
+        status, body = _request(
+            runtime.app, "DELETE", f"{CALENDAR_PATH}/FY-2026", cookie=admin.session_id
+        )
+        assert status == 409, body[:200]
+        assert json.loads(body)["code"] == "FINANCIAL_PERIOD_CALENDAR_IN_USE"
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            PERIOD_PATH,
+            cookie=admin.session_id,
+            body=json.dumps(_period()).encode(),
+        )
+        assert status == 200, body[:300]
+        status, body = _request(
+            runtime.app, "DELETE", f"{CALENDAR_PATH}/Q-2026", cookie=admin.session_id
+        )
+        assert status == 409, body[:200]
+        assert json.loads(body)["code"] == "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS"
+
+        # Unassign, clear the periods, and only then does the row go.
+        status, body = _request(
+            runtime.app, "DELETE", CALENDAR_IN_FORCE_PATH, cookie=admin.session_id
+        )
+        assert status == 200, body[:200]
+        assert json.loads(body)["assigned"] is False
+        assert json.loads(body)["calendar_id"] is None
+        assert (
+            _request(
+                runtime.app, "DELETE", f"{PERIOD_PATH}/FY-2026-Q4", cookie=admin.session_id
+            )[0]
+            == 200
+        )
+        status, body = _request(
+            runtime.app, "DELETE", f"{CALENDAR_PATH}/FY-2026", cookie=admin.session_id
+        )
+        assert status == 200, body[:300]
+        ack = json.loads(body)
+        assert ack["kind"] == "p6_financial_period_calendar_delete" and ack["deleted"] is True
+        assert [
+            row["financial_period_calendar"]["calendar_id"]
+            for row in register()["financial_period_calendars"]
+        ] == ["Q-2026"]
+
+        # A project with no calendar of its own reads through the default (p.21 step 4).
+        status, body = _request(
+            runtime.app, "GET", CALENDAR_IN_FORCE_PATH, cookie=admin.session_id
+        )
+        assert status == 200, body[:200]
+        assert json.loads(body)["calendar_id"] == "Q-2026"
+        assert json.loads(body)["assigned"] is False
+
+        reopened = open_preview_runtime(tmp_path / "preview.sqlite3")
+        try:
+            reader = reopened.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+            stored = json.loads(
+                _request(reopened.app, "GET", CALENDAR_PATH, cookie=reader.session_id)[1]
+            )
+            assert stored["default_calendar_id"] == "Q-2026"
+            assert stored["financial_period_calendars"][0]["financial_period_calendar"][
+                "name"
+            ] == "Fiscal Quarters"
+            assert json.loads(
+                _request(reopened.app, "GET", CALENDAR_IN_FORCE_PATH, cookie=reader.session_id)[1]
+            )["calendar_id"] == "Q-2026"
+        finally:
+            reopened.close()
+    finally:
+        runtime.close()

@@ -176,7 +176,11 @@ from construction_pm.document_storage import LocalDocumentStorage
 from construction_pm.administration_api import AdministrationAPI
 from construction_pm.administration_application import AdministrationApplicationService
 from construction_pm.administration_persistence import SQLiteAdministrationStore
-from construction_pm.security_profiles import SecurityProfileService, SecurityProfileStore
+from construction_pm.security_profiles import (
+    Actor,
+    SecurityProfileService,
+    SecurityProfileStore,
+)
 from construction_pm.identity_session import SQLiteIdentityStore
 from construction_pm.user_directory import UserDirectoryService, UserDirectoryStore
 from construction_pm.backup_application import BackupService
@@ -217,6 +221,13 @@ from construction_pm.threshold_persistence import SQLiteThresholdStore
 from construction_pm.p6_financial_period_repository import (
     P6FinancialPeriodApplicationService,
     SQLiteP6FinancialPeriodRepository,
+)
+from construction_pm.p6_financial_period_calendar_api import (
+    P6FinancialPeriodCalendarAPI,
+)
+from construction_pm.p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendarApplicationService,
+    SQLiteP6FinancialPeriodCalendarRepository,
 )
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import (
@@ -510,6 +521,8 @@ class PreviewRepositories:
     cost_account_service: P6CostAccountApplicationService
     financial_periods: SQLiteP6FinancialPeriodRepository
     financial_period_service: P6FinancialPeriodApplicationService
+    financial_period_calendars: SQLiteP6FinancialPeriodCalendarRepository
+    financial_period_calendar_service: P6FinancialPeriodCalendarApplicationService
     issues: SQLiteP6IssueRepository
     activity_steps: SQLiteP6ActivityStepRepository
     activity_step_service: P6ActivityStepApplicationService
@@ -610,6 +623,13 @@ class PreviewRepositories:
         financial_periods = SQLiteP6FinancialPeriodRepository(connection)
         financial_period_service = P6FinancialPeriodApplicationService(
             financial_periods, transaction_manager
+        )
+        # Admin, Financial Period Calendars (Help printed p.21): one register per
+        # organization, one calendar of it marked Default, and a project linked to the
+        # calendar its periods are cut along (Ch.14, Assign Financial Period Calendars).
+        financial_period_calendars = SQLiteP6FinancialPeriodCalendarRepository(connection)
+        financial_period_calendar_service = P6FinancialPeriodCalendarApplicationService(
+            financial_period_calendars, transaction_manager
         )
         issues = SQLiteP6IssueRepository(connection)
         activity_steps = SQLiteP6ActivityStepRepository(connection)
@@ -737,6 +757,8 @@ class PreviewRepositories:
             obs_node_service=obs_node_service,
             financial_periods=financial_periods,
             financial_period_service=financial_period_service,
+            financial_period_calendars=financial_period_calendars,
+            financial_period_calendar_service=financial_period_calendar_service,
             issues=issues,
             activity_steps=activity_steps,
             activity_step_service=activity_step_service,
@@ -2300,6 +2322,16 @@ def open_preview_runtime(
         p6_obs_node_api=P6OBSNodeAPI(repositories.obs_node_service, policy),
         p6_financial_period_api=P6FinancialPeriodAPI(
             repositories.financial_period_service, policy
+        ),
+        p6_financial_period_calendar_api=P6FinancialPeriodCalendarAPI(
+            repositories.financial_period_calendar_service,
+            policy,
+            # p.24 gates this register by name: "You must have the Add/Edit/Delete
+            # Financial Period Calendars global privilege to add or edit data". The
+            # same profile service the Security Profiles dialog writes through answers.
+            lambda context, key: administration_api.security_write_allowed(
+                Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+            ),
         ),
         p6_issue_api=issue_api,
         p6_activity_step_api=P6ActivityStepReadAPI(

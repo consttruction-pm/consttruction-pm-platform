@@ -160,6 +160,11 @@ from ..p6_formula_column import (
     P6FormulaColumnError,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
+from ..p6_financial_period_calendar_api import P6FinancialPeriodCalendarAPI
+from ..p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendar,
+    P6FinancialPeriodCalendarError,
+)
 from ..p6_expense_api import P6ExpenseAPI, P6_EXPENSE_API_VERSION
 from ..p6_issue_api import P6IssueAPI, P6_ISSUE_API_VERSION
 from ..p6_activity_step_api import P6ActivityStepReadAPI
@@ -404,6 +409,7 @@ class ProjectLifecycleHttpRoutes:
         p6_cash_flow_api: P6CashFlowAPI | None = None,
         change_claim_api: ChangeClaimAPI | None = None,
         p6_financial_period_api: P6FinancialPeriodAPI | None = None,
+        p6_financial_period_calendar_api: P6FinancialPeriodCalendarAPI | None = None,
         p6_expense_api: P6ExpenseAPI | None = None,
         p6_cost_account_api: P6CostAccountAPI | None = None,
         p6_obs_node_api: P6OBSNodeAPI | None = None,
@@ -476,6 +482,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_cash_flow_api = p6_cash_flow_api
         self._change_claim_api = change_claim_api
         self._p6_financial_period_api = p6_financial_period_api
+        self._p6_financial_period_calendar_api = p6_financial_period_calendar_api
         self._p6_expense_api = p6_expense_api
         self._p6_cost_account_api = p6_cost_account_api
         self._p6_obs_node_api = p6_obs_node_api
@@ -1654,6 +1661,172 @@ class ProjectLifecycleHttpRoutes:
                 except (TypeError, ValueError):
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
+            if (
+                path.startswith("/api/projects/")
+                and "/p6/financial-period-calendar" in path
+                and self._p6_financial_period_calendar_api is not None
+            ):
+                # Admin, Financial Period Calendars (Help printed p.21: Add, a
+                # Financial Period Calendar Name field, the Default option) plus the
+                # Ch.14 Assign Financial Period Calendars dialog box. The register
+                # belongs to the organization, so it is reached through the project
+                # the Administration window is open on but keyed by tenant; the
+                # singular path is the one calendar a given project uses.
+                register_path = "/p6/financial-period-calendars"
+                in_force_path = "/p6/financial-period-calendar"
+                route_path = urlsplit(path).path
+                rest = route_path[len("/api/projects/") :]
+                project_id = unquote(
+                    rest.split("/p6/financial-period-calendar", 1)[0]
+                ).rstrip("/")
+                suffix_path = rest[len(project_id) :]
+                if not project_id or not suffix_path.startswith(in_force_path):
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                is_register = suffix_path.startswith(register_path)
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                tail = suffix_path[len(register_path if is_register else in_force_path) :]
+                parts = [unquote(part) for part in tail.strip("/").split("/") if part]
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+                    if not isinstance(payload, dict):
+                        raise ValueError("invalid payload")
+                except json.JSONDecodeError:
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+                calendar_api = self._p6_financial_period_calendar_api
+                tenant_id = context.tenant_id
+
+                def calendar_holds_periods(requested_tenant: str, requested_calendar: str) -> bool:
+                    # A calendar is the thing the project's periods are cut along
+                    # (p.24 sends the user to "the financial period calendar containing
+                    # the period you want to delete"). While the window's project still
+                    # lists periods, the calendar behind them is not disposable.
+                    return bool(
+                        self._p6_financial_period_api is not None
+                        and self._p6_financial_period_api.list(
+                            BackendScope(tenant_id, context.project_id, context.revision),
+                            auth_context=auth,
+                        )
+                    )
+
+                def calendar_error(exc: Exception) -> tuple[int, dict[str, object], bytes]:
+                    code = str(exc)
+                    if code == "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND":
+                        return self._error(
+                            404, code, "error.p6.financial_period_calendar.not_found"
+                        )
+                    if code in {
+                        "FINANCIAL_PERIOD_CALENDAR_IN_USE",
+                        "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS",
+                    }:
+                        return self._error(
+                            409, code, "error.p6.financial_period_calendar.in_use"
+                        )
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+
+                try:
+                    if is_register and method == "GET" and not parts:
+                        return self._json(
+                            200, calendar_api.list(tenant_id, auth_context=auth)
+                        )
+                    if is_register and method == "GET" and len(parts) == 1:
+                        result = calendar_api.get(
+                            tenant_id, parts[0], auth_context=auth
+                        )
+                        if result is None:
+                            return self._error(
+                                404,
+                                "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND",
+                                "error.p6.financial_period_calendar.not_found",
+                            )
+                        return self._json(200, result)
+                    if is_register and method in {"POST", "PUT"} and len(parts) <= 1:
+                        calendar_id = str(
+                            (parts[0] if parts else payload.get("calendar_id", ""))
+                        ).strip()
+                        if "is_default" in payload:
+                            is_default = payload["is_default"]
+                            if not isinstance(is_default, bool):
+                                raise ValueError("INVALID_DEFAULT_FLAG")
+                        else:
+                            # p.22 step 2 is a Modify of the selected row: a body that
+                            # names only a new title leaves its Default box alone.
+                            stored = calendar_api.get(tenant_id, calendar_id, auth_context=auth)
+                            is_default = bool(
+                                stored and stored["financial_period_calendar"]["is_default"]
+                            )
+                        return self._json(
+                            200,
+                            calendar_api.save(
+                                P6FinancialPeriodCalendar(
+                                    tenant_id, calendar_id, str(payload.get("name", "")), is_default
+                                ),
+                                auth_context=auth,
+                            ),
+                        )
+                    if is_register and method == "DELETE" and len(parts) == 1:
+                        result = calendar_api.delete(
+                            tenant_id,
+                            parts[0],
+                            auth_context=auth,
+                            has_periods=calendar_holds_periods,
+                        )
+                        if not result["deleted"]:
+                            return self._error(
+                                404,
+                                "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND",
+                                "error.p6.financial_period_calendar.not_found",
+                            )
+                        return self._json(200, result)
+                    if not is_register and method == "GET" and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.effective(
+                                tenant_id, context.project_id, auth_context=auth
+                            ),
+                        )
+                    if not is_register and method in {"PUT", "POST"} and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.assign(
+                                tenant_id,
+                                context.project_id,
+                                str(payload.get("calendar_id", "")).strip(),
+                                auth_context=auth,
+                            ),
+                        )
+                    if not is_register and method == "DELETE" and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.unassign(
+                                tenant_id, context.project_id, auth_context=auth
+                            ),
+                        )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodCalendarError as exc:
+                    return calendar_error(exc)
+                except (TypeError, ValueError):
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+                return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
             if path.startswith("/api/projects/") and "/p6/roles" in path and self._p6_role_api is not None:
                 prefix = "/p6/roles"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")

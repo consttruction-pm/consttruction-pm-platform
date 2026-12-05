@@ -62,6 +62,9 @@ from construction_pm.p6_cost_account_api import P6CostAccountAPI
 from construction_pm.project_checkout import ProjectCheckoutLease
 from construction_pm.p6_obs_api import P6OBSNodeAPI
 from construction_pm.p6_financial_period_api import P6FinancialPeriodAPI
+from construction_pm.p6_financial_period_calendar_api import (
+    P6FinancialPeriodCalendarAPI,
+)
 from construction_pm.p6_issue_api import P6IssueAPI
 from construction_pm.p6_activity_step_api import P6ActivityStepReadAPI
 from construction_pm.document_api import DocumentAPI
@@ -171,6 +174,7 @@ def build_project_lifecycle_wsgi_app(
     p6_cost_account_api: P6CostAccountAPI | None = None,
     p6_obs_node_api: P6OBSNodeAPI | None = None,
     p6_financial_period_api: P6FinancialPeriodAPI | None = None,
+    p6_financial_period_calendar_api: P6FinancialPeriodCalendarAPI | None = None,
     p6_issue_api: P6IssueAPI | None = None,
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
@@ -468,6 +472,7 @@ def build_project_lifecycle_wsgi_app(
         p6_cost_account_api=p6_cost_account_api,
         p6_obs_node_api=p6_obs_node_api,
         p6_financial_period_api=p6_financial_period_api,
+        p6_financial_period_calendar_api=p6_financial_period_calendar_api,
         p6_issue_api=p6_issue_api,
         p6_activity_step_api=p6_activity_step_api,
         document_api=document_api,

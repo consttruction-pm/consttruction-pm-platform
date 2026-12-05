@@ -36,6 +36,9 @@ from .security_profiles import (
     TargetUser,
 )
 from .user_directory import DIRECTORY_UNAVAILABLE, UserDirectoryService
+from .p6_financial_period_calendar_api import (
+    FINANCIAL_PERIOD_CALENDAR_WRITE_PRIVILEGE,
+)
 
 ADMIN_API_VERSION = "p6-administration-api.v1"
 
@@ -56,6 +59,10 @@ LEGACY_ADMIN_PRIVILEGES = frozenset(
         SECURITY_PROFILE_WRITE_PRIVILEGE,
         USER_WRITE_PRIVILEGE,
         CURRENCY_WRITE_PRIVILEGE,
+        # G57535-02 printed p.24 gates the financial period calendar register by
+        # name, and the Administration window reaches it the same way it reaches
+        # currencies, so the pre-profile administrator bridge covers it too.
+        FINANCIAL_PERIOD_CALENDAR_WRITE_PRIVILEGE,
     }
 )
 
