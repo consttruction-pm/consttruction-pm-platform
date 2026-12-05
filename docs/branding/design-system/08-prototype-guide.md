@@ -62,7 +62,9 @@ Example:
 2. **Filter:** type “piling”, then “clear”; search resets focus to the field.
 3. **Sort:** click Duration, Start, Finish, %, Float or Cost headers.
 4. **Views:** switch Table / Split / Gantt; drag the divider; focus it and use arrow keys.
-5. **Zoom:** Month / Week on the Gantt.
+5. **Zoom:** Month / Week on the Gantt. Drag the day-scale strip sideways to expand or contract the
+   visible area and the month strip to pan the window — re-clicking Month/Week clears the drag
+   multiplier, which is also the keyboard path back (Help p.327).
 6. **Selection:** click a row; open details from the activity name or right-click row menu.
 7. **Details:** switch General → Relationships → Resources → Costs; close with Esc.
 8. **Context menu:** right-click a row. Delete/assign/set-baseline are disabled with a reason;
@@ -120,7 +122,7 @@ Environment: Windows Server 2019, Chrome (system binary), Playwright-Core 1.55, 
 | 11 mobile/tablet/accessibility assertions | **11 pass** |
 | Contrast matrix, 17 pairs × 2 themes | **34/34 AA pass** |
 | A4 print PDF | Generated, 1 file |
-| Engineering functional suite — 71 in-page checks (A01–A70) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **71/71 pass**, 0 page errors, 0 console errors/warnings, 60 network requests (final load 14) with no 4xx/5xx |
+| Engineering functional suite — 74 in-page checks (A01–A73) run against `http://localhost:4173/#/engineering/activities`, five phases, per-check recorded click path | **74/74 pass**, 0 page errors, 0 console errors/warnings, 60 network requests (14 per load) with no 4xx/5xx |
 | Official preview login reference | Captured, HTTP 200, no authentication |
 
 Reproduce screenshots/checks from the repository with any Playwright-capable environment;
@@ -133,9 +135,11 @@ by pasting it into the prototype page — phase-by-phase commands are in
 ## 7. Limits
 
 - Synthetic data only; no API, database, auth, permission or scheduling engine.
-- No drag-rescheduling, relationship editing, column resizing or resource levelling.
-- Week zoom changes the timescale width and tick density; it does not add day-level bars
-  beyond the fixed 17-activity demo.
+- No drag-rescheduling, drag relationship editing, activity-column width dragging or resource levelling.
+  The drags that exist are the ones the Help describes: the split divider, the Details resizer (`A73`)
+  and the Gantt timescale (`A71` to expand/contract, `A72` to pan).
+- Week zoom changes the timescale width and tick density, and dragging the minor time unit multiplies
+  that width within a 0.6–2.4 clamp; neither adds day-level bars beyond the fixed 17-activity demo.
 - Gantt bar-to-bar keyboard navigation and a chart data-table toggle are not implemented.
 - The mobile experience is inspection/review focused; editing remains desktop-first. The card
   layout covers both hierarchy surfaces — the Activities workspace (cards, drawer, labelled

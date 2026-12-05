@@ -71,7 +71,7 @@ Help → Prototype matrix. It runs inside this page — no install, no build, no
 // open http://localhost:4173/#/engineering/activities, paste the harness, then:
 __cubiEngFresh();                    // clear stored prefs + session state + prior results
 // reload, re-inject, then one phase at a time:
-__cubiEngRun({ phase: "main" });     // 60 checks: structure, views, details, relationships, clipboard
+__cubiEngRun({ phase: "main" });     // 63 checks: structure, views, details, relationships, clipboard, timescale drags
 __cubiEngRun({ phase: "reload" });   // persistence of collapsed branches, toolbars, session edits
 __cubiEngRun({ phase: "mobile" });   // device switch → cards (workspace + WBS explorer), collapse, drawer, Gantt
 __cubiEngRun({ phase: "rtl" });      // FA-RTL + dark, Gantt stays time-directed
@@ -80,7 +80,7 @@ __cubiEngProgress();                 // { phase, count, total, done, pass, fail,
 __cubiEngResults();                  // [{ id, name, pass, detail, steps }] — steps = recorded clicks
 ```
 
-Every check drives a real control (click, change, keydown, contextmenu) and reads back the
-rendered DOM; a missing control is recorded as a failure rather than skipped, so a passing id
-means the interaction actually happened. `13-help-parity-matrix.md` cites these ids, and
+Every check drives a real control (click, change, keydown, contextmenu, pointer drag) and reads
+back the rendered DOM; a missing control is recorded as a failure rather than skipped, so a passing
+id means the interaction actually happened. `13-help-parity-matrix.md` cites these ids, and
 `build-engineering-prototype-matrix.mjs` fails if a cited id is missing or did not pass.

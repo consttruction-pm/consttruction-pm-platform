@@ -192,7 +192,8 @@ const CAPABILITY = [
   [/^Change the display timeperiod for a timescaled/i, "VERIFIED", "A52", "Month/Week timescale changes tick density and chart width in both split and Gantt views.", "7"],
   [/^Zoom in and out of a timescaled/i, "VERIFIED", "A52", "The zoom control re-lays the same rows and bars at the new scale.", "7"],
   [/^(Change the display timeperiod|Zoom in and out|Show or hide a Gantt Chart's legend|Change a Gantt Chart's background lines|Customize the data date line|Change a Gantt Chart bar)/i, "PARTIAL", "A50 A51 A52", "The behaviour itself is proven on the Engineering layout; the tracking layout's four-pane window arrangement is product chrome.", "8"],
-  [/^Expand or contract the visible area of a timescaled/i, "PARTIAL", "A52 A34", "Timescale and column width change the visible area; the draggable split between table and chart is present for Details only."],
+  [/^Expand or contract the visible area of a timescaled/i, "PARTIAL", "A45 A52", "The drag rescales the Engineering timescale, and tracking views inherit that chart width; the tracking layout's own four-pane window arrangement is product chrome.", "8"],
+  [/^Expand or contract the visible area of a timescaled/i, "VERIFIED", "A52 A71", "Dragging the minor time unit multiplies the selected timescale (980→1568→588px at a 0.6–2.4 clamp) and re-clicking the active Month/Week button clears it; dragging the major time unit pans instead of rescaling, and that scroll offset is the one part the unattached automation pane cannot measure, so it is checked by hand (A72).", "7"],
   [/^Show or hide relationship lines/i, "VERIFIED", "A24 A25", "Relationship lines switch off and back on from Bar Styles without moving any bar."],
   [/^Show or hide the Gantt Chart legend/i, "VERIFIED", "A50 A51", "The legend renders with the chart and can be hidden and restored."],
   [/^Customize the data date line/i, "PARTIAL", "A45", "The data-date line is drawn in the project's time direction; colour/label customisation is a product bar-settings dialog."],
@@ -221,7 +222,7 @@ const CAPABILITY = [
   [/^User-defined fields$|^Define custom user fields$|^Choosing data types for user-defined fields/i, "VERIFIED", "A33", "The UDF dialog shows the definitions and their values on the Codes & UDF tab."],
   [/^Indicator user-defined fields/i, "REMAINING", "", "Indicator UDF needs a product type decision; recorded as remaining."],
 
-  [/^Customize Activity Details/i, "VERIFIED", "A11 A12 A13 A14 A15", "Details docks beside the workspace, resizes, and exposes six specialised tabs including Relationships."],
+  [/^Customize Activity Details/i, "VERIFIED", "A11 A12 A13 A14 A15 A73", "Details docks beside the workspace, resizes by drag and by arrow key within 310–560px and persists the width, and exposes six specialised tabs including Relationships."],
   [/^Define Activity Table columns|^Change activity column titles/i, "VERIFIED", "A34", "The Columns dialog shows/hides fields; the header keeps the WBS/Activity distinction."],
   [/^Change activity information in the Activity Table/i, "PARTIAL", "A15 A29", "Relationship and metadata edits persist in-session; date, duration and name edits are refused by the read-only contract."],
   [/^Display the Status bar|^Show the layout options bar/i, "VERIFIED", "A49 A55", "Layout options (view, density, timescale, Details) live in the page toolbar and status strip."],
@@ -531,7 +532,7 @@ cd design/cubi-prototype && node serve.mjs 4173      # http://localhost:4173/#/e
 \`\`\`js
 // In that page: paste docs/branding/design-system/evidence/engineering-prototype-checks.js, then
 __cubiEngFresh();
-__cubiEngRun({ phase: "main" });   // 60 checks; poll __cubiEngProgress() until done
+__cubiEngRun({ phase: "main" });   // 63 checks; poll __cubiEngProgress() until done
 // reload the page, re-inject the harness, then run the phases that need a real reload:
 __cubiEngRun({ phase: "reload" }); // persistence of collapsed branches, session edits, toolbars
 __cubiEngRun({ phase: "mobile" }); // device buttons -> cards (workspace and WBS explorer), collapse, drawer, Gantt
@@ -541,8 +542,11 @@ __cubiEngResults();                // [{ id, name, pass, detail, steps }] – st
 \`\`\`
 
 Inject the harness only after the page has mounted (the grid has rows). The checks act on the live
-DOM, so a phase started against a half-loaded shell fails every assertion at once — 71/71 in the
-committed run means 71/71 against the rendered workspace.
+DOM, so a phase started against a half-loaded shell fails every assertion at once — 74/74 in the
+committed run means 74/74 against the rendered workspace. \`__cubiEngFresh()\` has to run before the
+first phase: the acceptance store keeps page errors in sessionStorage under the same key, so a run
+that skips it reports the previous run's errors under A46 and looks like a regression that never
+happened on this page.
 
 \`\`\`bash
 node docs/qa/tools/v26-help-parity-audit/build-engineering-prototype-matrix.mjs          # write TSV + this page

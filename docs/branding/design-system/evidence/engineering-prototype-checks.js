@@ -513,12 +513,12 @@
       await dragX('[data-gantt-drag="scale"]', -240, "drag the minor time unit 240px back to the left");
       const back = width();
       await dragX('[data-gantt-drag="scale"]', -800, "drag 800px to the left to reach the contracted floor");
-      const floor = width();
+      const floor = width(), floorScale = stored().scale;
       await click('[data-action="gantt-zoom"][aria-pressed="true"]', "re-click the active timescale (the keyboard-reachable reset)");
       const reset = width();
       const res = ok(wide > before * 1.2 && back === before && floor < before * 0.8 && reset === before &&
         $$(".gantt__ticks > *").length === ticks && model() === snapshot,
-        `width=${before}→${wide}→${back}→${floor}→${reset}px scaleAfterExpand=${expanded} floorScale=${stored().scale} ticks=${ticks} unchanged bars=${bars} modelIdentical=${model() === snapshot}`);
+        `width=${before}→${wide}→${back}→${floor}→${reset}px scale=${expanded}→1→floor ${floorScale}→reset ${stored().scale} ticks=${ticks} unchanged bars=${bars} modelIdentical=${model() === snapshot}`);
       await go("#/engineering/activities");
       return res;
     } },
@@ -1073,6 +1073,11 @@
        every later assertion depend on the other loop's timing. */
     if (loopAlive) return { busy: true, phase: P.phase, count: P.count, total: P.total };
     watch();
+    /* main is the first phase of a run, and the error buffer lives in sessionStorage under the
+       acceptance key — without this reset a second run reports the previous run's page errors under
+       A46 and looks like a regression that never happened on this page. A targeted ids re-run keeps
+       the buffer so it cannot hide a real error. */
+    if (phase === "main" && !(opts && opts.ids)) { const s = load(); s.pageErrors = []; save(s); }
     const queue = (opts && opts.ids) ? list.filter((c) => opts.ids.includes(c.id)) : list;
     Object.assign(P, { phase, running: true, done: false, count: 0, total: queue.length, current: "", pass: 0, fail: 0 });
     loopAlive = true;

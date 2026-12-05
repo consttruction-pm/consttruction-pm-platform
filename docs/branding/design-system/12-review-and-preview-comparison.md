@@ -100,8 +100,8 @@ the repository’s existing reviewer screenshots and current code.
 | Logo alt text | DOM query | Pass | Header |
 | Contrast | 17 pairs × 2 themes, computed CSS | **34/34 AA** | `evidence/contrast-results.json` |
 | Print | A4 PDF | Pass | `evidence/reports-monthly-nwx2-en.pdf` |
-| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 71 checks over WBS/grid/Gantt, details, relationships and the register, codes and UDFs, command bar and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks a real control and records the path in `steps` | **71/71 pass**, 0 page errors, 0 console errors/warnings, 60 network requests over the run (14 on the final load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A70 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
-| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **74 verified / 260 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
+| Engineering acceptance suite | In-page functional harness committed at [`evidence/engineering-prototype-checks.js`](evidence/engineering-prototype-checks.js), driven in the local prototype preview `http://localhost:4173/#/engineering/activities`; 74 checks over WBS/grid/Gantt including the timescale drags, details with the resizer, relationships and the register, codes and UDFs, command bar and toolbars, clipboard, reload persistence, mobile cards on both hierarchy surfaces, RTL and density — every check clicks or drags a real control and records the path in `steps` | **74/74 pass**, 0 page errors, 0 console errors/warnings, 60 network requests over the run (14 per load) with no 4xx/5xx | [`evidence/engineering-acceptance-2026-12-04.json`](evidence/engineering-acceptance-2026-12-04.json) (ids A01–A73 plus the A40prep probe), [`evidence/screens/eng-01…eng-13`](evidence/screens/) |
+| Help → Prototype matrix | Generated from the 909-topic Engineering inventory; every `VERIFIED` row must cite a passing A-id, `--check` mode fails on drift | **75 verified / 259 partial / 575 remaining** | [13](13-help-parity-matrix.md), [`evidence/engineering-help-parity.tsv`](evidence/engineering-help-parity.tsv) |
 | Official login | Public GET + screenshot | HTTP 200, no auth | `evidence/reference/…png` |
 | Production changes | `git status` in main worktree | None | Only untracked design/docs in the isolated worktree |
 | Merge/deploy | Not performed | N/A | PR open, no merge |
@@ -131,6 +131,10 @@ temporary tooling.
   box-relative (a container's own `scrollWidth` vs `clientWidth`, a card edge against its list
   edge) and the check prints the box sizes, so a zero-width measurement cannot pass silently.
   Physical phone/tablet testing is still not performed.
+- **Timescale pan:** dragging the major time unit changes the chart's scroll position, and an
+  unattached automation pane has no scroll range (`clientWidth`/`scrollWidth` read 0), so `A72`
+  only proves that the pan leaves the model, bar count and chart width untouched. The resulting
+  offset is confirmed by hand in the preview; it is not claimed as machine evidence.
 - **Enterprise:** flat demo portfolio; no invented org hierarchy or role model.
 - **Logo:** dark-theme presentation depends on a white plate until an authorised variant.
 - **Existing cartoon avatar:** conflicts with the AI specification; retirement is an open
@@ -242,6 +246,26 @@ WBS explorer now renders the shared hierarchy card on a phone (`wbsCard()` in
 `assets/js/screens-eng.js`, four `body[data-device="mobile"]` rules in `assets/css/engineering.css`)
 and `A69`/`A70` prove the 19 cards lay out inside their list with no horizontal overflow and that
 collapsing CW-200 takes its four child branches out until Expand All restores them.
+
+**Grid/Gantt package (2026-12-05).** Help p.327 expands and contracts the visible area of a
+timescaled layout by dragging the *minor* time unit and moves the window by dragging the *major*
+one; the prototype had only the Month/Week segmented control, so the row could not rise above
+partial. The day-scale strip is now a horizontal drag that multiplies the selected timescale
+(clamped 0.6–2.4, persisted in the session view state) and the month strip pans the chart, with
+`.is-gantt-dragging` feedback and tooltips in both languages; re-clicking the active Month/Week
+button clears the multiplier, which keeps a keyboard-reachable path back (`A71`:
+980→1568→980→588→980px with scale 1.6→1→0.6→1 while the 23 ticks and the 35 bar titles stay
+identical; `A72` proves the pan leaves model and geometry untouched, and its scroll offset is
+disclosed as hand-checked rather than claimed). `A73` closes the other unevidenced claim in this
+area: p.328 says the Details pane resizes, and the resizer now measures 380→460px by drag and 440px
+after ArrowLeft with the width persisted — the cursor and keyboard paths the product documents.
+The p.327 row moved partial → verified; the tracking-layout twin on p.379 stays partial because
+its four-pane window arrangement is product chrome.
+This package also surfaced a measurement bug in the harness rather than in the prototype: the
+page-error list is stored under the same acceptance key, so a second run inherited the previous
+run's errors and A46 reported a regression that had never happened on this page. The main phase now
+clears that list before it starts — checked by seeding a throw, watching A46 fail with the seeded
+message on a targeted re-run, and watching the full run start from zero errors.
 
 **What is still open** is grouped in [13](13-help-parity-matrix.md) and carried into
 [11](11-decision-log.md) as approval items: the write contract behind every add/edit/delete

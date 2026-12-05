@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-05T00:09:48.897Z",
+  "generatedAt": "2026-12-05T01:08:39.986Z",
   "inventoryTopics": 909,
   "counts": {
-    "VERIFIED": 74,
-    "PARTIAL": 260,
+    "VERIFIED": 75,
+    "PARTIAL": 259,
     "REMAINING": 575
   },
   "byChapter": {
@@ -38,8 +38,8 @@
       "total": 122
     },
     "7 Customizing Activity Layouts": {
-      "VERIFIED": 16,
-      "PARTIAL": 20,
+      "VERIFIED": 17,
+      "PARTIAL": 19,
       "REMAINING": 75,
       "total": 111
     },
