@@ -3,11 +3,17 @@
    ========================================================================== */
 
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct } from "./i18n.js";
-import { project, wbs, activities, links, activityDetails } from "./data.js";
+import { project, wbs, activities, links, activityDetails, calendars } from "./data.js";
+import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { lineChart, sparkline } from "./charts.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+/** The month the Calendars page opens on: the demo Data Date's month. */
+export const DEMO_CAL_MONTH = "2026-11";
+const WEEKDAY_KEYS = ["eng.wd0", "eng.wd1", "eng.wd2", "eng.wd3", "eng.wd4", "eng.wd5", "eng.wd6"];
+export const weekdayName = (L, dow) => t(L, WEEKDAY_KEYS[dow] || "eng.wd0");
 
 export function statusBadge(lang, status) {
   const map = {
@@ -817,51 +823,137 @@ export function renderProgress(state) {
 
 export function renderCalendars(state) {
   const L = state.lang;
-  const month = new Date(Date.UTC(2026, 10, 1));
-  const firstDow = month.getUTCDay();
-  const daysInMonth = 30;
+  const book = calendarBook(calendars, activities);
+  const view = state.eng.cal || (state.eng.cal = { scope: "project", sel: null, month: DEMO_CAL_MONTH });
+  const scoped = book.scoped(view.scope);
+  const sel = scoped.find((c) => c.id === view.sel) || book.defaultCal(view.scope) || scoped[0] || null;
+  const monthFirst = `${view.month}-01`;
+  const year = Number(view.month.slice(0, 4));
+  const monthIdx = Number(view.month.slice(5, 7)) - 1;
+  const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
   const weekStartMon = L !== "fa";
+  const firstDow = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
   const offset = weekStartMon ? (firstDow + 6) % 7 : firstDow;
   const weekdays = weekStartMon
     ? (L === "fa" ? ["د", "س", "چ", "پ", "ج", "ش", "ی"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"])
     : (L === "fa" ? ["ش", "ی", "د", "س", "چ", "پ", "ج"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]);
-  const monthLabel = new Intl.DateTimeFormat(L === "fa" ? "fa-IR-u-ca-gregory" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(month);
+  /* Column label → JS weekday index, so the bulk edit works in both week orders. */
+  const dowOfColumn = weekdays.map((_, i) => (weekStartMon ? (i + 1) % 7 : i));
+  const monthLabel = new Intl.DateTimeFormat(L === "fa" ? "fa-IR-u-ca-gregory" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, monthIdx, 1)));
 
+  const exOf = sel ? book.exceptions(sel.id) : [];
+  const exIds = new Set(exOf.filter((x) => !x.inherited).map((x) => x.id));
+  let monthWorkdays = 0;
+  let monthHours = 0;
   let cells = "";
-  for (let i = 0; i < offset; i += 1) cells += `<div style="min-height:46px"></div>`;
+  for (let i = 0; i < offset; i += 1) cells += `<div class="cal-cell cal-cell--pad"></div>`;
   for (let d = 1; d <= daysInMonth; d += 1) {
-    const date = new Date(Date.UTC(2026, 10, d));
-    const wd = date.getUTCDay();
-    const weekend = weekStartMon ? wd === 0 || wd === 6 : wd === 0 || wd === 6;
-    const isToday = d === 20;
-    cells += `<div style="min-height:46px;border:1px solid var(--cubi-border-subtle);border-radius:4px;padding:3px 5px;background:${weekend ? "var(--cubi-bg-sunken)" : "var(--cubi-bg-surface)"};${isToday ? "outline:2px solid var(--cubi-copper);outline-offset:-1px" : ""}">
-      <span style="font-size:10px;font-variant-numeric:tabular-nums;color:${isToday ? "var(--cubi-copper-text)" : "var(--cubi-text-secondary)"};font-weight:${isToday ? 700 : 500}">${fmtNum(L, d)}</span>
-      ${d === 20 ? `<div style="font-size:8px;color:var(--cubi-copper-text);font-weight:700">${esc(t(L, "eng.dataDate"))}</div>` : ""}
-      ${d === 11 ? `<div style="font-size:8px;color:var(--cubi-danger);font-weight:600">A220 ▲</div>` : ""}
+    const iso = `${view.month}-${String(d).padStart(2, "0")}`;
+    const st = sel ? book.dayState(sel.id, iso) : { work: false, hours: 0, source: "none" };
+    if (st.work) { monthWorkdays += 1; monthHours += st.hours; }
+    const isDataDate = iso === project.dataDate;
+    const label = st.source === "exception" ? (st.work ? t(L, "eng.calExWork") : t(L, "eng.calExNonwork")) : "";
+    cells += `<div class="cal-cell" data-cal-day data-date="${iso}" data-work="${st.work}" data-source="${esc(st.source)}"
+      style="min-height:46px;border:1px solid var(--cubi-border-subtle);border-radius:4px;padding:3px 5px;background:${st.work ? "var(--cubi-bg-surface)" : "var(--cubi-bg-sunken)"};${isDataDate ? "outline:2px solid var(--cubi-copper);outline-offset:-1px" : ""}">
+      <span style="font-size:10px;font-variant-numeric:tabular-nums;color:${isDataDate ? "var(--cubi-copper-text)" : "var(--cubi-text-secondary)"};font-weight:${isDataDate ? 700 : 500}">${fmtNum(L, d)}</span>
+      ${isDataDate ? `<div style="font-size:8px;color:var(--cubi-copper-text);font-weight:700">${esc(t(L, "eng.dataDate"))}</div>` : ""}
+      ${label ? `<div style="font-size:8px;color:var(--cubi-danger);font-weight:600">${esc(label)}</div>` : ""}
     </div>`;
   }
 
+  const rowFor = (c) => {
+    const assigned = book.assignmentsOf(c.id).length;
+    return `<tr class="cal-row${sel && c.id === sel.id ? " is-selected" : ""}" data-cal data-id="${c.id}" data-scope="${c.scope}"${sel && c.id === sel.id ? ' data-selected="true"' : ""}>
+      <td><span class="row" style="gap:5px;align-items:center">${icon("calendar", "icon-xs")}<span class="strong">${esc(tr(L, c.name))}</span></span>${c.scope === "resource" ? `<div class="tertiary" style="font-size:9.5px">${esc(t(L, c.shared === false ? "eng.calPersonal" : "eng.calShared"))}</div>` : ""}</td>
+      <td>${c.default ? `<span class="badge badge--success">${esc(t(L, "eng.calDefault"))}</span>` : `<span class="tertiary">—</span>`}</td>
+      <td class="num">${fmtNum(L, c.workweek.filter(Boolean).length)}</td>
+      <td class="num">${esc(fmtNum(L, c.hoursPerDay))}</td>
+      <td>${c.base && book.of(c.base) ? esc(tr(L, book.of(c.base).name)) : `<span class="tertiary">${esc(t(L, "eng.calBaseNone"))}</span>`}</td>
+      <td class="num">${assigned ? esc(fmtNum(L, assigned)) : `<span class="tertiary">—</span>`}</td>
+      <td><div class="row" style="gap:2px;justify-content:flex-end">
+        <button class="row-icon" type="button" data-action="cal-modify" data-id="${c.id}" aria-label="${esc(t(L, "common.edit"))}" title="${esc(t(L, "eng.calModifyHint"))}">${icon("edit", "icon-xs")}</button>
+        <button class="row-icon" type="button" data-action="cal-delete" data-id="${c.id}" aria-label="${esc(t(L, "common.delete"))}">${icon("trash", "icon-xs")}</button>
+      </div></td>
+    </tr>`;
+  };
+
+  const weekChips = sel ? sel.workweek.map((on, dow) => `<button class="btn btn--sm cal-col${on ? "" : " is-off"}" type="button" data-action="cal-col" data-dow="${dow}" title="${esc(t(L, "eng.calColHint"))}">
+      <span class="caps-label">${esc(weekdays[dowOfColumn.findIndex((x) => x === dow)] || "")}</span> ${on ? "✓" : "×"}</button>`).join("") : "";
+
+  const hp = sel ? { day: book.hoursPer(sel.id, "day"), week: book.hoursPer(sel.id, "week", project.dataDate), month: book.hoursPer(sel.id, "month", monthFirst) } : { day: { day: 0 }, week: { hours: 0, days: 0 }, month: { hours: 0, days: 0 } };
+  const assignedList = sel ? book.assignmentsOf(sel.id) : [];
+  const impact = sel ? book.reschedule(sel.id) : [];
+
   return `<div class="page" style="max-width:none;padding:14px 16px">
-    <div class="page-head"><div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabCalendars"))}</div><h1 class="page-head__title">${esc(t(L, "eng.calendarsTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.calendarsSub"))}</p></div></div>
-    <div class="ent-grid" style="grid-template-columns:minmax(0,1fr) 320px;margin-top:0">
-      <div class="card"><div class="card__head"><h2 class="card__title">${icon("calendar", "icon-sm")}${esc(monthLabel)}</h2><span class="caps-label">5-day workweek</span></div>
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabCalendars"))}</div><h1 class="page-head__title">${esc(t(L, "eng.calendarsTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.calendarsSub"))}</p></div>
+      <div class="page-head__actions"><span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.calHelpRef"))}</span></div>
+    </div>
+    <div class="tabs cal-tabs" role="tablist" aria-label="${esc(t(L, "eng.calScopes"))}">
+      ${CAL_SCOPES.map((sc) => `<button type="button" role="tab" class="cal-tab" data-action="cal-scope" data-scope="${sc}" aria-selected="${view.scope === sc}">${esc(t(L, `eng.calScope_${sc}`))}</button>`).join("")}
+    </div>
+    <div class="row" style="gap:6px;margin:10px 0 0">
+      <button class="btn btn--sm btn--primary" type="button" data-action="cal-add">${icon("plus", "icon-xs")}${esc(t(L, "eng.calAdd"))}</button>
+      <button class="btn btn--sm" type="button" data-action="cal-modify"${sel ? "" : " disabled"}>${icon("edit", "icon-xs")}${esc(t(L, "eng.calModify"))}</button>
+      <button class="btn btn--sm" type="button" data-action="cal-delete"${sel ? "" : " disabled"}>${icon("trash", "icon-xs")}${esc(t(L, "eng.calDelete"))}</button>
+      <span class="spacer"></span>
+      <button class="btn btn--sm" type="button" data-action="undo">${icon("undo", "icon-xs")}${esc(t(L, "eng.undo"))}</button>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="card__head"><h2 class="card__title">${icon("calendar", "icon-sm")}${esc(t(L, `eng.calScope_${view.scope}`))}</h2><span class="caps-label">${esc(fmtNum(L, scoped.length))}</span></div>
+      <div class="dt-wrap" style="max-height:none"><table class="dt cal-list">
+        <thead><tr><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "eng.calDefault"))}</th><th class="num">${esc(t(L, "eng.workingDays"))}</th><th class="num">${esc(t(L, "eng.calHoursDay"))}</th><th>${esc(t(L, "eng.calInherits"))}</th><th class="num">${esc(t(L, "eng.calAssigned"))}</th><th></th></tr></thead>
+        <tbody>${scoped.map(rowFor).join("")}</tbody>
+      </table></div>
+    </div>
+    <div class="ent-grid" style="grid-template-columns:minmax(0,1fr) 340px;margin-top:12px"
+      data-cal-stats${sel ? ` data-cal-id="${sel.id}" data-cal-scope="${sel.scope}"` : ""}
+      data-month="${view.month}" data-month-workdays="${monthWorkdays}" data-month-hours="${Math.round(monthHours * 10) / 10}"
+      data-hours-day="${hp.day.day ?? 0}" data-hours-week="${Math.round((hp.week.hours || 0) * 10) / 10}" data-hours-month="${Math.round(hp.month.hours || 0)}"
+      data-base="${sel ? esc(sel.base || "") : ""}" data-default="${sel ? Boolean(sel.default) : false}"
+      data-exceptions="${exOf.length}" data-exceptions-inherited="${exOf.filter((x) => x.inherited).length}"
+      data-workweek="${sel ? sel.workweek.map((on) => (on ? 1 : 0)).join("") : ""}"
+      data-assignments="${assignedList.map((a) => a.id).join(",")}" data-impact="${impact.length}">
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">${icon("calendar", "icon-sm")}${esc(monthLabel)}</h2>
+          <div class="row" style="gap:4px">
+            <button class="icon-btn" type="button" data-action="cal-month" data-dir="-1" aria-label="${esc(t(L, "eng.calPrevMonth"))}"><span style="display:inline-block;transform:scaleX(-1)">${icon("chevron-right", "icon-sm")}</span></button>
+            <button class="icon-btn" type="button" data-action="cal-month" data-dir="1" aria-label="${esc(t(L, "eng.calNextMonth"))}">${icon("chevron-right", "icon-sm")}</button>
+            ${sel ? `<span class="caps-label">${esc(fmtNum(L, sel.workweek.filter(Boolean).length))} ${esc(t(L, "eng.workingDays"))}</span>` : ""}
+          </div>
+        </div>
         <div class="card__body">
-          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px">${weekdays.map((w) => `<span style="text-align:center;font-size:9px;font-weight:700;color:var(--cubi-text-tertiary);text-transform:uppercase">${w}</span>`).join("")}</div>
+          ${sel ? `<div class="row row--wrap" style="gap:4px;margin-bottom:8px">${weekChips}</div>` : ""}
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px">${weekdays.map((w, i) => `<button class="cal-colhead" type="button" data-action="cal-col" data-dow="${dowOfColumn[i]}" title="${esc(t(L, "eng.calColHint"))}" style="text-align:center;font-size:9px;font-weight:700;color:var(--cubi-text-tertiary);text-transform:uppercase;background:none;border:0;cursor:pointer">${w}</button>`).join("")}</div>
           <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${cells}</div>
         </div>
       </div>
       <div class="stack">
-        <div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "common.name"))}</h2></div><div class="card__body" style="font-size:11.5px">
-          <div class="strong">5-Day Workweek (demo)</div><p class="muted" style="font-size:10.5px;margin-top:3px">${esc(t(L, "eng.workingDays"))}: ${L === "fa" ? "دوشنبه تا جمعه" : "Monday – Friday"} · 08:00–16:30</p>
-          <hr class="divider" style="margin:10px 0" />
-          <div class="strong">7-Day Site Calendar (demo)</div><p class="muted" style="font-size:10.5px;margin-top:3px">${esc(t(L, "eng.workingDays"))}: ${L === "fa" ? "همهٔ روزها" : "All days"} · 07:00–18:00</p>
-        </div></div>
-        <div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "eng.exceptions"))}</h2></div><div class="card__body" style="font-size:11px">
-          <div class="row" style="justify-content:space-between;padding:4px 0"><span>24 ${L === "fa" ? "دسامبر" : "Dec"} 2026</span><span class="badge badge--neutral">${esc(t(L, "common.notAvailable"))}</span></div>
-          <div class="row" style="justify-content:space-between;padding:4px 0"><span>25 ${L === "fa" ? "دسامبر" : "Dec"} 2026</span><span class="badge badge--neutral">${esc(t(L, "common.notAvailable"))}</span></div>
-          <div class="row" style="justify-content:space-between;padding:4px 0"><span>01 ${L === "fa" ? "ژانویه" : "Jan"} 2027</span><span class="badge badge--neutral">${esc(t(L, "common.notAvailable"))}</span></div>
-        </div></div>
-        <div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calendarNote"))}</span></div>
+        ${sel ? `<div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calDetail"))}</h2>${sel.default ? `<span class="badge badge--success">${esc(t(L, "eng.calDefault"))}</span>` : ""}</div>
+          <div class="card__body" style="font-size:11.5px">
+            <div class="strong">${esc(tr(L, sel.name))}</div>
+            <p class="muted" style="font-size:10.5px;margin-top:3px">${esc(t(L, "eng.workingDays"))}: ${esc(sel.workweek.map((on, d) => on ? weekdayName(L, d) : "").filter(Boolean).join(" · ") || t(L, "eng.calNoWorkday"))} · ${esc(fmtNum(L, sel.hoursPerDay))} h${sel.shift ? ` (${sel.shift.start}–${sel.shift.end})` : ""}</p>
+            <div class="row" style="justify-content:space-between;margin-top:6px;font-size:10.5px"><span class="tertiary">${esc(t(L, "eng.calHoursPeriod"))}</span><span class="mono">${esc(fmtNum(L, hp.day.day))} / ${esc(t(L, "eng.calPerDayShort"))}</span></div>
+            <div class="row" style="justify-content:space-between;font-size:10.5px"><span class="tertiary"></span><span class="mono">${esc(fmtNum(L, Math.round(hp.week.hours * 10) / 10))} / ${esc(t(L, "eng.calPerWeekShort"))}</span></div>
+            <div class="row" style="justify-content:space-between;font-size:10.5px"><span class="tertiary"></span><span class="mono">${esc(fmtNum(L, hp.month.hours))} / ${esc(t(L, "eng.calPerMonthShort"))}</span></div>
+            <hr class="divider" style="margin:9px 0" />
+            <div class="row" style="justify-content:space-between;font-size:10.5px"><span class="tertiary">${esc(t(L, "eng.calInherits"))}</span><span>${sel.base && book.of(sel.base) ? esc(tr(L, book.of(sel.base).name)) : `<span class="tertiary">${esc(t(L, "eng.calBaseNone"))}</span>`}</span></div>
+            <div class="row" style="justify-content:space-between;font-size:10.5px;margin-top:4px"><span class="tertiary">${esc(t(L, "eng.calAssigned"))}</span><span>${assignedList.length ? esc(fmtNum(L, assignedList.length)) : `<span class="tertiary">${esc(t(L, "eng.calNoneAssigned"))}</span>`}</span></div>
+          </div></div>` : ""}
+        <div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "eng.exceptions"))}</h2><span class="caps-label">${esc(fmtNum(L, exOf.length))}</span></div>
+          <div class="card__body" style="font-size:11px">
+            ${exOf.length ? exOf.map((x) => `<div class="row" style="justify-content:space-between;padding:4px 0">
+              <span>${esc(fmtDate(L, x.from))}${x.to !== x.from ? ` – ${esc(fmtDate(L, x.to))}` : ""}<div class="tertiary" style="font-size:9.5px">${esc(x.name ? tr(L, x.name) : t(L, "eng.calException"))}${x.inherited ? ` · ${esc(t(L, "eng.calInherited"))}` : ""}</div></span>
+              <span class="badge ${x.type === "nonwork" ? "badge--neutral" : "badge--info"}">${esc(t(L, x.type === "nonwork" ? "eng.calExNonwork" : x.type === "work" ? "eng.calExWork" : "eng.calExCustom"))}</span>
+            </div>`).join("") : `<p class="tertiary" style="font-size:10.5px;margin:0">${esc(t(L, "eng.calNoExceptions"))}</p>`}
+          </div></div>
+        ${assignedList.length ? `<div class="card"><div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calAssignments"))}</h2></div>
+          <div class="dt-wrap" style="max-height:none"><table class="dt"><thead><tr><th>ID</th><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "eng.calDurField"))}</th><th>${esc(t(L, "common.finish"))}</th></tr></thead>
+          <tbody>${assignedList.slice(0, 8).map((a) => `<tr><td><button class="linklike mono" type="button" data-action="cal-goto-activity" data-id="${a.id}">${a.id}</button></td><td>${esc(tr(L, a.name))}</td><td class="num">${esc(fmtNum(L, a.duration))}</td><td>${esc(fmtDate(L, a.finish))}</td></tr>`).join("")}</tbody></table></div>
+          ${assignedList.length > 8 ? `<div class="card__body tertiary" style="font-size:10px">${esc(t(L, "eng.calMoreAssigned", { n: fmtNum(L, assignedList.length) }))}</div>` : ""}</div>` : ""}
+        ${impact.length ? `<div class="context-note" data-cal-impact="${impact.length}" data-cal-impact-ids="${esc(impact.map((x) => x.id).join(","))}">${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.calImpactNote", { n: fmtNum(L, impact.length) }))}</span></div>` : ""}
+        <div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calSessionNote"))}</span></div>
       </div>
     </div>
   </div>`;

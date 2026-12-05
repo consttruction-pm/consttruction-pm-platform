@@ -4,12 +4,13 @@
    ========================================================================== */
 
 import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
-import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines } from "./data.js";
+import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines, calendars } from "./data.js";
 import { workingDaysBetween, addWorkingDays } from "./i18n.js";
-import { renderWorkbench, statusBadge, esc, icon } from "./screens-core.js";
+import { renderWorkbench, statusBadge, esc, icon, DEMO_CAL_MONTH, weekdayName } from "./screens-core.js";
 import { renderEngineering, renderActivityDrawer, cmdbarRegistry, cmdbarLabel } from "./screens-eng.js";
 import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes, rebuildModel } from "./eng-model.js";
 import { validateLink, LAG_LIMIT } from "./cpm.js";
+import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -80,6 +81,8 @@ const state = {
     meta: JSON.parse(JSON.stringify(activityMeta)),
     customCodes: { discipline: [], phase: [] },
     relTypeFilter: "all",
+    /* Which calendar list and month the Calendars page is showing (view state, Help p.161). */
+    cal: { scope: "project", sel: null, month: DEMO_CAL_MONTH },
   },
   scenario: { assumptions: { crew2: true, overtime: true, resequence: true, buffer: false } },
   assistant: { compact: false, asked: null },
@@ -121,6 +124,14 @@ if (Number.isFinite(storedEng.scale)) state.eng.scale = Math.max(0.6, Math.min(2
 if (storedEng.columns) state.eng.columns = { ...state.eng.columns, ...storedEng.columns };
 if (storedEng.meta && typeof storedEng.meta === "object") state.eng.meta = { ...state.eng.meta, ...storedEng.meta };
 if (typeof storedEng.relTypeFilter === "string") state.eng.relTypeFilter = storedEng.relTypeFilter;
+if (storedEng.cal && typeof storedEng.cal === "object") {
+  const sc = CAL_SCOPES.includes(storedEng.cal.scope) ? storedEng.cal.scope : "project";
+  state.eng.cal = {
+    scope: sc,
+    sel: typeof storedEng.cal.sel === "string" && calendars.some((c) => c.id === storedEng.cal.sel) ? storedEng.cal.sel : null,
+    month: /^\d{4}-\d{2}$/.test(String(storedEng.cal.month || "")) ? storedEng.cal.month : DEMO_CAL_MONTH,
+  };
+}
 if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
   state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
 }
@@ -136,6 +147,7 @@ function saveEngView() {
       showNonWork: state.eng.showNonWork, showLegend: state.eng.showLegend, detailsOpen: state.eng.detailsOpen,
       detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
       selectedId: state.eng.selectedId,
+      cal: state.eng.cal,
       toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -652,6 +664,7 @@ function dataSnapshot() {
     nodes: wbsNodes.map((n) => ({ ...n, name: { ...n.name } })),
     links: state.eng.links.map((l) => ({ ...l })),
     meta: JSON.parse(JSON.stringify(state.eng.meta || {})),
+    cals: calendars.map((c) => ({ ...c, name: { ...c.name }, workweek: [...c.workweek], exceptions: (c.exceptions || []).map((x) => ({ ...x, name: x.name ? { ...x.name } : x.name })) })),
   };
 }
 function restoreData(d) {
@@ -660,6 +673,10 @@ function restoreData(d) {
   if (d.nodes) {
     wbsNodes.length = 0;
     for (const n of d.nodes) wbsNodes.push(n);
+  }
+  if (d.cals) {
+    calendars.length = 0;
+    for (const c of d.cals) calendars.push(c);
   }
   state.eng.links = d.links.map((l) => ({ ...l }));
   state.eng.meta = JSON.parse(JSON.stringify(d.meta));
@@ -1713,6 +1730,339 @@ function nodeMenu(x, y, id) {
   ], { type: "node", id });
 }
 
+/* ---------------- Calendars (Help v26 p.159–170) ----------------
+   The Calendars window lists the three scopes on one surface, exactly as Help does
+   ("Choose Enterprise, Calendars, then choose Project/Global/Resource"), and every figure on it —
+   working days, hours per day/week/month, inherited exceptions, assignments — comes from
+   calendars.js rather than from a fixture. Authoring follows the session write contract (D-42):
+   one Undo step per action, a reload returns the shipped calendars. */
+
+const CAL_YEAR_MIN = 2026;
+const CAL_YEAR_MAX = 2028;
+const CAL_ERROR_KEYS = {
+  name: "eng.calErrName", hours: "eng.calErrHours", base: "eng.calErrBase",
+  duplicate: "eng.calErrDuplicate", noworkday: "eng.calErrNoWorkday", date: "eng.calErrDate",
+};
+const calBook = () => calendarBook(calendars, activities);
+const calView = () => (state.eng.cal || (state.eng.cal = { scope: "project", sel: null, month: DEMO_CAL_MONTH }));
+const calScopeLabel = (sc) => t(state.lang, `eng.calScope_${sc}`);
+const calErrorKey = (code) => CAL_ERROR_KEYS[code] || "eng.calErrName";
+
+function calSelected() {
+  const book = calBook();
+  const view = calView();
+  const scoped = book.scoped(view.scope);
+  return scoped.find((c) => c.id === view.sel) || book.defaultCal(view.scope) || scoped[0] || null;
+}
+
+function calSetScope(scope) {
+  if (!CAL_SCOPES.includes(scope)) return;
+  const view = calView();
+  view.scope = scope;
+  view.sel = null;
+  saveEngView();
+  render();
+}
+
+function calSelectRow(id) {
+  const cal = calBook().of(id);
+  if (!cal) return;
+  const view = calView();
+  view.scope = cal.scope;
+  view.sel = cal.id;
+  saveEngView();
+  render();
+}
+
+/** Month navigation on the calendar grid; kept inside the demo's planning window. */
+function calShiftMonth(dir) {
+  const view = calView();
+  const d = new Date(`${view.month}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + (dir > 0 ? 1 : -1));
+  const next = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const y = Number(next.slice(0, 4));
+  if (y < CAL_YEAR_MIN || y > CAL_YEAR_MAX) return;
+  view.month = next;
+  saveEngView();
+  render();
+}
+
+function calGotoActivity(id) {
+  const L = state.lang;
+  if (!actById(id)) { toast(t(L, "eng.calAssignments"), t(L, "eng.activityMissing"), "warning"); return; }
+  navigateTo("#/engineering/activities");
+  openActivity(id);
+}
+
+/** Re-derive one activity's stored finish from the calendar now assigned to it. A completed
+    activity keeps its actual finish (D-39: progress is not recomputed by a calendar edit). */
+function calApplyDates(a) {
+  if (!a || a.status === "complete") return false;
+  const next = calBook().finish(calBook().forActivity(a), a.start, a.duration);
+  if (!next || next === a.finish) return false;
+  a.finish = next;
+  markEdited(a.id, ["finish"]);
+  return true;
+}
+
+/** Help p.163: changing a calendar affects the activities assigned to it. */
+function calRescheduleAssigned(cal) {
+  let moved = 0;
+  for (const a of calBook().assignmentsOf(cal.id)) if (calApplyDates(a)) moved += 1;
+  return moved;
+}
+
+/** Clicking a weekday label switches that weekday for the whole calendar (Help p.162–163). */
+function calToggleColumn(dow) {
+  const L = state.lang;
+  const cal = calSelected();
+  if (!cal || !Number.isInteger(dow) || dow < 0 || dow > 6) return;
+  const next = [...cal.workweek];
+  next[dow] = !next[dow];
+  if (!next.some(Boolean)) { toast(t(L, "eng.calWorkweek"), t(L, "eng.calErrNoWorkday"), "warning"); return; }
+  pushUndo();
+  cal.workweek = next;
+  const moved = calRescheduleAssigned(cal);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.calWorkweek"),
+    `${weekdayName(L, dow)}: ${t(L, next[dow] ? "eng.calExWork" : "eng.calExNonwork")}${moved ? ` · ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}`,
+    "success");
+}
+
+function assignActivityCalendar(id, ref) {
+  const L = state.lang;
+  const a = actById(id);
+  if (!a) { toast(t(L, "eng.calAssignActivity"), t(L, "eng.activityMissing"), "warning"); return; }
+  const book = calBook();
+  const cal = ref ? book.of(ref) : null;
+  if (ref && !cal) {
+    render();
+    toast(t(L, "eng.calAssignActivity"), t(L, "eng.calCalendarMissing"), "warning");
+    return;
+  }
+  pushUndo();
+  a.calendar = cal ? cal.id : null;
+  const moved = calApplyDates(a);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.calAssignActivity"), `${t(L, "eng.calAssignedOk", { id })}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, 1) })}` : ""}`, "success");
+}
+
+/* Draft-based Add/Modify dialog: workweek toggles and the exception editor mutate a draft so an
+   invalid calendar can never reach the model, and the preview figures are computed on the draft. */
+let calDraft = null;
+
+function calDraftBook() {
+  if (!calDraft) return calBook();
+  return calendarBook(calendars.filter((c) => c.id !== calDraft.cal.id).concat([calDraft.cal]), activities);
+}
+
+/** Keep the typed fields in the draft before the dialog is rebuilt or committed. */
+function calDraftSync() {
+  const root = $("#dialog-root");
+  if (!root || !calDraft) return;
+  const f = readDialogFields();
+  if (f.calName !== undefined) calDraft.cal.name = { ...calDraft.cal.name, en: f.calName };
+  if (f.calHours !== undefined && f.calHours !== "") calDraft.cal.hoursPerDay = Number(f.calHours);
+  if (f.calBase !== undefined) calDraft.cal.base = f.calBase;
+  if (f.calDefault !== undefined) calDraft.cal.default = Boolean(f.calDefault);
+  if (f.calShared !== undefined) calDraft.cal.shared = Boolean(f.calShared);
+}
+
+function calDialog(mode, id) {
+  const L = state.lang;
+  const book = calBook();
+  if (mode === "edit") {
+    const src = book.of(id) || calSelected();
+    if (!src) { toast(t(L, "eng.calModify"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+    calDraft = { mode, cal: JSON.parse(JSON.stringify(src)) };
+    calDialogRender();
+    return;
+  }
+  const scope = calView().scope;
+  calDraft = {
+    mode: "add",
+    cal: {
+      id: book.nextId(scope), scope, default: false, base: "",
+      name: { en: "", fa: "" }, workweek: [false, true, true, true, true, true, false],
+      hoursPerDay: 8, exceptions: [],
+      ...(scope === "resource" ? { shared: true } : {}),
+    },
+  };
+  calDialogRender('[data-field="calName"]');
+}
+
+function calDialogRender(focus = null) {
+  const L = state.lang;
+  const d = calDraft;
+  if (!d) return;
+  const cal = d.cal;
+  const book = calDraftBook();
+  const globals = book.scoped("global").filter((g) => g.id !== cal.id);
+  const baseOptions = [`<option value="">${esc(t(L, "eng.calBaseNone"))}</option>`]
+    .concat(globals.map((g) => `<option value="${esc(g.id)}" ${cal.base === g.id ? "selected" : ""}>${esc(tr(L, g.name))}</option>`)).join("");
+  const chips = cal.workweek.map((on, dow) => `<button type="button" class="btn btn--sm cal-col${on ? "" : " is-off"}" data-action="cal-draft-day" data-dow="${dow}" title="${esc(t(L, "eng.calColHint"))}">
+      <span class="caps-label">${esc(weekdayName(L, dow))}</span> ${on ? "✓" : "×"}</button>`).join("");
+  const exRows = book.exceptions(cal.id).map((x) => `<div class="row" style="justify-content:space-between;padding:4px 0">
+      <span>${esc(fmtDate(L, x.from))}${x.to !== x.from ? ` – ${esc(fmtDate(L, x.to))}` : ""}<div class="tertiary" style="font-size:9.5px">${esc(x.name ? tr(L, x.name) : t(L, "eng.calException"))}${x.inherited ? ` · ${esc(t(L, "eng.calInherited"))}` : ""}</div></span>
+      <span class="row" style="gap:6px"><span class="badge ${x.type === "nonwork" ? "badge--neutral" : "badge--info"}">${esc(t(L, x.type === "nonwork" ? "eng.calExNonwork" : x.type === "work" ? "eng.calExWork" : "eng.calExCustom"))}</span>
+        ${x.inherited ? "" : `<button class="btn btn--sm" type="button" data-action="cal-ex-del" data-ex="${esc(x.id)}">${esc(t(L, "eng.calExRemove"))}</button>`}</span></div>`).join("");
+  const monthFirst = `${calView().month}-01`;
+  const hp = { day: book.hoursPer(cal.id, "day").day, week: book.hoursPer(cal.id, "week", project.dataDate), month: book.hoursPer(cal.id, "month", monthFirst) };
+  openDialog({
+    title: t(L, d.mode === "add" ? "eng.calNewTitle" : "eng.calEditTitle", { scope: calScopeLabel(cal.scope) }),
+    subtitle: `${calScopeLabel(cal.scope)} · ${cal.id} · ${t(L, "eng.sessionOnlyShort")}`,
+    iconName: "calendar",
+    wide: true,
+    focus,
+    body: `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "eng.calName"))}</span><input class="input" data-field="calName" value="${esc(cal.name?.en || "")}" placeholder="${esc(t(L, "eng.calName"))}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calHoursDay"))}</span><input class="input" type="number" min="0" max="24" step="0.5" data-field="calHours" value="${esc(cal.hoursPerDay)}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calInherits"))}</span><select class="select" data-field="calBase">${baseOptions}</select></label>
+        ${cal.scope === "global" ? `<label class="check" style="align-self:end"><input type="checkbox" data-field="calDefault" ${cal.default ? "checked" : ""} />${esc(t(L, "eng.calDefault"))}</label>` : ""}
+        ${cal.scope === "resource" ? `<label class="check" style="align-self:end"><input type="checkbox" data-field="calShared" ${cal.shared === false ? "" : "checked"} />${esc(t(L, "eng.calShared"))}</label>` : ""}
+      </div>
+      <div class="caps-label" style="margin-top:12px">${esc(t(L, "eng.calWorkweek"))}</div>
+      <div class="row row--wrap" style="gap:4px;margin-top:5px">${chips}</div>
+      <div class="row row--wrap" style="gap:12px;margin-top:9px;font-size:10.5px">
+        <span class="tertiary">${esc(t(L, "eng.calHoursPeriod"))}</span>
+        <span class="mono">${esc(fmtNum(L, hp.day))} / ${esc(t(L, "eng.calPerDayShort"))}</span>
+        <span class="mono">${esc(fmtNum(L, Math.round((hp.week.hours || 0) * 10) / 10))} / ${esc(t(L, "eng.calPerWeekShort"))}</span>
+        <span class="mono">${esc(fmtNum(L, hp.month.hours || 0))} / ${esc(t(L, "eng.calPerMonthShort"))}</span>
+      </div>
+      <div class="caps-label" style="margin-top:14px">${esc(t(L, "eng.exceptions"))}</div>
+      <div style="margin-top:4px">${exRows || `<p class="tertiary" style="font-size:10.5px;margin:2px 0">${esc(t(L, "eng.calNoExceptions"))}</p>`}</div>
+      <div class="row row--wrap" style="gap:6px;align-items:flex-end;margin-top:6px">
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calExDate"))}</span><input class="input" type="date" data-field="calExDate" value="${esc(calView().month)}-15" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calExType"))}</span><select class="select" data-field="calExType">
+          ${EX_TYPES.map((ty) => `<option value="${ty}">${esc(t(L, ty === "nonwork" ? "eng.calExNonwork" : ty === "work" ? "eng.calExWork" : "eng.calExCustom"))}</option>`).join("")}</select></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calExHours"))}</span><input class="input" type="number" min="0" max="24" step="0.5" data-field="calExHours" value="8" /></label>
+        <button class="btn btn--sm" type="button" data-action="cal-ex-add">${icon("plus", "icon-xs")}${esc(t(L, "eng.calExAdd"))}</button>
+      </div>
+      <div class="context-note" style="margin-top:12px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calDropHint"))}</span></div>`,
+    confirmLabel: t(L, "common.save"),
+    onConfirm: commitCalDraft,
+  });
+}
+
+function commitCalDraft(data) {
+  const L = state.lang;
+  const d = calDraft;
+  if (!d) return;
+  const cal = { ...d.cal, ...data };
+  const name = String(data.calName ?? d.cal.name?.en ?? "").trim();
+  cal.name = { en: name, fa: d.cal.name?.fa && name === d.cal.name.en ? d.cal.name.fa : name };
+  cal.hoursPerDay = data.calHours === "" || data.calHours === undefined ? d.cal.hoursPerDay : Number(data.calHours);
+  cal.base = data.calBase === undefined ? d.cal.base : data.calBase;
+  if (d.cal.scope === "global") cal.default = Boolean(data.calDefault);
+  if (d.cal.scope === "resource") cal.shared = data.calShared === undefined ? d.cal.shared !== false : Boolean(data.calShared);
+  delete cal.calName; delete cal.calHours; delete cal.calBase; delete cal.calDefault; delete cal.calShared;
+  delete cal.calExDate; delete cal.calExType; delete cal.calExHours;
+  const check = calBook().validate(cal, { id: d.mode === "edit" ? cal.id : null });
+  if (!check.ok) {
+    calDraft = { ...d, cal };
+    toast(t(L, d.mode === "add" ? "eng.calAdd" : "eng.calModify"), t(L, calErrorKey(check.error)), "warning");
+    calDialogRender(`[data-field="${check.error === "hours" ? "calHours" : check.error === "base" ? "calBase" : "calName"}"]`);
+    return;
+  }
+  pushUndo();
+  if (cal.default) for (const other of calendars) if (other !== cal && other.scope === cal.scope) other.default = false;
+  const at = calendars.findIndex((c) => c.id === cal.id);
+  if (at === -1) calendars.push(cal); else calendars[at] = cal;
+  const moved = calRescheduleAssigned(cal);
+  state.eng.cal = { ...calView(), scope: cal.scope, sel: cal.id };
+  calDraft = null;
+  saveEngView();
+  rebuildModel();
+  render();
+  toast(t(L, d.mode === "add" ? "eng.calAdd" : "eng.calModify"),
+    `${t(L, d.mode === "add" ? "eng.calCreated" : "eng.calSaved")}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}`, "success");
+}
+
+function addCalDraftException() {
+  const L = state.lang;
+  if (!calDraft) return;
+  calDraftSync();
+  const f = readDialogFields();
+  const iso = String(f.calExDate || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || Number.isNaN(Date.parse(iso))) {
+    toast(t(L, "eng.calExAdd"), t(L, "eng.calErrDate"), "warning");
+    calDialogRender('[data-field="calExDate"]');
+    return;
+  }
+  const type = EX_TYPES.includes(f.calExType) ? f.calExType : "nonwork";
+  const hours = Number(f.calExHours);
+  if (type === "custom" && !(Number.isFinite(hours) && hours > 0 && hours <= 24)) {
+    toast(t(L, "eng.calExAdd"), t(L, "eng.calErrHours"), "warning");
+    calDialogRender('[data-field="calExHours"]');
+    return;
+  }
+  const ex = { id: exceptionIdOf(calDraft.cal), from: iso, to: iso, type };
+  if (type === "custom") ex.hours = hours;
+  calDraft.cal.exceptions = (calDraft.cal.exceptions || []).filter((x) => x.from !== iso || x.to !== iso).concat([ex]);
+  calDialogRender('[data-action="cal-ex-add"]');
+}
+
+function removeCalDraftException(id) {
+  if (!calDraft) return;
+  calDraftSync();
+  calDraft.cal.exceptions = (calDraft.cal.exceptions || []).filter((x) => x.id !== id);
+  calDialogRender('[data-action="cal-ex-add"]');
+}
+
+/** Help p.163/165/169: deleting offers to move the assignments to a calendar you select. */
+function calDeleteDialog(id) {
+  const L = state.lang;
+  const book = calBook();
+  const cal = book.of(id) || calSelected();
+  if (!cal) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+  const assigned = book.assignmentsOf(cal.id);
+  const targets = book.scoped(cal.scope).filter((c) => c.id !== cal.id);
+  openDialog({
+    title: t(L, "eng.calDeleteTitle"),
+    subtitle: `${tr(L, cal.name)} · ${calScopeLabel(cal.scope)} · ${t(L, "eng.sessionOnlyShort")}`,
+    tone: "danger",
+    iconName: "trash",
+    autofocus: "cancel",
+    body: `<p>${esc(t(L, "eng.calDeleteBody", { cal: tr(L, cal.name), n: fmtNum(L, assigned.length) }))}</p>
+      ${assigned.length ? `<label class="field" style="margin-top:10px"><span class="field-label">${esc(t(L, "eng.calMoveTo"))}</span>
+        <select class="select" data-field="calMoveTo"><option value="">${esc(t(L, "eng.calMoveDrop"))}</option>
+        ${targets.map((c) => `<option value="${esc(c.id)}">${esc(tr(L, c.name))}</option>`).join("")}</select></label>` : ""}
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.calDelete"),
+    onConfirm: (data) => deleteCalendar(cal.id, data?.calMoveTo || ""),
+  });
+}
+
+function deleteCalendar(id, moveTo) {
+  const L = state.lang;
+  const book = calBook();
+  const cal = book.of(id);
+  if (!cal) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+  const target = moveTo ? book.of(moveTo) : null;
+  if (moveTo && !target) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+  pushUndo();
+  const assigned = book.assignmentsOf(id);
+  const at = calendars.findIndex((c) => c.id === id);
+  if (at !== -1) calendars.splice(at, 1);
+  let moved = 0;
+  for (const a of assigned) {
+    a.calendar = target ? target.id : null;
+    if (calApplyDates(a)) moved += 1;
+  }
+  state.eng.cal = { ...calView(), scope: cal.scope, sel: target ? target.id : null };
+  saveEngView();
+  rebuildModel();
+  render();
+  const note = !assigned.length ? "" : target
+    ? ` ${t(L, "eng.calMoved", { n: fmtNum(L, assigned.length), cal: tr(L, target.name) })}`
+    : ` ${t(L, "eng.calCleared", { n: fmtNum(L, assigned.length) })}`;
+  toast(t(L, "eng.calDelete"),
+    `${t(L, "eng.calDeleted")}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}${note}`, "success");
+}
+
 /* ============================== Event wiring ============================== */
 
 document.addEventListener("click", (e) => {
@@ -1763,7 +2113,12 @@ document.addEventListener("click", (e) => {
   if (paletteActivity) { closeDialog(); openActivity(paletteActivity.dataset.paletteActivity); return; }
 
   const el = e.target.closest("[data-action]");
-  if (!el) return;
+  /* A calendar row is selectable as a whole; its row buttons carry their own data-action. */
+  if (!el) {
+    const calRow = e.target.closest("[data-cal]");
+    if (calRow) calSelectRow(calRow.dataset.id);
+    return;
+  }
   const action = el.dataset.action;
 
   switch (action) {
@@ -1821,14 +2176,34 @@ document.addEventListener("click", (e) => {
     case "rel-add": addRelationshipDialog(el.dataset.dir, el.dataset.id); break;
     case "baselines": navigateTo("#/engineering/baselines"); break;
     case "relationships": navigateTo("#/engineering/relationships"); break;
+    /* Calendars window: scope tabs, selection, month grid, authoring (Help p.159–170). */
+    case "cal-scope": calSetScope(el.dataset.scope); break;
+    case "cal-select": calSelectRow(el.dataset.id); break;
+    case "cal-month": calShiftMonth(Number(el.dataset.dir)); break;
+    case "cal-col": calToggleColumn(Number(el.dataset.dow)); break;
+    case "cal-add": calDialog("add"); break;
+    case "cal-modify": calDialog("edit", el.dataset.id); break;
+    case "cal-delete": calDeleteDialog(el.dataset.id); break;
+    case "cal-draft-day": {
+      if (!calDraft) break;
+      calDraftSync();
+      const dow = Number(el.dataset.dow);
+      calDraft.cal.workweek[dow] = !calDraft.cal.workweek[dow];
+      calDialogRender(`[data-action="cal-draft-day"][data-dow="${dow}"]`);
+      break;
+    }
+    case "cal-ex-add": addCalDraftException(); break;
+    case "cal-ex-del": removeCalDraftException(el.dataset.ex); break;
+    case "cal-goto-activity": calGotoActivity(el.dataset.id); break;
     case "set-baseline": blockedWrite("eng.setBaseline"); break;
     case "rel-remove": removeRelationship(el.dataset.from, el.dataset.to); break;
     case "assign":
     case "level":
     case "accounts":
-    case "spotlight":
-    case "add-calendar":
-    case "exceptions": demoFeature({ assign: "eng.resourcesTools", level: "eng.levelResources", accounts: "eng.costsTools", spotlight: "eng.progressTools", "add-calendar": "eng.addCalendar", exceptions: "eng.calendarsTools" }[action]); break;
+    case "spotlight": demoFeature({ assign: "eng.resourcesTools", level: "eng.levelResources", accounts: "eng.costsTools", spotlight: "eng.progressTools" }[action]); break;
+    /* The calendar commands open the Calendars window itself (Help p.161: Enterprise → Calendars). */
+    case "add-calendar": navigateTo("#/engineering/calendars"); calDialog("add"); break;
+    case "exceptions": navigateTo("#/engineering/calendars"); break;
     case "open-assistant": openAssistant(); break;
     case "open-assistant-page": overlay.assistant = false; navigateTo("#/assistant"); break;
     case "ai-compact": state.assistant.compact = !state.assistant.compact; render(); break;
@@ -2063,6 +2438,8 @@ document.addEventListener("change", (e) => {
   } else if (el.matches('[data-action="rel-cal"]')) {
     updateRelationship(el.dataset.from, el.dataset.to, { cal: el.value === "24h" ? "24h" : "project" });
     toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+  } else if (el.matches('[data-action="cal-assign-activity"]')) {
+    assignActivityCalendar(el.dataset.id, el.value);
   } else if (el.matches('[data-action="edit-activity"]')) {
     const err = editActivity(el.dataset.id, { [el.dataset.field]: el.value });
     if (err) { render(); toast(t(state.lang, "eng.activityEditor"), err, "warning"); }

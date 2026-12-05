@@ -35,8 +35,69 @@ export const wbs = [
 ];
 
 /**
+ * Calendars — Help v26 Chapter 3 "Defining Calendars", p.159–170. One list, three
+ * scopes (global / project / resource), matching "Choose Enterprise, Calendars,
+ * then choose Project" (p.161). `base` is the "Holidays and Exceptions from
+ * Global Calendar" field (p.162): the dated exceptions of that global calendar are
+ * inherited, its workweek is not. `workweek` is indexed by JS weekday (0 = Sunday).
+ * The project default deliberately carries no exceptions and no base, so the
+ * schedule shipped below is exactly the 5-day week the CPM engine computes.
+ * Synthetic; no customer calendar data.
+ */
+export const calendars = [
+  {
+    id: "CAL-G-1", scope: "global", default: true, base: "",
+    name: { en: "Standard 5-Day Workweek", fa: "هفتهٔ کاری ۵ روزهٔ استاندارد" },
+    workweek: [false, true, true, true, true, true, false], hoursPerDay: 8,
+    shift: { start: "08:00", end: "16:30" },
+    exceptions: [
+      { id: "X1", name: { en: "Christmas Day", fa: "روز کریسمس" }, from: "2026-12-25", to: "2026-12-25", type: "nonwork" },
+      { id: "X2", name: { en: "New Year's Day", fa: "روز سال نو" }, from: "2027-01-01", to: "2027-01-01", type: "nonwork" },
+    ],
+  },
+  {
+    id: "CAL-P-1", scope: "project", default: true, base: "",
+    name: { en: "5-Day Workweek (demo)", fa: "هفتهٔ کاری ۵ روزه (نمونه)" },
+    workweek: [false, true, true, true, true, true, false], hoursPerDay: 8,
+    shift: { start: "08:00", end: "16:30" },
+    exceptions: [],
+  },
+  {
+    id: "CAL-P-2", scope: "project", default: false, base: "",
+    name: { en: "7-Day Site Calendar (demo)", fa: "تقویم کارگاه ۷ روزه (نمونه)" },
+    workweek: [true, true, true, true, true, true, true], hoursPerDay: 11,
+    shift: { start: "07:00", end: "18:00" },
+    exceptions: [],
+  },
+  {
+    id: "CAL-P-3", scope: "project", default: false, base: "CAL-G-1",
+    name: { en: "Winter Shutdown Calendar (demo)", fa: "تقویم توقف زمستانی (نمونه)" },
+    workweek: [false, true, true, true, true, true, false], hoursPerDay: 8,
+    shift: { start: "08:00", end: "16:30" },
+    exceptions: [{ id: "X1", name: { en: "Site shutdown", fa: "توقف کارگاه" }, from: "2026-12-24", to: "2026-12-24", type: "nonwork" }],
+  },
+  {
+    id: "CAL-R-1", scope: "resource", default: false, shared: true, base: "CAL-G-1",
+    name: { en: "Crew Shared Calendar (demo)", fa: "تقویم مشترک گروه (نمونه)" },
+    workweek: [false, true, true, true, true, true, false], hoursPerDay: 8,
+    shift: { start: "08:00", end: "16:30" },
+    exceptions: [],
+  },
+  {
+    id: "CAL-R-2", scope: "resource", default: false, shared: false, base: "",
+    name: { en: "Site Engineer Personal Calendar (demo)", fa: "تقویم شخصی مهندس سایت (نمونه)" },
+    workweek: [false, true, true, true, true, false, false], hoursPerDay: 6,
+    shift: { start: "09:00", end: "15:30" },
+    exceptions: [{ id: "X1", name: { en: "Training day", fa: "روز آموزشی" }, from: "2026-11-26", to: "2026-11-26", type: "custom", hours: 2 }],
+  },
+];
+
+export const DEFAULT_PROJECT_CALENDAR = "CAL-P-1";
+
+/**
  * kind: task | milestone
  * status: complete | active | planned
+ * calendar: the project calendar assigned to the activity (Help p.161–163)
  */
 const rawActivities = [
   { id: "A100", wbs: "1", name: { en: "Project kickoff", fa: "آغاز پروژه" }, duration: 1, pct: 100, start: "2026-09-21", finish: "2026-09-21", baselineFinish: "2026-09-21", float: 12, cost: 24000, status: "complete", critical: false, kind: "task" },
@@ -96,7 +157,7 @@ const ACTIVITY_NODE = {
   A600: "W6-1", A610: "W6-1", M700: "W6-2",
 };
 
-export const activities = rawActivities.map((a) => ({ ...a, node: ACTIVITY_NODE[a.id] }));
+export const activities = rawActivities.map((a) => ({ ...a, node: ACTIVITY_NODE[a.id], calendar: DEFAULT_PROJECT_CALENDAR }));
 
 /** Activity-code dictionary (project scope) and UDF values — synthetic. */
 export const activityCodeSets = [

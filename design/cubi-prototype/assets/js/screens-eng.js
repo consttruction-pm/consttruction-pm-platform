@@ -5,11 +5,12 @@
    ========================================================================== */
 
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
-import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes } from "./data.js";
+import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
 import { esc, icon, statusBadge, renderResources, renderCosts, renderProgress, renderCalendars, renderEngReports } from "./screens-core.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
+import { calendarBook, CAL_SCOPES } from "./calendars.js";
 
 const ENG_TABS = [
   ["wbs", "eng.tabWbs", "layers"],
@@ -688,10 +689,16 @@ function renderGantt(state) {
 
 /* ============================== Details ============================== */
 
-/** Pure CPM over the current link table; unconstrained starts are anchored at the stored plan. */
+/** Pure CPM over the current link table; unconstrained starts are anchored at the stored plan.
+    Each activity is computed on the calendar assigned to it (Help p.201), and a relationship lag on
+    the project calendar uses the project default calendar (Help p.296). With the shipped 5-day
+    project calendar the numbers are the ones accepted in package 5. */
 export function scheduleNow(eng) {
   const anchors = Object.fromEntries(activities.filter((a) => !eng.links.some((l) => l.to === a.id)).map((a) => [a.id, a.start]));
-  return computeSchedule(activities, eng.links, { start: project.start, anchors });
+  const book = calendarBook(calendars, activities);
+  return computeSchedule(activities, eng.links, {
+    start: project.start, anchors, calOf: (a) => book.calFor(a), lagCal: book.projectCal(),
+  });
 }
 
 function relRows(state, id, dir) {
@@ -723,9 +730,11 @@ function relLogic(state, a) {
       <p class="field-hint">${esc(t(L, "eng.logicCycle"))} ${esc(sched.cycle.join(" → "))}</p></div>`;
   }
   const c = sched.byId[a.id];
-  const report = logicReport(sched, activities);
+  const book = calendarBook(calendars, activities);
+  const calOf = (row) => book.calFor(row);
+  const report = logicReport(sched, activities, { calOf });
   const mine = report.conflicts.find((x) => x.id === a.id);
-  const delta = workdaysBetween(c.es, a.start);
+  const delta = workdaysBetween(c.es, a.start, calOf(a));
   const verdict = delta < 0
     ? t(L, "eng.logicConflict", { n: Math.abs(delta), date: fmtDateShort(L, c.es) })
     : delta > 0
@@ -809,12 +818,27 @@ function detailsBody(state, a, tab) {
     </div></div>`;
   }
   if (tab === "calendar") {
-    return `<div class="detail-section"><div class="detail-grid">
-      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "eng.tabCalendars"))}</div><div class="detail-field__value">${esc(d?.calendar ? tr(L, d.calendar) : project.calendar.en)}</div></div>
+    /* Help p.201: the activity's Calendar field chooses which calendar its duration is computed on.
+       The field writes through the session contract, and Finish follows the assigned working days. */
+    const book = calendarBook(calendars, activities);
+    const chosen = a.calendar || (book.defaultCal("project") || {}).id || "";
+    const cal = book.of(chosen);
+    const opts = CAL_SCOPES.flatMap((sc) => {
+      const list = book.scoped(sc);
+      if (!list.length) return [];
+      return [`<optgroup label="${esc(t(L, `eng.calScope_${sc}`))}">`]
+        .concat(list.map((c) => `<option value="${esc(c.id)}" ${c.id === chosen ? "selected" : ""}>${esc(tr(L, c.name))}${c.default ? ` · ${esc(t(L, "eng.calDefault"))}` : ""}</option>`))
+        .concat(["</optgroup>"]);
+    }).join("");
+    return `<div class="detail-section"><div class="detail-grid" data-cal-assigned="${esc(chosen)}" data-cal-source="${a.calendar ? "activity" : "project-default"}" data-cal-workdays="${cal ? cal.workweek.filter(Boolean).length : 0}" data-cal-hours="${cal ? cal.hoursPerDay : 0}" data-cal-exceptions="${cal ? book.exceptions(cal.id).length : 0}" data-cal-start="${esc(a.start)}" data-cal-finish="${esc(a.finish)}" data-cal-duration="${a.duration}">
+      <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "eng.tabCalendars"))}</span>
+        <select class="select" data-action="cal-assign-activity" data-id="${esc(a.id)}" aria-label="${esc(t(L, "eng.tabCalendars"))}">${opts}</select></label>
+      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "eng.workingDays"))}</div><div class="detail-field__value">${esc(fmtNum(L, cal ? cal.workweek.filter(Boolean).length : 0))} · ${esc(fmtNum(L, cal ? cal.hoursPerDay : 0))} ${esc(t(L, "eng.calPerDayShort"))}</div></div>
+      <div class="detail-field"><div class="detail-field__label">${esc(t(L, "eng.exceptions"))}</div><div class="detail-field__value">${esc(fmtNum(L, cal ? book.exceptions(cal.id).length : 0))}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "eng.dataDate"))}</div><div class="detail-field__value">${esc(fmtDate(L, project.dataDate))}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.start"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.start))}</div></div>
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.finish"))}</div><div class="detail-field__value">${esc(fmtDate(L, a.finish))}</div></div>
-    </div></div><div class="detail-section"><div class="context-note">${icon("calendar", "icon-sm")}<span>${esc(t(L, "eng.workingDays"))}</span></div></div>`;
+    </div></div><div class="detail-section"><div class="context-note">${icon("calendar", "icon-sm")}<span>${esc(t(L, "eng.calSessionNote"))}</span></div></div>`;
   }
   return `<div class="detail-section"><div class="detail-grid">
       <div class="detail-field"><div class="detail-field__label">${esc(t(L, "common.activityId"))}</div><div class="detail-field__value mono">${a.id}</div></div>
