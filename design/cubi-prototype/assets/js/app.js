@@ -726,14 +726,27 @@ function editedCellCount() {
   return Object.values(state.eng.edits).reduce((n, row) => n + Object.keys(row).length, 0);
 }
 
-function copySelection(mode = "copy") {
+function copySelection(mode = "copy", kind = "cells") {
   const L = state.lang;
   const ids = selectedEditIds();
   if (!ids.length) { toast(t(L, "eng.copy"), t(L, "eng.clipboardEmpty"), "warning"); return; }
   const rows = ids.map(actById).filter(Boolean);
-  const block = rows.map((a) => CLIP_FIELDS.map((f) => clipValue(a, f)));
+  if (!rows.length) { toast(t(L, "eng.copy"), t(L, "eng.clipboardEmpty"), "warning"); return; }
   const lines = rows.map((a) => [a.id, a.name.en, a.pct, a.cost].join("\t")).join("\n");
-  engClipboard = { mode, sourceIds: rows.map((a) => a.id), block, fields: [...CLIP_FIELDS], text: lines };
+  if (kind === "rows") {
+    /* Whole activities on the clipboard (Help p.208-209): Paste duplicates them, or moves them when the
+       clipboard came from Cut. The row payload carries the fields that define an activity, not a cell block. */
+    engClipboard = {
+      mode, kind: "rows", sourceIds: rows.map((a) => a.id), fields: [], text: lines,
+      rows: rows.map((a) => ({ name: { ...a.name }, node: a.node, kind: a.kind, duration: a.duration, start: a.start })),
+    };
+    copyText(lines, true);
+    if (mode === "cut") { pushUndo(); state.eng.clipMarked = rows.map((a) => a.id); render(); }
+    toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutActivities" : "eng.copiedActivities", { n: rows.length }), "success");
+    return;
+  }
+  const block = rows.map((a) => CLIP_FIELDS.map((f) => clipValue(a, f)));
+  engClipboard = { mode, kind: "cells", sourceIds: rows.map((a) => a.id), block, fields: [...CLIP_FIELDS], text: lines };
   copyText(lines, true);
   if (mode === "cut") { pushUndo(); state.eng.clipMarked = rows.map((a) => a.id); render(); }
   toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutRows" : "eng.copiedRows", { n: rows.length }), "success");
@@ -745,21 +758,70 @@ function pasteClipboard() {
   const ids = selectedEditIds();
   if (!ids.length) { toast(t(L, "eng.paste"), t(L, "eng.pasteNoTarget"), "warning"); return; }
   const moving = engClipboard.mode === "cut";
+  const rowsKind = engClipboard.kind === "rows";
   openDialog({
     title: t(L, "eng.paste"),
     subtitle: t(L, "common.sessionOnly"),
     iconName: "paste",
-    body: `<p>${esc(t(L, "eng.pasteSessionBody", { rows: ids.length, cols: engClipboard.fields.length, from: engClipboard.sourceIds.length }))}</p>
-      ${moving ? `<p class="secondary">${esc(t(L, "eng.pasteMoves"))}</p>` : ""}
-      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteSessionNote"))}</span></div>`,
+    body: rowsKind
+      ? `<p>${esc(t(L, "eng.pasteRowsBody", { n: engClipboard.rows.length, mode: t(L, moving ? "eng.cut" : "eng.copy") }))}</p>
+        ${moving ? `<p class="secondary">${esc(t(L, "eng.pasteRowsMoveNote"))}</p>` : ""}
+        <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteSessionNote"))}</span></div>`
+      : `<p>${esc(t(L, "eng.pasteSessionBody", { rows: ids.length, cols: engClipboard.fields.length, from: engClipboard.sourceIds.length }))}</p>
+        ${moving ? `<p class="secondary">${esc(t(L, "eng.pasteMoves"))}</p>` : ""}
+        <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteSessionNote"))}</span></div>`,
     confirmLabel: t(L, "eng.paste"),
     autofocus: "confirm",
     onConfirm: () => { applyPaste(ids); closeDialog(); },
   });
 }
 
+/* Paste of whole activities (Help p.208-209). Copy then Paste adds a duplicate of every copied activity
+   under the target's WBS element with a fresh ID; Cut then Paste moves the activities to that element
+   instead. Nothing is written outside the session and both paths are undoable. */
+function pasteActivityRows(targetIds) {
+  const L = state.lang;
+  const moving = engClipboard.mode === "cut";
+  const target = actById(targetIds[targetIds.length - 1]);
+  const node = target ? target.node : null;
+  const code = target && nodesById.get(node) ? nodesById.get(node).code : "";
+  let created = 0, moved = 0;
+  pushUndo();
+  engClipboard.rows.forEach((src, i) => {
+    if (moving) {
+      const a = actById(engClipboard.sourceIds[i]);
+      if (!a) return;
+      const to = node || a.node;
+      if (a.node !== to) { a.node = to; a.wbs = to; }
+      moved += 1;
+      return;
+    }
+    const model = actById(engClipboard.sourceIds[i]);
+    if (!model) return;
+    const copy = {
+      ...model, id: nextActivityId(), name: { ...src.name }, pct: 0, status: "planned",
+      critical: false, float: 0, node: node || src.node, kind: src.kind, duration: src.duration, start: src.start,
+    };
+    copy.wbs = copy.node;
+    copy.finish = finishOf(copy);
+    copy.baselineFinish = copy.finish;
+    activities.push(copy);
+    created += 1;
+  });
+  if (moving) {
+    state.eng.clipMarked = [];
+    engClipboard = { ...engClipboard, mode: "copy" };
+  }
+  rebuildModel();
+  render();
+  if (created) toast(t(L, "eng.paste"), t(L, "eng.pasteRowsDone", { n: created }), "success");
+  else if (moved) toast(t(L, "eng.paste"), t(L, "eng.pasteRowsMoved", { n: moved, code }), "success");
+  else toast(t(L, "eng.paste"), t(L, "eng.pasteRowsNoMove"), "warning");
+}
+
 function applyPaste(targetIds) {
   if (!engClipboard) return;
+  if (engClipboard.kind === "rows") return pasteActivityRows(targetIds);
   const before = snapshotRows([...targetIds, ...(engClipboard.mode === "cut" ? engClipboard.sourceIds : [])]);
   const snap = pushUndo();
   snap.rows = before;
@@ -1622,9 +1684,9 @@ function activityMenu(x, y, id) {
     { action: "relationships", label: t(L, "eng.tabRelationships"), icon: "network" },
     { action: "codes", label: t(L, "eng.codesTab"), icon: "tag" },
     { sep: true },
-    { action: "cut", label: t(L, "eng.cut"), icon: "cut" },
-    { action: "copy", label: t(L, "eng.copy"), icon: "cite" },
-    { action: "paste", label: t(L, "eng.paste"), icon: "paste", disabled: !engClipboard, title: engClipboard ? "" : t(L, "eng.clipboardEmpty") },
+    { action: "cut", label: t(L, "eng.cut"), icon: "cut", title: t(L, "eng.cutActivitiesHint") },
+    { action: "copy", label: t(L, "eng.copy"), icon: "cite", title: t(L, "eng.copyActivitiesHint") },
+    { action: "paste", label: t(L, "eng.paste"), icon: "paste", disabled: !engClipboard, title: engClipboard ? t(L, "eng.pasteActivitiesHint") : t(L, "eng.clipboardEmpty") },
     { action: "duplicate", label: t(L, "eng.duplicateActivity"), icon: "copy" },
     { action: "copyid", label: t(L, "eng.copyId"), icon: "cite" },
     { sep: true },
@@ -1674,7 +1736,7 @@ document.addEventListener("click", (e) => {
       else if (item.action === "copyid") copyText(meta.id);
       else if (item.action === "copy" || item.action === "cut") {
         state.eng.checked = [meta.id];
-        copySelection(item.action);
+        copySelection(item.action, "rows");
       } else if (item.action === "paste") {
         state.eng.checked = [meta.id];
         pasteClipboard();
