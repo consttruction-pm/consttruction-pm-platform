@@ -41,6 +41,37 @@
 .cmd-btn[aria-pressed="true"] { background: var(--cubi-bg-selected); color: var(--cubi-accent); border-color: var(--cubi-accent-border); }
 .cmd-btn[aria-pressed="true"] .icon { color: var(--cubi-accent); }
 .cmd-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* "Show Text Labels" off draws the icon-only bar the product documents (Help p.50, toolbar display
+   options). The visible label goes, the accessible name stays on aria-label, so a button is never
+   left without one. */
+.cmd-btn--icon { padding-inline: 5px; }
+.cmd-btn--icon .icon { color: var(--cubi-text-secondary); }
+
+/* Customize Bar (Help p.47–51): the two P6 lists — commands and what is on the bar — the four
+   operations beside them, and the two display options under them. */
+.bar-cols { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: start; }
+.bar-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bar-list {
+  display: flex; flex-direction: column; gap: 2px; max-height: 232px; overflow: auto; padding: 4px;
+  border: 1px solid var(--cubi-border-default); border-radius: var(--cubi-radius-sm);
+  background: var(--cubi-bg-sunken);
+}
+.bar-item {
+  display: inline-flex; align-items: center; gap: 6px; width: 100%; padding: 3px 6px;
+  border: 1px solid transparent; border-radius: var(--cubi-radius-sm);
+  background: transparent; color: var(--cubi-text-secondary); font: inherit; font-size: 11.5px;
+  cursor: pointer; text-align: start;
+}
+.bar-item:hover { background: var(--cubi-bg-hover); color: var(--cubi-text-primary); }
+.bar-item .icon { color: var(--cubi-text-tertiary); flex: none; }
+.bar-item.is-sel { background: var(--cubi-bg-selected); border-color: var(--cubi-accent-border); color: var(--cubi-accent); }
+.bar-item.is-sel .icon { color: var(--cubi-accent); }
+.bar-empty { padding: 6px; color: var(--cubi-text-tertiary); font-size: 11.5px; }
+.bar-actions { display: flex; flex-direction: column; gap: 4px; min-width: 112px; }
+@media (max-width: 760px) {
+  .bar-cols { grid-template-columns: 1fr; }
+  .bar-actions { flex-direction: row; flex-wrap: wrap; }
+}
 .cmd-add { height: 28px; margin-inline-start: 4px; }
 .cmd-add span { white-space: nowrap; }
 

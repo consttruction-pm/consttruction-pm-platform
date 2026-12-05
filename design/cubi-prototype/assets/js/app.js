@@ -7,7 +7,7 @@ import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
 import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines } from "./data.js";
 import { workingDaysBetween } from "./i18n.js";
 import { renderWorkbench, statusBadge, esc, icon } from "./screens-core.js";
-import { renderEngineering, renderActivityDrawer } from "./screens-eng.js";
+import { renderEngineering, renderActivityDrawer, cmdbarRegistry, cmdbarLabel } from "./screens-eng.js";
 import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes } from "./eng-model.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 
@@ -24,7 +24,7 @@ function writePrefs() {
   try {
     localStorage.setItem(PREF_KEY, JSON.stringify({
       theme: state.theme, lang: state.lang, density: state.density,
-      device: state.device, motion: state.settings.motion,
+      device: state.device, motion: state.settings.motion, cmdBar: state.cmdBar,
     }));
   } catch { /* storage may be unavailable on file:// — prototype still works */ }
 }
@@ -37,6 +37,9 @@ const state = {
   theme: params.get("theme") || stored.theme || "light",
   density: params.get("density") || stored.density || "compact",
   device: params.get("device") || stored.device || "desktop",
+  /* Command Bar customization lives with the other preferences (the product keeps it in the user's
+     preference file), not in the session view state: a reload must not silently restore the bar. */
+  cmdBar: { text: true, hidden: [], order: [], locked: false },
   settings: {
     motion: params.get("motion") ? params.get("motion") === "reduced" : (stored.motion ?? prefersReduced),
     focusRing: false,
@@ -81,6 +84,15 @@ const state = {
   assistant: { compact: false, asked: null },
   columnsOpen: false,
 };
+
+if (stored.cmdBar && typeof stored.cmdBar === "object") {
+  state.cmdBar = {
+    text: stored.cmdBar.text !== false,
+    hidden: Array.isArray(stored.cmdBar.hidden) ? stored.cmdBar.hidden.filter((x) => typeof x === "string") : [],
+    order: Array.isArray(stored.cmdBar.order) ? stored.cmdBar.order.filter((x) => typeof x === "string") : [],
+    locked: Boolean(stored.cmdBar.locked),
+  };
+}
 
 const ENG_VIEW_KEY = "cubi-design-proto:eng-view:v1";
 function readEngView() {
@@ -454,7 +466,7 @@ function bindGanttTimescaleDrag() {
 
 let dialogState = null;
 
-function openDialog({ title, subtitle, body, iconName = "info", tone = "", confirmLabel = t(state.lang, "common.confirm"), cancelLabel = t(state.lang, "common.cancel"), onConfirm, autofocus = "cancel", wide = false, hideCancel = false }) {
+function openDialog({ title, subtitle, body, iconName = "info", tone = "", confirmLabel = t(state.lang, "common.confirm"), cancelLabel = t(state.lang, "common.cancel"), onConfirm, autofocus = "cancel", wide = false, hideCancel = false, focus = null }) {
   closeMenu();
   dialogState = { onConfirm };
   const root = $("#dialog-root");
@@ -474,7 +486,9 @@ function openDialog({ title, subtitle, body, iconName = "info", tone = "", confi
         <button class="btn btn--sm btn--primary" type="button" data-action="dialog-confirm" data-autofocus="${autofocus === "confirm" || hideCancel}">${esc(confirmLabel)}</button>
       </div>
     </div>`;
-  const focusTarget = $(`[data-autofocus="true"]`, root) || $("button", root);
+  /* A dialog that rebuilds itself after each action (the Command Bar customizer) passes `focus` so the
+     control the user just used keeps focus instead of jumping to the footer button. */
+  const focusTarget = (focus ? $(focus, root) : null) || $(`[data-autofocus="true"]`, root) || $("button", root);
   setTimeout(() => focusTarget?.focus(), 20);
 }
 
@@ -802,6 +816,109 @@ function toggleToolbar(which) {
   state.eng.toolbars[which] = !state.eng.toolbars[which];
   saveEngView();
   render();
+}
+
+/* Tools ▸ Customize ▸ Toolbars, for the Engineering Command Bar (Help p.47–51): add a command to the
+   bar, take one off, move it inside its group, lock the positions, or return to the shipped bar.
+   The registry in screens-eng.js is the only source, so the dialog can never list a command the bar
+   does not draw. Choices are preferences — the product keeps them in the user's preference file — so
+   they survive a reload and are not part of the view Undo stack. */
+let barSel = null;
+
+const barSeqAll = () => {
+  const sub = state.route.sub || "activities";
+  const view = sub === "gantt" ? "gantt" : sub === "wbs" ? "wbs" : state.eng.view;
+  return cmdbarRegistry(state, sub, view);
+};
+function barSeq() {
+  const saved = Array.isArray(state.cmdBar.order) ? state.cmdBar.order : [];
+  const idx = (id) => { const i = saved.indexOf(id); return i < 0 ? 1e3 : i; };
+  return barSeqAll().slice().sort((a, b) => idx(a.id) - idx(b.id));
+}
+function barWrite() { writePrefs(); render(); }
+function barMaterialize() {
+  const saved = Array.isArray(state.cmdBar.order) ? state.cmdBar.order : [];
+  const seq = barSeq().map((c) => c.id);
+  state.cmdBar.order = [...seq, ...saved.filter((id) => !seq.includes(id))];
+}
+function barShow(id, show) {
+  if (!id) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barPickFirst"), "warning");
+  const hidden = new Set(state.cmdBar.hidden);
+  if (show) hidden.delete(id); else hidden.add(id);
+  /* One Engineering-wide preference, not one per sub-page: a command taken off the bar stays off
+     when the user walks to Baselines and back, so the list is kept as a set rather than trimmed to
+     the commands the current page happens to draw. */
+  state.cmdBar.hidden = Array.from(hidden);
+  barSel = { id, where: show ? "on" : "off" };
+  barWrite();
+  customizeBarDialog(`[data-action="bar-${show ? "add" : "remove"}"]`);
+}
+function barMove(id, dir) {
+  if (!id) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barPickFirst"), "warning");
+  if (state.cmdBar.locked) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barLocked"), "warning");
+  const seq = barSeq().filter((c) => !state.cmdBar.hidden.includes(c.id));
+  const i = seq.findIndex((c) => c.id === id);
+  if (i < 0) return;
+  let j = i + dir;
+  while (j >= 0 && j < seq.length && seq[j].group !== seq[i].group) j += dir;
+  if (j < 0 || j >= seq.length) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barEdge", { group: t(state.lang, seq[i].group) }), "info");
+  barMaterialize();
+  const a = state.cmdBar.order.indexOf(seq[i].id), b = state.cmdBar.order.indexOf(seq[j].id);
+  [state.cmdBar.order[a], state.cmdBar.order[b]] = [state.cmdBar.order[b], state.cmdBar.order[a]];
+  barWrite();
+  customizeBarDialog(`[data-action="bar-move"][data-dir="${dir}"]`);
+}
+function barReset() {
+  state.cmdBar = { text: true, hidden: [], order: [], locked: false };
+  barSel = null;
+  writePrefs();
+  render();
+  customizeBarDialog("[data-action=\"bar-reset\"]");
+  toast(t(state.lang, "eng.barReset"), t(state.lang, "eng.barResetDone"), "info");
+}
+
+function customizeBarDialog(focus = null) {
+  const L = state.lang;
+  const seq = barSeq();
+  const onBar = seq.filter((c) => !state.cmdBar.hidden.includes(c.id));
+  const offBar = seq.filter((c) => state.cmdBar.hidden.includes(c.id));
+  const picked = (c, where) => Boolean(barSel && barSel.id === c.id && barSel.where === where);
+  const item = (c, where) => `<button type="button" class="bar-item${picked(c, where) ? " is-sel" : ""}" data-action="bar-pick" data-cmd="${c.id}" data-where="${where}" aria-pressed="${picked(c, where)}">${icon(c.ic || "tool", "icon-xs")}<span>${esc(cmdbarLabel(state, c))}</span></button>`;
+  const list = (items, where) => `<div class="bar-list" data-bar-list="${where}" role="group" aria-label="${esc(t(L, where === "on" ? "eng.barOnBar" : "eng.barCommands"))}">${items.length ? items.map((c) => item(c, where)).join("") : `<span class="bar-empty">${esc(t(L, "eng.barEmpty"))}</span>`}</div>`;
+  const selOn = barSel && barSel.where === "on" ? barSel.id : null;
+  const selOff = barSel && barSel.where === "off" ? barSel.id : null;
+  const why = state.cmdBar.locked ? t(L, "eng.barLocked") : "";
+  /* Only a disabled button carries a reason; an enabled one must not ship an empty title attribute. */
+  const ttl = (v) => (v ? ` title="${esc(v)}"` : "");
+  openDialog({
+    title: t(L, "eng.customizeBar"),
+    subtitle: t(L, "eng.customizeBarNote"),
+    iconName: "gear",
+    wide: true,
+    focus,
+    body: `<div class="bar-cols">
+      <div class="bar-col"><span class="caps-label">${esc(t(L, "eng.barCommands"))}</span>${list(offBar, "off")}</div>
+      <div class="bar-col"><span class="caps-label">${esc(t(L, "eng.barOnBar"))} · ${onBar.length}</span>${list(onBar, "on")}</div>
+      <div class="bar-actions stack">
+        <button class="btn btn--sm" type="button" data-action="bar-add" ${selOff ? "" : "disabled"}${ttl(selOff ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barAdd"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-remove" ${selOn ? "" : "disabled"}${ttl(selOn ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barRemove"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-move" data-dir="-1" ${selOn && !state.cmdBar.locked ? "" : "disabled"}${ttl(state.cmdBar.locked ? why : selOn ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barMoveUp"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-move" data-dir="1" ${selOn && !state.cmdBar.locked ? "" : "disabled"}${ttl(state.cmdBar.locked ? why : selOn ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barMoveDown"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-reset">${esc(t(L, "eng.barReset"))}</button>
+      </div>
+    </div>
+    <div class="stack" style="margin-top:12px">
+      <label class="check"><input type="checkbox" data-action="bar-text" data-field="barText" ${state.cmdBar.text ? "checked" : ""} />${esc(t(L, "eng.barTextLabels"))}</label>
+      <label class="check"><input type="checkbox" data-action="bar-lock" data-field="barLock" ${state.cmdBar.locked ? "checked" : ""} />${esc(t(L, "eng.barLock"))}</label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.barPrefNote"))}</span></div>`,
+    confirmLabel: t(L, "common.apply"),
+    onConfirm: (data) => {
+      state.cmdBar.text = Boolean(data.barText);
+      state.cmdBar.locked = Boolean(data.barLock);
+      barWrite();
+    },
+  });
 }
 
 function shownActivities() {
@@ -1277,6 +1394,12 @@ document.addEventListener("click", (e) => {
     case "paste": pasteClipboard(); break;
     case "delete": deleteSelection(); break;
     case "toolbars": toolbarsDialog(); break;
+    case "customize-bar": barSel = null; customizeBarDialog(); break;
+    case "bar-pick": barSel = { id: el.dataset.cmd, where: el.dataset.where }; customizeBarDialog(`[data-cmd="${el.dataset.cmd}"][data-where="${el.dataset.where}"]`); break;
+    case "bar-add": barShow(barSel && barSel.id, true); break;
+    case "bar-remove": barShow(barSel && barSel.id, false); break;
+    case "bar-move": barMove(barSel && barSel.id, Number(el.dataset.dir)); break;
+    case "bar-reset": barReset(); break;
     case "toggle-toolbar": toggleToolbar(el.dataset.bar); break;
     case "activity-codes": activityCodesDialog(); break;
     case "udf": udfDialog(); break;
@@ -1531,6 +1654,12 @@ document.addEventListener("change", (e) => {
   } else if (el.matches('[data-action="assumption"]')) {
     state.scenario.assumptions[el.dataset.id] = el.checked;
     render();
+  } else if (el.matches('[data-action="bar-text"]') || el.matches('[data-action="bar-lock"]')) {
+    /* The customiser applies every choice as it is made, so these two ticks are not batched until
+       Apply: the dialog rebuilds itself on Add/Remove/Move, and a batched value would vanish with it. */
+    if (el.matches('[data-action="bar-text"]')) state.cmdBar.text = el.checked; else state.cmdBar.locked = el.checked;
+    barWrite();
+    customizeBarDialog(`[data-action="${el.dataset.action}"]`);
   } else if (el.matches("#lang-select")) {
     state.lang = el.value;
     writePrefs();

@@ -115,66 +115,103 @@ function legacyBar(state, sub) {
 
 /* ============================== Command bar ============================== */
 
-const CMD = (state, { action, key, ic, pressed, disabled, title, data = "" }) => {
+const CMD = (state, { id, action, key, ic, pressed, disabled, title, data = "" }) => {
   const L = state.lang;
-  return `<button class="cmd-btn" type="button" data-action="${action}" ${data} ${pressed != null ? `aria-pressed="${pressed}"` : ""} ${disabled ? "disabled" : ""} ${title ? `title="${esc(title)}"` : ""} aria-label="${esc(t(L, key))}">${icon(ic, "icon-xs")}<span>${esc(t(L, key))}</span></button>`;
+  const text = cmdBar(state).text;
+  return `<button class="cmd-btn${text ? "" : " cmd-btn--icon"}" type="button" data-action="${action}" data-cmd="${id || action}" ${data} ${pressed != null ? `aria-pressed="${pressed}"` : ""} ${disabled ? "disabled" : ""} ${title ? `title="${esc(title)}"` : ""} aria-label="${esc(t(L, key))}">${icon(ic, "icon-xs")}${text ? `<span>${esc(t(L, key))}</span>` : ""}</button>`;
 };
+
+/* P6 edits its own bars through Tools ▸ Customize ▸ Toolbars: which commands sit on the bar, in
+   which order, whether they carry a text label, and a lock on their position. The registry below is
+   the single source for all of that — the bar renders from it and the Customize dialog edits it, so
+   the two can never disagree. Choices are stored as a preference on this device, the way the
+   product keeps them in the user's preference file, and a reset returns the shipped bar. */
+export const cmdBar = (state) => (state.cmdBar && typeof state.cmdBar === "object" ? state.cmdBar : { text: true, hidden: [], order: [], locked: false });
+
+export function cmdbarRegistry(state, sub, view) {
+  const schedule = ["activities", "gantt", "wbs"].includes(sub);
+  const edit = [
+    { id: "undo", group: "common.edit", label: "eng.undo", action: "undo", ic: "history" },
+    { id: "cut", group: "common.edit", label: "eng.cut", action: "cut", ic: "cut" },
+    { id: "copy", group: "common.edit", label: "eng.copy", action: "copy", ic: "cite" },
+    { id: "paste", group: "common.edit", label: "eng.paste", action: "paste", ic: "paste", args: (s) => ({ title: t(s.lang, "eng.pasteSession") }) },
+    { id: "delete", group: "common.edit", label: "eng.delete", action: "delete", ic: "trash", args: (s) => ({ title: t(s.lang, "eng.deleteSession") }) },
+  ];
+  const viewGroup = schedule
+    ? [
+      { id: "eng-view-table", group: "eng.commandView", label: "eng.viewTable", action: "eng-view", ic: "table", args: () => ({ pressed: view === "table" || view === "wbs", data: 'data-view="table"' }) },
+      { id: "eng-view-split", group: "eng.commandView", label: "eng.viewSplit", action: "eng-view", ic: "split", args: () => ({ pressed: view === "split", data: 'data-view="split"' }) },
+      { id: "eng-view-gantt", group: "eng.commandView", label: "eng.viewGantt", action: "eng-view", ic: "gantt", args: () => ({ pressed: view === "gantt", data: 'data-view="gantt"' }) },
+      { id: "toggle-details", group: "eng.commandView", label: (s) => (s.eng.detailsOpen ? "eng.hideDetails" : "eng.showDetails"), action: "toggle-details", ic: "panel", args: (s) => ({ pressed: s.eng.detailsOpen }) },
+      { id: "toolbars", group: "eng.commandView", label: "eng.toolbars", action: "toolbars", ic: "layers" },
+      { id: "customize-bar", group: "eng.commandView", label: "eng.customizeBar", action: "customize-bar", ic: "gear" },
+    ]
+    : [
+      { id: "back-schedule", group: "eng.commandView", label: "eng.tabActivities", action: "back-schedule", ic: "table" },
+      { id: "baselines", group: "eng.commandView", label: "eng.tabBaselines", action: "baselines", ic: "flag" },
+      { id: "relationships", group: "eng.commandView", label: "eng.tabRelationships", action: "relationships", ic: "network" },
+      { id: "toolbars", group: "eng.commandView", label: "eng.toolbars", action: "toolbars", ic: "layers" },
+      { id: "customize-bar", group: "eng.commandView", label: "eng.customizeBar", action: "customize-bar", ic: "gear" },
+    ];
+  if (!schedule) {
+    return [...edit, ...viewGroup,
+      { id: "activity-codes", group: "eng.commandData", label: "eng.activityCodes", action: "activity-codes", ic: "tag" },
+      { id: "udf", group: "eng.commandData", label: "eng.udf", action: "udf", ic: "grid" },
+      { id: "add-activity", group: "eng.commandData", label: "eng.addActivity", action: "add-activity", ic: "plus" },
+    ];
+  }
+  return [...edit, ...viewGroup,
+    { id: "activity-codes", group: "eng.commandData", label: "eng.activityCodes", action: "activity-codes", ic: "tag" },
+    { id: "udf", group: "eng.commandData", label: "eng.udf", action: "udf", ic: "grid" },
+    { id: "baselines", group: "eng.commandData", label: "eng.tabBaselines", action: "baselines", ic: "flag" },
+    { id: "relationships", group: "eng.commandData", label: "eng.tabRelationships", action: "relationships", ic: "network" },
+    { id: "bar-styles", group: "eng.commandFormat", label: "eng.barStyles", action: "bar-styles", ic: "palette" },
+    { id: "group-sort", group: "eng.commandFormat", label: "eng.groupAndSort", action: "group-sort", ic: "filter" },
+    { id: "columns", group: "eng.commandFormat", label: "common.columns", action: "columns", ic: "columns" },
+    { id: "filters", group: "eng.commandFormat", label: "eng.filters", action: "filters", ic: "filter" },
+    { id: "expand-all", group: "eng.commandSchedule", label: "eng.expandAll", action: "expand-all", ic: "expand" },
+    { id: "collapse-all", group: "eng.commandSchedule", label: "eng.collapseAll", action: "collapse-all", ic: "collapse" },
+    { id: "add-activity", group: "eng.commandSchedule", label: "eng.addActivity", action: "add-activity", ic: "plus" },
+    { id: "ask-ai", group: "eng.commandSchedule", label: "eng.askAi", ic: "spark", html: (s) => `<button class="btn btn--sm btn--primary cmd-add" type="button" data-action="open-assistant" data-cmd="ask-ai" aria-label="${esc(t(s.lang, "eng.askAi"))}">${icon("spark", "icon-xs")}${cmdBar(s).text ? `<span>${esc(t(s.lang, "eng.askAi"))}</span>` : ""}</button>` },
+  ];
+}
+
+/* The label a command shows in the bar and in the Customize dialog — one resolver, so a command can
+   never be named differently in the two places. */
+export const cmdbarLabel = (state, c) => t(state.lang, typeof c.label === "function" ? c.label(state) : c.label);
+
+function barButton(state, c) {
+  if (c.html) return c.html(state);
+  return CMD(state, { id: c.id, action: c.action, key: typeof c.label === "function" ? c.label(state) : c.label, ic: c.ic, ...(c.args ? c.args(state) : {}) });
+}
+
+/* Effective bar order: the saved sequence when the user has moved something, otherwise the shipped
+   declaration order. Moves are materialised into the full id list so the index is always defined. */
+export function cmdbarOrder(state, list) {
+  const saved = Array.isArray(cmdBar(state).order) ? cmdBar(state).order : [];
+  const index = (id) => { const i = saved.indexOf(id); return i < 0 ? 1e3 : i; };
+  return list.filter((c) => !(cmdBar(state).hidden || []).includes(c.id))
+    .slice()
+    .sort((a, b) => index(a.id) - index(b.id));
+}
 
 function renderCommandBar(state, sub, view) {
   const L = state.lang;
   const tb = state.eng.toolbars || { command: true, filter: true, view: true };
   const schedule = ["activities", "gantt", "wbs"].includes(sub);
   if (!tb.command) return tb.filter && schedule ? renderScheduleToolbar(state) : "";
-  const viewGroup = schedule ? `<div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "eng.commandView"))}</span>
-      ${CMD(state, { action: "eng-view", key: "eng.viewTable", ic: "table", pressed: view === "table" || (view === "wbs"), data: 'data-view="table"' })}
-      ${CMD(state, { action: "eng-view", key: "eng.viewSplit", ic: "split", pressed: view === "split", data: 'data-view="split"' })}
-      ${CMD(state, { action: "eng-view", key: "eng.viewGantt", ic: "gantt", pressed: view === "gantt", data: 'data-view="gantt"' })}
-      ${CMD(state, { action: "toggle-details", key: state.eng.detailsOpen ? "eng.hideDetails" : "eng.showDetails", ic: "panel", pressed: state.eng.detailsOpen })}
-      ${CMD(state, { action: "toolbars", key: "eng.toolbars", ic: "layers" })}
-    </div>` : "";
-  const editGroup = `<div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "common.edit"))}</span>
-      ${CMD(state, { action: "undo", key: "eng.undo", ic: "history" })}
-      ${CMD(state, { action: "cut", key: "eng.cut", ic: "cut" })}
-      ${CMD(state, { action: "copy", key: "eng.copy", ic: "cite" })}
-      ${CMD(state, { action: "paste", key: "eng.paste", ic: "paste", title: t(L, "eng.pasteSession") })}
-      ${CMD(state, { action: "delete", key: "eng.delete", ic: "trash", title: t(L, "eng.deleteSession") })}
-    </div>`;
-  const dataGroup = schedule ? `<div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "eng.commandData"))}</span>
-      ${CMD(state, { action: "activity-codes", key: "eng.activityCodes", ic: "tag" })}
-      ${CMD(state, { action: "udf", key: "eng.udf", ic: "grid" })}
-      ${CMD(state, { action: "baselines", key: "eng.tabBaselines", ic: "flag" })}
-      ${CMD(state, { action: "relationships", key: "eng.tabRelationships", ic: "network" })}
-    </div>
-    <div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "eng.commandFormat"))}</span>
-      ${CMD(state, { action: "bar-styles", key: "eng.barStyles", ic: "palette" })}
-      ${CMD(state, { action: "group-sort", key: "eng.groupAndSort", ic: "filter" })}
-      ${CMD(state, { action: "columns", key: "common.columns", ic: "columns" })}
-      ${CMD(state, { action: "filters", key: "eng.filters", ic: "filter" })}
-    </div>
-    <div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "eng.commandSchedule"))}</span>
-      ${CMD(state, { action: "expand-all", key: "eng.expandAll", ic: "expand" })}
-      ${CMD(state, { action: "collapse-all", key: "eng.collapseAll", ic: "collapse" })}
-      ${CMD(state, { action: "add-activity", key: "eng.addActivity", ic: "plus" })}
-      <button class="btn btn--sm btn--primary cmd-add" type="button" data-action="open-assistant">${icon("spark", "icon-xs")}<span>${esc(t(L, "eng.askAi"))}</span></button>
-    </div>` : `<div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "eng.commandView"))}</span>
-      ${CMD(state, { action: "back-schedule", key: "eng.tabActivities", ic: "table" })}
-      ${CMD(state, { action: "baselines", key: "eng.tabBaselines", ic: "flag" })}
-      ${CMD(state, { action: "relationships", key: "eng.tabRelationships", ic: "network" })}
-    </div>
-    <div class="cmdbar__group">
-      <span class="cmdbar__label">${esc(t(L, "eng.commandData"))}</span>
-      ${CMD(state, { action: "activity-codes", key: "eng.activityCodes", ic: "tag" })}
-      ${CMD(state, { action: "udf", key: "eng.udf", ic: "grid" })}
-      ${CMD(state, { action: "add-activity", key: "eng.addActivity", ic: "plus" })}
-    </div>`;
+  const list = cmdbarOrder(state, cmdbarRegistry(state, sub, view));
+  const groups = [];
+  for (const c of list) {
+    let g = groups.find((x) => x.key === c.group);
+    if (!g) { g = { key: c.group, items: [] }; groups.push(g); }
+    g.items.push(c);
+  }
   return `<div class="cmdbar" role="toolbar" aria-label="${esc(t(L, "eng.commandBar"))}">
-    ${editGroup}${viewGroup}${dataGroup}
+    ${groups.map((g) => `<div class="cmdbar__group">
+      <span class="cmdbar__label">${esc(t(L, g.key))}</span>
+      ${g.items.map((c) => barButton(state, c)).join("")}
+    </div>`).join("")}
   </div>
   ${schedule && tb.filter ? renderScheduleToolbar(state) : ""}`;
 }
