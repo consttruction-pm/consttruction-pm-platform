@@ -22,6 +22,7 @@ from .p6_data_limits import (
     DATA_LIMIT_RANGES,
     DataLimits,
 )
+from .p6_general_settings import GeneralSettings, P6GeneralSettingError
 from .p6_id_lengths import ID_LENGTH_KINDS, IdLengths
 from .p6_time_periods import (
     TIME_PERIOD_ABBREVIATION_KINDS,
@@ -324,6 +325,11 @@ class AdministrationPreferences:
     # database stores, plus the checkbox that lets an assigned calendar override
     # them. One JSON cell again, for the same reason as the two tabs above it.
     time_periods: TimePeriods = field(default_factory=TimePeriods.defaults)
+    # G57530-01 §4 pp. 37-38: the General tab of the same dialog holds the global code
+    # separator, the day the calendar week begins and the default duration for new
+    # activities in all projects. One JSON cell again, for the same reason as the three
+    # tabs above it.
+    general_settings: GeneralSettings = field(default_factory=GeneralSettings.defaults)
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -422,6 +428,14 @@ class AdministrationPreferences:
                 raise AdministrationPersistenceError(
                     "INVALID_ADMIN_TIME_PERIOD_ABBREVIATION"
                 )
+        # The General tab (G57530-01 §4 pp. 37-38, G57535-02 p. 593) validates through its
+        # own module so a refusal names the field that broke: a separator longer than one
+        # character, a weekday the dialog never offers, or a duration outside the rule the
+        # stored activity already applies cannot reach the row.
+        try:
+            self.general_settings.validate()
+        except P6GeneralSettingError as exc:
+            raise AdministrationPersistenceError(exc.code) from exc
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -438,6 +452,7 @@ class AdministrationPreferences:
             "id_lengths": self.id_lengths.as_dict(),
             "data_limits": self.data_limits.as_dict(),
             "time_periods": self.time_periods.as_dict(),
+            "general_settings": self.general_settings.as_dict(),
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1123,6 +1138,7 @@ class SQLiteAdministrationStore:
                 id_lengths TEXT NOT NULL DEFAULT '{}',
                 data_limits TEXT NOT NULL DEFAULT '{}',
                 time_periods TEXT NOT NULL DEFAULT '{}',
+                general_settings TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1230,6 +1246,14 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN time_periods TEXT NOT NULL DEFAULT '{}'"
             )
+        # The General tab (G57530-01 §4 pp. 37-38) rides the same row, and a database
+        # written before it converges the same way: a stored row predating the tab reads
+        # as an unset tab, which is CUBI's behaviour today.
+        if "general_settings" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN general_settings TEXT NOT NULL DEFAULT '{}'"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1255,7 +1279,8 @@ class SQLiteAdministrationStore:
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, revision, updated_at, updated_by,
-                      id_lengths, data_limits, time_periods
+                      id_lengths, data_limits, time_periods,
+                      general_settings
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1281,6 +1306,7 @@ class SQLiteAdministrationStore:
             id_lengths=IdLengths.from_json(row[11]),
             data_limits=DataLimits.from_json(row[12]),
             time_periods=TimePeriods.from_json(row[13]),
+            general_settings=GeneralSettings.from_json(row[14]),
         )
 
     def write_preferences(
@@ -1314,8 +1340,8 @@ class SQLiteAdministrationStore:
                         wbs_category_name, view_currency,
                         password_policy_enabled, revision, updated_at,
                         updated_by, id_lengths, data_limits,
-                        time_periods)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        time_periods, general_settings)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1328,6 +1354,7 @@ class SQLiteAdministrationStore:
                        id_lengths = excluded.id_lengths,
                        data_limits = excluded.data_limits,
                        time_periods = excluded.time_periods,
+                       general_settings = excluded.general_settings,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1348,6 +1375,7 @@ class SQLiteAdministrationStore:
                     preferences.id_lengths.to_json(),
                     preferences.data_limits.to_json(),
                     preferences.time_periods.to_json(),
+                    preferences.general_settings.to_json(),
                 ),
             )
             self._append_audit(
@@ -1375,6 +1403,7 @@ class SQLiteAdministrationStore:
             id_lengths=preferences.id_lengths,
             data_limits=preferences.data_limits,
             time_periods=preferences.time_periods,
+            general_settings=preferences.general_settings,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2195,6 +2224,7 @@ class PostgresAdministrationStore:
                 id_lengths TEXT NOT NULL DEFAULT '{}',
                 data_limits TEXT NOT NULL DEFAULT '{}',
                 time_periods TEXT NOT NULL DEFAULT '{}',
+                general_settings TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2280,6 +2310,8 @@ class PostgresAdministrationStore:
             " EXISTS data_limits TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS time_periods TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS general_settings TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -2294,7 +2326,8 @@ class PostgresAdministrationStore:
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, revision, updated_at, updated_by,
-                      id_lengths, data_limits, time_periods
+                      id_lengths, data_limits, time_periods,
+                      general_settings
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2320,6 +2353,7 @@ class PostgresAdministrationStore:
             id_lengths=IdLengths.from_json(row[11]),
             data_limits=DataLimits.from_json(row[12]),
             time_periods=TimePeriods.from_json(row[13]),
+            general_settings=GeneralSettings.from_json(row[14]),
         )
 
     def write_preferences(
@@ -2344,9 +2378,10 @@ class PostgresAdministrationStore:
                     date_display, decimal_places, fiscal_year_start_month,
                     wbs_category_name, view_currency,
                     password_policy_enabled, revision, updated_at, updated_by,
-                    id_lengths, data_limits, time_periods)
+                    id_lengths, data_limits, time_periods,
+                    general_settings)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                       %s)
+                       %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2359,6 +2394,7 @@ class PostgresAdministrationStore:
                    id_lengths = EXCLUDED.id_lengths,
                    data_limits = EXCLUDED.data_limits,
                    time_periods = EXCLUDED.time_periods,
+                   general_settings = EXCLUDED.general_settings,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2380,6 +2416,7 @@ class PostgresAdministrationStore:
                 preferences.id_lengths.to_json(),
                 preferences.data_limits.to_json(),
                 preferences.time_periods.to_json(),
+                preferences.general_settings.to_json(),
                 expected_revision,
             ),
         )
@@ -2412,6 +2449,7 @@ class PostgresAdministrationStore:
             id_lengths=preferences.id_lengths,
             data_limits=preferences.data_limits,
             time_periods=preferences.time_periods,
+            general_settings=preferences.general_settings,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

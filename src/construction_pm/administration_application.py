@@ -28,6 +28,7 @@ from .application.authorization import (
 )
 from .backend_p0.transactions import TransactionManager
 from .p6_data_limits import P6DataLimitError
+from .p6_general_settings import P6GeneralSettingError
 from .p6_id_lengths import P6IdLengthError
 from .p6_time_periods import P6TimePeriodError
 
@@ -575,6 +576,10 @@ class AdministrationApplicationService:
                 # category rename or a view-currency choice carries its conversion factors
                 # and its checkbox instead of resetting them (G57530-01 §4 p. 39).
                 time_periods=current.time_periods,
+                # And the General tab, for the same reason: a row rebuilt by a category
+                # rename or a view-currency choice keeps its separator, its starting day and
+                # its default duration instead of resetting them (G57530-01 §4 pp. 37-38).
+                general_settings=current.general_settings,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -758,6 +763,10 @@ class AdministrationApplicationService:
                 # category rename or a view-currency choice carries its conversion factors
                 # and its checkbox instead of resetting them (G57530-01 §4 p. 39).
                 time_periods=current.time_periods,
+                # And the General tab, for the same reason: a row rebuilt by a category
+                # rename or a view-currency choice keeps its separator, its starting day and
+                # its default duration instead of resetting them (G57530-01 §4 pp. 37-38).
+                general_settings=current.general_settings,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -909,6 +918,12 @@ class AdministrationApplicationService:
             # G57530-01 §4 p. 39 puts the Hours per Time Period section on the
             # Time Periods tab and G57535-02 p. 607 ranges each field, so a refused
             # factor names its field instead of a form-level request error.
+            category = "validation"
+            code = error.code
+        elif isinstance(error, P6GeneralSettingError):
+            # G57530-01 §4 pp. 37-38 puts the Code Separator, Starting Day of Week and
+            # Activity Duration sections on the General tab, and G57535-02 p. 593 lists
+            # them, so a refusal names its field instead of a form-level error.
             category = "validation"
             code = error.code
         elif isinstance(error, AdministrationPersistenceError):
