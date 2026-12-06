@@ -5756,6 +5756,21 @@ class ProjectLifecycleHttpRoutes:
                                                 user_id=user_id,
                                             )
                                         )
+                                elif len(parts) == 3 and parts[2] == "project-access":
+                                    if method == "GET":
+                                        # The Project Access tab itself (G57530-01
+                                        # pp. 59, 75, 77): one row per OBS element
+                                        # with its project profile, the projects that
+                                        # element governs, and the elements still free
+                                        # for the Assign button.
+                                        return _admin_reply(
+                                            self._administration_api.user_project_access(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                            )
+                                        )
                                 elif len(parts) == 3 and parts[2] == "password":
                                     if method in {"PUT", "PATCH"}:
                                         return _admin_reply(

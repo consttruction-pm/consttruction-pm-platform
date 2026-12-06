@@ -948,6 +948,61 @@ class SecurityProfileStore:
             )
         ]
 
+    def project_records(self, tenant_id: str) -> list[tuple[str, str, str]]:
+        """(project_id, name, obs_id) for the projects this tenant has.
+
+        The Project Access tab prints project rows, not bare ids (p. 75, step 4), so
+        the name travels with the id. The read is tolerant of a database with no
+        project table, exactly like :meth:`projects_at_obs`.
+        """
+
+        return [
+            (str(row[0]), str(row[1] or ""), str(row[2] or ""))
+            for row in self._optional_rows(
+                f"SELECT project_id, name, obs_id FROM {self._project_table()}"
+                " WHERE tenant_id = ? ORDER BY project_id",
+                (tenant_id,),
+            )
+        ]
+
+    def obs_elements(self, tenant_id: str) -> list[tuple[str, str]]:
+        """(obs_id, name) of every element - the list p. 77 step 4 opens.
+
+        "Click Assign. Double-click the OBS element to which you want to grant
+        access, then click Close": the dialog the guide describes is a pick from the
+        element structure, so the structure is what this returns.
+        """
+
+        return [
+            (str(row[0]), str(row[1] or ""))
+            for row in self._optional_rows(
+                "SELECT obs_id, name FROM p6_obs_node WHERE tenant_id = ?"
+                " ORDER BY obs_id",
+                (tenant_id,),
+            )
+        ]
+
+    def account_names(self, tenant_id: str, user_ids: Sequence[str]) -> dict[str, str]:
+        """Personal names for accounts this store does not own (p. 75's manager label).
+
+        ``identity_users`` belongs to the session store; a database without it, or a
+        manager id that was never an account, simply returns no name, and the caller
+        keeps the id it is keyed on.
+        """
+
+        wanted = [str(user_id) for user_id in user_ids if str(user_id)]
+        if not wanted:
+            return {}
+        marks = ", ".join("?" for _ in wanted)
+        return {
+            str(row[0]): str(row[1] or "")
+            for row in self._optional_rows(
+                "SELECT user_id, display_name FROM identity_users WHERE tenant_id = ?"
+                f" AND user_id IN ({marks})",
+                (tenant_id, *wanted),
+            )
+        }
+
     def module_access(self, tenant_id: str, user_id: str) -> dict[str, bool]:
         return {
             str(row[0]): bool(row[1])
@@ -1703,6 +1758,148 @@ class SecurityProfileService:
         if target.is_platform_owner:
             return {key: True for key in MODULE_KEYS}
         return {key: bool(stored.get(key, False)) for key in MODULE_KEYS}
+
+    def project_access(self, target: TargetUser) -> dict[str, Any]:
+        """The Project Access tab of the Users window, as the guide describes it.
+
+        Two pages define the row set. p. 59, step 5: "On the Project Access tab,
+        click Assign to assign the user to an OBS element (responsible manager),
+        then select an existing project security profile." p. 75, step 4: "To remove
+        the user's current access to project information associated with a specific
+        responsible manager, select the manager, then click Remove. To grant the user
+        access to project information associated with a specific responsible
+        manager, click Assign. Double-click the OBS element to which you want to
+        grant access, then click Close. To change the user's security profile for a
+        project, double-click the security profile you want to change, then select a
+        new project profile."
+
+        So a row is ``(OBS element, project profile)``, labelled by that element's
+        responsible manager, and its width is the projects that name the element
+        (p. 60: the privileges "apply only to those elements of the EPS that are
+        assigned to the OBS element/responsible manager you selected"; the exact-
+        element boundary is D-49). p. 78's Note then bounds the whole tab: "A user is
+        not required to have a profile for every OBS element. However, unless a
+        user's global profile is Admin Superuser, a user cannot access project
+        information without a project profile." That is why ``access`` states a mode
+        and a reason instead of leaving a caller to infer both from the row count,
+        and why an Admin Superuser is reported against every project (p. 61: the
+        profile allows "complete access to all global information and all projects").
+        The platform owner is exempt from any stored restriction (D-44).
+
+        CUBI's narrower per-project grants are listed beside the element rows rather
+        than merged into them: they are the same tab answer for a database where the
+        assignment was made project by project, and :meth:`assigned_profile_ids`
+        already unions the two key shapes.
+        """
+
+        element_rows = self.store.obs_assignments(target.tenant_id, target.user_id)
+        held = {obs_id for obs_id, _profile in element_rows}
+        projects = self.store.project_records(target.tenant_id)
+        project_names = {project_id: name for project_id, name, _obs in projects}
+        by_element: dict[str, list[dict[str, str]]] = {}
+        for project_id, _name, obs_id in projects:
+            by_element.setdefault(obs_id, []).append(
+                {"project_id": project_id, "name": project_names[project_id]}
+            )
+        elements = {
+            obs_id: self.store.obs_element(target.tenant_id, obs_id)
+            for obs_id, _profile in element_rows
+        }
+        names = self.store.account_names(
+            target.tenant_id,
+            [element["manager_user_id"] for element in elements.values()],
+        )
+        has_elements = self.store.obs_table_present()
+        rows: list[dict[str, Any]] = []
+        for obs_id, profile_id in element_rows:
+            element = elements[obs_id]
+            manager_id = element["manager_user_id"]
+            profile = self.store.get_profile(target.tenant_id, profile_id)
+            rows.append(
+                {
+                    "obs_id": obs_id,
+                    "element": element,
+                    # A row outlives its element only in CUBI: the guide never says
+                    # what the tab shows when the OBS element was deleted
+                    # (pp. 59/75/77 are silent), so the row is reported as stored and
+                    # flagged. It keeps the projects that name the id, because that is
+                    # what :meth:`SecurityProfileStore.projects_at_obs` - and therefore
+                    # :meth:`assigned_profile_ids` - actually grants; hiding them here
+                    # would make the tab disagree with the gate.
+                    "element_missing": bool(has_elements)
+                    and not self.store.obs_element_exists(target.tenant_id, obs_id),
+                    "responsible_manager": {
+                        "user_id": manager_id,
+                        "personal_name": names.get(manager_id, ""),
+                    },
+                    "profile": {
+                        "profile_id": profile_id,
+                        "name": profile.name if profile else "",
+                        "is_builtin": bool(profile.is_builtin) if profile else False,
+                        "is_project_superuser": profile_id == SUPERUSER_PROJECT_PROFILE_ID,
+                    },
+                    "governs_projects": list(by_element.get(obs_id, [])),
+                    "page": 75,
+                }
+            )
+        assignments = self.store.assignments(target.tenant_id, target.user_id)
+        project_rows = [
+            {
+                "project_id": project_id,
+                "name": project_names.get(project_id, ""),
+                "profile_id": profile_id,
+            }
+            for scope, project_id, profile_id in assignments
+            if scope == PROJECT_SCOPE and project_id
+        ]
+        governed = {
+            item["project_id"]
+            for row in rows
+            for item in row["governs_projects"]
+        } | {row["project_id"] for row in project_rows}
+        all_projects = sorted(pid for pid, _name, _obs in projects)
+        global_ids = self.assigned_profile_ids(target, GLOBAL_SCOPE)
+        if target.is_platform_owner:
+            # The owner exemption is CUBI's own invariant (D-44), not a clause of the
+            # guide, so it carries the decision id instead of a page number.
+            mode, reason, page, decision = "all-projects", "platform-owner", 0, "D-44"
+        elif holds_admin_superuser_profile(global_ids):
+            mode, reason, page, decision = "all-projects", "admin-superuser", 78, ""
+        elif rows or project_rows:
+            mode, reason, page, decision = "project-profiles", "assigned-rows", 60, ""
+        else:
+            mode, reason, page, decision = "no-project-profile", "no-assigned-row", 78, ""
+        accessible = (
+            all_projects if mode == "all-projects" else sorted(governed)
+        )
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "user_id": target.user_id,
+            "rows": rows,
+            "project_rows": project_rows,
+            "access": {
+                "mode": mode,
+                "reason": reason,
+                "help_page": page,
+                "decision": decision,
+                "all_projects": mode == "all-projects",
+                "accessible_projects": accessible,
+                "project_count": len(accessible),
+            },
+            # p. 78: "A user is not required to have a profile for every OBS
+            # element", so the tab's Assign list is the complement, not a demand
+            # that every element be filled.
+            "elements_without_a_row": [
+                {"obs_id": obs_id, "name": name}
+                for obs_id, name in self.store.obs_elements(target.tenant_id)
+                if obs_id not in held
+            ],
+            "global_profile_id": (
+                global_ids[0] if global_ids else self.default_profile_id(
+                    target.tenant_id, GLOBAL_SCOPE
+                )
+            ),
+        }
 
     def user_security_view(
         self, target: TargetUser, project_id: str = ""

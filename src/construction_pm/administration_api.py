@@ -43,7 +43,11 @@ from .security_profiles import (
     SecurityProfileService,
     TargetUser,
 )
-from .user_directory import DIRECTORY_UNAVAILABLE, UserDirectoryService
+from .user_directory import (
+    DIRECTORY_UNAVAILABLE,
+    USER_NOT_FOUND,
+    UserDirectoryService,
+)
 
 ADMIN_API_VERSION = "p6-administration-api.v1"
 
@@ -942,6 +946,54 @@ class AdministrationAPI:
                     actor, USER_WRITE_PRIVILEGE
                 ),
                 "current_user_id": actor.user_id,
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def user_project_access(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+    ) -> dict[str, Any]:
+        """The Project Access tab of one account (G57530-01 pp. 59, 75, 77, 78).
+
+        Read-only, and authorised like the rest of the window: p. 58 opens the
+        Administration area to users at large, and the tabs of a user record are the
+        same information the list already shows. Writes still need the named
+        privilege through :meth:`assign_user_profile`, which is where p. 63's
+        "Add/Edit/Delete Users" gate lives.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            directory = self.user_directory
+            if directory is None:
+                raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
+            service = self.security_profiles
+            if service is None:
+                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+            service.ensure_tenant(tenant_id)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            return {
+                # Same shape as ``effective_security``: the HTTP contract version wins
+                # over the domain one, which travels as ``security_contract_version``.
+                **service.project_access(
+                    TargetUser(account.user_id, account.tenant_id, account.roles)
+                ),
+                "contract_version": ADMIN_API_VERSION,
+                "security_contract_version": CONTRACT_VERSION,
+                "user": {
+                    "user_id": account.user_id,
+                    "login_name": account.login_name,
+                    "personal_name": account.personal_name,
+                },
             }
         except Exception as exc:
             return self._security_error(exc)
