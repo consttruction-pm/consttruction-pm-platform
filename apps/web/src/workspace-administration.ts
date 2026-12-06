@@ -43,6 +43,8 @@ export type AdminTab =
   | "matrix"
   | "calendars"
   | "periods"
+  | "consent"
+  | "consent-status"
   | "audit";
 
 export const WBS_CATEGORY_DEFAULT_NAME = "Project Phase";
@@ -1251,6 +1253,447 @@ export async function saveUdfDefinition(
     return { ok: true, data: parseUdfDefinition(result.data) };
   } catch {
     return localError("INVALID_UDF");
+  }
+}
+
+// ------------------------------------------------------------- consent notices
+// G57535-02 ch.12 printed p.2 (Configuring Consent Notices) and printed p.3
+// (Auditing Consent Notices) are the two procedures these calls implement, and
+// ch.14 printed p.38 (Consent Notice tab - Admin Preferences dialog box) plus
+// printed p.168 (Status of User Acceptance tab) name the controls on them.
+
+/**
+ * The Consent Type list of ch.14 printed p.38, in the order the dialog prints it.
+ *
+ * The guide names exactly five types and the action each one gates, so the tab
+ * offers these and nothing else; an entry the server answers that is not one of
+ * them is a contract break rather than a sixth row.
+ */
+export const CONSENT_TYPES = [
+  "add_resources",
+  "add_users",
+  "download_data",
+  "login_page",
+  "visualizer_login",
+] as const;
+
+export type ConsentType = (typeof CONSENT_TYPES)[number];
+
+/** ch.14 printed p.168: "Sets the acceptance status for all users to Not Responded". */
+export const CONSENT_STATUS_NOT_RESPONDED = "not_responded";
+
+export const CONSENT_STATUSES = ["accepted", "rejected", CONSENT_STATUS_NOT_RESPONDED] as const;
+
+/**
+ * The names of the Consent Type list, exactly as ch.14 printed p.38 prints them.
+ * The server returns the same words; the map exists so the tab can label an
+ * unconfigured type before any row was ever saved.
+ */
+export const CONSENT_TYPE_LABELS: Record<ConsentType, string> = {
+  add_resources: "Add resources",
+  add_users: "Add users",
+  download_data: "Download data",
+  login_page: "Login page",
+  visualizer_login: "Visualizer login",
+};
+
+/** The three states the Status of User Acceptance tab reports (ch.14 printed p.168). */
+export function consentStatusText(
+  say: (en: string, fa: string) => string,
+  status: string,
+): string {
+  switch (status) {
+    case "accepted":
+      return say("Accepted", "پذیرفته‌شده");
+    case "rejected":
+      return say("Rejected", "ردشده");
+    default:
+      return say("Not Responded", "پاسخ نداده");
+  }
+}
+
+export type ConsentNoticeRow = {
+  consentType: string;
+  label: string;
+  message: string;
+  textHash: string;
+  isEnabled: boolean;
+  revision: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type ConsentNoticeDraft = {
+  consentType: string;
+  message: string;
+  isEnabled: boolean;
+};
+
+export type ConsentAcceptanceRow = {
+  userId: string;
+  personalName: string;
+  status: string;
+  respondedAt: string;
+  email: string;
+  officePhone: string;
+};
+
+export type ConsentAcceptanceView = {
+  consentType: string;
+  rows: ConsentAcceptanceRow[];
+  counts: Record<string, number>;
+  directoryAvailable: boolean;
+};
+
+/** The gate a gated action reads before it lets the user through (p.38). */
+export type ConsentGate = {
+  consentType: string;
+  label: string;
+  required: boolean;
+  status: string;
+  accepted: boolean;
+  message: string;
+  revision: number;
+  textHash: string;
+};
+
+function consentTypeOf(value: unknown, code: string): string {
+  if (typeof value !== "string" || !CONSENT_TYPES.includes(value as ConsentType)) {
+    throw new Error(code);
+  }
+  return value;
+}
+
+export function parseConsentNotice(value: unknown): ConsentNoticeRow {
+  // The contract version belongs to the envelope, which every caller checks; a row
+  // is what ConsentNotice.as_dict() returns, and it carries none of its own.
+  if (!isRecord(value)) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  const message = typeof value.message === "string" ? value.message : null;
+  if (
+    message === null
+    || typeof value.label !== "string"
+    || typeof value.text_hash !== "string"
+    || typeof value.is_enabled !== "boolean"
+  ) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  return {
+    consentType: consentTypeOf(value.consent_type, "INVALID_ADMIN_CONSENT_LIST"),
+    label: value.label,
+    message,
+    textHash: value.text_hash,
+    isEnabled: value.is_enabled,
+    revision: integer(value.revision, "INVALID_ADMIN_CONSENT_LIST"),
+    updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
+    updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
+  };
+}
+
+/**
+ * Read the Consent Type list.
+ *
+ * The dialog shows all five types whether or not anybody configured them, so a
+ * reply that omits one is rejected here instead of quietly shrinking the list.
+ */
+export function parseConsentNoticeList(value: unknown): ConsentNoticeRow[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION || !Array.isArray(value.notices)) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  const rows = value.notices.map(parseConsentNotice);
+  if (new Set(rows.map((row) => row.consentType)).size !== rows.length) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  const missing = CONSENT_TYPES.filter(
+    (type) => !rows.some((row) => row.consentType === type),
+  );
+  if (missing.length) throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  return CONSENT_TYPES.map(
+    (type) => rows.find((row) => row.consentType === type) as ConsentNoticeRow,
+  );
+}
+
+function parseConsentAcceptanceRow(value: unknown): ConsentAcceptanceRow {
+  if (!isRecord(value)) throw new Error("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  const optional = (key: string): string =>
+    typeof value[key] === "string" ? (value[key] as string) : "";
+  const status = optional("status");
+  if (!CONSENT_STATUSES.includes(status as (typeof CONSENT_STATUSES)[number])) {
+    // An unknown state would be counted under no column of the tab, so the row is
+    // refused rather than shown with a status the guide does not print.
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  }
+  return {
+    userId: optional("user_id"),
+    personalName: optional("personal_name"),
+    status,
+    respondedAt: optional("responded_at"),
+    email: optional("email"),
+    officePhone: optional("office_phone"),
+  };
+}
+
+export function parseConsentAcceptanceView(value: unknown): ConsentAcceptanceView {
+  if (
+    !isRecord(value)
+    || value.contract_version !== ADMIN_API_VERSION
+    || !Array.isArray(value.rows)
+  ) {
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  }
+  const rows = value.rows.map(parseConsentAcceptanceRow);
+  const counts = isRecord(value.counts) ? value.counts : {};
+  return {
+    consentType: consentTypeOf(value.consent_type, "INVALID_ADMIN_CONSENT_STATUS_LIST"),
+    rows,
+    counts: Object.fromEntries(
+      CONSENT_STATUSES.map((status) => [
+        status,
+        typeof counts[status] === "number" ? counts[status] : 0,
+      ]),
+    ),
+    directoryAvailable: value.directory_available === true,
+  };
+}
+
+export function parseConsentGate(value: unknown): ConsentGate {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  const status = typeof value.status === "string" ? value.status : "";
+  if (
+    !CONSENT_STATUSES.includes(status as (typeof CONSENT_STATUSES)[number])
+    || typeof value.required !== "boolean"
+    || typeof value.accepted !== "boolean"
+    || typeof value.message !== "string"
+  ) {
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  return {
+    consentType: consentTypeOf(value.consent_type, "INVALID_ADMIN_CONSENT_STATUS"),
+    label: typeof value.label === "string" ? value.label : "",
+    required: value.required,
+    status,
+    accepted: value.accepted,
+    message: value.message,
+    revision: integer(value.revision, "INVALID_ADMIN_CONSENT_STATUS"),
+    textHash: typeof value.text_hash === "string" ? value.text_hash : "",
+  };
+}
+
+export async function loadConsentNotices(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<ConsentNoticeRow[]>> {
+  const result = await transport.get<unknown>(
+    adminPath(context, "/consent/notices"),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentNoticeList(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_LIST");
+  }
+}
+
+/**
+ * Write the Consent Message area and the Enable Consent Notice box of one type.
+ *
+ * ch.12 printed p.2 steps 4a and 4b are one save: both controls belong to the
+ * type selected at step 4, and the dialog applies them together.
+ */
+export async function saveConsentNotice(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: ConsentNoticeDraft,
+  options: { expectedRevision: number },
+): Promise<ApiResult<ConsentNoticeRow>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, `/consent/${encodeURIComponent(draft.consentType)}`),
+    {
+      message: draft.message,
+      is_enabled: draft.isEnabled,
+      expected_revision: options.expectedRevision,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentNotice(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_LIST");
+  }
+}
+
+export async function loadConsentAcceptance(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+): Promise<ApiResult<ConsentAcceptanceView>> {
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/consent/acceptance")}?consent_type=${encodeURIComponent(consentType)}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentAcceptanceView(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  }
+}
+
+/** Forget All User Acceptance: one consent notice type, all of its users (p.168). */
+export async function forgetAllConsentAcceptance(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+  idempotencyKey?: string,
+): Promise<ApiResult<{ consentType: string; resetUsers: number }>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/forget-all"),
+    { consent_type: consentType },
+    context,
+    idempotencyKey,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  return {
+    ok: true,
+    data: {
+      consentType: String(result.data.consent_type ?? consentType),
+      resetUsers:
+        typeof result.data.reset_users === "number" ? result.data.reset_users : 0,
+    },
+  };
+}
+
+export async function loadConsentStatus(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+): Promise<ApiResult<ConsentGate>> {
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/consent/status")}?consent_type=${encodeURIComponent(consentType)}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentGate(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+}
+
+/** The user's own answer to the notice that was just shown to them (p.38). */
+export async function recordConsentAnswer(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+  decision: "accepted" | "rejected",
+  idempotencyKey?: string,
+): Promise<ApiResult<{ decision: string; acceptedTextHash: string; respondedAt: string }>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/answer"),
+    { consent_type: consentType, decision },
+    context,
+    idempotencyKey,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  const answer: Record<string, unknown> = result.data;
+  const text = (key: string): string =>
+    typeof answer[key] === "string" ? (answer[key] as string) : "";
+  return {
+    ok: true,
+    data: {
+      decision: text("decision"),
+      acceptedTextHash: text("accepted_text_hash"),
+      respondedAt: text("responded_at"),
+    },
+  };
+}
+
+/**
+ * Forget User Acceptance on the Personal Information tab (ch.14 printed p.112).
+ *
+ * The button withdraws "your previous agreements to consent notices" in the plural,
+ * so calling it without a type withdraws every type the user answered.
+ */
+export async function forgetConsentAnswer(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType?: string,
+): Promise<ApiResult<{ withdrawn: boolean; consentTypes: string[]; scope: string }>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/forget"),
+    consentType ? { consent_type: consentType } : {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  const types = Array.isArray(result.data.consent_types)
+    ? result.data.consent_types.filter((item): item is string => typeof item === "string")
+    : [];
+  return {
+    ok: true,
+    data: {
+      withdrawn: result.data.withdrawn === true,
+      consentTypes: types,
+      scope: typeof result.data.scope === "string" ? result.data.scope : "",
+    },
+  };
+}
+
+/**
+ * What the consent windows say when the server refuses. Each message repeats the
+ * printed rule so the operator can find it in the help.
+ */
+export function consentFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "ADMIN_CONSENT_MESSAGE_REQUIRED":
+      return say(
+        "Enable Consent Notice needs a Consent Message: the notice has to say what the user is agreeing to (p. 2).",
+        "برای فعال‌سازی اعلام رضایت باید متن آن نوشته شده باشد؛ پیام باید بگوید کاربر با چه چیزی موافقت می‌کند (ص ۲).",
+      );
+    case "ADMIN_CONSENT_NOTICE_DISABLED":
+      return say(
+        "Users will not see the consent notices of a type that is not enabled, so there is no answer to record for it (p. 38).",
+        "کاربران پیام رضایت نوعی که فعال نشده را نمی‌بینند، پس پاسخی برای ثبت آن وجود ندارد (ص ۳۸).",
+      );
+    case "INVALID_ADMIN_CONSENT_TYPE":
+      return say(
+        "Consent Notice offers Add resources, Add users, Download data, Login page and Visualizer login (p. 38).",
+        "تب اعلام رضایت تنها این پنج نوع را دارد: افزودن منابع، افزودن کاربران، بارگیری داده، صفحهٔ ورود، و ورود Visualizer (ص ۳۸).",
+      );
+    case "INVALID_ADMIN_CONSENT_DECISION":
+      return say(
+        "A consent notice is answered by accepting or rejecting it (p. 38).",
+        "به پیام رضایت با پذیرش یا رد پاسخ داده می‌شود (ص ۳۸).",
+      );
+    case "INVALID_ADMIN_REVISION":
+      return say(
+        "The notice was changed in another window; refresh before saving it again.",
+        "این پیام در پنجرهٔ دیگری تغییر کرده است؛ پیش از ذخیرهٔ دوباره آن را به‌روزرسانی کنید.",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Configuring a consent notice and forgetting user acceptance are administrator actions (pp. 2-3).",
+        "تنظیم پیام رضایت و «فراموش کردن پذیرش همهٔ کاربران» کار مدیر پروژه است (ص ۲–۳).",
+      );
+    default:
+      return `(${code})`;
   }
 }
 
@@ -2844,6 +3287,21 @@ type PageState = {
   /** The guide's own check: base USD, view EUR, so $10 displays as 7.5. */
   currencyPreviewAmount: string;
   currencyConversion: CurrencyConversion | null;
+  /**
+   * ch.12 printed p.2: the Consent Notice tab selects a type, then writes its
+   * message and its Enable Consent Notice box. p.3 adds the audit tab above it.
+   */
+  consentNotices: ConsentNoticeRow[];
+  consentError: string | null;
+  /** The type selected in the Consent Type list (p.2 step 3). */
+  consentSelected: string;
+  /** The Consent Message area and the checkbox, as edited but not yet saved. */
+  consentDraft: ConsentNoticeDraft;
+  consentNoticeMode: "browse" | "edit";
+  /** ch.12 printed p.3: the Status of User Acceptance tab of the selected type. */
+  consentAcceptance: ConsentAcceptanceView | null;
+  consentAcceptanceType: string;
+  consentAcceptanceError: string | null;
   security: SecurityProfilesView | null;
   securityError: string | null;
   securityScope: SecurityScope;
@@ -3072,6 +3530,14 @@ export function mountWorkspaceAdministrationPage(
     currencyDraft: defaultCurrencyDraft(),
     currencyPreviewAmount: "10",
     currencyConversion: null,
+    consentNotices: [],
+    consentError: null,
+    consentSelected: CONSENT_TYPES[0],
+    consentDraft: { consentType: CONSENT_TYPES[0], message: "", isEnabled: false },
+    consentNoticeMode: "browse",
+    consentAcceptance: null,
+    consentAcceptanceType: CONSENT_TYPES[0],
+    consentAcceptanceError: null,
     security: null,
     securityError: null,
     securityScope: "global",
@@ -3122,6 +3588,7 @@ export function mountWorkspaceAdministrationPage(
       users,
       userProfiles,
       calendars,
+      consentNotices,
     ] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
@@ -3134,6 +3601,7 @@ export function mountWorkspaceAdministrationPage(
       loadUsers(transport, context, state.userFilters),
       loadSecurityProfiles(transport, context, "global"),
       loadFinancialPeriodCalendars(transport, context),
+      loadConsentNotices(transport, context),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -3201,6 +3669,16 @@ export function mountWorkspaceAdministrationPage(
         (profile) => profile.scope === "global",
       );
     }
+    // Consent notices are optional for the same reason: a database that has not
+    // run migration step 36 has no register, and Administration must still open.
+    if (consentNotices.ok) {
+      state.consentNotices = consentNotices.data;
+      state.consentError = null;
+      primeConsentDraft();
+    } else {
+      state.consentNotices = [];
+      state.consentError = consentNotices.error.code;
+    }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
       state.status = "error";
@@ -3213,7 +3691,53 @@ export function mountWorkspaceAdministrationPage(
     // tab is read here as well as when it is clicked.
     if (state.tab === "categories") await loadCategories();
     if (state.tab === "currencies") await refreshConversion();
+    if (state.tab === "consent-status") await showConsentAcceptance(state.consentAcceptanceType);
     render();
+  }
+
+  /**
+   * Put the selected notice's stored text and checkbox into the form.
+   *
+   * The revision travels with it because ch.12 printed p.2 edits one type at a
+   * time, and the store refuses a save that was built on a superseded row.
+   */
+  function primeConsentDraft(): void {
+    const selected =
+      state.consentNotices.find((row) => row.consentType === state.consentSelected)
+      ?? state.consentNotices[0];
+    if (!selected) return;
+    state.consentSelected = selected.consentType;
+    state.consentDraft = {
+      consentType: selected.consentType,
+      message: selected.message,
+      isEnabled: selected.isEnabled,
+    };
+  }
+
+  /** Read the Consent Type list back after a write, so the tab shows stored rows. */
+  async function reloadConsentNotices(): Promise<void> {
+    const result = await loadConsentNotices(transport, context);
+    if (result.ok) {
+      state.consentNotices = result.data;
+      state.consentError = null;
+      primeConsentDraft();
+    } else {
+      state.consentError = result.error.code;
+    }
+    render();
+  }
+
+  /** Read the Status of User Acceptance grid of one consent notice type (p.3). */
+  async function showConsentAcceptance(consentType: string): Promise<void> {
+    state.consentAcceptanceType = consentType;
+    const result = await loadConsentAcceptance(transport, context, consentType);
+    if (result.ok) {
+      state.consentAcceptance = result.data;
+      state.consentAcceptanceError = null;
+    } else {
+      state.consentAcceptance = null;
+      state.consentAcceptanceError = result.error.code;
+    }
   }
 
   async function reloadDictionaries(): Promise<void> {
@@ -3566,6 +4090,8 @@ export function mountWorkspaceAdministrationPage(
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
       ["calendars", "Financial Period Calendars", "تقویم‌های دورهٔ مالی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
+      ["consent", "Consent Notice", "اعلام رضایت"],
+      ["consent-status", "Status of User Acceptance", "وضعیت پذیرش کاربران"],
       ["audit", "Audit History", "تاریخچهٔ ممیزی"],
     ];
     return `<div class="cp-register-tabs" role="tablist">${tabs
@@ -4199,6 +4725,127 @@ export function mountWorkspaceAdministrationPage(
     return `${status}${assign}${form}${body}`;
   }
 
+  /**
+   * Admin, Admin Preferences, Consent Notice tab (ch.12 printed p.2, ch.14 p.38).
+   *
+   * Step 3 selects a consent type from the list, step 4a enters the text in the
+   * Consent Message area and step 4b ticks Enable Consent Notice. Modify, Print,
+   * Copy and Preview of that text are the desktop editor's own commands, so the
+   * tab writes only the message and the flag (Decision Register D-507).
+   */
+  function renderConsent(): string {
+    if (state.consentError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-consent-error>${escapeHtml(
+        `${say("The consent notice register could not be read", "ثبت پیام‌های اعلام رضایت خوانده نشد")} — ${consentFailure(say, state.consentError)}`,
+      )}</p>`;
+    }
+    const disabled = canAdmin ? "" : "disabled";
+    const selected =
+      state.consentNotices.find((row) => row.consentType === state.consentSelected)
+      ?? state.consentNotices[0];
+    if (!selected) {
+      return `<div class="cp-calendar-empty" data-admin-consent-empty>${escapeHtml(
+        say(
+          "The five consent notice types could not be read from this project.",
+          "پنج نوع اعلام رضایت از این پروژه خوانده نشد.",
+        ),
+      )}</div>`;
+    }
+    // p.2 step 3 is a list the administrator selects from; the five printed types
+    // are always offered, which is why the register reads back as five rows.
+    const list = state.consentNotices
+      .map(
+        (row) =>
+          `<li><label><input type="radio" name="admin-consent-type" data-admin-consent-type="${escapeHtml(row.consentType)}" ${row.consentType === selected.consentType ? "checked" : ""} ${disabled}> <strong>${escapeHtml(row.label)}</strong>${row.isEnabled ? "" : ` <span>${escapeHtml(say("not enabled", "فعال نیست"))}</span>`}</label></li>`,
+      )
+      .join("");
+    const editing = state.consentNoticeMode === "edit";
+    const saving = editing ? state.consentDraft : { consentType: selected.consentType, message: selected.message, isEnabled: selected.isEnabled };
+    const form = `<form data-admin-consent-form class="cp-expense-fields">
+      <label>${escapeHtml(say("Consent Message", "متن اعلام رضایت"))}<textarea name="admin-consent-message" rows="6" data-admin-consent-message ${editing ? disabled : `${disabled} readonly`}>${escapeHtml(saving.message)}</textarea></label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-consent-enabled" data-admin-consent-enabled ${saving.isEnabled ? "checked" : ""} ${editing ? disabled : `${disabled} disabled`}> ${escapeHtml(say("Enable Consent Notice", "فعال‌سازی اعلام رضایت"))}</label>
+      <div class="cp-calendar-panel-actions">${canAdmin ? (editing ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save notice", "ذخیره پیام"))}</button><button type="button" data-admin-action="cancel-consent">${escapeHtml(say("Cancel", "لغو"))}</button>` : `<button type="button" data-admin-action="modify-consent" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Modify", "تغییر"))}</button>`) : ""}<span data-admin-consent-meta>${escapeHtml(say("Revision", "نسخه"))} ${selected.revision}${selected.updatedBy ? ` · ${escapeHtml(selected.updatedBy)}` : ""}</span></div>
+    </form>`;
+    return `<p class="cp-register-notice" data-admin-consent-hint>${escapeHtml(
+      say(
+        "Once a user has accepted a consent notice type, they will no longer see that notice unless the text has been modified since they accepted it (Ch. 14, p. 38).",
+        "کاربری که یک نوع اعلام رضایت را پذیرفته، تا زمانی که متن آن پس از پذیرش تغییر نکرده باشد، دوباره آن را نمی‌بیند (باب ۱۴، ص ۳۸).",
+      ),
+    )}</p>
+    <div class="cp-register-filters"><ul data-admin-consent-list>${list}</ul></div>
+    ${form}
+    <p class="cp-register-notice">${escapeHtml(
+      selected.revision === 0
+        ? say(
+            "This type has not been configured yet; saving writes its first row (p. 2).",
+            "این نوع هنوز تنظیم نشده است؛ ذخیره کردن نخستین رکورد آن را می‌سازد (ص ۲).",
+          )
+        : say(
+            "Users see this text only while Enable Consent Notice is checked (p. 38).",
+            "کاربران این متن را فقط وقتی «فعال‌سازی اعلام رضایت» علامت دارد می‌بینند (ص ۳۸).",
+          ),
+    )}</p>`;
+  }
+
+  /**
+   * Admin, Consent Notices, Status of User Acceptance tab (ch.12 printed p.3).
+   *
+   * ch.14 printed p.168 names the columns — Personal Name, Status, Modified Date,
+   * User Email Address and Office Phone — and the one command the server owns,
+   * Forget All User Acceptance, which sets this type back to Not Responded for
+   * every user. Email and Print act on that list in the desktop client.
+   */
+  function renderConsentStatus(): string {
+    if (state.consentAcceptanceError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-consent-acceptance-error>${escapeHtml(
+        `${say("The acceptance status could not be read", "وضعیت پذیرش خوانده نشد")} — ${consentFailure(say, state.consentAcceptanceError)}`,
+      )}</p>`;
+    }
+    const grid = state.consentAcceptance;
+    const typeOptions = CONSENT_TYPES.map(
+      (type) =>
+        `<option value="${type}" ${grid?.consentType === type ? "selected" : ""}>${escapeHtml(CONSENT_TYPE_LABELS[type])}</option>`,
+    ).join("");
+    const chooser = `<div class="cp-register-filters"><label>${escapeHtml(say("Consent type", "نوع اعلام رضایت"))}<select name="admin-consent-status-type" data-admin-consent-status-type>${typeOptions}</select></label></div>`;
+    if (!grid) {
+      return `${chooser}<div class="cp-calendar-empty" data-admin-consent-acceptance-empty>${escapeHtml(
+        say("Select a consent type to see who has answered it.", "یک نوع اعلام رضایت را انتخاب کنید تا ببینید چه کسانی پاسخ داده‌اند."),
+      )}</div>`;
+    }
+    const rows = grid.rows
+      .map(
+        (row) =>
+          `<tr data-admin-consent-acceptance-row data-user-id="${escapeHtml(row.userId)}"><td>${escapeHtml(row.personalName)}</td><td>${escapeHtml(consentStatusText(say, row.status))}</td><td>${escapeHtml(row.respondedAt || "—")}</td><td>${escapeHtml(row.email || "—")}</td><td>${escapeHtml(row.officePhone || "—")}</td></tr>`,
+      )
+      .join("");
+    const counts = CONSENT_STATUSES.map(
+      (status) =>
+        `<span data-admin-consent-count="${status}">${escapeHtml(consentStatusText(say, status))}: ${grid.counts[status] ?? 0}</span>`,
+    ).join(" ");
+    // p.168: the command belongs to the type the tab is showing, so it is the one
+    // thing that resets, and no other type loses its answers.
+    const forget = canAdmin
+      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-consent-forget-all="${escapeHtml(grid.consentType)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Forget All User Acceptance", "فراموش کردن پذیرش همهٔ کاربران"))}</button></div>`
+      : "";
+    const table = grid.rows.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Personal Name", "نام شخصی"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Modified Date", "تاریخ تغییر"))}</th><th>${escapeHtml(say("User Email Address", "پست الکترونیکی کاربر"))}</th><th>${escapeHtml(say("Office Phone", "تلفن محل کار"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-consent-acceptance-empty>${escapeHtml(
+          say(
+            "No user account has been registered, so nobody has an acceptance status yet (p. 168).",
+            "هنوز هیچ حساب کاربری ثبت نشده است، پس وضعیت پذیرش کسی تعریف نشده (ص ۱۶۸).",
+          ),
+        )}</div>`;
+    const fallback = grid.directoryAvailable
+      ? ""
+      : `<p class="cp-register-notice" data-admin-consent-acceptance-unjoined>${escapeHtml(
+          say(
+            "The user register is not reachable, so only the users who answered are listed and their name, e-mail and phone stay empty.",
+            "ثبت کاربران در دسترس نیست، پس فقط کاربرانی که پاسخ داده‌اند فهرست می‌شوند و نام، پست و تلفن آن‌ها خالی می‌ماند.",
+          ),
+        )}</p>`;
+    return `${chooser}<p class="cp-register-notice" data-admin-consent-acceptance-counts>${counts}</p>${forget}${fallback}${table}`;
+  }
+
   function renderPeriods(): string {
     // p.24 is written around a selection: the list of financial periods is
     // multi-select and one Delete command answers the whole selection.
@@ -4301,7 +4948,11 @@ export function mountWorkspaceAdministrationPage(
                   ? renderCalendars()
                   : state.tab === "periods"
                     ? renderPeriods()
-                    : renderAudit();
+                    : state.tab === "consent"
+                      ? renderConsent()
+                      : state.tab === "consent-status"
+                        ? renderConsentStatus()
+                        : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}
@@ -4318,6 +4969,9 @@ export function mountWorkspaceAdministrationPage(
       state.pendingDelete = null;
       if (tab === "categories" && !state.categories.length) void loadCategories();
       if (tab === "currencies") void refreshConversion().then(render);
+      if (tab === "consent-status" && !state.consentAcceptance) {
+        void showConsentAcceptance(state.consentAcceptanceType).then(render);
+      }
       render();
       return;
     }
@@ -4591,6 +5245,38 @@ export function mountWorkspaceAdministrationPage(
             : say("Currency deleted.", "ارز حذف شد."),
         );
         await reloadCurrencies();
+      })();
+      return;
+    }
+    const consentForget = target.closest<HTMLElement>(
+      "[data-admin-consent-forget-all]",
+    )?.dataset.adminConsentForgetAll;
+    if (consentForget && canAdmin) {
+      // ch.14 printed p.168: "To reset all users status of this consent notice
+      // type, click Forget All User Acceptance." One command, one type, all users.
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await forgetAllConsentAcceptance(transport, context, consentForget);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("User acceptance was not forgotten", "پذیرش کاربران فراموش نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await showConsentAcceptance(consentForget);
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            `Acceptance forgotten for ${result.data.resetUsers} user(s) of this consent notice type (p. 168).`,
+            `پذیرش ${result.data.resetUsers} کاربر از این نوع اعلام رضایت فراموش شد (ص ۱۶۸).`,
+          ),
+        );
+        await showConsentAcceptance(result.data.consentType);
+        render();
       })();
       return;
     }
@@ -4888,6 +5574,18 @@ export function mountWorkspaceAdministrationPage(
       state.currencyDraft = defaultCurrencyDraft();
       state.notice = null;
       render();
+    } else if (action === "modify-consent" && canAdmin) {
+      // p.2 step 4 is reached through Modify: the stored text and flag are copied
+      // into the form, which stays read-only until the administrator asks to edit.
+      state.consentNoticeMode = "edit";
+      primeConsentDraft();
+      state.notice = null;
+      render();
+    } else if (action === "cancel-consent") {
+      state.consentNoticeMode = "browse";
+      primeConsentDraft();
+      state.notice = null;
+      render();
     } else if (action === "cancel-dict") {
       state.dictionaryMode = "browse";
       state.editingRevision = null;
@@ -5049,6 +5747,34 @@ export function mountWorkspaceAdministrationPage(
       case "admin-dict-search":
         state.filters.search = target.value.trim();
         void reloadDictionaries();
+        break;
+      case "admin-consent-message":
+        // Typing must not re-render, or the caret jumps out of the message area.
+        state.consentDraft.message = target.value;
+        break;
+      case "admin-consent-type": {
+        // p.2 step 3 selects the consent type the message area then edits.
+        const chosen = (target as HTMLElement).dataset.adminConsentType ?? "";
+        if (!chosen || !(target as HTMLInputElement).checked) break;
+        state.consentSelected = chosen;
+        state.consentNoticeMode = "browse";
+        primeConsentDraft();
+        state.notice = null;
+        render();
+        break;
+      }
+      case "admin-consent-enabled":
+        if (state.consentNoticeMode === "edit") {
+          state.consentDraft.isEnabled = (target as HTMLInputElement).checked;
+        } else {
+          render();
+        }
+        break;
+      case "admin-consent-status-type":
+        void (async () => {
+          await showConsentAcceptance(target.value);
+          render();
+        })();
         break;
       case "admin-calendar-pick": {
         // Ch.14, Assign Financial Period Calendars: one row is selected before OK, so a
@@ -5267,6 +5993,47 @@ export function mountWorkspaceAdministrationPage(
     // Security writes are gated by the privilege the guide names (p. 63), which the
     // server reports through canEdit; the other forms keep the coarse admin gate.
     if (securityForm ? !state.security?.canEdit : usersForm ? !state.users?.canEditUsers : !canAdmin) return;
+    if (form.matches("[data-admin-consent-form]")) {
+      const stored = state.consentNotices.find(
+        (row) => row.consentType === state.consentSelected,
+      );
+      if (!stored) return;
+      // The message area is the consent text itself, so leading and trailing
+      // spaces are kept: only an all-blank box is treated as no text at all.
+      const message = state.consentDraft.message;
+      const draft: ConsentNoticeDraft = {
+        consentType: stored.consentType,
+        message,
+        isEnabled: state.consentDraft.isEnabled,
+      };
+      state.busy = true;
+      render();
+      void (async () => {
+        const result = await saveConsentNotice(transport, context, draft, {
+          expectedRevision: stored.revision,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Consent notice was not saved", "پیام اعلام رضایت ذخیره نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await reloadConsentNotices();
+          return;
+        }
+        state.consentNoticeMode = "browse";
+        state.consentSelected = result.data.consentType;
+        notice(
+          "ok",
+          say(
+            `Consent notice saved as revision ${result.data.revision}. Editing the text sends every user back to the dialog (p. 38).`,
+            `پیام اعلام رضایت به نسخهٔ ${result.data.revision} ذخیره شد. تغییر متن، کاربران را دوباره به پیام بازمی‌گرداند (ص ۳۸).`,
+          ),
+        );
+        await reloadConsentNotices();
+      })();
+      return;
+    }
     if (form.matches("[data-admin-currency-form]")) {
       void (async () => {
         const raw = (name: string): string =>

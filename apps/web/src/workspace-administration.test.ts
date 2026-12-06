@@ -5,12 +5,17 @@ import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   ADMIN_API_VERSION,
   CENTRAL_AUDIT_API_VERSION,
+  CONSENT_STATUS_NOT_RESPONDED,
+  CONSENT_TYPE_LABELS,
+  CONSENT_TYPES,
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
   assignFinancialPeriodCalendar,
   autoSelectedPrivileges,
   assignUserProfile,
   calendarFailure,
+  consentFailure,
+  consentStatusText,
   chooseViewCurrency,
   convertAmount,
   createFinancialPeriod,
@@ -25,8 +30,13 @@ import {
   deleteFinancialPeriods,
   deleteUser,
   deleteSecurityProfile,
+  forgetAllConsentAcceptance,
+  forgetConsentAnswer,
   loadAdminCategoryGrid,
   loadCategoryTabs,
+  loadConsentAcceptance,
+  loadConsentNotices,
+  loadConsentStatus,
   loadCurrencies,
   loadDictionaries,
   loadFinancialPeriodCalendars,
@@ -46,6 +56,8 @@ import {
   nextPeriodDraft,
   parseCategoryGrid,
   parseCategoryTabs,
+  parseConsentAcceptanceView,
+  parseConsentNoticeList,
   parseCurrency,
   parseDictionaryEntry,
   parseDictionaryList,
@@ -65,6 +77,8 @@ import {
   periodBatchProblem,
   periodFailure,
   renameWbsCategory,
+  recordConsentAnswer,
+  saveConsentNotice,
   saveDictionary,
   saveCurrency,
   saveFinancialPeriodCalendar,
@@ -4826,4 +4840,502 @@ test("a register the server will not answer shows its own refusal, not an empty 
   assert.doesNotMatch(host.innerHTML, /data-admin-calendar-row/);
   // Reading the register failed, so no row may be offered for a write.
   assert.doesNotMatch(host.innerHTML, /data-admin-calendar-delete/);
+});
+
+// ---------------------------------------------------------------- consent notices
+// G57535-02 ch.12 printed pp.2-3 (Configuring and Auditing Consent Notices) and
+// ch.14 printed pp.38, 112, 168 (the tabs themselves). These tests cover the
+// client half of that unit: the payloads the windows send, the contract they
+// refuse, and the two tabs a project administrator opens.
+
+const CONSENT_BASE = `${BASE}/consent`;
+
+/** One row of the Consent Type list, exactly as ConsentNotice.as_dict() returns it. */
+function consentNoticeDto(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    consent_type: "login_page",
+    label: "Login page",
+    message: "P6 records your personal information.",
+    text_hash: "a".repeat(32),
+    is_enabled: true,
+    revision: 1,
+    updated_at: "2026-12-06T12:00:00+00:00",
+    updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+/** The five printed types, the unconfigured ones as the revision 0 drafts they are. */
+function consentNoticesDto(): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    notices: CONSENT_TYPES.map((type) =>
+      consentNoticeDto({
+        consent_type: type,
+        label: CONSENT_TYPE_LABELS[type],
+        message: "",
+        text_hash: "",
+        is_enabled: false,
+        revision: 0,
+        updated_at: null,
+        updated_by: null,
+      }),
+    ),
+  };
+}
+
+function consentAcceptanceDto(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    consent_type: "download_data",
+    rows: [
+      {
+        user_id: "U-1",
+        personal_name: "Site Engineer",
+        status: "rejected",
+        responded_at: "2026-12-06T12:00:00+00:00",
+        email: "engineer@site.example",
+        office_phone: "+98 21 8800 1234",
+      },
+      {
+        user_id: "U-2",
+        personal_name: "Planner",
+        status: CONSENT_STATUS_NOT_RESPONDED,
+        responded_at: "",
+        email: "planner@site.example",
+        office_phone: "",
+      },
+    ],
+    counts: { accepted: 0, rejected: 1, [CONSENT_STATUS_NOT_RESPONDED]: 1 },
+    directory_available: true,
+    ...overrides,
+  };
+}
+
+test("the Consent Type list is read in the order p.38 prints it", async () => {
+  const payload = consentNoticesDto();
+  const stub = transport(() => ({ ok: true, data: payload }));
+  const loaded = await loadConsentNotices(stub.transport, context);
+  assert.equal(loaded.ok, true);
+  if (!loaded.ok) return;
+  assert.deepEqual(stub.calls[0], {
+    method: "GET",
+    path: `${CONSENT_BASE}/notices`,
+    body: context,
+    idempotencyKey: undefined,
+  });
+  assert.deepEqual(
+    loaded.data.map((row) => row.consentType),
+    [...CONSENT_TYPES],
+  );
+  // p.2 step 4 edits the message and the box of the selected type, so both belong
+  // to the row the tab holds, and an unconfigured type is a disabled draft.
+  assert.deepEqual(
+    loaded.data.map((row) => [row.label, row.isEnabled, row.revision]),
+    CONSENT_TYPES.map((type) => [CONSENT_TYPE_LABELS[type], false, 0]),
+  );
+});
+
+test("a list missing one of the five printed types is refused", async () => {
+  const rows = (consentNoticesDto().notices as Record<string, unknown>[]).slice(0, 4);
+  // The dialog prints a line for every type, so a short list is a broken reply, not
+  // a shorter list.
+  assert.throws(
+    () => parseConsentNoticeList({ contract_version: ADMIN_API_VERSION, notices: rows }),
+    /INVALID_ADMIN_CONSENT_LIST/,
+  );
+  const stub = transport(() => ({
+    ok: true,
+    data: { contract_version: ADMIN_API_VERSION, notices: rows },
+  }));
+  const loaded = await loadConsentNotices(stub.transport, context);
+  assert.equal(loaded.ok, false);
+  if (loaded.ok) return;
+  assert.equal(loaded.error.code, "INVALID_ADMIN_CONSENT_LIST");
+});
+
+test("saving a notice writes the message and the enable box of one type (p. 2)", async () => {
+  const stub = transport(() => ({
+    ok: true,
+    data: consentNoticeDto({ message: "Accept before you export.", revision: 2 }),
+  }));
+  const saved = await saveConsentNotice(
+    stub.transport,
+    context,
+    { consentType: "download_data", message: "Accept before you export.", isEnabled: true },
+    { expectedRevision: 1 },
+  );
+  assert.equal(saved.ok, true);
+  assert.deepEqual(stub.calls[0], {
+    method: "PUT",
+    path: `${CONSENT_BASE}/download_data`,
+    body: {
+      message: "Accept before you export.",
+      is_enabled: true,
+      expected_revision: 1,
+    },
+    idempotencyKey: undefined,
+  });
+  if (saved.ok) assert.equal(saved.data.revision, 2);
+});
+
+test("the acceptance grid carries the identity columns of p. 168", async () => {
+  const stub = transport(() => ({ ok: true, data: consentAcceptanceDto() }));
+  const loaded = await loadConsentAcceptance(stub.transport, context, "download_data");
+  assert.equal(loaded.ok, true);
+  if (!loaded.ok) return;
+  assert.equal(stub.calls[0].path, `${CONSENT_BASE}/acceptance?consent_type=download_data`);
+  assert.deepEqual(loaded.data.rows[0], {
+    userId: "U-1",
+    personalName: "Site Engineer",
+    status: "rejected",
+    respondedAt: "2026-12-06T12:00:00+00:00",
+    email: "engineer@site.example",
+    officePhone: "+98 21 8800 1234",
+  });
+  // The three states are counted, because the Email button addresses two of them.
+  assert.deepEqual(loaded.data.counts, {
+    accepted: 0,
+    rejected: 1,
+    [CONSENT_STATUS_NOT_RESPONDED]: 1,
+  });
+  assert.equal(loaded.data.directoryAvailable, true);
+  assert.equal(consentStatusText((en: string) => en, CONSENT_STATUS_NOT_RESPONDED), "Not Responded");
+});
+
+test("a status the guide does not print is refused, not counted nowhere", async () => {
+  const broken = consentAcceptanceDto({
+    rows: [
+      {
+        user_id: "U-9",
+        personal_name: "Unknown",
+        status: "maybe",
+        responded_at: "",
+        email: "",
+        office_phone: "",
+      },
+    ],
+  });
+  const stub = transport(() => ({ ok: true, data: broken }));
+  // A status outside Accepted / Rejected / Not Responded would be counted under no
+  // column of the tab, so the whole reply is refused.
+  assert.throws(() => parseConsentAcceptanceView(broken), /INVALID_ADMIN_CONSENT_STATUS_LIST/);
+  const loaded = await loadConsentAcceptance(stub.transport, context, "download_data");
+  assert.equal(loaded.ok, false);
+  if (loaded.ok) return;
+  assert.equal(loaded.error.code, "INVALID_ADMIN_CONSENT_STATUS_LIST");
+});
+
+test("Forget All names the type it resets (p. 168)", async () => {
+  const stub = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: ADMIN_API_VERSION,
+      forgotten: true,
+      consent_type: "add_users",
+      reset_users: 3,
+    },
+  }));
+  const result = await forgetAllConsentAcceptance(stub.transport, context, "add_users", "k-1");
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(stub.calls[0].path, `${CONSENT_BASE}/forget-all`);
+  assert.deepEqual(stub.calls[0].body, { consent_type: "add_users" });
+  assert.deepEqual(result.data, { consentType: "add_users", resetUsers: 3 });
+});
+
+test("the user gate reads, answers and withdraws the way p. 112 words it", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET") {
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          consent_type: "visualizer_login",
+          label: "Visualizer login",
+          required: true,
+          status: CONSENT_STATUS_NOT_RESPONDED,
+          accepted: false,
+          message: "Accept before you log into P6 Visualizer.",
+          revision: 1,
+          text_hash: "b".repeat(32),
+        },
+      };
+    }
+    if (call.path === `${CONSENT_BASE}/forget`) {
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          withdrawn: true,
+          consent_types: ["visualizer_login", "login_page"],
+          scope: "all",
+        },
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        contract_version: ADMIN_API_VERSION,
+        consent_type: "visualizer_login",
+        user_id: "U-1",
+        decision: "accepted",
+        responded_at: "2026-12-06T12:00:00+00:00",
+        responded_by: "U-1",
+        accepted_text_hash: "b".repeat(32),
+      },
+    };
+  });
+
+  const gate = await loadConsentStatus(stub.transport, context, "visualizer_login");
+  assert.equal(gate.ok, true);
+  if (!gate.ok) return;
+  assert.equal(gate.data.required, true);
+  assert.equal(gate.data.status, CONSENT_STATUS_NOT_RESPONDED);
+
+  const answer = await recordConsentAnswer(stub.transport, context, "visualizer_login", "accepted");
+  assert.equal(answer.ok, true);
+  if (!answer.ok) return;
+  assert.deepEqual(answer.data, {
+    decision: "accepted",
+    acceptedTextHash: "b".repeat(32),
+    respondedAt: "2026-12-06T12:00:00+00:00",
+  });
+
+  // "withdraw your previous agreements to consent notices" is plural: no type is
+  // named, so the whole set is withdrawn.
+  const withdrawal = await forgetConsentAnswer(stub.transport, context);
+  assert.equal(withdrawal.ok, true);
+  if (!withdrawal.ok) return;
+  assert.deepEqual(stub.calls.at(-1)?.body, {});
+  assert.deepEqual(withdrawal.data.consentTypes, ["visualizer_login", "login_page"]);
+  assert.equal(withdrawal.data.scope, "all");
+});
+
+test("the refusal messages repeat the printed rule", () => {
+  const say = (en: string): string => en;
+  assert.match(
+    consentFailure(say, "ADMIN_CONSENT_NOTICE_DISABLED"),
+    /Users will not see the consent notices of a type that is not enabled/,
+  );
+  assert.match(
+    consentFailure(say, "ADMIN_CONSENT_MESSAGE_REQUIRED"),
+    /Enable Consent Notice needs a Consent Message/,
+  );
+  assert.match(
+    consentFailure(say, "INVALID_ADMIN_CONSENT_TYPE"),
+    /Add resources, Add users, Download data, Login page and Visualizer login/,
+  );
+});
+
+/** The Administration mount, with a consent register that behaves like the store. */
+function consentMount(options: { consentRead?: ApiResult<unknown> } = {}): {
+  transport: ApiTransport;
+  calls: Call[];
+} {
+  const base = mountTransport();
+  const calls: Call[] = [];
+  let notices = (consentNoticesDto().notices as Record<string, unknown>[]).map((row) => ({
+    ...row,
+  }));
+  let acceptance = consentAcceptanceDto() as Record<string, unknown>;
+  const baseTransport = base.transport as unknown as Record<
+    string,
+    (path: string, body?: unknown, ctx?: ProjectContext, key?: string) => Promise<ApiResult<unknown>>
+  >;
+  const send = (method: string) =>
+    async (path: string, body?: unknown, ctx?: ProjectContext, idempotencyKey?: string) => {
+      calls.push({ method: method.toUpperCase(), path, body, idempotencyKey });
+      if (!path.startsWith(CONSENT_BASE)) {
+        return baseTransport[method](path, body, ctx, idempotencyKey);
+      }
+      if (options.consentRead && method === "get") return options.consentRead;
+      if (method === "get" && path.startsWith(`${CONSENT_BASE}/notices`)) {
+        return { ok: true, data: { contract_version: ADMIN_API_VERSION, notices } };
+      }
+      if (method === "get" && path.startsWith(`${CONSENT_BASE}/acceptance`)) {
+        return { ok: true, data: acceptance };
+      }
+      if (method === "put") {
+        const type = path.slice(`${CONSENT_BASE}/`.length);
+        const payload = (body ?? {}) as Record<string, unknown>;
+        const row = notices.find((item) => item.consent_type === type);
+        if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
+        const stored = {
+          ...row,
+          message: String(payload.message ?? ""),
+          is_enabled: payload.is_enabled === true,
+          text_hash: "c".repeat(32),
+          revision: Number(row.revision) + 1,
+          updated_at: "2026-12-06T12:00:00+00:00",
+          updated_by: "preview-admin",
+        };
+        notices = notices.map((item) => (item.consent_type === type ? stored : item));
+        acceptance = { ...consentAcceptanceDto(), consent_type: type };
+        return { ok: true, data: { contract_version: ADMIN_API_VERSION, ...stored } };
+      }
+      if (method === "post" && path === `${CONSENT_BASE}/forget-all`) {
+        const payload = (body ?? {}) as Record<string, unknown>;
+        acceptance = {
+          ...consentAcceptanceDto(),
+          consent_type: String(payload.consent_type ?? ""),
+          rows: (consentAcceptanceDto().rows as Record<string, unknown>[]).map((row) => ({
+            ...row,
+            status: CONSENT_STATUS_NOT_RESPONDED,
+            responded_at: "",
+          })),
+          counts: { accepted: 0, rejected: 0, [CONSENT_STATUS_NOT_RESPONDED]: 2 },
+        };
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            forgotten: true,
+            consent_type: String(payload.consent_type ?? ""),
+            reset_users: 2,
+          },
+        };
+      }
+      return httpError("ADMIN_REQUEST_INVALID");
+    };
+  return {
+    calls,
+    transport: {
+      get: send("get"),
+      post: send("post"),
+      patch: send("patch"),
+      put: send("put"),
+      delete: send("delete"),
+    } as unknown as ApiTransport,
+  };
+}
+
+test("the Consent Notice tab lists the five types and edits only after Modify", async () => {
+  const stub = consentMount();
+  const { host, clickAttr, change, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+
+  // p.2 step 3 selects from the list; the five printed names are all there.
+  for (const type of CONSENT_TYPES) {
+    assert.match(host.innerHTML, new RegExp(`data-admin-consent-type="${type}"`));
+  }
+  // The stored text is read-only until the administrator asks to modify it.
+  assert.match(host.innerHTML, /name="admin-consent-message"[^>]*readonly/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="cancel-consent"/);
+
+  clickAttr("[data-admin-action]", { adminAction: "modify-consent" });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /readonly/);
+
+  change({ name: "admin-consent-message", value: "Accept before you log in." });
+  change({ name: "admin-consent-enabled", checked: true });
+  stub.calls.length = 0;
+  submit("[data-admin-consent-form]");
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.ok(put, `no consent save in ${JSON.stringify(stub.calls)}`);
+  assert.equal(put?.path, `${CONSENT_BASE}/add_resources`);
+  // The revision the read reported goes back with the write, so a form built on a
+  // superseded row cannot overwrite the newer one.
+  assert.deepEqual(put?.body, {
+    message: "Accept before you log in.",
+    is_enabled: true,
+    expected_revision: 0,
+  });
+  assert.match(host.innerHTML, /Consent notice saved as revision 1/);
+  // The tab goes back to browse mode, showing the text the register now holds.
+  assert.match(host.innerHTML, /name="admin-consent-message"[^>]*readonly/);
+  assert.match(host.innerHTML, /name="admin-consent-enabled"[^>]*checked/);
+  assert.match(host.innerHTML, /data-admin-consent-type="add_resources"[^>]*checked/);
+  assert.match(host.innerHTML, /Revision 1 · preview-admin/);
+});
+
+test("Status of User Acceptance lists the three states and resets one type", async () => {
+  const stub = consentMount();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent-status",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-user-id="U-1"/);
+  assert.match(host.innerHTML, /Site Engineer/);
+  assert.match(host.innerHTML, /Rejected/);
+  assert.match(host.innerHTML, /Not Responded/);
+  assert.match(host.innerHTML, /engineer@site\.example/);
+  // The three printed states are counted, because the Email button addresses two of them.
+  assert.match(host.innerHTML, /Accepted: 0/);
+  assert.match(host.innerHTML, /Rejected: 1/);
+  assert.match(host.innerHTML, /Not Responded: 1/);
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-consent-forget-all]", { adminConsentForgetAll: "download_data" });
+  await settled();
+
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method === "POST")
+      .map((call) => [call.path, call.body]),
+    [[`${CONSENT_BASE}/forget-all`, { consent_type: "download_data" }]],
+  );
+  assert.match(host.innerHTML, /Acceptance forgotten for 2 user\(s\)/);
+  // The grid is read back after the reset, so the tab shows the new states.
+  assert.equal(
+    stub.calls.some(
+      (call) => call.method === "GET" && call.path.startsWith(`${CONSENT_BASE}/acceptance`),
+    ),
+    true,
+  );
+  assert.match(host.innerHTML, /Not Responded: 2/);
+  assert.match(host.innerHTML, /Rejected: 0/);
+});
+
+test("a member sees the consent tabs without the write controls", async () => {
+  const stub = consentMount();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "consent",
+  });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="modify-consent"/);
+  click("consent-status");
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-forget-all/);
+});
+
+test("a database without the consent register says so and keeps Administration open", async () => {
+  const stub = consentMount({ consentRead: httpError("ADMIN_REQUEST_INVALID") });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-consent-error/);
+  assert.match(
+    host.innerHTML,
+    /The consent notice register could not be read — \(ADMIN_REQUEST_INVALID\)/,
+  );
+  // An optional read: the rest of the window is still usable.
+  assert.match(host.innerHTML, /data-admin-tab="preferences"/);
 });
