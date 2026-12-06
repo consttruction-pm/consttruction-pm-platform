@@ -21,6 +21,7 @@ from construction_pm.administration_persistence import (
     AdministrationRevisionConflict,
     DictionaryEntry,
     PostgresAdministrationStore,
+    ONLINE_HELP_DEFAULT_URL,
 )
 
 TENANT = "T-1"
@@ -380,18 +381,23 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     assert rekey_params[8] == ""  # view_currency stays unset
     # Migration step 33 put password_policy_enabled between the two currency
     # choices, step 37 put the General tab fields after it, step 38 put the
-    # Options-tab document list after those and step 39 put the Exception Site List
-    # after that, so a re-key carries the flag, the three unset General values, the
-    # empty document list and the empty site list instead of dropping them, and the
-    # CAS revision is 19th. The flag is 1 because the project had no preferences row
-    # at all, and ch.14 printed p.72 marks the checkbox by default.
+    # Options-tab document list after those, step 39 put the Exception Site List
+    # after that and step 41 put the Online Help pair after the list, so a re-key
+    # carries the flag, the three unset General values, the empty document list, the
+    # empty site list and the printed Help URL instead of dropping them, and the CAS
+    # revision is 21st. The flag is 1 because the project had no preferences row at
+    # all, and ch.14 printed p.72 marks the checkbox by default.
     assert rekey_params[9] == 1  # password_policy_enabled, the printed default
     assert rekey_params[10] == ""  # code_separator
     assert rekey_params[11] == ""  # week_start_day
     assert rekey_params[12] == ""  # default_activity_duration
     assert rekey_params[13] == ""  # invalid_document_types
     assert rekey_params[14] == "[]"  # exception_sites, the stored empty list
-    assert rekey_params[18] == 0  # expected_revision
+    # ch. 14 printed p. 108: the URL field "is populated with the version hosted by
+    # Oracle" and the F1 checkbox "is not selected by default".
+    assert rekey_params[15] == ONLINE_HELP_DEFAULT_URL
+    assert rekey_params[16] == 0  # online_help_f1_enabled
+    assert rekey_params[20] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:

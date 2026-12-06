@@ -39,6 +39,7 @@ from construction_pm.administration_persistence import (
     RECOMMENDED_INVALID_DOCUMENT_TYPES,
     AdministrationPersistenceError,
     AdministrationPreferences,
+    ONLINE_HELP_DEFAULT_URL,
     PostgresAdministrationStore,
     SQLiteAdministrationStore,
     WEEK_START_DAYS,
@@ -510,6 +511,8 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "default_activity_duration",
         "invalid_document_types",
         "exception_sites",
+        "online_help_url",
+        "online_help_f1_enabled",
     ):
         assert column in insert_sql, column
     # Index 9 is the policy flag, and the entity never set it: ch. 14 printed p. 72
@@ -521,7 +524,11 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         {"template": "https://*.magnacorp.com", "is_launchable": True},
         {"template": "https://www.magnacorp.com/document", "is_launchable": False},
     ]
-    assert insert_params[18] == 0  # the CAS revision
+    # The Online Help pair follows the list (step 41). The entity set neither field, so
+    # the write carries the URL printed as the default and the unmarked checkbox
+    # (ch. 14 printed p. 108).
+    assert insert_params[15:17] == (ONLINE_HELP_DEFAULT_URL, 0)
+    assert insert_params[20] == 0  # the CAS revision
 
     reader = FakeConnection(
         Result(
@@ -540,6 +547,8 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     "5d",
                     ".exe,.js",
                     '[{"template":"https://*.magnacorp.com","is_launchable":true}]',
+                    "http://intranet.example/p6help/",
+                    1,
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
@@ -551,7 +560,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     select_sql = reader.calls[0][0]
     assert "code_separator, week_start_day" in select_sql
     assert "default_activity_duration, invalid_document_types" in select_sql
-    assert "exception_sites, revision" in select_sql
+    assert "exception_sites, online_help_url, online_help_f1_enabled" in select_sql
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
         "saturday",
@@ -561,6 +570,10 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     assert [(site.template, site.is_launchable) for site in row.exception_sites] == [
         ("https://*.magnacorp.com", True)
     ]
+    # The pair is read back from the columns the tab wrote, in the positions step 41
+    # gives them (ch. 12 printed p. 8, ch. 14 printed p. 108).
+    assert row.online_help_url == "http://intranet.example/p6help/"
+    assert row.online_help_f1_enabled is True
     assert row.revision == 7
     # The row read here stores 0, which is an administrator who cleared the box; the
     # marked default of p. 72 applies to an absent row, never to a stored decision.
