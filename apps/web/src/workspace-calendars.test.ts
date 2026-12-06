@@ -8,6 +8,8 @@ import {
   calendarMonthAnchor,
   shiftCalendarMonth,
   buildExceptionRequest,
+  calendarDeleteImpact,
+  convertCalendarSharing,
   copyCalendar,
   createCalendar,
   deleteCalendar,
@@ -16,6 +18,7 @@ import {
   loadCalendarExceptions,
   loadCalendarSnapshot,
   loadCalendarUsage,
+  parseCalendarDeleteImpact,
   parseCalendarUsage,
   formatWorkdayShifts,
   loadCalendarWorkHours,
@@ -23,6 +26,7 @@ import {
   reviseCalendarException,
   saveCalendarException,
   saveCalendarWorkHourRule,
+  setCalendarDefaultGlobal,
   updateCalendar,
   type CalendarExceptionInput,
 } from "./workspace-calendars.js";
@@ -655,4 +659,249 @@ test("exception revision sends the stored record revision and canonical date", a
   );
   assert.equal(invalid.ok, false);
   if (!invalid.ok) assert.equal(invalid.error.code, "EXCEPTION_REVISION_REQUIRED");
+});
+
+// ---------------------------------------------------------------------------
+// G57535-02 p.552 (Calendars in Use), p.667 (Default column) and p.170
+// (shared ↔ personal resource calendars): the client half of the routes the
+// server exposes, so a browser delete offers the two documented choices.
+// ---------------------------------------------------------------------------
+
+const RECORD = {
+  calendarId: "CAL-PRJ",
+  calendarVersion: "1",
+  name: "Project calendar",
+  kind: "working-time",
+  calendarType: "project",
+  recordRevision: 3,
+};
+
+const DEFAULT_GLOBAL = {
+  calendar_id: "CAL-GLOBAL",
+  calendar_version: "1",
+  kind: "working-day",
+  calendar_type: "global",
+  name: "Standard 5 Day Workweek",
+  record_revision: 4,
+  is_default_global: true,
+};
+
+test("the delete-impact census carries the assignments and both p.552 replacement modes", async () => {
+  const calls: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  const impact = await calendarDeleteImpact(
+    transportWith(
+      {
+        ok: true,
+        data: {
+          kind: "calendar_delete_impact",
+          assignments: { activities: 2, relationship_lags: 1, resources: 0 },
+          assignment_total: 3,
+          replacement_modes: ["LINK_TO_DEFAULT_GLOBAL", "REPLACEMENT_CALENDAR"],
+          default_global_calendar: DEFAULT_GLOBAL,
+        },
+      },
+      calls,
+    ),
+    CONTEXT,
+    RECORD,
+  );
+  assert.equal(impact.ok, true);
+  if (!impact.ok) return;
+  assert.equal(calls.gets[0].path, "/api/projects/project-1/p6/calendars/CAL-PRJ/1/delete-impact");
+  assert.equal(impact.data.assignmentTotal, 3);
+  assert.deepEqual(impact.data.assignments, { activities: 2, relationship_lags: 1, resources: 0 });
+  assert.deepEqual(impact.data.replacementModes, ["LINK_TO_DEFAULT_GLOBAL", "REPLACEMENT_CALENDAR"]);
+  assert.equal(impact.data.defaultGlobalCalendar?.isDefaultGlobal, true);
+
+  // p.552 offers exactly two ways out, so an unrelated or truncated payload is
+  // refused rather than rendered as an empty choice list.
+  const foreign = await calendarDeleteImpact(transportWith({ ok: true, data: { kind: "calendar_catalog" } }), CONTEXT, RECORD);
+  assert.equal(foreign.ok, false);
+  if (!foreign.ok) assert.equal(foreign.error.code, "INVALID_CALENDAR_DELETE_IMPACT");
+
+  const unknownMode = parseCalendarDeleteImpact({
+    kind: "calendar_delete_impact",
+    replacement_modes: ["DROP_ASSIGNMENTS", "REPLACEMENT_CALENDAR"],
+  });
+  assert.deepEqual(unknownMode.replacementModes, ["REPLACEMENT_CALENDAR"]);
+  assert.equal(unknownMode.assignmentTotal, null);
+  assert.equal(unknownMode.defaultGlobalCalendar, null);
+});
+
+test("deleting an in-use calendar sends the chosen replacement instead of a silent clear-out", async () => {
+  const calls: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  const moved = await deleteCalendar(
+    transportWith({ ok: true, data: { deleted: true } }, calls),
+    CONTEXT,
+    RECORD,
+    { mode: "REPLACEMENT_CALENDAR", calendarId: "CAL-GLOBAL", calendarVersion: "1" },
+  );
+  assert.equal(moved.ok, true);
+  assert.deepEqual(calls.deletes[0].request, {
+    expected_revision: 3,
+    replacement: "REPLACEMENT_CALENDAR",
+    replacement_calendar_id: "CAL-GLOBAL",
+    replacement_calendar_version: "1",
+  });
+
+  const linked: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  await deleteCalendar(
+    transportWith({ ok: true, data: { deleted: true } }, linked),
+    CONTEXT,
+    RECORD,
+    { mode: "LINK_TO_DEFAULT_GLOBAL" },
+  );
+  // The default global calendar is resolved server-side, so no id is guessed here.
+  assert.deepEqual(linked.deletes[0].request, { expected_revision: 3, replacement: "LINK_TO_DEFAULT_GLOBAL" });
+});
+
+test("marking the default global calendar uses the default route and keeps the stored flag", async () => {
+  const calls: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  const marked = await setCalendarDefaultGlobal(
+    transportWith({ ok: true, data: DEFAULT_GLOBAL }, calls),
+    CONTEXT,
+    { ...RECORD, calendarType: "global" },
+  );
+  assert.equal(marked.ok, true);
+  if (!marked.ok) return;
+  assert.equal(calls.posts[0].path, "/api/projects/project-1/p6/calendars/CAL-PRJ/1/default");
+  assert.equal(marked.data.isDefaultGlobal, true);
+
+  const refused = await setCalendarDefaultGlobal(
+    transportWith({
+      ok: false,
+      error: {
+        code: "DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR",
+        retryable: false,
+        message_key: "error.calendar",
+        available_actions: [],
+      },
+    }),
+    CONTEXT,
+    RECORD,
+  );
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.error.code, "DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR");
+});
+
+test("shared and personal conversion sends the p.551 button and the p.170 resource", async () => {
+  const calls: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  const personal = await convertCalendarSharing(
+    transportWith(
+      { ok: true, data: { ...CALENDAR, calendar_type: "resource", resource_sharing: "personal" } },
+      calls,
+    ),
+    CONTEXT,
+    { ...RECORD, calendarType: "resource" },
+    "personal",
+  );
+  assert.equal(personal.ok, true);
+  if (!personal.ok) return;
+  assert.equal(calls.posts[0].path, "/api/projects/project-1/p6/calendars/CAL-PRJ/1/sharing");
+  assert.deepEqual(calls.posts[0].request, { to: "personal" });
+  assert.equal(personal.data.resourceSharing, "personal");
+
+  const callsWithResource: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  await convertCalendarSharing(
+    transportWith(
+      { ok: true, data: { ...CALENDAR, calendar_type: "resource", resource_sharing: "personal" } },
+      callsWithResource,
+    ),
+    CONTEXT,
+    { ...RECORD, calendarType: "resource" },
+    "personal",
+    "R-CREW",
+  );
+  assert.deepEqual(callsWithResource.posts[0].request, { to: "personal", resource_id: "R-CREW" });
+
+  const blocked = await convertCalendarSharing(
+    transportWith({
+      ok: false,
+      error: { code: "MULTIPLE_RESOURCES_ASSIGNED", retryable: false, message_key: "error.calendar", available_actions: [] },
+    }),
+    CONTEXT,
+    { ...RECORD, calendarType: "resource" },
+    "shared",
+  );
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) assert.equal(blocked.error.code, "MULTIPLE_RESOURCES_ASSIGNED");
+});
+
+test("the Default checkbox at creation is sent, and refused beside a non-global type", async () => {
+  const calls: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  const created = await createCalendar(
+    transportWith({ ok: true, data: DEFAULT_GLOBAL }, calls),
+    CONTEXT,
+    {
+      calendarId: "CAL-GLOBAL",
+      calendarVersion: "1",
+      calendarType: "global",
+      kind: "working-day",
+      name: "Standard 5 Day Workweek",
+      system: "gregorian",
+      workingWeekdays: [0, 1, 2, 3, 4],
+      isDefaultGlobal: true,
+    },
+  );
+  assert.equal(created.ok, true);
+  const request = calls.posts[0].request as Record<string, unknown>;
+  assert.equal(request.is_default_global, true);
+  assert.equal(request.calendar_type, "global");
+
+  const wrongType = await createCalendar(
+    transportWith({ ok: true, data: DEFAULT_GLOBAL }),
+    CONTEXT,
+    {
+      calendarId: "CAL-PRJ",
+      calendarVersion: "1",
+      calendarType: "project",
+      kind: "working-day",
+      name: "Project calendar",
+      system: "gregorian",
+      workingWeekdays: [0, 1, 2, 3, 4],
+      isDefaultGlobal: true,
+    },
+  );
+  assert.equal(wrongType.ok, false);
+  if (!wrongType.ok) assert.equal(wrongType.error.code, "DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR");
+
+  const withoutFlag = await createCalendar(
+    transportWith({ ok: true, data: { ...CALENDAR } }),
+    CONTEXT,
+    {
+      calendarId: "CAL-PRJ",
+      calendarVersion: "1",
+      calendarType: "project",
+      kind: "working-day",
+      name: "Project calendar",
+      system: "gregorian",
+      workingWeekdays: [0, 1, 2, 3, 4],
+    },
+  );
+  assert.equal(withoutFlag.ok, true);
+});
+
+test("the catalogue keeps the stored default and sharing flags", async () => {
+  const result = await loadCalendarCatalogue(
+    transportWith({
+      ok: true,
+      data: {
+        contract_version: "p6-calendar-read-api.v1",
+        kind: "calendar_catalog",
+        calendars: [
+          DEFAULT_GLOBAL,
+          { ...CALENDAR, calendar_id: "CAL-R", calendar_type: "resource", resource_sharing: "shared" },
+        ],
+      },
+    }),
+    CONTEXT,
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.data[0].isDefaultGlobal, true);
+  assert.equal(result.data[1].resourceSharing, "shared");
+  // An older catalogue that omits the columns leaves them undefined rather than
+  // inventing a default.
+  assert.equal(result.data[1].isDefaultGlobal, undefined);
+  assert.equal(result.data[1].resourceSharing, "shared");
 });

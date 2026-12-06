@@ -25,6 +25,18 @@ export type WorkspaceCalendarRecord = {
   recordRevision: number;
   baseCalendarId?: string | null;
   baseCalendarVersion?: string | null;
+  /**
+   * G57535-02 p.667: "Default: Identifies the default global calendar. Applies
+   * only to global calendars." The Calendars dialog (p.551) shows it as its own
+   * column, and p.552 makes that calendar the target of a delete, so the client
+   * has to know which row carries the mark instead of inferring it from order.
+   */
+  isDefaultGlobal?: boolean;
+  /**
+   * p.551 filters calendars by shared/personal and p.170 converts between the
+   * two; the mode is a stored property of a resource calendar.
+   */
+  resourceSharing?: "shared" | "personal" | null;
 };
 
 export type WorkspaceCalendarCatalog = {

@@ -240,6 +240,12 @@ function parseCalendarRecord(value: unknown): WorkspaceCalendarRecord {
     recordRevision: record_revision,
     ...(typeof value.base_calendar_id === "string" ? { baseCalendarId: value.base_calendar_id } : {}),
     ...(typeof value.base_calendar_version === "string" ? { baseCalendarVersion: value.base_calendar_version } : {}),
+    // Both flags are stored facts of the row (p.667, p.170), so they are parsed
+    // when the server sends them and left undefined for an older catalogue.
+    ...(typeof value.is_default_global === "boolean" ? { isDefaultGlobal: value.is_default_global } : {}),
+    ...(value.resource_sharing === "shared" || value.resource_sharing === "personal"
+      ? { resourceSharing: value.resource_sharing }
+      : {}),
   };
 }
 
@@ -580,20 +586,139 @@ export async function updateCalendar(
   }
 }
 
+/**
+ * The two choices the Calendars in Use dialog offers (G57535-02 p.552):
+ * "Select Replacement Calendar: Choose to reassign the selected calendar's
+ * assignments to a calendar that you specify." and "Link to Default Global
+ * Calendar: Choose to reassign the selected calendar's assignments to the
+ * default global calendar." There is no third option, so deleting a calendar
+ * never means dropping its assignments.
+ */
+export type CalendarReplacementMode = "REPLACEMENT_CALENDAR" | "LINK_TO_DEFAULT_GLOBAL";
+
+export type CalendarDeleteReplacement = {
+  mode: CalendarReplacementMode;
+  calendarId?: string;
+  calendarVersion?: string;
+};
+
+export type CalendarDeleteImpact = {
+  assignmentTotal: number | null;
+  assignments: Record<string, number> | null;
+  replacementModes: readonly CalendarReplacementMode[];
+  defaultGlobalCalendar: WorkspaceCalendarRecord | null;
+};
+
+export function parseCalendarDeleteImpact(payload: unknown): CalendarDeleteImpact {
+  if (!isRecord(payload) || payload.kind !== "calendar_delete_impact") {
+    throw new Error("INVALID_CALENDAR_DELETE_IMPACT");
+  }
+  const modes = Array.isArray(payload.replacement_modes)
+    ? payload.replacement_modes.filter(
+      (mode): mode is CalendarReplacementMode =>
+        mode === "REPLACEMENT_CALENDAR" || mode === "LINK_TO_DEFAULT_GLOBAL",
+    )
+    : [];
+  const assignments = isRecord(payload.assignments)
+    ? Object.fromEntries(
+      Object.entries(payload.assignments).filter(
+        (entry): entry is [string, number] => typeof entry[1] === "number",
+      ),
+    )
+    : null;
+  return {
+    assignmentTotal: typeof payload.assignment_total === "number" ? payload.assignment_total : null,
+    assignments,
+    replacementModes: modes,
+    defaultGlobalCalendar: payload.default_global_calendar
+      ? parseCalendarRecord(payload.default_global_calendar)
+      : null,
+  };
+}
+
+/** The census p.169 step 4 keys the dialog on: "If the calendar has resource
+ * assignments, the Calendars in Use dialog box appears." */
+export async function calendarDeleteImpact(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendar: WorkspaceCalendarRecord,
+): Promise<ApiResult<CalendarDeleteImpact>> {
+  const result = await transport.get<unknown>(
+    calendarPath(context, calendar.calendarId, calendar.calendarVersion, "delete-impact"),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCalendarDeleteImpact(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CALENDAR_DELETE_IMPACT");
+  }
+}
+
 export async function deleteCalendar(
   transport: ApiTransport,
   context: ProjectContext,
   calendar: WorkspaceCalendarRecord,
+  replacement?: CalendarDeleteReplacement,
 ): Promise<ApiResult<{ deleted: boolean }>> {
   if (!transport.delete) return localError("CALENDAR_DELETE_TRANSPORT_UNAVAILABLE");
-  const result = await transport.delete<{ expected_revision: number }, unknown>(
+  const request: Record<string, unknown> = { expected_revision: calendar.recordRevision };
+  if (replacement) {
+    request.replacement = replacement.mode;
+    if (replacement.calendarId) request.replacement_calendar_id = replacement.calendarId;
+    if (replacement.calendarVersion) request.replacement_calendar_version = replacement.calendarVersion;
+  }
+  const result = await transport.delete<typeof request, unknown>(
     calendarPath(context, calendar.calendarId, calendar.calendarVersion),
-    { expected_revision: calendar.recordRevision },
+    request,
     context,
   );
   if (!result.ok) return result;
   if (!isRecord(result.data) || result.data.deleted !== true) return localError("INVALID_CALENDAR_DELETE_RESPONSE");
   return { ok: true, data: { deleted: true } };
+}
+
+/** p.551 Default checkbox / p.164 step 5: "Mark the Default checkbox to make the new
+ * calendar the default global calendar for activities and resources." */
+export async function setCalendarDefaultGlobal(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendar: WorkspaceCalendarRecord,
+): Promise<ApiResult<WorkspaceCalendarRecord>> {
+  const result = await transport.post<Record<string, never>, unknown>(
+    calendarPath(context, calendar.calendarId, calendar.calendarVersion, "default"),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCalendarRecord(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CALENDAR_RECORD");
+  }
+}
+
+/** p.551 To Personal / To Shared, with the p.170 resource condition. */
+export async function convertCalendarSharing(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendar: WorkspaceCalendarRecord,
+  to: "shared" | "personal",
+  resourceId?: string,
+): Promise<ApiResult<WorkspaceCalendarRecord>> {
+  const request: Record<string, unknown> = { to };
+  if (resourceId) request.resource_id = resourceId;
+  const result = await transport.post<typeof request, unknown>(
+    calendarPath(context, calendar.calendarId, calendar.calendarVersion, "sharing"),
+    request,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCalendarRecord(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CALENDAR_RECORD");
+  }
 }
 
 export async function copyCalendar(
@@ -653,6 +778,8 @@ export type CalendarCreateInput = {
   system: "gregorian" | "jalali";
   /** A root calendar has no base, so it carries its own working week. */
   workingWeekdays?: readonly number[];
+  /** p.164 step 5 marks the Default checkbox while the calendar is created. */
+  isDefaultGlobal?: boolean;
 };
 
 function parseWorkHourRule(value: unknown): CalendarWorkHourRule {
@@ -753,6 +880,10 @@ export async function createCalendar(
   const baseVersion = (input.baseCalendarVersion ?? "").trim();
   if ((baseId === "") !== (baseVersion === "")) return localError("INCOMPLETE_BASE_CALENDAR_REFERENCE");
   if (input.system !== "gregorian" && input.system !== "jalali") return localError("INVALID_CALENDAR_SYSTEM");
+  // p.667: the Default flag "Applies only to global calendars".
+  if (input.isDefaultGlobal && input.calendarType !== "global") {
+    return localError("DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR");
+  }
   // A root calendar has no base to inherit from, so the request must carry the
   // complete working week; the server stores it as the immutable definition in
   // the same transaction as the master.
@@ -774,6 +905,7 @@ export async function createCalendar(
     kind: input.kind,
     name: input.name.trim(),
     expected_revision: 0,
+    ...(input.isDefaultGlobal ? { is_default_global: true } : {}),
     ...(baseId
       ? { base_calendar_id: baseId, base_calendar_version: baseVersion, system: input.system }
       : { definition }),
@@ -947,6 +1079,14 @@ type PageState = {
   usageLoading: boolean;
   tab: "general" | "workweek" | "month" | "exceptions" | "usage";
   dialog: "none" | "copy" | "delete" | "new";
+  /** The p.552 Calendars in Use census for the calendar the delete dialog shows. */
+  deleteImpact: CalendarDeleteImpact | null;
+  deleteImpactLoading: boolean;
+  replacementMode: CalendarReplacementMode | null;
+  replacementCalendar: string | null;
+  /** p.170: a resource calendar with no assigned resource converts only after a
+   * resource is chosen, so the id is collected beside the conversion control. */
+  sharingResourceId: string | null;
   busy: boolean;
   notice: { kind: "ok" | "error"; message: string } | null;
   draftName: string | null;
@@ -985,6 +1125,11 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     usageLoading: false,
     tab: "general",
     dialog: "none",
+    deleteImpact: null,
+    deleteImpactLoading: false,
+    replacementMode: null,
+    replacementCalendar: null,
+    sharingResourceId: null,
     busy: false,
     notice: null,
     draftName: null,
@@ -1015,7 +1160,7 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     ].map((label) => `<th>${escapeHtml(label)}</th>`).join("");
     const rows = state.catalog.map((calendar) => {
       const active = state.selected?.id === calendar.calendarId && state.selected?.version === calendar.calendarVersion;
-      return `<tr data-calendar-row data-calendar-id="${escapeHtml(calendar.calendarId)}" data-calendar-version="${escapeHtml(calendar.calendarVersion)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(calendar.calendarId)}</strong><br><span>${escapeHtml(calendar.name)}</span></td><td>${escapeHtml(calendar.calendarType)}</td><td>${escapeHtml(calendar.calendarVersion)}</td><td>${calendar.recordRevision}</td></tr>`;
+      return `<tr data-calendar-row data-calendar-id="${escapeHtml(calendar.calendarId)}" data-calendar-version="${escapeHtml(calendar.calendarVersion)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(calendar.calendarId)}</strong><br><span>${escapeHtml(calendar.name)}</span>${calendar.isDefaultGlobal ? `<br><span data-calendar-default-flag>${escapeHtml(say("Default global", "سراسری پیش‌فرض"))}</span>` : ""}</td><td>${escapeHtml(calendar.calendarType)}${calendar.resourceSharing ? ` · ${escapeHtml(calendar.resourceSharing)}` : ""}</td><td>${escapeHtml(calendar.calendarVersion)}</td><td>${calendar.recordRevision}</td></tr>`;
     }).join("");
     return `<div class="cp-register-table-wrap"><table><thead><tr>${heads}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
@@ -1041,6 +1186,10 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       const value = `${item.calendarId}|${item.calendarVersion}`;
       return `<option value="${escapeAttribute(value)}" ${value === baseValue ? "selected" : ""}>${escapeHtml(`${item.calendarId} · ${item.name} (${item.calendarVersion})`)}</option>`;
     }).join("");
+    // G57535-02 p.551 lists Default beside the calendar list and To Global / To
+    // Shared / To Personal among the Calendars dialog buttons; p.667 restricts
+    // the Default mark to global calendars and p.170 the sharing mode to
+    // resource calendars, so both controls are rendered only where they apply.
     return `<section class="cp-calendar-editor-panel" data-calendar-panel="general">
       <div class="cp-calendar-fields">
         <label>${escapeHtml(say("Calendar Name", "نام تقویم"))}<input data-calendar-name value="${escapeHtml(name)}" ${editable ? "" : "readonly"}></label>
@@ -1058,6 +1207,19 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
         <label>${escapeHtml(say("Hours per Week", "ساعت در هفته"))}<input readonly value="${escapeHtml(factor(snapshot?.factors.hours_per_week ?? null))}"></label>
         <label>${escapeHtml(say("Hours per Month", "ساعت در ماه"))}<input readonly value="${escapeHtml(factor(snapshot?.factors.hours_per_month ?? null))}"></label>
         <label>${escapeHtml(say("Hours per Year", "ساعت در سال"))}<input readonly value="${escapeHtml(factor(snapshot?.factors.hours_per_year ?? null))}"></label>
+        <label title="${escapeAttribute(say("Default: Identifies the default global calendar. Applies only to global calendars.", "پیش‌فرض: تقویم سراسری پیش‌فرض را مشخص می‌کند. فقط برای تقویم‌های سراسری."))}">${escapeHtml(say("Default", "پیش‌فرض"))}<input type="checkbox" data-calendar-default
+          ${record.isDefaultGlobal ? "checked" : ""}
+          ${record.calendarType === "global" && !record.isDefaultGlobal && !state.busy ? "" : "disabled"}
+        ></label>
+        ${record.calendarType === "resource"
+          ? `<label>${escapeHtml(say("Resource sharing", "اشتراک منبع"))}<input readonly value="${escapeHtml(record.resourceSharing ?? say("Not set", "تنظیم نشده"))}"></label>
+             <label>${escapeHtml(say("Assigned resource", "منبع انتساب‌شده"))}<input data-calendar-resource-id value="${escapeAttribute(state.sharingResourceId ?? "")}" autocomplete="off" title="${escapeAttribute(say("Needed when no resource is assigned to this calendar yet.", "وقتی هنوز منبعی به این تقویم انتساب نیافته لازم است."))}"></label>
+             <span data-calendar-sharing-actions>
+               <button type="button" data-calendar-action="to-shared" ${record.resourceSharing === "shared" || state.busy ? "disabled" : ""}>${escapeHtml(say("To Shared", "به اشتراکی"))}</button>
+               <button type="button" data-calendar-action="to-personal" ${record.resourceSharing === "personal" || state.busy ? "disabled" : ""}>${escapeHtml(say("To Personal", "به شخصی"))}</button>
+             </span>
+             <p class="cp-calendar-hint">${escapeHtml(say("A calendar with more than one assigned resource cannot be converted. The calendar is not renamed when it is converted.", "تقویمی که بیش از یک منبع به آن انتساب دارد قابل تبدیل نیست و هنگام تبدیل تغییر نام نمی‌گیرد."))}</p>`
+          : ""}
       </div>
       <div class="cp-calendar-panel-actions">
         ${editable
@@ -1272,6 +1434,7 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
           <label>${escapeHtml(say("Version", "نسخه"))}<input data-calendar-new-version value="1" required maxlength="40" autocomplete="off"></label>
           <label>${escapeHtml(say("Calendar Name", "نام تقویم"))}<input data-calendar-new-name required maxlength="180" autocomplete="off"></label>
           <label>${escapeHtml(say("Calendar Type", "نوع تقویم"))}<select data-calendar-new-type>${CALENDAR_TYPES.map((value) => `<option value="${value}">${value}</option>`).join("")}</select></label>
+          <label title="${escapeAttribute(say("Default: Identifies the default global calendar. Applies only to global calendars.", "پیش‌فرض: تقویم سراسری پیش‌فرض را مشخص می‌کند. فقط برای تقویم‌های سراسری."))}">${escapeHtml(say("Default global calendar", "تقویم سراسری پیش‌فرض"))}<input type="checkbox" data-calendar-new-default></label>
           <label>${escapeHtml(say("Date System", "مبنای تاریخ"))}<select data-calendar-new-system><option value="gregorian">gregorian</option><option value="jalali">jalali</option></select></label>
           <fieldset data-calendar-new-weekdays><legend>${escapeHtml(say("Working days (root calendar only)", "روزهای کاری (فقط تقویم ریشه)"))}</legend>${weekdays}</fieldset>
         </div>
@@ -1291,10 +1454,62 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       </div>`;
     }
     if (state.dialog === "delete" && record) {
+      const impact = state.deleteImpact;
+      const total = impact?.assignmentTotal ?? null;
+      const inUse = total !== null && total > 0;
+      const defaultGlobal = impact?.defaultGlobalCalendar ?? null;
+      const choices = impact?.replacementModes.length
+        ? impact.replacementModes
+        : (["REPLACEMENT_CALENDAR", "LINK_TO_DEFAULT_GLOBAL"] as const);
+      const censusLabels: Record<string, [string, string]> = {
+        activities: ["activities", "فعالیت‌ها"],
+        relationship_lags: ["relationship lags", "فاصله‌های وابستگی"],
+        resources: ["resources", "منابع"],
+      };
+      const census = Object.entries(impact?.assignments ?? {})
+        .filter(([, count]) => count > 0)
+        .map(([key, count]) => `${count} ${censusLabels[key] ? say(censusLabels[key][0], censusLabels[key][1]) : key}`)
+        .join(", ");
+      const candidates = state.catalog.filter((item) =>
+        !(item.calendarId === record.calendarId && item.calendarVersion === record.calendarVersion));
+      const candidateOptions = candidates.map((item) => {
+        const value = `${item.calendarId}|${item.calendarVersion}`;
+        return `<option value="${escapeAttribute(value)}" ${value === state.replacementCalendar ? "selected" : ""}>${escapeHtml(`${item.calendarId} · ${item.name} (${item.calendarVersion})`)}</option>`;
+      }).join("");
+      const replacementSelect = `<label>${escapeHtml(say("Replacement calendar", "تقویم جایگزین"))}<select data-calendar-replacement-calendar ${state.replacementMode === "REPLACEMENT_CALENDAR" ? "" : "disabled"}><option value="">${escapeHtml(say("Choose a calendar", "یک تقویم انتخاب کنید"))}</option>${candidateOptions}</select></label>`;
+      const modeChoices = choices.map((mode) => {
+        const isReplacement = mode === "REPLACEMENT_CALENDAR";
+        // p.552's second choice names the default global calendar, which the
+        // server reports; without one the link cannot be made, so the option is
+        // shown as unavailable rather than silently failing on submit.
+        const blocked = !isReplacement && !defaultGlobal;
+        const help = isReplacement
+          ? say("Choose to reassign the selected calendar's assignments to a calendar that you specify.", "انتساب‌های تقویم انتخابی به تقویمی که خودتان مشخص می‌کنید منتقل می‌شود.")
+          : say("Choose to reassign the selected calendar's assignments to the default global calendar.", "انتساب‌های تقویم انتخابی به تقویم سراسری پیش‌فرض منتقل می‌شود.");
+        return `<label><input type="radio" name="calendar-replacement" value="${mode}" data-calendar-replacement-mode ${blocked ? "disabled" : ""} ${state.replacementMode === mode ? "checked" : ""}> ${escapeHtml(help)}${
+          blocked
+            ? `<br><span>${escapeHtml(say("No default global calendar is marked.", "هیچ تقویم سراسری پیش‌فرض علامت‌گذاری نشده است."))}</span>`
+            : !isReplacement && defaultGlobal
+              ? `<br><span>${escapeHtml(`${defaultGlobal.calendarId} · ${defaultGlobal.name} (${defaultGlobal.calendarVersion})`)}</span>`
+              : ""
+        }</label>`;
+      }).join("");
+      const body = state.deleteImpactLoading
+        ? `<p role="status">${escapeHtml(say("Reading the calendar's assignments…", "در حال خواندن انتساب‌های تقویم…"))}</p>`
+        : inUse
+          ? `<p data-calendar-delete-census>${escapeHtml(say("This calendar is in use:", "این تقویم در حال استفاده است:"))} ${escapeHtml(census)}.</p>
+             <p>${escapeHtml(say("Choose how the assignments are moved before the calendar is deleted.", "پیش از حذف، نحوهٔ انتقال انتساب‌ها را انتخاب کنید."))}</p>
+             <fieldset data-calendar-replacement-choices><legend>${escapeHtml(say("Calendars in Use", "تقویم‌های در حال استفاده"))}</legend>${modeChoices}${replacementSelect}</fieldset>`
+          : `<p>${escapeHtml(impact
+            ? say("No activity, relationship lag or resource assignment refers to this calendar.", "هیچ انتساب فعالیت، فاصلهٔ وابستگی یا منبعی به این تقویم ارجاع نمی‌دهد.")
+            : say("The master, snapshot, work hours and exceptions are removed.", "مستر، نسخه، ساعات کاری و استثناها حذف می‌شوند."))}</p>`;
+      const needsChoice = inUse && (state.replacementMode === null
+        || (state.replacementMode === "REPLACEMENT_CALENDAR" && !state.replacementCalendar));
       return `<div class="cp-calendar-dialog" role="alertdialog" aria-label="${escapeHtml(say("Delete calendar", "حذف تقویم"))}">
         <strong>${escapeHtml(say("Delete this calendar?", "این تقویم حذف شود؟"))}</strong>
-        <p>${escapeHtml(record.calendarId)} / ${escapeHtml(record.calendarVersion)} — ${escapeHtml(say("The master, snapshot, work hours and exceptions are removed.", "مستر، نسخه، ساعات کاری و استثناها حذف می‌شوند."))}</p>
-        <div class="cp-calendar-panel-actions"><button type="button" data-calendar-action="delete-confirm" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button><button type="button" data-calendar-action="dialog-cancel">${escapeHtml(say("Cancel", "لغو"))}</button></div>
+        <p>${escapeHtml(record.calendarId)} / ${escapeHtml(record.calendarVersion)}</p>
+        ${body}
+        <div class="cp-calendar-panel-actions"><button type="button" data-calendar-action="delete-confirm" ${state.busy || state.deleteImpactLoading || needsChoice ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button><button type="button" data-calendar-action="dialog-cancel">${escapeHtml(say("Cancel", "لغو"))}</button></div>
       </div>`;
     }
     return "";
@@ -1323,6 +1538,91 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
           ${state.notice ? `<p class="cp-calendar-notice" data-calendar-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}
         </section>
       </div>`;
+  }
+
+  /** Reads the census the Calendars in Use dialog is built from (p.169 step 4:
+   * "If the calendar has resource assignments, the Calendars in Use dialog box
+   * appears."). A failed read never blocks the dialog; it only leaves the
+   * replacement choices undisclosed, and the server still refuses the delete. */
+  async function loadDeleteImpact(record: WorkspaceCalendarRecord): Promise<void> {
+    state.deleteImpactLoading = true;
+    state.deleteImpact = null;
+    state.replacementMode = null;
+    state.replacementCalendar = null;
+    render();
+    const impact = await calendarDeleteImpact(transport, context, record);
+    state.deleteImpactLoading = false;
+    if (!impact.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${say("The calendar's assignments could not be read", "انتساب‌های تقویم خوانده نشد")} (${impact.error.code})`,
+      };
+      render();
+      return;
+    }
+    state.deleteImpact = impact.data;
+    render();
+  }
+
+  /** p.164 step 5: "Mark the Default checkbox to make the new calendar the default
+   * global calendar for activities and resources." Marking one calendar clears the
+   * previous global, which is why the catalogue is rebuilt from the response. */
+  async function applyDefaultGlobal(record: WorkspaceCalendarRecord): Promise<void> {
+    if (state.busy) return;
+    state.busy = true;
+    render();
+    const result = await setCalendarDefaultGlobal(transport, context, record);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = { kind: "error", message: `${say("Default calendar was not changed", "تقویم پیش‌فرض تغییر نکرد")} (${result.error.code})` };
+      render();
+      return;
+    }
+    state.catalog = state.catalog.map((item) => ({
+      ...item,
+      isDefaultGlobal: item.calendarId === result.data.calendarId && item.calendarVersion === result.data.calendarVersion
+        ? true
+        : item.calendarType === "global"
+          ? false
+          : item.isDefaultGlobal,
+    }));
+    state.selected = { id: result.data.calendarId, version: result.data.calendarVersion };
+    state.notice = { kind: "ok", message: say("This calendar is now the default global calendar.", "این تقویم اکنون تقویم سراسری پیش‌فرض است.") };
+    render();
+  }
+
+  /** p.170: shared ↔ personal conversion, refused while more than one resource is
+   * assigned and needing a chosen resource when none is assigned yet. */
+  async function applySharingConversion(record: WorkspaceCalendarRecord, to: "shared" | "personal"): Promise<void> {
+    if (state.busy) return;
+    state.busy = true;
+    render();
+    const result = await convertCalendarSharing(
+      transport,
+      context,
+      record,
+      to,
+      state.sharingResourceId?.trim() ? state.sharingResourceId.trim() : undefined,
+    );
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${say("Calendar conversion failed", "تبدیل تقویم ناموفق بود")} (${result.error.code})`,
+      };
+      render();
+      return;
+    }
+    state.catalog = state.catalog.map((item) =>
+      item.calendarId === result.data.calendarId && item.calendarVersion === result.data.calendarVersion ? result.data : item);
+    state.selected = { id: result.data.calendarId, version: result.data.calendarVersion };
+    state.notice = {
+      kind: "ok",
+      message: to === "personal"
+        ? say("The calendar is now a personal calendar. Its name is unchanged.", "تقویم اکنون شخصی است و نام آن تغییر نکرده است.")
+        : say("The calendar is now a shared calendar. Its name is unchanged.", "تقویم اکنون اشتراکی است و نام آن تغییر نکرده است."),
+    };
+    render();
   }
 
   async function applyMonthMode(
@@ -1389,6 +1689,11 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     state.usageError = null;
     state.tab = tab;
     state.dialog = "none";
+    state.deleteImpact = null;
+    state.deleteImpactLoading = false;
+    state.replacementMode = null;
+    state.replacementCalendar = null;
+    state.sharingResourceId = null;
     state.draftName = null;
     state.draftType = null;
     state.draftBase = null;
@@ -1661,6 +1966,7 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
         baseCalendarVersion: base?.calendarVersion ?? "",
         system: (host.querySelector<HTMLSelectElement>("[data-calendar-new-system]")?.value === "jalali" ? "jalali" : "gregorian") as "gregorian" | "jalali",
         workingWeekdays,
+        isDefaultGlobal: host.querySelector<HTMLInputElement>("[data-calendar-new-default]")?.checked ?? false,
       };
       void (async () => {
         state.busy = true;
@@ -1689,13 +1995,25 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       render();
       return;
     }
+    if (action === "to-shared" && record) {
+      void applySharingConversion(record, "shared");
+      return;
+    }
+    if (action === "to-personal" && record) {
+      void applySharingConversion(record, "personal");
+      return;
+    }
     if (action === "delete" && record) {
       state.dialog = "delete";
-      render();
+      void loadDeleteImpact(record);
       return;
     }
     if (action === "dialog-cancel") {
       state.dialog = "none";
+      state.deleteImpact = null;
+      state.deleteImpactLoading = false;
+      state.replacementMode = null;
+      state.replacementCalendar = null;
       render();
       return;
     }
@@ -1751,17 +2069,41 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       return;
     }
     if (action === "delete-confirm" && record) {
+      const inUse = (state.deleteImpact?.assignmentTotal ?? 0) > 0;
+      let replacement: CalendarDeleteReplacement | undefined;
+      if (inUse && state.replacementMode) {
+        replacement = { mode: state.replacementMode };
+        if (state.replacementMode === "REPLACEMENT_CALENDAR") {
+          const [calendarId = "", calendarVersion = "1"] = (state.replacementCalendar ?? "").split("|");
+          replacement.calendarId = calendarId;
+          replacement.calendarVersion = calendarVersion;
+        }
+      }
       void (async () => {
         state.busy = true;
         render();
-        const result = await deleteCalendar(transport, context, record);
+        const result = await deleteCalendar(transport, context, record, replacement);
         state.busy = false;
         if (!result.ok) {
           state.notice = { kind: "error", message: `${say("Delete failed", "حذف ناموفق بود")} (${result.error.code})` };
+          // p.552 makes the in-use refusal a choice, not a dead end, so the
+          // dialog stays open and the census is read again.
+          if (
+            result.error.code === "CALENDAR_IN_USE_REPLACEMENT_REQUIRED"
+            || result.error.code === "DEFAULT_GLOBAL_CALENDAR_NOT_SET"
+            || result.error.code === "REPLACEMENT_CALENDAR_NOT_FOUND"
+          ) {
+            if (result.error.code === "DEFAULT_GLOBAL_CALENDAR_NOT_SET") state.replacementMode = null;
+            await loadDeleteImpact(record);
+            return;
+          }
           render();
           return;
         }
         state.dialog = "none";
+        state.deleteImpact = null;
+        state.replacementMode = null;
+        state.replacementCalendar = null;
         state.notice = { kind: "ok", message: say("Calendar deleted.", "تقویم حذف شد.") };
         await reloadCatalogue(null);
       })();
@@ -1786,6 +2128,9 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     if (target.matches("[data-calendar-type]")) {
       state.draftType = (target as HTMLSelectElement).value;
     }
+    if (target.matches("[data-calendar-resource-id]")) {
+      state.sharingResourceId = (target as HTMLInputElement).value;
+    }
   });
 
   host.addEventListener("change", (event) => {
@@ -1795,6 +2140,29 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     }
     if (target.matches("[data-calendar-base]")) {
       state.draftBase = (target as HTMLSelectElement).value;
+    }
+    if (target.matches("[data-calendar-default]")) {
+      const current = selectedRecord(state);
+      if (!current) return;
+      if (!(target as HTMLInputElement).checked) {
+        // P6 moves the mark by marking another global calendar (p.164 step 5);
+        // clearing it here would leave activities and resources without a default.
+        state.notice = {
+          kind: "error",
+          message: say("Mark another global calendar to move the default.", "برای جابه‌جایی پیش‌فرض، تقویم سراسری دیگری را علامت بزنید."),
+        };
+        render();
+        return;
+      }
+      void applyDefaultGlobal(current);
+    }
+    if (target.matches("[data-calendar-replacement-mode]")) {
+      state.replacementMode = (target as HTMLInputElement).value as CalendarReplacementMode;
+      render();
+    }
+    if (target.matches("[data-calendar-replacement-calendar]")) {
+      state.replacementCalendar = (target as HTMLSelectElement).value || null;
+      render();
     }
     const form = target.closest<HTMLFormElement>("[data-calendar-exception-form]");
     if (form && target.matches("[name=mode]")) {
