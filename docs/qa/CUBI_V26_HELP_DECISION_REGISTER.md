@@ -25,7 +25,7 @@ Code Separator section", "In the Starting Day of Week section, select the day on
 which you want the workweek to begin", "In the Activity Duration section, type a
 default activity duration in minutes, hours, days, weeks, months, or years".
 
-ch.14 printed p.71 (of 187) defines them: "Code Separator: The character that
+ch.14 printed p.72 (of 187) defines them: "Code Separator: The character that
 separates cost account and activity codes to indicate hierarchy levels. You can
 type a new character." ch.12 printed p.4 adds the fallback the field exists for:
 "The global code separator is used to indicate work breakdown structure (WBS)
@@ -48,7 +48,7 @@ the Preferences form. Evidence:
 ### D-602 — What does the week start change? (Help explicit)
 
 ch.12 printed p.5 note: "This setting applies to all global, project, and
-resource calendars." ch.14 printed p.71: "Starting Day of Week: The first day of
+resource calendars." ch.14 printed p.72: "Starting Day of Week: The first day of
 the week for global, project, and resource calendars. You can select a new
 weekday."
 
@@ -75,7 +75,7 @@ test_the_seven_printed_weekdays_are_the_only_choices`.
 
 ch.12 printed p.5 note: "If you change the default activity duration setting, the
 new default applies only to activities added after the change; existing activities
-are not affected." ch.14 printed p.71: "Activity Duration: The default duration
+are not affected." ch.14 printed p.72: "Activity Duration: The default duration
 for activities in all projects. You can type a new duration."
 
 So the value is a whole count plus one of the six printed units, and the units are
@@ -121,21 +121,55 @@ disabled and gets no Save button. Evidence:
 `::test_every_role_can_view_the_general_tab_and_only_admins_edit_it` and the web
 test `a viewer reads the General tab but cannot edit it`.
 
-### D-605 — Two General-tab items this step deliberately did not change (Help quoted, gap recorded)
+### D-605 — The two remaining General-tab entries: rule settled, implementation held
 
-ch.14 printed p.71 lists two more entries on the same tab:
+ch.14 printed p.72 lists two more entries on the same tab beyond the three the
+General-tab step shipped (the page runs from the "Page 71 of 187" footer to the
+"Page 72 of 187" footer, so every quotation in D-601…D-605 is on p.72, not p.71).
 
 1. "Finish date filters use start of Current Date, Week, and Month: Determines how
    to define the timeframe of Current Day, Week, or Month filters that use finish
-   dates." — a fourth General field, outside the three the owner's step named, so
-   it is recorded here as an open Unit 6 row rather than folded into this step.
-2. "Password Policy: The Enable password policy checkbox is marked by default." —
-   the same page says the checkbox ships marked, while G57530-01 printed p.59 and
-   the shipped product treat the policy as off until an administrator marks it,
-   and every existing password-rule test is written against that. Flipping the
-   default changes the Admin > Users behaviour of Units 1-5 at once, so it is not
-   silently changed inside the General-tab step; it is recorded as a conflict
-   between two printed pages for its own step.
+   dates. Select this option to define the timeframe based on the beginning of the
+   day, week, or month. Clear this option to define the timeframe based on the end
+   of the day, week, or month." — the rule is unambiguous: marked anchors the
+   window at the start of the period, cleared anchors it at the end.
+2. "Password Policy: The Enable password policy checkbox is marked by default. In
+   accordance with industry standards, the password policy is to authorize a
+   password that is a minimum of 8 characters long, including one alpha and one
+   numeric character. The password policy is recommended, not mandatory, and
+   password limitations are not put into effect until this checkbox is marked. If
+   this checkbox is not marked, passwords can be up to 20 characters in length,
+   according to the original password policy."
+
+Reading the whole paragraph narrows the conflict recorded in the first version of
+this row to one point. Everything p.72 says about the *rules* is already what
+`password_policy_error()` in `src/construction_pm/security_privileges.py` does:
+`POLICY_ON_PASSWORD_MIN_LENGTH = 8`, one alpha and one digit
+(`PASSWORD_POLICY_NEEDS_ALPHA`, `PASSWORD_POLICY_NEEDS_DIGIT`), and
+`POLICY_OFF_PASSWORD_MAX_LENGTH = 20` for the unmarked case, which is the printed
+"up to 20 characters … according to the original password policy". Witness:
+`tests/test_security_profiles_v26.py::test_password_and_login_rules_follow_admin_preferences_policy`
+(now also asserting the printed p.72 ceiling on the marked side, 27 PASS for that
+file). Only the
+*default of the checkbox* differs: p.72 says it ships marked, while G57530-01
+printed p.59 and every password test of Units 1-5 treat the policy as off until an
+administrator marks it. That is a one-value change to `PREFERENCE_DEFAULTS` and the
+column default, not a behaviour change, so it waits for its own step rather than
+being flipped inside another unit.
+
+Both rows are held for the same non-Help reason, recorded rather than worked
+around: each needs `src/construction_pm/administration_persistence.py` (a fourth
+General column, or a changed default) and that file, with
+`administration_application.py`, is uncommitted on the parallel Administration line
+(`feat/eng-admin-module-access-enterprise` at `80fd73c83` as of this checkpoint).
+Row 1 has a second blocker: the product has no Current Day/Week/Month finish-date
+filter to anchor — grepping `src/construction_pm` and `apps/web/src` for
+`timeframe`, `this_week`, `current_week`, `current_month`, `month_start` and
+`period_bounds` returns no filter surface at all — so unlike the Exception Site List
+matcher (which has printed render sites in `enterprise/pages/projects.ts` and
+`portfolio.ts`), shipping a timeframe helper now would be code with nothing to
+consume it. It therefore stays a settled rule plus this row until both the store and
+the filter exist.
 
 ### D-606 — What does the Options tab's Invalid document types field actually stop? (Help explicit)
 
