@@ -209,3 +209,11 @@ cdpAttached=true, visibilityState=hidden).
 - تست: `tests/test_exception_sites_v26.py` — **۲۳ PASS**؛ هر دو مثال چاپی با هر دو منفزش (`http://` و `.../projectnano/document`؛ و «something between https:// and magnacorp.com» برای `https://magnacorp.com`)، باز بودن `https://*`/`http://*`، و دو حالت override/بدون override.
 - دو انتخاب که p.4 درباره‌شان چیزی چاپ نمی‌کند و به‌همین‌دلیل در D-607 ثبت شده‌اند نه به‌عنوان نقل‌قول: `*` از `/` رد نمی‌شود (وگرنه منفیِ چاپی `/projectnano/document` حفظ نمی‌شد)، و آدرسی که فاصلهٔ خام دارد با هیچ الگویی launchable نمی‌شود.
 - دست‌نخورده در این گام: جدول/ستون ذخیره، endpoint و چک‌باکس/Add/Delete در تب مدیریت — همه در سه فایل مشترکی که خط موازی الان uncommitted دارد. به‌محض آزادشدن آن فایل‌ها، همان ماژول پشت route و UI می‌نشیند.
+
+### گام ۱۰-ث — کامیت محلی ۱۰-پ/۱۰-ت و شاهد درواژهٔ کامل
+
+- پایتون (دروازهٔ کامل، ۲۲ فایل): **۲۶۳ PASS / ۲ SKIP / ۰ FAIL در ۶۳۶.۵۲s** — یعنی همان ۲۴۰ تست قبلی (که چهار تای آن به‌خاطر step 38 و ستون جدید قرمز شده بود و فقط انتظاراتشان اصلاح شد، نه حذف) به‌علاوهٔ ۲۳ تست `test_exception_sites_v26.py`. چهار اصلاح: سه فهرست hardcoded مراحل عقب‌مانده (`[32,33,34,35,36,37,38]`، `[36,37,38]`، `[35,36,37,38]`) و شاخص‌های re-key در `test_postgres_administration_store.py` (`rekey_params[13] == ""` و `[17] == 0`).
+- وب: **۱۶۵۶ PASS / ۰ FAIL** (`npx tsx --test src/*.test.ts`) و هر دو typecheck تمیز (`tsconfig.json`، `tsconfig.test.json`).
+- commit محلی روی `main` (بدون push/merge/reset/deploy، بدون شاخهٔ جدید): `ca3473cb4` = ۱۸ فایل و ۱۰۶۲ خط افزوده (کد + تست + D-606/D-607 + این چک‌لیست) و `0baddd1a5` = خط branch در `CUBI_V26_EXECUTION_CHECKPOINT.md`؛ اکنون ۲۵ commit جلوتر از `origin/main`.
+- خط موازی بعد از commit دوباره دیده شد: clone دوم از `f4f574c72` به `58ca30aeb` رسیده (`030a443d5` Time Periods، `0334845ae` Project Profile، `58ca30aeb` OBS) و `http/project_lifecycle_routes.py` را آزاد کرده، ولی **`administration_persistence.py` و `administration_application.py` همچنان uncommitted** هستند؛ پس hold ذخیره/endpoint/UI سایت‌لیست (D-607) برجا می‌ماند. هیچ فایل uncommitted آن clone دست نخورد (کامیت‌ها فقط در `Documents/consttruction-pm-eng-admin` هستند).
+- Preview: بدون نوشتن؛ چرخه همچنان «معلق تا اتصال تب» و stepهای ۳۵–۳۸ روی Preview اعمال نشده‌اند.

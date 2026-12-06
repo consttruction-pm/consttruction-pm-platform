@@ -4,7 +4,9 @@ Source of record: the official Version 26 Help (`p6-professional-help.pdf`, 815 
 CUBI product identity rules. Every stage below records what shipped, the evidence that it runs,
 and what is still honestly unavailable.
 
-Branch: local `main` @ `ca3473cb4`, 24 commits ahead of `origin/main` (`551f8a3d3`). No push and
+Branch: local `main` — the Document Security step is `ca3473cb4`, with the checkpoint doc commits
+on top of it (`0baddd1a5` and this one) leaving the line 25+ commits ahead of `origin/main`
+(`551f8a3d3`). No push and
 no merge were performed here, so the Administration unit commits (`ae7ebbe4f` … `ca3473cb4`,
 Units 4-6) are local only until the owner merges them. `ca3473cb4` is the Options-tab Document
 Security step (D-606) and the site-list rules (D-607). Before that line: Stage G merged as

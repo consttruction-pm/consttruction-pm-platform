@@ -237,6 +237,11 @@ report it and leave the shared files alone, so the tab waits one step. The Data 
 and Time Periods rows of Unit 6 already sit on that line (`p6_data_limits.py`,
 `p6_general_settings.py`), so the two lines stay separable.
 
+Re-checked after `ca3473cb4`: that line had moved to `58ca30aeb` and released
+`src/construction_pm/http/project_lifecycle_routes.py`, but
+`administration_persistence.py` and `administration_application.py` are still
+uncommitted there, so the hold stands on exactly those two files.
+
 ---
 
 ## Unit 5 — Consent Notices
