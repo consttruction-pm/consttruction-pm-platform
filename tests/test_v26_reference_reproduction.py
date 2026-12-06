@@ -1,8 +1,8 @@
 """Reproduce the committed v26 reference text layer from the committed PDFs.
 
-The five ``docs/reference/help/<slug>/pages.txt`` files are the citation base of
+The six ``docs/reference/help/<slug>/pages.txt`` files are the citation base of
 the Version 26 parity audit, so they must be reproducible. They were produced
-with xpdf ``pdftotext`` 4.06: ``-layout``, ``-enc Latin1`` for the four
+with xpdf ``pdftotext`` 4.06: ``-layout``, ``-enc Latin1`` for the five
 companion guides and ``-enc UTF-8`` for the Help, with CRLF folded to LF.
 
 Poppler's ``pdftotext`` accepts the same flags but indents and reflows the
@@ -33,6 +33,7 @@ EXPECTED_PAGES_SHA256 = {
     "user-guide-v26": "7b032690e4bd7481fe8e788d5bc94b9702054b3853f474640d19ce590b2f91e9",
     "reporting-guide-v26": "8a3c38e6aca4df5d9aba0ead3b41c3c51a53b35781f1264ac22a1781328fe8f5",
     "visualizer-help-v26": "a7dd88240aae97c514daa1d4a9f3d595bc128fdc1171a30fcac5676b5279b233",
+    "administration-v26": "fddfd67b2b39a3db64ebd9d104f2f4d521c89285f0842e96ee26ea16235c2414",
     "licensing-v26": "9ce3af2251429bb1574df0633173ed2cb857295ca62c9f1ddb424dcd7d72933d",
 }
 

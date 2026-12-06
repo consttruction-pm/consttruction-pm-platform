@@ -80,6 +80,14 @@ DOCUMENTS: dict[str, dict[str, object]] = {
         "json_indent": 1,
         "page_index": False,
     },
+    "administration-v26": {
+        "pdf": "p6-professional-administration-guide.pdf",
+        "document": "P6 Professional Administration Guide",
+        "edition": "V26",
+        "text_encoding": "latin1",
+        "json_indent": 1,
+        "page_index": False,
+    },
     "visualizer-help-v26": {
         "pdf": "p6-visualizer-help.pdf",
         "document": "P6 Visualizer Help",
