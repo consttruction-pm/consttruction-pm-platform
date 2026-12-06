@@ -699,6 +699,35 @@ def _initialize_exception_sites(connection: Any) -> None:
             raise
 
 
+def _set_password_policy_default(connection: Any) -> None:
+    """Give the preferences row the printed default of the Password Policy checkbox.
+
+    G57535-02 ch. 14 printed p. 72 is the only page that prints a starting value for a
+    General/Options control: "The Enable password policy checkbox is marked by
+    default… password limitations are not put into effect until this checkbox is
+    marked." Step 33 created the column with DEFAULT 0, and a recorded step is never
+    replayed, so this step moves the default only. It deliberately does not touch
+    stored rows: a row already holding 0 is indistinguishable from an administrator
+    who cleared the checkbox - which p. 72 makes an explicit act - and the page prints
+    no rule for retro-fitting a decision nobody was asked to make. New projects have no
+    preferences row at all until they are saved, so they already read the marked
+    default from ``PREFERENCE_DEFAULTS``.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ALTER COLUMN password_policy_enabled SET DEFAULT 1"
+        )
+    except Exception as error:
+        text = str(error).lower()
+        # SQLite has no ALTER COLUMN; its preferences rows always arrive with an
+        # explicit value, so the column default there is only a seed for the converge
+        # path in administration_persistence.py, which this step does not own.
+        if "alter column" not in text and "unrecognized" not in text:
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -927,6 +956,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-exception-sites",
         1,
         _initialize_exception_sites,
+    ),
+    MigrationStep(
+        40,
+        "project-administration-password-policy-default",
+        1,
+        _set_password_policy_default,
     ),
 )
 

@@ -6228,7 +6228,11 @@ class ProjectLifecycleHttpRoutes:
                                     )
                                     or "Project Phase",
                                     password_policy_enabled=bool(
-                                        _kept("password_policy_enabled", False)
+                                        # ch.14 printed p.72: "The Enable password policy
+                                        # checkbox is marked by default", so a body from a
+                                        # dialog that has no such control keeps the marked
+                                        # state rather than relaxing the rule.
+                                        _kept("password_policy_enabled", True)
                                     ),
                                     # §6 view currency; an empty choice means the
                                     # base currency, which is the shipped default.

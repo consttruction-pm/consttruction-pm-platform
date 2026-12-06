@@ -128,16 +128,31 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # Steps 33 (the Admin > Users directory), 34 (the Admin Currencies store), 35
     # (the financial period and calendar registers), 36 (the consent notice
     # register), 37 (the General tab columns), 38 (the Options-tab document
-    # security column) and 39 (the Options-tab Exception Site List) are pending too,
-    # and the registry runs the steps in version order, so a boot past step 31
-    # converges on all eight.
-    assert [step["version"] for step in report.applied] == [32, 33, 34, 35, 36, 37, 38, 39]
+    # security column), 39 (the Options-tab Exception Site List) and 40 (the printed
+    # Password Policy default) are pending too, and the registry runs the steps in
+    # version order, so a boot past step 31 converges on all nine.
+    assert [step["version"] for step in report.applied] == [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
     sql = connection.statements()
     for column in _NEW_COLUMNS:
         assert column in sql, column
     assert "CREATE TABLE IF NOT EXISTS project_administration_currency" in sql
+    # Step 40 moves only the column default of the password policy flag (ch.14 printed
+    # p.72 marks the checkbox by default). It rewrites no stored row, because a stored 0
+    # is exactly what an administrator who cleared the box leaves behind.
+    assert "ALTER COLUMN password_policy_enabled SET DEFAULT 1" in sql
+    assert "UPDATE project_administration_preferences" not in sql
 
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:

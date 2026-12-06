@@ -386,8 +386,10 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # Options-tab document list after those and step 39 put the Exception Site List
     # after that; the three JSON tabs of §4 (ID Lengths, Data Limits, Time Periods)
     # ride after the site list, so a re-key carries every stored value and the CAS
-    # revision is 22nd (index 21).
-    assert rekey_params[9] == 0  # password_policy_enabled
+    # revision closes the statement.
+    # The flag is 1 because the project had no preferences row at all, and
+    # ch.14 printed p.72 marks the checkbox by default (D-605 row 2).
+    assert rekey_params[9] == 1  # password_policy_enabled, the printed default
     assert rekey_params[10] == ""  # code_separator
     assert rekey_params[11] == ""  # week_start_day
     assert rekey_params[12] == ""  # default_activity_duration

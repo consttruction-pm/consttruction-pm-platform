@@ -147,7 +147,7 @@ disabled and gets no Save button. Evidence:
 `::test_every_role_can_view_the_general_tab_and_only_admins_edit_it` and the web
 test `a viewer reads the General tab but cannot edit it`.
 
-### D-605 — The two remaining General-tab entries: rule settled, implementation held
+### D-605 — The two remaining General-tab entries: row 2 shipped on step 40, row 1 held
 
 ch.14 printed p.72 lists two more entries on the same tab beyond the three the
 General-tab step shipped (the page runs from the "Page 71 of 187" footer to the
@@ -177,25 +177,66 @@ this row to one point. Everything p.72 says about the *rules* is already what
 `tests/test_security_profiles_v26.py::test_password_and_login_rules_follow_admin_preferences_policy`
 (now also asserting the printed p.72 ceiling on the marked side, 27 PASS for that
 file). Only the
-*default of the checkbox* differs: p.72 says it ships marked, while G57530-01
-printed p.59 and every password test of Units 1-5 treat the policy as off until an
-administrator marks it. That is a one-value change to `PREFERENCE_DEFAULTS` and the
-column default, not a behaviour change, so it waits for its own step rather than
-being flipped inside another unit.
+*default of the checkbox* was in question: p.72 says it ships marked, while the
+password tests of Units 1-5 started it cleared.
 
-Both rows are held for the same non-Help reason, recorded rather than worked
-around: each needs `src/construction_pm/administration_persistence.py` (a fourth
-General column, or a changed default) and that file, with
-`administration_application.py`, is uncommitted on the parallel Administration line
-(`feat/eng-admin-module-access-enterprise` at `80fd73c83` as of this checkpoint).
-Row 1 has a second blocker: the product has no Current Day/Week/Month finish-date
-filter to anchor — grepping `src/construction_pm` and `apps/web/src` for
-`timeframe`, `this_week`, `current_week`, `current_month`, `month_start` and
-`period_bounds` returns no filter surface at all — so unlike the Exception Site List
-matcher (which has printed render sites in `enterprise/pages/projects.ts` and
-`portfolio.ts`), shipping a timeframe helper now would be code with nothing to
-consume it. It therefore stays a settled rule plus this row until both the store and
-the filter exist.
+The first version of this row recorded that as a conflict with G57530-01 printed p.59,
+which is a misreading corrected here. Re-read from the guide's own corpus
+(`be65569c2:docs/reference/help/administration-v26/pages.txt`, chapter 8), p.59 prints
+the rule conditionally and nothing else: "If the Enable Password Policy check box is
+cleared in the Admin Preferences dialog box, passwords must be between 1 and 20
+characters long. If the Enable password policy check box is selected in the Admin
+Preferences dialog box, passwords must be at least 8 characters long and must contains
+at least one alpha and one numeric character." It never states a starting state.
+`PREFERENCE_DEFAULTS` shipped `False` as a product choice, not as a Help reading, so the
+two guides do not disagree and ch.14 printed p.72 is the only page in either corpus that
+prints a default for the control.
+
+**Row 2 status (2026-12-06): implemented, with its own migration step.** The Help
+default is now what a project that nobody has configured reports, at all three layers
+that decide it: `PREFERENCE_DEFAULTS["password_policy_enabled"] is True` and both
+`CREATE TABLE` DDLs plus the SQLite converge ALTER carry `DEFAULT 1`
+(`src/construction_pm/administration_persistence.py`), the preferences route keeps the
+printed default when a payload omits the field
+(`bool(_kept("password_policy_enabled", True))` in
+`src/construction_pm/http/project_lifecycle_routes.py`), and
+`administration_api._password_policy_enabled()` falls back to `True` rather than `False`
+when the store cannot answer (fail toward the documented state). Migration **step 40,
+`project-administration-password-policy-default`**, moves only the column default:
+
+    ALTER TABLE project_administration_preferences
+      ALTER COLUMN password_policy_enabled SET DEFAULT 1
+
+It deliberately issues no `UPDATE`. Step 33 created the column with `DEFAULT 0`, so a
+row that stores `0` is exactly what an administrator who cleared the box leaves behind,
+and p.72 prints no rule for overwriting that decision retroactively. Pinned by
+`tests/test_migrations_admin_categories.py` (the step is registered once, its `SET
+DEFAULT 1` runs, `"UPDATE project_administration_preferences" not in sql`) and by
+`tests/test_admin_general_options_v26.py::test_a_stored_cleared_row_is_not_retro_fitted`.
+Witnesses for the marked default itself:
+`::test_the_password_policy_checkbox_starts_marked` (GET preferences on a fresh project
+→ `password_policy_enabled: true`, while the four no-printed-default fields stay blank
+per D-601), `::test_an_unrelated_write_keeps_a_cleared_checkbox_cleared` (a later
+General-tab save that never mentions the box leaves it cleared), and
+`tests/test_user_directory_http.py::test_admin_preferences_toggle_changes_what_add_accepts`
+(GET users → `password_policy.enabled: true` from the first boot). Because the default
+flipped, the two password tests that relied on it being off now clear the checkbox
+explicitly before submitting a 7-character password
+(`tests/test_user_directory_v26.py::test_password_policy_off_allows_a_short_password`),
+which is the honest reading: p.72 lets a password be up to 20 characters *when the box
+is not marked*, so the test has to unmark it. `UserDirectoryService.create_user(password_policy_enabled=False)`
+was left alone — that is a caller-convenience default one layer below the dialog, not
+the printed preference value.
+
+Row 1 stays held, and for two reasons that have not changed: the same
+`administration_persistence.py` representation conflict with the parallel line, and no
+Current Day/Week/Month finish-date filter to anchor — grepping `src/construction_pm` and
+`apps/web/src` for `timeframe`, `this_week`, `current_week`, `current_month`,
+`month_start` and `period_bounds` still returns no filter surface at all — so unlike the
+Exception Site List matcher (which has printed render sites in
+`enterprise/pages/projects.ts` and `portfolio.ts`), shipping a timeframe helper now would
+be code with nothing to consume it. It therefore stays a settled rule plus this row until
+the filter exists.
 
 ### D-606 — What does the Options tab's Invalid document types field actually stop? (Help explicit)
 
@@ -362,6 +403,96 @@ line, so the privilege-pairs half of the page stays a GAP until such a surface e
 account with no assignment before the profile check, which is the owner-account
 exception; under V-1 that bypass is never a Help mismatch, and the row's grading comes
 from the restricted-session tests named above, not from what `GLOBAL_ADMIN` can read.
+
+### D-609 — ID Lengths, Time Periods (with its abbreviations) and Data Limits: implemented on the parallel line, recorded here by reference
+
+The owner's queue for this line named ID lengths, Online Help URL, Industry Type and
+abbreviations. Before writing code, the parallel Administration line was listed again
+(`git log` in `C:/Users/SAAM FF/Documents/GitHub/cubi-eng-admin`), and three of those rows
+turn out to be taken there, so none of them is implemented a second time here:
+
+- **`9dc5fed84` — ID Lengths tab.** Read against this line's copy of the corpus:
+  ch. 12 printed p. 6 — "Click the ID Lengths tab, then specify the number of characters
+  each code may have. Valid values are 1-40", plus the note "If you change the maximum
+  number of characters in a code length, your change only applies when you add new codes
+  or edit existing codes"; ch. 14 printed p. 87 names the six fields — Project ID, WBS
+  Code, Resource ID, Activity ID, Cost Account ID, Role ID maximum characters. That commit
+  stores the six on the preferences row, enforces them in the activity, cost-account,
+  resource, role and WBS APIs, and witnesses the whole page in
+  `tests/test_p6_id_lengths_v26.py` (605 lines). The printed "only applies when you add
+  new codes or edit existing codes" scope is the part this line would most easily have got
+  wrong, and their tests cover it, which is a second reason not to fork a parallel
+  implementation.
+- **`030a443d5` — Time Periods tab, which is also where the abbreviations live.** The
+  abbreviations are not an Admin Preferences tab of their own: ch. 12 printed p. 7 puts
+  them on the same tab as the conversion factors — step 2 "Click the Time Periods tab",
+  step 3 "In the Hours per Time Period section, type the default number of work hours …",
+  then "In the Time Period Abbreviations section, type the abbreviations you want to use
+  when displaying each time period" — and ch. 14 printed p. 173 defines both sections.
+  Their commit carries the four factors, the "Use assigned calendar to specify the number
+  of work hours for each time period" checkbox and the five abbreviations, with
+  `resolve_hours_per_day` as the single source both converters use. One accuracy note for
+  the integrator: that commit's message cites G57535-02 p. 607 and p. 694 for the field
+  ranges and the abbreviations, whereas the corpus on this line prints those definitions on
+  chapter 14 page 173 (and the procedure on chapter 12 page 7) of 49/187 — the numbering
+  differs, the quoted sentences do not.
+- **`4a674bcb9` — Data Limits tab** (ch. 12 printed p. 6: maximum hierarchy levels, maximum
+  project activity codes, maximum baselines, each beginning "Choose Admin, Admin
+  Preferences. Click the Data Limits tab").
+
+**Why recording beats re-implementing here.** All three rows land on
+`src/construction_pm/administration_persistence.py` and
+`http/project_lifecycle_routes.py`, the two files where the two lines already disagree in
+representation (their `general_settings`/`p6_*` modules versus this line's real columns —
+see the 2026-12-06 topology entry in `PROJECT_STATE_LEDGER.md`). A second copy of the same
+printed tab on this side would turn one merge decision into three.
+
+**Verdict rule V-1 applies to these rows as well:** their grading comes from the
+restricted-session tests of the implementing line, never from what the unfiltered owner
+account can read or write.
+
+**What is left on this line** is the two rows no commit of either line has taken: the
+Options tab's **P6 Professional Online Help URL** (procedure ch. 12 printed p. 8, field
+definition ch. 14 printed p. 108, notes ch. 12 printed p. 9) and the **Industry Type**
+(ch. 12 printed pp. 9-10, including the printed four-row industry table).
+
+### D-610 — An accepted write answered 400: the shared-connection savepoint frame (not a Help question)
+
+Recorded here because it changed how a row of D-605 first read, so that a later reader
+does not repeat the diagnosis.
+
+**Observed, not assumed.** With the Password Policy default flipped to the printed value,
+`tests/test_user_directory_http.py::the_password_policy_toggle_takes_effect_on_the_account_
+window` failed: the second write in the sequence returned
+`{"code":"ADMIN_REQUEST_INVALID","message":"The administration request could not be
+validated.","details":{}}` although the store had accepted it. Two temporary trace prints
+(one in the route's broad `except`, one in `administration_application.py`'s error mapper)
+showed the route handler never raised; the object reaching the mapper was
+`sqlite3.OperationalError: no such savepoint: backend_p0_sp_1`, i.e. the transaction frame's
+own exit was the failing statement. Both prints were reverted before commit.
+
+**Cause.** `TransactionFrame` in `src/construction_pm/backend_p0/transactions.py` opens its
+savepoint only when it starts the transaction. A store that answers a rejected write with
+`connection.rollback()`, or that commits the shared connection, ends that transaction and
+destroys every savepoint nested in it — so the nested frame's `ROLLBACK TO SAVEPOINT` raised
+on the way out. The route group maps any `OperationalError` it does not recognise to the same
+400 as a malformed request, and a failed frame could also have left partial work committed.
+
+**Fix (behavioral, no file of the parallel line touched).** A frame that did not open the
+savepoint treats a vanished savepoint as settled and returns: on a failing path it rolls the
+transaction back once if the connection is still in one; on a succeeding path there is nothing
+left to release. Any other `OperationalError` still propagates, and the owner frame still
+commits on success and rolls back on failure.
+
+**Evidence.** New `tests/backend_p0/test_sqlite_transactions.py` (6 tests): outer frame owns
+and commits the transaction, a failed inner savepoint keeps the outer work, a committed-below
+savepoint exits quietly, a released savepoint on a failing frame drops the transaction, a
+rolled-back transaction below the owner does not raise again, and an unrelated
+`OperationalError` still surfaces. With it, the route group is green again (70 + 143 + 122),
+which is what distinguishes this from a swallowed error: the original test still expects the
+account-window write to be accepted, and it now is.
+
+No Help page governs SQLite savepoints, so V-1 does not apply and no Help citation is claimed.
 
 ---
 

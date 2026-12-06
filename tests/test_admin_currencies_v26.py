@@ -760,8 +760,10 @@ def test_sqlite_initialize_converges_an_older_preferences_table(
     assert store.read_preferences("T", "P").view_currency == ""
     # Migration step 33 only reaches Postgres, so a stored SQLite database from
     # before the Admin Users window has no flag column either. Reading it must
-    # converge to the guide's clear default (p. 59) instead of failing.
-    assert store.read_preferences("T", "P").password_policy_enabled is False
+    # converge to the printed default of the checkbox - ch.14 printed p.72: "The
+    # Enable password policy checkbox is marked by default" - instead of failing. A
+    # database that predates the column never had the choice to make.
+    assert store.read_preferences("T", "P").password_policy_enabled is True
     try:
         store.create_currency(
             AdminCurrency(

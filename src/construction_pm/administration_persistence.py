@@ -52,10 +52,15 @@ PREFERENCE_DEFAULTS = {
     "decimal_places": 2,
     "fiscal_year_start_month": 1,
     "wbs_category_name": WBS_CATEGORY_DEFAULT_NAME,
-    # G57530-01 p. 59: the Admin Preferences "Enable Password Policy" checkbox is
-    # what decides whether a password must be at least 8 characters with one alpha
-    # and one numeric, or simply 1-20 characters.
-    "password_policy_enabled": False,
+    # G57535-02 ch.14 printed p.72 is the only page that prints a starting value for a
+    # General/Options control at all: "The Enable password policy checkbox is marked by
+    # default… password limitations are not put into effect until this checkbox is
+    # marked. If this checkbox is not marked, passwords can be up to 20 characters in
+    # length, according to the original password policy." So a project whose
+    # administrator never opened the dialog ships with the 8-character/alpha+numeric
+    # rule of G57530-01 p.59 in force, and clearing the box is the deliberate act that
+    # relaxes it to 1-20 (Decision Register D-605 row 2).
+    "password_policy_enabled": True,
     # G57535-02 ch.12 printed p.5 and ch.14 printed p.72 (General tab - Admin
     # Preference dialog box). Help prints what each control does but prints no
     # starting value for any of them, so an unset General tab keeps the product's
@@ -1560,7 +1565,7 @@ class SQLiteAdministrationStore:
                 fiscal_year_start_month INTEGER NOT NULL,
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
-                password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                password_policy_enabled INTEGER NOT NULL DEFAULT 1,
                 code_separator TEXT NOT NULL DEFAULT '',
                 week_start_day TEXT NOT NULL DEFAULT '',
                 default_activity_duration TEXT NOT NULL DEFAULT '',
@@ -1671,11 +1676,16 @@ class SQLiteAdministrationStore:
             )
         # Migration step 33 only reaches a Postgres deployment, so a stored
         # SQLite database predating the Admin Users window has no flag column and
-        # every preferences read would fail on it. Converge it the same way.
+        # every preferences read would fail on it. Converge it the same way, seeded
+        # with the marked state ch.14 printed p.72 gives the checkbox ("The Enable
+        # password policy checkbox is marked by default"): a database that never had
+        # the column never had a chance to decide otherwise. A database that already
+        # has it keeps its rows, because clearing the box is an administrator's
+        # decision and p.72 prints no rule for retro-fitting one.
         if "password_policy_enabled" not in preference_columns:
             self.connection.execute(
                 "ALTER TABLE project_administration_preferences"
-                " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 0"
+                " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 1"
             )
         # Migration steps 37 and 38 only reach a Postgres deployment, so a stored
         # SQLite database predating the General tab and the Options-tab document list
@@ -2992,7 +3002,7 @@ class PostgresAdministrationStore:
                 fiscal_year_start_month INTEGER NOT NULL,
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
-                password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                password_policy_enabled INTEGER NOT NULL DEFAULT 1,
                 code_separator TEXT NOT NULL DEFAULT '',
                 week_start_day TEXT NOT NULL DEFAULT '',
                 default_activity_duration TEXT NOT NULL DEFAULT '',

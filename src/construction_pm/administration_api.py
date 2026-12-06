@@ -1038,9 +1038,13 @@ class AdministrationAPI:
                 ).password_policy_enabled
             )
         except Exception:
-            # A project with no preferences row yet falls back to the guide's
-            # un-checked default, which is the looser 1-20 character rule.
-            return False
+            # A project with no readable preferences row falls back to the printed
+            # default of the control, which is marked: ch.14 printed p.72 says "The
+            # Enable password policy checkbox is marked by default… password
+            # limitations are not put into effect until this checkbox is marked".
+            # Failing closed here is also the looser reading of the same sentence,
+            # since an unreadable row is not an administrator having cleared the box.
+            return True
 
     def users_view(
         self,
