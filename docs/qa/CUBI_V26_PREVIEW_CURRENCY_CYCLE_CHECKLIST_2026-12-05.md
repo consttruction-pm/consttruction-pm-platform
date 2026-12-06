@@ -133,3 +133,22 @@ cdpAttached=true, visibilityState=hidden).
 و `tab.activate()` نیز «The selected Browser tab did not become visible. Open this conversation's Browser and retry activation.» را برمی‌گرداند. طبق قرارداد ابزار، به‌جای کلیک واقعی از کلیک ساختگی (`evaluateScript`) استفاده نشد؛ بنابراین **هیچ نوشتنی روی Preview انجام نشده** و بخش پاک‌سازی (۵) چیزی برای پاک کردن ندارد — فقط تب مالک باز مانده است.
 
 **نکتهٔ واحد که از همین بازبینی read-only درآمد:** مسیر `PUT …/preferences` کلیدِ غایب `view_currency` را مثل مقدار خالی تفسیر می‌کرد و انتخاب ارز نمایش را پاک می‌کرد، درحالی‌که کلاینت وب (`workspace-administration.ts`) وقتی کنترلِ انتخاب ارز نمایش ندارد آن کلید را اصلاً نمی‌فرستد. با همان قرارداد «غایب = بدون تغییر» که برای چک‌باکس p.59 اعمال شده اصلاح شد و تست `test_preferences_put_without_the_key_keeps_the_view_currency` در `tests/test_admin_currencies_v26.py` اضافه شد (قبل از اصلاح قرمز: `'' == 'EUR'`، بعد از اصلاح سبز).
+
+## ۸) واحد ۴ — Financial Periods و تقویم دورهٔ مالی — ۲۰۲۶-۱۲-۰۶: «معلق تا اتصال تب»
+
+دامنهٔ واحد (G57535-02، صفحات چاپی) در کد بسته شد؛ شاهد Preview بسته نمی‌ماند چون عمل pointer هنوز ممکن نیست. کامیت‌های محلی (بدون push و بدون merge):
+
+| گام | Help | کامیت |
+|---|---|---|
+| Delete یک گروه دوره (اگر حتی یک دوره actual گذشته دارد، هیچ‌کدام حذف نمی‌شود) | p.24 | `ae7ebbe4f` |
+| ثبت تقویم‌های دورهٔ مالی، انتساب به پروژه، دروازهٔ امتیاز سراسری | p.21، p.22، p.24، فصل 14 | `2f8ac87d0` |
+| تب Calendars در پنجرهٔ Administration + بستن API به composition پروداکشن + step مهاجرت ۳۵ | pp.21-24 | `dbac35ec1` |
+| اصلاح تست peak RSS (خطای جمع‌آوری روی ویندوز) | — | `790b61a03` |
+
+وضعیت واقعی:
+
+- وب: تب «تقویم‌های دورهٔ مالی» ثبت سازمان را با یک ردیف Default نشان می‌دهد؛ Add و Modify (ID ثابت، طبق p.22)، جابه‌جایی Default به ردیف دیگر، انتساب و برداشتن انتساب (فصل 14) و Delete را انجام می‌دهد و متن رد را با ارجاع صفحه بازمی‌گرداند. پارسر fail-closed است: دو Default، یا Default اعلام‌شده‌ای که هیچ ردیفی حمل نمی‌کند، رد می‌شود.
+- پروداکشن: تا پیش از `dbac35ec1` مسیرهای `/p6/financial-period-calendar*` در اپ مستقر `ROUTE_NOT_FOUND` می‌دادند (فقط در preview بسته می‌شدند) و هیچ step مهاجرتی جدول‌های `p6_financial_period`، `p6_financial_period_calendar` و `p6_financial_period_calendar_assignment` را نمی‌ساخت. step 35 با نام `project-administration-financial-periods` این را جبران می‌کند؛ **روی Preview هنوز اعمال نشده** (دفترچهٔ مهاجرت در آخرین بررسی فقط‌خواندنی روی step 34 بود) و تا اتصال تب، اعمال و شاهدش معلق است.
+- مرزهای صادق: رد `has_periods` coarse است — می‌پرسد «آیا این پروژه هیچ دوره‌ای دارد؟»، چون دوره‌ها کلید تقویم ذخیره نمی‌کنند و متن چاپی تقویم را «the financial period calendar containing the period you want to delete» معرفی می‌کند. دو کد `FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS` و `FINANCIAL_PERIOD_CALENDAR_IN_USE` استنباط از متن چاپی‌اند، نه نقل‌قول.
+- تست: `apps/web` — ۱۶۲۱ PASS / ۰ FAIL و `tsc --noEmit` تمیز (۲۲ تست جدید همین واحد در `workspace-administration.test.ts`). پایتون — ۴۷ PASS / ۵ SKIP در معماری + مهاجرت + مخازن تقویم و ۳۹ PASS در API/مخزن تقویم. سه تست جدید live PostgreSQL در `tests/integration/test_production_financial_periods_postgres_live.py` بدون `CONSTRUCTION_PM_POSTGRES_DSN` اسکپ می‌شوند، یعنی شاهد route واقعی روی دیتابیس مستقر هنوز ثبت نشده است.
+- چرخهٔ M1…M10 برای واحدهای ۱، ۲، ۳ و ۴ همچنان «معلق تا اتصال تب» است؛ هیچ نوشتنی روی Preview انجام نشده و تب مالک بسته نشده.
