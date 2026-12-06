@@ -534,3 +534,104 @@ def test_a_projectless_tenant_reports_no_accessible_projects_but_keeps_rows(
 
     superuser = world.user("usr-super-empty", global_profile=SUPERUSER_GLOBAL_PROFILE_ID)
     assert world.tab(superuser)["access"]["accessible_projects"] == []
+
+
+# --------------------------- the same answer, asked one project at a time (p. 84)
+def test_the_per_project_answer_agrees_with_the_tabs_summary(world: Fixture) -> None:
+    """p. 84: "... is based on their project access", so one question, not two.
+
+    The tab lists the accessible projects; a request asks about one of them. Both go
+    through :meth:`SecurityProfileService.assigned_profile_ids`, and this is the test
+    that keeps them saying the same thing - if the summary ever counts a project the
+    single answer refuses, the Administration window would be advertising access the
+    gate withholds.
+    """
+
+    target = world.user("usr-agree")
+    world.assign(target, MANAGER_PROFILE, obs_id="obs-alpha")
+    tab = world.tab(target)
+    accessible = tab["access"]["accessible_projects"]
+
+    answers = {
+        project_id: world.profiles.project_access_for(target, project_id)
+        for project_id, _obs in PROJECTS
+    }
+    assert [pid for pid, answer in answers.items() if answer["granted"]] == accessible
+    assert answers["prj-alpha"]["reason"] == "assigned-rows"
+    assert answers["prj-alpha"]["help_page"] == 60
+    assert answers["prj-alpha"]["profile_ids"] == [MANAGER_PROFILE]
+    for project_id in ("prj-beta", "prj-child", "prj-loose"):
+        assert answers[project_id] == {
+            "granted": False,
+            "project_id": project_id,
+            "mode": "no-project-profile",
+            "reason": "no-assigned-row",
+            "help_page": 78,
+            "decision": "",
+            "profile_ids": [],
+        }, project_id
+
+
+def test_an_admin_superuser_is_granted_every_project_without_a_row(world: Fixture) -> None:
+    """p. 78: "unless a user's global profile is Admin Superuser ..."; p. 61: "all projects"."""
+
+    target = world.user("usr-super-tab", global_profile=SUPERUSER_GLOBAL_PROFILE_ID)
+    assert world.tab(target)["rows"] == []
+    for project_id, _obs in PROJECTS:
+        answer = world.profiles.project_access_for(target, project_id)
+        assert answer["granted"] is True, project_id
+        assert answer["reason"] == "admin-superuser"
+        assert answer["mode"] == "all-projects"
+        assert answer["help_page"] == 78
+
+
+def test_the_owner_is_granted_a_project_no_row_covers(world: Fixture) -> None:
+    """D-44, and the reason it carries no page: no page states the exemption."""
+
+    owner = TargetUser(OWNER_ID, TENANT, frozenset({"global_admin", "project_admin"}))
+    answer = world.profiles.project_access_for(owner, "prj-loose")
+    assert answer == {
+        "granted": True,
+        "project_id": "prj-loose",
+        "mode": "all-projects",
+        "reason": "platform-owner",
+        "help_page": 0,
+        "decision": "D-44",
+        "profile_ids": [],
+    }
+    assert world.tab(owner)["access"]["decision"] == "D-44"
+
+
+def test_a_project_row_is_enough_and_a_row_for_another_element_is_not(
+    world: Fixture,
+) -> None:
+    """CUBI's narrower grant keeps working; an unrelated element row opens nothing."""
+
+    narrow = world.user("usr-narrow")
+    world.profiles.assign_project_profile(
+        OWNER, narrow, TEAM_PROFILE, project_id="prj-beta"
+    )
+    assert world.profiles.project_access_for(narrow, "prj-beta")["granted"] is True
+    assert world.profiles.project_access_for(narrow, "prj-alpha")["granted"] is False
+
+    other = world.user("usr-other-element")
+    world.assign(other, MANAGER_PROFILE, obs_id="obs-beta")
+    assert world.profiles.project_access_for(other, "prj-beta")["granted"] is True
+    assert world.profiles.project_access_for(other, "prj-alpha")["granted"] is False
+    # The exact-element boundary of D-49 holds on this answer too.
+    assert world.profiles.project_access_for(other, "prj-child")["granted"] is False
+
+
+def test_an_account_the_window_never_touched_has_no_rows_to_answer(world: Fixture) -> None:
+    """What the gate's legacy bridge turns on: a row in any shape counts (p. 74)."""
+
+    fresh = world.user("usr-untouched")
+    assert world.profiles.has_assigned_profiles(fresh) is False
+
+    global_only = world.user("usr-default", global_profile=SUPERUSER_GLOBAL_PROFILE_ID)
+    assert world.profiles.has_assigned_profiles(global_only) is True
+
+    element_only = world.user("usr-element-only")
+    world.assign(element_only, TEAM_PROFILE, obs_id="obs-alpha")
+    assert world.profiles.has_assigned_profiles(element_only) is True
+    assert world.store.assignments(TENANT, "usr-element-only") == []

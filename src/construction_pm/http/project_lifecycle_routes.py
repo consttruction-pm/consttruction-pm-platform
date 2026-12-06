@@ -24,6 +24,7 @@ from ..privilege_gates import (
     is_engineering_path,
     module_denial_detail,
     route_privilege,
+    project_access_route,
 )
 from ..change_claim_api import (
     ChangeClaimAPI, ChangeClaimCreateRequest, ChangeClaimReadRequest,
@@ -659,6 +660,62 @@ class ProjectLifecycleHttpRoutes:
             403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
         )
 
+    def _check_project_access_gate(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse an activity-code read whose project the account cannot reach.
+
+        G57530-01 chapter 10, p. 84: "The EPS-level activity codes that a user
+        has access to is based on their project access", and step 3 of the same
+        page: "Assign a project profile to the user. The project profile
+        determines the privileges for all aspects of a project." The dictionary
+        read is the surface that sentence governs, so it is asked here - through
+        :meth:`AdministrationApi.project_access_gate`, which answers from the
+        same rows the Users dialog's Project Access tab lists.
+
+        Like the mutation gate this only ever reports a matrix refusal. A route
+        outside the activity-code namespace, an administration API that is not
+        composed, a scope this session cannot open and an account the matrix has
+        never touched all return ``None``, so the handler below answers exactly as
+        it did before.
+        """
+
+        if self._administration_api is None:
+            return None
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        if segments[:2] != ["api", "projects"] or len(segments) < 3:
+            return None
+        route = project_access_route(method, path, project_id=segments[2])
+        if route is None:
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+            context = self._api.open_project(session_id, segments[2], now=now).context
+        except (ProjectLifecycleError, SessionError):
+            return None
+        decision = self._administration_api.project_access_gate(
+            context.authorization_context(session.roles), route=route
+        )
+        if decision.reason != "no-assigned-row":
+            return None
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="project.access.denied",
+            entity_kind="security",
+            entity_id=decision.route.key if decision.route else None,
+            detail=dict(denial_detail(decision)),
+        )
+        return self._error(
+            403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
+        )
+
     def handle(
         self,
         method: str,
@@ -692,6 +749,11 @@ class ProjectLifecycleHttpRoutes:
             )
             if gate_response is not None:
                 return gate_response
+            access_response = self._check_project_access_gate(
+                method, path, session_id=session_id, now=now
+            )
+            if access_response is not None:
+                return access_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (

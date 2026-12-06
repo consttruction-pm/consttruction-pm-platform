@@ -1759,6 +1759,92 @@ class SecurityProfileService:
             return {key: True for key in MODULE_KEYS}
         return {key: bool(stored.get(key, False)) for key in MODULE_KEYS}
 
+    def has_assigned_profiles(self, target: TargetUser) -> bool:
+        """Whether the Administration window ever wrote a profile row for this account.
+
+        All three row shapes count: a global row (p. 74, "when you create new
+        users, they are automatically assigned the default global profile"), a
+        per-project row, or an element row (p. 60). A gate needs this to tell
+        "the matrix has spoken about this account" from "it has not", which is
+        the same distinction :meth:`stored_module_access` draws for the Module
+        Access tab.
+        """
+
+        if self.store.assignments(target.tenant_id, target.user_id):
+            return True
+        return bool(self.store.obs_assignments(target.tenant_id, target.user_id))
+
+    def project_access_for(self, target: TargetUser, project_id: str) -> dict[str, Any]:
+        """The project-access answer for one project, in the tab's own vocabulary.
+
+        G57530-01 chapter 10 (p. 84) opens with the rule - "The EPS-level
+        activity codes that a user has access to is based on their project
+        access" - and its step 3 says where that access comes from: "Assign a
+        project profile to the user. The project profile determines the
+        privileges for all aspects of a project." The committed engineering
+        help carries the identical paragraph at p. 503, and p. 523 makes it a
+        read rule for the dictionary itself: "Activity Code: Lists EPS-level
+        activity codes. The list includes the EPS levels the user has access to
+        use." p. 78's Note bounds all of it: "unless a user's global profile is
+        Admin Superuser, a user cannot access project information without a
+        project profile."
+
+        So the question a read asks has exactly the four answers the tab reports,
+        and it is answered through :meth:`assigned_profile_ids` - the same call
+        :meth:`can` makes - which is what keeps this window and the enforcement
+        path from disagreeing: a per-project row, or an element row whose element
+        is the one the project names (p. 60, with D-49's exact-element boundary),
+        covers the project; nothing else does. The platform owner is exempt from
+        every stored row (D-44), so no page is cited for that answer.
+        """
+
+        if target.is_platform_owner:
+            return {
+                "granted": True,
+                "project_id": project_id,
+                "mode": "all-projects",
+                "reason": "platform-owner",
+                "help_page": 0,
+                "decision": "D-44",
+                "profile_ids": [],
+            }
+        if holds_admin_superuser_profile(
+            self.assigned_profile_ids(target, GLOBAL_SCOPE)
+        ):
+            return {
+                "granted": True,
+                "project_id": project_id,
+                "mode": "all-projects",
+                "reason": "admin-superuser",
+                "help_page": 78,
+                "decision": "",
+                "profile_ids": [],
+            }
+        profile_ids = (
+            self.assigned_profile_ids(target, PROJECT_SCOPE, project_id)
+            if project_id
+            else ()
+        )
+        if profile_ids:
+            return {
+                "granted": True,
+                "project_id": project_id,
+                "mode": "project-profiles",
+                "reason": "assigned-rows",
+                "help_page": 60,
+                "decision": "",
+                "profile_ids": list(profile_ids),
+            }
+        return {
+            "granted": False,
+            "project_id": project_id,
+            "mode": "no-project-profile",
+            "reason": "no-assigned-row",
+            "help_page": 78,
+            "decision": "",
+            "profile_ids": [],
+        }
+
     def project_access(self, target: TargetUser) -> dict[str, Any]:
         """The Project Access tab of the Users window, as the guide describes it.
 

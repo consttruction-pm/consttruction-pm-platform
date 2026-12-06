@@ -296,8 +296,11 @@ def test_a_new_account_holds_only_the_default_profile_and_can_write_nothing(
         assert roles["help_page"] == 63, roles
         assert roles["v26_page"] == 483, roles
 
-        # Reads are not privileges of this kind: the window still opens (p. 59).
+        # A read is no box of Chapter 8's catalogue, so the window still opens
+        # (p. 59). The one read the guide does govern - chapter 10's activity-code
+        # dictionary, p. 84 - is the subject of its own scenario below.
         status, _ = _allowed(runtime, "GET", f"{P6}/resources", cookie=client)
+        status, _ = _allowed(runtime, "GET", f"{P6}/roles", cookie=client)
         assert status == 200, status
 
         denied = _audit_actions(runtime, owner)
@@ -799,5 +802,171 @@ def test_the_module_access_checkbox_decides_entry(tmp_path: Path) -> None:
 
         _delete_account(runtime, owner, user_id)
         assert _listed_logins(runtime, owner) == baseline_users
+    finally:
+        runtime.connection.close()
+
+
+def test_the_activity_code_dictionary_follows_project_access(tmp_path: Path) -> None:
+    """G57530-01 p. 84, chapter 10, over the composition the Preview runs.
+
+    "The EPS-level activity codes that a user has access to is based on their project
+    access", and step 3 of the same page: "Assign a project profile to the user. The
+    project profile determines the privileges for all aspects of a project." The
+    committed engineering help states the same paragraph at p. 503 and describes the
+    dictionary as a read of the accessible levels at p. 523. So the code dictionary is
+    project information, and p. 78's Note decides what a missing project profile means
+    for it - while an account the Administration window has never assigned a profile to
+    keeps the answer it had before this rule existed.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    owner = _owner_session(runtime)
+    baseline_users = _listed_logins(runtime, owner)
+    baseline_profiles = _profile_ids(runtime, owner, "project")
+
+    def refused(method: str, path: str, *, cookie: str) -> dict:
+        """A refusal of this kind: the matrix, but the project-access rule (p. 84)."""
+
+        status, raw = _request(runtime.app, method, path, cookie=cookie)
+        payload = _json(raw)
+        assert status == 403, (status, payload)
+        assert payload["code"] == "PRIVILEGE_DENIED", payload
+        assert payload["retryable"] is False, payload
+        details = payload["details"]
+        assert details["reason"] == "no-assigned-row", details
+        assert details["help_document"] == "G57530-01", details
+        assert details["v26_help_document"] == "G57535-02", details
+        return details
+
+    try:
+        account = _create_account(runtime, owner, "gate.codes")
+        cookie = _member_session(runtime, account)
+
+        # Created through Admin > Users, so a global profile row exists (p. 74) and the
+        # matrix has spoken - but no project profile, which is exactly p. 78's case.
+        details = refused("GET", f"{P6}/codes", cookie=cookie)
+        assert details["privilege"] == "project.access"
+        assert details["privilege_label"] == "Project access (project profile)"
+        assert details["help_page"] == 84
+        assert details["v26_page"] == 503
+        assert details["route"] == (
+            "GET /api/projects/<id>/p6/codes[/<code_id>] and /p6/code-assignments"
+        )
+        # The same rule owns the value assignments read, and a refusal is recorded.
+        refused("GET", f"{P6}/code-assignments", cookie=cookie)
+        denied = _audit_actions(runtime, owner, "project.access.denied")
+        assert [event["project_id"] for event in denied] == [PROJECT, PROJECT], denied
+        assert denied[0]["detail"]["privilege"] == "project.access", denied
+
+        # A profile of its own for this project opens the dictionary: the row, not the
+        # boxes inside it, is what chapter 10 asks about.
+        profile = _create_profile(
+            runtime,
+            owner,
+            scope="project",
+            name="Gate Code Reader",
+            privileges=["project.add_project_activity_codes"],
+        )
+        _assign(runtime, owner, account, scope="project", profile_id=profile)
+        status, payload = _allowed(runtime, "GET", f"{P6}/codes", cookie=cookie)
+        assert status == 200, payload
+        assert payload["contract_version"]
+
+        # The width comes from the element the project names (p. 60). Move the row onto
+        # an element that governs nothing here and the dictionary closes again; give the
+        # account an element that owns a project of its own and only that one opens.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{P6}/obs-nodes",
+            body={"obs_id": "obs-gate-codes", "code": "GC", "name": "Gate Codes"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        _assign(runtime, owner, account, scope="project")  # remove the project row
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{ADMIN}/users/{account}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-gate-codes",
+                "profile_id": profile,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        refused("GET", f"{P6}/codes", cookie=cookie)
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            "/api/projects",
+            body={
+                "project_id": "GATE-CODES-B",
+                "name": "Gate Code Scope",
+                "obs_id": "obs-gate-codes",
+            },
+            cookie=owner,
+        )
+        # Creating a project answers 201 here, the same as any other project child.
+        assert status == 201, body[:400]
+        # Membership has no Administration route yet (see the note on
+        # ``_member_session``); the row is written through the preview store so the
+        # request can reach the project at all. The project itself lives only in this
+        # test's temporary database.
+        runtime.store.add_members(PREVIEW_TENANT_ID, "GATE-CODES-B", [account])
+        status, payload = _allowed(
+            runtime,
+            "GET",
+            "/api/projects/GATE-CODES-B/p6/codes",
+            cookie=cookie,
+        )
+        assert status == 200, payload
+        assert payload["contract_version"]
+        # The element row does not reach back to the project that names no element.
+        refused("GET", f"{P6}/codes", cookie=cookie)
+
+        # Admin Superuser needs no project profile at all (p. 78, p. 61).
+        _assign(
+            runtime,
+            owner,
+            account,
+            scope="global",
+            profile_id="sp-global-admin-superuser",
+        )
+        status, payload = _allowed(runtime, "GET", f"{P6}/codes", cookie=cookie)
+        assert status == 200, payload
+
+        # The owner is never restricted by a missing row (D-44).
+        status, payload = _allowed(
+            runtime, "GET", f"{P6}/codes", cookie=_owner_session(runtime)
+        )
+        assert status == 200, payload
+
+        # And an account the window never assigned anything to keeps the answer this
+        # route gave before chapter 10 was enforced: no matrix refusal, no new label.
+        runtime.store.add_members(PREVIEW_TENANT_ID, PROJECT, ["gate.legacy"])
+        legacy = runtime.sessions.create(
+            DemoUser(
+                "gate.legacy", "Legacy", "کاربر پیشین", "planner", frozenset({"planner"})
+            )
+        ).session_id
+        status, payload = _allowed(runtime, "GET", f"{P6}/codes", cookie=legacy)
+        assert status == 200, payload
+
+        _assign(runtime, owner, account, scope="global")
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{ADMIN}/users/{account}/profiles",
+            body={"scope": "project", "obs_id": "obs-gate-codes", "remove": True},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        _delete_profile(runtime, owner, profile)
+        _delete_account(runtime, owner, account)
+        assert _listed_logins(runtime, owner) == baseline_users
+        assert _profile_ids(runtime, owner, "project") == baseline_profiles
     finally:
         runtime.connection.close()

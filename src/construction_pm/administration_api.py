@@ -23,6 +23,7 @@ from .application.authorization import (
 )
 from .privilege_gates import (
     BRIDGE_PERMISSION,
+    evaluate_project_access_gate,
     ENGINEERING_MODULE,
     GateDecision,
     RoutePrivilege,
@@ -668,6 +669,31 @@ class AdministrationAPI:
             auth, BRIDGE_PERMISSION
         )
         return evaluate_gate(
+            route=route,
+            target=target,
+            project_id=auth.project_id,
+            service=self.security_profiles,
+            coarse_allowed=coarse_allowed,
+        )
+
+    def project_access_gate(
+        self, auth: AuthorizationContext, *, route: RoutePrivilege
+    ) -> GateDecision:
+        """Whether the account's profiles reach this project at all (p. 84).
+
+        The read-side sibling of :meth:`mutation_gate`: same session, same
+        profile rows, coarse answer of ``project.read`` instead of
+        ``project.write`` because nothing here changes the record. The caller
+        resolves ``route`` with
+        :func:`construction_pm.privilege_gates.project_access_route` first, so a
+        route chapter 10 does not name never reaches this method.
+        """
+
+        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
+        coarse_allowed = self.service.authorization_policy.is_allowed(
+            auth, Permission.PROJECT_READ
+        )
+        return evaluate_project_access_gate(
             route=route,
             target=target,
             project_id=auth.project_id,
