@@ -689,8 +689,11 @@ class ConsentNotice:
         if (
             not isinstance(self.revision, int)
             or isinstance(self.revision, bool)
-            or self.revision < 1
+            or self.revision < 0
         ):
+            # Revision 0 is the draft row of a type nobody has configured yet, the
+            # same "not stored yet" convention §6 p.53 uses for a base currency that
+            # exists only as a projection. A write always lands at revision >= 1.
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
     @property
@@ -1273,6 +1276,28 @@ def base_currency_projection(
         exchange_rate=BASE_EXCHANGE_RATE,
         is_base=True,
         decimal_places=preferences.decimal_places,
+        revision=0,
+    )
+
+
+def consent_notice_projection(
+    tenant_id: str, project_id: str, consent_type: str
+) -> ConsentNotice:
+    """The row the Consent Notice tab shows for a type nobody has configured.
+
+    ch.14 printed p.38 lists the five types whether or not an administrator has
+    written them, and "If this is not checked, users will not see the consent
+    notices you have configured for this consent notice type" makes an unwritten
+    type a disabled notice with no text. Like the §6 base row it carries revision
+    ``0`` ("not stored yet") so the first save materialises it; reading never writes.
+    """
+
+    return ConsentNotice(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        consent_type=consent_type,
+        message="",
+        is_enabled=False,
         revision=0,
     )
 

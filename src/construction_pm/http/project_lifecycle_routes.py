@@ -192,6 +192,7 @@ from ..backup_api import BackupAPI
 from ..administration_persistence import (
     AdminCurrency,
     AdministrationPreferences,
+    ConsentNotice,
     DictionaryEntry,
 )
 from ..threshold_api import ThresholdAPI
@@ -6023,6 +6024,111 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                         actor_id=session.user_id,
                                         occurred_at=now,
+                                    )
+                                )
+                            # ------------------------------------------------ consent
+                            # Admin, Admin Preferences, Consent Notice tab and the
+                            # Status of User Acceptance tab above it (G57535-02 ch.12
+                            # printed pp.2-3, ch.14 printed pp.38, 112, 168).
+                            if method == "GET" and parts == ["consent", "notices"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_notices(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "GET" and parts == ["consent", "status"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_status(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            query.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                    )
+                                )
+                            if method == "GET" and parts == ["consent", "acceptance"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_acceptance_grid(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            query.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "consent"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.save_consent_notice(
+                                        ConsentNotice(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            consent_type=parts[1],
+                                            message=str(payload.get("message", "")),
+                                            is_enabled=bool(
+                                                payload.get("is_enabled", False)
+                                            ),
+                                            revision=expected,
+                                        ),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "POST" and parts == ["consent", "answer"]:
+                                return _admin_reply(
+                                    self._administration_api.record_consent_answer(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        decision=str(payload.get("decision", "")),
+                                        context=auth,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and parts == ["consent", "forget-all"]
+                            ):
+                                api = self._administration_api
+                                return _admin_reply(
+                                    api.forget_all_consent_acceptance(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "POST" and parts == ["consent", "forget"]:
+                                wanted = payload.get("consent_type")
+                                return _admin_reply(
+                                    self._administration_api.forget_consent_answer(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        occurred_at=now,
+                                        consent_type=(
+                                            str(wanted) if wanted else None
+                                        ),
                                     )
                                 )
                             if parts == ["dictionaries"]:

@@ -170,6 +170,25 @@ page prints otherwise, the code changes with this entry.
 
 Evidence: `::test_enabling_a_notice_without_message_is_refused`.
 
+### D-509 — Which users appear on the Status of User Acceptance tab?
+
+ch.14 printed p.168 gives the columns "Personal Name, Status, Modified Date, User Email
+Address, Office Phone", and ch.12 printed p.3 says the Email button addresses "users who
+have rejected or not responded" while Print gives "a list of all users and their consent
+status". Those two sentences together decide the row set: the tab is built from the
+registered users (Admin > Users, G57530-01 ch.8), because only that register carries a
+name, an e-mail address and a phone, **and** a user who answered is never dropped even
+when no register row matches the answer — hiding a rejection would contradict the
+sentence about e-mailing users who rejected.
+
+Implemented as that union in `AdministrationAPI.consent_acceptance_grid`: register rows
+carry their identity columns and read `Not Responded` until they answer; an answer with
+no register row is listed with the user id in the name column and empty e-mail/phone,
+which is the recorded fallback rather than an invented identity. `directory_available`
+tells the tab which of the two cases it is showing.
+
+Evidence: `::test_the_acceptance_grid_joins_the_users_it_must_show`.
+
 ---
 
 ## Unit 4 — Financial Periods and its calendar (inferences re-checked against Help)

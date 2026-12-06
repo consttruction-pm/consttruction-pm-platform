@@ -614,6 +614,24 @@ def _initialize_financial_period_calendars(connection: Any) -> None:
     PostgresP6FinancialPeriodCalendarRepository(connection).initialize()
 
 
+def _initialize_consent_notices(connection: Any) -> None:
+    """Create the consent notice register and the acceptance rows above it.
+
+    G57535-02 keeps both halves in one dialog box: the Consent Notice tab stores
+    the message and the Enable Consent Notice flag of each type (ch.12 printed
+    p.2, ch.14 printed p.38) and the Status of User Acceptance tab reads the
+    answers back, per consent notice type (ch.12 printed p.3, ch.14 printed
+    p.168). Their DDL is the administration store's idempotent ``initialize()``,
+    which no recorded step has called since the acceptance register existed, so a
+    deployed database would answer ``/administration/consent/notices`` with a
+    missing-relation error instead of the five printed types.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -818,6 +836,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-financial-periods",
         1,
         _initialize_financial_period_calendars,
+    ),
+    MigrationStep(
+        36,
+        "project-administration-consent-notices",
+        1,
+        _initialize_consent_notices,
     ),
 )
 

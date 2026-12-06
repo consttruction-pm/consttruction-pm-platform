@@ -108,7 +108,7 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [35]
+    assert [step["version"] for step in report.applied] == [35, 36]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 35))
     for relation in _REGISTERS:

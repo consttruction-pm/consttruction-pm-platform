@@ -27,11 +27,16 @@ behaviour it checks is only observable through those pages:
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 
 import pytest
 
+from construction_pm.administration_application import (
+    AdministrationApplicationService,
+    AdministrationAuthorizationError,
+)
 from construction_pm.administration_persistence import (
     CONSENT_DECISIONS,
     CONSENT_STATUS_UNRESPONDED,
@@ -45,6 +50,16 @@ from construction_pm.administration_persistence import (
     SQLiteAdministrationStore,
     consent_text_hash,
 )
+from construction_pm.application.authorization import (
+    AuthorizationContext,
+    default_project_policy,
+)
+from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.preview.runtime import open_preview_runtime
+from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from tests.test_user_directory_http import OWNER
+from tests.test_user_directory_http import PROJECT as HTTP_PROJECT
+from tests.test_user_directory_http import _request
 from tests.test_postgres_administration_store import FakeConnection, Result
 
 TENANT = "T-1"
@@ -57,6 +72,37 @@ def _store() -> SQLiteAdministrationStore:
     store = SQLiteAdministrationStore(sqlite3.connect(":memory:"))
     store.initialize()
     return store
+
+
+def _service_store():
+    """A real SQLite register plus the transaction manager the service expects."""
+
+    connection = sqlite3.connect(":memory:")
+    store = SQLiteAdministrationStore(connection)
+    store.initialize()
+    service = AdministrationApplicationService(
+        store, default_project_policy(), SQLiteTransactionManager(connection)
+    )
+    return service, connection
+
+
+def _admin(user_id: str = "admin-1") -> AuthorizationContext:
+    return AuthorizationContext(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        user_id=user_id,
+        roles=frozenset({"project_admin"}),
+    )
+
+
+def _member(user_id: str = "u-1") -> AuthorizationContext:
+    # A project member who can read the project but has no administration rights.
+    return AuthorizationContext(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        user_id=user_id,
+        roles=frozenset({"planner"}),
+    )
 
 
 def _notice(**overrides) -> ConsentNotice:
@@ -449,3 +495,654 @@ def test_the_postgres_forget_all_is_scoped_to_one_consent_type() -> None:
     sql, params = connection.calls[0]
     assert "DELETE FROM project_administration_consent_acceptance" in sql
     assert params == (TENANT, PROJECT, "visualizer_login")
+
+
+# ------------------------------------------------------------------ the service
+
+
+def test_the_service_lists_every_printed_type() -> None:
+    """The Consent Type list shows all five, configured or not (ch.14 printed p.38)."""
+
+    service, _ = _service_store()
+    rows = service.consent_notices(
+        tenant_id=TENANT, project_id=PROJECT, context=_member()
+    )
+    assert tuple(row.consent_type for row in rows) == CONSENT_TYPES
+    assert all(row.revision == 0 and row.is_enabled is False for row in rows)
+    assert rows[3].label == "Login page"
+
+
+def test_saving_a_notice_needs_the_admin_permission_and_the_matching_actor() -> None:
+    service, _ = _service_store()
+    with pytest.raises(AdministrationAuthorizationError) as caught:
+        service.save_consent_notice(
+            _notice(),
+            expected_revision=0,
+            context=_member(),
+            actor_id="u-1",
+            occurred_at=NOW,
+        )
+    assert "ADMIN_PERMISSION_DENIED" in str(caught.value)
+    with pytest.raises(AdministrationAuthorizationError) as mismatch:
+        service.save_consent_notice(
+            _notice(),
+            expected_revision=0,
+            context=_admin("admin-1"),
+            actor_id="someone-else",
+            occurred_at=NOW,
+        )
+    assert "ADMIN_ACTOR_MISMATCH" in str(mismatch.value)
+    # Nothing was written by either refusal.
+    assert service.consent_notices(
+        tenant_id=TENANT, project_id=PROJECT, context=_admin()
+    )[0].revision == 0
+
+
+def test_the_service_writes_the_message_and_the_enable_flag_together() -> None:
+    """ch.12 printed p.2 step 4a-4b are saved as one tab write."""
+
+    service, _ = _service_store()
+    stored = service.save_consent_notice(
+        _notice(),
+        expected_revision=0,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    assert (stored.revision, stored.is_enabled) == (1, True)
+    read = service.consent_notice(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_admin(),
+    )
+    assert read.message == "P6 stores your personal information."
+
+
+def test_an_answer_requires_an_enabled_notice() -> None:
+    """p.38: an unchecked Enable consent notice is never shown, so it is never answered."""
+
+    service, _ = _service_store()
+    with pytest.raises(AdministrationPersistenceError) as caught:
+        service.record_consent_answer(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            decision="accepted",
+            context=_member("u-1"),
+            occurred_at=NOW,
+        )
+    assert "ADMIN_CONSENT_NOTICE_DISABLED" in str(caught.value)
+    service.save_consent_notice(
+        _notice(is_enabled=False),
+        expected_revision=0,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    with pytest.raises(AdministrationPersistenceError) as still:
+        service.record_consent_answer(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            decision="accepted",
+            context=_member("u-1"),
+            occurred_at=NOW,
+        )
+    assert "ADMIN_CONSENT_NOTICE_DISABLED" in str(still.value)
+
+
+def test_the_status_read_answers_what_a_gated_action_asks() -> None:
+    """consent_status is what Login page and Download data check before proceeding."""
+
+    service, _ = _service_store()
+    service.save_consent_notice(
+        _notice(),
+        expected_revision=0,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    gate = service.consent_status(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_member("u-1"),
+    )
+    assert gate["required"] is True and gate["accepted"] is False
+    assert gate["status"] == CONSENT_STATUS_UNRESPONDED
+    assert gate["label"] == "Login page"
+    assert gate["message"] == "P6 stores your personal information."
+
+    service.record_consent_answer(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        decision="accepted",
+        context=_member("u-1"),
+        occurred_at=NOW,
+    )
+    accepted = service.consent_status(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_member("u-1"),
+    )
+    assert accepted["accepted"] is True and accepted["status"] == "accepted"
+
+    # The wording changes, so the same user has to be asked again (p.38).
+    service.save_consent_notice(
+        _notice(message="We also share your details with auditors."),
+        expected_revision=1,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    lapsed = service.consent_status(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_member("u-1"),
+    )
+    assert lapsed["status"] == CONSENT_STATUS_UNRESPONDED
+    assert lapsed["text_hash"] == consent_text_hash(
+        "We also share your details with auditors."
+    )
+    # Another user is unaffected by the first users answer.
+    other = service.consent_status(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_member("u-2"),
+    )
+    assert other["status"] == CONSENT_STATUS_UNRESPONDED
+
+    # Switching the notice off removes the requirement entirely.
+    service.save_consent_notice(
+        _notice(message="We also share your details with auditors.", is_enabled=False),
+        expected_revision=2,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    off = service.consent_status(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_member("u-1"),
+    )
+    assert off["required"] is False
+
+
+def test_forget_all_is_an_admin_action_scoped_to_one_type() -> None:
+    service, _ = _service_store()
+    service.save_consent_notice(
+        _notice(),
+        expected_revision=0,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    service.save_consent_notice(
+        _notice(consent_type="download_data", message="Exporting leaves P6."),
+        expected_revision=0,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    for consent_type in ("login_page", "download_data"):
+        service.record_consent_answer(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type=consent_type,
+            decision="accepted",
+            context=_member("u-1"),
+            occurred_at=NOW,
+        )
+    with pytest.raises(AdministrationAuthorizationError):
+        service.forget_all_consent_acceptance(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            context=_member("u-1"),
+            actor_id="u-1",
+            occurred_at=NOW,
+        )
+    result = service.forget_all_consent_acceptance(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    assert result == {"forgotten": True, "consent_type": "login_page", "reset_users": 1}
+    assert (
+        service.consent_status(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            context=_member("u-1"),
+        )["status"]
+        == CONSENT_STATUS_UNRESPONDED
+    )
+    # The other type keeps its answer (p.168: "for this consent notice type").
+    assert (
+        service.consent_status(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="download_data",
+            context=_member("u-1"),
+        )["status"]
+        == "accepted"
+    )
+
+
+def test_a_user_withdraws_their_own_agreements_across_the_types() -> None:
+    """ch.14 printed p.112: the button withdraws agreements, plural, of that user."""
+
+    service, _ = _service_store()
+    for consent_type in ("login_page", "add_resources"):
+        service.save_consent_notice(
+            _notice(consent_type=consent_type, message=f"Consent for {consent_type}."),
+            expected_revision=0,
+            context=_admin(),
+            actor_id="admin-1",
+            occurred_at=NOW,
+        )
+        service.record_consent_answer(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type=consent_type,
+            decision="accepted",
+            context=_member("u-1"),
+            occurred_at=NOW,
+        )
+    service.record_consent_answer(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        decision="rejected",
+        context=_member("u-2"),
+        occurred_at=NOW,
+    )
+    withdrawn = service.forget_consent_answer(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        context=_member("u-1"),
+        occurred_at=NOW,
+    )
+    assert withdrawn["withdrawn"] is True
+    assert withdrawn["scope"] == "all"
+    assert set(withdrawn["consent_types"]) == {"login_page", "add_resources"}
+    for consent_type in ("login_page", "add_resources"):
+        assert (
+            service.consent_status(
+                tenant_id=TENANT,
+                project_id=PROJECT,
+                consent_type=consent_type,
+                context=_member("u-1"),
+            )["status"]
+            == CONSENT_STATUS_UNRESPONDED
+        )
+    # Another users answer survives, and a second withdrawal reports nothing to do.
+    assert (
+        service.consent_status(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            context=_member("u-2"),
+        )["status"]
+        == "rejected"
+    )
+    again = service.forget_consent_answer(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        context=_member("u-1"),
+        occurred_at=NOW,
+    )
+    assert again["withdrawn"] is False
+
+
+# ------------------------------------------------------------------ the HTTP surface
+
+_ADMIN_BASE = f"/api/projects/{HTTP_PROJECT}/administration"
+
+
+def _http(runtime, method: str, path: str, *, body=None, cookie: str):
+    """Drive the real routes, filters included.
+
+    ``tests.test_administration_api._request`` pins QUERY_STRING to the empty
+    string, and the app builds the routed path from ``PATH_INFO`` alone
+    (http/wsgi.py:51), so a ``?consent_type=`` filter written into the path would
+    be dropped before the consent routes read it. This helper is the one that
+    splits it correctly.
+    """
+
+    return _request(runtime.app, method, path, body=body, cookie=cookie)
+
+
+def test_the_http_tab_lists_the_five_printed_types(tmp_path) -> None:
+    """GET /administration/consent/notices is the Consent Type list of p.38."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/notices",
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+        payload = json.loads(body)
+        assert [row["consent_type"] for row in payload["notices"]] == list(CONSENT_TYPES)
+        assert [row["label"] for row in payload["notices"]] == [
+            "Add resources",
+            "Add users",
+            "Download data",
+            "Login page",
+            "Visualizer login",
+        ]
+        # Nothing configured yet: the tab shows disabled drafts, not empty rows.
+        assert all(row["revision"] == 0 and row["is_enabled"] is False
+                   for row in payload["notices"])
+    finally:
+        runtime.close()
+
+
+def test_configuring_a_notice_over_http_then_what_the_user_sees(tmp_path) -> None:
+    """Enable consent notice decides whether the notice is shown at all (p.38)."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+
+        # A member cannot configure the dialog.
+        status, body = _http(
+            runtime,
+            "PUT",
+            f"{_ADMIN_BASE}/consent/login_page",
+            body={"message": "x", "is_enabled": True, "expected_revision": 0},
+            cookie=viewer.session_id,
+        )
+        assert status == 403, body[:300]
+
+        # Answering before the notice exists has no dialog to come from.
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/answer",
+            body={"consent_type": "login_page", "decision": "accepted"},
+            cookie=viewer.session_id,
+        )
+        assert status == 400, body[:300]
+        assert b"ADMIN_CONSENT_NOTICE_DISABLED" in body
+
+        status, body = _http(
+            runtime,
+            "PUT",
+            f"{_ADMIN_BASE}/consent/login_page",
+            body={
+                "message": "P6 records your personal information.",
+                "is_enabled": True,
+                "expected_revision": 0,
+            },
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert saved["revision"] == 1 and saved["is_enabled"] is True
+
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/status?consent_type=login_page",
+            cookie=viewer.session_id,
+        )
+        gate = json.loads(body)
+        assert status == 200 and gate["required"] is True
+        assert gate["status"] == CONSENT_STATUS_UNRESPONDED
+        assert gate["message"] == "P6 records your personal information."
+
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/answer",
+            body={"consent_type": "login_page", "decision": "accepted"},
+            cookie=viewer.session_id,
+        )
+        assert status == 200, body[:300]
+        answer = json.loads(body)
+        assert answer["decision"] == "accepted"
+        assert answer["accepted_text_hash"] == saved["text_hash"]
+
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/status?consent_type=login_page",
+            cookie=viewer.session_id,
+        )
+        assert json.loads(body)["accepted"] is True
+
+        # Editing the wording sends every user back to the dialog (p.38).
+        _http(
+            runtime,
+            "PUT",
+            f"{_ADMIN_BASE}/consent/login_page",
+            body={
+                "message": "P6 records and shares your personal information.",
+                "is_enabled": True,
+                "expected_revision": 1,
+            },
+            cookie=admin.session_id,
+        )
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/status?consent_type=login_page",
+            cookie=viewer.session_id,
+        )
+        lapsed = json.loads(body)
+        assert lapsed["status"] == CONSENT_STATUS_UNRESPONDED
+        assert lapsed["text_hash"] == consent_text_hash(
+            "P6 records and shares your personal information."
+        )
+    finally:
+        runtime.close()
+
+
+def test_the_acceptance_grid_joins_the_users_it_must_show(tmp_path) -> None:
+    """ch.14 printed p.168 lists Personal Name, Status, Modified Date, Email, Phone."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        _http(
+            runtime,
+            "PUT",
+            f"{_ADMIN_BASE}/consent/download_data",
+            body={
+                "message": "Exporting leaves P6 with your data.",
+                "is_enabled": True,
+                "expected_revision": 0,
+            },
+            cookie=admin.session_id,
+        )
+        _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/answer",
+            body={"consent_type": "download_data", "decision": "rejected"},
+            cookie=viewer.session_id,
+        )
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/acceptance?consent_type=download_data",
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+        grid = json.loads(body)
+        assert grid["consent_type"] == "download_data"
+        assert grid["directory_available"] is True
+        columns = {key for row in grid["rows"] for key in row}
+        assert {
+            "user_id",
+            "personal_name",
+            "status",
+            "responded_at",
+            "email",
+            "office_phone",
+        } <= columns
+        by_user = {row["user_id"]: row for row in grid["rows"]}
+        viewer_row = by_user[DEMO_USERS_BY_ROLE["viewer"].user_id]
+        assert viewer_row["status"] == "rejected"
+        assert viewer_row["responded_at"]
+        # The demo identities are preview sign-ins, not Admin > Users accounts, so
+        # their name column falls back to the id rather than being invented.
+        assert viewer_row["personal_name"] == viewer_row["user_id"]
+        assert grid["counts"]["rejected"] == 1
+        assert grid["counts"][CONSENT_STATUS_UNRESPONDED] == len(grid["rows"]) - 1
+
+        # A real account of the register (Admin > Users, G57530-01 ch.8) is listed
+        # with its identity columns and the third state, never left out.
+        owner = runtime.sessions.create(OWNER).session_id
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/users",
+            body={
+                "login_name": "consent.witness",
+                "personal_name": "Consent Witness",
+                "password": "Consent-2026",
+                "email": "consent.witness@cubi.example",
+                "office_phone": "+98 21 8800 4321",
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        account = json.loads(body)["user"]
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/acceptance?consent_type=download_data",
+            cookie=admin.session_id,
+        )
+        grid = json.loads(body)
+        witness = {row["user_id"]: row for row in grid["rows"]}[account["user_id"]]
+        assert witness == {
+            "user_id": account["user_id"],
+            "personal_name": "Consent Witness",
+            "email": "consent.witness@cubi.example",
+            "office_phone": "+98 21 8800 4321",
+            "status": CONSENT_STATUS_UNRESPONDED,
+            "responded_at": "",
+        }
+        assert grid["counts"][CONSENT_STATUS_UNRESPONDED] == 1
+        assert grid["counts"]["rejected"] == 1
+        # The test account is removed again, so the register is left as it was.
+        status, body = _http(
+            runtime,
+            "DELETE",
+            f"{_ADMIN_BASE}/users/{account['user_id']}",
+            cookie=owner,
+        )
+        assert status == 200, body[:300]
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/acceptance?consent_type=download_data",
+            cookie=admin.session_id,
+        )
+        assert account["user_id"] not in {
+            row["user_id"] for row in json.loads(body)["rows"]
+        }
+    finally:
+        runtime.close()
+
+
+def test_forget_all_and_the_user_withdrawal_over_http(tmp_path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        for consent_type in ("login_page", "visualizer_login"):
+            _http(
+                runtime,
+                "PUT",
+                f"{_ADMIN_BASE}/consent/{consent_type}",
+                body={
+                    "message": f"Consent for {consent_type}.",
+                    "is_enabled": True,
+                    "expected_revision": 0,
+                },
+                cookie=admin.session_id,
+            )
+            _http(
+                runtime,
+                "POST",
+                f"{_ADMIN_BASE}/consent/answer",
+                body={"consent_type": consent_type, "decision": "accepted"},
+                cookie=viewer.session_id,
+            )
+
+        # A member may not reset the whole register.
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/forget-all",
+            body={"consent_type": "login_page"},
+            cookie=viewer.session_id,
+        )
+        assert status == 403, body[:300]
+
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/forget-all",
+            body={"consent_type": "login_page"},
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["reset_users"] == 1
+
+        # Only the named type was reset (p.168: "for this consent notice type").
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/status?consent_type=visualizer_login",
+            cookie=viewer.session_id,
+        )
+        assert json.loads(body)["status"] == "accepted"
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/status?consent_type=login_page",
+            cookie=viewer.session_id,
+        )
+        assert json.loads(body)["status"] == CONSENT_STATUS_UNRESPONDED
+
+        # The user-side button withdraws the remaining agreement (p.112).
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/forget",
+            body={},
+            cookie=viewer.session_id,
+        )
+        assert status == 200, body[:300]
+        withdrawn = json.loads(body)
+        assert withdrawn["scope"] == "all"
+        assert withdrawn["consent_types"] == ["visualizer_login"]
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/status?consent_type=visualizer_login",
+            cookie=viewer.session_id,
+        )
+        assert json.loads(body)["status"] == CONSENT_STATUS_UNRESPONDED
+    finally:
+        runtime.close()

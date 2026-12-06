@@ -11,9 +11,11 @@ from .administration_application import (
     AdministrationAuthorizationError,
 )
 from .administration_persistence import (
+    CONSENT_STATUS_UNRESPONDED,
     DICTIONARY_CODES,
     AdminCurrency,
     AdministrationPreferences,
+    ConsentNotice,
     DictionaryEntry,
 )
 from .application.authorization import (
@@ -521,6 +523,227 @@ class AdministrationAPI:
                     project_id=project_id,
                     amount=amount,
                     context=context,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    # ------------------------------------------------------------ consent notices
+
+    def consent_notices(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """The Consent Type list with the message and enable flag of each type."""
+
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "notices": [
+                    row.as_dict()
+                    for row in self.service.consent_notices(
+                        tenant_id=tenant_id, project_id=project_id, context=context
+                    )
+                ],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.save_consent_notice(
+                    notice,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ).as_dict(),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def consent_acceptance_grid(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Status of User Acceptance rows, with the identity columns joined (p.168).
+
+        The guide lists Personal Name, Status, Modified Date, User Email Address and
+        Office Phone for one consent notice type, so the grid is built from the user
+        directory and the answers are laid over it. That is also what makes the third
+        state visible: a user who never answered has no answer row at all.
+        """
+
+        try:
+            answers = {
+                row["user_id"]: row
+                for row in self.service.consent_acceptance_rows(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    context=context,
+                )
+            }
+            directory = self.user_directory
+            rows: list[dict[str, Any]] = []
+            listed: set[str] = set()
+            if directory is not None:
+                users = directory.users(tenant_id).get("users", [])
+                for user in users:
+                    user_id = str(user.get("user_id", ""))
+                    listed.add(user_id)
+                    answer = answers.get(user_id, {})
+                    rows.append(
+                        {
+                            "user_id": user_id,
+                            "personal_name": str(
+                                user.get("personal_name")
+                                or user.get("login_name")
+                                or user_id
+                            ),
+                            "email": str(user.get("email", "")),
+                            "office_phone": str(user.get("office_phone", "")),
+                            "status": answer.get(
+                                "status", CONSENT_STATUS_UNRESPONDED
+                            ),
+                            "responded_at": answer.get("responded_at", ""),
+                        }
+                    )
+            # An answer without a directory row is still an answer the tab has to
+            # report: ch.12 printed p.3 emails "users who have rejected or not
+            # responded", and dropping the row would hide a rejection. The identity
+            # columns stay empty instead of being invented.
+            for user_id, answer in answers.items():
+                if user_id in listed:
+                    continue
+                rows.append(
+                    {
+                        "user_id": user_id,
+                        "personal_name": user_id,
+                        "email": "",
+                        "office_phone": "",
+                        "status": answer["status"],
+                        "responded_at": answer["responded_at"],
+                    }
+                )
+            counts = {
+                status: sum(1 for row in rows if row["status"] == status)
+                for status in ("accepted", "rejected", CONSENT_STATUS_UNRESPONDED)
+            }
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "consent_type": consent_type,
+                "rows": rows,
+                "counts": counts,
+                "directory_available": directory is not None,
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def consent_status(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.consent_status(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    context=context,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def record_consent_answer(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        decision: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            answer = self.service.record_consent_answer(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                consent_type=consent_type,
+                decision=decision,
+                context=context,
+                occurred_at=occurred_at,
+            )
+            return {"contract_version": ADMIN_API_VERSION, **answer.as_dict()}
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.forget_all_consent_acceptance(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def forget_consent_answer(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        consent_type: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.forget_consent_answer(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    context=context,
+                    occurred_at=occurred_at,
+                    consent_type=consent_type,
                 ),
             }
         except Exception as exc:

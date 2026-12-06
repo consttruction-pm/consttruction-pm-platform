@@ -125,11 +125,11 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 33 (the Admin > Users directory), 34 (the Admin Currencies store) and
-    # 35 (the financial period and calendar registers) are pending too, and the
-    # registry runs the steps in version order, so a boot past step 31 converges
-    # on all four.
-    assert [step["version"] for step in report.applied] == [32, 33, 34, 35]
+    # Steps 33 (the Admin > Users directory), 34 (the Admin Currencies store), 35
+    # (the financial period and calendar registers) and 36 (the consent notice
+    # register) are pending too, and the registry runs the steps in version order,
+    # so a boot past step 31 converges on all five.
+    assert [step["version"] for step in report.applied] == [32, 33, 34, 35, 36]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
     sql = connection.statements()
