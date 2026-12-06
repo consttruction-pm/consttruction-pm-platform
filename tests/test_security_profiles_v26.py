@@ -315,14 +315,18 @@ def test_granting_a_privilege_with_an_unmet_prerequisite_is_refused(
 
 
 # ------------------------------------------------------- applied to a user
-def test_assigning_a_superuser_profile_is_an_owner_only_act(
+def test_assigning_a_superuser_profile_is_an_admin_superuser_act(
     service: SecurityProfileService,
 ) -> None:
     target = TargetUser("usr-plain", TENANT, frozenset({"planner"}))
     with pytest.raises(SecurityProfileError) as exc:
         service.assign_global_profile(ADMIN, target, SUPERUSER_GLOBAL_PROFILE_ID)
     assert exc.value.code == SUPERUSER_PROFILE_REQUIRES_OWNER
-    # p. 78: the same guard covers Project Superuser.
+    # The Project Superuser half is the assign-procedure Tip on p. 78 and
+    # G57535-02 p. 497; p. 60 states the P6-Professional-database variant of the
+    # same pair ("Any user with the Add/Edit/Delete Users privilege can apply the
+    # Project Superuser profile"), which G57535-02 p. 488 shows is the other
+    # database mode. CUBI is the EPPM-shaped case, so p. 78 governs (D-48).
     with pytest.raises(SecurityProfileError) as second:
         service.assign_project_profile(ADMIN, target, SUPERUSER_PROJECT_PROFILE_ID, project_id=PROJECT)
     assert second.value.code == SUPERUSER_PROFILE_REQUIRES_OWNER

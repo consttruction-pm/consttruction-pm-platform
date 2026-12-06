@@ -89,6 +89,9 @@ PROFILE_HAS_NO_GRANTS = "PROFILE_GRANTS_INVALID"
 PRIVILEGE_NOT_IN_CATALOGUE = "PRIVILEGE_NOT_IN_CATALOGUE"
 PRIVILEGE_PREREQUISITE_MISSING = "PRIVILEGE_PREREQUISITE_MISSING"
 SUPERUSER_PROFILE_REQUIRES_OWNER = "SUPERUSER_PROFILE_REQUIRES_OWNER"
+# G57530-01 §8 p. 60: a maintainer who is not an Admin Superuser cannot
+# touch an Admin Superuser account.
+ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED = "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED"
 MODULE_UNKNOWN = "MODULE_UNKNOWN"
 # A caller asked for a scope that is neither "global" nor "project". This is a
 # malformed request rather than a clash with stored state, so it answers 400.
@@ -109,6 +112,7 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
     REVISION_CONFLICT: "conflict",
     GLOBAL_ADMIN_PROTECTED: "authorization",
     SUPERUSER_PROFILE_REQUIRES_OWNER: "authorization",
+    ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED: "authorization",
     PROFILE_NAME_REQUIRED: "validation",
     PROFILE_HAS_NO_GRANTS: "validation",
     PRIVILEGE_NOT_IN_CATALOGUE: "validation",
@@ -226,6 +230,48 @@ class TargetUser:
     @property
     def is_platform_owner(self) -> bool:
         return PLATFORM_OWNER_ROLE in self.roles
+
+
+# --------------------------------------------------------------------------
+# The p. 60 maintenance rule.
+#
+# "Only an Admin Superuser can add, edit, or delete Admin Superusers or change an
+# Admin Superuser's password" (G57530-01 §8 p. 60, the identical sentence in
+# G57535-02 p. 480). The subject of that sentence is the profile rather than one
+# account: p. 61 says "You can assign the Admin Superuser profile to as many
+# users as you like" and p. 76 repeats it, so an
+# organization holds several Admin Superusers and every one of them is protected
+# from a maintainer who is not one. The rule lives in this module and both
+# windows call it, so the Users tabs and the profile service cannot drift apart.
+# --------------------------------------------------------------------------
+
+
+def holds_admin_superuser_profile(profile_ids: Iterable[object]) -> bool:
+    """Whether any id in this assignment set is the Admin Superuser profile."""
+
+    return SUPERUSER_GLOBAL_PROFILE_ID in {str(value) for value in profile_ids}
+
+
+def admin_superuser_maintenance_allowed(
+    target_profile_ids: Iterable[object],
+    actor_profile_ids: Iterable[object],
+    *,
+    actor_is_platform_owner: bool = False,
+) -> bool:
+    """Whether this actor may maintain the target under the p. 60 sentence.
+
+    A target who is not an Admin Superuser needs no special maintainer, so the
+    rule only ever adds a restriction. The platform owner is never restricted
+    (the owner's 2026-12-06 invariant, recorded as D-44), and an actor assigned
+    the Admin Superuser profile is an Admin Superuser for this purpose, which is
+    what "Only an Admin Superuser can ..." says.
+    """
+
+    if not holds_admin_superuser_profile(target_profile_ids):
+        return True
+    if actor_is_platform_owner:
+        return True
+    return holds_admin_superuser_profile(actor_profile_ids)
 
 
 # --------------------------------------------------------------------------
@@ -1101,9 +1147,43 @@ class SecurityProfileService:
             "unassigned": True,
         }
 
+    def actor_is_admin_superuser(self, actor: Actor) -> bool:
+        """The p. 60 subject, measured on the maintainer.
+
+        Two ways in: the platform owner (invariant 1 - nothing stored in this
+        area may restrict the owner) or an account whose assigned global profile
+        is Admin Superuser. A user holding every individual privilege is not one,
+        because the Help names the profile, not a privilege list.
+        """
+
+        if actor.is_platform_owner:
+            return True
+        return holds_admin_superuser_profile(
+            self.assigned_profile_ids(
+                TargetUser(actor.user_id, actor.tenant_id, actor.roles), GLOBAL_SCOPE
+            )
+        )
+
     def _assert_profile_assignable(self, actor: Actor, profile: SecurityProfile) -> None:
-        """pp. 60/61/76/78: only an Admin Superuser may apply a superuser profile."""
-        if profile.profile_id in BUILTIN_PROFILE_IDS and not actor.is_platform_owner:
+        """pp. 60/61/76/78: only an Admin Superuser may apply a superuser profile.
+
+        The Admin Superuser half is G57530-01 p. 60 and p. 61 ("Only an Admin
+        Superuser can apply the Admin Superuser profile to a user"). The Project
+        Superuser half is the assign-procedure Tip on p. 78 and G57535-02 p. 497
+        ("select Project Superuser as the user's profile. Only an Admin Superuser
+        can apply the Project Superuser profile to a user"); G57530-01 p. 60 states
+        the other half of the same pair - "Any user with the Add/Edit/Delete Users
+        privilege can apply the Project Superuser profile to a user" - and G57535-02
+        p. 488 shows why both sentences exist: the first belongs to a P6 Professional
+        database, the second to a P6 EPPM database ("Only an Admin Superuser can
+        apply the Admin Superuser or Project Superuser profile to a user"). CUBI's
+        Administration area is the EPPM-shaped case, so the stricter sentence governs
+        and the looser one is recorded rather than ignored (D-48).
+        """
+
+        if profile.profile_id in BUILTIN_PROFILE_IDS and not self.actor_is_admin_superuser(
+            actor
+        ):
             raise SecurityProfileError(
                 SUPERUSER_PROFILE_REQUIRES_OWNER,
                 {"profile_id": profile.profile_id, "name": profile.name},
@@ -1124,6 +1204,26 @@ class SecurityProfileService:
                 {
                     "user_id": target.user_id,
                     "actor_user_id": actor.user_id,
+                },
+            )
+        # The same page in the other direction: "Only an Admin Superuser can add,
+        # edit, or delete Admin Superusers or change an Admin Superuser's password"
+        # (G57530-01 §8 p. 60, G57535-02 p. 480). Every method below this helper is
+        # one of those verbs: a profile assignment, a removal, or a module grant all
+        # edit the target's row in the Users dialog.
+        if not admin_superuser_maintenance_allowed(
+            self.assigned_profile_ids(target, GLOBAL_SCOPE),
+            self.assigned_profile_ids(
+                TargetUser(actor.user_id, actor.tenant_id, actor.roles), GLOBAL_SCOPE
+            ),
+            actor_is_platform_owner=actor.is_platform_owner,
+        ):
+            raise SecurityProfileError(
+                ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED,
+                {
+                    "user_id": target.user_id,
+                    "actor_user_id": actor.user_id,
+                    "profile_id": SUPERUSER_GLOBAL_PROFILE_ID,
                 },
             )
 
@@ -1282,6 +1382,7 @@ class SecurityProfileService:
 
 
 __all__ = [
+    "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED",
     "BUILTIN_PROFILE_IDS",
     "CONTRACT_VERSION",
     "ERROR_CATEGORY_BY_CODE",
@@ -1311,4 +1412,6 @@ __all__ = [
     "Actor",
     "TargetUser",
     "USER_NOT_FOUND",
+    "admin_superuser_maintenance_allowed",
+    "holds_admin_superuser_profile",
 ]

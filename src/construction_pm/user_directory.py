@@ -64,12 +64,14 @@ from .security_privileges import (
     password_policy_error,
 )
 from .security_profiles import (
+    ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED,
     Actor,
     GLOBAL_ADMIN_PROTECTED,
     SecurityProfileError,
     SecurityProfileService,
     TargetUser,
     USER_NOT_FOUND,
+    admin_superuser_maintenance_allowed,
     register_error_categories,
 )
 
@@ -118,6 +120,7 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
 # unavailable window are both request problems (400), while a missing account is a
 # 404. Without this the default ``conflict`` category would call them clashes.
 ERROR_CATEGORY_BY_CODE[DIRECTORY_UNAVAILABLE] = "validation"
+ERROR_CATEGORY_BY_CODE[ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED] = "authorization"
 ERROR_CATEGORY_BY_CODE["USER_DIRECTORY_INVALID_MODULES"] = "validation"
 ERROR_CATEGORY_BY_CODE[USER_NOT_FOUND] = "not_found"
 register_error_categories(ERROR_CATEGORY_BY_CODE)
@@ -183,7 +186,11 @@ def module_labels() -> list[dict[str, Any]]:
 
 
 def login_name_error(login_name: Any) -> str | None:
-    """p. 59: "Login names for users must be between 1 and 255 characters long"."""
+    """p. 58: "Login names for users must be between 1 and 255 characters long".
+
+    The sentence sits in the guide's Rules for Usernames and Passwords list on
+    p. 58; p. 75 repeats the same rule for the Add dialog.
+    """
 
     value = _text(login_name, LOGIN_NAME_MAX_LENGTH + 1)
     if not value or len(value) > LOGIN_NAME_MAX_LENGTH:
@@ -632,12 +639,38 @@ class UserDirectoryService:
         owner's row is out of reach from this surface entirely: its login name,
         email, status, modules, profile, password and existence cannot be changed
         here by anybody, so no path in Administration can lock the owner out.
+
+        The p. 60 sentence adds the other half of that symmetry: "Only an Admin
+        Superuser can add, edit, or delete Admin Superusers or change an Admin
+        Superuser's password" (G57530-01 §8 p. 60, G57535-02 p. 480). CUBI shipped
+        the owner-account case and not this one, so an administrator who was not an
+        Admin Superuser could rename, deactivate, re-module or delete an account
+        holding the Admin Superuser profile. The predicate is the shared one in
+        security_profiles.py, which is what keeps this window and the profile
+        service answering the same way for the same pair of rows.
         """
 
         if target.is_platform_owner:
             raise SecurityProfileError(
                 GLOBAL_ADMIN_PROTECTED,
                 {"user_id": target.user_id, "actor_user_id": actor.user_id},
+            )
+        if not admin_superuser_maintenance_allowed(
+            (target.global_profile_id,),
+            (
+                self.store.profile_assignment(
+                    actor.tenant_id, actor.user_id, GLOBAL_SCOPE
+                ),
+            ),
+            actor_is_platform_owner=actor.is_platform_owner,
+        ):
+            raise SecurityProfileError(
+                ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED,
+                {
+                    "user_id": target.user_id,
+                    "actor_user_id": actor.user_id,
+                    "profile_id": target.global_profile_id or "",
+                },
             )
 
     def _password_code(self, password: Any, *, policy_enabled: bool) -> str | None:

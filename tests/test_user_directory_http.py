@@ -554,3 +554,91 @@ def test_validation_and_unknown_ids_answer_with_the_mapped_codes(tmp_path: Path)
         )["users"] == []
     finally:
         runtime.connection.close()
+
+
+DESK = DEMO_USERS_BY_ROLE["admin"]
+
+
+def test_only_an_admin_superuser_maintains_an_admin_superuser_over_http(
+    tmp_path: Path,
+) -> None:
+    """G57530-01 p. 60 at the HTTP boundary (G57535-02 p. 480).
+
+    "Only an Admin Superuser can add, edit, or delete Admin Superusers or change
+    an Admin Superuser's password." The administrator below is deliberately an
+    account that passes the p. 63 Add/Edit/Delete Users gate through the
+    project_admin bridge, so the 403 can only come from the profile-bound rule on
+    p. 60 and not from a missing privilege. The platform owner then performs the
+    same request and succeeds, which is the owner invariant (D-44) proven rather
+    than assumed. Every account this cycle creates is deleted again.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        status, body = _create(
+            runtime, owner, login_name="super.one", personal_name="Super One"
+        )
+        assert status == 200, body[:400]
+        super_id = _json(body)["user"]["user_id"]
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{super_id}/profiles",
+            body={"scope": "global", "profile_id": "sp-global-admin-superuser"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        before = _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"]
+
+        desk = runtime.sessions.create(DESK).session_id
+        for method, path, payload in [
+            ("PUT", f"{BASE}/users/{super_id}", {"personal_name": "Renamed By Desk"}),
+            ("PUT", f"{BASE}/users/{super_id}/password", {"password": "Desk-Reset-1"}),
+            ("PUT", f"{BASE}/users/{super_id}/modules", {"modules": []}),
+            ("DELETE", f"{BASE}/users/{super_id}", None),
+        ]:
+            status, body = _request(
+                runtime.app, method, path, body=payload, cookie=desk
+            )
+            assert status == 403, (method, path, body[:300])
+            refused = _json(body)
+            assert refused["code"] == "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED", (
+                method,
+                path,
+            )
+            assert refused["details"]["user_id"] == super_id
+            assert refused["details"]["actor_user_id"] == DESK.user_id
+            # The desk persona is the same identity the owner leg signs in with,
+            # minus the owner role, so the 403 can only come from the p. 60 rule.
+            assert DESK.user_id == OWNER.user_id
+        # The four attempts moved nothing: same display name, same active flag,
+        # same stored credential, same module rows, same profile rows.
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == before
+
+        # The owner may, because nothing in Administration restricts the owner.
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{super_id}",
+            body={"personal_name": "Renamed By Owner"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assert _json(body)["user"]["personal_name"] == "Renamed By Owner"
+
+        # Back to the empty list the cycle started from.
+        for user_id in (super_id,):
+            status, body = _request(
+                runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
+            )
+            assert status == 200, (user_id, body[:300])
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == []
+    finally:
+        runtime.connection.close()
