@@ -655,6 +655,27 @@ def _initialize_general_options(connection: Any) -> None:
                 raise
 
 
+def _initialize_document_security(connection: Any) -> None:
+    """Add the Options-tab invalid document type list to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 3 tells the administrator to "type a comma-separated
+    list of file types in the Invalid document types field" on the Options tab, and
+    ch. 14 printed p. 108 defines the same field. The column is absent from every
+    recorded step up to 37, and a recorded step is never replayed, so a deployed
+    database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as step 37: additive, idempotent, no data loss.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS invalid_document_types TEXT NOT NULL DEFAULT ''"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -871,6 +892,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-general-options",
         1,
         _initialize_general_options,
+    ),
+    MigrationStep(
+        38,
+        "project-administration-document-security",
+        1,
+        _initialize_document_security,
     ),
 )
 

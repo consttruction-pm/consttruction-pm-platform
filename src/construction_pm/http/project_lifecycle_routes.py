@@ -194,6 +194,7 @@ from ..administration_persistence import (
     AdministrationPreferences,
     ConsentNotice,
     DictionaryEntry,
+    parse_invalid_document_types,
     split_activity_duration,
 )
 from ..threshold_api import ThresholdAPI
@@ -3765,6 +3766,22 @@ class ProjectLifecycleHttpRoutes:
                                 )
                             return self._error(400, code, "error.request.invalid")
 
+                        def administration_invalid_document_types() -> frozenset[str]:
+                            # ch. 12 printed p. 3 and ch. 14 printed p. 108 make the
+                            # Options-tab list the set of types an upload "should not
+                            # accept". A preferences read that is unavailable, or a
+                            # stored list this field would not have accepted, blocks
+                            # nothing: the shipped accept-list decides on its own, the
+                            # same fail-soft shape as the General-tab duration above.
+                            if self._administration_api is None:
+                                return frozenset()
+                            stored = self._administration_api.preferences(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                context=auth,
+                            ).get("invalid_document_types", "")
+                            return parse_invalid_document_types(stored) or frozenset()
+
                         is_content_upload = (
                             method == "POST"
                             and len(parts) == 2
@@ -3812,6 +3829,10 @@ class ProjectLifecycleHttpRoutes:
                                     context=auth,
                                     actor_id=session.user_id,
                                     occurred_at=now,
+                                    # Admin Preferences > Options > Document Security.
+                                    invalid_extensions=(
+                                        administration_invalid_document_types()
+                                    ),
                                 )
                                 if "content" in result:
                                     return self._json(
@@ -5946,6 +5967,12 @@ class ProjectLifecycleHttpRoutes:
                                     default_activity_duration=str(
                                         _kept("default_activity_duration", "")
                                     ).strip().lower(),
+                                    # Options tab, ch. 12 p. 3: the list is typed
+                                    # comma-separated, so the stored text keeps its
+                                    # commas and only loses the surrounding space.
+                                    invalid_document_types=str(
+                                        _kept("invalid_document_types", "")
+                                    ).strip(),
                                     revision=expected,
                                 )
                                 return _admin_reply(

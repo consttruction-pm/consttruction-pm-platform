@@ -137,6 +137,106 @@ ch.14 printed p.71 lists two more entries on the same tab:
    silently changed inside the General-tab step; it is recorded as a conflict
    between two printed pages for its own step.
 
+### D-606 — What does the Options tab's Invalid document types field actually stop? (Help explicit)
+
+ch.12 printed p.3 (of 49): "Prevent users from uploading potentially harmful files as
+documents in P6 Professional by providing a list of invalid file types. Oracle
+recommends that at least the default values of .exe, .com, .bat, .cmd, .vbs, .js, and
+.msi should be entered in this field." The procedure on the same page is "Click the
+Options tab, then type a comma-separated list of file types in the Invalid document
+types field", and the note that bounds the claim is printed there too: "This is not
+intended to replace robust virus checking software and procedures." ch.14 printed
+p.108 (of 187) defines the field under Document Security: "Invalid document types:
+Provide a comma-separated list of file types P6 Professional should not accept for
+upload of documents."
+
+Decisions read off those two pages:
+
+1. Comma-separated, and every printed entry is spelled with a leading dot. A value
+   that is not a dot plus one to eight word characters is refused on save
+   (`INVALID_ADMIN_DOCUMENT_TYPES`) rather than stored and silently ignored at upload;
+   the printed examples leave no other reading.
+2. The seven recommended types are a recommendation, not a shipped value: no printed
+   page gives a starting value for the field, so the stored default stays empty and an
+   empty field blocks no upload — the same rule D-601 applies to the General tab. The
+   recommendation is carried as the field's placeholder and its note, and as the
+   constant `RECOMMENDED_INVALID_DOCUMENT_TYPES` on both sides.
+3. "Should not accept for upload" is an upload-time refusal, and the type compared is
+   the one the server derives from the declared content type, not the name the uploader
+   typed: `.csv` bytes renamed `ledger.pdf` are still refused. `.jpeg` is read as
+   `.jpg` because that is what the storage layer stores for `image/jpeg`.
+4. The field narrows the shipped accept-list, it does not widen it: a type the product
+   never accepts stays refused whether or not it is listed, and the scan gate
+   (`document_scan`) stays separate, exactly as the p.3 note requires.
+
+Status: implemented end to end. Stored column `invalid_document_types`
+(`src/construction_pm/administration_persistence.py`, migration step 38
+`project-administration-document-security`), read back through the preferences DTO,
+and resolved on the upload route (`administration_invalid_document_types()` in
+`src/construction_pm/http/project_lifecycle_routes.py`) into
+`validate_document_content(..., invalid_extensions=...)`
+(`src/construction_pm/document_storage.py`), which raises
+`INVALID_DOCUMENT_TYPE`. The web preferences form carries the field, its note and a
+button that types the printed seven into the field without writing them.
+Evidence — python `tests/test_admin_general_options_v26.py::
+test_the_printed_recommendation_is_seven_dotted_types`,
+`::test_the_options_tab_stores_the_comma_separated_list`,
+`::test_a_type_the_field_would_not_have_accepted_is_refused`,
+`::test_a_body_without_the_key_keeps_the_stored_list`,
+`::test_a_listed_type_is_refused_at_upload_whatever_the_file_is_called`,
+`::test_an_unset_list_and_an_unmatchable_type_block_nothing`; web
+`workspace-administration.test.ts::the Options field prints the recommendation without
+pre-filling it`, `::a stored list comes back into the field and names itself in the
+note`, `::the recommended button types the list and the save sends it`, `::typing a
+type into the list does not write the row`, `::the field splits the list the way the
+server stores it`.
+
+### D-607 — Exception Site List: the rule is settled, its storage waits one step (Help explicit)
+
+ch.12 printed p.4 (of 49): "The Exception Site List tab enables you to specify a list
+of websites that users can launch when displayed in user defined fields (UDFs),
+projects websites, or Notebook topics, by double clicking on the website and selecting
+Launch." The same page prints the two state rules and the matching rule:
+
+- "Checkbox: Marked websites are launchable by users."
+- "Site list: Displays a sortable list of websites... You can edit a website in this
+  list by double clicking on it." with Add/Delete buttons.
+- "A selected item with a wildcard in the site allow list overrides an unselected item
+  if it matches the template specified with the wildcard."
+- Paths cannot contain a space (`%20` is allowed), templates must begin with
+  `https://`, `http://`, `ftps://`, `ftp://`, `mailto:` or `telnet://`, and the printed
+  examples fix the semantics: `https://www.magnacorp.com/document` covers
+  `.../document/RiceB/1MCSbdcXKQ` but not `http://...` and not
+  `.../projectnano/document`; `https://*.magnacorp.com` covers
+  `https://server.magnacorp.com/user/942374/my-drive` but not `https://magnacorp.com`,
+  "because the template requires there to be something between https:// and
+  magnacorp.com". ch.14 printed p.62 repeats the list under the same tab name.
+
+Status: the rule is implemented as its own module
+(`src/construction_pm/exception_sites.py`: `SITE_TEMPLATE_SCHEMES`,
+`normalize_site_template`, `site_template_matches`, `ExceptionSite`,
+`resolve_site_launchable`) and `tests/test_exception_sites_v26.py` (23 PASS) asserts
+each printed case above, including both negatives printed with
+`https://www.magnacorp.com/document`, the "something between https:// and magnacorp.com"
+reason, `https://*`/`http://*`, and the selected-wildcard-overrides-unselected example.
+Two readings are recorded as implementation choices rather than Help claims, because
+p. 4 prints no rule for them: a `*` stops at a path separator (otherwise the printed
+`/projectnano/document` negative could not hold), and a URL containing a raw space
+matches nothing, since the same page forbids a space in the list at all.
+
+What is deliberately not in this step is the storage, the HTTP surface and the
+double-click affordance, for a non-Help reason recorded here rather than resolved
+silently. The list needs one more preferences-scoped store, and the parallel
+Administration line (branch `feat/eng-admin-module-access-enterprise` in
+the second clone) has `src/construction_pm/administration_persistence.py`,
+`src/construction_pm/administration_application.py` and
+`src/construction_pm/http/project_lifecycle_routes.py` uncommitted at the same time
+(+50/+15/+5 lines as of this checkpoint), which are the three files that column, its
+keep-current sites and its route would land in. The owner's rule for that case is to
+report it and leave the shared files alone, so the tab waits one step. The Data Limits
+and Time Periods rows of Unit 6 already sit on that line (`p6_data_limits.py`,
+`p6_general_settings.py`), so the two lines stay separable.
+
 ---
 
 ## Unit 5 — Consent Notices

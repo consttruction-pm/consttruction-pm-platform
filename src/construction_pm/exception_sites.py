@@ -1,0 +1,136 @@
+"""The Exception Site List rule of Admin Preferences > Options (P6 Professional).
+
+G57535-02 ch. 12 printed p. 4 describes the tab: "The Exception Site List tab enables
+you to specify a list of websites that users can launch when displayed in user defined
+fields (UDFs), projects websites, or Notebook topics, by double clicking on the website
+and selecting Launch." The two state rules printed on the same page are "Checkbox:
+Marked websites are launchable by users." and, for the list itself, "Site list:
+Displays a sortable list of websites... You can edit a website in this list by double
+clicking on it." ch. 14 printed p. 62 repeats the tab under its field definitions.
+
+Everything in this module is read off those two printed pages, and nothing else:
+
+* A template has to name a scheme. p. 4: "The site templates must begin with one of the
+  following: https:// http:// ftps:// ftp:// mailto: telnet://"
+* A path cannot hold a literal space. p. 4: "Site list paths cannot contain spaces. Use
+  %20 in place of a space."
+* Wildcards are allowed. p. 4: "you can add https://* and http://* to this list, which
+  means that all websites using those protocols are launchable".
+* The override rule, printed as its own paragraph on p. 4: "A selected item with a
+  wildcard in the site allow list overrides an unselected item if it matches the
+  template specified with the wildcard."
+
+The worked examples printed on the same page are the tests of this module rather than
+paraphrases of it: ``https://www.magnacorp.com/document`` covers itself and
+``https://www.magnacorp.com/document/RiceB/1MCSbdcXKQ`` but not ``http://`` (a different
+scheme) and not ``https://www.magnacorp.com/projectnano/document`` (a different path);
+``https://*.magnacorp.com`` covers ``https://www.magnacorp.com``,
+``https://server.magnacorp.com/user/942374/my-drive`` and
+``https://apps.magnacorp.com/development/projectnano`` but not ``https://magnacorp.com``,
+"because the template requires there to be something between https:// and magnacorp.com".
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+# Printed on ch. 12 p. 4 in exactly this order.
+SITE_TEMPLATE_SCHEMES: tuple[str, ...] = (
+    "https://",
+    "http://",
+    "ftps://",
+    "ftp://",
+    "mailto:",
+    "telnet:",
+)
+
+# A wildcard covers one run of characters inside one path segment: the printed example
+# refuses https://magnacorp.com for the template https://*.magnacorp.com because "the
+# template requires there to be something between https:// and magnacorp.com", and a
+# wildcard that crossed "/" would make the printed prefix examples meaningless.
+_WILDCARD = "[^/?#]+"
+
+
+def normalize_site_template(value: object) -> str | None:
+    """Return the stored form of a typed template, or None when p. 4 rejects it.
+
+    Only the three printed rules are enforced here: the scheme list, "paths cannot
+    contain spaces", and non-emptiness. The list keeps the template exactly as typed
+    apart from the surrounding blanks, because the printed examples compare prefixes
+    literally.
+    """
+
+    if not isinstance(value, str):
+        return None
+    template = value.strip()
+    if not template:
+        return None
+    if " " in template:
+        # "%20 in place of a space" - the space itself is not a template.
+        return None
+    if not template.lower().startswith(SITE_TEMPLATE_SCHEMES):
+        return None
+    return template
+
+
+def site_template_matches(template: str, url: str) -> bool:
+    """Does the printed template cover this url?
+
+    ``*`` stands for one run of characters that stops at a path separator, and a
+    template without a wildcard covers the url itself plus anything below it, which is
+    what "https://www.magnacorp.com/document" covering
+    "https://www.magnacorp.com/document/RiceB/1MCSbdcXKQ" requires without letting it
+    cover ".../documentations".
+    """
+
+    candidate = (url or "").strip()
+    if not template or not candidate:
+        return False
+    if " " in candidate:
+        # A url holding a space is not the kind of value the list can name (p. 4), so
+        # no template - wildcard or not - covers it.
+        return False
+    chunks = template.split("*")
+    pattern = "".join(
+        f"{re.escape(chunk)}{_WILDCARD}" if index < len(chunks) - 1 else re.escape(chunk)
+        for index, chunk in enumerate(chunks)
+    )
+    return re.match(rf"^{pattern}(?:[/?#].*)?$", candidate, flags=re.IGNORECASE) is not None
+
+
+@dataclass(frozen=True)
+class ExceptionSite:
+    """One row of the list: a template and the checkbox printed beside it."""
+
+    template: str
+    is_launchable: bool
+
+
+def resolve_site_launchable(
+    sites: tuple[ExceptionSite, ...] | list[ExceptionSite],
+    url: str,
+) -> bool:
+    """Is this url launchable for a user, per ch. 12 printed p. 4?
+
+    "Marked websites are launchable by users", and "A selected item with a wildcard in
+    the site allow list overrides an unselected item if it matches the template
+    specified with the wildcard." Both readings come out of one rule: a matching marked
+    entry makes the site launchable, and an unmarked entry - whether or not it matches -
+    never does. So a selected ``https://*.magnacorp.com`` overrides an unselected
+    ``https://apps.magnacorp.com`` exactly as the printed example says it should.
+    """
+
+    return any(
+        site.is_launchable and site_template_matches(site.template, url) for site in sites
+    )
+
+
+__all__ = [
+    "ExceptionSite",
+    "SITE_TEMPLATE_SCHEMES",
+    "SiteTemplateError",
+    "normalize_site_template",
+    "resolve_site_launchable",
+    "site_template_matches",
+]

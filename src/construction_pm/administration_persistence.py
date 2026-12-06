@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -40,6 +41,10 @@ PREFERENCE_DEFAULTS = {
     "code_separator": "",
     "week_start_day": "",
     "default_activity_duration": "",
+    # ch. 12 printed p. 3 / ch. 14 printed p. 108 record the seven types as what
+    # Oracle recommends an administrator enter, not as a shipped value, so an unset
+    # field blocks nothing here and the recommendation is the field's hint.
+    "invalid_document_types": "",
 }
 
 # ch.14 printed p.71: "Starting Day of Week: The first day of the week for global,
@@ -78,6 +83,56 @@ def split_activity_duration(value: object) -> tuple[str, str] | None:
     if not digits or unit not in ACTIVITY_DURATION_UNITS:
         return None
     return digits, unit
+
+
+# ch. 12 printed p. 3 and ch. 14 printed p. 108 name the same Options-tab field:
+# "Invalid document types: Provide a comma-separated list of file types P6
+# Professional should not accept for upload of documents. Oracle recommends that at
+# least the default values of .exe, .com, .bat, .cmd, .vbs, .js, and .msi should be
+# entered in this field." Those seven are printed as Oracle's recommendation for what
+# an administrator should enter, not as a value the dialog ships filled in, so the
+# stored field starts empty (D-601) and the list is what the field offers as its hint.
+RECOMMENDED_INVALID_DOCUMENT_TYPES = (
+    ".exe",
+    ".com",
+    ".bat",
+    ".cmd",
+    ".vbs",
+    ".js",
+    ".msi",
+)
+
+# The printed list uses one shape per entry: a dot and the type, with a space after
+# each comma. The dot-and-length rule is the one document_storage.py already holds for
+# a server-derived extension, so a stored type and a derived one are comparable.
+_INVALID_DOCUMENT_TYPE = re.compile(r"^\.[a-z0-9]{1,8}$")
+
+# document_storage.py maps image/jpeg onto the shorter of the two spellings, so an
+# administrator who types .jpeg means the type the product stores as .jpg.
+_DOCUMENT_TYPE_ALIASES = {".jpeg": ".jpg"}
+
+
+def parse_invalid_document_types(value: object) -> frozenset[str] | None:
+    """Split the stored "Invalid document types" list into comparable extensions.
+
+    An empty field is an empty set: nothing is blocked and the shipped accept-list
+    decides on its own (ch. 12 printed p. 3 records the field as the administrator's
+    list, and D-601 keeps an unset General/Options value inert). ``None`` means the
+    stored text is not a list the field would have accepted, so a caller blocks
+    nothing rather than guessing which entry was meant.
+    """
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if text == "":
+        return frozenset()
+    types: set[str] = set()
+    for entry in text.split(","):
+        candidate = entry.strip().lower()
+        if not _INVALID_DOCUMENT_TYPE.match(candidate):
+            return None
+        types.add(_DOCUMENT_TYPE_ALIASES.get(candidate, candidate))
+    return frozenset(types)
 
 
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
@@ -347,6 +402,9 @@ class AdministrationPreferences:
     code_separator: str = PREFERENCE_DEFAULTS["code_separator"]
     week_start_day: str = PREFERENCE_DEFAULTS["week_start_day"]
     default_activity_duration: str = PREFERENCE_DEFAULTS["default_activity_duration"]
+    # Options tab, Document Security section: the administrator's own list of file
+    # types an upload must not accept (ch. 12 printed p. 3, ch. 14 printed p. 108).
+    invalid_document_types: str = PREFERENCE_DEFAULTS["invalid_document_types"]
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -414,6 +472,11 @@ class AdministrationPreferences:
             # p.5 step 3 types a duration "in minutes, hours, days, weeks, months, or
             # years", so the stored form is a whole count and one of those six units.
             raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
+        # p. 3 step 2 types "a comma-separated list of file types", and every printed
+        # example is a dot plus the type, so an entry the upload path could never
+        # compare against is refused instead of stored and silently ignored.
+        if parse_invalid_document_types(self.invalid_document_types) is None:
+            raise AdministrationPersistenceError("INVALID_ADMIN_DOCUMENT_TYPES")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -430,6 +493,7 @@ class AdministrationPreferences:
             "code_separator": self.code_separator,
             "week_start_day": self.week_start_day,
             "default_activity_duration": self.default_activity_duration,
+            "invalid_document_types": self.invalid_document_types,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1402,6 +1466,7 @@ class SQLiteAdministrationStore:
                 code_separator TEXT NOT NULL DEFAULT '',
                 week_start_day TEXT NOT NULL DEFAULT '',
                 default_activity_duration TEXT NOT NULL DEFAULT '',
+                invalid_document_types TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1510,13 +1575,15 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 0"
             )
-        # Migration step 37 only reaches a Postgres deployment, so a stored SQLite
-        # database predating the General tab has none of its three columns and every
-        # preferences read would fail on it. Converge them the same way.
+        # Migration steps 37 and 38 only reach a Postgres deployment, so a stored
+        # SQLite database predating the General tab and the Options-tab document list
+        # has none of these columns and every preferences read would fail on it.
+        # Converge them the same way.
         for column in (
             "code_separator",
             "week_start_day",
             "default_activity_duration",
+            "invalid_document_types",
         ):
             if column not in preference_columns:
                 self.connection.execute(
@@ -1548,7 +1615,8 @@ class SQLiteAdministrationStore:
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, code_separator, week_start_day,
-                      default_activity_duration, revision, updated_at, updated_by
+                      default_activity_duration, invalid_document_types,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1571,9 +1639,10 @@ class SQLiteAdministrationStore:
             code_separator=row[8],
             week_start_day=row[9],
             default_activity_duration=row[10],
-            revision=row[11],
-            updated_at=row[12],
-            updated_by=row[13],
+            invalid_document_types=row[11],
+            revision=row[12],
+            updated_at=row[13],
+            updated_by=row[14],
         )
 
     def write_preferences(
@@ -1607,9 +1676,10 @@ class SQLiteAdministrationStore:
                         wbs_category_name, view_currency,
                         password_policy_enabled, code_separator,
                         week_start_day, default_activity_duration,
+                        invalid_document_types,
                         revision, updated_at,
                         updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1622,6 +1692,7 @@ class SQLiteAdministrationStore:
                        code_separator = excluded.code_separator,
                        week_start_day = excluded.week_start_day,
                        default_activity_duration = excluded.default_activity_duration,
+                       invalid_document_types = excluded.invalid_document_types,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1639,6 +1710,7 @@ class SQLiteAdministrationStore:
                     preferences.code_separator,
                     preferences.week_start_day,
                     preferences.default_activity_duration,
+                    preferences.invalid_document_types,
                     revision,
                     stamp,
                     actor,
@@ -1669,6 +1741,7 @@ class SQLiteAdministrationStore:
             code_separator=preferences.code_separator,
             week_start_day=preferences.week_start_day,
             default_activity_duration=preferences.default_activity_duration,
+            invalid_document_types=preferences.invalid_document_types,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2788,6 +2861,7 @@ class PostgresAdministrationStore:
                 code_separator TEXT NOT NULL DEFAULT '',
                 week_start_day TEXT NOT NULL DEFAULT '',
                 default_activity_duration TEXT NOT NULL DEFAULT '',
+                invalid_document_types TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2907,7 +2981,8 @@ class PostgresAdministrationStore:
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, code_separator, week_start_day,
-                      default_activity_duration, revision, updated_at, updated_by
+                      default_activity_duration, invalid_document_types,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2930,9 +3005,10 @@ class PostgresAdministrationStore:
             code_separator=row[8],
             week_start_day=row[9],
             default_activity_duration=row[10],
-            revision=row[11],
-            updated_at=row[12],
-            updated_by=row[13],
+            invalid_document_types=row[11],
+            revision=row[12],
+            updated_at=row[13],
+            updated_by=row[14],
         )
 
     def write_preferences(
@@ -2957,8 +3033,9 @@ class PostgresAdministrationStore:
                     date_display, decimal_places, fiscal_year_start_month,
                     wbs_category_name, view_currency,
                     password_policy_enabled, code_separator, week_start_day,
-                    default_activity_duration, revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    default_activity_duration, invalid_document_types,
+                    revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2971,6 +3048,7 @@ class PostgresAdministrationStore:
                    code_separator = EXCLUDED.code_separator,
                    week_start_day = EXCLUDED.week_start_day,
                    default_activity_duration = EXCLUDED.default_activity_duration,
+                   invalid_document_types = EXCLUDED.invalid_document_types,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2989,6 +3067,7 @@ class PostgresAdministrationStore:
                 preferences.code_separator,
                 preferences.week_start_day,
                 preferences.default_activity_duration,
+                preferences.invalid_document_types,
                 revision,
                 stamp,
                 actor,
@@ -3024,6 +3103,7 @@ class PostgresAdministrationStore:
             code_separator=preferences.code_separator,
             week_start_day=preferences.week_start_day,
             default_activity_duration=preferences.default_activity_duration,
+            invalid_document_types=preferences.invalid_document_types,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

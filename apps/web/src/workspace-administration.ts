@@ -78,6 +78,30 @@ export const ACTIVITY_DURATION_UNITS = [
   { value: "y", en: "Year", fa: "سال" },
 ] as const;
 
+/**
+ * ch. 12 printed p. 3: "Oracle recommends that at least the default values of .exe,
+ * .com, .bat, .cmd, .vbs, .js, and .msi should be entered in this field". The list is
+ * a recommendation the administrator accepts or edits, not a shipped default, so the
+ * stored value starts empty exactly like the three General-tab fields (D-601, D-606).
+ */
+export const RECOMMENDED_INVALID_DOCUMENT_TYPES = [
+  ".exe",
+  ".com",
+  ".bat",
+  ".cmd",
+  ".vbs",
+  ".js",
+  ".msi",
+] as const;
+
+/** Splits the comma-separated field into the entries the server would store. */
+export function splitInvalidDocumentTypes(value: string): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 const WEEK_DAY_LABELS: Record<string, { en: string; fa: string }> = {
   sunday: { en: "Sunday", fa: "یکشنبه" },
   monday: { en: "Monday", fa: "دوشنبه" },
@@ -132,6 +156,8 @@ export type AdminPreferences = {
   codeSeparator: string;
   weekStartDay: string;
   defaultActivityDuration: string;
+  /** ch.12 p.3 / ch.14 p.108: the Options-tab document-type list, empty by default. */
+  invalidDocumentTypes: string;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -151,6 +177,7 @@ export type AdminPreferencesInput = {
   codeSeparator?: string;
   weekStartDay?: string;
   defaultActivityDuration?: string;
+  invalidDocumentTypes?: string;
 };
 
 export type PermissionRole = {
@@ -412,6 +439,13 @@ export function parsePreferences(value: unknown): AdminPreferences {
       typeof value.default_activity_duration === "string"
         ? value.default_activity_duration.trim().toLowerCase()
         : "",
+    // A runtime without migration step 38 has no document-security column, and the
+    // printed field carries no starting value either, so absence means an empty list
+    // - which is exactly the state that blocks no upload (p. 3).
+    invalidDocumentTypes:
+      typeof value.invalid_document_types === "string"
+        ? value.invalid_document_types
+        : "",
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -570,6 +604,9 @@ export async function savePreferences(
       ...(input.defaultActivityDuration === undefined
         ? {}
         : { default_activity_duration: input.defaultActivityDuration }),
+      ...(input.invalidDocumentTypes === undefined
+        ? {}
+        : { invalid_document_types: input.invalidDocumentTypes }),
       expected_revision: expectedRevision,
     },
     context,
@@ -3590,6 +3627,7 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     codeSeparator: preferences.codeSeparator,
     weekStartDay: preferences.weekStartDay,
     defaultActivityDuration: preferences.defaultActivityDuration,
+    invalidDocumentTypes: preferences.invalidDocumentTypes,
   };
 }
 
@@ -3692,6 +3730,7 @@ export function mountWorkspaceAdministrationPage(
     codeSeparator: "",
     weekStartDay: "",
     defaultActivityDuration: "",
+    invalidDocumentTypes: "",
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -4243,6 +4282,26 @@ export function mountWorkspaceAdministrationPage(
       .join("")}</div>`;
   }
 
+  /**
+   * The Options-tab note under the field. It states the effect the route really has
+   * (an upload of a listed type is refused with INVALID_DOCUMENT_TYPE) and carries the
+   * printed limit from the same page: "This is not intended to replace robust virus
+   * checking software and procedures." (ch. 12 printed p. 3, ch. 14 printed p. 108;
+   * Decision Register D-606.)
+   */
+  function documentTypesNotice(listedTypes: string[]): string {
+    const recommended = RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
+    return listedTypes.length
+      ? say(
+          `Document security: uploads of ${listedTypes.join(", ")} are refused (p. 3, p. 108). Oracle recommends at least ${recommended}. The list blocks the upload only; it is not a replacement for virus checking (p. 3).`,
+          `امنیت سند: بارگذاری ${listedTypes.join("، ")} رد می‌شود (ص ۳، ۱۰۸). اوراکل حداقل ${recommended} را پیشنهاد می‌کند. این فهرست فقط بارگذاری را می‌بندد و جای بررسی ضدویروس را نمی‌گیرد (ص ۳).`,
+        )
+      : say(
+          `Document security: no file type is listed, so the Options tab blocks no upload. Oracle recommends at least ${recommended} (p. 3). The list blocks the upload only; it is not a replacement for virus checking (p. 3).`,
+          `امنیت سند: هیچ نوع فایلی فهرست نشده، پس تب Options بارگذاری را نمی‌بندد. اوراکل حداقل ${recommended} را پیشنهاد می‌کند (ص ۳). این فهرست فقط بارگذاری را می‌بندد و جای بررسی ضدویروس را نمی‌گیرد (ص ۳).`,
+        );
+  }
+
   function renderPreferences(): string {
     const prefs = state.preferences;
     if (!prefs) {
@@ -4257,6 +4316,13 @@ export function mountWorkspaceAdministrationPage(
       ? WEEK_START_DAYS
       : ([...WEEK_START_DAYS, storedWeekDay].filter(Boolean) as string[]);
     const duration = splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "");
+    // ch. 12 printed p. 3 puts a second field on the same dialog: the Options tab's
+    // "Invalid document types", a comma-separated list whose uploads P6 "should not
+    // accept". The list is loaded from the server like the General fields.
+    const listedTypes = splitInvalidDocumentTypes(
+      preferenceDraft.invalidDocumentTypes ?? "",
+    );
+    const recommendedTypes = RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
     return `<form data-admin-preferences-form class="cp-expense-fields">
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="admin-currency" maxlength="3" value="${escapeHtml(preferenceDraft.currency)}" ${disabled}></label>
       <label>${escapeHtml(say("Unit of measure", "واحد اندازه‌گیری"))}<input name="admin-unit" maxlength="20" value="${escapeHtml(preferenceDraft.unitOfMeasure)}" ${disabled}></label>
@@ -4267,6 +4333,7 @@ export function mountWorkspaceAdministrationPage(
       <label>${escapeHtml(say("Starting day of week", "روز آغاز هفته"))}<select name="admin-week-start" ${disabled}><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${weekDays.map((day) => `<option value="${escapeHtml(day)}" ${storedWeekDay === day ? "selected" : ""}>${escapeHtml(say(WEEK_DAY_LABELS[day]?.en ?? day, WEEK_DAY_LABELS[day]?.fa ?? day))}</option>`).join("")}</select></label>
       <label class="cp-report-field"><span>${escapeHtml(say("Activity duration", "مدت پیش‌فرض فعالیت"))}</span><input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="${escapeHtml(duration.count)}" ${disabled}> <select name="admin-activity-duration-unit" ${disabled}>${ACTIVITY_DURATION_UNITS.map((unit) => `<option value="${unit.value}" ${duration.unit === unit.value ? "selected" : ""}>${escapeHtml(say(unit.en, unit.fa))}</option>`).join("")}</select></label>
       <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
+      <label class="cp-report-field"><span>${escapeHtml(say("Invalid document types", "انواع فایل نامعتبر"))}</span><input name="admin-invalid-document-types" size="28" placeholder="${escapeHtml(recommendedTypes)}" value="${escapeHtml(preferenceDraft.invalidDocumentTypes ?? "")}" ${disabled}> ${canAdmin ? `<button type="button" data-admin-action="use-recommended-types" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Use recommended list", "فهرست پیشنهادی"))}</button>` : ""}</label>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
@@ -4275,6 +4342,9 @@ export function mountWorkspaceAdministrationPage(
         "General: the code separator splits cost account and activity codes into hierarchy levels (p. 71); the starting day of week applies to all global, project, and resource calendars (p. 5); the activity duration is the default only for activities added after the change (p. 5).",
         "عمومی: جداکنندهٔ کد، سطوح سلسله‌مراتب را در کدهای حساب هزینه و فعالیت جدا می‌کند (ص ۷۱); روز آغاز هفته بر همهٔ تقویم‌های سراسری، پروژه و منبع اثر می‌گذارد (ص ۵); مدت فعالیت فقط پیش‌فرض فعالیت‌های افزوده‌شده پس از تغییر است (ص ۵).",
       ),
+    )}</p>
+    <p class="cp-register-notice" data-admin-document-types-hint>${escapeHtml(
+      documentTypesNotice(listedTypes),
     )}</p>
     <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
       preferenceDraft.passwordPolicyEnabled
@@ -5840,6 +5910,12 @@ export function mountWorkspaceAdministrationPage(
       primeConsentDraft();
       state.notice = null;
       render();
+    } else if (action === "use-recommended-types") {
+      // ch. 12 printed p. 3 prints the seven types Oracle recommends; the button only
+      // types them into the field, so the administrator still has to save (D-606).
+      preferenceDraft.invalidDocumentTypes =
+        RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
+      render();
     } else if (action === "cancel-dict") {
       state.dictionaryMode = "browse";
       state.editingRevision = null;
@@ -5921,6 +5997,19 @@ export function mountWorkspaceAdministrationPage(
         preferenceDraft.defaultActivityDuration = digits
           ? `${digits}${splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "").unit}`
           : "";
+        break;
+      }
+      case "admin-invalid-document-types": {
+        // p. 3 types "a comma-separated list of file types", so the field is kept
+        // verbatim and the note is rewritten in place; a full render would drop the
+        // caret out of the list the administrator is still typing.
+        preferenceDraft.invalidDocumentTypes = target.value;
+        const hint = host.querySelector<HTMLElement>("[data-admin-document-types-hint]");
+        if (hint) {
+          hint.textContent = documentTypesNotice(
+            splitInvalidDocumentTypes(target.value),
+          );
+        }
         break;
       }
       case "admin-dict-entry": state.draft.entryId = target.value; break;

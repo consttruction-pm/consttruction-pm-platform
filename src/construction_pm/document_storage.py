@@ -226,12 +226,22 @@ def validate_document_content(
     declared_content_type: str,
     filename: str | None = None,
     max_bytes: int = DEFAULT_MAX_DOCUMENT_BYTES,
+    invalid_extensions: frozenset[str] = frozenset(),
 ) -> DocumentBlob:
     """Validate an upload and return server-derived facts.
 
     The declared content type must be allow-listed *and* consistent with the
     sniffed payload. Text payloads accept the text family, XML accepts both XML
     spellings, and OLE payloads accept the two declared legacy Office types.
+
+    ``invalid_extensions`` is the administrator's Options-tab list: ch. 12 printed
+    p. 3 says the field exists to "Prevent users from uploading potentially harmful
+    files as documents" and ch. 14 printed p. 108 defines it as "a comma-separated
+    list of file types P6 Professional should not accept for upload of documents".
+    It is compared with the extension the server derived from the payload, never
+    with the name the caller typed, so a listed type is refused whatever it is
+    called. The same page's note keeps this honest: it "is not intended to replace
+    robust virus checking software and procedures", which is the separate scan gate.
     """
     if not isinstance(data, (bytes, bytearray)):
         raise DocumentContentTypeRejected("DOCUMENT_CONTENT_TYPE_REJECTED")
@@ -262,6 +272,8 @@ def validate_document_content(
         raise DocumentContentTypeRejected("DOCUMENT_CONTENT_TYPE_MISMATCH")
 
     extension = _CONTENT_TYPE_EXTENSIONS[normalized_type]
+    if extension in invalid_extensions:
+        raise DocumentContentTypeRejected("INVALID_DOCUMENT_TYPE")
     return DocumentBlob(
         content_hash=f"sha256:{_sha256_hex(payload)}",
         byte_size=len(payload),

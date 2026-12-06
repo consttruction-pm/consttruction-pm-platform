@@ -17,6 +17,11 @@ D-601/D-602/D-603/D-604).
 
 The route-level tests drive the same HTTP surface the web client uses, so every
 assertion is a behaviour an administrator can observe in the dialog box.
+
+The end of the file covers the same dialog's Options tab, whose only field this unit
+implements is Invalid document types: ch. 12 printed p. 3 "type a comma-separated list
+of file types in the Invalid document types field", defined in ch. 14 printed p. 108 as
+the types "P6 Professional should not accept for upload of documents" (D-606).
 """
 
 from __future__ import annotations
@@ -29,17 +34,20 @@ from pathlib import Path
 import pytest
 
 from construction_pm.administration_persistence import (
+    RECOMMENDED_INVALID_DOCUMENT_TYPES,
     AdministrationPersistenceError,
     AdministrationPreferences,
     PostgresAdministrationStore,
     SQLiteAdministrationStore,
     WEEK_START_DAYS,
+    parse_invalid_document_types,
 )
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
 from tests.test_admin_currencies_v26 import _request
 from tests.test_administration_api import BASE
 from tests.test_postgres_administration_store import FakeConnection, Result
+from tests.test_preview_documents import DOCUMENTS, _binary_request, _payload
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 
@@ -97,6 +105,7 @@ def test_an_unset_general_tab_keeps_every_field_blank(tmp_path: Path) -> None:
         assert saved["code_separator"] == ""
         assert saved["week_start_day"] == ""
         assert saved["default_activity_duration"] == ""
+        assert saved["invalid_document_types"] == ""
         assert saved["revision"] == 0
     finally:
         runtime.close()
@@ -422,6 +431,8 @@ def test_the_sqlite_store_converges_a_database_predating_the_general_tab(
 
     before = store.read_preferences("T", "P")
     assert (before.code_separator, before.week_start_day) == ("", "")
+    # Migration step 38's column converges in the same open, unset rather than 404.
+    assert before.invalid_document_types == ""
     assert (before.revision, before.view_currency, before.password_policy_enabled) == (
         4,
         "EUR",
@@ -443,6 +454,7 @@ def test_the_sqlite_store_converges_a_database_predating_the_general_tab(
             code_separator="/",
             week_start_day="wednesday",
             default_activity_duration="8h",
+            invalid_document_types=".exe, .js",
         ),
         expected_revision=4,
         actor_id="preview-admin",
@@ -454,6 +466,7 @@ def test_the_sqlite_store_converges_a_database_predating_the_general_tab(
         after.week_start_day,
         after.default_activity_duration,
     ) == ("/", "wednesday", "8h")
+    assert after.invalid_document_types == ".exe, .js"
     assert after.revision == 5
     connection.close()
 
@@ -471,6 +484,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         code_separator="/",
         week_start_day="saturday",
         default_activity_duration="5d",
+        invalid_document_types=".exe, .js",
     )
     connection = FakeConnection(Result(rowcount=1), Result(), Result(rowcount=1))
 
@@ -479,10 +493,15 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     )
 
     insert_sql, insert_params = connection.calls[0]
-    for column in ("code_separator", "week_start_day", "default_activity_duration"):
+    for column in (
+        "code_separator",
+        "week_start_day",
+        "default_activity_duration",
+        "invalid_document_types",
+    ):
         assert column in insert_sql, column
-    assert insert_params[9:13] == (0, "/", "saturday", "5d")
-    assert insert_params[16] == 0  # the CAS revision
+    assert insert_params[9:14] == (0, "/", "saturday", "5d", ".exe, .js")
+    assert insert_params[17] == 0  # the CAS revision
 
     reader = FakeConnection(
         Result(
@@ -499,6 +518,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     "/",
                     "saturday",
                     "5d",
+                    ".exe,.js",
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
@@ -509,12 +529,13 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     row = PostgresAdministrationStore(reader).read_preferences("T", "P")
     select_sql = reader.calls[0][0]
     assert "code_separator, week_start_day" in select_sql
-    assert "default_activity_duration, revision" in select_sql
+    assert "default_activity_duration, invalid_document_types" in select_sql
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
         "saturday",
         "5d",
     )
+    assert row.invalid_document_types == ".exe,.js"
     assert row.revision == 7
 
 
@@ -660,5 +681,248 @@ def test_the_default_never_rewrites_an_activity_that_already_exists(
             stored["duration_value"],
             stored["duration_unit"],
         )
+    finally:
+        runtime.close()
+
+
+# -- the Options tab's invalid document types reach the upload path --------
+#
+# ch. 12 printed p. 3: "Prevent users from uploading potentially harmful files as
+# documents in P6 Professional by providing a list of invalid file types. Oracle
+# recommends that at least the default values of .exe, .com, .bat, .cmd, .vbs, .js,
+# and .msi should be entered in this field." Its procedure is "Click the Options tab,
+# then type a comma-separated list of file types in the Invalid document types
+# field", and ch. 14 printed p. 108 defines the same field under Document Security as
+# "a comma-separated list of file types P6 Professional should not accept for upload of
+# documents" (D-606). The p. 3 note bounds the claim: "This is not intended to replace
+# robust virus checking software and procedures", so none of these tests presents the
+# list as the scan gate.
+
+DOC_PATH = DOCUMENTS
+
+
+def _upload(
+    app,
+    cookie: str,
+    document_id: str,
+    *,
+    data: bytes,
+    content_type: str,
+    filename: str,
+):
+    return _binary_request(
+        app,
+        "POST",
+        f"{DOC_PATH}/{document_id}/content",
+        data=data,
+        content_type=content_type,
+        filename=filename,
+        idempotency_key=f"types-{document_id}-{filename}",
+        cookie=cookie,
+    )
+
+
+def _make_document(app, cookie: str, document_id: str) -> None:
+    status, body = _request(
+        app,
+        "POST",
+        DOC_PATH,
+        body=_payload(
+            document_id=document_id,
+            title="Invalid type probe",
+            idempotency_key=f"idem-types-{document_id}",
+        ),
+        cookie=cookie,
+    )
+    assert status == 200, body[:300]
+
+
+def test_the_printed_recommendation_is_seven_dotted_types() -> None:
+    assert RECOMMENDED_INVALID_DOCUMENT_TYPES == (
+        ".exe",
+        ".com",
+        ".bat",
+        ".cmd",
+        ".vbs",
+        ".js",
+        ".msi",
+    )
+    # The list is printed with a space after every comma, so the parser has to read
+    # the printed form and the compressed form alike.
+    printed = ", ".join(RECOMMENDED_INVALID_DOCUMENT_TYPES)
+    assert parse_invalid_document_types(printed) == frozenset(
+        RECOMMENDED_INVALID_DOCUMENT_TYPES
+    )
+    assert parse_invalid_document_types(printed.replace(" ", "")) == parse_invalid_document_types(
+        printed
+    )
+    # Unset blocks nothing; a malformed entry blocks nothing either, because a
+    # consumer must never guess which half of a broken list was meant.
+    assert parse_invalid_document_types("") == frozenset()
+    assert parse_invalid_document_types("   ") == frozenset()
+    assert parse_invalid_document_types("exe") is None
+
+
+def test_the_options_tab_stores_the_comma_separated_list(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        printed = ", ".join(RECOMMENDED_INVALID_DOCUMENT_TYPES)
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, invalid_document_types=printed),
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["invalid_document_types"] == printed
+        read = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert json.loads(read[1])["invalid_document_types"] == printed
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize(
+    "stored",
+    ["exe", "*.exe", ".exe;", ".exe,,.com", ".exe .com", ".averylongtype"],
+)
+def test_a_type_the_field_would_not_have_accepted_is_refused(
+    tmp_path: Path, stored: str
+) -> None:
+    """Every printed entry is a dot plus the type, so other spellings are refused."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, invalid_document_types=stored),
+        )
+        assert status == 400, body[:300]
+        assert json.loads(body)["code"] == "INVALID_ADMIN_DOCUMENT_TYPES"
+    finally:
+        runtime.close()
+
+
+def test_a_body_without_the_key_keeps_the_stored_list(tmp_path: Path) -> None:
+    """A preferences write that omits the field must not silently clear it."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        first = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, invalid_document_types=".csv"),
+        )
+        assert first[0] == 200, first[1][:300]
+        revision = json.loads(first[1])["revision"]
+        second = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=revision, week_start_day="sunday"),
+        )
+        assert second[0] == 200, second[1][:300]
+        assert json.loads(second[1])["invalid_document_types"] == ".csv"
+    finally:
+        runtime.close()
+
+
+def test_a_listed_type_is_refused_at_upload_whatever_the_file_is_called(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        saved = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, invalid_document_types=".csv, .txt"),
+        )
+        assert saved[0] == 200, saved[1][:300]
+        _make_document(runtime.app, planner.session_id, "DOC-TYPES-1")
+
+        # The name claims a PDF, but the bytes are CSV: p. 3 blocks the type, so the
+        # server-derived type decides and a typed filename cannot dodge it.
+        blocked = _upload(
+            runtime.app,
+            planner.session_id,
+            "DOC-TYPES-1",
+            data=b"a,b\n1,2\n",
+            content_type="text/csv",
+            filename="ledger.pdf",
+        )
+        assert blocked[0] == 400, blocked[2][:300]
+        assert json.loads(blocked[2])["code"] == "INVALID_DOCUMENT_TYPE"
+
+        listed_text = _upload(
+            runtime.app,
+            planner.session_id,
+            "DOC-TYPES-1",
+            data=b"blocked too\n",
+            content_type="text/plain",
+            filename="notes.txt",
+        )
+        assert listed_text[0] == 400, listed_text[2][:300]
+        assert json.loads(listed_text[2])["code"] == "INVALID_DOCUMENT_TYPE"
+
+        # An unlisted type is untouched by the field.
+        allowed = _upload(
+            runtime.app,
+            planner.session_id,
+            "DOC-TYPES-1",
+            data=b"%PDF-1.7\nallowed\n%%EOF\n",
+            content_type="application/pdf",
+            filename="plan.pdf",
+        )
+        assert allowed[0] == 201, allowed[2][:300]
+        assert json.loads(allowed[2])["content"]["version"] == 1
+    finally:
+        runtime.close()
+
+
+def test_an_unset_list_and_an_unmatchable_type_block_nothing(tmp_path: Path) -> None:
+    """The field starts empty, and a type the product never derives cannot block a
+    real upload - the accept-list in document_storage.py is the separate gate."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        _make_document(runtime.app, planner.session_id, "DOC-TYPES-2")
+        unset = _upload(
+            runtime.app,
+            planner.session_id,
+            "DOC-TYPES-2",
+            data=b"a,b\n1,2\n",
+            content_type="text/csv",
+            filename="open.csv",
+        )
+        assert unset[0] == 201, unset[2][:300]
+
+        revision = json.loads(
+            _request(
+                runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+            )[1]
+        )["revision"]
+        saved = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=revision, invalid_document_types=".exe, .msi"),
+        )
+        assert saved[0] == 200, saved[1][:300]
+        _make_document(runtime.app, planner.session_id, "DOC-TYPES-3")
+        still_allowed = _upload(
+            runtime.app,
+            planner.session_id,
+            "DOC-TYPES-3",
+            data=b"a,b\n1,2\n",
+            content_type="text/csv",
+            filename="still-open.csv",
+        )
+        assert still_allowed[0] == 201, still_allowed[2][:300]
     finally:
         runtime.close()

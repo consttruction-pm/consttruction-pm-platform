@@ -11,6 +11,7 @@ import {
   CONSENT_TYPES,
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
+  RECOMMENDED_INVALID_DOCUMENT_TYPES,
   WEEK_START_DAYS,
   activityDurationDefault,
   assignFinancialPeriodCalendar,
@@ -90,6 +91,7 @@ import {
   securityFailure,
   securityProfilesPath,
   splitActivityDuration,
+  splitInvalidDocumentTypes,
   setUserModules,
   setUserPassword,
   updateUser,
@@ -1712,10 +1714,12 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
       // The same rule covers the General tab (G57535-02 ch.12 printed p.5): the
       // rename carries the three values back as they were read, so a WBS rename
       // cannot clear the separator, the week start or the default duration. The
-      // fixture row has none of them, so they go out unset.
+      // fixture row has none of them, so they go out unset. The Options-tab list
+      // (ch.12 printed p.3) travels by the same rule.
       code_separator: "",
       week_start_day: "",
       default_activity_duration: "",
+      invalid_document_types: "",
       expected_revision: 1,
     });
     return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
@@ -5581,22 +5585,25 @@ test("only the minutes/hours/days the activity contract can hold become a defaul
   assert.equal(activityDurationDefault("5days"), null);
 });
 
-test("the General tab parses from the row and reads unset on a runtime without step 37", () => {
+test("the General and Options tabs parse from the row and read unset without their columns", () => {
   const stored = parsePreferences(
     preferences({
       code_separator: "/",
       week_start_day: "Saturday",
       default_activity_duration: "5D",
+      invalid_document_types: ".exe, .msi",
     }),
   );
   assert.equal(stored.codeSeparator, "/");
   assert.equal(stored.weekStartDay, "saturday");
   assert.equal(stored.defaultActivityDuration, "5d");
+  assert.equal(stored.invalidDocumentTypes, ".exe, .msi");
 
   const legacy = parsePreferences(preferences());
   assert.equal(legacy.codeSeparator, "");
   assert.equal(legacy.weekStartDay, "");
   assert.equal(legacy.defaultActivityDuration, "");
+  assert.equal(legacy.invalidDocumentTypes, "");
 });
 
 test("saving preferences sends the General keys and omits them for a caller without them", async () => {
@@ -5613,6 +5620,7 @@ test("saving preferences sends the General keys and omits them for a caller with
         code_separator: "-",
         week_start_day: "sunday",
         default_activity_duration: "12mo",
+        invalid_document_types: ".exe, .js",
         expected_revision: 7,
       });
       return { ok: true, data: preferences({ revision: 8 }) };
@@ -5633,6 +5641,7 @@ test("saving preferences sends the General keys and omits them for a caller with
       codeSeparator: "-",
       weekStartDay: "sunday",
       defaultActivityDuration: "12mo",
+      invalidDocumentTypes: ".exe, .js",
     },
     7,
   );
@@ -5646,6 +5655,7 @@ test("saving preferences sends the General keys and omits them for a caller with
       assert.equal("code_separator" in body, false);
       assert.equal("week_start_day" in body, false);
       assert.equal("default_activity_duration" in body, false);
+      assert.equal("invalid_document_types" in body, false);
       return { ok: true, data: preferences({ revision: 8 }) };
     }
     return { ok: true, data: preferences() };
@@ -5873,6 +5883,95 @@ test("the shell learns about a saved General tab and nothing about a refused one
   await settled();
   assert.equal(failing.calls.filter((call) => call.method === "PUT").length, 1);
   assert.deepEqual(refused, []);
+});
+
+test("the Options field prints the recommendation without pre-filling it", async () => {
+  // ch. 12 printed p. 3 recommends the seven types as what "should be entered in this
+  // field"; no printed page makes them the stored value, so an unset tab shows them as
+  // the recommendation and blocks nothing (D-601, D-606).
+  const mounted = generalMount({});
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-invalid-document-types" size="28" placeholder="\.exe, \.com, \.bat, \.cmd, \.vbs, \.js, \.msi" value=""/,
+  );
+  assert.match(mounted.host.innerHTML, /data-admin-document-types-hint/);
+  assert.match(
+    mounted.host.innerHTML,
+    /no file type is listed, so the Options tab blocks no upload/,
+  );
+  assert.match(mounted.host.innerHTML, /it is not a replacement for virus checking/);
+});
+
+test("a stored list comes back into the field and names itself in the note", async () => {
+  const mounted = generalMount({ invalid_document_types: ".csv, .txt" });
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-invalid-document-types"[^>]*value="\.csv, \.txt"/,
+  );
+  // The note states the effect the route has: an upload of a listed type is refused.
+  assert.match(mounted.host.innerHTML, /uploads of \.csv, \.txt are refused \(p\. 3, p\. 108\)/);
+});
+
+test("the recommended button types the list and the save sends it", async () => {
+  const mounted = generalMount({});
+  await settled();
+
+  mounted.fire(
+    "click",
+    mounted.element(["[data-admin-action]"], {
+      dataset: { adminAction: "use-recommended-types" },
+    }),
+  );
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-invalid-document-types"[^>]*value="\.exe, \.com, \.bat, \.cmd, \.vbs, \.js, \.msi"/,
+  );
+  // Accepting the recommendation is still a keystroke, not a write.
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+  assert.match(
+    mounted.host.innerHTML,
+    /uploads of \.exe, \.com, \.bat, \.cmd, \.vbs, \.js, \.msi are refused/,
+  );
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal(
+    (put?.body as Record<string, unknown>).invalid_document_types,
+    ".exe, .com, .bat, .cmd, .vbs, .js, .msi",
+  );
+});
+
+test("typing a type into the list does not write the row", async () => {
+  const mounted = generalMount({ invalid_document_types: ".csv" });
+  await settled();
+
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-invalid-document-types", value: ".csv, .bak" }),
+  );
+  await settled();
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal((put?.body as Record<string, unknown>).invalid_document_types, ".csv, .bak");
+});
+
+test("the field splits the list the way the server stores it", () => {
+  assert.deepEqual(splitInvalidDocumentTypes(".EXE, .js"), [".exe", ".js"]);
+  assert.deepEqual(splitInvalidDocumentTypes(" , ,, "), []);
+  assert.deepEqual(splitInvalidDocumentTypes(""), []);
+  assert.deepEqual(
+    splitInvalidDocumentTypes(RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ")),
+    [...RECOMMENDED_INVALID_DOCUMENT_TYPES],
+  );
 });
 
 test("a viewer reads the General tab but cannot edit it", async () => {
