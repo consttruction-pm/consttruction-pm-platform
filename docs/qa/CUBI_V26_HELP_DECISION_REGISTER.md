@@ -494,6 +494,53 @@ account-window write to be accepted, and it now is.
 
 No Help page governs SQLite savepoints, so V-1 does not apply and no Help citation is claimed.
 
+### D-612 — The Industry tab's four choices and the two effects the pages print
+
+ch.14 printed p.91 ("Industry tab - Admin Preferences dialog box (P6 Professional Only)")
+defines the tab: "Use this tab to choose the type of industry in which you use this
+application. The industry you choose causes the application to use terminology and default
+settings for calculations that most closely align with the selected industry." It lists
+four choices. ch.12 printed p.9 gives the procedure — "Click the Industry tab. Select the
+option that most closely aligns with your industry" — and the table that spells the two
+effects it names: the terminology examples (Budgeted Units / Budgeted Cost / Original
+Duration against Planned Units / Planned Cost / Planned Duration) and the default startup
+window (Activities window against Projects window). p.10 repeats the table and adds the
+note that a later change "is immediately effective for new users" but not for users who
+have logged in since it was last set.
+
+**One corpus variant, recorded rather than smoothed over.** The p.9 table prints
+"High-Technology, Manufacturing" while p.10 and p.91 print "High-Technology, Manufacturing,
+and Others". They are the same choice; the field definition on p.91 is the dialog's own
+wording, so the stored key is `high_technology_manufacturing_others`.
+
+**No starting value.** p.9's "After installing P6 Professional, you must set the industry
+type" is a first-run instruction, not a shipped value, and p.91 prints no default either.
+An unset row therefore stores `""` and the DTO derives no terminology or startup window;
+the dialog, when it attaches, is where a choice is required (the same reading as D-601).
+
+Status: storage and endpoint implemented. `AdministrationPreferences.industry_type` holds
+one of the four keys or `""`; `INVALID_ADMIN_INDUSTRY_TYPE` refuses anything else;
+`as_dict()` derives `industry_terminology` (`budgeted` or `planned`) and
+`industry_startup_window` (`activities` or `projects`) from the p.9 table and nothing more.
+Migration **step 42, `project-administration-industry-type`**, adds the column to deployed
+databases; the SQLite store's converge pass adds it to old local files; both stores read
+and write it; the two whole-row rewrites (`rename_wbs_category`, `set_view_currency`) and
+the preferences PUT (`_kept("industry_type", "")`) carry it. Witnesses:
+`tests/test_admin_general_options_v26.py::test_the_four_printed_industry_rows_map_to_their_printed_effects`,
+`::test_an_unset_industry_choice_derives_nothing`,
+`::test_a_choice_outside_the_printed_four_is_refused`,
+`::test_the_industry_choice_round_trips_and_survives_an_unrelated_write`, and the step-42
+assertions in `tests/test_migrations_admin_categories.py`.
+
+**Held, with its reason:** the Industry tab control (inside
+`apps/web/src/workspace-administration.ts`, the parallel Administration line's file) and
+the terminology sweep the choice would drive. CUBI currently renders one neutral
+"Budgeted or Planned" label (`apps/web/src/workspace-activity-details.ts`) and both
+"Budgeted Units" and "Planned cost" spellings, so picking a set per industry is a real
+surface decision, not a decorative control; it is recorded here instead of half-applied.
+V-1 still governs grading: the choice is not a permission and is evaluated from the stored
+row, never from what `GLOBAL_ADMIN` happens to see.
+
 ---
 
 ## Unit 5 — Consent Notices

@@ -39,6 +39,7 @@ from construction_pm.administration_persistence import (
     RECOMMENDED_INVALID_DOCUMENT_TYPES,
     AdministrationPersistenceError,
     AdministrationPreferences,
+    INDUSTRY_TYPES,
     ONLINE_HELP_DEFAULT_URL,
     PostgresAdministrationStore,
     SQLiteAdministrationStore,
@@ -497,6 +498,8 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
             {"template": "https://*.magnacorp.com", "is_launchable": True},
             "https://www.magnacorp.com/document",
         ],
+        # Industry tab (ch. 12 printed p. 9, ch. 14 printed p. 91): one of the four keys.
+        industry_type="utilities_oil_gas",
     )
     connection = FakeConnection(Result(rowcount=1), Result(), Result(rowcount=1))
 
@@ -513,6 +516,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "exception_sites",
         "online_help_url",
         "online_help_f1_enabled",
+        "industry_type",
     ):
         assert column in insert_sql, column
     # Index 9 is the policy flag, and the entity never set it: ch. 14 printed p. 72
@@ -528,7 +532,13 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # the write carries the URL printed as the default and the unmarked checkbox
     # (ch. 14 printed p. 108).
     assert insert_params[15:17] == (ONLINE_HELP_DEFAULT_URL, 0)
-    assert insert_params[20] == 0  # the CAS revision
+    # The Industry tab's choice follows the Online Help pair (step 42); the entity chose
+    # Utilities, so the write carries its key unchanged.
+    assert insert_params[17] == "utilities_oil_gas"
+    assert insert_params[21] == 0  # the CAS revision
+    # The row carries one bound value per placeholder; a column added without its
+    # placeholder (or the reverse) would fail only against a live Postgres server.
+    assert insert_sql.count("%s") == len(insert_params)
 
     reader = FakeConnection(
         Result(
@@ -549,6 +559,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     '[{"template":"https://*.magnacorp.com","is_launchable":true}]',
                     "http://intranet.example/p6help/",
                     1,
+                    "utilities_oil_gas",
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
@@ -561,6 +572,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     assert "code_separator, week_start_day" in select_sql
     assert "default_activity_duration, invalid_document_types" in select_sql
     assert "exception_sites, online_help_url, online_help_f1_enabled" in select_sql
+    assert "industry_type, revision, updated_at, updated_by" in select_sql
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
         "saturday",
@@ -574,6 +586,9 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # gives them (ch. 12 printed p. 8, ch. 14 printed p. 108).
     assert row.online_help_url == "http://intranet.example/p6help/"
     assert row.online_help_f1_enabled is True
+    assert row.industry_type == "utilities_oil_gas"
+    assert row.as_dict()["industry_terminology"] == "budgeted"
+    assert row.as_dict()["industry_startup_window"] == "projects"
     assert row.revision == 7
     # The row read here stores 0, which is an administrator who cleared the box; the
     # marked default of p. 72 applies to an absent row, never to a stored decision.
@@ -1255,3 +1270,94 @@ def test_a_stored_cleared_row_is_not_retro_fitted(tmp_path: Path) -> None:
 
     assert store.read_preferences("T", "P").password_policy_enabled is False
     connection.close()
+
+
+# -- the Industry tab's four printed choices (D-612) ----------------------
+#
+# ch. 14 printed p. 91 names the four choices and says the choice "causes the
+# application to use terminology and default settings for calculations that most
+# closely align with the selected industry"; ch. 12 printed p. 9 prints the table
+# that spells the two effects this product can carry: the terminology examples and
+# the default startup window.
+
+
+def test_the_industry_list_is_the_printed_four() -> None:
+    assert INDUSTRY_TYPES == (
+        "engineering_construction",
+        "government_aerospace_defense",
+        "high_technology_manufacturing_others",
+        "utilities_oil_gas",
+    )
+
+
+@pytest.mark.parametrize(
+    "industry,terminology,startup_window",
+    [
+        ("engineering_construction", "budgeted", "activities"),
+        ("government_aerospace_defense", "planned", "projects"),
+        ("high_technology_manufacturing_others", "planned", "projects"),
+        ("utilities_oil_gas", "budgeted", "projects"),
+    ],
+)
+def test_the_four_printed_industry_rows_map_to_their_printed_effects(
+    industry: str, terminology: str, startup_window: str
+) -> None:
+    entity = _entity(industry_type=industry)
+    entity.validate()
+    saved = entity.as_dict()
+    assert saved["industry_type"] == industry
+    assert saved["industry_terminology"] == terminology
+    assert saved["industry_startup_window"] == startup_window
+
+
+def test_an_unset_industry_choice_derives_nothing() -> None:
+    """Neither page prints a starting industry, so an unset row invents none."""
+
+    entity = _entity()
+    assert entity.industry_type == ""
+    entity.validate()
+    saved = entity.as_dict()
+    assert saved["industry_terminology"] is None
+    assert saved["industry_startup_window"] is None
+
+
+def test_a_choice_outside_the_printed_four_is_refused() -> None:
+    with pytest.raises(AdministrationPersistenceError) as error:
+        _entity(industry_type="mining").validate()
+    assert str(error.value) == "INVALID_ADMIN_INDUSTRY_TYPE"
+
+
+def test_the_industry_choice_round_trips_and_survives_an_unrelated_write(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, industry_type="utilities_oil_gas"),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert saved["industry_type"] == "utilities_oil_gas"
+        assert saved["industry_terminology"] == "budgeted"
+        assert saved["industry_startup_window"] == "projects"
+
+        # A later General-tab write never mentions the Industry tab, so the route keeps
+        # the stored choice instead of falling back to the empty string.
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=1, code_separator="/"),
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["industry_type"] == "utilities_oil_gas"
+
+        status, body = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["industry_type"] == "utilities_oil_gas"
+    finally:
+        runtime.close()

@@ -382,11 +382,12 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # Migration step 33 put password_policy_enabled between the two currency
     # choices, step 37 put the General tab fields after it, step 38 put the
     # Options-tab document list after those, step 39 put the Exception Site List
-    # after that and step 41 put the Online Help pair after the list, so a re-key
-    # carries the flag, the three unset General values, the empty document list, the
-    # empty site list and the printed Help URL instead of dropping them, and the CAS
-    # revision is 21st. The flag is 1 because the project had no preferences row at
-    # all, and ch.14 printed p.72 marks the checkbox by default.
+    # after that, step 41 put the Online Help pair after the list and step 42 put the
+    # Industry-tab choice after the pair, so a re-key carries the flag, the three unset
+    # General values, the empty document list, the empty site list, the printed Help URL
+    # and the still-unset industry instead of dropping them, and the CAS revision is
+    # 22nd. The flag is 1 because the project had no preferences row at all, and
+    # ch.14 printed p.72 marks the checkbox by default.
     assert rekey_params[9] == 1  # password_policy_enabled, the printed default
     assert rekey_params[10] == ""  # code_separator
     assert rekey_params[11] == ""  # week_start_day
@@ -397,7 +398,10 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # Oracle" and the F1 checkbox "is not selected by default".
     assert rekey_params[15] == ONLINE_HELP_DEFAULT_URL
     assert rekey_params[16] == 0  # online_help_f1_enabled
-    assert rekey_params[20] == 0  # expected_revision
+    # Step 42 appends the Industry-tab choice after the Help pair; no row has chosen
+    # one yet, so the re-key carries the empty string (ch. 12 printed p. 9, ch. 14 p. 91).
+    assert rekey_params[17] == ""  # industry_type
+    assert rekey_params[21] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:

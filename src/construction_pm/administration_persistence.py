@@ -79,6 +79,11 @@ PREFERENCE_DEFAULTS = {
     # help option is not selected by default. By default, local help will launch when you
     # use the F1 key and help shortcut icons" (ch. 14 printed p. 108, ch. 12 printed p. 8).
     "online_help_f1_enabled": False,
+    # Industry tab. Neither ch. 12 printed p. 9 nor ch. 14 printed p. 91 prints a starting
+    # industry: "After installing P6 Professional, you must set the industry type" is a
+    # first-run instruction, not a shipped value, so an unset row stays empty and derives
+    # nothing (D-612).
+    "industry_type": "",
 }
 
 # ch.14 printed p.72: "Starting Day of Week: The first day of the week for global,
@@ -93,6 +98,30 @@ WEEK_START_DAYS = (
     "friday",
     "saturday",
 )
+
+# G57535-02 ch. 14 printed p. 91 (Industry tab - Admin Preferences dialog box) names the
+# four choices and says the choice "causes the application to use terminology and default
+# settings for calculations that most closely align with the selected industry"; ch. 12
+# printed p. 9 prints the procedure and the table that spells the two effects this product
+# can carry, and p. 10 repeats it. The p. 9 row "High-Technology, Manufacturing" and the
+# p. 10/p. 91 row "High-Technology, Manufacturing, and Others" are one choice; the
+# dialog's own field definition (p. 91) is the longer name. Keys follow the product's
+# other enum spellings.
+INDUSTRY_TYPES = (
+    "engineering_construction",
+    "government_aerospace_defense",
+    "high_technology_manufacturing_others",
+    "utilities_oil_gas",
+)
+# The two columns of the p. 9 table, in its order: terminology examples and the default
+# startup window. No printed page gives an industry any other effect, so nothing beyond
+# these two values is derived (D-612).
+INDUSTRY_EFFECTS = {
+    "engineering_construction": ("budgeted", "activities"),
+    "government_aerospace_defense": ("planned", "projects"),
+    "high_technology_manufacturing_others": ("planned", "projects"),
+    "utilities_oil_gas": ("budgeted", "projects"),
+}
 
 # ch.12 printed p.5: "type a default activity duration in minutes, hours, days,
 # weeks, months, or years" — the six units the product already spells m, h, d, w,
@@ -463,6 +492,10 @@ class AdministrationPreferences:
     # off for every user.
     online_help_url: str = PREFERENCE_DEFAULTS["online_help_url"]
     online_help_f1_enabled: bool = PREFERENCE_DEFAULTS["online_help_f1_enabled"]
+    # Industry tab (ch. 12 printed p. 9, ch. 14 printed p. 91): one of the four printed
+    # keys, or "" while the administrator has not chosen. The choice itself is stored; its
+    # printed terminology and startup window are derived in the DTO, never stored twice.
+    industry_type: str = PREFERENCE_DEFAULTS["industry_type"]
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -561,10 +594,19 @@ class AdministrationPreferences:
             self.online_help_url
         ):
             raise AdministrationPersistenceError("INVALID_ADMIN_ONLINE_HELP")
+        # ch. 14 printed p. 91 lists the four choices of the Industry tab. p. 9's "you
+        # must set the industry type" is a first-run instruction, not a starting value,
+        # so "" is a legal stored state; a value outside the four is refused rather than
+        # normalised (D-612).
+        if self.industry_type not in INDUSTRY_TYPES + ("",):
+            raise AdministrationPersistenceError("INVALID_ADMIN_INDUSTRY_TYPE")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
     def as_dict(self) -> dict[str, Any]:
+        # The p. 9 table is the whole mapping; an unset choice derives nothing rather than
+        # inventing a default industry (D-612).
+        effects = INDUSTRY_EFFECTS.get(self.industry_type)
         return {
             "currency": self.currency,
             "unit_of_measure": self.unit_of_measure,
@@ -592,6 +634,10 @@ class AdministrationPreferences:
             # p. 108), so a client that renders the menu reads this instead of re-deriving
             # the rule from a string.
             "online_help_enabled": online_help_available(self.online_help_url),
+            "industry_type": self.industry_type,
+            # Derived, never stored: p. 9 prints exactly these two effects for each choice.
+            "industry_terminology": effects[0] if effects else None,
+            "industry_startup_window": effects[1] if effects else None,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1568,6 +1614,7 @@ class SQLiteAdministrationStore:
                 exception_sites TEXT NOT NULL DEFAULT '[]',
                 online_help_url TEXT NOT NULL DEFAULT 'http://docs.oracle.com/cd/E63417_01_01/client_help/',
                 online_help_f1_enabled INTEGER NOT NULL DEFAULT 0,
+                industry_type TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1720,6 +1767,14 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN online_help_f1_enabled INTEGER NOT NULL DEFAULT 0"
             )
+        # The Industry tab's choice converges on the empty string: neither ch. 12 printed
+        # p. 9 nor ch. 14 printed p. 91 prints a starting industry, so a database that
+        # never had the column has not made a choice either (D-612).
+        if "industry_type" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN industry_type TEXT NOT NULL DEFAULT ''"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1747,7 +1802,7 @@ class SQLiteAdministrationStore:
                       password_policy_enabled, code_separator, week_start_day,
                       default_activity_duration, invalid_document_types,
                       exception_sites, online_help_url, online_help_f1_enabled,
-                      revision, updated_at, updated_by
+                      industry_type, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1774,9 +1829,10 @@ class SQLiteAdministrationStore:
             exception_sites=sites_from_json(row[12]),
             online_help_url=row[13],
             online_help_f1_enabled=bool(row[14]),
-            revision=row[15],
-            updated_at=row[16],
-            updated_by=row[17],
+            industry_type=row[15],
+            revision=row[16],
+            updated_at=row[17],
+            updated_by=row[18],
         )
 
     def write_preferences(
@@ -1813,9 +1869,10 @@ class SQLiteAdministrationStore:
                         invalid_document_types,
                         exception_sites,
                         online_help_url, online_help_f1_enabled,
+                        industry_type,
                         revision, updated_at,
                         updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1832,6 +1889,7 @@ class SQLiteAdministrationStore:
                        exception_sites = excluded.exception_sites,
                        online_help_url = excluded.online_help_url,
                        online_help_f1_enabled = excluded.online_help_f1_enabled,
+                       industry_type = excluded.industry_type,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1853,6 +1911,7 @@ class SQLiteAdministrationStore:
                     sites_to_json(preferences.exception_sites),
                     preferences.online_help_url,
                     1 if preferences.online_help_f1_enabled else 0,
+                    preferences.industry_type,
                     revision,
                     stamp,
                     actor,
@@ -1887,6 +1946,7 @@ class SQLiteAdministrationStore:
             exception_sites=parse_exception_sites(preferences.exception_sites) or (),
             online_help_url=preferences.online_help_url,
             online_help_f1_enabled=preferences.online_help_f1_enabled,
+            industry_type=preferences.industry_type,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -3128,7 +3188,7 @@ class PostgresAdministrationStore:
                       password_policy_enabled, code_separator, week_start_day,
                       default_activity_duration, invalid_document_types,
                       exception_sites, online_help_url, online_help_f1_enabled,
-                      revision, updated_at, updated_by
+                      industry_type, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -3155,9 +3215,10 @@ class PostgresAdministrationStore:
             exception_sites=sites_from_json(row[12]),
             online_help_url=row[13],
             online_help_f1_enabled=bool(row[14]),
-            revision=row[15],
-            updated_at=row[16],
-            updated_by=row[17],
+            industry_type=row[15],
+            revision=row[16],
+            updated_at=row[17],
+            updated_by=row[18],
         )
 
     def write_preferences(
@@ -3185,8 +3246,9 @@ class PostgresAdministrationStore:
                     default_activity_duration, invalid_document_types,
                     exception_sites,
                     online_help_url, online_help_f1_enabled,
+                    industry_type,
                     revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -3203,6 +3265,7 @@ class PostgresAdministrationStore:
                    exception_sites = EXCLUDED.exception_sites,
                    online_help_url = EXCLUDED.online_help_url,
                    online_help_f1_enabled = EXCLUDED.online_help_f1_enabled,
+                   industry_type = EXCLUDED.industry_type,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -3225,6 +3288,7 @@ class PostgresAdministrationStore:
                 sites_to_json(preferences.exception_sites),
                 preferences.online_help_url,
                 1 if preferences.online_help_f1_enabled else 0,
+                preferences.industry_type,
                 revision,
                 stamp,
                 actor,
@@ -3264,6 +3328,7 @@ class PostgresAdministrationStore:
             exception_sites=parse_exception_sites(preferences.exception_sites) or (),
             online_help_url=preferences.online_help_url,
             online_help_f1_enabled=preferences.online_help_f1_enabled,
+            industry_type=preferences.industry_type,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

@@ -762,6 +762,27 @@ def _initialize_online_help(connection: Any) -> None:
                 raise
 
 
+def _initialize_industry_type(connection: Any) -> None:
+    """Give a deployed preferences row the Industry tab's stored choice.
+
+    G57535-02 ch. 12 printed p. 9 (procedure) and ch. 14 printed p. 91 (field definition)
+    give the Admin Preferences Industry tab its four choices. No recorded step up to 41
+    creates a column for the choice, and a recorded step is never replayed, so a deployed
+    database would answer ``/administration/preferences`` with a missing-column error. The
+    step is additive and idempotent like steps 37-41; the column arrives empty because
+    neither page prints a starting industry (D-612).
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS industry_type TEXT NOT NULL DEFAULT ''"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -1002,6 +1023,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-online-help",
         1,
         _initialize_online_help,
+    ),
+    MigrationStep(
+        42,
+        "project-administration-industry-type",
+        1,
+        _initialize_industry_type,
     ),
 )
 
