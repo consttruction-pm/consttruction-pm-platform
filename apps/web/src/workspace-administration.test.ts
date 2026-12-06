@@ -6,8 +6,11 @@ import {
   ADMIN_API_VERSION,
   CENTRAL_AUDIT_API_VERSION,
   PERIOD_API_VERSION,
+  PERIOD_CALENDAR_API_VERSION,
+  assignFinancialPeriodCalendar,
   autoSelectedPrivileges,
   assignUserProfile,
+  calendarFailure,
   chooseViewCurrency,
   convertAmount,
   createFinancialPeriod,
@@ -18,6 +21,7 @@ import {
   deleteCurrency,
   deleteDictionary,
   deleteFinancialPeriod,
+  deleteFinancialPeriodCalendar,
   deleteFinancialPeriods,
   deleteUser,
   deleteSecurityProfile,
@@ -25,6 +29,7 @@ import {
   loadCategoryTabs,
   loadCurrencies,
   loadDictionaries,
+  loadFinancialPeriodCalendars,
   loadFinancialPeriods,
   loadPermissionMatrix,
   loadPreferences,
@@ -45,6 +50,7 @@ import {
   parseDictionaryEntry,
   parseDictionaryList,
   parseDirectoryUser,
+  parseFinancialPeriodCalendar,
   parseFinancialPeriodList,
   parsePermissionMatrix,
   parsePreferences,
@@ -61,6 +67,7 @@ import {
   renameWbsCategory,
   saveDictionary,
   saveCurrency,
+  saveFinancialPeriodCalendar,
   savePreferences,
   saveUdfDefinition,
   securityFailure,
@@ -74,6 +81,7 @@ import {
   usersPath,
   UDF_API_VERSION,
   UDF_REGISTRY_VERSION,
+  unassignFinancialPeriodCalendar,
   type DictionaryDraft,
   type FinancialPeriodDraft,
   type SecurityProfileDraft,
@@ -85,6 +93,9 @@ import {
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 3 };
 const BASE = "/api/projects/P-1/administration";
 const PERIOD_BASE = "/api/projects/P-1/p6/financial-periods";
+/** p.21: the organization's register, and Ch.14's assignment for this project. */
+const CALENDAR_BASE = "/api/projects/P-1/p6/financial-period-calendars";
+const CALENDAR_IN_FORCE = "/api/projects/P-1/p6/financial-period-calendar";
 
 type Call = { method: string; path: string; body?: unknown; idempotencyKey?: string };
 
@@ -288,6 +299,53 @@ const periodList = {
     },
   ],
 };
+
+/** p.21: one row of Admin, Financial Period Calendars as the versioned contract returns it. */
+function calendarDto(row: { calendar_id: string; name: string; is_default: boolean }) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar",
+    tenant_id: "T-1",
+    financial_period_calendar: { ...row },
+  };
+}
+
+function calendarRegisterFixture(
+  rows: Array<{ calendar_id: string; name: string; is_default: boolean }> = [
+    { calendar_id: "FY-2026", name: "Fiscal 2026", is_default: true },
+    { calendar_id: "Q-2026", name: "Quarterly 2026", is_default: false },
+  ],
+) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar_list",
+    tenant_id: "T-1",
+    financial_period_calendars: rows.map(calendarDto),
+    default_calendar_id: rows.find((row) => row.is_default)?.calendar_id ?? null,
+  };
+}
+
+function calendarAssignmentFixture(calendar_id: string | null) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar_assignment",
+    tenant_id: "T-1",
+    project_id: "P-1",
+    calendar_id,
+    assigned: calendar_id !== null,
+  };
+}
+
+function calendarEffectiveFixture(calendar_id: string | null, assigned: boolean) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar_effective",
+    tenant_id: "T-1",
+    project_id: "P-1",
+    calendar_id,
+    assigned,
+  };
+}
 
 const draft: DictionaryDraft = {
   dictionaryCode: "cost_category",
@@ -1739,7 +1797,41 @@ function mountTransport(
   periodBatch: ApiResult<unknown> | null = null,
   periodsFixture: Record<string, unknown> = periodList,
   periodDeleteBatch: ApiResult<unknown> | null = null,
+  /** p.21 rows the register starts with; null takes the Fiscal/Quarterly pair. */
+  calendars: Array<{ calendar_id: string; name: string; is_default: boolean }> | null = null,
+  /** A canned answer for every calendar write, used to prove a refusal is shown. */
+  calendarWrite: ApiResult<unknown> | null = null,
+  /** A canned answer for the two calendar reads, used to prove the tab fails closed. */
+  calendarRead: ApiResult<unknown> | null = null,
 ): { transport: ApiTransport; calls: Call[] } {
+  // The register the fake holds behaves like the server's: rows sorted by ID and one
+  // Default, so a test that marks a second calendar default sees the flag move.
+  let calendarRows = (
+    calendars ?? [
+      { calendar_id: "FY-2026", name: "Fiscal 2026", is_default: true },
+      { calendar_id: "Q-2026", name: "Quarterly 2026", is_default: false },
+    ]
+  ).map((row) => ({ ...row }));
+  let calendarAssigned: string | null = null;
+  const upsertCalendar = (row: {
+    calendar_id: string;
+    name: string;
+    is_default: boolean;
+  }): ReturnType<typeof calendarDto> => {
+    const known = calendarRows.some((item) => item.calendar_id === row.calendar_id);
+    calendarRows = calendarRows
+      .map((item) =>
+        item.calendar_id === row.calendar_id
+          ? row
+          : // p.21 step 4: one default for the organization, so the flag moves.
+            row.is_default
+            ? { ...item, is_default: false }
+            : item,
+      )
+      .concat(known ? [] : [row])
+      .sort((left, right) => left.calendar_id.localeCompare(right.calendar_id));
+    return calendarDto(row);
+  };
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
     if (call.path.startsWith(`${BASE}/users`)) return usersStub(call, users);
@@ -1780,6 +1872,79 @@ function mountTransport(
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
     if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path === CALENDAR_BASE && call.method === "GET") {
+      if (calendarRead) return calendarRead;
+      return { ok: true, data: calendarRegisterFixture(calendarRows) };
+    }
+    if (call.path === CALENDAR_IN_FORCE && call.method === "GET") {
+      if (calendarRead) return calendarRead;
+      // Ch.14: an unassigned project reads through the default calendar of p.21 step 4.
+      const forced =
+        calendarAssigned ?? calendarRows.find((row) => row.is_default)?.calendar_id ?? null;
+      return { ok: true, data: calendarEffectiveFixture(forced, calendarAssigned !== null) };
+    }
+    if (call.path === CALENDAR_BASE && call.method === "POST") {
+      if (calendarWrite) return calendarWrite;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      return {
+        ok: true,
+        data: upsertCalendar({
+          calendar_id: String(sent.calendar_id ?? ""),
+          name: String(sent.name ?? ""),
+          is_default: sent.is_default === true,
+        }),
+      };
+    }
+    if (call.path.startsWith(`${CALENDAR_BASE}/`) && call.method === "PUT") {
+      if (calendarWrite) return calendarWrite;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      const calendar_id = decodeURIComponent(call.path.slice(CALENDAR_BASE.length + 1));
+      const stored = calendarRows.find((row) => row.calendar_id === calendar_id);
+      if (!stored) return httpError("P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND");
+      // p.22 step 2 modifies the selected calendar; a Modify that only marcs Default
+      // carries no name, and the row keeps the one it has.
+      return {
+        ok: true,
+        data: upsertCalendar({
+          calendar_id,
+          name: String(sent.name ?? stored.name),
+          is_default: sent.is_default === true,
+        }),
+      };
+    }
+    if (call.path.startsWith(`${CALENDAR_BASE}/`) && call.method === "DELETE") {
+      if (calendarWrite) return calendarWrite;
+      const calendar_id = decodeURIComponent(call.path.slice(CALENDAR_BASE.length + 1));
+      if (calendarAssigned === calendar_id) {
+        return httpError("FINANCIAL_PERIOD_CALENDAR_IN_USE");
+      }
+      calendarRows = calendarRows.filter((row) => row.calendar_id !== calendar_id);
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_CALENDAR_API_VERSION,
+          kind: "p6_financial_period_calendar_delete",
+          tenant_id: "T-1",
+          calendar_id,
+          deleted: true,
+        },
+      };
+    }
+    if (call.path === CALENDAR_IN_FORCE && call.method === "PUT") {
+      if (calendarWrite) return calendarWrite;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      const calendar_id = String(sent.calendar_id ?? "");
+      if (!calendarRows.some((row) => row.calendar_id === calendar_id)) {
+        return httpError("P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND");
+      }
+      calendarAssigned = calendar_id;
+      return { ok: true, data: calendarAssignmentFixture(calendar_id) };
+    }
+    if (call.path === CALENDAR_IN_FORCE && call.method === "DELETE") {
+      if (calendarWrite) return calendarWrite;
+      calendarAssigned = null;
+      return { ok: true, data: calendarAssignmentFixture(null) };
+    }
     if (call.path === PERIOD_BASE && call.method === "POST") {
       const sent = (call.body ?? {}) as Record<string, unknown>;
       return {
@@ -4093,4 +4258,572 @@ test("a viewer sees no selection and no multi-period delete command", async () =
   assert.doesNotMatch(host.innerHTML, /<th>Select/);
   assert.match(host.innerHTML, /data-admin-period-row/);
   assert.equal(stub.calls.some((call) => call.method === "DELETE"), false);
+});
+
+// ---------------------------------------------------------------- p. 21, the register
+// Help G57535-02 printed p. 21: "Choose Admin, Financial Period Calendars … Click Add …
+// In the Financial Period Calendar Name field, type the name for the new calendar … If you
+// want this calendar to be the default financial period calendar to be assigned to new
+// projects and projects imported without a financial period calendar, mar the Default
+// option." Chapter 14 and its Assign Financial Period Calendars dialog decide which one a
+// project uses, and p. 22 is the Modify that renames the selected row.
+
+test("the calendar register reads its rows and the calendar this project uses", async () => {
+  const stub = mountTransport();
+  const loaded = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(loaded.ok, true);
+  if (!loaded.ok) return;
+  assert.deepEqual(loaded.data.calendars, [
+    { calendarId: "FY-2026", name: "Fiscal 2026", isDefault: true },
+    { calendarId: "Q-2026", name: "Quarterly 2026", isDefault: false },
+  ]);
+  assert.equal(loaded.data.defaultCalendarId, "FY-2026");
+  // Nothing is assigned, so the project reads through the default of p. 21 step 4.
+  assert.equal(loaded.data.assigned, false);
+  assert.equal(loaded.data.inForceCalendarId, "FY-2026");
+  assert.deepEqual(
+    stub.calls.map((call) => [call.method, call.path]),
+    [
+      ["GET", CALENDAR_BASE],
+      ["GET", CALENDAR_IN_FORCE],
+    ],
+  );
+});
+
+test("a register that shows two defaults is refused instead of guessed at", async () => {
+  const doubled = calendarRegisterFixture([
+    { calendar_id: "a", name: "A", is_default: true },
+    { calendar_id: "b", name: "B", is_default: true },
+  ]);
+  const stub = transport(() => ({ ok: true, data: doubled }));
+  const loaded = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(loaded.ok, false);
+  if (loaded.ok) return;
+  assert.equal(loaded.error.code, "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST");
+  // It stops at the register, so the project is never read a second time.
+  assert.equal(stub.calls.length, 1);
+
+  // The same rows with one default are accepted, so the refusal is about the flag.
+  const singleRows = [
+    { calendar_id: "a", name: "A", is_default: true },
+    { calendar_id: "b", name: "B", is_default: false },
+  ];
+  const single = transport((call) =>
+    call.path === CALENDAR_IN_FORCE
+      ? { ok: true, data: calendarEffectiveFixture("a", false) }
+      : { ok: true, data: calendarRegisterFixture(singleRows) },
+  );
+  const accepted = await loadFinancialPeriodCalendars(single.transport, context);
+  assert.equal(accepted.ok, true);
+
+  // And a stated default the rows disagree with is the same contradiction.
+  const mismatch = transport(() => ({
+    ok: true,
+    data: { ...calendarRegisterFixture(), default_calendar_id: "Q-2026" },
+  }));
+  const refused = await loadFinancialPeriodCalendars(mismatch.transport, context);
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST");
+});
+
+test("Add posts the p. 21 answers and Modify puts them to the selected calendar", async () => {
+  const stub = mountTransport();
+  const added = await saveFinancialPeriodCalendar(stub.transport, context, {
+    calendarId: " FY-2027 ",
+    name: "Fiscal 2027",
+    isDefault: false,
+    stored: false,
+  });
+  assert.equal(added.ok, true);
+  if (!added.ok) return;
+  assert.deepEqual(added.data, { calendarId: "FY-2027", name: "Fiscal 2027", isDefault: false });
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.equal(post?.path, CALENDAR_BASE);
+  assert.deepEqual(post?.body, { calendar_id: "FY-2027", name: "Fiscal 2027", is_default: false });
+
+  stub.calls.length = 0;
+  const renamed = await saveFinancialPeriodCalendar(stub.transport, context, {
+    calendarId: "FY-2026",
+    name: "Corporate FY",
+    isDefault: true,
+    stored: true,
+  });
+  assert.equal(renamed.ok, true);
+  if (!renamed.ok) return;
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${CALENDAR_BASE}/FY-2026`);
+  assert.deepEqual(put?.body, { calendar_id: "FY-2026", name: "Corporate FY", is_default: true });
+  assert.equal(renamed.data.isDefault, true);
+});
+
+test("assigning answers Ch. 14 and taking it back leaves the project on the default", async () => {
+  const stub = mountTransport();
+  const assigned = await assignFinancialPeriodCalendar(stub.transport, context, "Q-2026");
+  assert.equal(assigned.ok, true);
+  if (!assigned.ok) return;
+  assert.deepEqual(assigned.data, { assigned: true, calendarId: "Q-2026" });
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, CALENDAR_IN_FORCE);
+  assert.deepEqual(put?.body, { calendar_id: "Q-2026" });
+
+  // The window reads the answer back instead of trusting the command it sent.
+  const forced = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(forced.ok, true);
+  if (!forced.ok) return;
+  assert.equal(forced.data.assigned, true);
+  assert.equal(forced.data.inForceCalendarId, "Q-2026");
+
+  stub.calls.length = 0;
+  const removed = await unassignFinancialPeriodCalendar(stub.transport, context);
+  assert.equal(removed.ok, true);
+  if (!removed.ok) return;
+  assert.deepEqual(removed.data, { assigned: false, calendarId: null });
+  assert.equal(
+    stub.calls.some((call) => call.method === "DELETE" && call.path === CALENDAR_IN_FORCE),
+    true,
+  );
+  const after = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(after.ok && after.data.inForceCalendarId, "FY-2026");
+  assert.equal(after.ok && after.data.assigned, false);
+});
+
+test("an unknown calendar is refused and an answer that names none fails closed", async () => {
+  const stub = mountTransport();
+  const missing = await assignFinancialPeriodCalendar(stub.transport, context, "nope");
+  assert.equal(missing.ok, false);
+  if (missing.ok) return;
+  assert.equal(missing.error.code, "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND");
+  // The refusal changes nothing: the project still reads through the default.
+  const forced = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(forced.ok && forced.data.assigned, false);
+  assert.equal(forced.ok && forced.data.inForceCalendarId, "FY-2026");
+
+  const lying = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: PERIOD_CALENDAR_API_VERSION,
+      kind: "p6_financial_period_calendar_assignment",
+      tenant_id: "T-1",
+      project_id: "P-1",
+      calendar_id: null,
+      assigned: true,
+    },
+  }));
+  const claimed = await assignFinancialPeriodCalendar(lying.transport, context, "FY-2026");
+  assert.equal(claimed.ok, false);
+  if (claimed.ok) return;
+  assert.equal(claimed.error.code, "INVALID_FINANCIAL_PERIOD_CALENDAR_ASSIGN");
+});
+
+test("calendarFailure repeats the guide where the register gives only a code", () => {
+  const say = (en: string): string => en;
+  assert.match(calendarFailure(say, "AUTHORIZATION_PERMISSION_DENIED"), /p\. 24/);
+  assert.match(calendarFailure(say, "FINANCIAL_PERIOD_CALENDAR_IN_USE"), /Ch\. 14/);
+  assert.match(calendarFailure(say, "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS"), /p\. 24/);
+  assert.match(calendarFailure(say, "INVALID_CALENDAR_ID"), /p\. 21/);
+  assert.equal(calendarFailure(say, "SOMETHING_ELSE"), "(SOMETHING_ELSE)");
+});
+
+test("the calendars tab shows the register, its one Default and the calendar in force", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /<th>Financial Period Calendar Name<\/th>/);
+  assert.match(host.innerHTML, /<th>Default<\/th>/);
+  assert.match(host.innerHTML, /data-admin-calendar-edit="FY-2026"/);
+  assert.match(
+    host.innerHTML,
+    /<input type="radio" name="admin-calendar-default" data-admin-calendar-default="FY-2026" checked/,
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-default="Q-2026"[^>]*checked/);
+  assert.match(host.innerHTML, /data-admin-calendar-in-force/);
+  assert.match(
+    host.innerHTML,
+    /cut along Fiscal 2026, the default calendar, because this project has none assigned/,
+  );
+  // p. 21 steps 2-4 are exactly the three fields the Add form offers.
+  assert.match(host.innerHTML, /<input name="admin-calendar-id"/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name"/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-is-default" type="checkbox"/);
+  assert.match(host.innerHTML, /Add calendar/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-error/);
+});
+
+test("a viewer reads the calendar register without a single write control", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-calendar-row/);
+  assert.doesNotMatch(host.innerHTML, /Add calendar/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-delete/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-assign/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input type="radio" name="admin-calendar-default"[^>]*disabled/);
+  assert.equal(
+    stub.calls.some((call) => call.method !== "GET"),
+    false,
+  );
+});
+
+test("the calendars tab adds a calendar and the register shows the moved Default", async () => {
+  const stub = mountTransport();
+  const { host, element, fire, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  fire("input", element([], { name: "admin-calendar-id", value: "fy-2027" }));
+  fire("input", element([], { name: "admin-calendar-name", value: "Fiscal 2027" }));
+  fire("change", element([], { name: "admin-calendar-is-default", checked: true }));
+  submit("[data-admin-calendar-form]");
+  await settled();
+
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.equal(post?.path, CALENDAR_BASE);
+  assert.deepEqual(post?.body, { calendar_id: "fy-2027", name: "Fiscal 2027", is_default: true });
+  assert.match(host.innerHTML, /Financial period calendar added\. Fiscal 2027/);
+  // p. 21 step 4: one default for the organization, so the other row lost the flag.
+  assert.match(
+    host.innerHTML,
+    /<input type="radio" name="admin-calendar-default" data-admin-calendar-default="fy-2027" checked/,
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-default="FY-2026"[^>]*checked/);
+  // An unassigned project now reads through the calendar it just gained.
+  assert.match(host.innerHTML, /cut along Fiscal 2027, the default calendar/);
+  // The form is an Add form again, not still bound to the row it stored.
+  assert.doesNotMatch(host.innerHTML, /Save calendar/);
+});
+
+test("Modify keeps the calendar ID and only renames the selected row (p. 22)", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr, element, fire, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  clickAttr("[data-admin-calendar-edit]", { adminCalendarEdit: "Q-2026" });
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-calendar-id"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name" value="Quarterly 2026"/);
+  assert.match(host.innerHTML, /Save calendar/);
+  assert.match(host.innerHTML, /data-admin-action="cancel-calendar"/);
+  assert.match(
+    host.innerHTML,
+    /Modify renames the selected calendar and keeps its identity \(p\. 22\)/,
+  );
+
+  stub.calls.length = 0;
+  fire("input", element([], { name: "admin-calendar-name", value: "Quarterly" }));
+  submit("[data-admin-calendar-form]");
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${CALENDAR_BASE}/Q-2026`);
+  assert.deepEqual(put?.body, { calendar_id: "Q-2026", name: "Quarterly", is_default: false });
+  assert.match(host.innerHTML, /Financial period calendar saved\. Quarterly/);
+  // Leaving the Default box alone must not clear the flag the other row holds.
+  assert.match(host.innerHTML, /data-admin-calendar-default="FY-2026"[^>]*checked/);
+});
+
+test("the Cancel of a calendar Modify returns the form to Add", async () => {
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: mountTransport().transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  clickAttr("[data-admin-calendar-edit]", { adminCalendarEdit: "Q-2026" });
+  await settled();
+  assert.match(host.innerHTML, /Save calendar/);
+
+  clickAttr("[data-admin-action]", { adminAction: "cancel-calendar" });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /Save calendar/);
+  assert.match(host.innerHTML, /Add calendar/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name" value=""/);
+});
+
+test("marrying the Default box of another row moves the flag the way p. 21 does", async () => {
+  const stub = mountTransport();
+  const { host, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  change(
+    element([], {
+      name: "admin-calendar-default",
+      checked: true,
+      dataset: { adminCalendarDefault: "Q-2026" },
+    }),
+  );
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${CALENDAR_BASE}/Q-2026`);
+  assert.deepEqual(put?.body, {
+    calendar_id: "Q-2026",
+    name: "Quarterly 2026",
+    is_default: true,
+  });
+  assert.match(host.innerHTML, /Default financial period calendar: Quarterly 2026/);
+  assert.match(host.innerHTML, /data-admin-calendar-default="Q-2026"[^>]*checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-default="FY-2026"[^>]*checked/);
+  // Ch. 14: with no assignment of its own the project follows the default it just moved.
+  assert.match(host.innerHTML, /cut along Quarterly 2026, the default calendar/);
+});
+
+test("the Ch. 14 assign command needs a picked row and can be taken back", async () => {
+  const stub = mountTransport();
+  const { host, change, clickAttr, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  // The dialog assigns a selection, so with none picked neither command is offered.
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-assign disabled/);
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-unassign disabled/);
+  stub.calls.length = 0;
+
+  change(
+    element([], {
+      name: "admin-calendar-pick",
+      checked: true,
+      dataset: { adminCalendarPick: "Q-2026" },
+    }),
+  );
+  await settled();
+  assert.match(
+    host.innerHTML,
+    /data-admin-calendar-row data-calendar-id="Q-2026" data-selected="1"/,
+  );
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-assign /);
+
+  clickAttr("[data-admin-calendar-assign]", {});
+  await settled();
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, CALENDAR_IN_FORCE);
+  assert.deepEqual(put?.body, { calendar_id: "Q-2026" });
+  // Ch. 14 names the calendar by its Name column, so the confirmation does too.
+  assert.match(
+    host.innerHTML,
+    /Assigned to this project: Quarterly 2026/,
+  );
+  assert.match(
+    host.innerHTML,
+    /the calendar assigned to it in the Assign Financial Period Calendars dialog/,
+  );
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-calendar-unassign]", {});
+  await settled();
+  assert.equal(
+    stub.calls.some((call) => call.method === "DELETE" && call.path === CALENDAR_IN_FORCE),
+    true,
+  );
+  assert.match(
+    host.innerHTML,
+    /Assignment removed; this project reads through the default calendar again: Fiscal 2026/,
+  );
+  // The unassigned project is back on the default row in the table too (p. 21 step 4).
+  assert.match(
+    host.innerHTML,
+    /cut along Fiscal 2026, the default calendar, because this project has none assigned/,
+  );
+});
+
+test("a calendar this project uses stays, and the window repeats Ch. 14", async () => {
+  const stub = mountTransport();
+  const { host, change, clickAttr, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  change(
+    element([], {
+      name: "admin-calendar-pick",
+      checked: true,
+      dataset: { adminCalendarPick: "Q-2026" },
+    }),
+  );
+  await settled();
+  clickAttr("[data-admin-calendar-assign]", {});
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-calendar-delete]", { adminCalendarDelete: "Q-2026" });
+  await settled();
+
+  assert.equal(
+    stub.calls.some(
+      (call) => call.method === "DELETE" && call.path === `${CALENDAR_BASE}/Q-2026`,
+    ),
+    true,
+  );
+  assert.match(
+    host.innerHTML,
+    /Financial period calendar was not deleted — This project uses that calendar, so removing it would leave its periods without one\. Assign another calendar first \(Ch\. 14\)\./,
+  );
+  // The register is read back, so the surviving row is still on the screen.
+  assert.match(host.innerHTML, /data-admin-calendar-edit="Q-2026"/);
+});
+
+test("a calendar nobody uses deletes and leaves the register", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-calendar-delete]", { adminCalendarDelete: "Q-2026" });
+  await settled();
+
+  assert.match(host.innerHTML, /Financial period calendar deleted\. Q-2026/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-edit="Q-2026"/);
+  assert.match(host.innerHTML, /data-admin-calendar-edit="FY-2026"/);
+});
+
+test("the Add/Edit/Delete Financial Period Calendars privilege is the gate (p. 24)", async () => {
+  const stub = mountTransport(
+    {},
+    {},
+    null,
+    null,
+    periodList,
+    null,
+    null,
+    httpError("AUTHORIZATION_PERMISSION_DENIED"),
+  );
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-calendar-delete]", { adminCalendarDelete: "Q-2026" });
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /You must have the Add\/Edit\/Delete Financial Period Calendars global privilege to add or edit data in the Financial Periods dialog box \(p\. 24\)\./,
+  );
+  // The row stays, because the window never claims a write it did not get.
+  assert.match(host.innerHTML, /data-admin-calendar-edit="Q-2026"/);
+});
+
+test("an organization with no calendar says so and lets the first row be added", async () => {
+  const stub = mountTransport({}, {}, null, null, periodList, null, []);
+  const { host, element, fire, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-calendar-empty/);
+  assert.match(host.innerHTML, /No financial period calendars are defined for this organization/);
+  assert.match(host.innerHTML, /This project has no financial period calendar in force/);
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-assign disabled/);
+
+  fire("input", element([], { name: "admin-calendar-id", value: "FY" }));
+  fire("input", element([], { name: "admin-calendar-name", value: "Fiscal Year" }));
+  fire("change", element([], { name: "admin-calendar-is-default", checked: true }));
+  submit("[data-admin-calendar-form]");
+  await settled();
+
+  assert.match(host.innerHTML, /Financial period calendar added\. Fiscal Year/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-empty/);
+  assert.match(host.innerHTML, /cut along Fiscal Year, the default calendar/);
+});
+
+test("a register the server will not answer shows its own refusal, not an empty table", async () => {
+  const stub = mountTransport(
+    {},
+    {},
+    null,
+    null,
+    periodList,
+    null,
+    null,
+    null,
+    httpError("HTTP_503"),
+  );
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-calendar-error/);
+  assert.match(
+    host.innerHTML,
+    /The financial period calendar register could not be read — \(HTTP_503\)/,
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-row/);
+  // Reading the register failed, so no row may be offered for a write.
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-delete/);
 });

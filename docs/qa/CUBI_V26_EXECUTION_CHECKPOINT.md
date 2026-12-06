@@ -1838,8 +1838,27 @@ and the Pages deploy all succeeded on the first run.
   after it, seven days long and named by its start date (Ch.14, p. 22); that field is not an input
   path, and the contract now allows the empty register a project without periods answers with
   (`minItems: 0` on the read, at least one period still required of a batch answer). There is
-  still no close/reopen action and no period calendar, and period boundaries do not gate cost or
-  budget postings.
+  still no close/reopen action, and period boundaries do not gate cost or budget postings.
+- Financial Period Calendars is a register of the organization, not of one project: printed p. 21
+  gives it Add, the *Financial Period Calendar Name* field and the Default option, p. 22 makes Modify
+  rename the selected row while its dates stay, and Ch. 14 assigns one calendar to the project. Both
+  stores keep it (`p6_financial_period_calendar` plus its assignment table), exactly one row is
+  Default, and the effective read falls back to that default for a project with none assigned
+  (p. 21 step 4). The Administration window carries the Calendars tab over it, and a calendar the
+  project's periods still live in refuses deletion (p. 24). Writes are gated by the privilege p. 24
+  names by title — `global.add_edit_delete_financial_period_calendars` — answered by the same
+  security-profile service the Admin > Users window writes through, so assigning Read-Only really
+  takes the register away. Deployment: `build_project_lifecycle_wsgi_app` now receives
+  `p6_financial_period_calendar_api` from `deployment/production_runtime.py`; until that kwarg
+  existed every `/p6/financial-period-calendar*` route answered `ROUTE_NOT_FOUND` in the deployed
+  app while the window showed the tab, and migration step 35
+  (`project-administration-financial-periods`) creates the period and calendar relations that no
+  recorded step had ever created.
+- The p. 24 calendar refusal is deliberately coarse: `has_periods` answers whether the window's
+  project lists *any* period, because the printed text identifies the calendar as the one "containing
+  the period you want to delete" while periods store no calendar key. The two refusal codes
+  (`FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS` from that check, `FINANCIAL_PERIOD_CALENDAR_IN_USE` for a
+  calendar still assigned to some project) are inferences from the printed rules, not quoted strings.
 - Administration facts are SQLite-only with no Postgres mirror; deleting a dictionary entry hides
   its audit trail from the API, and the history route reads one entry at a time.
 - New labels are inline English/Persian rather than part of the eight-locale dictionary.

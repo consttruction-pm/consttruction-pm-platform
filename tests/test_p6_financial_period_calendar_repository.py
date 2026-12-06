@@ -387,3 +387,48 @@ def test_postgres_twin_validates_before_it_talks_to_the_database():
     with pytest.raises(P6FinancialPeriodCalendarError, match="INVALID_CALENDAR_ID"):
         repo.upsert(P6FinancialPeriodCalendar(TENANT, "", "Fiscal Year"))
     assert connection.calls == []
+
+
+# ------------------------------------------------------------------------ the schema
+# A window that lists the organization's calendars is only honest if the deployed
+# database has the table to list from. Both dialects own their DDL; nothing here
+# depends on a preview-only scratch database.
+
+
+def test_the_sqlite_register_is_created_when_the_repository_is_built():
+    connection = sqlite3.connect(":memory:")
+    SQLiteP6FinancialPeriodCalendarRepository(connection)
+
+    tables = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    assert {"p6_financial_period_calendar", "p6_financial_period_calendar_assignment"} <= tables
+    # Rebuilding the repository over the same file must not lose the register, which
+    # is what CREATE TABLE IF NOT EXISTS buys the preview on every request.
+    SQLiteP6FinancialPeriodCalendarRepository(connection).upsert(
+        calendar("fy", "Fiscal Year", is_default=True)
+    )
+    SQLiteP6FinancialPeriodCalendarRepository(connection)
+    assert SQLiteP6FinancialPeriodCalendarRepository(connection).get(TENANT, "fy") == calendar(
+        "fy", "Fiscal Year", is_default=True
+    )
+
+
+def test_the_postgres_register_creates_the_same_two_relations():
+    connection = Connection(Result(), Result())
+    PostgresP6FinancialPeriodCalendarRepository(connection).initialize()
+
+    statements = [sql for sql, _ in connection.calls]
+    assert len(statements) == 2
+    assert statements[0].startswith("CREATE TABLE IF NOT EXISTS p6_financial_period_calendar (")
+    assert statements[1].startswith(
+        "CREATE TABLE IF NOT EXISTS p6_financial_period_calendar_assignment ("
+    )
+    for statement in statements:
+        assert "?" not in statement
+        assert "tenant_id TEXT NOT NULL" in statement
+    # Schema only: a migration never rewrites the stored register.
+    assert not any(word in " ".join(statements).upper() for word in ("DELETE", "UPDATE ", "INSERT"))

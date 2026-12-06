@@ -591,6 +591,29 @@ def _initialize_administration_currencies(connection: Any) -> None:
     PostgresAdministrationStore(connection).initialize()
 
 
+def _initialize_financial_period_calendars(connection: Any) -> None:
+    """Create the financial period register and the calendar register it hangs on.
+
+    G57535-02 puts both in the same Administration dialog box: Financial Periods
+    (printed pp. 23-24) lists the periods a project is cut into, and Financial
+    Period Calendars (printed p. 21) names the calendar those periods are cut
+    along, one of them Default for the organization. Their DDL lives in the two
+    repositories' idempotent ``initialize()``, and no recorded step ever called
+    them, so a deployed database has neither table: the window lists an empty
+    register instead of the stored rows and every write fails on a missing
+    relation. The period register rides in the same step because a calendar the
+    project's periods do not live in cannot be read back by that dialog.
+    """
+
+    from ..p6_financial_period_calendar_repository import (
+        PostgresP6FinancialPeriodCalendarRepository,
+    )
+    from ..p6_financial_period_repository import PostgresP6FinancialPeriodRepository
+
+    PostgresP6FinancialPeriodRepository(connection).initialize()
+    PostgresP6FinancialPeriodCalendarRepository(connection).initialize()
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -789,6 +812,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-currencies",
         1,
         _initialize_administration_currencies,
+    ),
+    MigrationStep(
+        35,
+        "project-administration-financial-periods",
+        1,
+        _initialize_financial_period_calendars,
     ),
 )
 

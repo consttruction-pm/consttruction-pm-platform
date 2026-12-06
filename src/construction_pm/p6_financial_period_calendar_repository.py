@@ -88,6 +88,16 @@ class SQLiteP6FinancialPeriodCalendarRepository:
         self.connection = connection
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("PRAGMA busy_timeout = 5000")
+        self.initialize()
+
+    def initialize(self) -> None:
+        """Create the register the Administration dialog reads, if this database has none.
+
+        The Postgres twin exposes the same DDL, and migration step 35 calls it there,
+        so a window that lists calendars never depends on a table only the preview
+        happens to have.
+        """
+
         self.connection.execute(
             """
             CREATE TABLE IF NOT EXISTS p6_financial_period_calendar (

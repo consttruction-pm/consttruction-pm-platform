@@ -41,6 +41,7 @@ export type AdminTab =
   | "users"
   | "security"
   | "matrix"
+  | "calendars"
   | "periods"
   | "audit";
 
@@ -1417,6 +1418,233 @@ export async function deleteFinancialPeriod(
 }
 
 /**
+ * Admin, Financial Period Calendars (Help G57535-02 printed p.21). The register is the
+ * organization's, not the project's: Add, type a Financial Period Calendar Name, and
+ * "mar the Default option" for "the default financial period calendar to be assigned to
+ * new projects and projects imported without a financial period calendar". Chapter 14's
+ * Assign Financial Period Calendars dialog box is the link between one of those rows and
+ * a project, so this window reads the register and the calendar in force for the project
+ * it is open on.
+ */
+export const PERIOD_CALENDAR_API_VERSION = "p6-financial-period-calendar-api.v1";
+
+export type FinancialPeriodCalendar = {
+  calendarId: string;
+  name: string;
+  isDefault: boolean;
+};
+
+export type FinancialPeriodCalendarRegister = {
+  calendars: FinancialPeriodCalendar[];
+  defaultCalendarId: string | null;
+  /** The calendar this project's periods are cut along: assigned, else default. */
+  inForceCalendarId: string | null;
+  assigned: boolean;
+};
+
+export type FinancialPeriodCalendarAssignment = {
+  assigned: boolean;
+  calendarId: string | null;
+};
+
+function calendarRegisterPath(context: ProjectContext): string {
+  return `/api/projects/${encodeURIComponent(context.project_id)}/p6/financial-period-calendars`;
+}
+
+function calendarInForcePath(context: ProjectContext): string {
+  return `/api/projects/${encodeURIComponent(context.project_id)}/p6/financial-period-calendar`;
+}
+
+function parseCalendarRow(value: unknown, code: string): FinancialPeriodCalendar {
+  if (
+    !isRecord(value) ||
+    value.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    value.kind !== "p6_financial_period_calendar"
+  ) {
+    throw new Error(code);
+  }
+  const row = value.financial_period_calendar;
+  if (!isRecord(row) || typeof row.is_default !== "boolean") throw new Error(code);
+  return {
+    calendarId: requiredText(row.calendar_id, code),
+    name: requiredText(row.name, code),
+    isDefault: row.is_default,
+  };
+}
+
+export function parseFinancialPeriodCalendar(value: unknown): FinancialPeriodCalendar {
+  return parseCalendarRow(value, "INVALID_FINANCIAL_PERIOD_CALENDAR");
+}
+
+function parseAssignmentAnswer(
+  value: unknown,
+  code: string,
+): ApiResult<FinancialPeriodCalendarAssignment> {
+  if (
+    !isRecord(value) ||
+    value.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    value.kind !== "p6_financial_period_calendar_assignment" ||
+    typeof value.assigned !== "boolean"
+  ) {
+    return localError(code);
+  }
+  const calendarId = value.calendar_id;
+  if (calendarId !== null && typeof calendarId !== "string") return localError(code);
+  // An answer that says a project is assigned without naming the calendar is not one
+  // the window can show, so it fails closed like every other read here.
+  if (value.assigned && typeof calendarId !== "string") return localError(code);
+  return { ok: true, data: { assigned: value.assigned, calendarId: calendarId ?? null } };
+}
+
+export async function loadFinancialPeriodCalendars(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<FinancialPeriodCalendarRegister>> {
+  const code = "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST";
+  const listed = await transport.get<unknown>(calendarRegisterPath(context), context);
+  if (!listed.ok) return listed;
+  const payload = listed.data;
+  if (
+    !isRecord(payload) ||
+    payload.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    payload.kind !== "p6_financial_period_calendar_list" ||
+    !Array.isArray(payload.financial_period_calendars)
+  ) {
+    return localError(code);
+  }
+  let calendars: FinancialPeriodCalendar[];
+  try {
+    calendars = payload.financial_period_calendars.map((entry) => parseCalendarRow(entry, code));
+  } catch {
+    return localError(code);
+  }
+  if (new Set(calendars.map((item) => item.calendarId)).size !== calendars.length) {
+    return localError(code);
+  }
+  const flagged = calendars
+    .filter((item) => item.isDefault)
+    .map((item) => item.calendarId);
+  // p.21 step 4 names one default, so two of them mean the register the server reads is
+  // not the one the window would show; the answer is refused rather than guessed at.
+  if (flagged.length > 1) return localError(code);
+  const stated = payload.default_calendar_id;
+  if (stated !== null && typeof stated !== "string") return localError(code);
+  if ((flagged[0] ?? null) !== stated) return localError(code);
+
+  const inForce = await transport.get<unknown>(calendarInForcePath(context), context);
+  if (!inForce.ok) return inForce;
+  const forced = inForce.data;
+  const effectiveCode = "INVALID_FINANCIAL_PERIOD_CALENDAR_EFFECTIVE";
+  if (
+    !isRecord(forced) ||
+    forced.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    forced.kind !== "p6_financial_period_calendar_effective" ||
+    typeof forced.assigned !== "boolean"
+  ) {
+    return localError(effectiveCode);
+  }
+  const effective = forced.calendar_id;
+  if (effective !== null && typeof effective !== "string") return localError(effectiveCode);
+  return {
+    ok: true,
+    data: {
+      calendars,
+      defaultCalendarId: flagged[0] ?? null,
+      inForceCalendarId: effective,
+      assigned: forced.assigned,
+    },
+  };
+}
+
+export async function saveFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: { calendarId: string; name: string; isDefault: boolean; stored: boolean },
+): Promise<ApiResult<FinancialPeriodCalendar>> {
+  const calendarId = input.calendarId.trim();
+  const body = { calendar_id: calendarId, name: input.name, is_default: input.isDefault };
+  // p.21 step 2 adds a row; p.22 step 2 modifies the selected one, which the route
+  // addresses by its ID.
+  const result = input.stored
+    ? await transport.put?.<unknown, unknown>(
+        `${calendarRegisterPath(context)}/${encodeURIComponent(calendarId)}`,
+        body,
+        context,
+      )
+    : await transport.post<unknown, unknown>(calendarRegisterPath(context), body, context);
+  if (!result) return localError("TRANSPORT_UNAVAILABLE");
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseFinancialPeriodCalendar(result.data) };
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_CALENDAR");
+  }
+}
+
+export async function deleteFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendarId: string,
+): Promise<ApiResult<{ deleted: boolean; calendarId: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${calendarRegisterPath(context)}/${encodeURIComponent(calendarId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  const code = "INVALID_FINANCIAL_PERIOD_CALENDAR_DELETE";
+  if (
+    !isRecord(result.data) ||
+    result.data.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    result.data.kind !== "p6_financial_period_calendar_delete" ||
+    result.data.deleted !== true
+  ) {
+    return localError(code);
+  }
+  try {
+    return { ok: true, data: { deleted: true, calendarId: requiredText(result.data.calendar_id, code) } };
+  } catch {
+    return localError(code);
+  }
+}
+
+/** Ch.14, Assign Financial Period Calendars: selecting a row and clicking OK. */
+export async function assignFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendarId: string,
+): Promise<ApiResult<FinancialPeriodCalendarAssignment>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<unknown, unknown>(
+    calendarInForcePath(context),
+    { calendar_id: calendarId },
+    context,
+  );
+  if (!result.ok) return result;
+  return parseAssignmentAnswer(result.data, "INVALID_FINANCIAL_PERIOD_CALENDAR_ASSIGN");
+}
+
+/**
+ * The same dialog without a selection: the project falls back to the default calendar,
+ * which p.21 step 4 defines as the one "assigned to new projects and projects imported
+ * without a financial period calendar".
+ */
+export async function unassignFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<FinancialPeriodCalendarAssignment>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    calendarInForcePath(context),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  return parseAssignmentAnswer(result.data, "INVALID_FINANCIAL_PERIOD_CALENDAR_UNASSIGN");
+}
+
+/**
  * "Last Period End Date: Displays the latest period end date contained in the
  * calendar. This field is read-only" (the Financial Periods dialog reference,
  * Ch.14). The register the server returned is that calendar, so the display is
@@ -1621,6 +1849,55 @@ export function periodFailure(say: (en: string, fa: string) => string, code: str
       return say(
         "Deleting a financial period needs the project write privilege.",
         "حذف دورهٔ مالی به دسترسی نوشتن روی پروژه نیاز دارد.",
+      );
+    default:
+      return `(${code})`;
+  }
+}
+
+/** Why a financial period calendar command was refused, in the guide's own terms. */
+export function calendarFailure(
+  say: (en: string, fa: string) => string,
+  code: string,
+): string {
+  switch (code) {
+    case "AUTHORIZATION_PERMISSION_DENIED":
+      return say(
+        "You must have the Add/Edit/Delete Financial Period Calendars global privilege to add or edit data in the Financial Periods dialog box (p. 24).",
+        "برای افزودن یا ویرایش داده در پنجرهٔ دوره‌های مالی به دسترسی سراسری «افزودن/ویرایش/حذف تقویم‌های دورهٔ مالی» نیاز دارید (ص ۲۴).",
+      );
+    case "FINANCIAL_PERIOD_CALENDAR_IN_USE":
+      return say(
+        "This project uses that calendar, so removing it would leave its periods without one. Assign another calendar first (Ch. 14).",
+        "این پروژه از آن تقویم استفاده می‌کند، پس حذف آن دوره‌ها را بی‌تقویم می‌گذارد. نخست تقویم دیگری انتساب دهید (باب ۱۴).",
+      );
+    case "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS":
+      return say(
+        "The period register still holds financial periods, and p. 24 cuts them along this calendar, so the calendar cannot be removed yet.",
+        "ثبت دوره‌ها هنوز دورهٔ مالی دارد و ص ۲۴ آن‌ها را در همین تقویم می‌بُرد، پس تقویم هنوز قابل حذف نیست.",
+      );
+    case "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND":
+      return say(
+        "No calendar with that ID is in the organization's register.",
+        "تقویمی با این شناسه در ثبت سازمان نیست.",
+      );
+    case "INVALID_CALENDAR_ID":
+    case "INVALID_NAME":
+    case "INVALID_DEFAULT_FLAG":
+      return say(
+        "A financial period calendar needs an ID, a Financial Period Calendar Name, and a Default choice that is yes or no (p. 21).",
+        "هر تقویم دورهٔ مالی به شناسه، نام تقویم و انتخاب بله/خیرِ «پیش‌فرض» نیاز دارد (ص ۲۱).",
+      );
+    case "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST":
+    case "INVALID_FINANCIAL_PERIOD_CALENDAR_EFFECTIVE":
+      return say(
+        "The register was answered with more than one default calendar, so nothing is shown as default until it is read back (p. 21).",
+        "ثبت سازمان بیش از یک تقویمِ پیش‌فرض نشان داده است، تا بازخوانی هیچ تقویمی پیش‌فرض نمایش داده نمی‌شود (ص ۲۱).",
+      );
+    case "TRANSPORT_UNAVAILABLE":
+      return say(
+        "This deployment cannot write the calendar register from the browser.",
+        "این استقرار نمی‌تواند ثبت تقویم را از مرورگر بنویسد.",
       );
     default:
       return `(${code})`;
@@ -2543,6 +2820,20 @@ type PageState = {
   periodBatch: FinancialPeriodBatchDraft;
   /** p.24: the list selects periods, and one Delete command answers the selection. */
   periodSelected: string[];
+  /**
+   * p.21: Admin, Financial Period Calendars is the organization's register, with one
+   * row marred Default and the Ch.14 assignment showing which one this project uses.
+   */
+  calendars: FinancialPeriodCalendar[];
+  calendarDefaultId: string | null;
+  calendarInForceId: string | null;
+  calendarAssigned: boolean;
+  calendarError: string | null;
+  calendarMode: "browse" | "create" | "edit";
+  calendarEditingId: string | null;
+  calendarDraft: { calendarId: string; name: string; isDefault: boolean };
+  /** Ch.14: the row the Assign dialog has selected before OK is pressed. */
+  calendarPickedId: string | null;
   /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
   currencies: AdminCurrency[];
   currencyError: string | null;
@@ -2599,6 +2890,15 @@ function defaultPeriod(): FinancialPeriodDraft {
 
 function defaultPeriodBatch(): FinancialPeriodBatchDraft {
   return { startDate: "", endDate: "", unit: "WEEK", interval: "1", endsOn: "Friday" };
+}
+
+/**
+ * The Add form of Admin, Financial Period Calendars (p.21 step 2) starts empty apart
+ * from the Default box: the guide lets one calendar of the register be the default, so
+ * the first row an organization creates is the natural one to mark.
+ */
+function defaultCalendarDraft(): { calendarId: string; name: string; isDefault: boolean } {
+  return { calendarId: "", name: "", isDefault: false };
 }
 
 /**
@@ -2755,6 +3055,15 @@ export function mountWorkspaceAdministrationPage(
     periodEditingId: null,
     periodBatch: defaultPeriodBatch(),
     periodSelected: [],
+    calendars: [],
+    calendarDefaultId: null,
+    calendarInForceId: null,
+    calendarAssigned: false,
+    calendarError: null,
+    calendarMode: "browse",
+    calendarEditingId: null,
+    calendarDraft: defaultCalendarDraft(),
+    calendarPickedId: null,
     currencies: [],
     currencyError: null,
     currencyMode: "browse",
@@ -2812,6 +3121,7 @@ export function mountWorkspaceAdministrationPage(
       currencies,
       users,
       userProfiles,
+      calendars,
     ] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
@@ -2823,6 +3133,7 @@ export function mountWorkspaceAdministrationPage(
       loadCurrencies(transport, context),
       loadUsers(transport, context, state.userFilters),
       loadSecurityProfiles(transport, context, "global"),
+      loadFinancialPeriodCalendars(transport, context),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -2837,6 +3148,7 @@ export function mountWorkspaceAdministrationPage(
       state.periods = periods.data;
       primePeriodDraft();
     }
+    applyCalendarRegister(calendars);
     // The currency table is optional for the same reason as the audit trail: a
     // database that has not run migration step 34 must still open Preferences.
     if (currencies.ok) {
@@ -3139,6 +3451,44 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  /**
+   * One server answer, two things the window shows: the organization's calendar
+   * register and the calendar this project actually uses (its Ch.14 assignment, or the
+   * p.21 default when it has none). A row that is no longer stored cannot stay open in
+   * the form or selected in the Assign dialog.
+   */
+  function applyCalendarRegister(
+    result: ApiResult<FinancialPeriodCalendarRegister>,
+  ): void {
+    if (!result.ok) {
+      state.calendars = [];
+      state.calendarDefaultId = null;
+      state.calendarInForceId = null;
+      state.calendarAssigned = false;
+      state.calendarError = result.error.code;
+      return;
+    }
+    state.calendars = result.data.calendars;
+    state.calendarDefaultId = result.data.defaultCalendarId;
+    state.calendarInForceId = result.data.inForceCalendarId;
+    state.calendarAssigned = result.data.assigned;
+    state.calendarError = null;
+    const stored = new Set(result.data.calendars.map((item) => item.calendarId));
+    if (state.calendarEditingId !== null && !stored.has(state.calendarEditingId)) {
+      state.calendarEditingId = null;
+      state.calendarMode = "browse";
+      state.calendarDraft = defaultCalendarDraft();
+    }
+    if (state.calendarPickedId !== null && !stored.has(state.calendarPickedId)) {
+      state.calendarPickedId = null;
+    }
+  }
+
+  async function reloadCalendars(): Promise<void> {
+    applyCalendarRegister(await loadFinancialPeriodCalendars(transport, context));
+    render();
+  }
+
   /** p. 74: the account list the window shows is always the server's answer. */
   function selectUserFromList(): void {
     const listed =
@@ -3214,6 +3564,7 @@ export function mountWorkspaceAdministrationPage(
       ["users", "Users", "کاربران"],
       ["security", "Security Profiles", "پروفایل‌های امنیتی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
+      ["calendars", "Financial Period Calendars", "تقویم‌های دورهٔ مالی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
       ["audit", "Audit History", "تاریخچهٔ ممیزی"],
     ];
@@ -3792,6 +4143,62 @@ export function mountWorkspaceAdministrationPage(
       <div class="cp-table-scroll"><table class="cp-register-table" data-admin-matrix><thead><tr><th>${escapeHtml(say("Permission", "دسترسی"))}</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
+  function renderCalendars(): string {
+    // p.21 opens Admin, Financial Period Calendars on a table whose columns the guide
+    // names in Ch.14: a Financial Period Calendar Name and one Default per row, so the
+    // register is shown as rows and the Add/Modify form below them carries those fields.
+    const disabled = canAdmin ? "" : "disabled";
+    const editing = state.calendarEditingId !== null;
+    const adding = state.calendarMode === "create";
+    const inForce = state.calendars.find(
+      (calendar) => calendar.calendarId === state.calendarInForceId,
+    );
+    const status = state.calendarError
+      ? `<p class="cp-register-notice" role="alert" data-admin-calendar-error>${escapeHtml(
+          `${say("The financial period calendar register could not be read", "ثبت تقویم‌های دورهٔ مالی خوانده نشد")} — ${calendarFailure(say, state.calendarError)}`,
+        )}</p>`
+      : `<p class="cp-register-notice" data-admin-calendar-in-force>${escapeHtml(
+          state.calendarInForceId
+            ? say(
+                `The financial periods of this project are cut along ${inForce?.name ?? state.calendarInForceId}${state.calendarAssigned ? ", the calendar assigned to it in the Assign Financial Period Calendars dialog" : ", the default calendar, because this project has none assigned"} (Ch. 14, p. 21).`,
+                `دوره‌های مالی این پروژه بر پایهٔ ${inForce?.name ?? state.calendarInForceId}${state.calendarAssigned ? "، تقویمی که در پنجرهٔ انتساب به این پروژه داده شده" : "، تقویم پیش‌فرض، زیرا این پروژه تقویمی انتساب ندارد"} بریده می‌شوند (باب ۱۴، ص ۲۱).`,
+              )
+            : say(
+                "This project has no financial period calendar in force, because the organization has none yet (p. 21).",
+                "این پروژه تقویم دورهٔ مالی جاری ندارد، زیرا سازمان هنوز هیچ‌کدام ندارد (ص ۲۱).",
+              ),
+        )}</p>`;
+    const rows = state.calendars
+      .map(
+        (calendar) =>
+          `<tr data-admin-calendar-row data-calendar-id="${escapeHtml(calendar.calendarId)}" data-selected="${state.calendarPickedId === calendar.calendarId ? "1" : ""}"><td><input type="radio" name="admin-calendar-pick" data-admin-calendar-pick="${escapeHtml(calendar.calendarId)}" ${state.calendarPickedId === calendar.calendarId ? "checked" : ""} ${canAdmin && !state.busy ? "" : "disabled"}></td><td><button type="button" data-admin-calendar-edit="${escapeHtml(calendar.calendarId)}" ${canAdmin ? "" : "disabled"}><strong>${escapeHtml(calendar.name)}</strong><br><span>${escapeHtml(calendar.calendarId)}</span></button></td><td><input type="radio" name="admin-calendar-default" data-admin-calendar-default="${escapeHtml(calendar.calendarId)}" ${calendar.isDefault ? "checked" : ""} ${canAdmin && !state.busy ? "" : "disabled"}></td><td>${canAdmin ? `<button type="button" data-admin-calendar-delete="${escapeHtml(calendar.calendarId)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
+      )
+      .join("");
+    const body = state.calendars.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Assign", "انتساب"))}</th><th>${escapeHtml(say("Financial Period Calendar Name", "نام تقویم دورهٔ مالی"))}</th><th>${escapeHtml(say("Default", "پیش‌فرض"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-calendar-empty>${escapeHtml(
+          say(
+            "No financial period calendars are defined for this organization. Click Add, give the calendar a name, and mar one Default (p. 21).",
+            "هیچ تقویم دورهٔ مالی برای این سازمان تعریف نشده است. بیافزایید، نام بدهید و یکی را پیش‌فرض علامت بزنید (ص ۲۱).",
+          ),
+        )}</div>`;
+    // Ch.14, Assign Financial Period Calendars: a selection plus OK. Cancel is the
+    // same window leaving the project on whatever it already used.
+    const assign = canAdmin
+      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-calendar-assign ${state.calendarPickedId && !state.busy ? "" : "disabled"}>${escapeHtml(say("Assign the selected calendar to this project", "انتساب تقویم انتخابی به این پروژه"))}</button><button type="button" data-admin-calendar-unassign ${state.calendarAssigned && !state.busy ? "" : "disabled"}>${escapeHtml(say("Return this project to the default calendar", "بازگرداندن این پروژه به تقویم پیش‌فرض"))}</button></div>`
+      : "";
+    // p.21 steps 2-4 add a calendar with a name and the Default option; p.22 step 2
+    // modifies the selected one, which is why the ID stays put once the row exists.
+    const form = `<form data-admin-calendar-form class="cp-expense-fields">
+      <label>${escapeHtml(say("Calendar ID", "شناسه تقویم"))}<input name="admin-calendar-id" value="${escapeHtml(state.calendarDraft.calendarId)}" ${editing ? "disabled" : disabled}></label>
+      <label>${escapeHtml(say("Financial Period Calendar Name", "نام تقویم دورهٔ مالی"))}<input name="admin-calendar-name" value="${escapeHtml(state.calendarDraft.name)}" ${disabled}></label>
+      <label>${escapeHtml(say("Default", "پیش‌فرض"))}<input name="admin-calendar-is-default" type="checkbox" ${state.calendarDraft.isDefault ? "checked" : ""} ${disabled}></label>
+      ${editing ? `<p class="cp-register-notice">${escapeHtml(say("Modify renames the selected calendar and keeps its identity (p. 22); marking another row Default moves the flag, because p. 21 speaks of one default calendar for the organization.", "تغییر، نام همان تقویم انتخابی را عوض می‌کند و شناسهٔ آن می‌ماند (ص ۲۲)؛ علامت‌زدن ردیفِ دیگری به‌عنوان پیش‌فرض علامت را منتقل می‌کند، زیرا ص ۲۱ تنها یک تقویم پیش‌فرض برای سازمان می‌شناسد."))}</p>` : ""}
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save calendar", "ذخیره تقویم") : say("Add calendar", "افزودن تقویم"))}</button>${adding || editing ? `<button type="button" data-admin-action="cancel-calendar">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>` : ""}
+    </form>`;
+    return `${status}${assign}${form}${body}`;
+  }
+
   function renderPeriods(): string {
     // p.24 is written around a selection: the list of financial periods is
     // multi-select and one Delete command answers the whole selection.
@@ -3890,6 +4297,8 @@ export function mountWorkspaceAdministrationPage(
                 ? renderSecurity()
                 : state.tab === "matrix"
                   ? renderMatrix()
+                  : state.tab === "calendars"
+                  ? renderCalendars()
                   : state.tab === "periods"
                     ? renderPeriods()
                     : renderAudit();
@@ -4185,6 +4594,122 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    const calendarEdit = target.closest<HTMLElement>("[data-admin-calendar-edit]")?.dataset
+      .adminCalendarEdit;
+    if (calendarEdit) {
+      // p.22 step 2: "Select the financial period calendar you want to modify, then
+      // click Modify." The row keeps its identity; only the name is offered for edit.
+      const row = state.calendars.find((calendar) => calendar.calendarId === calendarEdit);
+      if (!row) return;
+      state.calendarEditingId = row.calendarId;
+      state.calendarMode = "edit";
+      state.calendarDraft = { calendarId: row.calendarId, name: row.name, isDefault: row.isDefault };
+      state.notice = null;
+      render();
+      return;
+    }
+    const calendarDelete = target.closest<HTMLElement>("[data-admin-calendar-delete]")?.dataset
+      .adminCalendarDelete;
+    if (calendarDelete && canAdmin) {
+      state.calendarEditingId = null;
+      state.calendarMode = "browse";
+      state.calendarDraft = defaultCalendarDraft();
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriodCalendar(transport, context, calendarDelete);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period calendar was not deleted", "تقویم دورهٔ مالی حذف نشد")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          await reloadCalendars();
+          return;
+        }
+        if (state.calendarPickedId === result.data.calendarId) state.calendarPickedId = null;
+        notice(
+          "ok",
+          `${say("Financial period calendar deleted.", "تقویم دورهٔ مالی حذف شد.")} ${result.data.calendarId}`,
+        );
+        await reloadCalendars();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-calendar-assign]") && canAdmin) {
+      // Ch.14: the dialog assigns the selected calendar to the project, so the row has
+      // to be picked before the command means anything.
+      const picked = state.calendarPickedId;
+      if (!picked) {
+        notice(
+          "error",
+          `${say("Nothing was assigned", "چیزی انتساب نیافت")} — ${calendarFailure(say, "INVALID_CALENDAR_ID")}`,
+        );
+        render();
+        return;
+      }
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await assignFinancialPeriodCalendar(transport, context, picked);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period calendar was not assigned", "تقویم دورهٔ مالی انتساب نیافت")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          await reloadCalendars();
+          return;
+        }
+        // Ch. 14 shows the calendar by its Name column, so the confirmation reads the
+        // register back before it names the row the project now follows.
+        await reloadCalendars();
+        notice(
+          "ok",
+          `${say("Assigned to this project:", "به این پروژه انتساب یافت:")} ${
+            state.calendars.find((calendar) => calendar.calendarId === result.data.calendarId)
+              ?.name ?? result.data.calendarId
+          }`,
+        );
+        render();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-calendar-unassign]") && canAdmin) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await unassignFinancialPeriodCalendar(transport, context);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Assignment was not removed", "انتساب برداشته نشد")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          await reloadCalendars();
+          return;
+        }
+        state.calendarPickedId = null;
+        // The command only says the project has no calendar of its own again. Which one
+        // is in force is the register's answer (p. 21 step 4), so the notice reads it
+        // back rather than claiming a default the organization does not have.
+        await reloadCalendars();
+        const fallback = state.calendars.find(
+          (calendar) => calendar.calendarId === state.calendarInForceId,
+        );
+        notice(
+          "ok",
+          state.calendarInForceId
+            ? `${say("Assignment removed; this project reads through the default calendar again:", "انتساب برداشته شد؛ این پروژه دوباره از تقویم پیش‌فرض استفاده می‌کند:")} ${fallback?.name ?? state.calendarInForceId}`
+            : say(
+                "Assignment removed. The organization has no default calendar, so this project has none in force (p. 21).",
+                "انتساب برداشته شد. سازمان تقویم پیش‌فرض ندارد، پس این پروژه تقویم جاری ندارد (ص ۲۱).",
+              ),
+        );
+        render();
+      })();
+      return;
+    }
     const periodEdit = target.closest<HTMLElement>("[data-admin-period-edit]")?.dataset
       .adminPeriodEdit;
     if (periodEdit) {
@@ -4410,6 +4935,12 @@ export function mountWorkspaceAdministrationPage(
       selectUserFromList();
       state.notice = null;
       render();
+    } else if (action === "cancel-calendar") {
+      state.calendarEditingId = null;
+      state.calendarMode = "browse";
+      state.calendarDraft = defaultCalendarDraft();
+      state.notice = null;
+      render();
     } else if (action === "cancel-period") {
       state.periodEditingId = null;
       state.periodDraft = nextPeriodDraft(state.periods);
@@ -4440,6 +4971,14 @@ export function mountWorkspaceAdministrationPage(
           .split(",")
           .map((item) => item.trim())
           .filter(Boolean);
+        break;
+      case "admin-calendar-id":
+        state.calendarDraft.calendarId = target.value.trim();
+        if (state.calendarEditingId === null) state.calendarMode = "create";
+        break;
+      case "admin-calendar-name":
+        state.calendarDraft.name = target.value;
+        if (state.calendarEditingId === null) state.calendarMode = "create";
         break;
       case "admin-period-id": state.periodDraft.periodId = target.value; break;
       case "admin-user-login": state.userDraft.loginName = target.value; break;
@@ -4510,6 +5049,59 @@ export function mountWorkspaceAdministrationPage(
       case "admin-dict-search":
         state.filters.search = target.value.trim();
         void reloadDictionaries();
+        break;
+      case "admin-calendar-pick": {
+        // Ch.14, Assign Financial Period Calendars: one row is selected before OK, so a
+        // radio group carries the pick and choosing another row moves it.
+        const picked = (target as HTMLElement).dataset.adminCalendarPick ?? "";
+        if (picked && (target as HTMLInputElement).checked) {
+          state.calendarPickedId = picked;
+          state.notice = null;
+          render();
+        }
+        break;
+      }
+      case "admin-calendar-default": {
+        // p.21 step 4: "If you want this calendar to be the default financial period
+        // calendar to be assigned to new projects … mar the Default option." One box
+        // serves the register, so ticking another row is a Modify that moves the flag.
+        const chosen = (target as HTMLElement).dataset.adminCalendarDefault ?? "";
+        if (!chosen || !(target as HTMLInputElement).checked) break;
+        const row = state.calendars.find((calendar) => calendar.calendarId === chosen);
+        if (!row) break;
+        if (row.isDefault) {
+          render();
+          break;
+        }
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await saveFinancialPeriodCalendar(transport, context, {
+            calendarId: row.calendarId,
+            name: row.name,
+            isDefault: true,
+            stored: true,
+          });
+          state.busy = false;
+          if (!result.ok) {
+            notice(
+              "error",
+              `${say("Default calendar was not changed", "تقویم پیش‌فرض تغییر نکرد")} — ${calendarFailure(say, result.error.code)}`,
+            );
+            await reloadCalendars();
+            return;
+          }
+          notice(
+            "ok",
+            `${say("Default financial period calendar:", "تقویم دورهٔ مالی پیش‌فرض:")} ${result.data.name}`,
+          );
+          await reloadCalendars();
+        })();
+        break;
+      }
+      case "admin-calendar-is-default":
+        state.calendarDraft.isDefault = (target as HTMLInputElement).checked;
+        if (state.calendarMode === "browse") state.calendarMode = "create";
         break;
       case "admin-period-status":
         state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
@@ -4911,6 +5503,41 @@ export function mountWorkspaceAdministrationPage(
         state.udfDraft = defaultUdf(result.data.subjectArea);
         notice("ok", say("User-defined field saved.", "فیلد سفارشی ذخیره شد."));
         await reloadUdfs();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-calendar-form]")) {
+      void (async () => {
+        const calendarId = state.calendarDraft.calendarId.trim();
+        // p.21 step 2 adds the calendar; p.22 step 2 modifies the selected one. The ID
+        // field is disabled during a Modify, so whether the register already holds it
+        // decides which of the two commands the form is answering.
+        const stored = state.calendars.some((calendar) => calendar.calendarId === calendarId);
+        state.busy = true;
+        render();
+        const result = await saveFinancialPeriodCalendar(transport, context, {
+          calendarId,
+          name: state.calendarDraft.name,
+          isDefault: state.calendarDraft.isDefault,
+          stored,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period calendar was not saved", "تقویم دورهٔ مالی ذخیره نشد")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          render();
+          return;
+        }
+        state.calendarEditingId = null;
+        state.calendarMode = "browse";
+        state.calendarDraft = defaultCalendarDraft();
+        notice(
+          "ok",
+          `${stored ? say("Financial period calendar saved.", "تقویم دورهٔ مالی ذخیره شد.") : say("Financial period calendar added.", "تقویم دورهٔ مالی افزوده شد.")} ${result.data.name}`,
+        );
+        await reloadCalendars();
       })();
       return;
     }

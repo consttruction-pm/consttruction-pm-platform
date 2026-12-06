@@ -239,3 +239,280 @@ def test_created_period_is_the_durable_row_the_series_reads(runtime):
     finally:
         runtime.pool.release(connection, healthy=True)
     assert row == ("2027-01", "January 2027", "2027-01-01", "2027-01-31", "CLOSED")
+
+
+# --------------------------------------------------------------------------- calendars
+# Admin, Financial Period Calendars (printed pp. 21-24) and Ch.14, Assign Financial
+# Period Calendars. The register was composed only in the preview runtime, so every
+# /p6/financial-period-calendar* route answered ROUTE_NOT_FOUND in the deployed app
+# and no migration step created the tables the register reads.
+
+
+def _calendar_paths(project: str) -> tuple[str, str]:
+    root = f"/api/projects/{project}/p6/"
+    return root + "financial-period-calendars", root + "financial-period-calendar"
+
+
+def _period_free_project(runtime) -> str:
+    """A second project of the same tenant, so p.24's delete rules can be told apart."""
+
+    project = f"project-{uuid.uuid4().hex[:8]}"
+    admin = runtime.test_ids["admin"]
+    connection = runtime.pool.acquire()
+    try:
+        connection.execute(
+            "INSERT INTO project_lifecycle_projects (tenant_id, project_id, name) "
+            "VALUES (%s, %s, %s)",
+            (runtime.test_ids["tenant"], project, "Calendar Project"),
+        )
+        connection.execute(
+            "INSERT INTO project_lifecycle_memberships (tenant_id, project_id, user_id) "
+            "VALUES (%s, %s, %s)",
+            (runtime.test_ids["tenant"], project, admin.user_id),
+        )
+        connection.commit()
+    finally:
+        runtime.pool.release(connection, healthy=True)
+    return project
+
+
+def test_the_calendar_register_is_mounted_and_keeps_one_default(runtime):
+    register, _ = _calendar_paths(runtime.test_ids["project"])
+    cookie, csrf = _login(runtime)
+
+    status, _, body = _call(runtime, "GET", register, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    listing = json.loads(body)
+    assert listing["contract_version"] == "p6-financial-period-calendar-api.v1"
+    assert listing["financial_period_calendars"] == []
+    assert listing["default_calendar_id"] is None
+
+    # p.21: Add, type the Financial Period Calendar Name, mar the Default option.
+    status, _, body = _call(
+        runtime,
+        "POST",
+        register,
+        body={"calendar_id": "fy-2026", "name": "Fiscal Year 2026", "is_default": True},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    assert json.loads(body)["financial_period_calendar"]["is_default"] is True
+
+    # p.21 speaks of one default calendar for the organization, so the second
+    # Default moves the flag instead of adding a competitor.
+    status, _, body = _call(
+        runtime,
+        "POST",
+        register,
+        body={"calendar_id": "q-2026", "name": "Quarterly 2026", "is_default": True},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+
+    status, _, body = _call(runtime, "GET", register, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    listing = json.loads(body)
+    rows = {
+        item["financial_period_calendar"]["calendar_id"]: item["financial_period_calendar"]
+        for item in listing["financial_period_calendars"]
+    }
+    assert sorted(rows) == ["fy-2026", "q-2026"]
+    assert [row["calendar_id"] for row in rows.values() if row["is_default"]] == ["q-2026"]
+    assert listing["default_calendar_id"] == "q-2026"
+
+    # p.22 step 2: Modify renames the selected row and keeps its identity.
+    status, _, body = _call(
+        runtime,
+        "PUT",
+        f"{register}/fy-2026",
+        body={"name": "Corporate Fiscal Year"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    renamed = json.loads(body)["financial_period_calendar"]
+    assert renamed == {"calendar_id": "fy-2026", "name": "Corporate Fiscal Year", "is_default": False}
+
+    connection = runtime.pool.acquire()
+    try:
+        stored = connection.execute(
+            "SELECT calendar_id, name, is_default FROM p6_financial_period_calendar "
+            "WHERE tenant_id=%s ORDER BY calendar_id",
+            (runtime.test_ids["tenant"],),
+        ).fetchall()
+        connection.rollback()
+    finally:
+        runtime.pool.release(connection, healthy=True)
+    assert [tuple(row) for row in stored] == [
+        ("fy-2026", "Corporate Fiscal Year", 0),
+        ("q-2026", "Quarterly 2026", 1),
+    ]
+
+
+def test_assigning_a_calendar_to_a_project_and_the_default_in_between(runtime):
+    project = runtime.test_ids["project"]
+    register, in_force = _calendar_paths(project)
+    cookie, csrf = _login(runtime)
+
+    _call(
+        runtime,
+        "POST",
+        register,
+        body={"calendar_id": "fy-2026", "name": "Fiscal Year 2026", "is_default": True},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    _call(
+        runtime,
+        "POST",
+        register,
+        body={"calendar_id": "q-2026", "name": "Quarterly 2026"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+
+    # p.21 step 4: a project with no calendar of its own reads through the default.
+    status, _, body = _call(runtime, "GET", in_force, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    assert json.loads(body) == {
+        "contract_version": "p6-financial-period-calendar-api.v1",
+        "kind": "p6_financial_period_calendar_effective",
+        "tenant_id": runtime.test_ids["tenant"],
+        "project_id": project,
+        "calendar_id": "fy-2026",
+        "assigned": False,
+        "financial_period_calendar": {
+            "calendar_id": "fy-2026",
+            "name": "Fiscal Year 2026",
+            "is_default": True,
+        },
+    }
+
+    status, _, body = _call(
+        runtime,
+        "PUT",
+        in_force,
+        body={"calendar_id": "q-2026"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    assignment = json.loads(body)
+    assert assignment["assigned"] is True
+    assert assignment["calendar_id"] == "q-2026"
+    assert assignment["financial_period_calendar"]["name"] == "Quarterly 2026"
+
+    # Ch.14 refuses a calendar the organization has not defined.
+    status, _, body = _call(
+        runtime,
+        "PUT",
+        in_force,
+        body={"calendar_id": "no-such-calendar"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 404, body
+    assert json.loads(body)["code"] == "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND"
+
+    # p.24 deletes a calendar "containing the period you want to delete": this
+    # project's periods are cut along q-2026, so the row stays. Either refusal means
+    # the same thing here — the register still depends on the calendar — and which
+    # code answers depends on whether this project's period register has any row,
+    # which it does when the tests above have run and not when they have been skipped.
+    status, _, body = _call(
+        runtime, "DELETE", f"{register}/q-2026", cookie=cookie, csrf=csrf
+    )
+    assert status == 409, body
+    assert json.loads(body)["code"] in {
+        "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS",
+        "FINANCIAL_PERIOD_CALENDAR_IN_USE",
+    }
+
+    # OK assigned it; taking the assignment back returns the project to the default.
+    status, _, body = _call(runtime, "DELETE", in_force, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    assert json.loads(body)["assigned"] is False
+    status, _, body = _call(runtime, "GET", in_force, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    effective = json.loads(body)
+    assert effective["calendar_id"] == "fy-2026"
+    assert effective["assigned"] is False
+
+    connection = runtime.pool.acquire()
+    try:
+        left = connection.execute(
+            "SELECT project_id, calendar_id FROM p6_financial_period_calendar_assignment "
+            "WHERE tenant_id=%s",
+            (runtime.test_ids["tenant"],),
+        ).fetchall()
+        connection.rollback()
+    finally:
+        runtime.pool.release(connection, healthy=True)
+    assert [tuple(row) for row in left] == []
+
+
+def test_a_calendar_no_period_lives_in_deletes(runtime):
+    """p.24: Delete removes the selected calendar once nothing depends on it."""
+
+    project = _period_free_project(runtime)
+    register, in_force = _calendar_paths(project)
+    cookie, csrf = _login(runtime)
+
+    _call(
+        runtime,
+        "POST",
+        register,
+        body={"calendar_id": "fy-2026", "name": "Fiscal Year 2026", "is_default": True},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    _call(
+        runtime,
+        "POST",
+        register,
+        body={"calendar_id": "extra", "name": "Extra Calendar"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+
+    status, _, body = _call(
+        runtime, "DELETE", f"{register}/extra", cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    assert json.loads(body)["deleted"] is True
+
+    # The assigned calendar is the one a period delete would orphan, so it refuses;
+    # after Unassign the same command succeeds.
+    status, _, body = _call(
+        runtime, "PUT", in_force, body={"calendar_id": "fy-2026"}, cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    status, _, body = _call(
+        runtime, "DELETE", f"{register}/fy-2026", cookie=cookie, csrf=csrf
+    )
+    assert status == 409, body
+    assert json.loads(body)["code"] == "FINANCIAL_PERIOD_CALENDAR_IN_USE"
+
+    status, _, body = _call(runtime, "DELETE", in_force, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    status, _, body = _call(
+        runtime, "DELETE", f"{register}/fy-2026", cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    assert json.loads(body)["deleted"] is True
+
+    status, _, body = _call(runtime, "GET", register, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    remaining = {
+        item["financial_period_calendar"]["calendar_id"]
+        for item in json.loads(body)["financial_period_calendars"]
+    }
+    # The other tests of this tenant may still have calendars of their own; what
+    # must be gone are the two this test deleted.
+    assert remaining.isdisjoint({"extra", "fy-2026"})
+    # With nothing left to follow, this project says so instead of inventing a calendar.
+    status, _, body = _call(runtime, "GET", in_force, cookie=cookie, csrf=csrf)
+    assert status == 200, body
+    assert json.loads(body)["calendar_id"] is None
