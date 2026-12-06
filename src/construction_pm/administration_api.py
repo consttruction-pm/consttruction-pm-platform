@@ -11,9 +11,11 @@ from .administration_application import (
     AdministrationAuthorizationError,
 )
 from .administration_persistence import (
+    CONSENT_STATUS_UNRESPONDED,
     DICTIONARY_CODES,
     AdminCurrency,
     AdministrationPreferences,
+    ConsentNotice,
     DictionaryEntry,
 )
 from .application.authorization import (
@@ -23,12 +25,12 @@ from .application.authorization import (
 )
 from .privilege_gates import (
     BRIDGE_PERMISSION,
-    evaluate_project_access_gate,
     ENGINEERING_MODULE,
     GateDecision,
     RoutePrivilege,
     evaluate_gate,
     evaluate_module_gate,
+    evaluate_project_access_gate,
 )
 from .security_privileges import (
     GLOBAL_SCOPE,
@@ -49,6 +51,9 @@ from .user_directory import (
     USER_NOT_FOUND,
     UserDirectoryService,
 )
+from .p6_financial_period_calendar_api import (
+    FINANCIAL_PERIOD_CALENDAR_WRITE_PRIVILEGE,
+)
 
 ADMIN_API_VERSION = "p6-administration-api.v1"
 
@@ -58,12 +63,9 @@ USER_WRITE_PRIVILEGE = "global.add_edit_delete_users"
 # G57530-01 §6 p.52 reserves changing the base currency and adding view
 # currencies to an Admin Superuser; the catalogue names that privilege at p.66.
 CURRENCY_WRITE_PRIVILEGE = "global.add_edit_delete_currencies"
-# G57530-01 §5 pp.43-51 opens every Admin Categories tab for editing only to a
-# profile holding Add/Edit/Delete Categories; the catalogue names it at p.61.
+# G57530-01 §5 pp.43-51 and §4 p.36: the two boxes the Categories and
+# Preferences writes are gated on (catalogue pp.61 and 66).
 DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
-# G57530-01 §4 p.36 lets every user view the administrative settings but reserves
-# editing them for a profile with the named privilege; the catalogue names the
-# preferences box at p.66 (the categories box it pairs with is p.61).
 PREFERENCE_WRITE_PRIVILEGE = "global.edit_admin_preferences"
 
 # Accounts that hold the coarse CUBI administrator role before any profile has
@@ -78,6 +80,10 @@ LEGACY_ADMIN_PRIVILEGES = frozenset(
         CURRENCY_WRITE_PRIVILEGE,
         DICTIONARY_WRITE_PRIVILEGE,
         PREFERENCE_WRITE_PRIVILEGE,
+        # G57535-02 printed p.24 gates the financial period calendar register by
+        # name, and the Administration window reaches it the same way it reaches
+        # currencies, so the pre-profile administrator bridge covers it too.
+        FINANCIAL_PERIOD_CALENDAR_WRITE_PRIVILEGE,
     }
 )
 
@@ -546,6 +552,227 @@ class AdministrationAPI:
         except Exception as exc:
             return self.service.error_dto(exc)
 
+    # ------------------------------------------------------------ consent notices
+
+    def consent_notices(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """The Consent Type list with the message and enable flag of each type."""
+
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "notices": [
+                    row.as_dict()
+                    for row in self.service.consent_notices(
+                        tenant_id=tenant_id, project_id=project_id, context=context
+                    )
+                ],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.save_consent_notice(
+                    notice,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ).as_dict(),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def consent_acceptance_grid(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Status of User Acceptance rows, with the identity columns joined (p.168).
+
+        The guide lists Personal Name, Status, Modified Date, User Email Address and
+        Office Phone for one consent notice type, so the grid is built from the user
+        directory and the answers are laid over it. That is also what makes the third
+        state visible: a user who never answered has no answer row at all.
+        """
+
+        try:
+            answers = {
+                row["user_id"]: row
+                for row in self.service.consent_acceptance_rows(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    context=context,
+                )
+            }
+            directory = self.user_directory
+            rows: list[dict[str, Any]] = []
+            listed: set[str] = set()
+            if directory is not None:
+                users = directory.users(tenant_id).get("users", [])
+                for user in users:
+                    user_id = str(user.get("user_id", ""))
+                    listed.add(user_id)
+                    answer = answers.get(user_id, {})
+                    rows.append(
+                        {
+                            "user_id": user_id,
+                            "personal_name": str(
+                                user.get("personal_name")
+                                or user.get("login_name")
+                                or user_id
+                            ),
+                            "email": str(user.get("email", "")),
+                            "office_phone": str(user.get("office_phone", "")),
+                            "status": answer.get(
+                                "status", CONSENT_STATUS_UNRESPONDED
+                            ),
+                            "responded_at": answer.get("responded_at", ""),
+                        }
+                    )
+            # An answer without a directory row is still an answer the tab has to
+            # report: ch.12 printed p.3 emails "users who have rejected or not
+            # responded", and dropping the row would hide a rejection. The identity
+            # columns stay empty instead of being invented.
+            for user_id, answer in answers.items():
+                if user_id in listed:
+                    continue
+                rows.append(
+                    {
+                        "user_id": user_id,
+                        "personal_name": user_id,
+                        "email": "",
+                        "office_phone": "",
+                        "status": answer["status"],
+                        "responded_at": answer["responded_at"],
+                    }
+                )
+            counts = {
+                status: sum(1 for row in rows if row["status"] == status)
+                for status in ("accepted", "rejected", CONSENT_STATUS_UNRESPONDED)
+            }
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "consent_type": consent_type,
+                "rows": rows,
+                "counts": counts,
+                "directory_available": directory is not None,
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def consent_status(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.consent_status(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    context=context,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def record_consent_answer(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        decision: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            answer = self.service.record_consent_answer(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                consent_type=consent_type,
+                decision=decision,
+                context=context,
+                occurred_at=occurred_at,
+            )
+            return {"contract_version": ADMIN_API_VERSION, **answer.as_dict()}
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.forget_all_consent_acceptance(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def forget_consent_answer(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        consent_type: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.forget_consent_answer(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    context=context,
+                    occurred_at=occurred_at,
+                    consent_type=consent_type,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
     def _require_currency_write(self, context: AuthorizationContext) -> None:
         """Enforce the guide's Admin Superuser note through its named privilege."""
 
@@ -555,48 +782,6 @@ class AdministrationAPI:
             self._security_actor(context), CURRENCY_WRITE_PRIVILEGE
         ):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
-
-    def _require_category_write(self, context: AuthorizationContext) -> None:
-        """Enforce G57530-01 §5 pp.43-51 through the privilege it names at p.61.
-
-        Every Admin Categories tab - the dictionaries, the nesting, the Shift
-        Up/Down and Shift Left/Right moves - is editable only for a profile that
-        holds Add/Edit/Delete Categories, the same way the currency dialog is
-        gated on its own privilege. Reads stay on the administration scope check,
-        so a viewer can still see the list.
-        """
-
-        if self.security_profiles is None:
-            return
-        if not self.security_write_allowed(
-            self._security_actor(context), DICTIONARY_WRITE_PRIVILEGE
-        ):
-            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
-
-    def _require_preference_write(
-        self, preferences: AdministrationPreferences, context: AuthorizationContext
-    ) -> None:
-        """Enforce G57530-01 §4 p.36 through the privileges named at pp.61 and 66.
-
-        Viewing stays on the project-read scope the service already applies, which
-        is what "all users can view these settings" means here. Editing needs
-        Edit Admin Preferences. A payload that renames the WBS category additionally
-        needs Add/Edit/Delete Categories, because p.45 makes that rename an action on
-        the Admin Categories dialog's WBS Category tab even though CUBI keeps the
-        value on the preferences row.
-        """
-
-        if self.security_profiles is None:
-            return
-        actor = self._security_actor(context)
-        if not self.security_write_allowed(actor, PREFERENCE_WRITE_PRIVILEGE):
-            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
-        stored = self.service.store.read_preferences(
-            preferences.tenant_id, preferences.project_id
-        )
-        if stored.wbs_category_name != preferences.wbs_category_name:
-            if not self.security_write_allowed(actor, DICTIONARY_WRITE_PRIVILEGE):
-                raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
 
     # ------------------------------------------------ security profiles
     #
@@ -643,85 +828,6 @@ class AdministrationAPI:
         if not self.security_write_allowed(actor, privilege_key):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
         return service
-
-    # ------------------------------------------------ applied privileges
-    #
-    # G57530-01 Chapter 8 pairs every box of the privilege matrix with a command
-    # in the reference product. ``privilege_gates`` names that pair for the
-    # mutation routes; this is the one place a request asks the matrix about it,
-    # so the Administration window and the workspace cannot drift apart.
-
-    def mutation_gate(
-        self,
-        auth: AuthorizationContext,
-        *,
-        route: RoutePrivilege,
-    ) -> GateDecision:
-        """Whether the session's profiles let this mutation through.
-
-        The caller resolves ``route`` with
-        :func:`construction_pm.privilege_gates.route_privilege` first, so an
-        ungoverned route never reaches this method at all.
-        """
-
-        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
-        coarse_allowed = self.service.authorization_policy.is_allowed(
-            auth, BRIDGE_PERMISSION
-        )
-        return evaluate_gate(
-            route=route,
-            target=target,
-            project_id=auth.project_id,
-            service=self.security_profiles,
-            coarse_allowed=coarse_allowed,
-        )
-
-    def project_access_gate(
-        self, auth: AuthorizationContext, *, route: RoutePrivilege
-    ) -> GateDecision:
-        """Whether the account's profiles reach this project at all (p. 84).
-
-        The read-side sibling of :meth:`mutation_gate`: same session, same
-        profile rows, coarse answer of ``project.read`` instead of
-        ``project.write`` because nothing here changes the record. The caller
-        resolves ``route`` with
-        :func:`construction_pm.privilege_gates.project_access_route` first, so a
-        route chapter 10 does not name never reaches this method.
-        """
-
-        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
-        coarse_allowed = self.service.authorization_policy.is_allowed(
-            auth, Permission.PROJECT_READ
-        )
-        return evaluate_project_access_gate(
-            route=route,
-            target=target,
-            project_id=auth.project_id,
-            service=self.security_profiles,
-            coarse_allowed=coarse_allowed,
-        )
-
-    def module_gate(
-        self,
-        *,
-        user_id: str,
-        tenant_id: str,
-        roles: Any,
-        module_key: str = ENGINEERING_MODULE,
-    ) -> GateDecision:
-        """Whether Admin > Users lets this account into the Engineering module.
-
-        The other half of Chapter 8: the Module Access tab decides entry, the
-        profile matrix decides commands. No project and no coarse role is
-        consulted here — the guide makes the checkbox unconditional (p. 60), and
-        an environment the account may not enter cannot be reached through a
-        role either.
-        """
-
-        target = TargetUser(user_id, tenant_id, frozenset(roles))
-        return evaluate_module_gate(
-            module_key=module_key, target=target, service=self.security_profiles
-        )
 
     def privilege_catalogue(
         self,
@@ -976,54 +1082,6 @@ class AdministrationAPI:
         except Exception as exc:
             return self._security_error(exc)
 
-    def user_project_access(
-        self,
-        *,
-        tenant_id: str,
-        project_id: str,
-        context: AuthorizationContext,
-        user_id: str,
-    ) -> dict[str, Any]:
-        """The Project Access tab of one account (G57530-01 pp. 59, 75, 77, 78).
-
-        Read-only, and authorised like the rest of the window: p. 58 opens the
-        Administration area to users at large, and the tabs of a user record are the
-        same information the list already shows. Writes still need the named
-        privilege through :meth:`assign_user_profile`, which is where p. 63's
-        "Add/Edit/Delete Users" gate lives.
-        """
-
-        try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_READ
-            )
-            directory = self.user_directory
-            if directory is None:
-                raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
-            service = self.security_profiles
-            if service is None:
-                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
-            service.ensure_tenant(tenant_id)
-            account = directory.store.get_user(tenant_id, user_id)
-            if account is None:
-                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
-            return {
-                # Same shape as ``effective_security``: the HTTP contract version wins
-                # over the domain one, which travels as ``security_contract_version``.
-                **service.project_access(
-                    TargetUser(account.user_id, account.tenant_id, account.roles)
-                ),
-                "contract_version": ADMIN_API_VERSION,
-                "security_contract_version": CONTRACT_VERSION,
-                "user": {
-                    "user_id": account.user_id,
-                    "login_name": account.login_name,
-                    "personal_name": account.personal_name,
-                },
-            }
-        except Exception as exc:
-            return self._security_error(exc)
-
     def create_user(
         self,
         *,
@@ -1238,6 +1296,177 @@ class AdministrationAPI:
             return {"contract_version": ADMIN_API_VERSION, **{
                 key: value for key, value in result.items() if key != "contract_version"
             }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+
+    def _require_category_write(self, context: AuthorizationContext) -> None:
+        """Enforce G57530-01 §5 pp.43-51 through the privilege it names at p.61.
+
+        Every Admin Categories tab - the dictionaries, the nesting, the Shift
+        Up/Down and Shift Left/Right moves - is editable only for a profile that
+        holds Add/Edit/Delete Categories, the same way the currency dialog is
+        gated on its own privilege. Reads stay on the administration scope check,
+        so a viewer can still see the list.
+        """
+
+        if self.security_profiles is None:
+            return
+        if not self.security_write_allowed(
+            self._security_actor(context), DICTIONARY_WRITE_PRIVILEGE
+        ):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+
+    def _require_preference_write(
+        self, preferences: AdministrationPreferences, context: AuthorizationContext
+    ) -> None:
+        """Enforce G57530-01 §4 p.36 through the privileges named at pp.61 and 66.
+
+        Viewing stays on the project-read scope the service already applies, which
+        is what "all users can view these settings" means here. Editing needs
+        Edit Admin Preferences. A payload that renames the WBS category additionally
+        needs Add/Edit/Delete Categories, because p.45 makes that rename an action on
+        the Admin Categories dialog's WBS Category tab even though CUBI keeps the
+        value on the preferences row.
+        """
+
+        if self.security_profiles is None:
+            return
+        actor = self._security_actor(context)
+        if not self.security_write_allowed(actor, PREFERENCE_WRITE_PRIVILEGE):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+        stored = self.service.store.read_preferences(
+            preferences.tenant_id, preferences.project_id
+        )
+        if stored.wbs_category_name != preferences.wbs_category_name:
+            if not self.security_write_allowed(actor, DICTIONARY_WRITE_PRIVILEGE):
+                raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+
+    # ------------------------------------------------ security profiles
+    #
+    # G57530-01 Chapter 8 (PDF pp. 58-78). The global and project security
+    # profiles are the native P6 mechanism for "what may this user do", so the
+    # Administration window edits them directly instead of keeping the coarse
+    # role matrix as the only answer. Reads stay inside the administration scope
+    # check; writes additionally require the privilege the guide names (p. 63).
+
+    def module_gate(
+        self,
+        *,
+        user_id: str,
+        tenant_id: str,
+        roles: Any,
+        module_key: str = ENGINEERING_MODULE,
+    ) -> GateDecision:
+        """Whether Admin > Users lets this account into the Engineering module.
+
+        The other half of Chapter 8: the Module Access tab decides entry, the
+        profile matrix decides commands. No project and no coarse role is
+        consulted here — the guide makes the checkbox unconditional (p. 60), and
+        an environment the account may not enter cannot be reached through a
+        role either.
+        """
+
+        target = TargetUser(user_id, tenant_id, frozenset(roles))
+        return evaluate_module_gate(
+            module_key=module_key, target=target, service=self.security_profiles
+        )
+
+    def mutation_gate(
+        self,
+        auth: AuthorizationContext,
+        *,
+        route: RoutePrivilege,
+    ) -> GateDecision:
+        """Whether the session's profiles let this mutation through.
+
+        The caller resolves ``route`` with
+        :func:`construction_pm.privilege_gates.route_privilege` first, so an
+        ungoverned route never reaches this method at all.
+        """
+
+        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
+        coarse_allowed = self.service.authorization_policy.is_allowed(
+            auth, BRIDGE_PERMISSION
+        )
+        return evaluate_gate(
+            route=route,
+            target=target,
+            project_id=auth.project_id,
+            service=self.security_profiles,
+            coarse_allowed=coarse_allowed,
+        )
+
+    def project_access_gate(
+        self, auth: AuthorizationContext, *, route: RoutePrivilege
+    ) -> GateDecision:
+        """Whether the account's profiles reach this project at all (p. 84).
+
+        The read-side sibling of :meth:`mutation_gate`: same session, same
+        profile rows, coarse answer of ``project.read`` instead of
+        ``project.write`` because nothing here changes the record. The caller
+        resolves ``route`` with
+        :func:`construction_pm.privilege_gates.project_access_route` first, so a
+        route chapter 10 does not name never reaches this method.
+        """
+
+        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
+        coarse_allowed = self.service.authorization_policy.is_allowed(
+            auth, Permission.PROJECT_READ
+        )
+        return evaluate_project_access_gate(
+            route=route,
+            target=target,
+            project_id=auth.project_id,
+            service=self.security_profiles,
+            coarse_allowed=coarse_allowed,
+        )
+
+    def user_project_access(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+    ) -> dict[str, Any]:
+        """The Project Access tab of one account (G57530-01 pp. 59, 75, 77, 78).
+
+        Read-only, and authorised like the rest of the window: p. 58 opens the
+        Administration area to users at large, and the tabs of a user record are the
+        same information the list already shows. Writes still need the named
+        privilege through :meth:`assign_user_profile`, which is where p. 63's
+        "Add/Edit/Delete Users" gate lives.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            directory = self.user_directory
+            if directory is None:
+                raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
+            service = self.security_profiles
+            if service is None:
+                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+            service.ensure_tenant(tenant_id)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            return {
+                # Same shape as ``effective_security``: the HTTP contract version wins
+                # over the domain one, which travels as ``security_contract_version``.
+                **service.project_access(
+                    TargetUser(account.user_id, account.tenant_id, account.roles)
+                ),
+                "contract_version": ADMIN_API_VERSION,
+                "security_contract_version": CONTRACT_VERSION,
+                "user": {
+                    "user_id": account.user_id,
+                    "login_name": account.login_name,
+                    "personal_name": account.personal_name,
+                },
+            }
         except Exception as exc:
             return self._security_error(exc)
 

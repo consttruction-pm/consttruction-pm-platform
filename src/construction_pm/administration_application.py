@@ -10,6 +10,9 @@ from .administration_persistence import (
     ADMIN_CATEGORY_TABS,
     CATEGORY_MOVE_DIRECTIONS,
     CATEGORY_TAB_BY_CODE,
+    CONSENT_DECISIONS,
+    CONSENT_TYPES,
+    CONSENT_TYPE_LABELS,
     DETACHABLE_SOURCES,
     MAX_CATEGORY_DEPTH,
     REFERENCE_SOURCES,
@@ -18,8 +21,11 @@ from .administration_persistence import (
     AdministrationPersistenceError,
     AdministrationPreferences,
     AdministrationStore,
+    ConsentAcceptance,
+    ConsentNotice,
     DictionaryEntry,
     base_currency_projection,
+    consent_notice_projection,
 )
 from .application.authorization import (
     AuthorizationContext,
@@ -27,14 +33,16 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.transactions import TransactionManager
-from .p6_data_limits import P6DataLimitError
-from .p6_general_settings import P6GeneralSettingError
-from .p6_id_lengths import P6IdLengthError
-from .p6_time_periods import P6TimePeriodError
 
 
 class AdministrationAuthorizationError(ValueError):
     """Raised when the caller cannot perform the requested administration action."""
+
+
+def _iso_stamp(occurred_at: datetime) -> str:
+    """The Modified Date the Status of User Acceptance tab shows (ch.14 p.168)."""
+
+    return occurred_at.isoformat()
 
 
 def _subtree_ids(
@@ -562,24 +570,22 @@ class AdministrationApplicationService:
                 view_currency=current.view_currency,
                 # A rename rewrites the whole preferences row, so it has to carry
                 # the password policy flag too; dropping it would silently clear
-                # the checkbox the Users window follows (G57530-01 p. 59).
+                # the checkbox the Users window follows (G57530-01 p. 59). The
+                # General tab fields (G57535-02 ch. 12 p. 5) ride along for the
+                # same reason.
                 password_policy_enabled=current.password_policy_enabled,
-                # Same reason as the flag above: a rebuild of the row has to
-                # carry the ID Lengths tab, or a rename would quietly widen it
-                # back to 40 (G57530-01 p. 39).
+                # The three JSON tabs keep riding the row on every rebuild.
                 id_lengths=current.id_lengths,
-                # And the Data Limits tab: a re-key or a view-currency change rewrites
-                # the whole row, so it carries the ceilings with it rather than
-                # silently widening them back (G57530-01 §4 pp. 38-39).
                 data_limits=current.data_limits,
-                # And the Time Periods tab, for the same reason: a row rebuilt by a
-                # category rename or a view-currency choice carries its conversion factors
-                # and its checkbox instead of resetting them (G57530-01 §4 p. 39).
                 time_periods=current.time_periods,
-                # And the General tab, for the same reason: a row rebuilt by a category
-                # rename or a view-currency choice keeps its separator, its starting day and
-                # its default duration instead of resetting them (G57530-01 §4 pp. 37-38).
-                general_settings=current.general_settings,
+                code_separator=current.code_separator,
+                week_start_day=current.week_start_day,
+                default_activity_duration=current.default_activity_duration,
+                invalid_document_types=current.invalid_document_types,
+                # The Exception Site List belongs to the Options tab, not to the WBS
+                # category rename or the view-currency picker, so the whole stored list
+                # rides along here too (G57535-02 ch. 12 printed p. 4).
+                exception_sites=current.exception_sites,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -749,24 +755,18 @@ class AdministrationApplicationService:
                 wbs_category_name=current.wbs_category_name,
                 view_currency=wanted,
                 # Choosing a display currency must not decide the password policy:
-                # the flag is carried over from the row that was just read.
+                # the flag is carried over from the row that was just read, as are
+                # the General tab fields (G57535-02 ch. 12 p. 5).
                 password_policy_enabled=current.password_policy_enabled,
-                # Same reason as the flag above: a rebuild of the row has to
-                # carry the ID Lengths tab, or a rename would quietly widen it
-                # back to 40 (G57530-01 p. 39).
+                # The three JSON tabs keep riding the row on every rebuild.
                 id_lengths=current.id_lengths,
-                # And the Data Limits tab: a re-key or a view-currency change rewrites
-                # the whole row, so it carries the ceilings with it rather than
-                # silently widening them back (G57530-01 §4 pp. 38-39).
                 data_limits=current.data_limits,
-                # And the Time Periods tab, for the same reason: a row rebuilt by a
-                # category rename or a view-currency choice carries its conversion factors
-                # and its checkbox instead of resetting them (G57530-01 §4 p. 39).
                 time_periods=current.time_periods,
-                # And the General tab, for the same reason: a row rebuilt by a category
-                # rename or a view-currency choice keeps its separator, its starting day and
-                # its default duration instead of resetting them (G57530-01 §4 pp. 37-38).
-                general_settings=current.general_settings,
+                code_separator=current.code_separator,
+                week_start_day=current.week_start_day,
+                default_activity_duration=current.default_activity_duration,
+                invalid_document_types=current.invalid_document_types,
+                exception_sites=current.exception_sites,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -826,6 +826,249 @@ class AdministrationApplicationService:
             "stored_amount": str(stored),
             "base_currency": preferences.currency,
             "view_currency": preferences.view_currency,
+        }
+
+    # ------------------------------------------------------------ consent notices
+
+    def consent_notices(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> tuple[ConsentNotice, ...]:
+        """The Consent Type list of the Consent Notice tab (ch.14 printed p.38).
+
+        The dialog offers all five printed types whether or not anybody configured
+        them, so an unconfigured type reads as a disabled empty draft at revision
+        ``0`` rather than disappearing from the list. Reading never writes.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        rows = {
+            row.consent_type: row
+            for row in self.store.list_consent_notices(tenant_id, project_id)
+        }
+        return tuple(
+            rows.get(key) or consent_notice_projection(tenant_id, project_id, key)
+            for key in CONSENT_TYPES
+        )
+
+    def consent_notice(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> ConsentNotice:
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        if consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        return self.store.read_consent_notice(
+            tenant_id, project_id, consent_type
+        ) or consent_notice_projection(tenant_id, project_id, consent_type)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice:
+        """Admin, Admin Preferences, Consent Notice tab (ch.12 printed p.2).
+
+        Step 4a writes the Consent Message area and 4b the Enable Consent Notice
+        checkbox; both belong to the one type selected at step 4, so the tab saves
+        them together and the audit row records which text version it stored.
+        """
+        self._check(
+            context, notice.tenant_id, notice.project_id, Permission.PROJECT_ADMIN
+        )
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        with self.transaction_manager.transaction():
+            return self.store.save_consent_notice(
+                notice,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+
+    def record_consent_answer(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        decision: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+    ) -> ConsentAcceptance:
+        """The user-side answer, recorded against the text just shown (p.38).
+
+        Only an enabled notice is ever shown - "If this is not checked, users will
+        not see the consent notices you have configured for this consent notice
+        type" (ch.14 printed p.38) - so an answer for a disabled or unwritten type
+        has no dialog to come from and is refused.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        if consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        if decision not in CONSENT_DECISIONS:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_DECISION")
+        with self.transaction_manager.transaction():
+            notice = self.store.read_consent_notice(
+                tenant_id, project_id, consent_type
+            )
+            if notice is None or not notice.is_enabled:
+                raise AdministrationPersistenceError("ADMIN_CONSENT_NOTICE_DISABLED")
+            return self.store.record_consent_acceptance(
+                ConsentAcceptance(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    user_id=context.user_id,
+                    decision=decision,
+                    responded_at=_iso_stamp(occurred_at),
+                    responded_by=context.user_id,
+                )
+            )
+
+    def consent_acceptance_rows(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> tuple[dict[str, str], ...]:
+        """Status of User Acceptance rows: Status and Modified Date per user.
+
+        ch.14 printed p.168 pairs those two columns with Personal Name, User Email
+        Address and Office Phone, which the API layer joins from the user directory;
+        the service only knows the answers.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        if consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        return tuple(
+            {"user_id": user_id, "status": status, "responded_at": responded_at}
+            for user_id, status, responded_at in self.store.list_user_consent_status(
+                tenant_id, project_id, consent_type
+            )
+        )
+
+    def consent_status(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """What a gated action checks before it lets the user through.
+
+        "Download data: ... before they export projects, publish project websites,
+        run or schedule reports, or print" and "Login page: ... to log into P6
+        Professional" (ch.14 printed p.38) name the actions this read serves. A
+        disabled notice needs no answer at all, so it reports ``required`` false.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        if consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        notice = self.store.read_consent_notice(tenant_id, project_id, consent_type)
+        status = self.store.consent_user_status(
+            tenant_id, project_id, consent_type, context.user_id
+        )
+        return {
+            "consent_type": consent_type,
+            "label": CONSENT_TYPE_LABELS[consent_type],
+            "required": bool(notice and notice.is_enabled),
+            "status": status,
+            "accepted": status == "accepted",
+            "message": notice.message if notice else "",
+            "revision": notice.revision if notice else 0,
+            "text_hash": notice.text_hash if notice else "",
+        }
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        """Forget All User Acceptance on the Status of User Acceptance tab.
+
+        ch.14 printed p.168: "Sets the acceptance status for all users to Not
+        Responded for this consent notice type", which is why the type is part of
+        the call and why no other type loses its answers.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_ADMIN)
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        if consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        with self.transaction_manager.transaction():
+            removed = self.store.forget_all_consent_acceptance(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                consent_type=consent_type,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+        return {
+            "forgotten": True,
+            "consent_type": consent_type,
+            "reset_users": removed,
+        }
+
+    def forget_consent_answer(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        consent_type: str | None = None,
+    ) -> dict[str, Any]:
+        """Forget User Acceptance on the Personal Information tab (p.112).
+
+        "Click this button if you want to withdraw your previous agreements to
+        consent notices" is written in the plural and the button sits on the users
+        own tab, so withdrawing without a type clears every consent type the user
+        answered. Only their own answers are reachable: the actor is the session
+        user, never somebody else.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        targets = (
+            CONSENT_TYPES if consent_type is None else (consent_type,)
+        )
+        for key in targets:
+            if key not in CONSENT_TYPES:
+                raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        with self.transaction_manager.transaction():
+            forgotten = tuple(
+                key
+                for key in targets
+                if self.store.forget_consent_acceptance(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=key,
+                    user_id=context.user_id,
+                    actor_id=context.user_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        return {
+            "withdrawn": bool(forgotten),
+            "consent_types": forgotten,
+            "scope": "all" if consent_type is None else consent_type,
         }
 
     def dictionary_grid(
@@ -902,30 +1145,6 @@ class AdministrationApplicationService:
         code = str(error)
         if isinstance(error, AdministrationAuthorizationError):
             category = "authorization"
-        elif isinstance(error, P6DataLimitError):
-            # G57530-01 §4 pp. 38-39 put a stated range on each field of the Data
-            # Limits tab, so a refused ceiling names its field instead of answering
-            # with a form-level request error.
-            category = "validation"
-            code = error.code
-        elif isinstance(error, P6IdLengthError):
-            # G57530-01 §4 p. 39 gives the range (1-40) and G57535-02 p. 608
-            # the six fields, so the dialog can mark the box it refused rather
-            # than answer with a form-level request error.
-            category = "validation"
-            code = error.code
-        elif isinstance(error, P6TimePeriodError):
-            # G57530-01 §4 p. 39 puts the Hours per Time Period section on the
-            # Time Periods tab and G57535-02 p. 607 ranges each field, so a refused
-            # factor names its field instead of a form-level request error.
-            category = "validation"
-            code = error.code
-        elif isinstance(error, P6GeneralSettingError):
-            # G57530-01 §4 pp. 37-38 puts the Code Separator, Starting Day of Week and
-            # Activity Duration sections on the General tab, and G57535-02 p. 593 lists
-            # them, so a refusal names its field instead of a form-level error.
-            category = "validation"
-            code = error.code
         elif isinstance(error, AdministrationPersistenceError):
             if code.endswith("_NOT_FOUND"):
                 category = "not_found"

@@ -169,14 +169,14 @@ from ..p6_formula_column import (
     P6FormulaColumnAPI,
     P6FormulaColumnError,
 )
-from ..p6_financial_period_api import (
-    P6FinancialPeriodAPI,
-    P6FinancialPeriodDeletionBlocked,
-    P6_FINANCIAL_PERIOD_API_VERSION,
-)
-from ..p6_financial_period_repository import (
-    P6FinancialPeriodBatch,
-    P6FinancialPeriodPersistenceError,
+from ..p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
+from ..p6_data_limits import DataLimits, P6DataLimitError
+from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_time_periods import P6TimePeriodError, TimePeriods
+from ..p6_financial_period_calendar_api import P6FinancialPeriodCalendarAPI
+from ..p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendar,
+    P6FinancialPeriodCalendarError,
 )
 from ..p6_expense_api import P6ExpenseAPI, P6_EXPENSE_API_VERSION
 from ..p6_issue_api import P6IssueAPI, P6_ISSUE_API_VERSION
@@ -205,7 +205,10 @@ from ..backup_api import BackupAPI
 from ..administration_persistence import (
     AdminCurrency,
     AdministrationPreferences,
+    ConsentNotice,
     DictionaryEntry,
+    parse_invalid_document_types,
+    split_activity_duration,
 )
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
@@ -272,7 +275,11 @@ from ..p6_role_api import P6RoleAPI, P6_ROLE_API_VERSION
 from ..p6_role_details_api import P6RoleDetailsAPI
 from ..p6_resource_master_api import P6ResourceAPI, P6_RESOURCE_API_VERSION
 from ..p6_expense_repository import P6Expense
-from ..p6_financial_period_repository import P6FinancialPeriod
+from ..p6_financial_period_repository import (
+    P6FinancialPeriod,
+    P6FinancialPeriodPersistenceError,
+)
+from ..p6_financial_period_batch import P6FinancialPeriodBatchRequest
 from ..p6_mapping_api import P6MappingAPI, P6_MAPPING_API_VERSION
 from ..p6_interchange_api import P6InterchangeAPI, P6_INTERCHANGE_API_VERSION
 from .form_builder_routes import FormBuilderHttpRoutes, ORGANIZATION_ROUTE
@@ -421,6 +428,7 @@ class ProjectLifecycleHttpRoutes:
         p6_cash_flow_api: P6CashFlowAPI | None = None,
         change_claim_api: ChangeClaimAPI | None = None,
         p6_financial_period_api: P6FinancialPeriodAPI | None = None,
+        p6_financial_period_calendar_api: P6FinancialPeriodCalendarAPI | None = None,
         p6_expense_api: P6ExpenseAPI | None = None,
         p6_cost_account_api: P6CostAccountAPI | None = None,
         p6_obs_node_api: P6OBSNodeAPI | None = None,
@@ -493,6 +501,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_cash_flow_api = p6_cash_flow_api
         self._change_claim_api = change_claim_api
         self._p6_financial_period_api = p6_financial_period_api
+        self._p6_financial_period_calendar_api = p6_financial_period_calendar_api
         self._p6_expense_api = p6_expense_api
         self._p6_cost_account_api = p6_cost_account_api
         self._p6_obs_node_api = p6_obs_node_api
@@ -1642,66 +1651,6 @@ class ProjectLifecycleHttpRoutes:
                 if result is None:
                     return self._error(404, "P6_FINANCIAL_PERIOD_NOT_FOUND", "error.p6.financial_period.not_found")
                 return self._json(200, result)
-            if (
-                method == "POST"
-                and path.startswith("/api/projects/")
-                and path.endswith("/p6/financial-periods/batch-create")
-            ):
-                # Admin, Financial Period Calendars, Batch Create (G57530-01 p. 56):
-                # Batch Start Date, Batch End Date, Every n Weeks / Every n Months /
-                # Every Year, and Period Ends On, which is a weekday for weeks, a
-                # month for years, and disabled for months.
-                if self._p6_financial_period_api is None:
-                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
-                project_id = path[len("/api/projects/"):-len("/p6/financial-periods/batch-create")].rstrip("/")
-                if not project_id:
-                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
-                try:
-                    context = self._api.open_project(session_id, project_id, now=now).context
-                except ProjectLifecycleError as exc:
-                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
-                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
-                    raise
-                session = self._api.get_session(session_id, now=now)
-                auth = context.authorization_context(session.roles)
-                try:
-                    payload = json.loads(body.decode("utf-8") or "{}")
-                except json.JSONDecodeError:
-                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
-                if not isinstance(payload, dict):
-                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
-                raw_every = payload.get("every", 1)
-                try:
-                    every = int(raw_every) if isinstance(raw_every, (int, str)) and not isinstance(raw_every, bool) else -1
-                except (TypeError, ValueError):
-                    every = -1
-                batch = P6FinancialPeriodBatch(
-                    scope=BackendScope(context.tenant_id, context.project_id, context.revision),
-                    batch_start=str(payload.get("batch_start", "")),
-                    batch_end=str(payload.get("batch_end", "")),
-                    interval=str(payload.get("interval", "")),
-                    every=every,
-                    ends_on=str(payload.get("ends_on", "")),
-                )
-                try:
-                    return self._json(
-                        200, self._p6_financial_period_api.create_batch(batch, auth_context=auth)
-                    )
-                except P6FinancialPeriodPersistenceError as exc:
-                    # p. 56 twice over: the cadence has to be expressible in the
-                    # dialog, and no generated period may overlap the register.
-                    if str(exc) == "OVERLAPPING_FINANCIAL_PERIOD":
-                        return self._error(
-                            409, str(exc), "error.p6.financial_period.overlaps"
-                        )
-                    return self._error(
-                        400, str(exc), "error.p6.financial_period.batch_invalid"
-                    )
-                except (TypeError, ValueError) as exc:
-                    return self._error(
-                        400, _stable_error_code(exc, "P6_FINANCIAL_PERIOD_REQUEST_INVALID"),
-                        "error.request.invalid",
-                    )
             if method == "POST" and path.startswith("/api/projects/") and path.endswith("/p6/financial-periods"):
                 if self._p6_financial_period_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
@@ -1746,20 +1695,149 @@ class ProjectLifecycleHttpRoutes:
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
             if (
+                method == "POST"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods/batch")
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods -> Batch Create (Help printed p.23).
+                suffix = "/p6/financial-periods/batch"
+                project_id = path[len("/api/projects/") : -len(suffix)].rstrip("/")
+                if not project_id:
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError:
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                if not isinstance(payload, dict):
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                request = P6FinancialPeriodBatchRequest(
+                    start_date=payload.get("start_date", ""),
+                    end_date=payload.get("end_date", ""),
+                    unit=payload.get("unit", ""),
+                    interval=payload.get("interval", 1),
+                    ends_on=payload.get("period_ends_on"),
+                )
+                try:
+                    result = self._p6_financial_period_api.batch_create(
+                        BackendScope(context.tenant_id, context.project_id, context.revision),
+                        request,
+                        auth_context=auth,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    if code == "OVERLAPPING_FINANCIAL_PERIOD":
+                        # p.23 repeats the p.22 range rule, and a clash refuses the
+                        # whole batch, so the window needs the conflict itself.
+                        return self._error(
+                            409, code, "error.p6.financial_period.overlapping"
+                        )
+                    # The Batch Create section names one field per refusal (p.23), so
+                    # the collapsed request-invalid answer still carries which field
+                    # the dialog has to mark.
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID",
+                        "error.request.invalid",
+                        {"reason": code},
+                    )
+                except (TypeError, ValueError):
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                return self._json(200, result)
+            if (
                 method == "DELETE"
                 and path.startswith("/api/projects/")
-                and "/p6/financial-periods" in path
+                and "/p6/financial-periods/" in path
+                and self._p6_financial_period_api is not None
             ):
-                # Admin, Financial Period Calendars, select a period, Delete
-                # (G57530-01 p. 57). A bare collection DELETE carries period_ids
-                # because the dialog deletes the selected rows in one action, and
-                # p. 57 makes that batch all-or-nothing.
-                if self._p6_financial_period_api is None:
+                # Admin, Financial Periods -> Delete (Help printed p.24).
+                if self._p6_activity_period_actual_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
-                prefix, tail = path.split("/p6/financial-periods", 1)
-                project_id = prefix[len("/api/projects/"):]
-                period_id = unquote(tail.strip("/"))
-                if not project_id or "/" in period_id:
+                prefix, period_id = path.split("/p6/financial-periods/", 1)
+                project_id = prefix[len("/api/projects/") :].rstrip("/")
+                period_id = unquote(period_id).strip()
+                if not project_id or not period_id:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+
+                def period_holds_actuals(requested: BackendScope, wanted: str) -> bool:
+                    # p.24 refuses the delete while the period carries past period
+                    # actuals, so an unreadable actuals store must not let the row go.
+                    rows = self._p6_activity_period_actual_api.list(
+                        requested, period_id=wanted, auth_context=auth
+                    )
+                    return bool(rows)
+
+                try:
+                    result = self._p6_financial_period_api.delete(
+                        scope,
+                        period_id,
+                        auth_context=auth,
+                        contains_actuals=period_holds_actuals,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+                        # G57530-01 p. 57 refuses one named period, so the answer
+                        # carries which row the dialog has to leave selected.
+                        return self._error(
+                            409,
+                            code,
+                            "error.p6.financial_period.has_period_actuals",
+                            {"period_id": period_id},
+                        )
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                except (TypeError, ValueError):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                if not result["deleted"]:
+                    return self._error(404, "P6_FINANCIAL_PERIOD_NOT_FOUND", "error.p6.financial_period.not_found")
+                return self._json(200, result)
+            if (
+                method == "DELETE"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods")
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods → several periods selected, then Delete
+                # (Help printed p.24): "none of the financial periods will be deleted
+                # if any period contains past period actual data", so the answer is
+                # the whole selection or nothing, never a surviving half.
+                if self._p6_activity_period_actual_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                project_id = path[len("/api/projects/") : -len("/p6/financial-periods")].rstrip("/")
+                if not project_id:
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
                 try:
                     context = self._api.open_project(session_id, project_id, now=now).context
@@ -1773,48 +1851,208 @@ class ProjectLifecycleHttpRoutes:
                     payload = json.loads(body.decode("utf-8") or "{}")
                 except json.JSONDecodeError:
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
-                if not isinstance(payload, dict):
+                wanted = payload.get("period_ids") if isinstance(payload, dict) else None
+                if not isinstance(wanted, list) or not wanted or not all(
+                    isinstance(item, str) and item.strip() for item in wanted
+                ):
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
-                scope = BackendScope(
-                    context.tenant_id, context.project_id, context.revision
-                )
+                scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+
+                def selected_holds_actuals(requested: BackendScope, period_id: str) -> bool:
+                    # Same guard the single delete runs: an unreadable actuals store
+                    # must not let a period go.
+                    rows = self._p6_activity_period_actual_api.list(
+                        requested, period_id=period_id, auth_context=auth
+                    )
+                    return bool(rows)
+
                 try:
-                    if period_id:
-                        deleted = self._p6_financial_period_api.delete(
-                            scope, period_id, auth_context=auth
+                    result = self._p6_financial_period_api.delete_batch(
+                        scope,
+                        [str(item).strip() for item in wanted],
+                        auth_context=auth,
+                        contains_actuals=selected_holds_actuals,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+                        return self._error(409, code, "error.p6.financial_period.has_period_actuals")
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    if code == "P6_FINANCIAL_PERIOD_NOT_FOUND":
+                        return self._error(404, code, "error.p6.financial_period.not_found")
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                except (TypeError, ValueError):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
+            if (
+                path.startswith("/api/projects/")
+                and "/p6/financial-period-calendar" in path
+                and self._p6_financial_period_calendar_api is not None
+            ):
+                # Admin, Financial Period Calendars (Help printed p.21: Add, a
+                # Financial Period Calendar Name field, the Default option) plus the
+                # Ch.14 Assign Financial Period Calendars dialog box. The register
+                # belongs to the organization, so it is reached through the project
+                # the Administration window is open on but keyed by tenant; the
+                # singular path is the one calendar a given project uses.
+                register_path = "/p6/financial-period-calendars"
+                in_force_path = "/p6/financial-period-calendar"
+                route_path = urlsplit(path).path
+                rest = route_path[len("/api/projects/") :]
+                project_id = unquote(
+                    rest.split("/p6/financial-period-calendar", 1)[0]
+                ).rstrip("/")
+                suffix_path = rest[len(project_id) :]
+                if not project_id or not suffix_path.startswith(in_force_path):
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                is_register = suffix_path.startswith(register_path)
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                tail = suffix_path[len(register_path if is_register else in_force_path) :]
+                parts = [unquote(part) for part in tail.strip("/").split("/") if part]
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+                    if not isinstance(payload, dict):
+                        raise ValueError("invalid payload")
+                except json.JSONDecodeError:
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+                calendar_api = self._p6_financial_period_calendar_api
+                tenant_id = context.tenant_id
+
+                def calendar_holds_periods(requested_tenant: str, requested_calendar: str) -> bool:
+                    # A calendar is the thing the project's periods are cut along
+                    # (p.24 sends the user to "the financial period calendar containing
+                    # the period you want to delete"). While the window's project still
+                    # lists periods, the calendar behind them is not disposable.
+                    return bool(
+                        self._p6_financial_period_api is not None
+                        and self._p6_financial_period_api.list(
+                            BackendScope(tenant_id, context.project_id, context.revision),
+                            auth_context=auth,
                         )
-                        if deleted is None:
+                    )
+
+                def calendar_error(exc: Exception) -> tuple[int, dict[str, object], bytes]:
+                    code = str(exc)
+                    if code == "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND":
+                        return self._error(
+                            404, code, "error.p6.financial_period_calendar.not_found"
+                        )
+                    if code in {
+                        "FINANCIAL_PERIOD_CALENDAR_IN_USE",
+                        "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS",
+                    }:
+                        return self._error(
+                            409, code, "error.p6.financial_period_calendar.in_use"
+                        )
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+
+                try:
+                    if is_register and method == "GET" and not parts:
+                        return self._json(
+                            200, calendar_api.list(tenant_id, auth_context=auth)
+                        )
+                    if is_register and method == "GET" and len(parts) == 1:
+                        result = calendar_api.get(
+                            tenant_id, parts[0], auth_context=auth
+                        )
+                        if result is None:
                             return self._error(
                                 404,
-                                "P6_FINANCIAL_PERIOD_NOT_FOUND",
-                                "error.p6.financial_period.not_found",
+                                "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND",
+                                "error.p6.financial_period_calendar.not_found",
                             )
-                        return self._json(200, deleted)
-                    raw_ids = payload.get("period_ids")
-                    if not isinstance(raw_ids, list) or not raw_ids or any(
-                        not isinstance(item, str) or not item.strip() for item in raw_ids
-                    ):
-                        raise ValueError("INVALID_PERIOD_IDS")
-                    return self._json(
-                        200,
-                        self._p6_financial_period_api.delete_many(
-                            scope, tuple(raw_ids), auth_context=auth
-                        ),
-                    )
-                except P6FinancialPeriodDeletionBlocked as exc:
-                    return self._error(
-                        409, "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS",
-                        "error.p6.financial_period.has_period_actuals",
-                        {"period_id": exc.period_id},
-                    )
-                except P6FinancialPeriodPersistenceError as exc:
-                    if str(exc) == "FINANCIAL_PERIOD_NOT_FOUND":
-                        return self._error(
-                            404, str(exc), "error.p6.financial_period.not_found"
+                        return self._json(200, result)
+                    if is_register and method in {"POST", "PUT"} and len(parts) <= 1:
+                        calendar_id = str(
+                            (parts[0] if parts else payload.get("calendar_id", ""))
+                        ).strip()
+                        if "is_default" in payload:
+                            is_default = payload["is_default"]
+                            if not isinstance(is_default, bool):
+                                raise ValueError("INVALID_DEFAULT_FLAG")
+                        else:
+                            # p.22 step 2 is a Modify of the selected row: a body that
+                            # names only a new title leaves its Default box alone.
+                            stored = calendar_api.get(tenant_id, calendar_id, auth_context=auth)
+                            is_default = bool(
+                                stored and stored["financial_period_calendar"]["is_default"]
+                            )
+                        return self._json(
+                            200,
+                            calendar_api.save(
+                                P6FinancialPeriodCalendar(
+                                    tenant_id, calendar_id, str(payload.get("name", "")), is_default
+                                ),
+                                auth_context=auth,
+                            ),
                         )
+                    if is_register and method == "DELETE" and len(parts) == 1:
+                        result = calendar_api.delete(
+                            tenant_id,
+                            parts[0],
+                            auth_context=auth,
+                            has_periods=calendar_holds_periods,
+                        )
+                        if not result["deleted"]:
+                            return self._error(
+                                404,
+                                "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND",
+                                "error.p6.financial_period_calendar.not_found",
+                            )
+                        return self._json(200, result)
+                    if not is_register and method == "GET" and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.effective(
+                                tenant_id, context.project_id, auth_context=auth
+                            ),
+                        )
+                    if not is_register and method in {"PUT", "POST"} and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.assign(
+                                tenant_id,
+                                context.project_id,
+                                str(payload.get("calendar_id", "")).strip(),
+                                auth_context=auth,
+                            ),
+                        )
+                    if not is_register and method == "DELETE" and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.unassign(
+                                tenant_id, context.project_id, auth_context=auth
+                            ),
+                        )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodCalendarError as exc:
+                    return calendar_error(exc)
+                except (TypeError, ValueError):
                     return self._error(
-                        400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid"
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
                     )
+                return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
             if path.startswith("/api/projects/") and "/p6/roles" in path and self._p6_role_api is not None:
                 prefix = "/p6/roles"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
@@ -2694,20 +2932,64 @@ class ProjectLifecycleHttpRoutes:
                     except ValueError as exc:
                         raise ValueError("INVALID_" + field_name.upper()) from exc
 
+                def administration_default_duration() -> tuple[str, str] | None:
+                    # ch. 12 printed p.5 types "a default activity duration" on the
+                    # General tab and its note says the new default "applies only to
+                    # activities added after the change; existing activities are not
+                    # affected", so this is read when a request adds an activity and
+                    # typed no duration at all — never back-filled on a stored row.
+                    # An unset preference (the empty string, D-601) and a failed read
+                    # both return None, which keeps the existing refusal.
+                    if self._administration_api is None:
+                        return None
+                    stored = self._administration_api.preferences(
+                        tenant_id=context.tenant_id,
+                        project_id=context.project_id,
+                        context=auth,
+                    ).get("default_activity_duration", "")
+                    parts = split_activity_duration(stored)
+                    if parts is None:
+                        return None
+                    count, unit = parts
+                    # The activity contract holds a duration as working days or working
+                    # hours only. A week, month, year or minute default would have to be
+                    # converted through the Hours per Time Period factors (ch. 12, Time
+                    # Periods tab), which this step does not read, so it stays unapplied
+                    # rather than being converted with an invented factor.
+                    mapped = {"d": "working-day", "h": "working-hour"}.get(unit)
+                    if mapped is None:
+                        return None
+                    return count, mapped
+
                 def build_activity(
                     activity_id: str,
                     existing: ActivityMaster | None = None,
                 ) -> ActivityMaster:
+                    admin_default = (
+                        administration_default_duration()
+                        if existing is None
+                        and "duration_value" not in payload
+                        and "duration_unit" not in payload
+                        else None
+                    )
                     duration_raw = payload.get(
                         "duration_value",
-                        existing.duration_value if existing is not None else None,
+                        admin_default[0]
+                        if admin_default is not None
+                        else existing.duration_value
+                        if existing is not None
+                        else None,
                     )
                     if isinstance(duration_raw, bool) or duration_raw is None:
                         raise ValueError("INVALID_DURATION_VALUE")
                     duration_value = Decimal(str(duration_raw))
                     duration_unit_raw = payload.get(
                         "duration_unit",
-                        existing.duration_unit.value if existing is not None else None,
+                        admin_default[1]
+                        if admin_default is not None
+                        else existing.duration_unit.value
+                        if existing is not None
+                        else None,
                     )
                     duration_unit = P6ActivityDurationUnit(duration_unit_raw)
                     raw_remaining_duration = payload.get(
@@ -3749,6 +4031,22 @@ class ProjectLifecycleHttpRoutes:
                                 )
                             return self._error(400, code, "error.request.invalid")
 
+                        def administration_invalid_document_types() -> frozenset[str]:
+                            # ch. 12 printed p. 3 and ch. 14 printed p. 108 make the
+                            # Options-tab list the set of types an upload "should not
+                            # accept". A preferences read that is unavailable, or a
+                            # stored list this field would not have accepted, blocks
+                            # nothing: the shipped accept-list decides on its own, the
+                            # same fail-soft shape as the General-tab duration above.
+                            if self._administration_api is None:
+                                return frozenset()
+                            stored = self._administration_api.preferences(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                context=auth,
+                            ).get("invalid_document_types", "")
+                            return parse_invalid_document_types(stored) or frozenset()
+
                         is_content_upload = (
                             method == "POST"
                             and len(parts) == 2
@@ -3796,6 +4094,10 @@ class ProjectLifecycleHttpRoutes:
                                     context=auth,
                                     actor_id=session.user_id,
                                     occurred_at=now,
+                                    # Admin Preferences > Options > Document Security.
+                                    invalid_extensions=(
+                                        administration_invalid_document_types()
+                                    ),
                                 )
                                 if "content" in result:
                                     return self._json(
@@ -5892,46 +6194,23 @@ class ProjectLifecycleHttpRoutes:
                                     expected, int
                                 ):
                                     raise ValueError("INVALID_ADMIN_REVISION")
-                                # "Enable Password Policy" is absent from a payload
-                                # that does not show the checkbox, which means
-                                # "unchanged" rather than "off" (p. 59). The ID
-                                # Lengths tab (p. 39) follows the same rule: a
-                                # payload that does not show a field keeps the
-                                # stored maximum instead of resetting it to 40.
-                                policy_flag = payload.get("password_policy_enabled")
-                                raw_id_lengths = payload.get("id_lengths")
-                                raw_data_limits = payload.get("data_limits")
-                                raw_time_periods = payload.get("time_periods")
-                                if (
-                                    policy_flag is None
-                                    or raw_id_lengths is None
-                                    or raw_data_limits is None
-                                    or raw_time_periods is None
-                                ):
-                                    current = self._administration_api.preferences(
-                                        tenant_id=context.tenant_id,
-                                        project_id=context.project_id,
-                                        context=auth,
-                                    )
-                                    if "code" in current and "category" in current:
-                                        # A failed read is not an empty tab.
-                                        # Saving defaults over it would clear a
-                                        # maximum the operator never touched.
-                                        return _admin_reply(current)
-                                    if policy_flag is None:
-                                        policy_flag = current.get(
-                                            "password_policy_enabled", False
-                                        )
-                                    if raw_id_lengths is None:
-                                        raw_id_lengths = current.get("id_lengths")
-                                    if raw_data_limits is None:
-                                        raw_data_limits = current.get("data_limits")
-                                    # G57530-01 §4 p. 39 puts the Hours per Time Period
-                                    # section on a third tab of the same dialog, and it
-                                    # follows the rule above: a payload that does not
-                                    # show the tab keeps the stored factors.
-                                    if raw_time_periods is None:
-                                        raw_time_periods = current.get("time_periods")
+                                # A key the body never mentions comes from a dialog
+                                # without that control, so it keeps the stored value
+                                # instead of wiping it: "Enable Password Policy"
+                                # (G57530-01 p. 59), the view currency (§6 p. 52),
+                                # and the three General-tab fields (G57535-02 ch. 12
+                                # p. 5) all follow that rule.
+                                current = self._administration_api.preferences(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    context=auth,
+                                )
+
+                                def _kept(key: str, fallback: object) -> object:
+                                    if key in payload:
+                                        return payload[key]
+                                    return current.get(key, fallback)
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5948,20 +6227,53 @@ class ProjectLifecycleHttpRoutes:
                                         payload.get("wbs_category_name", "")
                                     )
                                     or "Project Phase",
-                                    password_policy_enabled=bool(policy_flag),
+                                    password_policy_enabled=bool(
+                                        _kept("password_policy_enabled", False)
+                                    ),
                                     # §6 view currency; an empty choice means the
                                     # base currency, which is the shipped default.
-                                    view_currency=str(
-                                        payload.get("view_currency", "")
-                                    ).strip().upper(),
+                                    view_currency=(
+                                        str(payload["view_currency"]).strip().upper()
+                                        if "view_currency" in payload
+                                        else str(
+                                            current.get("view_currency", "")
+                                        ).strip().upper()
+                                    ),
+                                    # General tab, ch. 12 p. 5: "/" splits the
+                                    # category from the number in an ID, the week
+                                    # start applies to every calendar, and the
+                                    # duration only seeds activities added later.
+                                    code_separator=str(
+                                        _kept("code_separator", "")
+                                    ).strip(),
+                                    week_start_day=str(
+                                        _kept("week_start_day", "")
+                                    ).strip().lower(),
+                                    default_activity_duration=str(
+                                        _kept("default_activity_duration", "")
+                                    ).strip().lower(),
+                                    # Options tab, ch. 12 p. 3: the list is typed
+                                    # comma-separated, so the stored text keeps its
+                                    # commas and only loses the surrounding space.
+                                    invalid_document_types=str(
+                                        _kept("invalid_document_types", "")
+                                    ).strip(),
+                                    # The Exception Site List of the same tab (ch. 12
+                                    # printed p. 4, ch. 14 printed p. 62) is a list of
+                                    # rows, not a string, so the kept value is passed
+                                    # through as it is: either the tab's own
+                                    # [{"template", "is_launchable"}] payload or the list
+                                    # this dialog read on GET. validate() refuses a
+                                    # template that breaks a printed rule.
+                                    exception_sites=_kept("exception_sites", []),
                                     id_lengths=IdLengths.merged(
-                                        IdLengths.defaults(), raw_id_lengths
+                                        IdLengths.defaults(), _kept("id_lengths", {})
                                     ),
                                     data_limits=DataLimits.merged(
-                                        DataLimits.defaults(), raw_data_limits
+                                        DataLimits.defaults(), _kept("data_limits", {})
                                     ),
                                     time_periods=TimePeriods.merged(
-                                        TimePeriods.defaults(), raw_time_periods
+                                        TimePeriods.defaults(), _kept("time_periods", {})
                                     ),
                                     revision=expected,
                                 )
@@ -6100,6 +6412,111 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                         actor_id=session.user_id,
                                         occurred_at=now,
+                                    )
+                                )
+                            # ------------------------------------------------ consent
+                            # Admin, Admin Preferences, Consent Notice tab and the
+                            # Status of User Acceptance tab above it (G57535-02 ch.12
+                            # printed pp.2-3, ch.14 printed pp.38, 112, 168).
+                            if method == "GET" and parts == ["consent", "notices"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_notices(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "GET" and parts == ["consent", "status"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_status(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            query.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                    )
+                                )
+                            if method == "GET" and parts == ["consent", "acceptance"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_acceptance_grid(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            query.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "consent"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.save_consent_notice(
+                                        ConsentNotice(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            consent_type=parts[1],
+                                            message=str(payload.get("message", "")),
+                                            is_enabled=bool(
+                                                payload.get("is_enabled", False)
+                                            ),
+                                            revision=expected,
+                                        ),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "POST" and parts == ["consent", "answer"]:
+                                return _admin_reply(
+                                    self._administration_api.record_consent_answer(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        decision=str(payload.get("decision", "")),
+                                        context=auth,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and parts == ["consent", "forget-all"]
+                            ):
+                                api = self._administration_api
+                                return _admin_reply(
+                                    api.forget_all_consent_acceptance(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "POST" and parts == ["consent", "forget"]:
+                                wanted = payload.get("consent_type")
+                                return _admin_reply(
+                                    self._administration_api.forget_consent_answer(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        occurred_at=now,
+                                        consent_type=(
+                                            str(wanted) if wanted else None
+                                        ),
                                     )
                                 )
                             if parts == ["dictionaries"]:

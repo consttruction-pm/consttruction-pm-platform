@@ -591,6 +591,114 @@ def _initialize_administration_currencies(connection: Any) -> None:
     PostgresAdministrationStore(connection).initialize()
 
 
+def _initialize_financial_period_calendars(connection: Any) -> None:
+    """Create the financial period register and the calendar register it hangs on.
+
+    G57535-02 puts both in the same Administration dialog box: Financial Periods
+    (printed pp. 23-24) lists the periods a project is cut into, and Financial
+    Period Calendars (printed p. 21) names the calendar those periods are cut
+    along, one of them Default for the organization. Their DDL lives in the two
+    repositories' idempotent ``initialize()``, and no recorded step ever called
+    them, so a deployed database has neither table: the window lists an empty
+    register instead of the stored rows and every write fails on a missing
+    relation. The period register rides in the same step because a calendar the
+    project's periods do not live in cannot be read back by that dialog.
+    """
+
+    from ..p6_financial_period_calendar_repository import (
+        PostgresP6FinancialPeriodCalendarRepository,
+    )
+    from ..p6_financial_period_repository import PostgresP6FinancialPeriodRepository
+
+    PostgresP6FinancialPeriodRepository(connection).initialize()
+    PostgresP6FinancialPeriodCalendarRepository(connection).initialize()
+
+
+def _initialize_consent_notices(connection: Any) -> None:
+    """Create the consent notice register and the acceptance rows above it.
+
+    G57535-02 keeps both halves in one dialog box: the Consent Notice tab stores
+    the message and the Enable Consent Notice flag of each type (ch.12 printed
+    p.2, ch.14 printed p.38) and the Status of User Acceptance tab reads the
+    answers back, per consent notice type (ch.12 printed p.3, ch.14 printed
+    p.168). Their DDL is the administration store's idempotent ``initialize()``,
+    which no recorded step has called since the acceptance register existed, so a
+    deployed database would answer ``/administration/consent/notices`` with a
+    missing-relation error instead of the five printed types.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
+def _initialize_general_options(connection: Any) -> None:
+    """Add the Admin Options General columns to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 5 lists the General tab fields ("Global Code
+    Separator", "Starting Day of Week", "Activity Duration") and ch. 14 printed
+    pp. 71-72 defines them. Their DDL sits in the administration store's
+    ``initialize()``, which step 36 recorded before these columns existed, and a
+    recorded step is never replayed, so a deployed database would answer
+    ``/administration/preferences`` with a missing-column error. Same shape as the
+    step-33 password-policy column: additive, idempotent, no data loss.
+    """
+
+    for column in ("code_separator", "week_start_day", "default_activity_duration"):
+        try:
+            connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                f" ADD COLUMN IF NOT EXISTS {column} TEXT NOT NULL DEFAULT ''"
+            )
+        except Exception as error:
+            if "already exists" not in str(error).lower():
+                raise
+
+
+def _initialize_document_security(connection: Any) -> None:
+    """Add the Options-tab invalid document type list to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 3 tells the administrator to "type a comma-separated
+    list of file types in the Invalid document types field" on the Options tab, and
+    ch. 14 printed p. 108 defines the same field. The column is absent from every
+    recorded step up to 37, and a recorded step is never replayed, so a deployed
+    database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as step 37: additive, idempotent, no data loss.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS invalid_document_types TEXT NOT NULL DEFAULT ''"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
+def _initialize_exception_sites(connection: Any) -> None:
+    """Add the Options-tab Exception Site List to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 4 gives the tab its list ("Marked websites are
+    launchable by users"), and ch. 14 printed p. 62 repeats the same field
+    definitions. The rows are a list of templates rather than one scalar, so the
+    column holds the tab's order as a JSON array with "[]" for the administrator who
+    has no list at all - the state that launches nothing. Every recorded step up to 38
+    predates the column, and a recorded step is never replayed, so a deployed database
+    would answer ``/administration/preferences`` with a missing-column error. Same
+    shape as step 38: additive, idempotent, no data loss.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS exception_sites TEXT NOT NULL DEFAULT '[]'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -789,6 +897,36 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-currencies",
         1,
         _initialize_administration_currencies,
+    ),
+    MigrationStep(
+        35,
+        "project-administration-financial-periods",
+        1,
+        _initialize_financial_period_calendars,
+    ),
+    MigrationStep(
+        36,
+        "project-administration-consent-notices",
+        1,
+        _initialize_consent_notices,
+    ),
+    MigrationStep(
+        37,
+        "project-administration-general-options",
+        1,
+        _initialize_general_options,
+    ),
+    MigrationStep(
+        38,
+        "project-administration-document-security",
+        1,
+        _initialize_document_security,
+    ),
+    MigrationStep(
+        39,
+        "project-administration-exception-sites",
+        1,
+        _initialize_exception_sites,
     ),
 )
 

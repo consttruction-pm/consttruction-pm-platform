@@ -667,6 +667,7 @@ def test_pipeline_declines_when_a_pool_is_already_active(single_calendar_registr
         ts._FLOAT_POOL_GUARD.release()
 
 
+@requires_fork
 def test_budget_admission_caps_the_pipeline_children(
     single_calendar_registry, pipeline_counter
 ):

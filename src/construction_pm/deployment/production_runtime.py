@@ -70,7 +70,7 @@ from ..p6_time_periods import (
 )
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
-from ..security_profiles import SecurityProfileService, SecurityProfileStore
+from ..security_profiles import Actor, SecurityProfileService, SecurityProfileStore
 from ..user_directory import UserDirectoryService, UserDirectoryStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
@@ -184,6 +184,11 @@ from ..p6_activity_period_actual_repository import (
     PostgresP6ActivityPeriodActualRepository,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI
+from ..p6_financial_period_calendar_api import P6FinancialPeriodCalendarAPI
+from ..p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendarApplicationService,
+    PostgresP6FinancialPeriodCalendarRepository,
+)
 from ..p6_financial_period_repository import (
     P6FinancialPeriodApplicationService,
     PostgresP6FinancialPeriodRepository,
@@ -1142,10 +1147,23 @@ class ProductionRuntime:
                 financial_period_repository, transaction_manager
             ),
             policy,
-            # G57530-01 p. 57 keeps a period that still carries past period
-            # actuals, so the delete paths are given the same actuals store the
-            # Progress entry path writes and Earned Value measures against.
-            period_actuals=activity_period_actuals,
+        )
+        # Admin, Financial Period Calendars (Help printed p.21) and the Ch.14
+        # Assign Financial Period Calendars dialog. Without this kwarg every
+        # /p6/financial-period-calendar* route answers ROUTE_NOT_FOUND in the
+        # deployed app even though the Administration window shows the tab, and
+        # printed p.24 gates the register by a named global privilege, so the
+        # security-profile service the Admin > Users window writes through has to
+        # answer that question here rather than the coarse role alone.
+        p6_financial_period_calendar_api = P6FinancialPeriodCalendarAPI(
+            P6FinancialPeriodCalendarApplicationService(
+                PostgresP6FinancialPeriodCalendarRepository(connection),
+                transaction_manager,
+            ),
+            policy,
+            lambda context, key: administration_api.security_write_allowed(
+                Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+            ),
         )
         earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
             P6EarnedValuePeriodSeriesService(
@@ -1332,6 +1350,9 @@ class ProductionRuntime:
             # Value series share the persistent period register; the same
             # repository backs both APIs above.
             p6_financial_period_api=p6_financial_period_api,
+            # The calendar register of the same dialog box, including the project
+            # assignment Ch.14 writes.
+            p6_financial_period_calendar_api=p6_financial_period_calendar_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.

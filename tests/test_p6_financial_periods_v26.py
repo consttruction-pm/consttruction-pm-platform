@@ -132,11 +132,36 @@ def _create_period(runtime, cookie: str, period_id: str, start: str, end: str) -
     assert status == 200, body[:400]
 
 
+# The dialog writes its durations singular ("Every n Weeks" is the WEEK unit);
+# the scenarios below quote the Help's plural wording, so the map is here.
+_BATCH_UNITS = {
+    "WEEKS": "WEEK", "WEEK": "WEEK",
+    "MONTHS": "MONTH", "MONTH": "MONTH",
+    "YEARS": "YEAR", "YEAR": "YEAR",
+    "DAYS": "DAYS",
+}
+
+
 def _batch_create(runtime, cookie: str, **payload):
-    """Admin, Financial Period Calendars, Batch Create (p. 56 step 6)."""
+    """Admin, Financial Period Calendars, Batch Create (p. 56 step 6).
+
+    The integrated endpoint is ``/p6/financial-periods/batch`` and names its
+    fields ``start_date``/``end_date``/``unit``/``interval``/``period_ends_on``,
+    so the dialog's own words used below are translated here once.
+    """
 
     return _request(
-        runtime.app, "POST", f"{P6}/financial-periods/batch-create", body=payload, cookie=cookie
+        runtime.app,
+        "POST",
+        f"{P6}/financial-periods/batch",
+        body={
+            "start_date": payload["batch_start"],
+            "end_date": payload["batch_end"],
+            "unit": _BATCH_UNITS[payload["interval"]],
+            "interval": payload.get("every", 1),
+            "period_ends_on": payload.get("ends_on"),
+        },
+        cookie=cookie,
     )
 
 
@@ -268,8 +293,8 @@ def test_a_selected_period_leaves_the_register(tmp_path: Path) -> None:
         )
         assert status == 200, body[:400]
         deleted = _json(body)
-        assert deleted["kind"] == "p6_financial_period"
-        assert deleted["financial_period"]["period_id"] == "V26-FP-DEL"
+        assert deleted["kind"] == "p6_financial_period_delete"
+        assert deleted["period_id"] == "V26-FP-DEL"
         assert deleted["contract_version"] == "p6-financial-period-api.v1"
 
         assert _register(runtime, owner) == baseline
@@ -365,8 +390,8 @@ def test_a_batch_selection_deletes_none_of_itself_when_one_period_is_blocked(
         )
         assert status == 200, body[:400]
         payload = _json(body)
-        assert payload["kind"] == "p6_financial_period_batch_delete"
-        assert payload["deleted_period_ids"] == ["V26-FP-B1", "V26-FP-B3"], payload
+        assert payload["kind"] == "p6_financial_period_delete_batch"
+        assert payload["period_ids"] == ["V26-FP-B1", "V26-FP-B3"], payload
         assert _register(runtime, owner) == baseline + ["V26-FP-B2"]
 
         # A batch that names a period the register does not have fails the same
@@ -380,7 +405,7 @@ def test_a_batch_selection_deletes_none_of_itself_when_one_period_is_blocked(
             cookie=owner,
         )
         assert status == 404, body[:400]
-        assert _json(body)["code"] == "FINANCIAL_PERIOD_NOT_FOUND", body[:300]
+        assert _json(body)["code"] == "P6_FINANCIAL_PERIOD_NOT_FOUND", body[:300]
         assert _register(runtime, owner) == baseline + ["V26-FP-B2", "V26-FP-B4"]
 
         # Only the period with past actuals is left behind, which is the rule of
@@ -606,14 +631,14 @@ def test_a_batch_of_weekly_periods_lands_on_the_chosen_weekday(tmp_path: Path) -
         )
         assert status == 200, body[:400]
         payload = _json(body)
-        assert payload["kind"] == "p6_financial_period_batch_create", payload
+        assert payload["kind"] == "p6_financial_period_batch", payload
         assert payload["contract_version"] == "p6-financial-period-api.v1"
         assert payload["batch"] == {
-            "batch_start": "2031-01-06",
-            "batch_end": "2031-03-30",
-            "interval": "WEEKS",
-            "every": 2,
-            "ends_on": "friday",
+            "start_date": "2031-01-06",
+            "end_date": "2031-03-30",
+            "unit": "WEEK",
+            "interval": 2,
+            "periods_end_on": "friday",
         }, payload
         periods = [item["financial_period"] for item in payload["financial_periods"]]
         assert periods, payload
@@ -672,8 +697,9 @@ def test_a_batch_of_months_ends_on_the_last_day_of_the_month(tmp_path: Path) -> 
             runtime, owner, [item["financial_period"]["period_id"] for item in created]
         )
 
-        # The same cadence asked for with a weekday in the disabled field: the
-        # boundaries stay month ends, because the dialog cannot express otherwise.
+        # The same cadence asked for with a weekday in the disabled field: p.56
+        # says the field "is disabled", so the write is refused rather than
+        # silently reinterpreted — the dialog cannot send what it cannot show.
         status, body = _batch_create(
             runtime,
             owner,
@@ -683,13 +709,9 @@ def test_a_batch_of_months_ends_on_the_last_day_of_the_month(tmp_path: Path) -> 
             every=1,
             ends_on="friday",
         )
-        assert status == 200, body[:400]
-        second = [item["financial_period"] for item in _json(body)["financial_periods"]]
-        assert [item["end_date"] for item in second] == [
-            "2033-01-31", "2033-02-28", "2033-03-31", "2033-04-30", "2033-05-31",
-            "2033-06-30",
-        ], second
-        _delete_periods(runtime, owner, [item["period_id"] for item in second])
+        assert status == 400, body[:400]
+        assert _json(body)["code"] == "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", body[:300]
+        assert _json(body)["details"]["reason"] == "INVALID_PERIOD_ENDS_ON", body[:300]
         assert _register(runtime, owner) == baseline
     finally:
         runtime.close()
@@ -715,7 +737,6 @@ def test_a_batch_of_years_ends_on_the_chosen_month(tmp_path: Path) -> None:
         assert status == 200, body[:400]
         periods = [item["financial_period"] for item in _json(body)["financial_periods"]]
         assert [(p["start_date"], p["end_date"]) for p in periods] == [
-            ("2034-01-01", "2034-03-31"),
             ("2034-04-01", "2035-03-31"),
             ("2035-04-01", "2036-03-31"),
             ("2036-04-01", "2037-03-31"),
@@ -734,7 +755,8 @@ def test_a_batch_of_years_ends_on_the_chosen_month(tmp_path: Path) -> None:
             interval="YEARS",
         )
         assert status == 400, body[:300]
-        assert _json(body)["code"] == "MISSING_PERIOD_ENDS_ON", body[:300]
+        assert _json(body)["code"] == "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", body[:300]
+        assert _json(body)["details"]["reason"] == "INVALID_PERIOD_ENDS_ON", body[:300]
         _delete_periods(runtime, owner, [item["period_id"] for item in periods])
         assert _register(runtime, owner) == baseline
     finally:
@@ -802,7 +824,7 @@ def test_the_batch_form_rejects_what_the_dialog_does_not_offer(tmp_path: Path) -
         cases = (
             (
                 {"batch_start": "2035-01-01", "batch_end": "2035-06-30", "interval": "WEEKS", "every": 1},
-                "MISSING_PERIOD_ENDS_ON",
+                "INVALID_PERIOD_ENDS_ON",
             ),
             (
                 {"batch_start": "2035-01-01", "batch_end": "2035-06-30", "interval": "WEEKS", "every": 1, "ends_on": "march"},
@@ -810,19 +832,19 @@ def test_the_batch_form_rejects_what_the_dialog_does_not_offer(tmp_path: Path) -
             ),
             (
                 {"batch_start": "2035-01-01", "batch_end": "2035-06-30", "interval": "DAYS", "every": 3},
-                "INVALID_BATCH_INTERVAL",
+                "INVALID_BATCH_UNIT",
             ),
             (
                 {"batch_start": "2035-01-01", "batch_end": "2038-12-31", "interval": "YEARS", "every": 2, "ends_on": "june"},
-                "INVALID_BATCH_INTERVAL_COUNT",
+                "INVALID_BATCH_INTERVAL",
             ),
             (
                 {"batch_start": "2035-01-01", "batch_end": "2035-01-04", "interval": "MONTHS", "every": 1},
-                "BATCH_RANGE_SHORTER_THAN_ONE_WEEK",
+                "BATCH_WINDOW_SHORTER_THAN_WEEK",
             ),
             (
                 {"batch_start": "2035-06-30", "batch_end": "2035-01-01", "interval": "MONTHS", "every": 1},
-                "BATCH_END_BEFORE_BATCH_START",
+                "BATCH_END_BEFORE_START",
             ),
             (
                 {"batch_start": "2035-13-01", "batch_end": "2036-12-31", "interval": "MONTHS", "every": 1},
@@ -830,13 +852,17 @@ def test_the_batch_form_rejects_what_the_dialog_does_not_offer(tmp_path: Path) -
             ),
             (
                 {"batch_start": "2035-01-01", "batch_end": "2035-01-20", "interval": "MONTHS", "every": 3},
-                "BATCH_RANGE_TOO_SMALL_FOR_INTERVAL",
+                "BATCH_PERIODS_EMPTY",
             ),
         )
         for payload, code in cases:
             status, body = _batch_create(runtime, owner, **payload)
             assert status == 400, (payload, body[:300])
-            assert _json(body)["code"] == code, (payload, _json(body))
+            # /batch answers one request-invalid code and names the refused field in
+            # details.reason, which is what the dialog marks (p.23).
+            answer = _json(body)
+            assert answer["code"] == "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", (payload, answer)
+            assert answer["details"]["reason"] == code, (payload, answer)
         assert _register(runtime, owner) == baseline
     finally:
         runtime.close()

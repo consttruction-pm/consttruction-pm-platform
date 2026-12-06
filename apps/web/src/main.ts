@@ -126,7 +126,7 @@ import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import { loadPreferences, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
@@ -236,6 +236,10 @@ const activeCostAccountsInflight = new Set<string>();
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
 const activeProjectDataDateInflight = new Set<string>();
+/** Admin Preferences General tab default activity duration, read per project. */
+let activeActivityDurationDefault = "";
+let activeActivityDurationDefaultProjectId: string | null = null;
+const activeActivityDurationDefaultInflight = new Set<string>();
 /**
  * Baseline windows of the open project, read from the selected stored baseline
  * through the comparison endpoint. The browser projects these dates into the
@@ -3822,6 +3826,7 @@ function renderApp(
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     dataDate: projectDataDate,
+    activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
     canAdminister: canAdministerProject(activeWorkspaceRoles),
@@ -4796,6 +4801,13 @@ function renderApp(
       locale: state.locale,
       canAdmin: canAdministerProject(activeWorkspaceRoles),
       initialTab: pendingAdminTab ?? undefined,
+      // The General tab is the only place these defaults change, so the cached
+      // copy is dropped here and read back from the server (ch. 12 printed p. 5:
+      // the new duration "applies only to activities added after the change").
+      onPreferencesSaved: () => {
+        activeActivityDurationDefaultProjectId = null;
+        void loadActiveActivityDurationDefault(container, state.context);
+      },
     });
     pendingAdminTab = null;
   }
@@ -5058,6 +5070,48 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
 
 function activeProjectDataDateFor(projectId: string): string | null {
   return activeProjectDataDateProjectId === projectId ? activeProjectDataDate : null;
+}
+
+/**
+ * Reads the General tab default activity duration from the Admin Preferences row
+ * the server owns. ch. 12 printed p. 5 makes it "the default activity duration for
+ * new activities added in all projects", so the Add Activity form starts from it;
+ * a refused read or an unset field leaves the form's own starting value rather than
+ * inventing a duration (Decision Register D-603).
+ */
+async function loadActiveActivityDurationDefault(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeActivityDurationDefaultInflight.has(projectId)) return;
+  activeActivityDurationDefaultInflight.add(projectId);
+  try {
+    const result = await loadPreferences(
+      new FetchApiTransport(window.location.origin),
+      context,
+    );
+    if (!result.ok) return;
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    if (
+      activeActivityDurationDefaultProjectId === projectId &&
+      activeActivityDurationDefault === result.data.defaultActivityDuration
+    ) {
+      return;
+    }
+    activeActivityDurationDefault = result.data.defaultActivityDuration;
+    activeActivityDurationDefaultProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeActivityDurationDefaultInflight.delete(projectId);
+  }
+}
+
+function activeActivityDurationDefaultFor(projectId: string): string {
+  return activeActivityDurationDefaultProjectId === projectId
+    ? activeActivityDurationDefault
+    : "";
 }
 
 function baselineScopeKey(context: ProjectContext): string {
@@ -5325,6 +5379,7 @@ function renderBootstrapState(
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
     void loadActiveProjectDataDate(container, state.context);
+    void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);
     void loadActiveAssignmentPeriods(container, state.context);
     return;

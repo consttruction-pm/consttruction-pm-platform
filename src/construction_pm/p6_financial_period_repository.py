@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-import calendar
 import sqlite3
 from dataclasses import dataclass
-from datetime import date, timedelta
-from typing import Protocol
+from datetime import date
+from typing import TYPE_CHECKING, Callable, Iterable, Protocol
 
 from .backend_p0.models import BackendScope, MAX_SAFE_REVISION
+
+if TYPE_CHECKING:  # pragma: no cover - import cycle guard only
+    from .p6_financial_period_batch import P6FinancialPeriodBatchRequest
 
 
 class P6FinancialPeriodPersistenceError(ValueError):
@@ -55,196 +57,21 @@ class P6FinancialPeriod:
             raise P6FinancialPeriodPersistenceError("END_DATE_BEFORE_START_DATE")
 
 
-def _ranges_overlap(a_start: str, a_end: str, b_start: str, b_end: str) -> bool:
-    """G57530-01 pp. 56-57: "The start and end dates of a financial period cannot
-    overlap existing financial period dates." ISO dates order lexicographically."""
-
-    return a_start <= b_end and b_start <= a_end
-
-
-# --------------------------------------------------------------------------- #
-# Batch Create Financial Periods (G57530-01 p. 56)
-# --------------------------------------------------------------------------- #
-
-# The dialog offers exactly three durations, together with a Period Ends On picker
-# whose contents depend on which one is selected.
-BATCH_INTERVAL_WEEKS = "WEEKS"
-BATCH_INTERVAL_MONTHS = "MONTHS"
-BATCH_INTERVAL_YEARS = "YEARS"
-BATCH_INTERVALS = (BATCH_INTERVAL_WEEKS, BATCH_INTERVAL_MONTHS, BATCH_INTERVAL_YEARS)
-
-_WEEKDAY_NAMES = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-_MONTH_NAMES = (
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-)
-
-# p. 56: "When creating a batch of financial periods, the financial periods must be
-# at least one week in duration."
-MIN_PERIOD_DAYS = 7
-
-
-def _iso_batch_date(value: object, code: str) -> date:
-    if not isinstance(value, str) or not value.strip():
-        raise P6FinancialPeriodPersistenceError(code)
-    try:
-        parsed = date.fromisoformat(value.strip())
-    except ValueError as exc:
-        raise P6FinancialPeriodPersistenceError(code) from exc
-    if parsed.isoformat() != value.strip():
-        raise P6FinancialPeriodPersistenceError(code)
-    return parsed
-
-
-def _month_end(year: int, month: int) -> date:
-    return date(year, month, calendar.monthrange(year, month)[1])
-
-
-def _first_of_month_after(anchor: date, months: int) -> date:
-    """The first day of the month that is ``months`` after ``anchor``'s month."""
-
-    total = anchor.year * 12 + anchor.month - 1 + months
-    return date(total // 12, total % 12 + 1, 1)
-
-
-def _weekday_slot(name: str) -> int:
-    try:
-        return _WEEKDAY_NAMES.index(name.strip().lower())
-    except ValueError as exc:
-        raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ENDS_ON") from exc
-
-
-def _month_slot(name: str) -> int:
-    try:
-        return _MONTH_NAMES.index(name.strip().lower())
-    except ValueError as exc:
-        raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ENDS_ON") from exc
-
-
-@dataclass(frozen=True)
-class P6FinancialPeriodBatch:
-    """The Batch Create Financial Periods section of the dialog (p. 56).
-
-    Batch Start Date, Batch End Date, one of Every n Weeks / Every n Months /
-    Every Year, and Period Ends On, which the guide describes as a weekday for
-    weeks, a month for years, and disabled for months.
-    """
-
-    scope: BackendScope
-    batch_start: str
-    batch_end: str
-    interval: str
-    every: int = 1
-    ends_on: str = ""
-
-    @property
-    def normalized_interval(self) -> str:
-        return (self.interval or "").strip().upper()
-
-    def validate(self) -> None:
-        self.scope.validate()
-        start = _iso_batch_date(self.batch_start, "INVALID_BATCH_START_DATE")
-        end = _iso_batch_date(self.batch_end, "INVALID_BATCH_END_DATE")
-        interval = self.normalized_interval
-        if interval not in BATCH_INTERVALS:
-            raise P6FinancialPeriodPersistenceError("INVALID_BATCH_INTERVAL")
-        if isinstance(self.every, bool) or not isinstance(self.every, int) or self.every < 1:
-            raise P6FinancialPeriodPersistenceError("INVALID_BATCH_INTERVAL_COUNT")
-        if interval == BATCH_INTERVAL_YEARS and self.every != 1:
-            # Step 4 says "Select Every Year to make each financial period in the
-            # batch one year long": that option carries no count (p. 56).
-            raise P6FinancialPeriodPersistenceError("INVALID_BATCH_INTERVAL_COUNT")
-        if end < start:
-            raise P6FinancialPeriodPersistenceError("BATCH_END_BEFORE_BATCH_START")
-        if (end - start).days + 1 < MIN_PERIOD_DAYS:
-            raise P6FinancialPeriodPersistenceError("BATCH_RANGE_SHORTER_THAN_ONE_WEEK")
-        picker = (self.ends_on or "").strip()
-        if interval == BATCH_INTERVAL_MONTHS:
-            # Period Ends On is disabled for months, so no value is expected and
-            # none is required.
-            return
-        if not picker:
-            raise P6FinancialPeriodPersistenceError("MISSING_PERIOD_ENDS_ON")
-        if interval == BATCH_INTERVAL_WEEKS:
-            _weekday_slot(picker)
-        else:
-            _month_slot(picker)
-
-    def _month_cadence_end(self, start: date) -> date:
-        first = _first_of_month_after(start, self.every - 1)
-        return _month_end(first.year, first.month)
-
-    def _period_end(self, start: date, interval: str) -> date:
-        picker = (self.ends_on or "").strip()
-        if interval == BATCH_INTERVAL_WEEKS:
-            # Each period is n weeks long and ends on the chosen weekday; the first
-            # one of the batch begins at Batch Start Date, so it absorbs whatever
-            # stands between that date and the cadence.
-            target = _weekday_slot(picker)
-            end = start + timedelta(days=7 * self.every - 1)
-            return end + timedelta(days=(target - end.weekday()) % 7)
-        if interval == BATCH_INTERVAL_MONTHS:
-            # "each financial period will end on the last day of the month".
-            end = self._month_cadence_end(start)
-            while (end - start).days + 1 < MIN_PERIOD_DAYS:
-                end = self._month_cadence_end(end + timedelta(days=1))
-            return end
-        month = _month_slot(picker) + 1
-        end = _month_end(start.year, month)
-        while end < start or (end - start).days + 1 < MIN_PERIOD_DAYS:
-            end = _month_end(end.year + 1, month)
-        return end
-
-    def expand(self) -> tuple[tuple[str, str], ...]:
-        """Every period the Batch Create button would add, in date order.
-
-        Periods run forward from Batch Start Date and stop at Batch End Date. Each
-        one is exactly the chosen interval - n weeks, n calendar months, or one year
-        - except the first, which carries the remainder before the cadence settles
-        and is never shorter than the week the guide demands. A trailing fragment is
-        dropped rather than created, because a period that breaks its own interval
-        contradicts step 4.
-        """
-
-        self.validate()
-        interval = self.normalized_interval
-        cursor = _iso_batch_date(self.batch_start, "INVALID_BATCH_START_DATE")
-        limit = _iso_batch_date(self.batch_end, "INVALID_BATCH_END_DATE")
-        periods: list[tuple[date, date]] = []
-        while True:
-            end = self._period_end(cursor, interval)
-            if end > limit:
-                break
-            periods.append((cursor, end))
-            cursor = end + timedelta(days=1)
-        if not periods:
-            raise P6FinancialPeriodPersistenceError("BATCH_RANGE_TOO_SMALL_FOR_INTERVAL")
-        return tuple((start.isoformat(), end.isoformat()) for start, end in periods)
-
-    def periods(self) -> tuple[P6FinancialPeriod, ...]:
-        """The register rows the batch creates, each keyed by its start date."""
-
-        return tuple(
-            P6FinancialPeriod(self.scope, start, f"{start} to {end}", start, end)
-            for start, end in self.expand()
-        )
-
-
 class P6FinancialPeriodRepository(Protocol):
     def upsert(self, period: P6FinancialPeriod) -> P6FinancialPeriod: ...
     def get(self, scope: BackendScope, period_id: str) -> P6FinancialPeriod | None: ...
     def list(self, scope: BackendScope) -> tuple[P6FinancialPeriod, ...]: ...
     def delete(self, scope: BackendScope, period_id: str) -> bool: ...
+
+
+# Help G57535-02 printed p.22 (and repeated on p.23) gives financial periods one
+# range rule: "The start and end dates of a financial period cannot overlap
+# existing financial period dates." Periods cover whole days ("All periods start
+# at midnight and end at 11:59 PM"), so the intervals are closed and two periods
+# may touch but never share a day: January ends 2026-01-31 and February starts
+# 2026-02-01. Dates are stored as canonical ISO text, validated above, so a
+# lexical comparison is also a chronological one. Both dialects ask the same
+# question before the row is written; only the placeholder style differs.
 
 
 class SQLiteP6FinancialPeriodRepository:
@@ -279,16 +106,36 @@ class SQLiteP6FinancialPeriodRepository:
         if row is not None:
             if int(row[0]) != period.scope.project_revision:
                 raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-            if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
+            if tuple(row[2:]) != (period.start_date, period.end_date, period.status):
                 raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+            if str(row[1]) != period.name:
+                # p.22: "Click on a period in the Period Name column to edit the
+                # name." The name is the one field the window is allowed to
+                # change, so the row keeps its identity and gets the new label.
+                self.connection.execute(
+                    "UPDATE p6_financial_period SET name=? "
+                    "WHERE tenant_id=? AND project_id=? AND period_id=?",
+                    (
+                        period.name,
+                        period.scope.tenant_id,
+                        period.scope.project_id,
+                        period.period_id,
+                    ),
+                )
             return period
-        for existing in self.list(period.scope):
-            if existing.period_id == period.period_id:
-                continue  # re-saving this id is an update, answered below
-            if _ranges_overlap(
-                period.start_date, period.end_date, existing.start_date, existing.end_date
-            ):
-                raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
+        clash = self.connection.execute(
+            "SELECT period_id FROM p6_financial_period "
+            "WHERE tenant_id=? AND project_id=? AND project_revision=? "
+            "AND period_id<>? AND start_date<=? AND end_date>=? "
+            "ORDER BY period_id LIMIT 1",
+            (
+                period.scope.tenant_id, period.scope.project_id,
+                period.scope.project_revision, period.period_id,
+                period.end_date, period.start_date,
+            ),
+        ).fetchone()
+        if clash is not None:
+            raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
         self.connection.execute(
             "INSERT INTO p6_financial_period "
             "(tenant_id,project_id,project_revision,period_id,name,start_date,end_date,status) "
@@ -343,14 +190,24 @@ class SQLiteP6FinancialPeriodRepository:
             return False
         if int(row[0]) != scope.project_revision:
             raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-        self.connection.execute(
+        cursor = self.connection.execute(
             "DELETE FROM p6_financial_period "
             "WHERE tenant_id=? AND project_id=? AND period_id=?",
             (scope.tenant_id, scope.project_id, period_id),
         )
-        return True
+        return cursor.rowcount > 0
 
 
+
+
+def _plan_batch(
+    scope: BackendScope, request: "P6FinancialPeriodBatchRequest"
+) -> tuple[P6FinancialPeriod, ...]:
+    """Import the planner late: p6_financial_period_batch builds these rows."""
+
+    from .p6_financial_period_batch import plan_financial_period_batch
+
+    return plan_financial_period_batch(scope, request)
 
 
 @dataclass(frozen=True)
@@ -371,31 +228,86 @@ class P6FinancialPeriodApplicationService:
         with self.transaction_manager.transaction():
             return self.repository.list(scope)
 
-    def delete(self, scope: BackendScope, period_id: str) -> bool:
+    def create_batch(
+        self,
+        scope: BackendScope,
+        request: "P6FinancialPeriodBatchRequest",
+    ) -> tuple[P6FinancialPeriod, ...]:
+        """Admin, Financial Periods -> Batch Create (Help printed p.23).
+
+        The batch is planned from the dialog fields first, then written inside a
+        single transaction. A period that clashes with stored dates raises here
+        and the whole batch is refused, the same all-or-nothing p.24 promises for
+        a multi-period delete: a half-created fiscal calendar is not a state the
+        window can reason about.
+        """
+
+        periods = _plan_batch(scope, request)
         with self.transaction_manager.transaction():
+            for period in periods:
+                self.repository.upsert(period)
+            return periods
+
+    def delete(
+        self,
+        scope: BackendScope,
+        period_id: str,
+        *,
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> bool:
+        """Remove one period, unless past period actuals still live in it.
+
+        Help G57535-02 printed p.24: "You cannot delete a financial period that
+        contains past period actual data for at least one project." The check is
+        a callback rather than a second repository so it runs inside this
+        transaction; the caller cannot delete a period and then fail to notice
+        that an actual was written in between.
+        """
+
+        with self.transaction_manager.transaction():
+            if contains_actuals(scope, period_id):
+                raise P6FinancialPeriodPersistenceError(
+                    "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+                )
             return self.repository.delete(scope, period_id)
 
-    def save_many(self, periods: tuple[P6FinancialPeriod, ...]) -> tuple[P6FinancialPeriod, ...]:
-        """G57530-01 p. 56: a batch whose periods would overlap the register creates
-        nothing. Each upsert re-checks the no-overlap rule and the whole batch is one
-        transaction, so a rejected period rolls the accepted ones back with it."""
-
-        with self.transaction_manager.transaction():
-            return tuple(self.repository.upsert(period) for period in periods)
-
     def delete_many(
-        self, scope: BackendScope, period_ids: tuple[str, ...]
+        self,
+        scope: BackendScope,
+        period_ids: Iterable[str],
+        *,
+        contains_actuals: Callable[[BackendScope, str], bool],
     ) -> tuple[str, ...]:
-        """G57530-01 p. 57: deleting several periods at once deletes none of them
-        when any one is blocked, so the batch runs as a single transaction."""
+        """Delete the selected periods, or none of them (Help printed p.24).
 
+        "If you attempt to delete multiple financial periods at the same time, none
+        of the financial periods will be deleted if any period contains past period
+        actual data." A period that is not in the register at all refuses the set
+        for the same reason: the transaction rolls back, so the window never has to
+        work out which half of its selection survived.
+        """
+
+        wanted = tuple(period_ids)
+        if not wanted:
+            raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY")
+        seen: set[str] = set()
+        for period_id in wanted:
+            if not isinstance(period_id, str) or not period_id.strip():
+                raise P6FinancialPeriodPersistenceError("INVALID_PERIOD_ID")
+            if period_id in seen:
+                raise P6FinancialPeriodPersistenceError("DUPLICATE_PERIOD_ID")
+            seen.add(period_id)
+        deleted: list[str] = []
         with self.transaction_manager.transaction():
-            deleted: list[str] = []
-            for period_id in period_ids:
+            for period_id in wanted:
+                if contains_actuals(scope, period_id):
+                    raise P6FinancialPeriodPersistenceError(
+                        "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"
+                    )
                 if not self.repository.delete(scope, period_id):
-                    raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_NOT_FOUND")
+                    raise P6FinancialPeriodPersistenceError("P6_FINANCIAL_PERIOD_NOT_FOUND")
                 deleted.append(period_id)
-            return tuple(deleted)
+        return tuple(deleted)
 
 
 class PostgresP6FinancialPeriodRepository:
@@ -413,13 +325,19 @@ class PostgresP6FinancialPeriodRepository:
 
     def upsert(self, period: P6FinancialPeriod) -> P6FinancialPeriod:
         period.validate()
-        for existing in self.list(period.scope):
-            if existing.period_id == period.period_id:
-                continue  # re-saving this id is an update, answered below
-            if _ranges_overlap(
-                period.start_date, period.end_date, existing.start_date, existing.end_date
-            ):
-                raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
+        clash = self.connection.execute(
+            "SELECT period_id FROM p6_financial_period "
+            "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s "
+            "AND period_id<>%s AND start_date<=%s AND end_date>=%s "
+            "ORDER BY period_id LIMIT 1",
+            (
+                period.scope.tenant_id, period.scope.project_id,
+                period.scope.project_revision, period.period_id,
+                period.end_date, period.start_date,
+            ),
+        ).fetchone()
+        if clash is not None:
+            raise P6FinancialPeriodPersistenceError("OVERLAPPING_FINANCIAL_PERIOD")
         self.connection.execute(
             "INSERT INTO p6_financial_period "
             "(tenant_id,project_id,project_revision,period_id,name,start_date,end_date,status) "
@@ -437,8 +355,20 @@ class PostgresP6FinancialPeriodRepository:
             raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_INSERT_FAILED")
         if int(row[0]) != period.scope.project_revision:
             raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-        if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
+        if tuple(row[2:]) != (period.start_date, period.end_date, period.status):
             raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+        if str(row[1]) != period.name:
+            # The same p.22 name edit as the SQLite store, on the same read-back row.
+            self.connection.execute(
+                "UPDATE p6_financial_period SET name=%s "
+                "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+                (
+                    period.name,
+                    period.scope.tenant_id,
+                    period.scope.project_id,
+                    period.period_id,
+                ),
+            )
         return period
 
     def get(self, scope: BackendScope, period_id: str) -> P6FinancialPeriod | None:
@@ -479,21 +409,16 @@ class PostgresP6FinancialPeriodRepository:
             return False
         if int(row[0]) != scope.project_revision:
             raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-        self.connection.execute(
+        cursor = self.connection.execute(
             "DELETE FROM p6_financial_period "
             "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
             (scope.tenant_id, scope.project_id, period_id),
         )
-        return True
+        return cursor.rowcount > 0
 
 
 __all__ = [
-    "BATCH_INTERVALS",
-    "BATCH_INTERVAL_MONTHS",
-    "BATCH_INTERVAL_WEEKS",
-    "BATCH_INTERVAL_YEARS",
     "P6FinancialPeriod",
-    "P6FinancialPeriodBatch",
     "P6FinancialPeriodApplicationService",
     "P6FinancialPeriodPersistenceError",
     "PostgresP6FinancialPeriodRepository",

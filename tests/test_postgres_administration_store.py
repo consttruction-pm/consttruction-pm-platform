@@ -382,15 +382,18 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     assert rekey_params[2] == "IRR"  # currency
     assert rekey_params[8] == ""  # view_currency stays unset
     # Migration step 33 put password_policy_enabled between the two currency
-    # choices and the revision, so a re-key carries it (0 here: the read row had
-    # no policy) instead of dropping the flag. The G57530-01 s4 ID Lengths tab is
-    # the 14th column, the Data Limits tab the 15th and the Time Periods tab the
-    # 16th, which moves the CAS parameter to index 16 - and a re-key has to carry
-    # all three tabs: writing an empty blob here would silently reset every
-    # administrator-set maximum, every stored ceiling and every conversion factor
-    # while renaming a currency.
+    # choices, step 37 put the General tab fields after it, step 38 put the
+    # Options-tab document list after those and step 39 put the Exception Site List
+    # after that; the three JSON tabs of §4 (ID Lengths, Data Limits, Time Periods)
+    # ride after the site list, so a re-key carries every stored value and the CAS
+    # revision is 22nd (index 21).
     assert rekey_params[9] == 0  # password_policy_enabled
-    assert json.loads(rekey_params[13]) == {  # id_lengths, defaults here
+    assert rekey_params[10] == ""  # code_separator
+    assert rekey_params[11] == ""  # week_start_day
+    assert rekey_params[12] == ""  # default_activity_duration
+    assert rekey_params[13] == ""  # invalid_document_types
+    assert rekey_params[14] == "[]"  # exception_sites, the stored empty list
+    assert json.loads(rekey_params[15]) == {  # id_lengths, defaults here
         "wbs_code": 40,
         "activity_id": 40,
         "resource_id": 40,
@@ -398,7 +401,7 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "cost_account_id": 40,
         "project_id": 40,
     }
-    assert json.loads(rekey_params[14]) == {  # data_limits, G57535-02 p.565-566
+    assert json.loads(rekey_params[16]) == {  # data_limits, G57535-02 p.565-566
         "eps_wbs_levels": 50,
         "obs_levels": 25,
         "resource_levels": 25,
@@ -410,16 +413,10 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "assignment_code_levels": 25,
         "role_code_levels": 25,
         "activity_codes_per_project": 500,
-        # The one field the Help leaves open: "There is no limit to the number of
-        # baselines per project" (p. 566), so an unset tab stores no ceiling.
         "baselines_per_project": None,
         "baselines_copied_with_project": 50,
     }
-    # G57530-01 §4 p.39 / G57535-02 p.694: a re-key carries the tab it did not
-    # touch, so renaming a currency cannot reset the conversion factors or the
-    # "Use assigned calendar to specify the number of work hours for each time
-    # period" checkbox back to the shipped defaults.
-    assert json.loads(rekey_params[15]) == {
+    assert json.loads(rekey_params[17]) == {  # time_periods, defaults
         "hours_per_day": 8,
         "hours_per_week": 40,
         "hours_per_month": 160,
@@ -431,7 +428,7 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "abbreviation_month": "",
         "abbreviation_year": "",
     }
-    assert rekey_params[16] == 0  # expected_revision
+    assert rekey_params[21] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:
@@ -537,10 +534,10 @@ def test_write_preferences_sends_the_tab_as_one_json_cell() -> None:
     statement, params = connection.calls[0]
     assert "%s" in statement and "?" not in statement
     assert "time_periods = EXCLUDED.time_periods" in statement
-    blob = json.loads(params[15])
+    blob = json.loads(params[17])
     assert blob["hours_per_day"] == 10 and blob["use_assigned_calendar_hours"] is False
     assert blob["abbreviation_month"] == "mo"
     assert "owner_exempt" not in blob  # the tab converts, it does not gate (D-44)
-    assert params[16] == 1  # the CAS still closes the statement
+    assert params[21] == 1  # the CAS still closes the statement
     assert stored.time_periods.hours_per_day == 10
     assert stored.time_periods.use_assigned_calendar_hours is False

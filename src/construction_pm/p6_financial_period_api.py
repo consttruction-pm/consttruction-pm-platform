@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from .application.authorization import (
     AuthorizationContext,
@@ -10,25 +10,15 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
-from .p6_activity_period_actual_repository import P6ActivityPeriodActualRepository
 from .p6_financial_period_repository import (
     P6FinancialPeriod,
     P6FinancialPeriodApplicationService,
-    P6FinancialPeriodBatch,
-    P6FinancialPeriodPersistenceError,
 )
 
+if TYPE_CHECKING:  # pragma: no cover - annotation only
+    from .p6_financial_period_batch import P6FinancialPeriodBatchRequest
+
 P6_FINANCIAL_PERIOD_API_VERSION = "p6-financial-period-api.v1"
-
-
-class P6FinancialPeriodDeletionBlocked(ValueError):
-    """G57530-01 p. 57: "You cannot delete a financial period that contains past
-    period actual data for at least one project."  Carries the period that
-    blocked the request so the transport can name it."""
-
-    def __init__(self, period_id: str) -> None:
-        super().__init__("FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS")
-        self.period_id = period_id
 
 
 def _require_scope(scope: BackendScope, auth_context: AuthorizationContext) -> None:
@@ -76,11 +66,6 @@ class P6FinancialPeriodAPI:
 
     service: P6FinancialPeriodApplicationService
     authorization_policy: AuthorizationPolicy
-    period_actuals: P6ActivityPeriodActualRepository | None = None
-    """Past period actuals, when the composition owns them. The delete paths ask
-    it before removing a period, which is the guard G57530-01 p. 57 states; a
-    composition without an actuals store has no actuals to block the delete.
-    """
 
     def create(
         self,
@@ -114,101 +99,83 @@ class P6FinancialPeriodAPI:
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_READ)
         return tuple(_dto(item) for item in self.service.list(scope))
 
-    def create_batch(
-        self,
-        batch: P6FinancialPeriodBatch,
-        *,
-        auth_context: AuthorizationContext,
-    ) -> dict[str, Any]:
-        """Batch Create (G57530-01 p. 56): "You can create a batch of financial
-        periods when each financial period will have the same duration ... over an
-        extended period of time."
-
-        The cadence is expanded before anything is written and the batch is saved as
-        one transaction, so a period that overlaps the register leaves the dialog
-        exactly as it stood instead of half-filled.
-        """
-
-        _require_scope(batch.scope, auth_context)
-        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
-        created = self.service.save_many(batch.periods())
-        return {
-            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
-            "kind": "p6_financial_period_batch_create",
-            "scope": _scope_dto(batch.scope),
-            "batch": {
-                "batch_start": batch.batch_start,
-                "batch_end": batch.batch_end,
-                "interval": batch.normalized_interval,
-                "every": batch.every,
-                "ends_on": (batch.ends_on or "").strip().lower(),
-            },
-            "financial_periods": [_dto(item) for item in created],
-        }
-
-    def _carries_actuals(self, scope: BackendScope, period_id: str) -> bool:
-        if self.period_actuals is None:
-            return False
-        return bool(self.period_actuals.list(scope, None, period_id))
-
     def delete(
         self,
         scope: BackendScope,
         period_id: str,
         *,
         auth_context: AuthorizationContext,
-    ) -> dict[str, Any] | None:
-        """Admin, Financial Period Calendars, Delete (G57530-01 p. 57).
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> dict[str, Any]:
+        """Admin, Financial Periods → Delete (Help printed p.24)."""
 
-        Reads first so the response can carry the period that left the register,
-        and so a period that still holds past period actuals is refused instead of
-        silently orphaning them.
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        return {
+            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
+            "kind": "p6_financial_period_delete",
+            "scope": _scope_dto(scope),
+            "period_id": period_id,
+            "deleted": self.service.delete(scope, period_id, contains_actuals=contains_actuals),
+        }
+
+    def delete_batch(
+        self,
+        scope: BackendScope,
+        period_ids: Iterable[str],
+        *,
+        auth_context: AuthorizationContext,
+        contains_actuals: Callable[[BackendScope, str], bool],
+    ) -> dict[str, Any]:
+        """Admin, Financial Periods → select periods, Delete (Help printed p.24).
+
+        The acknowledgement names every period the delete removed. One refusal —
+        a period that still carries past period actuals, or one that is not in the
+        register — means none of them were removed, so the answer never lists a
+        period the window could still read back.
         """
 
         _require_scope(scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
-        existing = self.service.read(scope, period_id)
-        if existing is None:
-            return None
-        if self._carries_actuals(scope, period_id):
-            raise P6FinancialPeriodDeletionBlocked(period_id)
-        self.service.delete(scope, period_id)
-        return _dto(existing)
+        deleted = self.service.delete_many(scope, period_ids, contains_actuals=contains_actuals)
+        return {
+            "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
+            "kind": "p6_financial_period_delete_batch",
+            "scope": _scope_dto(scope),
+            "period_ids": list(deleted),
+            "deleted": True,
+        }
 
-    def delete_many(
+    def batch_create(
         self,
         scope: BackendScope,
-        period_ids: tuple[str, ...],
+        request: "P6FinancialPeriodBatchRequest",
         *,
         auth_context: AuthorizationContext,
     ) -> dict[str, Any]:
-        """Delete several selected periods at once.
+        """Admin, Financial Periods → Batch Create (Help printed p.23).
 
-        p. 57: "If you attempt to delete multiple financial periods at the same
-        time, none of the financial periods will be deleted if any period contains
-        past period actual data", so every period is checked before any is removed
-        and the removal itself is one transaction.
+        The response carries the same period envelopes the list endpoint uses, so
+        the window reads a created batch exactly as it reads stored periods.
         """
 
         _require_scope(scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
-        for period_id in period_ids:
-            if self.service.read(scope, period_id) is None:
-                raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_NOT_FOUND")
-            if self._carries_actuals(scope, period_id):
-                raise P6FinancialPeriodDeletionBlocked(period_id)
-        deleted = self.service.delete_many(scope, tuple(period_ids))
+        stored = self.service.create_batch(scope, request)
         return {
             "contract_version": P6_FINANCIAL_PERIOD_API_VERSION,
-            "kind": "p6_financial_period_batch_delete",
+            "kind": "p6_financial_period_batch",
             "scope": _scope_dto(scope),
-            "deleted_period_ids": list(deleted),
+            "batch": {
+                "start_date": request.start_date,
+                "end_date": request.end_date,
+                "unit": request.normalized_unit,
+                "interval": request.interval,
+                "periods_end_on": request.ends_on,
+            },
+            "created": len(stored),
+            "financial_periods": tuple(_dto(item) for item in stored),
         }
 
 
-__all__ = [
-    "P6_FINANCIAL_PERIOD_API_VERSION",
-    "P6FinancialPeriodAPI",
-    "P6FinancialPeriodBatch",
-    "P6FinancialPeriodDeletionBlocked",
-]
+__all__ = ["P6_FINANCIAL_PERIOD_API_VERSION", "P6FinancialPeriodAPI"]

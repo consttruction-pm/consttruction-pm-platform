@@ -11,18 +11,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
+from itertools import takewhile
 from typing import Any, Protocol
 
+# The Exception Site List rules live in their own module so the tab's stored rows and the
+# launch check read the same printed page (ch. 12 printed p. 4, ch. 14 printed p. 62).
 from .p6_data_limits import (
     DATA_LIMIT_KINDS,
     DATA_LIMIT_RANGES,
     DataLimits,
 )
-from .p6_general_settings import GeneralSettings, P6GeneralSettingError
 from .p6_id_lengths import ID_LENGTH_KINDS, IdLengths
 from .p6_time_periods import (
     TIME_PERIOD_ABBREVIATION_KINDS,
@@ -30,6 +33,12 @@ from .p6_time_periods import (
     TIME_PERIOD_KINDS,
     TIME_PERIOD_RANGES,
     TimePeriods,
+)
+from .exception_sites import (
+    ExceptionSite,
+    parse_exception_sites,
+    sites_from_json,
+    sites_to_json,
 )
 
 # G57530-01 §5 p.45: the WBS category has one administrative name and the
@@ -47,7 +56,106 @@ PREFERENCE_DEFAULTS = {
     # what decides whether a password must be at least 8 characters with one alpha
     # and one numeric, or simply 1-20 characters.
     "password_policy_enabled": False,
+    # G57535-02 ch.12 printed p.5 and ch.14 printed p.72 (General tab - Admin
+    # Preference dialog box). Help prints what each control does but prints no
+    # starting value for any of them, so an unset General tab keeps the product's
+    # own behaviour until the administrator types one (Decision Register D-601).
+    "code_separator": "",
+    "week_start_day": "",
+    "default_activity_duration": "",
+    # ch. 12 printed p. 3 / ch. 14 printed p. 108 record the seven types as what
+    # Oracle recommends an administrator enter, not as a shipped value, so an unset
+    # field blocks nothing here and the recommendation is the field's hint.
+    "invalid_document_types": "",
 }
+
+# ch.14 printed p.72: "Starting Day of Week: The first day of the week for global,
+# project, and resource calendars. You can select a new weekday." Seven weekdays,
+# keyed the way the product's other weekday keys are keyed.
+WEEK_START_DAYS = (
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+)
+
+# ch.12 printed p.5: "type a default activity duration in minutes, hours, days,
+# weeks, months, or years" — the six units the product already spells m, h, d, w,
+# mo, y (RATE_UNITS), so a stored duration is "<count><unit>".
+ACTIVITY_DURATION_UNITS = ("m", "h", "d", "w", "mo", "y")
+
+
+def split_activity_duration(value: object) -> tuple[str, str] | None:
+    """Split a stored General-tab default duration into (count, unit).
+
+    ch.12 printed p.5 types the default "in minutes, hours, days, weeks, months,
+    or years" and its note makes it the duration of activities added after the
+    change, so a consumer needs the count and the unit separately. ``None`` means
+    there is nothing to apply: the empty string the field stores while unset
+    (D-601), and any value the General tab would not have accepted, both leave the
+    caller's own behaviour untouched rather than guessing a duration.
+    """
+    if not isinstance(value, str) or value == "":
+        return None
+    digits = "".join(takewhile(str.isdigit, value))
+    unit = value[len(digits):]
+    if not digits or unit not in ACTIVITY_DURATION_UNITS:
+        return None
+    return digits, unit
+
+
+# ch. 12 printed p. 3 and ch. 14 printed p. 108 name the same Options-tab field:
+# "Invalid document types: Provide a comma-separated list of file types P6
+# Professional should not accept for upload of documents. Oracle recommends that at
+# least the default values of .exe, .com, .bat, .cmd, .vbs, .js, and .msi should be
+# entered in this field." Those seven are printed as Oracle's recommendation for what
+# an administrator should enter, not as a value the dialog ships filled in, so the
+# stored field starts empty (D-601) and the list is what the field offers as its hint.
+RECOMMENDED_INVALID_DOCUMENT_TYPES = (
+    ".exe",
+    ".com",
+    ".bat",
+    ".cmd",
+    ".vbs",
+    ".js",
+    ".msi",
+)
+
+# The printed list uses one shape per entry: a dot and the type, with a space after
+# each comma. The dot-and-length rule is the one document_storage.py already holds for
+# a server-derived extension, so a stored type and a derived one are comparable.
+_INVALID_DOCUMENT_TYPE = re.compile(r"^\.[a-z0-9]{1,8}$")
+
+# document_storage.py maps image/jpeg onto the shorter of the two spellings, so an
+# administrator who types .jpeg means the type the product stores as .jpg.
+_DOCUMENT_TYPE_ALIASES = {".jpeg": ".jpg"}
+
+
+def parse_invalid_document_types(value: object) -> frozenset[str] | None:
+    """Split the stored "Invalid document types" list into comparable extensions.
+
+    An empty field is an empty set: nothing is blocked and the shipped accept-list
+    decides on its own (ch. 12 printed p. 3 records the field as the administrator's
+    list, and D-601 keeps an unset General/Options value inert). ``None`` means the
+    stored text is not a list the field would have accepted, so a caller blocks
+    nothing rather than guessing which entry was meant.
+    """
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if text == "":
+        return frozenset()
+    types: set[str] = set()
+    for entry in text.split(","):
+        candidate = entry.strip().lower()
+        if not _INVALID_DOCUMENT_TYPE.match(candidate):
+            return None
+        types.add(_DOCUMENT_TYPE_ALIASES.get(candidate, candidate))
+    return frozenset(types)
+
 
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
 
@@ -312,24 +420,28 @@ class AdministrationPreferences:
     wbs_category_name: str = PREFERENCE_DEFAULTS["wbs_category_name"]
     view_currency: str = ""
     password_policy_enabled: bool = PREFERENCE_DEFAULTS["password_policy_enabled"]
+    # General tab of Admin Preferences (ch.12 printed p.5, ch.14 printed p.72).
+    code_separator: str = PREFERENCE_DEFAULTS["code_separator"]
+    week_start_day: str = PREFERENCE_DEFAULTS["week_start_day"]
+    default_activity_duration: str = PREFERENCE_DEFAULTS["default_activity_duration"]
+    # Options tab, Document Security section: the administrator's own list of file
+    # types an upload must not accept (ch. 12 printed p. 3, ch. 14 printed p. 108).
+    invalid_document_types: str = PREFERENCE_DEFAULTS["invalid_document_types"]
+    # The Exception Site List of the same tab (ch. 12 printed p. 4, ch. 14 printed
+    # p. 62): one row per template with the "launchable" checkbox beside it, kept in
+    # list order because the printed list is sortable. An empty list launches nothing.
+    exception_sites: tuple[ExceptionSite, ...] = ()
     # G57530-01 §4 p. 39: the ID Lengths tab of the same dialog sets the maximum
     # characters per code. One JSON cell keeps the six fields beside the record
     # instead of widening the table for six integers.
     id_lengths: IdLengths = field(default_factory=IdLengths.defaults)
-    # G57530-01 §4 pp. 38-39: the Data Limits tab of the same dialog caps the levels a
-    # hierarchy may reach and the codes and baselines a project may hold. One JSON cell
-    # again, for the same reason as the ID Lengths tab above it.
+    # G57530-01 §4 pp. 38-39: the Data Limits tab of the same dialog caps the levels
+    # a hierarchy may reach and the codes and baselines a project may hold.
     data_limits: DataLimits = field(default_factory=DataLimits.defaults)
     # G57530-01 §4 p. 39: the Time Periods tab of the same dialog holds the
-    # conversion factors that turn a non-hourly unit or duration into the hours the
-    # database stores, plus the checkbox that lets an assigned calendar override
+    # conversion factors and the checkbox that lets an assigned calendar override
     # them. One JSON cell again, for the same reason as the two tabs above it.
     time_periods: TimePeriods = field(default_factory=TimePeriods.defaults)
-    # G57530-01 §4 pp. 37-38: the General tab of the same dialog holds the global code
-    # separator, the day the calendar week begins and the default duration for new
-    # activities in all projects. One JSON cell again, for the same reason as the three
-    # tabs above it.
-    general_settings: GeneralSettings = field(default_factory=GeneralSettings.defaults)
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -375,19 +487,49 @@ class AdministrationPreferences:
         # payload cannot smuggle a truthy string into the policy flag (p. 59).
         if not isinstance(self.password_policy_enabled, bool):
             raise AdministrationPersistenceError("INVALID_ADMIN_PASSWORD_POLICY")
-        # p. 39 gives the range the tab accepts; a value outside it never
-        # reaches the row, so the write paths can trust what they read.
+        # p.5 step 2 types "a new code separator character", so one character is the
+        # whole field; it has to be something a code can be split on, which rules out
+        # the blank and any space the code itself carries. Empty means the
+        # administrator has not set one (D-601).
+        if not isinstance(self.code_separator, str) or len(self.code_separator) > 1:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CODE_SEPARATOR")
+        if self.code_separator and (
+            self.code_separator.isspace()
+            or not self.code_separator.isprintable()
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CODE_SEPARATOR")
+        # p.5 step 3 selects a weekday, and the same page's note says the choice
+        # applies to all global, project, and resource calendars.
+        if self.week_start_day not in WEEK_START_DAYS + ("",):
+            raise AdministrationPersistenceError("INVALID_ADMIN_WEEK_START_DAY")
+        duration = self.default_activity_duration
+        if not isinstance(duration, str):
+            raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
+        if duration != "" and split_activity_duration(duration) is None:
+            # p.5 step 3 types a duration "in minutes, hours, days, weeks, months, or
+            # years", so the stored form is a whole count and one of those six units.
+            raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
+        # p. 3 step 2 types "a comma-separated list of file types", and every printed
+        # example is a dot plus the type, so an entry the upload path could never
+        # compare against is refused instead of stored and silently ignored.
+        if parse_invalid_document_types(self.invalid_document_types) is None:
+            raise AdministrationPersistenceError("INVALID_ADMIN_DOCUMENT_TYPES")
+        # ch. 12 printed p. 4 gives the list two hard rules - a template begins with one
+        # of the six printed protocols and carries no space ("use %20 in place of a
+        # space") - so a row that breaks them is refused on save instead of stored as a
+        # template that could never match a site.
+        if parse_exception_sites(self.exception_sites) is None:
+            raise AdministrationPersistenceError("INVALID_ADMIN_SITE_TEMPLATE")
+        # p. 39 gives the range the tab accepts; a value outside it never reaches
+        # the row, so the write paths can trust what they read.
         for kind in ID_LENGTH_KINDS:
             value = getattr(self.id_lengths, kind)
             if isinstance(value, bool) or not isinstance(value, int):
                 raise AdministrationPersistenceError("INVALID_ADMIN_ID_LENGTH")
             if not 1 <= value <= 40:
                 raise AdministrationPersistenceError("ADMIN_ID_LENGTH_OUT_OF_RANGE")
-        # p. 38-39 give each field its own range, and G57535-02 p. 566 is the list this
-        # loop reads. baselines_per_project is the one field with no upper bound
-        # ("There is no limit to the number of baselines per project, so you can enter
-        # any number in this field"), so an unset ceiling is legal there and nowhere
-        # else on the tab.
+        # p. 38-39 give each field its own range; baselines_per_project is the one
+        # field with no upper bound, so an unset ceiling is legal only there.
         for kind in DATA_LIMIT_KINDS:
             value = getattr(self.data_limits, kind)
             if value is None:
@@ -400,11 +542,7 @@ class AdministrationPreferences:
             if value < minimum or (maximum is not None and value > maximum):
                 raise AdministrationPersistenceError("ADMIN_DATA_LIMIT_OUT_OF_RANGE")
         # p. 39 puts four conversion factors on the Time Periods tab and G57535-02
-        # p. 607 gives each its own range (Hours/Day 1-24, Hours/Week 1-168,
-        # Hours/Month 1-744, Hours/Year 1-8784), so a stored factor is checked here
-        # the same way the ceilings above it are. The checkbox is a real boolean for
-        # the same reason the password policy flag is: a payload cannot smuggle a
-        # truthy string into the mode that decides what converts a duration.
+        # p. 607 gives each its own range; the checkbox is a real boolean.
         for kind in TIME_PERIOD_KINDS:
             value = getattr(self.time_periods, kind)
             if isinstance(value, bool) or not isinstance(value, int):
@@ -428,14 +566,6 @@ class AdministrationPreferences:
                 raise AdministrationPersistenceError(
                     "INVALID_ADMIN_TIME_PERIOD_ABBREVIATION"
                 )
-        # The General tab (G57530-01 §4 pp. 37-38, G57535-02 p. 593) validates through its
-        # own module so a refusal names the field that broke: a separator longer than one
-        # character, a weekday the dialog never offers, or a duration outside the rule the
-        # stored activity already applies cannot reach the row.
-        try:
-            self.general_settings.validate()
-        except P6GeneralSettingError as exc:
-            raise AdministrationPersistenceError(exc.code) from exc
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -449,10 +579,19 @@ class AdministrationPreferences:
             "wbs_category_name": self.wbs_category_name,
             "view_currency": self.view_currency,
             "password_policy_enabled": self.password_policy_enabled,
+            "code_separator": self.code_separator,
+            "week_start_day": self.week_start_day,
+            "default_activity_duration": self.default_activity_duration,
+            "invalid_document_types": self.invalid_document_types,
+            # The DTO carries the normalized rows, so a client reads back exactly the
+            # template the store keeps and the checkbox state printed for it.
+            "exception_sites": [
+                site.as_dict()
+                for site in (parse_exception_sites(self.exception_sites) or ())
+            ],
             "id_lengths": self.id_lengths.as_dict(),
             "data_limits": self.data_limits.as_dict(),
             "time_periods": self.time_periods.as_dict(),
-            "general_settings": self.general_settings.as_dict(),
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -698,6 +837,182 @@ class AdminCurrency:
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
+        }
+
+
+# ---------------------------------------------------------------- consent notices
+# G57535-02 ch.14 printed p.38 of 187, "Consent Notice tab - Admin Preferences
+# dialog box (P6 Professional Only)", names the list that ch.12 printed p.2 only
+# refers to as "a consent type from the list". It prints exactly five types, each
+# with the action it gates:
+#
+#   "Add resources: ... a user must accept before they add, copy and paste, or
+#        import Resources in P6 Professional or check in a project."
+#   "Add users: ... before they can create new users or add users from LDAP."
+#   "Download data: ... before they export projects, publish project websites,
+#        run or schedule reports, or print from P6 Professional."
+#   "Login page: ... a user must accept to log into P6 Professional."
+#   "Visualizer login: ... before they log into P6 Visualizer."
+#
+# The same page states the re-prompt rule that decides whether an old answer still
+# counts: "Once a user has accepted a consent notice type, they will no longer see
+# that consent notice unless the text has been modified since the last time they
+# accepted the consent notice." An acceptance therefore stores the text it was
+# given (ConsentAcceptance.accepted_text_hash) and is only worth its decision
+# while the configured message still hashes to it.
+CONSENT_TYPES: tuple[str, ...] = (
+    "add_resources",
+    "add_users",
+    "download_data",
+    "login_page",
+    "visualizer_login",
+)
+# The labels the Consent Type list shows, quoted from the same page.
+CONSENT_TYPE_LABELS = {
+    "add_resources": "Add resources",
+    "add_users": "Add users",
+    "download_data": "Download data",
+    "login_page": "Login page",
+    "visualizer_login": "Visualizer login",
+}
+CONSENT_MESSAGE_MAX = 4000
+# ch.14 printed p.168, "Status of User Acceptance tab": "Status: Shows whether the
+# user has Accepted, Rejected, or Not Responded to this consent notice type." The
+# stored row only ever holds the answer the user gave, so Not Responded is the
+# absence of a still-valid one (never answered, or answered against text that has
+# since been modified, or reset by Forget All User Acceptance).
+CONSENT_DECISIONS = ("accepted", "rejected")
+CONSENT_STATUS_UNRESPONDED = "not_responded"
+
+
+def consent_text_hash(message: str) -> str:
+    """The identity of a consent message for the re-prompt rule on printed p.38."""
+
+    return hashlib.sha256(message.encode("utf-8")).hexdigest()[:32]
+
+
+
+@dataclass(frozen=True)
+class ConsentNotice:
+    """One consent type of the organization: its message and whether it is shown.
+
+    ch.12 printed p.2, step 4: "Enter and format the text for the consent notice in
+    the Consent Message area. Select Enable Consent Notice to allow the notice to be
+    shown to users of the selected consent type."
+    """
+
+    tenant_id: str
+    project_id: str
+    consent_type: str
+    message: str = ""
+    is_enabled: bool = False
+    revision: int = 1
+    updated_at: str | None = None
+    updated_by: str | None = None
+
+    def validate(self) -> None:
+        _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
+        _required_text(self.project_id, "INVALID_ADMIN_PROJECT")
+        if self.consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        if not isinstance(self.message, str) or len(self.message) > CONSENT_MESSAGE_MAX:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_MESSAGE")
+        if not isinstance(self.is_enabled, bool):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_ENABLED")
+        # p.2 step 4b enables a notice "to be shown to users"; an empty Consent
+        # Message would show them a blank dialog and ask for consent to nothing.
+        if self.is_enabled and not self.message.strip():
+            raise AdministrationPersistenceError("ADMIN_CONSENT_MESSAGE_REQUIRED")
+        if (
+            not isinstance(self.revision, int)
+            or isinstance(self.revision, bool)
+            or self.revision < 0
+        ):
+            # Revision 0 is the draft row of a type nobody has configured yet, the
+            # same "not stored yet" convention §6 p.53 uses for a base currency that
+            # exists only as a projection. A write always lands at revision >= 1.
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+
+    @property
+    def label(self) -> str:
+        """The name the Consent Type list shows for this row (ch.14 printed p.38)."""
+
+        return CONSENT_TYPE_LABELS.get(self.consent_type, self.consent_type)
+
+    @property
+    def text_hash(self) -> str:
+        return consent_text_hash(self.message)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "consent_type": self.consent_type,
+            "label": self.label,
+            "message": self.message,
+            "text_hash": self.text_hash,
+            "is_enabled": self.is_enabled,
+            "revision": self.revision,
+            "updated_at": self.updated_at,
+            "updated_by": self.updated_by,
+        }
+
+
+@dataclass(frozen=True)
+class ConsentAcceptance:
+    """One user's answer to one consent type, and the text that answer was given to.
+
+    ch.1 printed p.1 of 93 (About Consent Notices) gives the two answers and their
+    consequence: accepting covers the collection, processing, storage and transmission
+    of personal information, and refusing means "you will be denied access to P6
+    Professional". ch.14 printed p.38 makes the answer expire when the message
+    changes, which is why the hash of the text is part of the row and not something
+    recomputed from the notice.
+    """
+
+    tenant_id: str
+    project_id: str
+    consent_type: str
+    user_id: str
+    decision: str
+    responded_at: str
+    responded_by: str
+    accepted_text_hash: str = ""
+
+    def validate(self) -> None:
+        _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
+        _required_text(self.project_id, "INVALID_ADMIN_PROJECT")
+        if self.consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        _required_text(self.user_id, "INVALID_ADMIN_CONSENT_USER")
+        _required_text(self.responded_by, "INVALID_ADMIN_CONSENT_USER")
+        _required_text(self.responded_at, "INVALID_ADMIN_CONSENT_TIMESTAMP")
+        if self.decision not in CONSENT_DECISIONS:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_DECISION")
+        if self.accepted_text_hash and len(self.accepted_text_hash) != 32:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TEXT_HASH")
+
+    def is_current(self, notice: ConsentNotice | None) -> bool:
+        """Whether this answer still applies to the message the notice holds now."""
+
+        return notice is not None and self.accepted_text_hash == notice.text_hash
+
+    def status_for(self, notice: ConsentNotice | None) -> str:
+        """The Status column of the Status of User Acceptance tab (ch.14 p.168).
+
+        "they will no longer see that consent notice unless the text has been
+        modified since the last time they accepted" (p.38): an answer given to
+        different text is no answer at all, so the tab reports Not Responded.
+        """
+
+        return self.decision if self.is_current(notice) else CONSENT_STATUS_UNRESPONDED
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "consent_type": self.consent_type,
+            "user_id": self.user_id,
+            "decision": self.decision,
+            "responded_at": self.responded_at,
+            "responded_by": self.responded_by,
+            "accepted_text_hash": self.accepted_text_hash,
         }
 
 
@@ -959,6 +1274,60 @@ class AdministrationStore(Protocol):
         occurred_at: datetime,
     ) -> None: ...
 
+    def list_consent_notices(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[ConsentNotice, ...]: ...
+
+    def read_consent_notice(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> ConsentNotice | None: ...
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice: ...
+
+    def list_consent_acceptances(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[ConsentAcceptance, ...]: ...
+
+    def record_consent_acceptance(
+        self, acceptance: ConsentAcceptance
+    ) -> ConsentAcceptance: ...
+
+    def list_user_consent_status(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[tuple[str, str, str], ...]: ...
+
+    def consent_user_status(
+        self, tenant_id: str, project_id: str, consent_type: str, user_id: str
+    ) -> str: ...
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> int: ...
+
+    def forget_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        user_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> bool: ...
+
     def list_currencies(
         self, tenant_id: str, project_id: str
     ) -> tuple[AdminCurrency, ...]: ...
@@ -1068,6 +1437,41 @@ def _currency_request_hash(currency: AdminCurrency) -> str:
     ).hexdigest()
 
 
+_CONSENT_COLUMNS = """consent_type, message, is_enabled, revision, updated_at,
+                    updated_by"""
+
+_CONSENT_ACCEPTANCE_COLUMNS = """consent_type, user_id, decision, responded_at,
+                                responded_by, accepted_text_hash"""
+
+
+def _consent_from_row(tenant_id: str, project_id: str, row: Any) -> ConsentNotice:
+    return ConsentNotice(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        consent_type=row[0],
+        message=row[1],
+        is_enabled=bool(row[2]),
+        revision=row[3],
+        updated_at=row[4],
+        updated_by=row[5],
+    )
+
+
+def _consent_acceptance_from_row(
+    tenant_id: str, project_id: str, row: Any
+) -> ConsentAcceptance:
+    return ConsentAcceptance(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        consent_type=row[0],
+        user_id=row[1],
+        decision=row[2],
+        responded_at=row[3],
+        responded_by=row[4],
+        accepted_text_hash=row[5] or "",
+    )
+
+
 def _currency_from_payload(tenant_id: str, project_id: str, payload: dict) -> AdminCurrency:
     return AdminCurrency(
         tenant_id=tenant_id,
@@ -1113,6 +1517,28 @@ def base_currency_projection(
     )
 
 
+def consent_notice_projection(
+    tenant_id: str, project_id: str, consent_type: str
+) -> ConsentNotice:
+    """The row the Consent Notice tab shows for a type nobody has configured.
+
+    ch.14 printed p.38 lists the five types whether or not an administrator has
+    written them, and "If this is not checked, users will not see the consent
+    notices you have configured for this consent notice type" makes an unwritten
+    type a disabled notice with no text. Like the §6 base row it carries revision
+    ``0`` ("not stored yet") so the first save materialises it; reading never writes.
+    """
+
+    return ConsentNotice(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        consent_type=consent_type,
+        message="",
+        is_enabled=False,
+        revision=0,
+    )
+
+
 class SQLiteAdministrationStore:
     """SQLite implementation shared by the preview runtime and API tests."""
 
@@ -1135,10 +1561,14 @@ class SQLiteAdministrationStore:
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                code_separator TEXT NOT NULL DEFAULT '',
+                week_start_day TEXT NOT NULL DEFAULT '',
+                default_activity_duration TEXT NOT NULL DEFAULT '',
+                invalid_document_types TEXT NOT NULL DEFAULT '',
+                exception_sites TEXT NOT NULL DEFAULT '[]',
                 id_lengths TEXT NOT NULL DEFAULT '{}',
                 data_limits TEXT NOT NULL DEFAULT '{}',
                 time_periods TEXT NOT NULL DEFAULT '{}',
-                general_settings TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1160,6 +1590,28 @@ class SQLiteAdministrationStore:
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, currency_id)
+            );
+            CREATE TABLE IF NOT EXISTS project_administration_consent_notice (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, consent_type)
+            );
+            CREATE TABLE IF NOT EXISTS project_administration_consent_acceptance (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                responded_at TEXT NOT NULL,
+                responded_by TEXT NOT NULL,
+                accepted_text_hash TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id, consent_type, user_id)
             );
             CREATE TABLE IF NOT EXISTS project_administration_dictionary (
                 tenant_id TEXT NOT NULL,
@@ -1225,35 +1677,36 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 0"
             )
-        if "id_lengths" not in preference_columns:
+        # Migration steps 37 and 38 only reach a Postgres deployment, so a stored
+        # SQLite database predating the General tab and the Options-tab document list
+        # has none of these columns and every preferences read would fail on it.
+        # Converge them the same way.
+        for column in (
+            "code_separator",
+            "week_start_day",
+            "default_activity_duration",
+            "invalid_document_types",
+        ):
+            if column not in preference_columns:
+                self.connection.execute(
+                    "ALTER TABLE project_administration_preferences"
+                    f" ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+                )
+        # The site list is an array, so it converges on its empty-array default
+        # rather than the empty string the four scalar columns above use.
+        if "exception_sites" not in preference_columns:
             self.connection.execute(
                 "ALTER TABLE project_administration_preferences"
-                " ADD COLUMN id_lengths TEXT NOT NULL DEFAULT '{}'"
+                " ADD COLUMN exception_sites TEXT NOT NULL DEFAULT '[]'"
             )
-        # The Data Limits tab rides the same row (G57530-01 §4 pp. 38-39), and an
-        # existing database converges the same way: a stored row predating the tab
-        # reads as an unset tab, which is the widest ceiling each field allows.
-        if "data_limits" not in preference_columns:
-            self.connection.execute(
-                "ALTER TABLE project_administration_preferences"
-                " ADD COLUMN data_limits TEXT NOT NULL DEFAULT '{}'"
-            )
-        # The Time Periods tab (G57530-01 §4 p. 39) rides the same row, and a
-        # database written before it converges the same way: a stored row predating
-        # the tab reads as an unset tab, which is CUBI's current behaviour.
-        if "time_periods" not in preference_columns:
-            self.connection.execute(
-                "ALTER TABLE project_administration_preferences"
-                " ADD COLUMN time_periods TEXT NOT NULL DEFAULT '{}'"
-            )
-        # The General tab (G57530-01 §4 pp. 37-38) rides the same row, and a database
-        # written before it converges the same way: a stored row predating the tab reads
-        # as an unset tab, which is CUBI's behaviour today.
-        if "general_settings" not in preference_columns:
-            self.connection.execute(
-                "ALTER TABLE project_administration_preferences"
-                " ADD COLUMN general_settings TEXT NOT NULL DEFAULT '{}'"
-            )
+        # The three JSON tabs of the same dialog (G57530-01 §4 p. 39) converge on
+        # their unset-tab default, exactly like the scalar columns above.
+        for column in ("id_lengths", "data_limits", "time_periods"):
+            if column not in preference_columns:
+                self.connection.execute(
+                    "ALTER TABLE project_administration_preferences"
+                    f" ADD COLUMN {column} TEXT NOT NULL DEFAULT '{{}}'"
+                )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1278,9 +1731,10 @@ class SQLiteAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      password_policy_enabled, revision, updated_at, updated_by,
-                      id_lengths, data_limits, time_periods,
-                      general_settings
+                      password_policy_enabled, code_separator, week_start_day,
+                      default_activity_duration, invalid_document_types,
+                      exception_sites, id_lengths, data_limits, time_periods,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1300,13 +1754,17 @@ class SQLiteAdministrationStore:
             wbs_category_name=row[5],
             view_currency=row[6],
             password_policy_enabled=bool(row[7]),
-            revision=row[8],
-            updated_at=row[9],
-            updated_by=row[10],
-            id_lengths=IdLengths.from_json(row[11]),
-            data_limits=DataLimits.from_json(row[12]),
-            time_periods=TimePeriods.from_json(row[13]),
-            general_settings=GeneralSettings.from_json(row[14]),
+            code_separator=row[8],
+            week_start_day=row[9],
+            default_activity_duration=row[10],
+            invalid_document_types=row[11],
+            exception_sites=sites_from_json(row[12]),
+            id_lengths=IdLengths.from_json(row[13]),
+            data_limits=DataLimits.from_json(row[14]),
+            time_periods=TimePeriods.from_json(row[15]),
+            revision=row[16],
+            updated_at=row[17],
+            updated_by=row[18],
         )
 
     def write_preferences(
@@ -1338,10 +1796,13 @@ class SQLiteAdministrationStore:
                        (tenant_id, project_id, currency, unit_of_measure,
                         date_display, decimal_places, fiscal_year_start_month,
                         wbs_category_name, view_currency,
-                        password_policy_enabled, revision, updated_at,
-                        updated_by, id_lengths, data_limits,
-                        time_periods, general_settings)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        password_policy_enabled, code_separator,
+                        week_start_day, default_activity_duration,
+                        invalid_document_types,
+                        exception_sites, id_lengths, data_limits, time_periods,
+                        revision, updated_at,
+                        updated_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1351,10 +1812,14 @@ class SQLiteAdministrationStore:
                        wbs_category_name = excluded.wbs_category_name,
                        view_currency = excluded.view_currency,
                        password_policy_enabled = excluded.password_policy_enabled,
+                       code_separator = excluded.code_separator,
+                       week_start_day = excluded.week_start_day,
+                       default_activity_duration = excluded.default_activity_duration,
+                       invalid_document_types = excluded.invalid_document_types,
+                       exception_sites = excluded.exception_sites,
                        id_lengths = excluded.id_lengths,
                        data_limits = excluded.data_limits,
                        time_periods = excluded.time_periods,
-                       general_settings = excluded.general_settings,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1369,13 +1834,17 @@ class SQLiteAdministrationStore:
                     preferences.wbs_category_name,
                     preferences.view_currency,
                     1 if preferences.password_policy_enabled else 0,
-                    revision,
-                    stamp,
-                    actor,
+                    preferences.code_separator,
+                    preferences.week_start_day,
+                    preferences.default_activity_duration,
+                    preferences.invalid_document_types,
+                    sites_to_json(preferences.exception_sites),
                     preferences.id_lengths.to_json(),
                     preferences.data_limits.to_json(),
                     preferences.time_periods.to_json(),
-                    preferences.general_settings.to_json(),
+                    revision,
+                    stamp,
+                    actor,
                 ),
             )
             self._append_audit(
@@ -1400,10 +1869,14 @@ class SQLiteAdministrationStore:
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
+            code_separator=preferences.code_separator,
+            week_start_day=preferences.week_start_day,
+            default_activity_duration=preferences.default_activity_duration,
+            invalid_document_types=preferences.invalid_document_types,
+            exception_sites=parse_exception_sites(preferences.exception_sites) or (),
             id_lengths=preferences.id_lengths,
             data_limits=preferences.data_limits,
             time_periods=preferences.time_periods,
-            general_settings=preferences.general_settings,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2163,6 +2636,305 @@ class SQLiteAdministrationStore:
                 current.name,
             )
 
+    # ------------------------------------------------------------ consent notices
+    # Admin, Admin Preferences, Consent Notice tab (printed p.2) and the answers
+    # users give it, read back on the Status of User Acceptance tab (printed p.3).
+
+    def list_consent_notices(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[ConsentNotice, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = ? AND project_id = ?
+               ORDER BY consent_type""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(_consent_from_row(tenant_id, project_id, row) for row in rows)
+
+    def read_consent_notice(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> ConsentNotice | None:
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = ? AND project_id = ? AND consent_type = ?""",
+            (tenant_id, project_id, consent_type),
+        ).fetchone()
+        return None if row is None else _consent_from_row(tenant_id, project_id, row)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice:
+        """Write the Consent Message and Enable Consent Notice of one type (p.2)."""
+
+        notice.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        with self.connection:
+            current = self.read_consent_notice(
+                notice.tenant_id, notice.project_id, notice.consent_type
+            )
+            if current is None:
+                # Revision 0 is the draft the tab shows for a type nobody has
+                # configured yet; anything else means the caller read a stale row.
+                if expected_revision:
+                    raise AdministrationRevisionConflict(
+                        "ADMIN_CONSENT_REVISION_CONFLICT"
+                    )
+                stored = replace(notice, revision=1, updated_at=stamp, updated_by=actor)
+                self.connection.execute(
+                    """INSERT INTO project_administration_consent_notice
+                           (tenant_id, project_id, consent_type, message,
+                            is_enabled, revision, updated_at, updated_by)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        stored.tenant_id,
+                        stored.project_id,
+                        stored.consent_type,
+                        stored.message,
+                        1 if stored.is_enabled else 0,
+                        stored.revision,
+                        stamp,
+                        actor,
+                    ),
+                )
+                action = "created"
+            else:
+                if current.revision != expected_revision:
+                    raise AdministrationRevisionConflict(
+                        "ADMIN_CONSENT_REVISION_CONFLICT"
+                    )
+                stored = replace(
+                    notice,
+                    revision=current.revision + 1,
+                    updated_at=stamp,
+                    updated_by=actor,
+                )
+                cursor = self.connection.execute(
+                    """UPDATE project_administration_consent_notice
+                       SET message = ?, is_enabled = ?, revision = ?,
+                           updated_at = ?, updated_by = ?
+                       WHERE tenant_id = ? AND project_id = ?
+                         AND consent_type = ? AND revision = ?""",
+                    (
+                        stored.message,
+                        1 if stored.is_enabled else 0,
+                        stored.revision,
+                        stamp,
+                        actor,
+                        notice.tenant_id,
+                        notice.project_id,
+                        notice.consent_type,
+                        current.revision,
+                    ),
+                )
+                if getattr(cursor, "rowcount", 1) != 1:
+                    raise AdministrationRevisionConflict(
+                        "ADMIN_CONSENT_REVISION_CONFLICT"
+                    )
+                action = "updated"
+            self._append_audit(
+                notice.tenant_id,
+                notice.project_id,
+                "consent_notice",
+                notice.consent_type,
+                action,
+                actor,
+                stamp,
+                stored.revision,
+                f"{stored.text_hash} "
+                f"{'enabled' if stored.is_enabled else 'disabled'}",
+            )
+        return stored
+
+    def list_consent_acceptances(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[ConsentAcceptance, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = ? AND project_id = ? AND consent_type = ?
+               ORDER BY user_id""",
+            (tenant_id, project_id, consent_type),
+        ).fetchall()
+        return tuple(
+            _consent_acceptance_from_row(tenant_id, project_id, row) for row in rows
+        )
+
+    def record_consent_acceptance(
+        self, acceptance: ConsentAcceptance
+    ) -> ConsentAcceptance:
+        """Store one user's answer against the text they were shown (p.38, p.168).
+
+        A later answer replaces the earlier one, which is how the user-side Forget
+        User Acceptance and a re-consent after an edit both land.
+        """
+
+        acceptance.validate()
+        with self.connection:
+            notice = self.read_consent_notice(
+                acceptance.tenant_id,
+                acceptance.project_id,
+                acceptance.consent_type,
+            )
+            if notice is None:
+                raise AdministrationPersistenceError("ADMIN_CONSENT_NOTICE_NOT_FOUND")
+            stored = replace(acceptance, accepted_text_hash=notice.text_hash)
+            self.connection.execute(
+                """INSERT INTO project_administration_consent_acceptance
+                       (tenant_id, project_id, consent_type, user_id, decision,
+                        responded_at, responded_by, accepted_text_hash)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (tenant_id, project_id, consent_type, user_id)
+                   DO UPDATE SET decision = excluded.decision,
+                                 responded_at = excluded.responded_at,
+                                 responded_by = excluded.responded_by,
+                                 accepted_text_hash = excluded.accepted_text_hash""",
+                (
+                    stored.tenant_id,
+                    stored.project_id,
+                    stored.consent_type,
+                    stored.user_id,
+                    stored.decision,
+                    stored.responded_at,
+                    stored.responded_by,
+                    stored.accepted_text_hash,
+                ),
+            )
+            self._append_audit(
+                stored.tenant_id,
+                stored.project_id,
+                "consent_acceptance",
+                f"{stored.consent_type}/{stored.user_id}",
+                stored.decision,
+                _actor(stored.responded_by),
+                stored.responded_at,
+                1,
+                stored.consent_type,
+            )
+        return stored
+
+    def list_user_consent_status(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[tuple[str, str, str], ...]:
+        """(user_id, Status, Modified Date) for the Status of User Acceptance tab.
+
+        ch.14 printed p.168 gives the column pair this serves, and ch.12 printed p.3
+        the three states it reports; an answer given to text that has since been
+        edited counts as Not Responded, per the rule on printed p.38.
+        """
+
+        notice = self.read_consent_notice(tenant_id, project_id, consent_type)
+        return tuple(
+            (row.user_id, row.status_for(notice), row.responded_at)
+            for row in self.list_consent_acceptances(
+                tenant_id, project_id, consent_type
+            )
+        )
+
+    def consent_user_status(
+        self, tenant_id: str, project_id: str, consent_type: str, user_id: str
+    ) -> str:
+        """The one-user read the login and action gates ask before proceeding."""
+
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = ? AND project_id = ? AND consent_type = ?
+                 AND user_id = ?""",
+            (tenant_id, project_id, consent_type, user_id),
+        ).fetchone()
+        if row is None:
+            return CONSENT_STATUS_UNRESPONDED
+        acceptance = _consent_acceptance_from_row(tenant_id, project_id, row)
+        return acceptance.status_for(
+            self.read_consent_notice(tenant_id, project_id, consent_type)
+        )
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> int:
+        """ch.12 printed p.3: "To reset all users status of this consent notice
+        type, click Forget All User Acceptance." ch.14 printed p.168 makes the scope
+        explicit: it sets the status for all users "for this consent notice type"."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            cursor = self.connection.execute(
+                """DELETE FROM project_administration_consent_acceptance
+                   WHERE tenant_id = ? AND project_id = ? AND consent_type = ?""",
+                (tenant_id, project_id, consent_type),
+            )
+            removed = int(getattr(cursor, "rowcount", 0) or 0)
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "consent_notice",
+                consent_type,
+                "forget_all",
+                actor,
+                stamp,
+                1,
+                str(removed),
+            )
+        return removed
+
+    def forget_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        user_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> bool:
+        """ch.14 printed p.112: "Click this button if you want to withdraw your
+        previous agreements to consent notices" (User Preferences, Personal
+        Information tab)."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            cursor = self.connection.execute(
+                """DELETE FROM project_administration_consent_acceptance
+                   WHERE tenant_id = ? AND project_id = ? AND consent_type = ?
+                     AND user_id = ?""",
+                (tenant_id, project_id, consent_type, user_id),
+            )
+            removed = bool(getattr(cursor, "rowcount", 0))
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "consent_acceptance",
+                f"{consent_type}/{user_id}",
+                "forgotten",
+                actor,
+                stamp,
+                1,
+                consent_type,
+            )
+        return removed
+
     def _append_audit(
         self,
         tenant_id: str,
@@ -2221,10 +2993,14 @@ class PostgresAdministrationStore:
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                code_separator TEXT NOT NULL DEFAULT '',
+                week_start_day TEXT NOT NULL DEFAULT '',
+                default_activity_duration TEXT NOT NULL DEFAULT '',
+                invalid_document_types TEXT NOT NULL DEFAULT '',
+                exception_sites TEXT NOT NULL DEFAULT '[]',
                 id_lengths TEXT NOT NULL DEFAULT '{}',
                 data_limits TEXT NOT NULL DEFAULT '{}',
                 time_periods TEXT NOT NULL DEFAULT '{}',
-                general_settings TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2248,6 +3024,32 @@ class PostgresAdministrationStore:
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, currency_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_consent_notice (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, consent_type)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_consent_acceptance (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                responded_at TEXT NOT NULL,
+                responded_by TEXT NOT NULL,
+                accepted_text_hash TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id, consent_type, user_id)
             )"""
         )
         self.connection.execute(
@@ -2310,8 +3112,6 @@ class PostgresAdministrationStore:
             " EXISTS data_limits TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS time_periods TEXT NOT NULL DEFAULT '{}'",
-            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
-            " EXISTS general_settings TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -2325,9 +3125,10 @@ class PostgresAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      password_policy_enabled, revision, updated_at, updated_by,
-                      id_lengths, data_limits, time_periods,
-                      general_settings
+                      password_policy_enabled, code_separator, week_start_day,
+                      default_activity_duration, invalid_document_types,
+                      exception_sites, id_lengths, data_limits, time_periods,
+                      revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2347,13 +3148,17 @@ class PostgresAdministrationStore:
             wbs_category_name=row[5],
             view_currency=row[6],
             password_policy_enabled=bool(row[7]),
-            revision=row[8],
-            updated_at=row[9],
-            updated_by=row[10],
-            id_lengths=IdLengths.from_json(row[11]),
-            data_limits=DataLimits.from_json(row[12]),
-            time_periods=TimePeriods.from_json(row[13]),
-            general_settings=GeneralSettings.from_json(row[14]),
+            code_separator=row[8],
+            week_start_day=row[9],
+            default_activity_duration=row[10],
+            invalid_document_types=row[11],
+            exception_sites=sites_from_json(row[12]),
+            id_lengths=IdLengths.from_json(row[13]),
+            data_limits=DataLimits.from_json(row[14]),
+            time_periods=TimePeriods.from_json(row[15]),
+            revision=row[16],
+            updated_at=row[17],
+            updated_by=row[18],
         )
 
     def write_preferences(
@@ -2377,11 +3182,11 @@ class PostgresAdministrationStore:
                    (tenant_id, project_id, currency, unit_of_measure,
                     date_display, decimal_places, fiscal_year_start_month,
                     wbs_category_name, view_currency,
-                    password_policy_enabled, revision, updated_at, updated_by,
-                    id_lengths, data_limits, time_periods,
-                    general_settings)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                       %s, %s)
+                    password_policy_enabled, code_separator, week_start_day,
+                    default_activity_duration, invalid_document_types,
+                    exception_sites, id_lengths, data_limits, time_periods,
+                    revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2391,10 +3196,14 @@ class PostgresAdministrationStore:
                    wbs_category_name = EXCLUDED.wbs_category_name,
                    view_currency = EXCLUDED.view_currency,
                    password_policy_enabled = EXCLUDED.password_policy_enabled,
+                   code_separator = EXCLUDED.code_separator,
+                   week_start_day = EXCLUDED.week_start_day,
+                   default_activity_duration = EXCLUDED.default_activity_duration,
+                   invalid_document_types = EXCLUDED.invalid_document_types,
+                   exception_sites = EXCLUDED.exception_sites,
                    id_lengths = EXCLUDED.id_lengths,
                    data_limits = EXCLUDED.data_limits,
                    time_periods = EXCLUDED.time_periods,
-                   general_settings = EXCLUDED.general_settings,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2410,13 +3219,17 @@ class PostgresAdministrationStore:
                 preferences.wbs_category_name,
                 preferences.view_currency,
                 1 if preferences.password_policy_enabled else 0,
-                revision,
-                stamp,
-                actor,
+                preferences.code_separator,
+                preferences.week_start_day,
+                preferences.default_activity_duration,
+                preferences.invalid_document_types,
+                sites_to_json(preferences.exception_sites),
                 preferences.id_lengths.to_json(),
                 preferences.data_limits.to_json(),
                 preferences.time_periods.to_json(),
-                preferences.general_settings.to_json(),
+                revision,
+                stamp,
+                actor,
                 expected_revision,
             ),
         )
@@ -2446,10 +3259,14 @@ class PostgresAdministrationStore:
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
+            code_separator=preferences.code_separator,
+            week_start_day=preferences.week_start_day,
+            default_activity_duration=preferences.default_activity_duration,
+            invalid_document_types=preferences.invalid_document_types,
+            exception_sites=parse_exception_sites(preferences.exception_sites) or (),
             id_lengths=preferences.id_lengths,
             data_limits=preferences.data_limits,
             time_periods=preferences.time_periods,
-            general_settings=preferences.general_settings,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -3216,6 +4033,284 @@ class PostgresAdministrationStore:
             current.revision + 1,
             current.name,
         )
+
+    # ------------------------------------------------------------ consent notices
+    # The Consent Notice tab configures one type (ch.12 printed p.2, ch.14 printed
+    # p.38) and the Status of User Acceptance tab reads the answers back (ch.12
+    # printed p.3, ch.14 printed p.168). Placeholder style is the only difference
+    # from the SQLite twin.
+
+    def list_consent_notices(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[ConsentNotice, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = %s AND project_id = %s
+               ORDER BY consent_type""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(_consent_from_row(tenant_id, project_id, row) for row in rows)
+
+    def read_consent_notice(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> ConsentNotice | None:
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s""",
+            (tenant_id, project_id, consent_type),
+        ).fetchone()
+        return None if row is None else _consent_from_row(tenant_id, project_id, row)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice:
+        """Write the Consent Message and Enable Consent Notice of one type (p.2)."""
+
+        notice.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_consent_notice(
+            notice.tenant_id, notice.project_id, notice.consent_type
+        )
+        if current is None:
+            # Revision 0 is the draft the tab shows for a type nobody has
+            # configured yet; anything else means the caller read a stale row.
+            if expected_revision:
+                raise AdministrationRevisionConflict("ADMIN_CONSENT_REVISION_CONFLICT")
+            stored = replace(notice, revision=1, updated_at=stamp, updated_by=actor)
+            self.connection.execute(
+                """INSERT INTO project_administration_consent_notice
+                       (tenant_id, project_id, consent_type, message,
+                        is_enabled, revision, updated_at, updated_by)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    stored.tenant_id,
+                    stored.project_id,
+                    stored.consent_type,
+                    stored.message,
+                    1 if stored.is_enabled else 0,
+                    stored.revision,
+                    stamp,
+                    actor,
+                ),
+            )
+            action = "created"
+        else:
+            if current.revision != expected_revision:
+                raise AdministrationRevisionConflict("ADMIN_CONSENT_REVISION_CONFLICT")
+            stored = replace(
+                notice,
+                revision=current.revision + 1,
+                updated_at=stamp,
+                updated_by=actor,
+            )
+            cursor = self.connection.execute(
+                """UPDATE project_administration_consent_notice
+                   SET message = %s, is_enabled = %s, revision = %s,
+                       updated_at = %s, updated_by = %s
+                   WHERE tenant_id = %s AND project_id = %s
+                     AND consent_type = %s AND revision = %s""",
+                (
+                    stored.message,
+                    1 if stored.is_enabled else 0,
+                    stored.revision,
+                    stamp,
+                    actor,
+                    notice.tenant_id,
+                    notice.project_id,
+                    notice.consent_type,
+                    current.revision,
+                ),
+            )
+            if getattr(cursor, "rowcount", 1) != 1:
+                raise AdministrationRevisionConflict("ADMIN_CONSENT_REVISION_CONFLICT")
+            action = "updated"
+        self._append_audit(
+            notice.tenant_id,
+            notice.project_id,
+            "consent_notice",
+            notice.consent_type,
+            action,
+            actor,
+            stamp,
+            stored.revision,
+            f"{stored.text_hash} "
+            f"{'enabled' if stored.is_enabled else 'disabled'}",
+        )
+        return stored
+
+    def list_consent_acceptances(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[ConsentAcceptance, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s
+               ORDER BY user_id""",
+            (tenant_id, project_id, consent_type),
+        ).fetchall()
+        return tuple(
+            _consent_acceptance_from_row(tenant_id, project_id, row) for row in rows
+        )
+
+    def record_consent_acceptance(
+        self, acceptance: ConsentAcceptance
+    ) -> ConsentAcceptance:
+        """Store one user's answer against the text they were shown (p.38, p.168)."""
+
+        acceptance.validate()
+        notice = self.read_consent_notice(
+            acceptance.tenant_id, acceptance.project_id, acceptance.consent_type
+        )
+        if notice is None:
+            raise AdministrationPersistenceError("ADMIN_CONSENT_NOTICE_NOT_FOUND")
+        stored = replace(acceptance, accepted_text_hash=notice.text_hash)
+        self.connection.execute(
+            """INSERT INTO project_administration_consent_acceptance
+                   (tenant_id, project_id, consent_type, user_id, decision,
+                    responded_at, responded_by, accepted_text_hash)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, consent_type, user_id)
+               DO UPDATE SET decision = excluded.decision,
+                             responded_at = excluded.responded_at,
+                             responded_by = excluded.responded_by,
+                             accepted_text_hash = excluded.accepted_text_hash""",
+            (
+                stored.tenant_id,
+                stored.project_id,
+                stored.consent_type,
+                stored.user_id,
+                stored.decision,
+                stored.responded_at,
+                stored.responded_by,
+                stored.accepted_text_hash,
+            ),
+        )
+        self._append_audit(
+            stored.tenant_id,
+            stored.project_id,
+            "consent_acceptance",
+            f"{stored.consent_type}/{stored.user_id}",
+            stored.decision,
+            _actor(stored.responded_by),
+            stored.responded_at,
+            1,
+            stored.consent_type,
+        )
+        return stored
+
+    def list_user_consent_status(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[tuple[str, str, str], ...]:
+        """(user_id, Status, Modified Date) for the Status of User Acceptance tab."""
+
+        notice = self.read_consent_notice(tenant_id, project_id, consent_type)
+        return tuple(
+            (row.user_id, row.status_for(notice), row.responded_at)
+            for row in self.list_consent_acceptances(
+                tenant_id, project_id, consent_type
+            )
+        )
+
+    def consent_user_status(
+        self, tenant_id: str, project_id: str, consent_type: str, user_id: str
+    ) -> str:
+        """The one-user read the login and action gates ask before proceeding."""
+
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s
+                 AND user_id = %s""",
+            (tenant_id, project_id, consent_type, user_id),
+        ).fetchone()
+        if row is None:
+            return CONSENT_STATUS_UNRESPONDED
+        acceptance = _consent_acceptance_from_row(tenant_id, project_id, row)
+        return acceptance.status_for(
+            self.read_consent_notice(tenant_id, project_id, consent_type)
+        )
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> int:
+        """p.3: "To reset all users status of this consent notice type, click Forget
+        All User Acceptance." p.168: it "sets the acceptance status for all users to
+        Not Responded for this consent notice type", so it is scoped to one type."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        cursor = self.connection.execute(
+            """DELETE FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s""",
+            (tenant_id, project_id, consent_type),
+        )
+        removed = int(getattr(cursor, "rowcount", 0) or 0)
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "consent_notice",
+            consent_type,
+            "forget_all",
+            actor,
+            stamp,
+            1,
+            str(removed),
+        )
+        return removed
+
+    def forget_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        user_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> bool:
+        """ch.14 printed p.112: Forget User Acceptance withdraws the user's answers."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        cursor = self.connection.execute(
+            """DELETE FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s
+                 AND user_id = %s""",
+            (tenant_id, project_id, consent_type, user_id),
+        )
+        removed = bool(getattr(cursor, "rowcount", 0))
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "consent_acceptance",
+            f"{consent_type}/{user_id}",
+            "forgotten",
+            actor,
+            stamp,
+            1,
+            consent_type,
+        )
+        return removed
 
     def _append_audit(
         self,

@@ -9,6 +9,8 @@ from construction_pm.security_privileges import (
     GLOBAL_PRIVILEGES,
     GLOBAL_SCOPE,
     MODULE_KEYS,
+    POLICY_OFF_PASSWORD_MAX_LENGTH,
+    POLICY_ON_PASSWORD_MAX_LENGTH,
     PRIVILEGE_BY_KEY,
     PROJECT_PRIVILEGES,
     PROJECT_SCOPE,
@@ -139,6 +141,14 @@ def test_password_and_login_rules_follow_admin_preferences_policy() -> None:
     assert password_policy_error("12345678", policy_enabled=True) == "PASSWORD_POLICY_NEEDS_ALPHA"
     assert password_policy_error("abcdefgh", policy_enabled=True) == "PASSWORD_POLICY_NEEDS_DIGIT"
     assert password_policy_error("abcdefgh1", policy_enabled=True) is None
+    # ch.14 printed p.72 states the same rules from the Admin Preferences side:
+    # "a minimum of 8 characters long, including one alpha and one numeric
+    # character", "password limitations are not put into effect until this
+    # checkbox is marked", and "If this checkbox is not marked, passwords can be
+    # up to 20 characters in length". Twenty is the printed original policy, so
+    # the ceiling holds on both sides of the flag (D-605).
+    assert password_policy_error("a" * 21, policy_enabled=True) == "PASSWORD_POLICY_TOO_LONG"
+    assert POLICY_ON_PASSWORD_MAX_LENGTH == POLICY_OFF_PASSWORD_MAX_LENGTH == 20
     assert login_name_error("") == "LOGIN_NAME_REQUIRED"
     assert login_name_error("a" * 256) == "LOGIN_NAME_LENGTH_INVALID"
     assert login_name_error("user.one") is None
