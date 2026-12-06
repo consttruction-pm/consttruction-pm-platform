@@ -1,10 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from .application.authorization import AuthorizationContext, AuthorizationError, AuthorizationPolicy, Permission
+from .application.authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    AuthorizationPolicy,
+    Permission,
+    is_platform_owner,
+)
 from .backend_p0.models import BackendScope
 from .backend_p0.transactions import TransactionManager
 from .calendar_exception_repository import CalendarException, CalendarExceptionRepository
@@ -18,6 +24,13 @@ from .scheduling.time_calendar import WorkingTimeCalendar
 P6_CALENDAR_API_VERSION = "p6-calendar.v1"
 P6_CALENDAR_DEFINITION_VERSION = "p6-calendar-definition.v1"
 P6_CALENDAR_TYPES = frozenset({"global", "resource", "project"})
+# The two choices the Calendars in Use dialog offers, named after Help's own
+# radio labels (G57535-02 p.552).
+CALENDARS_IN_USE_HELP_REFERENCE = "G57535-02 p.552 (Calendars in Use dialog box), p.169 (Delete a resource calendar)"
+REPLACEMENT_MODES = frozenset({"REPLACEMENT_CALENDAR", "LINK_TO_DEFAULT_GLOBAL"})
+# Help p.551 filters calendars by sharing mode, and p.170 moves a resource
+# calendar between exactly these two states.
+_RESOURCE_SHARING = frozenset({"shared", "personal"})
 _CALENDAR_SYSTEMS = frozenset({"gregorian", "jalali"})
 _DEFINITION_FIELDS = frozenset(
     {"kind", "system", "working_weekdays", "holidays", "daily_intervals", "time_period_factors"}
@@ -40,6 +53,15 @@ class P6CalendarCreateRequest:
     base_calendar_id: str | None = None
     base_calendar_version: str | None = None
     system: str | None = None
+    # p.164 step 5: "Mark the Default checkbox to make the new calendar the
+    # default global calendar for activities and resources." An update keeps the
+    # stored value unless it asks to become the default, because p.551 changes the
+    # default by marking another calendar rather than by unmarking this one.
+    is_default_global: bool = False
+    # p.551 Filter By shared/personal; p.170 converts a resource calendar between
+    # the two. None means "not supplied", which for update preserves the stored
+    # mode and for create leaves the resource calendar unclassified.
+    resource_sharing: str | None = None
 
     def validate(self) -> None:
         if self.contract_version != P6_CALENDAR_API_VERSION:
@@ -52,6 +74,10 @@ class P6CalendarCreateRequest:
             raise P6CalendarAPIError("INVALID_EXPECTED_REVISION")
         if self.system is not None and self.system not in _CALENDAR_SYSTEMS:
             raise P6CalendarAPIError("INVALID_CALENDAR_SYSTEM")
+        if self.resource_sharing is not None and self.resource_sharing not in _RESOURCE_SHARING:
+            raise P6CalendarAPIError("INVALID_RESOURCE_SHARING")
+        if self.is_default_global and self.calendar_type != "global":
+            raise P6CalendarAPIError("DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR")
 
 
 @dataclass(frozen=True)
@@ -129,19 +155,10 @@ class P6CalendarAPI:
             return self._definition_dto(master, existing.snapshot)
         with self._transaction():
             self.snapshot_repository.save(master, parsed)
-            stored = self.calendar_repository.save(
-                CalendarMaster(
-                    scope=master.scope,
-                    calendar_id=master.calendar_id,
-                    calendar_version=master.calendar_version,
-                    kind=master.kind,
-                    name=master.name,
-                    base_calendar_id=master.base_calendar_id,
-                    base_calendar_version=master.base_calendar_version,
-                    calendar_type=master.calendar_type,
-                ),
-                expected_revision,
-            )
+            # Sealing a definition only bumps the revision; every stored master
+            # fact — inheritance, type, Default flag, sharing mode — is carried
+            # over from the row that was read, never re-invented here.
+            stored = self.calendar_repository.save(replace(master), expected_revision)
         return self._definition_dto(stored, parsed.canonical_snapshot())
 
     def _resolve_base_calendar(
@@ -214,6 +231,11 @@ class P6CalendarAPI:
             base_calendar_id=request.base_calendar_id,
             base_calendar_version=request.base_calendar_version,
             calendar_type=request.calendar_type,
+            # The Default flag is applied through _apply_default_flag instead of
+            # here so that marking a new default can clear the previous one in the
+            # same transaction (p.667: "Identifies the default global calendar",
+            # singular). The sharing mode is a plain stored fact (p.170).
+            resource_sharing=request.resource_sharing,
         )
         if parsed is not None:
             # Master and immutable definition commit together: a rejected
@@ -222,13 +244,18 @@ class P6CalendarAPI:
             with self._transaction():
                 stored = self.calendar_repository.save(calendar, request.expected_revision)
                 self.snapshot_repository.save(stored, parsed)
+                stored = self._apply_default_flag(scope, stored, request.is_default_global)
             return self._calendar_dto(stored)
         if base is None:
             if request.system is not None:
                 # A date system belongs to a calendar definition. Creating a
                 # bare master without a definition cannot honour the choice.
                 raise P6CalendarAPIError("CALENDAR_SYSTEM_REQUIRES_BASE_DEFINITION")
-            return self._calendar_dto(self.calendar_repository.save(calendar, request.expected_revision))
+            if not request.is_default_global:
+                return self._calendar_dto(self.calendar_repository.save(calendar, request.expected_revision))
+            with self._transaction():
+                stored = self.calendar_repository.save(calendar, request.expected_revision)
+                return self._calendar_dto(self._apply_default_flag(scope, stored, True))
         # A new calendar must be resolvable immediately. When a base is chosen
         # the stored definition, work-hour rules and exceptions are copied in
         # the same application transaction so the schedule resolver never sees
@@ -236,7 +263,28 @@ class P6CalendarAPI:
         with self._transaction():
             stored = self.calendar_repository.save(calendar, request.expected_revision)
             self._copy_calendar_facts(scope, stored, base, system=request.system)
+            stored = self._apply_default_flag(scope, stored, request.is_default_global)
         return self._calendar_dto(stored)
+
+    def _apply_default_flag(
+        self, scope: BackendScope, stored: CalendarMaster, become_default: bool
+    ) -> CalendarMaster:
+        """Mark exactly one global calendar as the default (p.164 step 5, p.667).
+
+        p.164: "Mark the Default checkbox to make the new calendar the default
+        global calendar for activities and resources." Making this one the
+        default necessarily removes the mark from the previous one, so the write
+        goes through the repository helper that clears the other globals rather
+        than through a plain row save.
+        """
+        if not become_default:
+            return stored
+        marker = getattr(self.calendar_repository, "set_default_global", None)
+        if marker is None:
+            raise P6CalendarAPIError("CALENDAR_DEFAULT_NOT_SUPPORTED_BY_REPOSITORY")
+        marker(scope, stored.calendar_id, stored.calendar_version)
+        reloaded = self.calendar_repository.get(scope, stored.calendar_id, stored.calendar_version)
+        return stored if reloaded is None else reloaded
 
     def update(self, scope: BackendScope, request: P6CalendarCreateRequest, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         request.validate()
@@ -260,22 +308,81 @@ class P6CalendarAPI:
             request,
             target=(request.calendar_id, request.calendar_version),
         )
-        calendar = CalendarMaster(
-            scope=scope,
-            calendar_id=request.calendar_id,
-            calendar_version=request.calendar_version,
+        # The edited row is the authority for the facts the request does not
+        # speak about: p.667's Default flag and p.170's shared/personal mode are
+        # properties of the calendar, so a rename cannot quietly drop them, and a
+        # request that omits resource_sharing keeps the stored mode.
+        calendar = replace(
+            existing,
             kind=request.kind,
             name=request.name,
             base_calendar_id=request.base_calendar_id,
             base_calendar_version=request.base_calendar_version,
             calendar_type=request.calendar_type,
+            resource_sharing=(
+                existing.resource_sharing
+                if request.resource_sharing is None
+                else request.resource_sharing
+            ),
         )
-        return self._calendar_dto(
-            self.calendar_repository.save(calendar, request.expected_revision)
-        )
+        with self._transaction():
+            stored = self.calendar_repository.save(calendar, request.expected_revision)
+            stored = self._apply_default_flag(scope, stored, request.is_default_global)
+        return self._calendar_dto(stored)
 
-    def delete(self, scope: BackendScope, calendar_id: str, calendar_version: str, *, expected_revision: int, auth_context: AuthorizationContext) -> bool:
+    def calendar_delete_impact(
+        self, scope: BackendScope, calendar_id: str, calendar_version: str, *, auth_context: AuthorizationContext
+    ) -> dict[str, Any]:
+        """What the Calendars in Use dialog would have to resolve (p.552).
+
+        p.169 step 4 makes the delete branch depend on the assignment count, and
+        p.552 offers exactly two ways out, so the UI is given the census, the two
+        modes and the current default global calendar instead of being left to
+        guess whether a delete is safe.
+        """
+        self._authorize(scope, auth_context, Permission.PROJECT_READ)
+        calendar = self.calendar_repository.get(scope, calendar_id, calendar_version)
+        if calendar is None:
+            raise CalendarPersistenceError("CALENDAR_NOT_FOUND")
+        counts = self._assignment_counts(scope, calendar_id, calendar_version)
+        default = self._default_global_calendar(scope)
+        return {
+            "contract_version": P6_CALENDAR_API_VERSION,
+            "kind": "calendar_delete_impact",
+            "help_reference": CALENDARS_IN_USE_HELP_REFERENCE,
+            "calendar": self._calendar_dto(calendar),
+            "assignments": dict(counts) if counts is not None else None,
+            "assignment_total": None if counts is None else sum(counts.values()),
+            "replacement_modes": sorted(REPLACEMENT_MODES),
+            "default_global_calendar": None if default is None else self._calendar_dto(default),
+        }
+
+    def delete(
+        self,
+        scope: BackendScope,
+        calendar_id: str,
+        calendar_version: str,
+        *,
+        expected_revision: int,
+        auth_context: AuthorizationContext,
+        replacement: str | None = None,
+        replacement_calendar_id: str | None = None,
+        replacement_calendar_version: str | None = None,
+    ) -> bool:
+        """Delete a calendar, moving its assignments per Help p.552.
+
+        p.169 "Delete a resource calendar" step 4: "If the calendar has resource
+        assignments, the Calendars in Use dialog box appears. To delete the
+        calendar and move its assignments to a calendar you select, choose Select
+        Replacement Calendar … To delete the calendar and move its assignments to
+        the default global calendar, choose Link to Default Global Calendar".
+        The previous behaviour deleted the assignment rows with the calendar,
+        which unassigns activities the user never asked to unassign, so an
+        in-use delete now requires one of the two documented modes.
+        """
         self._authorize(scope, auth_context, Permission.PROJECT_WRITE)
+        if replacement is not None and replacement not in REPLACEMENT_MODES:
+            raise P6CalendarAPIError("INVALID_CALENDAR_REPLACEMENT_MODE")
         # Calendar deletion clears the master and all associated rows. Keep
         # those mutations in the same application-owned transaction, just like
         # copy/replace, so any failure rolls the complete deletion back.
@@ -283,7 +390,139 @@ class P6CalendarAPI:
             deleter = getattr(self.calendar_repository, "delete", None)
             if deleter is None:
                 raise P6CalendarAPIError("CALENDAR_DELETE_NOT_SUPPORTED_BY_REPOSITORY")
-            return bool(deleter(scope, calendar_id, calendar_version, expected_revision=expected_revision))
+            counts = self._assignment_counts(scope, calendar_id, calendar_version)
+            if counts is None or sum(counts.values()) == 0:
+                # Either the census is unavailable from this repository, or
+                # nothing points at the calendar, so there is nothing to move.
+                return bool(deleter(scope, calendar_id, calendar_version, expected_revision=expected_revision))
+            if replacement is None:
+                raise P6CalendarAPIError("CALENDAR_IN_USE_REPLACEMENT_REQUIRED")
+            target = self._resolve_replacement(
+                scope,
+                calendar_id,
+                calendar_version,
+                replacement,
+                replacement_calendar_id,
+                replacement_calendar_version,
+            )
+            try:
+                return bool(
+                    deleter(
+                        scope,
+                        calendar_id,
+                        calendar_version,
+                        expected_revision=expected_revision,
+                        reassign_to=target,
+                    )
+                )
+            except TypeError as exc:
+                # A repository whose delete() cannot move rows must not be allowed
+                # to drop them, because that contradicts p.552.
+                raise P6CalendarAPIError("CALENDAR_REASSIGN_NOT_SUPPORTED_BY_REPOSITORY") from exc
+
+    def _assignment_counts(
+        self, scope: BackendScope, calendar_id: str, calendar_version: str
+    ) -> dict[str, int] | None:
+        census = getattr(self.calendar_repository, "count_assignments", None)
+        if census is None:
+            return None
+        return dict(census(scope, calendar_id, calendar_version))
+
+    def _default_global_calendar(self, scope: BackendScope) -> CalendarMaster | None:
+        finder = getattr(self.calendar_repository, "find_default_global", None)
+        if finder is None:
+            return None
+        return finder(scope)
+
+    def _resolve_replacement(
+        self,
+        scope: BackendScope,
+        calendar_id: str,
+        calendar_version: str,
+        replacement: str,
+        replacement_calendar_id: str | None,
+        replacement_calendar_version: str | None,
+    ) -> tuple[str, str]:
+        if replacement == "REPLACEMENT_CALENDAR":
+            if not replacement_calendar_id or not replacement_calendar_version:
+                raise P6CalendarAPIError("REPLACEMENT_CALENDAR_REQUIRED")
+            if (replacement_calendar_id, replacement_calendar_version) == (calendar_id, calendar_version):
+                raise P6CalendarAPIError("CALENDAR_CANNOT_REASSIGN_TO_ITSELF")
+            if self.calendar_repository.get(scope, replacement_calendar_id, replacement_calendar_version) is None:
+                raise CalendarPersistenceError("REPLACEMENT_CALENDAR_NOT_FOUND")
+            return (replacement_calendar_id, replacement_calendar_version)
+        # LINK_TO_DEFAULT_GLOBAL: p.552 "reassign the selected calendar's
+        # assignments to the default global calendar".
+        default = self._default_global_calendar(scope)
+        if default is None:
+            raise P6CalendarAPIError("DEFAULT_GLOBAL_CALENDAR_NOT_SET")
+        if (default.calendar_id, default.calendar_version) == (calendar_id, calendar_version):
+            raise P6CalendarAPIError("CALENDAR_CANNOT_REASSIGN_TO_ITSELF")
+        return (default.calendar_id, default.calendar_version)
+
+    def set_default_global(
+        self, scope: BackendScope, calendar_id: str, calendar_version: str, *, auth_context: AuthorizationContext
+    ) -> dict[str, Any]:
+        """Mark the Default checkbox for one global calendar (p.551, p.164).
+
+        p.164 step 5: "Mark the Default checkbox to make the new calendar the
+        default global calendar for activities and resources." Because p.552 makes
+        that calendar the target of a delete, exactly one may hold the flag, so
+        marking a second one clears the first.
+        """
+        self._authorize(scope, auth_context, Permission.PROJECT_WRITE)
+        setter = getattr(self.calendar_repository, "set_default_global", None)
+        if setter is None:
+            raise P6CalendarAPIError("CALENDAR_DEFAULT_NOT_SUPPORTED_BY_REPOSITORY")
+        with self._transaction():
+            stored = setter(scope, calendar_id, calendar_version)
+        return self._calendar_dto(stored)
+
+    def convert_resource_calendar(
+        self,
+        scope: BackendScope,
+        calendar_id: str,
+        calendar_version: str,
+        *,
+        to: str,
+        auth_context: AuthorizationContext,
+        resource_id: str | None = None,
+    ) -> dict[str, Any]:
+        """To Personal / To Shared, exactly as p.170 restricts them.
+
+        "If a single resource is assigned to the calendar, a confirmation message
+        appears… If no resources are assigned to the calendar, the Select Resource
+        dialog box appears. Select a resource to assign to the calendar… You cannot
+        convert a shared resource calendar to a personal resource calendar when
+        multiple resources are assigned to calendar. The calendar is not renamed
+        when it is converted." p.551 gives the reverse direction no such condition.
+        """
+        self._authorize(scope, auth_context, Permission.PROJECT_WRITE)
+        if to not in {"personal", "shared"}:
+            raise P6CalendarAPIError("INVALID_RESOURCE_CALENDAR_CONVERSION")
+        setter = getattr(self.calendar_repository, "set_resource_sharing", None)
+        if setter is None:
+            raise P6CalendarAPIError("CALENDAR_SHARING_NOT_SUPPORTED_BY_REPOSITORY")
+        calendar = self.calendar_repository.get(scope, calendar_id, calendar_version)
+        if calendar is None:
+            raise CalendarPersistenceError("CALENDAR_NOT_FOUND")
+        if calendar.calendar_type != "resource":
+            raise P6CalendarAPIError("CONVERSION_REQUIRES_RESOURCE_CALENDAR")
+        counts = self._assignment_counts(scope, calendar_id, calendar_version) or {}
+        assigned = int(counts.get("resources", 0))
+        assign_to: str | None = None
+        if to == "personal":
+            if assigned > 1:
+                raise P6CalendarAPIError("MULTIPLE_RESOURCES_ASSIGNED")
+            if assigned == 0:
+                if not resource_id:
+                    # p.170: the Select Resource dialog box appears, so a personal
+                    # calendar is meaningless until a resource is chosen.
+                    raise P6CalendarAPIError("RESOURCE_SELECTION_REQUIRED")
+                assign_to = resource_id
+        with self._transaction():
+            stored = setter(scope, calendar_id, calendar_version, sharing=to, assigned_resource_id=assign_to)
+        return self._calendar_dto(stored)
 
     def copy(self, scope: BackendScope, source_calendar_id: str, source_calendar_version: str, target_calendar_id: str, target_calendar_version: str, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         self._authorize(scope, auth_context, Permission.PROJECT_WRITE)
@@ -297,6 +536,12 @@ class P6CalendarAPI:
                 scope=scope, calendar_id=target_calendar_id, calendar_version=target_calendar_version,
                 kind=source.kind, name=source.name, base_calendar_id=source.base_calendar_id,
                 base_calendar_version=source.base_calendar_version, calendar_type=source.calendar_type,
+                # A copy never inherits the Default mark: p.667 describes one
+                # default global calendar, so two rows cannot both claim it. The
+                # shared/personal mode is a property of the calendar itself and is
+                # carried over (Help is silent on the copy's mode; p.164 step 5 and
+                # p.170 make marking and converting explicit user actions).
+                resource_sharing=source.resource_sharing,
             )
             stored = self.calendar_repository.save(target, expected_revision=0)
             self._copy_calendar_facts(scope, stored, source)
@@ -321,6 +566,12 @@ class P6CalendarAPI:
                 scope=scope, calendar_id=target.calendar_id, calendar_version=target.calendar_version,
                 kind=source.kind, name=source.name, base_calendar_id=source.base_calendar_id,
                 base_calendar_version=source.base_calendar_version, calendar_type=target.calendar_type,
+                # Replace moves the source's *content* onto the target row, so the
+                # flags that identify the row stay the target's own: the target keeps
+                # the Default mark it was given (p.667) and its own sharing mode
+                # (p.170), instead of silently inheriting or losing either.
+                is_default_global=target.is_default_global,
+                resource_sharing=target.resource_sharing,
             )
             stored = self.calendar_repository.save(replacement, expected_revision=target.record_revision)
             self.snapshot_repository.save(stored, _definition_from_snapshot(snapshot.snapshot, source.kind))
@@ -451,16 +702,9 @@ class P6CalendarAPI:
                 master = self.calendar_repository.get(rule.scope, rule.calendar_id, rule.calendar_version)
                 if master is None:
                     raise CalendarPersistenceError("CALENDAR_NOT_FOUND")
-                self.calendar_repository.save(CalendarMaster(
-                    scope=master.scope,
-                    calendar_id=master.calendar_id,
-                    calendar_version=master.calendar_version,
-                    kind=master.kind,
-                    name=master.name,
-                    base_calendar_id=master.base_calendar_id,
-                    base_calendar_version=master.base_calendar_version,
-                    calendar_type=master.calendar_type,
-                ), master.record_revision)
+                # Bump only: the stored master is the authority, so the flags
+                # below are carried unchanged instead of being reset to default.
+                self.calendar_repository.save(replace(master), master.record_revision)
         return stored.canonical_snapshot()
 
     def list_work_hours(self, scope: BackendScope, calendar_id: str, calendar_version: str, kind: str, *, auth_context: AuthorizationContext) -> tuple[dict[str, object], ...]:
@@ -484,16 +728,7 @@ class P6CalendarAPI:
             raise CalendarPersistenceError("REVISION_CONFLICT")
         with self._transaction():
             stored = self._work_hours().replace(rule)
-            self.calendar_repository.save(CalendarMaster(
-                scope=master.scope,
-                calendar_id=master.calendar_id,
-                calendar_version=master.calendar_version,
-                kind=master.kind,
-                name=master.name,
-                base_calendar_id=master.base_calendar_id,
-                base_calendar_version=master.base_calendar_version,
-                calendar_type=master.calendar_type,
-            ), expected_revision)
+            self.calendar_repository.save(replace(master), expected_revision)
         return stored.canonical_snapshot()
 
     def _catalog(self, scope: BackendScope) -> dict[str, Any]:
@@ -517,6 +752,11 @@ class P6CalendarAPI:
             "base_calendar_id": calendar.base_calendar_id,
             "base_calendar_version": calendar.base_calendar_version,
             "record_revision": calendar.record_revision,
+            # The Calendars dialog (p.551) shows the Default column and filters by
+            # shared/personal, so both are part of what a calendar *is*; the client
+            # cannot render either from the calendar type alone.
+            "is_default_global": bool(calendar.is_default_global),
+            "resource_sharing": calendar.resource_sharing,
             # Only a stored definition can be consumed by the evaluator; a bare
             # master is visible but explicitly not schedulable.
             "schedulable": schedulable,
@@ -535,6 +775,13 @@ class P6CalendarAPI:
         auth_context.validate()
         if scope.tenant_id != auth_context.tenant_id or scope.project_id != auth_context.project_id:
             raise AuthorizationError("CROSS_SCOPE_ACCESS")
+        # D-44 (owner decision 2026-12-06): the platform-owner account is never
+        # restricted by a permission gate. The role table already grants the owner
+        # the administrator project roles, but the exemption is stated here too so
+        # a later tightening of that table cannot lock the owner out of its own
+        # calendars; the assertion lives in test_p6_calendar_api.py.
+        if is_platform_owner(auth_context.roles):
+            return
         self.authorization_policy.require(auth_context, permission)
 
 

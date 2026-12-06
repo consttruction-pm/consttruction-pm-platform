@@ -6,14 +6,22 @@ from decimal import Decimal
 
 import pytest
 
-from construction_pm.application.authorization import AuthorizationContext, AuthorizationError, default_project_policy
+from construction_pm.application.authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    RoleBasedAuthorizationPolicy,
+    default_project_policy,
+)
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
 from construction_pm.calendar_exception_repository import CalendarException, SQLiteCalendarExceptionRepository, EXCEPTION_NONWORK
 from construction_pm.calendar_master_repository import (
+    ActivityCalendarAssignmentMaster,
     CalendarPersistenceError,
+    SQLiteCalendarAssignmentRepository,
     SQLiteCalendarMasterRepository,
 )
+from construction_pm.p6_resource_master_repository import SQLiteP6ResourceRepository
 from construction_pm.calendar_snapshot_repository import SQLiteCalendarSnapshotRepository
 from construction_pm.calendar_work_hours_repository import SQLiteCalendarWorkHourRepository, CalendarWorkHourRule
 from construction_pm.p6_calendar_api import (
@@ -36,13 +44,20 @@ def _auth(role: str = "planner") -> AuthorizationContext:
     return AuthorizationContext("T-1", "P-1", "U-1", frozenset({role}))
 
 
-def _api():
+def _api(policy=None):
     conn = sqlite3.connect(":memory:")
     master = SQLiteCalendarMasterRepository(conn)
     snapshot = SQLiteCalendarSnapshotRepository(conn)
     exceptions = SQLiteCalendarExceptionRepository(conn)
     work_hours = SQLiteCalendarWorkHourRepository(conn)
-    return P6CalendarAPI(master, snapshot, exceptions, default_project_policy(), work_hours, SQLiteTransactionManager(conn)), conn
+    return P6CalendarAPI(
+        master,
+        snapshot,
+        exceptions,
+        default_project_policy() if policy is None else policy,
+        work_hours,
+        SQLiteTransactionManager(conn),
+    ), conn
 
 
 def _definition() -> WorkingCalendar:
@@ -798,3 +813,289 @@ def test_time_calendar_definition_round_trips_through_canonical_snapshot():
     assert stored["definition"]["daily_intervals"]["0"] == [
         ["08:00:00", "12:00:00"], ["13:00:00", "17:00:00"]
     ]
+
+
+# ---------------------------------------------------------------------------
+# G57535-02 chapter 4 calendar facts: the Calendars in Use dialog (p.552), the
+# Default checkbox (p.551, p.164 step 5, p.667) and To Personal / To Shared
+# (p.551, p.170). Each expectation below restates a quoted Help rule.
+# ---------------------------------------------------------------------------
+
+
+def _resource(connection, resource_id: str, calendar_id: str) -> None:
+    """One row in p6_resource_master, the table that carries the assignment."""
+    SQLiteP6ResourceRepository(connection)
+    connection.execute(
+        "INSERT INTO p6_resource_master (tenant_id,project_id,project_revision,resource_id,name,calendar_id)"
+        " VALUES ('T-1','P-1',7,?,?,?)",
+        (resource_id, resource_id, calendar_id),
+    )
+    connection.commit()
+
+
+def _assign_activity(connection, activity_id: str, calendar_id: str, version: str = "1"):
+    assignments = SQLiteCalendarAssignmentRepository(connection)
+    assignments.save_activity(ActivityCalendarAssignmentMaster(_scope(), activity_id, calendar_id, version))
+    return assignments
+
+
+def test_in_use_calendar_delete_requires_one_of_the_two_p552_modes():
+    api, conn = _api()
+    api.create(_scope(), _request("CAL-A"), auth_context=_auth())
+    api.create(_scope(), _request("CAL-B"), auth_context=_auth())
+    assignments = _assign_activity(conn, "ACT-1", "CAL-A")
+    with pytest.raises(P6CalendarAPIError, match="CALENDAR_IN_USE_REPLACEMENT_REQUIRED"):
+        api.delete(_scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth())
+    # The refusal is total: neither the calendar nor the assignment moved.
+    assert api.get(_scope(), "CAL-A", "1", auth_context=_auth()) is not None
+    moved = assignments.get_activity(_scope(), "ACT-1")
+    assert (moved.calendar_id, moved.record_revision) == ("CAL-A", 1)
+
+
+def test_select_replacement_calendar_moves_assignments_instead_of_deleting_them():
+    api, conn = _api()
+    api.create(_scope(), _request("CAL-A"), auth_context=_auth())
+    api.create(_scope(), _request("CAL-B"), auth_context=_auth())
+    assignments = _assign_activity(conn, "ACT-1", "CAL-A")
+    assert api.delete(
+        _scope(), "CAL-A", "1",
+        expected_revision=1, auth_context=_auth(),
+        replacement="REPLACEMENT_CALENDAR",
+        replacement_calendar_id="CAL-B", replacement_calendar_version="1",
+    ) is True
+    moved = assignments.get_activity(_scope(), "ACT-1")
+    assert (moved.calendar_id, moved.calendar_version) == ("CAL-B", "1")
+    # The row was updated under the delete, not dropped and recreated.
+    assert moved.record_revision == 2
+    assert api.get(_scope(), "CAL-A", "1", auth_context=_auth()) is None
+
+
+def test_replacement_target_is_validated_before_anything_is_deleted():
+    api, conn = _api()
+    api.create(_scope(), _request("CAL-A"), auth_context=_auth())
+    _assign_activity(conn, "ACT-1", "CAL-A")
+    with pytest.raises(P6CalendarAPIError, match="REPLACEMENT_CALENDAR_REQUIRED"):
+        api.delete(
+            _scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth(),
+            replacement="REPLACEMENT_CALENDAR",
+        )
+    with pytest.raises(P6CalendarAPIError, match="CALENDAR_CANNOT_REASSIGN_TO_ITSELF"):
+        api.delete(
+            _scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth(),
+            replacement="REPLACEMENT_CALENDAR",
+            replacement_calendar_id="CAL-A", replacement_calendar_version="1",
+        )
+    with pytest.raises(CalendarPersistenceError, match="REPLACEMENT_CALENDAR_NOT_FOUND"):
+        api.delete(
+            _scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth(),
+            replacement="REPLACEMENT_CALENDAR",
+            replacement_calendar_id="CAL-X", replacement_calendar_version="1",
+        )
+    with pytest.raises(P6CalendarAPIError, match="INVALID_CALENDAR_REPLACEMENT_MODE"):
+        api.delete(
+            _scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth(),
+            replacement="DROP_ASSIGNMENTS",
+        )
+    assert api.get(_scope(), "CAL-A", "1", auth_context=_auth()) is not None
+
+
+def test_link_to_default_global_calendar_uses_the_marked_global_calendar():
+    api, conn = _api()
+    api.create(_scope(), _request("CAL-A"), auth_context=_auth())
+    api.create(_scope(), _request("CAL-G", calendar_type="global"), auth_context=_auth())
+    assignments = _assign_activity(conn, "ACT-1", "CAL-A")
+    # p.552 names the default global calendar as the target, so the mark must exist.
+    with pytest.raises(P6CalendarAPIError, match="DEFAULT_GLOBAL_CALENDAR_NOT_SET"):
+        api.delete(
+            _scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth(),
+            replacement="LINK_TO_DEFAULT_GLOBAL",
+        )
+    api.set_default_global(_scope(), "CAL-G", "1", auth_context=_auth())
+    assert api.delete(
+        _scope(), "CAL-A", "1", expected_revision=1, auth_context=_auth(),
+        replacement="LINK_TO_DEFAULT_GLOBAL",
+    ) is True
+    assert assignments.get_activity(_scope(), "ACT-1").calendar_id == "CAL-G"
+
+
+def test_default_global_marks_exactly_one_calendar_and_refuses_other_types():
+    api, _ = _api()
+    api.create(_scope(), _request("CAL-G1", calendar_type="global"), auth_context=_auth())
+    api.create(_scope(), _request("CAL-G2", calendar_type="global"), auth_context=_auth())
+    api.create(_scope(), _request("CAL-P"), auth_context=_auth())
+    api.set_default_global(_scope(), "CAL-G1", "1", auth_context=_auth())
+    assert api.get(_scope(), "CAL-G1", "1", auth_context=_auth())["is_default_global"] is True
+    api.set_default_global(_scope(), "CAL-G2", "1", auth_context=_auth())
+    assert api.get(_scope(), "CAL-G1", "1", auth_context=_auth())["is_default_global"] is False
+    assert api.get(_scope(), "CAL-G2", "1", auth_context=_auth())["is_default_global"] is True
+    marked = [
+        item["calendar_id"]
+        for item in api.list(_scope(), auth_context=_auth())["calendars"]
+        if item["is_default_global"]
+    ]
+    assert marked == ["CAL-G2"]
+    with pytest.raises(CalendarPersistenceError, match="DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR"):
+        api.set_default_global(_scope(), "CAL-P", "1", auth_context=_auth())
+
+
+def test_creating_with_the_default_checkbox_moves_the_mark_in_one_step():
+    api, _ = _api()
+    api.create(_scope(), _request("CAL-G1", calendar_type="global"), auth_context=_auth())
+    api.set_default_global(_scope(), "CAL-G1", "1", auth_context=_auth())
+    # p.164 step 5: "Mark the Default checkbox to make the new calendar the
+    # default global calendar for activities and resources."
+    created = api.create(
+        _scope(),
+        replace(_request("CAL-G2", calendar_type="global"), is_default_global=True),
+        auth_context=_auth(),
+    )
+    assert created["is_default_global"] is True
+    assert api.get(_scope(), "CAL-G1", "1", auth_context=_auth())["is_default_global"] is False
+
+
+def test_calendar_edits_copy_and_replace_cannot_lose_the_stored_flags():
+    definition = {"system": "gregorian", "working_weekdays": [0, 1, 2, 3, 4], "holidays": []}
+    api, _ = _api()
+    created = api.create(
+        _scope(),
+        replace(_request("CAL-G", calendar_type="global"), is_default_global=True),
+        auth_context=_auth(),
+    )
+    renamed = api.update(
+        _scope(),
+        replace(
+            _request("CAL-G", calendar_type="global", expected_revision=created["record_revision"]),
+            name="Renamed Global",
+        ),
+        auth_context=_auth(),
+    )
+    assert renamed["is_default_global"] is True
+    sealed = api.save_definition(
+        _scope(), "CAL-G", "1", definition,
+        expected_revision=renamed["record_revision"], auth_context=_auth(),
+    )
+    assert sealed["calendar"]["is_default_global"] is True
+    copied = api.copy(_scope(), "CAL-G", "1", "CAL-G-COPY", "1", auth_context=_auth())
+    # p.667 describes one default global calendar, so a copy cannot inherit the mark.
+    assert copied["is_default_global"] is False
+    source = api.create(_scope(), _request("CAL-SRC", calendar_type="global"), auth_context=_auth())
+    api.save_definition(
+        _scope(), "CAL-SRC", "1", definition,
+        expected_revision=source["record_revision"], auth_context=_auth(),
+    )
+    replaced = api.replace(_scope(), "CAL-G", "1", "CAL-SRC", "1", auth_context=_auth())
+    assert replaced["is_default_global"] is True
+    resource = api.create(
+        _scope(),
+        replace(_request("CAL-R", calendar_type="resource"), resource_sharing="shared"),
+        auth_context=_auth(),
+    )
+    assert resource["resource_sharing"] == "shared"
+    renamed_resource = api.update(
+        _scope(),
+        replace(
+            _request("CAL-R", calendar_type="resource", expected_revision=resource["record_revision"]),
+            name="Renamed Resource",
+        ),
+        auth_context=_auth(),
+    )
+    assert renamed_resource["resource_sharing"] == "shared"
+
+
+def test_shared_to_personal_conversion_follows_the_assigned_resource_count():
+    api, conn = _api()
+    api.create(
+        _scope(),
+        replace(_request("CAL-R", calendar_type="resource"), resource_sharing="shared"),
+        auth_context=_auth(),
+    )
+    _resource(conn, "R-1", "CAL-R")
+    _resource(conn, "R-2", "CAL-R")
+    # p.170: "You cannot convert a shared resource calendar to a personal
+    # resource calendar when multiple resources are assigned to calendar."
+    with pytest.raises(P6CalendarAPIError, match="MULTIPLE_RESOURCES_ASSIGNED"):
+        api.convert_resource_calendar(_scope(), "CAL-R", "1", to="personal", auth_context=_auth())
+    conn.execute("DELETE FROM p6_resource_master WHERE resource_id='R-2'")
+    conn.commit()
+    converted = api.convert_resource_calendar(_scope(), "CAL-R", "1", to="personal", auth_context=_auth())
+    assert converted["resource_sharing"] == "personal"
+    # "The calendar is not renamed when it is converted …"
+    assert converted["name"] == "Calendar"
+
+
+def test_conversion_without_assignments_requires_the_selected_resource():
+    api, conn = _api()
+    api.create(
+        _scope(),
+        replace(_request("CAL-R", calendar_type="resource"), resource_sharing="shared"),
+        auth_context=_auth(),
+    )
+    # p.170: "If no resources are assigned to the calendar, the Select Resource
+    # dialog box appears. Select a resource to assign to the calendar."
+    with pytest.raises(P6CalendarAPIError, match="RESOURCE_SELECTION_REQUIRED"):
+        api.convert_resource_calendar(_scope(), "CAL-R", "1", to="personal", auth_context=_auth())
+    _resource(conn, "R-9", "OTHER")
+    converted = api.convert_resource_calendar(
+        _scope(), "CAL-R", "1", to="personal", auth_context=_auth(), resource_id="R-9"
+    )
+    assert converted["resource_sharing"] == "personal"
+    row = conn.execute(
+        "SELECT calendar_id FROM p6_resource_master WHERE resource_id='R-9'"
+    ).fetchone()
+    assert row[0] == "CAL-R"
+    # p.551 puts no resource condition on the reverse direction.
+    back = api.convert_resource_calendar(_scope(), "CAL-R", "1", to="shared", auth_context=_auth())
+    assert back["resource_sharing"] == "shared"
+
+
+def test_conversion_is_limited_to_resource_calendars_and_the_two_documented_modes():
+    api, _ = _api()
+    api.create(_scope(), _request("CAL-P"), auth_context=_auth())
+    with pytest.raises(P6CalendarAPIError, match="CONVERSION_REQUIRES_RESOURCE_CALENDAR"):
+        api.convert_resource_calendar(_scope(), "CAL-P", "1", to="personal", auth_context=_auth())
+    api.create(_scope(), _request("CAL-R", calendar_type="resource"), auth_context=_auth())
+    with pytest.raises(P6CalendarAPIError, match="INVALID_RESOURCE_CALENDAR_CONVERSION"):
+        api.convert_resource_calendar(_scope(), "CAL-R", "1", to="global", auth_context=_auth())
+    with pytest.raises(P6CalendarAPIError, match="INVALID_RESOURCE_SHARING"):
+        api.create(
+            _scope(),
+            replace(_request("CAL-R2", calendar_type="resource"), resource_sharing="team"),
+            auth_context=_auth(),
+        )
+    with pytest.raises(P6CalendarAPIError, match="DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR"):
+        api.create(
+            _scope(),
+            replace(_request("CAL-R3", calendar_type="resource"), is_default_global=True),
+            auth_context=_auth(),
+        )
+
+
+def test_calendar_delete_impact_reports_what_the_dialog_has_to_resolve():
+    api, conn = _api()
+    api.create(_scope(), _request("CAL-A"), auth_context=_auth())
+    _assign_activity(conn, "ACT-1", "CAL-A")
+    _resource(conn, "R-1", "CAL-A")
+    impact = api.calendar_delete_impact(_scope(), "CAL-A", "1", auth_context=_auth())
+    assert impact["assignments"] == {"activities": 1, "relationship_lags": 0, "resources": 1}
+    assert impact["assignment_total"] == 2
+    assert impact["replacement_modes"] == ["LINK_TO_DEFAULT_GLOBAL", "REPLACEMENT_CALENDAR"]
+    assert impact["default_global_calendar"] is None
+    assert impact["help_reference"].startswith("G57535-02 p.552")
+
+
+def test_platform_owner_is_not_restricted_by_the_calendar_permission_gate():
+    """D-44: the owner account is never locked out of its own calendars."""
+    api, _ = _api(RoleBasedAuthorizationPolicy({}))
+    created = api.create(
+        _scope(), _request("CAL-OWN", calendar_type="global"), auth_context=_auth("global_admin")
+    )
+    assert created["calendar_id"] == "CAL-OWN"
+    api.set_default_global(_scope(), "CAL-OWN", "1", auth_context=_auth("global_admin"))
+    current = api.get(_scope(), "CAL-OWN", "1", auth_context=_auth("global_admin"))
+    assert api.delete(
+        _scope(), "CAL-OWN", "1",
+        expected_revision=current["record_revision"], auth_context=_auth("global_admin"),
+    ) is True
+    with pytest.raises(AuthorizationError):
+        api.create(_scope(), _request("CAL-PLAIN"), auth_context=_auth("planner"))
+

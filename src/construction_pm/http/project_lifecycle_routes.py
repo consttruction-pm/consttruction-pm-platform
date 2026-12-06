@@ -1064,6 +1064,12 @@ class ProjectLifecycleHttpRoutes:
                             base_calendar_id=payload.get("base_calendar_id"),
                             base_calendar_version=payload.get("base_calendar_version"),
                             system=payload.get("system"),
+                            # G57535-02 p.164 step 5 makes the Default checkbox part
+                            # of creating a calendar, and p.551/p.170 make the
+                            # shared/personal mode part of what a resource calendar
+                            # is, so both arrive with the create payload.
+                            is_default_global=bool(payload.get("is_default_global", False)),
+                            resource_sharing=payload.get("resource_sharing"),
                         )
                         definition = payload.get("definition")
                         if definition is not None and not isinstance(definition, dict):
@@ -1077,7 +1083,20 @@ class ProjectLifecycleHttpRoutes:
                             expected_revision = payload.get("expected_revision")
                             if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
                                 raise ValueError("expected_revision required")
-                            result = self._p6_calendar_api.delete(scope, calendar_id, calendar_version, expected_revision=expected_revision, auth_context=auth)
+                            # G57535-02 p.552: deleting an in-use calendar must say
+                            # where its assignments go — Select Replacement Calendar
+                            # or Link to Default Global Calendar. The API refuses the
+                            # delete when the calendar is in use and neither is given.
+                            result = self._p6_calendar_api.delete(
+                                scope,
+                                calendar_id,
+                                calendar_version,
+                                expected_revision=expected_revision,
+                                auth_context=auth,
+                                replacement=payload.get("replacement"),
+                                replacement_calendar_id=payload.get("replacement_calendar_id"),
+                                replacement_calendar_version=payload.get("replacement_calendar_version"),
+                            )
                             return self._json(200, {"contract_version": P6_CALENDAR_API_VERSION, "deleted": result})
                         request = P6CalendarCreateRequest(
                             contract_version=payload.get("contract_version", P6_CALENDAR_API_VERSION),
@@ -1089,6 +1108,10 @@ class ProjectLifecycleHttpRoutes:
                             expected_revision=payload.get("expected_revision"),
                             base_calendar_id=payload.get("base_calendar_id"),
                             base_calendar_version=payload.get("base_calendar_version"),
+                            # Omitted means "leave the stored flag alone"; the API
+                            # treats the row it edits as the authority (p.667, p.170).
+                            is_default_global=bool(payload.get("is_default_global", False)),
+                            resource_sharing=payload.get("resource_sharing"),
                         )
                         return self._json(200, self._p6_calendar_api.update(scope, request, auth_context=auth))
                     if len(parts) == 3 and parts[2] in {"copy", "replace"} and method == "POST":
@@ -1102,6 +1125,30 @@ class ProjectLifecycleHttpRoutes:
                         return self._json(200, self._p6_calendar_api.replace(
                             scope, str(payload.get("target_calendar_id", "")), str(payload.get("target_calendar_version", "")),
                             calendar_id, calendar_version, auth_context=auth,
+                        ))
+                    if len(parts) == 3 and parts[2] in {"delete-impact", "default", "sharing"}:
+                        # Three dialogs from the Calendars chapter become reachable:
+                        # the Calendars in Use census before a delete (p.552), the
+                        # Default checkbox (p.551, p.164 step 5) and To Personal /
+                        # To Shared (p.551, p.170).
+                        calendar_id, calendar_version, resource = parts
+                        if resource == "delete-impact" and method == "GET":
+                            return self._json(200, self._p6_calendar_api.calendar_delete_impact(
+                                scope, calendar_id, calendar_version, auth_context=auth
+                            ))
+                        if method != "POST":
+                            return self._error(405, "P6_CALENDAR_REQUEST_INVALID", "error.request.invalid")
+                        if resource == "default":
+                            return self._json(200, self._p6_calendar_api.set_default_global(
+                                scope, calendar_id, calendar_version, auth_context=auth
+                            ))
+                        return self._json(200, self._p6_calendar_api.convert_resource_calendar(
+                            scope,
+                            calendar_id,
+                            calendar_version,
+                            to=str(payload.get("to", "")),
+                            resource_id=payload.get("resource_id"),
+                            auth_context=auth,
                         ))
                     if len(parts) == 3 and parts[2] == "definition" and method in {"GET", "PUT"}:
                         calendar_id, calendar_version, _resource = parts
@@ -1224,7 +1271,11 @@ class ProjectLifecycleHttpRoutes:
                         "CALENDAR_ALREADY_EXISTS",
                     }:
                         return self._error(409, code, "error.p6.calendar.conflict")
-                    if code in {"CALENDAR_NOT_FOUND", "CALENDAR_VERSION_NOT_FOUND"}:
+                    if code in {
+                        "CALENDAR_NOT_FOUND",
+                        "CALENDAR_VERSION_NOT_FOUND",
+                        "REPLACEMENT_CALENDAR_NOT_FOUND",
+                    }:
                         return self._error(404, code, "error.p6.calendar.not_found")
                     # Every other persistence failure keeps the existing
                     # opaque code so internal messages never reach the client.
@@ -1234,10 +1285,29 @@ class ProjectLifecycleHttpRoutes:
                     if code.startswith("CALENDAR_DEFINITION_") or code in {
                         "INVALID_CALENDAR_DEFINITION",
                         "INVALID_CALENDAR_SYSTEM",
+                        "INVALID_CALENDAR_REPLACEMENT_MODE",
+                        "INVALID_RESOURCE_CALENDAR_CONVERSION",
+                        "INVALID_RESOURCE_SHARING",
+                        "DEFAULT_GLOBAL_REQUIRES_GLOBAL_CALENDAR",
+                        "SHARING_REQUIRES_RESOURCE_CALENDAR",
+                        "REPLACEMENT_CALENDAR_REQUIRED",
                     }:
                         # Definition validation is explicit and safe to name:
                         # the caller must be able to correct the payload.
                         return self._error(400, code, "error.request.invalid")
+                    if code in {
+                        "CALENDAR_IN_USE_REPLACEMENT_REQUIRED",
+                        "CALENDAR_CANNOT_REASSIGN_TO_ITSELF",
+                        "DEFAULT_GLOBAL_CALENDAR_NOT_SET",
+                        "CONVERSION_REQUIRES_RESOURCE_CALENDAR",
+                        "MULTIPLE_RESOURCES_ASSIGNED",
+                        "RESOURCE_SELECTION_REQUIRED",
+                    }:
+                        # G57535-02 p.552 and p.170 both branch on the stored state
+                        # (is the calendar in use, how many resources are assigned,
+                        # is a default global calendar set), so the client has to see
+                        # which condition stopped it instead of a generic 400.
+                        return self._error(409, code, "error.p6.calendar.conflict")
                     return self._error(400, "P6_CALENDAR_REQUEST_INVALID", "error.request.invalid")
             if method == "GET" and path.startswith("/api/projects/") and path.endswith("/p6/calendars"):
                 if self._p6_calendar_read_api is None:

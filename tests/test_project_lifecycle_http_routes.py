@@ -48,6 +48,7 @@ from construction_pm.calendar_master_repository import CalendarMaster, SQLiteCal
 from construction_pm.calendar_snapshot_repository import SQLiteCalendarSnapshotRepository
 from construction_pm.calendar_work_hours_repository import SQLiteCalendarWorkHourRepository
 from construction_pm.p6_calendar_day_facts_api import P6CalendarDayFactsAPI
+from construction_pm.p6_calendar_api import P6CalendarAPIError
 from construction_pm.p6_calendar_read_api import P6CalendarReadAPI, P6_CALENDAR_READ_API_VERSION
 from construction_pm.p6_baseline_api import P6BaselineAPI, P6_BASELINE_API_VERSION
 from construction_pm.p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
@@ -362,9 +363,53 @@ class FakeP6CalendarAPI:
         self.calls.append(("update", scope, request, auth_context))
         return {"contract_version": "p6-calendar.v1", "calendar_id": request.calendar_id}
 
-    def delete(self, scope, calendar_id, calendar_version, *, expected_revision, auth_context):
-        self.calls.append(("delete", scope, calendar_id, calendar_version, expected_revision, auth_context))
+    def delete(
+        self,
+        scope,
+        calendar_id,
+        calendar_version,
+        *,
+        expected_revision,
+        auth_context,
+        replacement=None,
+        replacement_calendar_id=None,
+        replacement_calendar_version=None,
+    ):
+        # The two Calendars in Use choices (G57535-02 p.552) have to survive the
+        # route, so the fake records them exactly as the API receives them.
+        self.calls.append(
+            (
+                "delete",
+                scope,
+                calendar_id,
+                calendar_version,
+                expected_revision,
+                auth_context,
+                replacement,
+                replacement_calendar_id,
+                replacement_calendar_version,
+            )
+        )
         return True
+
+    def calendar_delete_impact(self, scope, calendar_id, calendar_version, *, auth_context):
+        self.calls.append(("calendar_delete_impact", scope, calendar_id, calendar_version, auth_context))
+        return {
+            "contract_version": "p6-calendar.v1",
+            "kind": "calendar_delete_impact",
+            "assignment_total": 2,
+            "replacement_modes": ["LINK_TO_DEFAULT_GLOBAL", "REPLACEMENT_CALENDAR"],
+        }
+
+    def set_default_global(self, scope, calendar_id, calendar_version, *, auth_context):
+        self.calls.append(("set_default_global", scope, calendar_id, calendar_version, auth_context))
+        return {"contract_version": "p6-calendar.v1", "calendar_id": calendar_id, "is_default_global": True}
+
+    def convert_resource_calendar(self, scope, calendar_id, calendar_version, *, to, auth_context, resource_id=None):
+        self.calls.append(
+            ("convert_resource_calendar", scope, calendar_id, calendar_version, to, resource_id, auth_context)
+        )
+        return {"contract_version": "p6-calendar.v1", "calendar_id": calendar_id, "resource_sharing": to}
 
     def copy(self, scope, source_calendar_id, source_calendar_version, target_calendar_id, target_calendar_version, *, auth_context):
         self.calls.append(("copy", scope, source_calendar_id, source_calendar_version, target_calendar_id, target_calendar_version, auth_context))
@@ -471,6 +516,121 @@ def test_p6_calendar_http_write_routes_use_authenticated_project_scope():
     )
     assert status == 200
     assert api.calls[-1][0] == "delete"
+
+
+def test_p6_calendar_dialog_routes_forward_replacement_and_flags():
+    """Route layer carries the p.552/p.551/p.170 answers to the API."""
+    r, api = p6_calendar_write_routes()
+
+    # p.552: the dialog has to know the assignment census before it can offer a
+    # replacement, so the impact endpoint reaches the API with the same scope.
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/calendars/CAL-1/1/delete-impact",
+        cookies={"cp_session": "s1"}, body=b"",
+    )
+    assert status == 200
+    assert api.calls[-1][0] == "calendar_delete_impact"
+    assert json.loads(body)["replacement_modes"] == ["LINK_TO_DEFAULT_GLOBAL", "REPLACEMENT_CALENDAR"]
+
+    # p.552: whichever radio the user picks must arrive at delete().
+    status, _, _ = r.handle(
+        "DELETE", "/api/projects/p1/p6/calendars/CAL-1/1",
+        cookies={"cp_session": "s1"},
+        body=json.dumps(
+            {
+                "expected_revision": 2,
+                "replacement": "REPLACEMENT_CALENDAR",
+                "replacement_calendar_id": "CAL-2",
+                "replacement_calendar_version": "1",
+            }
+        ).encode(),
+    )
+    assert status == 200
+    assert api.calls[-1][0] == "delete"
+    assert api.calls[-1][6:] == ("REPLACEMENT_CALENDAR", "CAL-2", "1")
+
+    status, _, _ = r.handle(
+        "DELETE", "/api/projects/p1/p6/calendars/CAL-1/1",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"expected_revision": 2, "replacement": "LINK_TO_DEFAULT_GLOBAL"}).encode(),
+    )
+    assert status == 200
+    assert api.calls[-1][6] == "LINK_TO_DEFAULT_GLOBAL"
+
+    # p.551 Default checkbox and To Personal / To Shared.
+    status, _, body = r.handle(
+        "POST", "/api/projects/p1/p6/calendars/CAL-1/1/default",
+        cookies={"cp_session": "s1"}, body=json.dumps({}).encode(),
+    )
+    assert status == 200
+    assert api.calls[-1][0] == "set_default_global"
+    assert json.loads(body)["is_default_global"] is True
+
+    status, _, body = r.handle(
+        "POST", "/api/projects/p1/p6/calendars/CAL-1/1/sharing",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"to": "personal", "resource_id": "R-1"}).encode(),
+    )
+    assert status == 200
+    assert api.calls[-1][0] == "convert_resource_calendar"
+    assert api.calls[-1][4:6] == ("personal", "R-1")
+
+    # The create/update payloads expose the same two stored facts.
+    status, _, _ = r.handle(
+        "POST", "/api/projects/p1/p6/calendars",
+        cookies={"cp_session": "s1"},
+        body=json.dumps(
+            {
+                "contract_version": "p6-calendar.v1",
+                "calendar_id": "CAL-3",
+                "calendar_version": "1",
+                "calendar_type": "global",
+                "kind": "working-day",
+                "name": "Default Global",
+                "expected_revision": 0,
+                "is_default_global": True,
+            }
+        ).encode(),
+    )
+    assert status == 200
+    assert api.calls[-1][0] == "create"
+    assert api.calls[-1][2].is_default_global is True
+
+    status, _, _ = r.handle(
+        "PATCH", "/api/projects/p1/p6/calendars/CAL-1/1",
+        cookies={"cp_session": "s1"},
+        body=json.dumps(
+            {
+                "contract_version": "p6-calendar.v1",
+                "calendar_type": "resource",
+                "kind": "working-day",
+                "name": "Renamed",
+                "expected_revision": 3,
+                "resource_sharing": "shared",
+            }
+        ).encode(),
+    )
+    assert status == 200
+    assert api.calls[-1][0] == "update"
+    assert api.calls[-1][2].resource_sharing == "shared"
+
+
+def test_p6_calendar_in_use_delete_refusal_is_a_visible_conflict():
+    """An in-use delete without a mode must not degrade to a generic 400."""
+    r, _api = p6_calendar_write_routes()
+
+    class InUseApi(FakeP6CalendarAPI):
+        def delete(self, *args, **kwargs):
+            raise P6CalendarAPIError("CALENDAR_IN_USE_REPLACEMENT_REQUIRED")
+
+    r._p6_calendar_api = InUseApi()
+    status, _, body = r.handle(
+        "DELETE", "/api/projects/p1/p6/calendars/CAL-1/1",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"expected_revision": 2}).encode(),
+    )
+    assert status == 409
+    assert json.loads(body)["code"] == "CALENDAR_IN_USE_REPLACEMENT_REQUIRED"
 
 
 def test_p6_calendar_http_copy_replace_exception_and_work_hours_contracts():
