@@ -99,6 +99,9 @@ from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
 from construction_pm.form_builder_templates import seed_organization_library
 from construction_pm.preview.form_bindings import PreviewFormBindingProvider, PreviewFormDirectory
 from construction_pm.p6_id_lengths import policy_from_administration_store
+from construction_pm.p6_data_limits import (
+    policy_from_administration_store as data_limits_policy_from_store,
+)
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
 )
@@ -1797,6 +1800,12 @@ def open_preview_runtime(
     id_lengths_policy = policy_from_administration_store(
         repositories.administration
     )
+    # G57530-01 §4 pp. 38-39: the Data Limits tab of the same dialog. Read live
+    # over the row the Administration window writes, so a saved ceiling applies to
+    # the next added or edited element rather than at process start.
+    data_limits_policy = data_limits_policy_from_store(
+        repositories.administration
+    )
     lifecycle_service = ProjectLifecycleService(
         sessions,
         project_repository,
@@ -1879,6 +1888,7 @@ def open_preview_runtime(
             repositories.baselines, repositories.transaction_manager
         ),
         policy,
+        data_limits=data_limits_policy,
     )
     baseline_activity_api = P6BaselineActivityAPI(
         repositories.baseline_activities,
@@ -2125,6 +2135,7 @@ def open_preview_runtime(
                 policy,
                 repositories.calendars,
                 id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
             repositories.risks,
             policy,
@@ -2140,6 +2151,7 @@ def open_preview_runtime(
                 policy,
                 checkout_lease=checkout_lease,
                 id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
             assignment_service=repositories.resource_assignment_service,
             expense_service=repositories.expense_service,
@@ -2163,6 +2175,7 @@ def open_preview_runtime(
                 policy,
                 repositories.calendars,
                 id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
             repositories.layouts,
             policy,
@@ -2182,6 +2195,7 @@ def open_preview_runtime(
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         ),
         activity_api=P6ActivityMasterAPI(
             repositories.activities,
@@ -2222,6 +2236,7 @@ def open_preview_runtime(
         authorization_policy=policy,
         activity_master_repository=repositories.activities,
         id_lengths_policy=id_lengths_policy,
+        data_limits_policy=data_limits_policy,
         activity_operation_api=activity_operation_api,
         activity_progress_history_repository=repositories.progress_history,
         activity_progress_transaction_manager=repositories.transaction_manager,
@@ -2247,7 +2262,9 @@ def open_preview_runtime(
         p6_layout_definition_api=P6LayoutDefinitionAPI(repositories.layouts, policy),
         # /p6/codes and /p6/code-assignments are served by the same canonical
         # handler production uses; the preview only supplies the stores.
-        p6_code_api=P6CodeAPI(repositories.code_service, policy),
+        p6_code_api=P6CodeAPI(
+            repositories.code_service, policy, data_limits=data_limits_policy
+        ),
         p6_code_assignment_api=P6CodeAssignmentAPI(repositories.code_assignment_service, policy),
         p6_formula_authority_api=P6FormulaAuthorityAPI(
             repositories.field_service,
@@ -2307,7 +2324,8 @@ def open_preview_runtime(
             codecs={PREVIEW_INTERCHANGE_FORMAT: P6PrimaveraXmlCodec()},
         ),
         p6_role_api=P6RoleAPI(
-            repositories.roles, policy, id_lengths=id_lengths_policy
+            repositories.roles, policy, id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         ),
         p6_role_details_api=P6RoleDetailsAPI(
             repositories.roles,
@@ -2320,6 +2338,7 @@ def open_preview_runtime(
             policy,
             repositories.calendars,
             id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         ),
         p6_expense_api=P6ExpenseAPI(repositories.expense_service, policy),
         p6_cost_account_api=P6CostAccountAPI(
@@ -2327,8 +2346,11 @@ def open_preview_runtime(
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         ),
-        p6_obs_node_api=P6OBSNodeAPI(repositories.obs_node_service, policy),
+        p6_obs_node_api=P6OBSNodeAPI(
+            repositories.obs_node_service, policy, data_limits=data_limits_policy
+        ),
         p6_financial_period_api=P6FinancialPeriodAPI(
             repositories.financial_period_service,
             policy,

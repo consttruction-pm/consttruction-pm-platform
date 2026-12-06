@@ -66,6 +66,16 @@ OWNER = DemoUser(
     frozenset({"global_admin", "project_admin"}),
 )
 
+# A separate account id so the exemption scenario below never shares a user row with
+# the project-administrator persona the other scenarios sign in as.
+PLATFORM_OWNER = DemoUser(
+    "idl-platform-owner",
+    "Platform owner",
+    "مالک",
+    "owner",
+    frozenset({"global_admin", "project_admin"}),
+)
+
 
 def _request(
     app,
@@ -487,6 +497,52 @@ def test_a_lowered_maximum_blocks_the_next_edit_of_an_existing_code(
         )
         assert status == 200, body[:300]
         assert _json(body)["activity"]["name"] == "Renamed once the tab fits"
+    finally:
+        runtime.close()
+
+
+# ------------------------------------------------- the owner is never restricted
+def test_the_platform_owner_account_is_not_restricted_by_a_stored_maximum(
+    tmp_path: Path,
+) -> None:
+    """Owner instruction 2026-12-06: no ceiling blocks that one account.
+
+    p. 39's maximum is an application-wide parameter the administrator sets, and the
+    owner's instruction keeps the owner's own account unrestricted by it. The
+    exemption is the account and not a rank - an enterprise administrator and every
+    ordinary role still follow the stored maximum - and it cannot be granted from a
+    payload: ``owner_exempt`` is an actor view, so the tab keeps reporting the
+    maximum that is actually in force for everybody else.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"]).session_id
+        enterprise = runtime.sessions.create(DEMO_USERS_BY_ROLE["enterprise"]).session_id
+        owner = runtime.sessions.create(PLATFORM_OWNER).session_id
+        assert _set_tab(runtime.app, admin, activity_id=4)[0] == 200
+
+        # The project administrator wrote the maximum and is bound by it.
+        status, body = _activity(runtime.app, admin, "A-TOO-LONG")
+        assert status == 400, body[:300]
+        assert _code(body) == "ACTIVITY_ID_TOO_LONG", body[:300]
+
+        # The enterprise tier is a rank, not the account owner: same refusal.
+        status, body = _activity(runtime.app, enterprise, "A-TOO-LONG")
+        assert status == 400, body[:300]
+        assert _code(body) == "ACTIVITY_ID_TOO_LONG", body[:300]
+
+        # The owner account writes the same identifier under the same stored maximum.
+        status, body = _activity(runtime.app, owner, "A-TOO-LONG")
+        assert status in (200, 201), body[:300]
+
+        # Nothing about the tab changed because of it, and nothing can be injected
+        # into it: the exemption is not a thirteenth field of the dialog.
+        assert _tab(runtime.app, owner)["activity_id"] == 4, _tab(runtime.app, owner)
+        assert "owner_exempt" not in _tab(runtime.app, owner)
+        status, body = _set_tab(runtime.app, admin, owner_exempt=True)
+        assert status == 400, body[:300]
+        assert _code(body) == "UNKNOWN_ADMIN_ID_LENGTH_FIELD", body[:300]
     finally:
         runtime.close()
 

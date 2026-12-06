@@ -382,9 +382,10 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # Migration step 33 put password_policy_enabled between the two currency
     # choices and the revision, so a re-key carries it (0 here: the read row had
     # no policy) instead of dropping the flag. The G57530-01 s4 ID Lengths tab is
-    # the 14th column, which moves the CAS parameter to index 14 - and a re-key
-    # has to carry the tab too: writing an empty blob here would silently reset
-    # every administrator-set maximum while renaming a currency.
+    # the 14th column and the Data Limits tab the 15th, which moves the CAS
+    # parameter to index 15 - and a re-key has to carry both tabs: writing an empty
+    # blob here would silently reset every administrator-set maximum and every
+    # stored ceiling while renaming a currency.
     assert rekey_params[9] == 0  # password_policy_enabled
     assert json.loads(rekey_params[13]) == {  # id_lengths, defaults here
         "wbs_code": 40,
@@ -394,7 +395,24 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "cost_account_id": 40,
         "project_id": 40,
     }
-    assert rekey_params[14] == 0  # expected_revision
+    assert json.loads(rekey_params[14]) == {  # data_limits, G57535-02 p.565-566
+        "eps_wbs_levels": 50,
+        "obs_levels": 25,
+        "resource_levels": 25,
+        "role_levels": 25,
+        "cost_account_levels": 25,
+        "activity_code_levels": 25,
+        "resource_code_levels": 25,
+        "project_code_levels": 25,
+        "assignment_code_levels": 25,
+        "role_code_levels": 25,
+        "activity_codes_per_project": 500,
+        # The one field the Help leaves open: "There is no limit to the number of
+        # baselines per project" (p. 566), so an unset tab stores no ceiling.
+        "baselines_per_project": None,
+        "baselines_copied_with_project": 50,
+    }
+    assert rekey_params[15] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:

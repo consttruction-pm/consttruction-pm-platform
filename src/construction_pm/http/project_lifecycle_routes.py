@@ -206,6 +206,7 @@ from ..administration_persistence import (
     AdministrationPreferences,
     DictionaryEntry,
 )
+from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
@@ -2095,6 +2096,20 @@ class ProjectLifecycleHttpRoutes:
                     return self._error(
                         409, exc.code, "error.project.checkout_conflict"
                     )
+                except P6DataLimitError as exc:
+                    # G57530-01 §4 p. 38: the Cost Account tree ceiling refused this
+                    # add. Collapsing it into P6_COST_ACCOUNT_REQUEST_INVALID would
+                    # hide which of the two limits the operator has to work with.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "value": exc.value,
+                        },
+                    )
                 except P6IdLengthError as exc:
                     # G57530-01 §4 p. 39: the Cost Account ID maximum refused
                     # this add, which is a different answer from a malformed
@@ -2161,6 +2176,20 @@ class ProjectLifecycleHttpRoutes:
                         )
                 except AuthorizationError as exc:
                     return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6DataLimitError as exc:
+                    # G57530-01 §4 p. 38: the OBS tree ceiling refused this node. The
+                    # collapse below would call a documented limit a malformed request,
+                    # so the ceiling answers with its own code and names its field.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "value": exc.value,
+                        },
+                    )
                 except (TypeError, KeyError):
                     return self._error(500, "INTERNAL_ERROR", "error.internal")
                 except ValueError as exc:
@@ -5788,7 +5817,12 @@ class ProjectLifecycleHttpRoutes:
                                 # stored maximum instead of resetting it to 40.
                                 policy_flag = payload.get("password_policy_enabled")
                                 raw_id_lengths = payload.get("id_lengths")
-                                if policy_flag is None or raw_id_lengths is None:
+                                raw_data_limits = payload.get("data_limits")
+                                if (
+                                    policy_flag is None
+                                    or raw_id_lengths is None
+                                    or raw_data_limits is None
+                                ):
                                     current = self._administration_api.preferences(
                                         tenant_id=context.tenant_id,
                                         project_id=context.project_id,
@@ -5805,6 +5839,8 @@ class ProjectLifecycleHttpRoutes:
                                         )
                                     if raw_id_lengths is None:
                                         raw_id_lengths = current.get("id_lengths")
+                                    if raw_data_limits is None:
+                                        raw_data_limits = current.get("data_limits")
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5829,6 +5865,9 @@ class ProjectLifecycleHttpRoutes:
                                     ).strip().upper(),
                                     id_lengths=IdLengths.merged(
                                         IdLengths.defaults(), raw_id_lengths
+                                    ),
+                                    data_limits=DataLimits.merged(
+                                        DataLimits.defaults(), raw_data_limits
                                     ),
                                     revision=expected,
                                 )
@@ -6102,6 +6141,20 @@ class ProjectLifecycleHttpRoutes:
                                 )
                             return self._error(
                                 400, "ADMIN_REQUEST_INVALID", "error.request.invalid"
+                            )
+                        except P6DataLimitError as exc:
+                            # Same rule as the ID Lengths tab below: the refused ceiling
+                            # names the field and the number, so the dialog can mark the
+                            # box instead of reporting a malformed request.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "kind": exc.kind,
+                                    "limit": exc.limit,
+                                    "value": exc.value,
+                                },
                             )
                         except P6IdLengthError as exc:
                             # The tab names the field it refused, so the answer
@@ -7601,6 +7654,20 @@ class ProjectLifecycleHttpRoutes:
                 )
                 try:
                     result = self._p6_baseline_api.create(baseline, auth_context=auth)
+                except P6DataLimitError as exc:
+                    # G57530-01 §4 p. 39: the project already holds the number of
+                    # baselines the tab allows, which the operator can read off the
+                    # code rather than guess from a form error.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "value": exc.value,
+                        },
+                    )
                 except (TypeError, ValueError):
                     return self._error(400, "P6_BASELINE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
@@ -8103,6 +8170,10 @@ class ProjectLifecycleHttpRoutes:
                     if len(values) != len(raw_values): raise ValueError
                     definition = P6CodeDefinition(BackendScope(context.tenant_id, context.project_id, context.revision), payload.get("code_id", ""), payload.get("name", ""), payload.get("subject_area", ""), payload.get("scope_kind", ""), payload.get("scope_key", ""), values)
                     result = self._p6_code_api.create(definition, auth_context=auth)
+                # G57530-01 §4 p. 39: "Maximum activity codes per project ... Valid
+                # values are 0-500" (G57535-02 p. 566). A documented administrative
+                # ceiling is not a malformed form, so it keeps its own code.
+                except P6DataLimitError as exc: return self._error(400, exc.code, "error.request.invalid", {"kind": exc.kind, "limit": exc.limit, "value": exc.value})
                 except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
             if method == "GET" and path.startswith("/api/projects/") and "/p6/code-assignments" in urlsplit(path).path:

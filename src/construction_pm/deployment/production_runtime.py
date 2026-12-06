@@ -62,6 +62,9 @@ from ..form_builder_api import FormBuilderAPI
 from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
 from ..p6_id_lengths import policy_from_administration_store
+from ..p6_data_limits import (
+    policy_from_administration_store as data_limits_policy_from_store,
+)
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..security_profiles import SecurityProfileService, SecurityProfileStore
@@ -636,6 +639,11 @@ class ProductionRuntime:
         id_lengths_policy = policy_from_administration_store(
             administration_store
         )
+        # G57530-01 §4 pp. 38-39: the Data Limits tab, read live over the same
+        # preferences row the Administration window writes.
+        data_limits_policy = data_limits_policy_from_store(
+            administration_store
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -760,6 +768,7 @@ class ProductionRuntime:
             policy,
             calendar_master_repository,
             id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
@@ -871,6 +880,7 @@ class ProductionRuntime:
         p6_baseline_api = P6BaselineAPI(
             P6BaselineApplicationService(baseline_repository, transaction_manager),
             policy,
+            data_limits=data_limits_policy,
         )
         p6_baseline_activity_api = P6BaselineActivityAPI(
             baseline_activity_repository, baseline_repository, policy
@@ -985,6 +995,7 @@ class ProductionRuntime:
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
         exchange_api = ExchangeAPI(
             ExchangeService(
@@ -1227,8 +1238,11 @@ class ProductionRuntime:
                 policy,
                 checkout_lease=checkout_lease,
                 id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
-            p6_obs_node_api=P6OBSNodeAPI(obs_node_service, policy),
+            p6_obs_node_api=P6OBSNodeAPI(
+                obs_node_service, policy, data_limits=data_limits_policy
+            ),
             p6_calendar_api=calendar_api,
             p6_calendar_read_api=calendar_read_api,
             p6_calendar_day_facts_api=calendar_day_facts_api,

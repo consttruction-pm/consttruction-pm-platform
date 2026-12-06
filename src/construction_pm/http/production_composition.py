@@ -72,6 +72,7 @@ from construction_pm.report_api import ReportAPI
 from construction_pm.project_closeout import ProjectCloseoutAPI
 from construction_pm.administration_api import AdministrationAPI
 from construction_pm.p6_id_lengths import P6IdLengthPolicy
+from construction_pm.p6_data_limits import P6DataLimitPolicy
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
 from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
@@ -189,6 +190,10 @@ def build_project_lifecycle_wsgi_app(
     # reads the stored row per write, so a saved maximum applies to the
     # next added or edited code.
     id_lengths_policy: P6IdLengthPolicy | None = None,
+    # G57530-01 §4 pp. 38-39: the Data Limits tab ceilings, from the same
+    # preferences row. Optional, because a composition built without it keeps the
+    # tab's widest ceiling rather than refusing to start.
+    data_limits_policy: P6DataLimitPolicy | None = None,
     exchange_api: ExchangeAPI | None = None,
     central_audit_api: CentralAuditAPI | None = None,
     central_audit_recorder: CentralAuditRecorder | None = None,
@@ -400,6 +405,7 @@ def build_project_lifecycle_wsgi_app(
             authorization_policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
     )
     relationship_api = (

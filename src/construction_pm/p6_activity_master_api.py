@@ -103,7 +103,10 @@ class P6ActivityMasterAPI:
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, activity.scope, auth_context)
         limits_or_defaults(
-            self.id_lengths, activity.scope.tenant_id, activity.scope.project_id
+            self.id_lengths,
+            activity.scope.tenant_id,
+            activity.scope.project_id,
+            actor_roles=auth_context.roles,
         ).check("activity_id", activity.activity_id)
         return _dto(self.repository.save(activity, expected_revision=0))
 
@@ -127,7 +130,10 @@ class P6ActivityMasterAPI:
         # The guide's Note: a lowered maximum blocks the next edit of an
         # existing code too, without touching the stored row.
         limits_or_defaults(
-            self.id_lengths, activity.scope.tenant_id, activity.scope.project_id
+            self.id_lengths,
+            activity.scope.tenant_id,
+            activity.scope.project_id,
+            actor_roles=auth_context.roles,
         ).check("activity_id", activity.activity_id)
         return _dto(self.repository.save(activity, expected_revision=expected_revision))
 

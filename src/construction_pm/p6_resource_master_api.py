@@ -11,6 +11,10 @@ from .application.authorization import (
 )
 from .backend_p0.models import BackendScope
 from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
+from .p6_data_limits import (
+    P6DataLimitPolicy,
+    limits_or_defaults as data_limits_for,
+)
 from .calendar_master_repository import CalendarMasterRepository
 from .p6_resource_master_repository import (
     P6Resource,
@@ -78,6 +82,8 @@ class P6ResourceAPI:
     calendar_repository: CalendarMasterRepository
     # G57530-01 §4 p. 39: Resource ID maximum characters.
     id_lengths: P6IdLengthPolicy | None = None
+    # G57530-01 §4 p. 38: Resources tree maximum levels (G57535-02 p. 566, 1-25).
+    data_limits: P6DataLimitPolicy | None = None
 
     def _validate_calendar(self, resource: P6Resource) -> None:
         if resource.calendar_id is None:
@@ -93,7 +99,9 @@ class P6ResourceAPI:
         ):
             raise ValueError("RESOURCE_CALENDAR_NOT_FOUND")
 
-    def _validate_parent(self, resource: P6Resource) -> None:
+    def _validate_parent(
+        self, resource: P6Resource, actor_roles: frozenset = frozenset()
+    ) -> None:
         if resource.parent_resource_id is None:
             return
         items = self.repository.list(
@@ -104,11 +112,21 @@ class P6ResourceAPI:
             raise ValueError("RESOURCE_PARENT_NOT_FOUND")
         seen = {resource.resource_id}
         cursor = resource.parent_resource_id
+        depth = 1
         while cursor is not None:
             if cursor in seen:
                 raise ValueError("RESOURCE_HIERARCHY_CYCLE")
             seen.add(cursor)
             cursor = by_id[cursor].parent_resource_id if cursor in by_id else None
+            depth += 1
+        # The walk already counted the ancestors to prove the link is acyclic, so
+        # the ceiling is measured on the same pass instead of a second traversal.
+        data_limits_for(
+            self.data_limits,
+            resource.tenant_id,
+            resource.project_id,
+            actor_roles=actor_roles,
+        ).check_depth("resource_levels", depth)
 
     def create(self, resource: P6Resource, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         _require_scope(resource.tenant_id, resource.project_id, auth_context)
@@ -127,9 +145,12 @@ class P6ResourceAPI:
             # uses PATCH with the expected revision for every change.
             raise ValueError("RESOURCE_ALREADY_EXISTS")
         self._validate_calendar(resource)
-        self._validate_parent(resource)
+        self._validate_parent(resource, auth_context.roles)
         limits_or_defaults(
-            self.id_lengths, resource.tenant_id, resource.project_id
+            self.id_lengths,
+            resource.tenant_id,
+            resource.project_id,
+            actor_roles=auth_context.roles,
         ).check("resource_id", resource.resource_id)
         return _dto(self.repository.save(resource))
 
@@ -148,9 +169,12 @@ class P6ResourceAPI:
             raise ValueError("RESOURCE_REVISION_REQUIRED")
         resource.validate()
         self._validate_calendar(resource)
-        self._validate_parent(resource)
+        self._validate_parent(resource, auth_context.roles)
         limits_or_defaults(
-            self.id_lengths, resource.tenant_id, resource.project_id
+            self.id_lengths,
+            resource.tenant_id,
+            resource.project_id,
+            actor_roles=auth_context.roles,
         ).check("resource_id", resource.resource_id)
         return _dto(
             self.repository.save(resource, expected_revision=expected_revision)

@@ -27,6 +27,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.transactions import TransactionManager
+from .p6_data_limits import P6DataLimitError
 from .p6_id_lengths import P6IdLengthError
 
 
@@ -565,6 +566,10 @@ class AdministrationApplicationService:
                 # carry the ID Lengths tab, or a rename would quietly widen it
                 # back to 40 (G57530-01 p. 39).
                 id_lengths=current.id_lengths,
+                # And the Data Limits tab: a re-key or a view-currency change rewrites
+                # the whole row, so it carries the ceilings with it rather than
+                # silently widening them back (G57530-01 §4 pp. 38-39).
+                data_limits=current.data_limits,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -740,6 +745,10 @@ class AdministrationApplicationService:
                 # carry the ID Lengths tab, or a rename would quietly widen it
                 # back to 40 (G57530-01 p. 39).
                 id_lengths=current.id_lengths,
+                # And the Data Limits tab: a re-key or a view-currency change rewrites
+                # the whole row, so it carries the ceilings with it rather than
+                # silently widening them back (G57530-01 §4 pp. 38-39).
+                data_limits=current.data_limits,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -875,6 +884,12 @@ class AdministrationApplicationService:
         code = str(error)
         if isinstance(error, AdministrationAuthorizationError):
             category = "authorization"
+        elif isinstance(error, P6DataLimitError):
+            # G57530-01 §4 pp. 38-39 put a stated range on each field of the Data
+            # Limits tab, so a refused ceiling names its field instead of answering
+            # with a form-level request error.
+            category = "validation"
+            code = error.code
         elif isinstance(error, P6IdLengthError):
             # G57530-01 §4 p. 39 gives the range (1-40) and G57535-02 p. 608
             # the six fields, so the dialog can mark the box it refused rather

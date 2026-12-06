@@ -35,8 +35,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass
-from typing import Any
+from dataclasses import dataclass, replace
+from typing import Any, FrozenSet
 
 # p. 39: "Valid values are 1-40."
 ID_LENGTH_MIN = 1
@@ -92,6 +92,10 @@ class IdLengths:
     activity_id: int = DEFAULT_ID_LENGTH
     cost_account_id: int = DEFAULT_ID_LENGTH
     role_id: int = DEFAULT_ID_LENGTH
+    # Not a tab field. The actor view sets it for the platform-owner account only,
+    # which the owner's 2026-12-06 instruction keeps unrestricted. It stays out of
+    # as_dict()/to_json(), so a stored row never claims a maximum is missing.
+    owner_exempt: bool = False
 
     @classmethod
     def defaults(cls) -> "IdLengths":
@@ -172,8 +176,13 @@ class IdLengths:
 
         The limit is on length only. Whether a code is present, unique or shaped
         the way its own record requires stays with that record's validation.
+
+        The platform-owner account is exempt: the owner's 2026-12-06 instruction
+        keeps it unrestricted, and `for_actor` is what sets the flag.
         """
 
+        if self.owner_exempt:
+            return
         limit = self.maximum_for(kind)
         if not isinstance(value, str):
             raise P6IdLengthError(f"INVALID_{kind.upper()}", kind=kind)
@@ -200,16 +209,45 @@ class P6IdLengthPolicy:
 
     read_lengths: Callable[[str, str], IdLengths]
 
-    def limits(self, tenant_id: str, project_id: str) -> IdLengths:
+    def limits(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        actor_roles: FrozenSet[str] = frozenset(),
+    ) -> IdLengths:
         value = self.read_lengths(tenant_id, project_id)
         if not isinstance(value, IdLengths):
             raise P6IdLengthError("INVALID_ADMIN_ID_LENGTHS")
-        return value
+        return for_actor(value, actor_roles)
 
     def check(
-        self, kind: str, *, tenant_id: str, project_id: str, value: object
+        self,
+        kind: str,
+        *,
+        tenant_id: str,
+        project_id: str,
+        value: object,
+        actor_roles: FrozenSet[str] = frozenset(),
     ) -> None:
-        self.limits(tenant_id, project_id).check(kind, value)
+        self.limits(tenant_id, project_id, actor_roles=actor_roles).check(kind, value)
+
+
+def for_actor(lengths: IdLengths, actor_roles: FrozenSet[str]) -> IdLengths:
+    """The actor's view of the tab.
+
+    The platform-owner account is the single exception the owner's 2026-12-06
+    instruction allows, and this reuses the same `is_platform_owner` predicate that
+    `privilege_gates.py:541,593` short-circuits on, so a role means one thing across
+    gates and ID limits. No documented P6 role is changed by it: every other session
+    keeps the stored maximums.
+    """
+
+    from .application.authorization import is_platform_owner
+
+    if lengths.owner_exempt or not is_platform_owner(frozenset(actor_roles)):
+        return lengths
+    return replace(lengths, owner_exempt=True)
 
 
 def policy_from_administration_store(store: Any) -> P6IdLengthPolicy:
@@ -223,11 +261,17 @@ def policy_from_administration_store(store: Any) -> P6IdLengthPolicy:
 
 
 def limits_or_defaults(
-    policy: P6IdLengthPolicy | None, tenant_id: str, project_id: str
+    policy: P6IdLengthPolicy | None,
+    tenant_id: str,
+    project_id: str,
+    *,
+    actor_roles: FrozenSet[str] = frozenset(),
 ) -> IdLengths:
     """A surface wired without the policy follows the tab's widest length."""
 
-    return IdLengths.defaults() if policy is None else policy.limits(tenant_id, project_id)
+    if policy is None:
+        return for_actor(IdLengths.defaults(), actor_roles)
+    return policy.limits(tenant_id, project_id, actor_roles=actor_roles)
 
 
 __all__ = [
@@ -240,6 +284,7 @@ __all__ = [
     "IdLengths",
     "P6IdLengthError",
     "P6IdLengthPolicy",
+    "for_actor",
     "limits_or_defaults",
     "policy_from_administration_store",
 ]

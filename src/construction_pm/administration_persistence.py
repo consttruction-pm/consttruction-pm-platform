@@ -17,6 +17,11 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Protocol
 
+from .p6_data_limits import (
+    DATA_LIMIT_KINDS,
+    DATA_LIMIT_RANGES,
+    DataLimits,
+)
 from .p6_id_lengths import ID_LENGTH_KINDS, IdLengths
 
 # G57530-01 §5 p.45: the WBS category has one administrative name and the
@@ -303,6 +308,10 @@ class AdministrationPreferences:
     # characters per code. One JSON cell keeps the six fields beside the record
     # instead of widening the table for six integers.
     id_lengths: IdLengths = field(default_factory=IdLengths.defaults)
+    # G57530-01 §4 pp. 38-39: the Data Limits tab of the same dialog caps the levels a
+    # hierarchy may reach and the codes and baselines a project may hold. One JSON cell
+    # again, for the same reason as the ID Lengths tab above it.
+    data_limits: DataLimits = field(default_factory=DataLimits.defaults)
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -356,6 +365,22 @@ class AdministrationPreferences:
                 raise AdministrationPersistenceError("INVALID_ADMIN_ID_LENGTH")
             if not 1 <= value <= 40:
                 raise AdministrationPersistenceError("ADMIN_ID_LENGTH_OUT_OF_RANGE")
+        # p. 38-39 give each field its own range, and G57535-02 p. 566 is the list this
+        # loop reads. baselines_per_project is the one field with no upper bound
+        # ("There is no limit to the number of baselines per project, so you can enter
+        # any number in this field"), so an unset ceiling is legal there and nowhere
+        # else on the tab.
+        for kind in DATA_LIMIT_KINDS:
+            value = getattr(self.data_limits, kind)
+            if value is None:
+                if DATA_LIMIT_RANGES[kind][1] is not None:
+                    raise AdministrationPersistenceError("INVALID_ADMIN_DATA_LIMIT")
+                continue
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise AdministrationPersistenceError("INVALID_ADMIN_DATA_LIMIT")
+            minimum, maximum = DATA_LIMIT_RANGES[kind]
+            if value < minimum or (maximum is not None and value > maximum):
+                raise AdministrationPersistenceError("ADMIN_DATA_LIMIT_OUT_OF_RANGE")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -370,6 +395,7 @@ class AdministrationPreferences:
             "view_currency": self.view_currency,
             "password_policy_enabled": self.password_policy_enabled,
             "id_lengths": self.id_lengths.as_dict(),
+            "data_limits": self.data_limits.as_dict(),
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1053,6 +1079,7 @@ class SQLiteAdministrationStore:
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
                 id_lengths TEXT NOT NULL DEFAULT '{}',
+                data_limits TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1144,6 +1171,14 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN id_lengths TEXT NOT NULL DEFAULT '{}'"
             )
+        # The Data Limits tab rides the same row (G57530-01 §4 pp. 38-39), and an
+        # existing database converges the same way: a stored row predating the tab
+        # reads as an unset tab, which is the widest ceiling each field allows.
+        if "data_limits" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN data_limits TEXT NOT NULL DEFAULT '{}'"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1169,7 +1204,7 @@ class SQLiteAdministrationStore:
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, revision, updated_at, updated_by,
-                      id_lengths
+                      id_lengths, data_limits
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1193,6 +1228,7 @@ class SQLiteAdministrationStore:
             updated_at=row[9],
             updated_by=row[10],
             id_lengths=IdLengths.from_json(row[11]),
+            data_limits=DataLimits.from_json(row[12]),
         )
 
     def write_preferences(
@@ -1225,8 +1261,8 @@ class SQLiteAdministrationStore:
                         date_display, decimal_places, fiscal_year_start_month,
                         wbs_category_name, view_currency,
                         password_policy_enabled, revision, updated_at,
-                        updated_by, id_lengths)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        updated_by, id_lengths, data_limits)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1237,6 +1273,7 @@ class SQLiteAdministrationStore:
                        view_currency = excluded.view_currency,
                        password_policy_enabled = excluded.password_policy_enabled,
                        id_lengths = excluded.id_lengths,
+                       data_limits = excluded.data_limits,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1255,6 +1292,7 @@ class SQLiteAdministrationStore:
                     stamp,
                     actor,
                     preferences.id_lengths.to_json(),
+                    preferences.data_limits.to_json(),
                 ),
             )
             self._append_audit(
@@ -1280,6 +1318,7 @@ class SQLiteAdministrationStore:
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
             id_lengths=preferences.id_lengths,
+            data_limits=preferences.data_limits,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2098,6 +2137,7 @@ class PostgresAdministrationStore:
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
                 id_lengths TEXT NOT NULL DEFAULT '{}',
+                data_limits TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2179,6 +2219,8 @@ class PostgresAdministrationStore:
             " EXISTS view_currency TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS id_lengths TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS data_limits TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -2193,7 +2235,7 @@ class PostgresAdministrationStore:
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, revision, updated_at, updated_by,
-                      id_lengths
+                      id_lengths, data_limits
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2217,6 +2259,7 @@ class PostgresAdministrationStore:
             updated_at=row[9],
             updated_by=row[10],
             id_lengths=IdLengths.from_json(row[11]),
+            data_limits=DataLimits.from_json(row[12]),
         )
 
     def write_preferences(
@@ -2241,8 +2284,8 @@ class PostgresAdministrationStore:
                     date_display, decimal_places, fiscal_year_start_month,
                     wbs_category_name, view_currency,
                     password_policy_enabled, revision, updated_at, updated_by,
-                    id_lengths)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    id_lengths, data_limits)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2253,6 +2296,7 @@ class PostgresAdministrationStore:
                    view_currency = EXCLUDED.view_currency,
                    password_policy_enabled = EXCLUDED.password_policy_enabled,
                    id_lengths = EXCLUDED.id_lengths,
+                   data_limits = EXCLUDED.data_limits,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2272,6 +2316,7 @@ class PostgresAdministrationStore:
                 stamp,
                 actor,
                 preferences.id_lengths.to_json(),
+                preferences.data_limits.to_json(),
                 expected_revision,
             ),
         )
@@ -2302,6 +2347,7 @@ class PostgresAdministrationStore:
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
             id_lengths=preferences.id_lengths,
+            data_limits=preferences.data_limits,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
