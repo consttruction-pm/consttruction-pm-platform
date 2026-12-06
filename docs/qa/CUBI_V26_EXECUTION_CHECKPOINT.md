@@ -4,7 +4,10 @@ Source of record: the official Version 26 Help (`p6-professional-help.pdf`, 815 
 CUBI product identity rules. Every stage below records what shipped, the evidence that it runs,
 and what is still honestly unavailable.
 
-Branch: `main` @ `66e106a` (Stage G merged as `85e24df`, recorded in `66e106a`). Earlier
+Branch: local `main` @ `7e8516092`, 20 commits ahead of `origin/main` (`551f8a3d3`). No push and
+no merge were performed here, so the Administration unit commits (`ae7ebbe4f` … `7e8516092`,
+Units 4-6) are local only until the owner merges them. Before that line: Stage G merged as
+`85e24df`, recorded in `66e106a`. Earlier
 merges: Stage A `e3ce8ef8`, Stage B `b241699b`, Stage C `cb9cc002`, Stage D1 `4d0b5783`, the
 Activities layout selector `71ca85cf`, Stage D2a `9cfd4813`, Stage D2b `f959a7dc`,
 Stage D2c `a9cdc362`, Stage D3a `03d61a39`, Stage D3b `1ba5c9ef`; Stage D3c–G merges are

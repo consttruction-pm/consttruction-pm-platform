@@ -152,3 +152,35 @@ cdpAttached=true, visibilityState=hidden).
 - مرزهای صادق: رد `has_periods` coarse است — می‌پرسد «آیا این پروژه هیچ دوره‌ای دارد؟»، چون دوره‌ها کلید تقویم ذخیره نمی‌کنند و متن چاپی تقویم را «the financial period calendar containing the period you want to delete» معرفی می‌کند. دو کد `FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS` و `FINANCIAL_PERIOD_CALENDAR_IN_USE` استنباط از متن چاپی‌اند، نه نقل‌قول.
 - تست: `apps/web` — ۱۶۲۱ PASS / ۰ FAIL و `tsc --noEmit` تمیز (۲۲ تست جدید همین واحد در `workspace-administration.test.ts`). پایتون — ۴۷ PASS / ۵ SKIP در معماری + مهاجرت + مخازن تقویم و ۳۹ PASS در API/مخزن تقویم. سه تست جدید live PostgreSQL در `tests/integration/test_production_financial_periods_postgres_live.py` بدون `CONSTRUCTION_PM_POSTGRES_DSN` اسکپ می‌شوند، یعنی شاهد route واقعی روی دیتابیس مستقر هنوز ثبت نشده است.
 - چرخهٔ M1…M10 برای واحدهای ۱، ۲، ۳ و ۴ همچنان «معلق تا اتصال تب» است؛ هیچ نوشتنی روی Preview انجام نشده و تب مالک بسته نشده.
+
+## ۹) واحد ۵ — Consent Notices — ۲۰۲۶-۱۲-۰۶: «معلق تا اتصال تب»
+
+دامنهٔ واحد (G57535-02، صفحات چاپی) در کد بسته شد؛ شاهد Preview بسته نمی‌ماند چون عمل pointer هنوز ممکن نیست. کامیت‌های محلی (بدون push و بدون merge):
+
+| گام | Help | کامیت |
+|---|---|---|
+| پنج نوع consent، متن و hash آن، Enable و جدول پاسخ‌ها در مخزن (SQLite + دوقلوی Postgres) | ch.14 p.38-39، ch.12 p.2 | `8b42c6146` |
+| سرویس + API: ذخیرهٔ هر نوع، ضبط پاسخ، Forget All یک نوع، و جدول پذیرش با سه حالت چاپی | ch.14 p.168، ch.12 p.3 | `468e19aec` |
+| تب «Consent Notices» و تب «Status of User Acceptance» در پنجرهٔ Administration (Modify/Preview/Copy/Print، Email، Forget All) + step مهاجرت ۳۶ | ch.12 pp.2-4، ch.14 pp.38-39، p.168 | `376ba07c2` |
+| سمت کاربر: نمایش notice، Accept/Reject و Forget User Acceptance در User Preferences | ch.14 p.112، Getting Started pp.1 و 80 | `9afc65522` |
+
+وضعیت واقعی:
+
+- پنج نوع دقیقاً همان لیست چاپی p.38 است (`add_resources, add_users, download_data, login_page, visualizer_login`)؛ حدس قبلی «پنج دستهٔ حریم خصوصی» حذف شد و تست `test_the_consent_type_list_is_the_one_the_dialog_prints` همان لیست را میخکوب می‌کند.
+- یک پاسخ با ویرایش متن بی‌اعتبار می‌شود: هر ردیف پذیرش `accepted_text_hash` حمل می‌کند و `ConsentAcceptance.status_for` با mismatch همان «Not Responded» چاپی را برمی‌گرداند — نه حذف تاریخچه.
+- دکمهٔ Email مخاطب را از همان خوانش وضعیت محاسبه می‌کند (rejected و not_responded طبق ch.12 p.3) و **هیچ ایمیلی نمی‌فرستد**؛ هیچ endpoint ارسال از سطح مدیریت ساخته نشد.
+- مرزهای صادق: رد متن خالی (`ADMIN_CONSENT_MESSAGE_REQUIRED`) استنباط از دو جملهٔ چاپی است، نه نقل‌قول (D-508). ردیف جدول از register کاربران ساخته می‌شود و پاسخی که ردیف register ندارد با user id در ستون نام و ایمیل/تلفن خالی فهرست می‌شود — fallback ثبت‌شده، نه هویت ساخته‌شده (D-509).
+- تست: `tests/test_admin_consent_notices_v26.py` — ۳۰ PASS. وب: تست‌های تب مدیریت + سمت کاربر در `workspace-administration.test.ts` (بخش کامل در ۱۰).
+- چرخهٔ M1…M10 برای واحدهای ۱ تا ۵ همچنان «معلق تا اتصال تب»؛ هیچ نوشتنی روی Preview انجام نشده و تب مالک بسته نشده.
+
+## ۱۰) واحد ۶ — Options › General tab — ۲۰۲۶-۱۲-۰۶: «معلق تا اتصال تب»
+
+کامیت محلی: `7e8516092` (backend + وب + تست‌ها + Decision Register D-601…D-605).
+
+- سه فیلد، دقیقاً همان سه رویهٔ ch.12 چاپی p.5 و همان سه تعریف ch.14 چاپی p.71: Code Separator («The character that separates cost account and activity codes to indicate hierarchy levels»)، Starting Day of Week، و Activity Duration. p.4 چاپی می‌گوید separator سراسری فقط زمانی صرف WBS می‌شود که پروژه separator خودش را نداشته باشد، و p.3 چاپی «all users can view… special security privileges to edit» — همان دروازهٔ GET/PUT که تست `test_every_role_can_view_the_general_tab_and_only_admins_edit_it` تثبیت می‌کند.
+- مقدار پیش‌فرض اختراعی وجود ندارد: هیچ صفحه‌ای مقدار شروع چاپ نمی‌کند، پس فیلد تنظیم‌نشده رشتهٔ خالی است، رشتهٔ خالی مقدار ذخیره‌شدهٔ مجاز و به‌معنای «پاک شد» است (D-601). دو نکتهٔ چاپی p.5 هم پیاده شده: تغییر week start روی «all global, project, and resource calendars» می‌نشیند و duration جدید فقط روی فعالیت‌هایی که بعد از تغییر ساخته می‌شوند.
+- ردیف باز (در همین Dها ثبت شده، نه انجام‌شده): ستون‌های هفتهٔ تقویم‌ها هنوز از `week_start_day` نمی‌خوانند (D-602) و مسیر ساخت فعالیت هنوز `default_activity_duration` را اعمال نمی‌کند (D-603). دو مورد p.71 که عمداً دست نخورد: چک‌باکس «Finish date filters…» و تعارض «Password Policy … marked by default» با G57530-01 چاپی p.59 (D-605).
+- پروداکشن: step 37 با نام `project-administration-general-options` سه ستون `code_separator`، `week_start_day`، `default_activity_duration` را اضافه می‌کند؛ **روی Preview steps 35، 36 و 37 هنوز اعمال نشده‌اند** (دفترچهٔ مهاجرت در آخرین بررسی فقط‌خواندنی روی step 34 بود) و تا اتصال تب، اعمال و شاهدشان معلق است.
+- تست: پایتون — `tests/test_admin_general_options_v26.py` ۳۸ PASS (مجموع با فایل consent: ۶۸ collected، ۰ fail). وب — `npx tsx --test src/*.test.ts`: **۱۶۴۳ PASS / ۰ FAIL** و هر دو typecheck تمیز (`tsc -p tsconfig.test.json` و `tsc --noEmit -p tsconfig.json`)؛ `workspace-administration.test.ts` در این حالت ۱۱۶ تست دارد (۶ تست جدید همین گام: parity ثابت‌ها، parse/legacy، PUT با و بدون کلیدها، composition و ذخیره، پیام رد، و حالت viewer).
+- رگرسیون صادق: تست قبلیِ WBS rename به‌دلیل قاعدهٔ «ردیف کامل را برگردان» حالا سه کلید General را هم در بدنهٔ PUT می‌برد؛ انتظارش با همان سه مقدار خالی به‌روزرسانی شد و نه اینکه شل شود.
+- چرخهٔ M1…M10 برای واحدهای ۱ تا ۶ همچنان «معلق تا اتصال تب»؛ هیچ نوشتنی روی Preview انجام نشده، حساب آزمایشی‌ای ساخته نشده که لازم باشد پاک شود، و تب مالک بسته نشده.
