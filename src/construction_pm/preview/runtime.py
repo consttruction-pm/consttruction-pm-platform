@@ -102,6 +102,9 @@ from construction_pm.p6_id_lengths import policy_from_administration_store
 from construction_pm.p6_data_limits import (
     policy_from_administration_store as data_limits_policy_from_store,
 )
+from construction_pm.p6_time_periods import (
+    policy_from_administration_store as time_periods_policy_from_store,
+)
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
 )
@@ -1167,6 +1170,11 @@ def publish_fixture_snapshot(
             resource_assignment_repository=repositories.resource_assignments,
             resource_period_repository=repositories.resource_periods,
             project_schedule_settings_repository=repositories.settings,
+            # Live read of the Time Periods tab, bound to the same preferences row
+            # the Administration window writes (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy_from_store(
+                repositories.administration
+            ),
             wbs_repository=repositories.wbs,
         ),
         snapshot_repository=repositories.snapshots,
@@ -1806,6 +1814,12 @@ def open_preview_runtime(
     data_limits_policy = data_limits_policy_from_store(
         repositories.administration
     )
+    # G57530-01 §4 p. 39: the Time Periods tab of the same dialog. Read live over
+    # the same preferences row, so a saved Hours per Time Period change applies to
+    # the next composed schedule rather than at process start.
+    time_periods_policy = time_periods_policy_from_store(
+        repositories.administration
+    )
     lifecycle_service = ProjectLifecycleService(
         sessions,
         project_repository,
@@ -1865,6 +1879,11 @@ def open_preview_runtime(
             resource_assignment_repository=repositories.resource_assignments,
             resource_period_repository=repositories.resource_periods,
             project_schedule_settings_repository=repositories.settings,
+            # Live read of the Time Periods tab, bound to the same preferences row
+            # the Administration window writes (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy_from_store(
+                repositories.administration
+            ),
             wbs_repository=repositories.wbs,
         ),
         snapshot_repository=repositories.snapshots,

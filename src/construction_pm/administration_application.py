@@ -29,6 +29,7 @@ from .application.authorization import (
 from .backend_p0.transactions import TransactionManager
 from .p6_data_limits import P6DataLimitError
 from .p6_id_lengths import P6IdLengthError
+from .p6_time_periods import P6TimePeriodError
 
 
 class AdministrationAuthorizationError(ValueError):
@@ -570,6 +571,10 @@ class AdministrationApplicationService:
                 # the whole row, so it carries the ceilings with it rather than
                 # silently widening them back (G57530-01 §4 pp. 38-39).
                 data_limits=current.data_limits,
+                # And the Time Periods tab, for the same reason: a row rebuilt by a
+                # category rename or a view-currency choice carries its conversion factors
+                # and its checkbox instead of resetting them (G57530-01 §4 p. 39).
+                time_periods=current.time_periods,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -749,6 +754,10 @@ class AdministrationApplicationService:
                 # the whole row, so it carries the ceilings with it rather than
                 # silently widening them back (G57530-01 §4 pp. 38-39).
                 data_limits=current.data_limits,
+                # And the Time Periods tab, for the same reason: a row rebuilt by a
+                # category rename or a view-currency choice carries its conversion factors
+                # and its checkbox instead of resetting them (G57530-01 §4 p. 39).
+                time_periods=current.time_periods,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -894,6 +903,12 @@ class AdministrationApplicationService:
             # G57530-01 §4 p. 39 gives the range (1-40) and G57535-02 p. 608
             # the six fields, so the dialog can mark the box it refused rather
             # than answer with a form-level request error.
+            category = "validation"
+            code = error.code
+        elif isinstance(error, P6TimePeriodError):
+            # G57530-01 §4 p. 39 puts the Hours per Time Period section on the
+            # Time Periods tab and G57535-02 p. 607 ranges each field, so a refused
+            # factor names its field instead of a form-level request error.
             category = "validation"
             code = error.code
         elif isinstance(error, AdministrationPersistenceError):

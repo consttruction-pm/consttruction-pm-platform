@@ -208,6 +208,7 @@ from ..administration_persistence import (
 )
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_time_periods import P6TimePeriodError, TimePeriods
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
 from ..cost_persistence import (
@@ -5818,10 +5819,12 @@ class ProjectLifecycleHttpRoutes:
                                 policy_flag = payload.get("password_policy_enabled")
                                 raw_id_lengths = payload.get("id_lengths")
                                 raw_data_limits = payload.get("data_limits")
+                                raw_time_periods = payload.get("time_periods")
                                 if (
                                     policy_flag is None
                                     or raw_id_lengths is None
                                     or raw_data_limits is None
+                                    or raw_time_periods is None
                                 ):
                                     current = self._administration_api.preferences(
                                         tenant_id=context.tenant_id,
@@ -5841,6 +5844,12 @@ class ProjectLifecycleHttpRoutes:
                                         raw_id_lengths = current.get("id_lengths")
                                     if raw_data_limits is None:
                                         raw_data_limits = current.get("data_limits")
+                                    # G57530-01 §4 p. 39 puts the Hours per Time Period
+                                    # section on a third tab of the same dialog, and it
+                                    # follows the rule above: a payload that does not
+                                    # show the tab keeps the stored factors.
+                                    if raw_time_periods is None:
+                                        raw_time_periods = current.get("time_periods")
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5868,6 +5877,9 @@ class ProjectLifecycleHttpRoutes:
                                     ),
                                     data_limits=DataLimits.merged(
                                         DataLimits.defaults(), raw_data_limits
+                                    ),
+                                    time_periods=TimePeriods.merged(
+                                        TimePeriods.defaults(), raw_time_periods
                                     ),
                                     revision=expected,
                                 )
@@ -6167,6 +6179,20 @@ class ProjectLifecycleHttpRoutes:
                                     "kind": exc.kind,
                                     "limit": exc.limit,
                                     "length": exc.length,
+                                },
+                            )
+                        except P6TimePeriodError as exc:
+                            # Same rule for the Time Periods tab: the refused factor
+                            # names its field and its bound, and this clause has to
+                            # stay above the ValueError collapse below it.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "kind": exc.kind,
+                                    "limit": exc.limit,
+                                    "value": exc.value,
                                 },
                             )
                         except (TypeError, ValueError, ArithmeticError):

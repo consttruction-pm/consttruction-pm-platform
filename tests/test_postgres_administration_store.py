@@ -24,6 +24,8 @@ from construction_pm.administration_persistence import (
     PostgresAdministrationStore,
 )
 
+from construction_pm.p6_time_periods import TimePeriods
+
 TENANT = "T-1"
 PROJECT = "P-1"
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
@@ -382,10 +384,11 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # Migration step 33 put password_policy_enabled between the two currency
     # choices and the revision, so a re-key carries it (0 here: the read row had
     # no policy) instead of dropping the flag. The G57530-01 s4 ID Lengths tab is
-    # the 14th column and the Data Limits tab the 15th, which moves the CAS
-    # parameter to index 15 - and a re-key has to carry both tabs: writing an empty
-    # blob here would silently reset every administrator-set maximum and every
-    # stored ceiling while renaming a currency.
+    # the 14th column, the Data Limits tab the 15th and the Time Periods tab the
+    # 16th, which moves the CAS parameter to index 16 - and a re-key has to carry
+    # all three tabs: writing an empty blob here would silently reset every
+    # administrator-set maximum, every stored ceiling and every conversion factor
+    # while renaming a currency.
     assert rekey_params[9] == 0  # password_policy_enabled
     assert json.loads(rekey_params[13]) == {  # id_lengths, defaults here
         "wbs_code": 40,
@@ -412,7 +415,23 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "baselines_per_project": None,
         "baselines_copied_with_project": 50,
     }
-    assert rekey_params[15] == 0  # expected_revision
+    # G57530-01 §4 p.39 / G57535-02 p.694: a re-key carries the tab it did not
+    # touch, so renaming a currency cannot reset the conversion factors or the
+    # "Use assigned calendar to specify the number of work hours for each time
+    # period" checkbox back to the shipped defaults.
+    assert json.loads(rekey_params[15]) == {
+        "hours_per_day": 8,
+        "hours_per_week": 40,
+        "hours_per_month": 160,
+        "hours_per_year": 2080,
+        "use_assigned_calendar_hours": True,
+        "abbreviation_hour": "h",
+        "abbreviation_day": "d",
+        "abbreviation_week": "",
+        "abbreviation_month": "",
+        "abbreviation_year": "",
+    }
+    assert rekey_params[16] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:
@@ -472,3 +491,56 @@ def test_read_currency_missing_row_uses_the_dialog_error_code() -> None:
             TENANT, PROJECT, "JPY"
         )
     assert str(missing.value) == "ADMIN_CURRENCY_NOT_FOUND"
+
+
+def test_initialize_adds_the_time_periods_cell_to_an_existing_table() -> None:
+    """G57530-01 §4 p.39 keeps the tab on the same revision-guarded row as the other two.
+
+    A deployment that already has a preferences table gets the cell through
+    ``ALTER TABLE ... IF NOT EXISTS`` beside id_lengths and data_limits, and a row
+    without one reads back as an unset tab - the checkbox the Help recommends marking
+    (G57535-02 p.161) - rather than failing the record.
+    """
+    connection = FakeConnection()
+
+    PostgresAdministrationStore(connection).initialize()
+
+    sql = "\n".join(statement for statement, _ in connection.calls)
+    assert (
+        "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT EXISTS"
+        " time_periods TEXT NOT NULL DEFAULT '{}'" in sql
+    )
+    assert "time_periods TEXT NOT NULL DEFAULT '{}'" in sql  # the CREATE TABLE too
+
+
+def test_write_preferences_sends_the_tab_as_one_json_cell() -> None:
+    """The dialect-sensitive part of §4 p.39: the tab is one TEXT blob beside the
+    other two, so the CAS statement names it once and the revision still closes it."""
+
+    connection = FakeConnection(Result(rowcount=1), Result(rowcount=1))
+    preferences = AdministrationPreferences(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        time_periods=TimePeriods.from_payload(
+            {
+                "hours_per_day": 10,
+                "use_assigned_calendar_hours": False,
+                "abbreviation_month": "mo",
+            }
+        ),
+    )
+
+    stored = PostgresAdministrationStore(connection).write_preferences(
+        preferences, expected_revision=1, actor_id="u1", occurred_at=NOW
+    )
+
+    statement, params = connection.calls[0]
+    assert "%s" in statement and "?" not in statement
+    assert "time_periods = EXCLUDED.time_periods" in statement
+    blob = json.loads(params[15])
+    assert blob["hours_per_day"] == 10 and blob["use_assigned_calendar_hours"] is False
+    assert blob["abbreviation_month"] == "mo"
+    assert "owner_exempt" not in blob  # the tab converts, it does not gate (D-44)
+    assert params[16] == 1  # the CAS still closes the statement
+    assert stored.time_periods.hours_per_day == 10
+    assert stored.time_periods.use_assigned_calendar_hours is False

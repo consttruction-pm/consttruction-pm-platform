@@ -73,6 +73,7 @@ from construction_pm.project_closeout import ProjectCloseoutAPI
 from construction_pm.administration_api import AdministrationAPI
 from construction_pm.p6_id_lengths import P6IdLengthPolicy
 from construction_pm.p6_data_limits import P6DataLimitPolicy
+from construction_pm.p6_time_periods import P6TimePeriodPolicy
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
 from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
@@ -194,6 +195,10 @@ def build_project_lifecycle_wsgi_app(
     # preferences row. Optional, because a composition built without it keeps the
     # tab's widest ceiling rather than refusing to start.
     data_limits_policy: P6DataLimitPolicy | None = None,
+    # G57530-01 §4 p. 39: the Time Periods tab, which decides whether a
+    # versioned calendar or the tab's own factors convert a non-hourly rate.
+    # Optional, because a composition built without it keeps the calendar.
+    time_periods_policy: P6TimePeriodPolicy | None = None,
     exchange_api: ExchangeAPI | None = None,
     central_audit_api: CentralAuditAPI | None = None,
     central_audit_recorder: CentralAuditRecorder | None = None,
@@ -274,6 +279,7 @@ def build_project_lifecycle_wsgi_app(
             calendar_snapshot_repository=resource_calendar_snapshot_repository,
             calendar_exception_repository=resource_calendar_exception_repository,
             calendar_work_hours_repository=resource_calendar_work_hours_repository,
+            time_periods_policy=time_periods_policy,
         )
     provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=snapshot_repository,

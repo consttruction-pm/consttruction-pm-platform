@@ -65,6 +65,9 @@ from ..p6_id_lengths import policy_from_administration_store
 from ..p6_data_limits import (
     policy_from_administration_store as data_limits_policy_from_store,
 )
+from ..p6_time_periods import (
+    policy_from_administration_store as time_periods_policy_from_store,
+)
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..security_profiles import SecurityProfileService, SecurityProfileStore
@@ -644,6 +647,12 @@ class ProductionRuntime:
         data_limits_policy = data_limits_policy_from_store(
             administration_store
         )
+        # G57530-01 §4 p. 39: the Time Periods tab, read live over the same row,
+        # so a saved conversion factor reaches the next composed schedule and the
+        # next resource-leveling replay.
+        time_periods_policy = time_periods_policy_from_store(
+            administration_store
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -827,6 +836,7 @@ class ProductionRuntime:
             calendar_snapshot_repository=calendar_snapshot_repository,
             calendar_exception_repository=calendar_exception_repository,
             calendar_work_hours_repository=calendar_work_hours_repository,
+            time_periods_policy=time_periods_policy,
         )
         schedule_query_provider = AuthoritativeScheduleQueryProvider(
             snapshot_repository=snapshot_repository,
@@ -913,6 +923,7 @@ class ProductionRuntime:
                 resource_assignment_repository=resource_assignment_repository,
                 resource_period_repository=resource_period_repository,
                 project_schedule_settings_repository=schedule_settings_repository,
+                time_periods_policy=time_periods_policy,
                 wbs_repository=wbs_repository,
             ),
             snapshot_repository=snapshot_repository,
@@ -1275,6 +1286,10 @@ class ProductionRuntime:
             resource_calendar_snapshot_repository=calendar_snapshot_repository,
             resource_calendar_exception_repository=calendar_exception_repository,
             resource_calendar_work_hours_repository=calendar_work_hours_repository,
+            # The Time Periods tab reaches the resolver this composition
+            # builds itself, so Schedule Query replays under the stored mode
+            # (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
