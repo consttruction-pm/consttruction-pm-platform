@@ -140,15 +140,20 @@ def test_peak_rss_kb_is_measured_without_the_posix_resource_module():
     before = peak_rss_kb()
     assert before > 0, "peak RSS is a number on this platform, not a placeholder"
 
-    # Touch 16 MiB so a working-set reader has something to notice.
-    blocks = [bytearray(4 * 1024 * 1024) for _ in range(4)]
-    for block in blocks:
-        for offset in range(0, len(block), 65536):
-            block[offset] = 1
+    # 64 MiB written page by page, so a working-set reader has to notice the whole
+    # of it; a reader that only counts committed but untouched pages notices none.
+    size = 64 * 1024 * 1024
+    block = bytearray(size)
+    for offset in range(0, size, 4096):
+        block[offset] = 1
     during = peak_rss_kb()
-    del blocks
 
-    assert during >= before + 8 * 1024, (before, during)
+    assert during >= before, (before, during)
+    assert during - before >= 8 * 1024, (before, during)
+    del block
+    # Peak RSS is a high-water mark: freeing the memory must not lower the answer,
+    # which is what separates a real reading from the current working set.
+    assert peak_rss_kb() >= during, "peak RSS went down when memory was released"
 
     import sys
 
