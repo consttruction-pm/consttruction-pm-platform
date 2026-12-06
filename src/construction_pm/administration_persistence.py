@@ -603,6 +603,179 @@ class AdminCurrency:
         }
 
 
+# ---------------------------------------------------------------- consent notices
+# G57535-02 ch.14 printed p.38 of 187, "Consent Notice tab - Admin Preferences
+# dialog box (P6 Professional Only)", names the list that ch.12 printed p.2 only
+# refers to as "a consent type from the list". It prints exactly five types, each
+# with the action it gates:
+#
+#   "Add resources: ... a user must accept before they add, copy and paste, or
+#        import Resources in P6 Professional or check in a project."
+#   "Add users: ... before they can create new users or add users from LDAP."
+#   "Download data: ... before they export projects, publish project websites,
+#        run or schedule reports, or print from P6 Professional."
+#   "Login page: ... a user must accept to log into P6 Professional."
+#   "Visualizer login: ... before they log into P6 Visualizer."
+#
+# The same page states the re-prompt rule that decides whether an old answer still
+# counts: "Once a user has accepted a consent notice type, they will no longer see
+# that consent notice unless the text has been modified since the last time they
+# accepted the consent notice." An acceptance therefore stores the text it was
+# given (ConsentAcceptance.accepted_text_hash) and is only worth its decision
+# while the configured message still hashes to it.
+CONSENT_TYPES: tuple[str, ...] = (
+    "add_resources",
+    "add_users",
+    "download_data",
+    "login_page",
+    "visualizer_login",
+)
+# The labels the Consent Type list shows, quoted from the same page.
+CONSENT_TYPE_LABELS = {
+    "add_resources": "Add resources",
+    "add_users": "Add users",
+    "download_data": "Download data",
+    "login_page": "Login page",
+    "visualizer_login": "Visualizer login",
+}
+CONSENT_MESSAGE_MAX = 4000
+# ch.14 printed p.168, "Status of User Acceptance tab": "Status: Shows whether the
+# user has Accepted, Rejected, or Not Responded to this consent notice type." The
+# stored row only ever holds the answer the user gave, so Not Responded is the
+# absence of a still-valid one (never answered, or answered against text that has
+# since been modified, or reset by Forget All User Acceptance).
+CONSENT_DECISIONS = ("accepted", "rejected")
+CONSENT_STATUS_UNRESPONDED = "not_responded"
+
+
+def consent_text_hash(message: str) -> str:
+    """The identity of a consent message for the re-prompt rule on printed p.38."""
+
+    return hashlib.sha256(message.encode("utf-8")).hexdigest()[:32]
+
+
+
+@dataclass(frozen=True)
+class ConsentNotice:
+    """One consent type of the organization: its message and whether it is shown.
+
+    ch.12 printed p.2, step 4: "Enter and format the text for the consent notice in
+    the Consent Message area. Select Enable Consent Notice to allow the notice to be
+    shown to users of the selected consent type."
+    """
+
+    tenant_id: str
+    project_id: str
+    consent_type: str
+    message: str = ""
+    is_enabled: bool = False
+    revision: int = 1
+    updated_at: str | None = None
+    updated_by: str | None = None
+
+    def validate(self) -> None:
+        _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
+        _required_text(self.project_id, "INVALID_ADMIN_PROJECT")
+        if self.consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        if not isinstance(self.message, str) or len(self.message) > CONSENT_MESSAGE_MAX:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_MESSAGE")
+        if not isinstance(self.is_enabled, bool):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_ENABLED")
+        # p.2 step 4b enables a notice "to be shown to users"; an empty Consent
+        # Message would show them a blank dialog and ask for consent to nothing.
+        if self.is_enabled and not self.message.strip():
+            raise AdministrationPersistenceError("ADMIN_CONSENT_MESSAGE_REQUIRED")
+        if (
+            not isinstance(self.revision, int)
+            or isinstance(self.revision, bool)
+            or self.revision < 1
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+
+    @property
+    def label(self) -> str:
+        """The name the Consent Type list shows for this row (ch.14 printed p.38)."""
+
+        return CONSENT_TYPE_LABELS.get(self.consent_type, self.consent_type)
+
+    @property
+    def text_hash(self) -> str:
+        return consent_text_hash(self.message)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "consent_type": self.consent_type,
+            "label": self.label,
+            "message": self.message,
+            "text_hash": self.text_hash,
+            "is_enabled": self.is_enabled,
+            "revision": self.revision,
+            "updated_at": self.updated_at,
+            "updated_by": self.updated_by,
+        }
+
+
+@dataclass(frozen=True)
+class ConsentAcceptance:
+    """One user's answer to one consent type, and the text that answer was given to.
+
+    ch.1 printed p.1 of 93 (About Consent Notices) gives the two answers and their
+    consequence: accepting covers the collection, processing, storage and transmission
+    of personal information, and refusing means "you will be denied access to P6
+    Professional". ch.14 printed p.38 makes the answer expire when the message
+    changes, which is why the hash of the text is part of the row and not something
+    recomputed from the notice.
+    """
+
+    tenant_id: str
+    project_id: str
+    consent_type: str
+    user_id: str
+    decision: str
+    responded_at: str
+    responded_by: str
+    accepted_text_hash: str = ""
+
+    def validate(self) -> None:
+        _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
+        _required_text(self.project_id, "INVALID_ADMIN_PROJECT")
+        if self.consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        _required_text(self.user_id, "INVALID_ADMIN_CONSENT_USER")
+        _required_text(self.responded_by, "INVALID_ADMIN_CONSENT_USER")
+        _required_text(self.responded_at, "INVALID_ADMIN_CONSENT_TIMESTAMP")
+        if self.decision not in CONSENT_DECISIONS:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_DECISION")
+        if self.accepted_text_hash and len(self.accepted_text_hash) != 32:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TEXT_HASH")
+
+    def is_current(self, notice: ConsentNotice | None) -> bool:
+        """Whether this answer still applies to the message the notice holds now."""
+
+        return notice is not None and self.accepted_text_hash == notice.text_hash
+
+    def status_for(self, notice: ConsentNotice | None) -> str:
+        """The Status column of the Status of User Acceptance tab (ch.14 p.168).
+
+        "they will no longer see that consent notice unless the text has been
+        modified since the last time they accepted" (p.38): an answer given to
+        different text is no answer at all, so the tab reports Not Responded.
+        """
+
+        return self.decision if self.is_current(notice) else CONSENT_STATUS_UNRESPONDED
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "consent_type": self.consent_type,
+            "user_id": self.user_id,
+            "decision": self.decision,
+            "responded_at": self.responded_at,
+            "responded_by": self.responded_by,
+            "accepted_text_hash": self.accepted_text_hash,
+        }
+
+
 @dataclass(frozen=True)
 class AdministrationAuditEvent:
     tenant_id: str
@@ -861,6 +1034,60 @@ class AdministrationStore(Protocol):
         occurred_at: datetime,
     ) -> None: ...
 
+    def list_consent_notices(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[ConsentNotice, ...]: ...
+
+    def read_consent_notice(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> ConsentNotice | None: ...
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice: ...
+
+    def list_consent_acceptances(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[ConsentAcceptance, ...]: ...
+
+    def record_consent_acceptance(
+        self, acceptance: ConsentAcceptance
+    ) -> ConsentAcceptance: ...
+
+    def list_user_consent_status(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[tuple[str, str, str], ...]: ...
+
+    def consent_user_status(
+        self, tenant_id: str, project_id: str, consent_type: str, user_id: str
+    ) -> str: ...
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> int: ...
+
+    def forget_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        user_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> bool: ...
+
     def list_currencies(
         self, tenant_id: str, project_id: str
     ) -> tuple[AdminCurrency, ...]: ...
@@ -970,6 +1197,41 @@ def _currency_request_hash(currency: AdminCurrency) -> str:
     ).hexdigest()
 
 
+_CONSENT_COLUMNS = """consent_type, message, is_enabled, revision, updated_at,
+                    updated_by"""
+
+_CONSENT_ACCEPTANCE_COLUMNS = """consent_type, user_id, decision, responded_at,
+                                responded_by, accepted_text_hash"""
+
+
+def _consent_from_row(tenant_id: str, project_id: str, row: Any) -> ConsentNotice:
+    return ConsentNotice(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        consent_type=row[0],
+        message=row[1],
+        is_enabled=bool(row[2]),
+        revision=row[3],
+        updated_at=row[4],
+        updated_by=row[5],
+    )
+
+
+def _consent_acceptance_from_row(
+    tenant_id: str, project_id: str, row: Any
+) -> ConsentAcceptance:
+    return ConsentAcceptance(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        consent_type=row[0],
+        user_id=row[1],
+        decision=row[2],
+        responded_at=row[3],
+        responded_by=row[4],
+        accepted_text_hash=row[5] or "",
+    )
+
+
 def _currency_from_payload(tenant_id: str, project_id: str, payload: dict) -> AdminCurrency:
     return AdminCurrency(
         tenant_id=tenant_id,
@@ -1058,6 +1320,28 @@ class SQLiteAdministrationStore:
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, currency_id)
+            );
+            CREATE TABLE IF NOT EXISTS project_administration_consent_notice (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, consent_type)
+            );
+            CREATE TABLE IF NOT EXISTS project_administration_consent_acceptance (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                responded_at TEXT NOT NULL,
+                responded_by TEXT NOT NULL,
+                accepted_text_hash TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id, consent_type, user_id)
             );
             CREATE TABLE IF NOT EXISTS project_administration_dictionary (
                 tenant_id TEXT NOT NULL,
@@ -2013,6 +2297,305 @@ class SQLiteAdministrationStore:
                 current.name,
             )
 
+    # ------------------------------------------------------------ consent notices
+    # Admin, Admin Preferences, Consent Notice tab (printed p.2) and the answers
+    # users give it, read back on the Status of User Acceptance tab (printed p.3).
+
+    def list_consent_notices(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[ConsentNotice, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = ? AND project_id = ?
+               ORDER BY consent_type""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(_consent_from_row(tenant_id, project_id, row) for row in rows)
+
+    def read_consent_notice(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> ConsentNotice | None:
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = ? AND project_id = ? AND consent_type = ?""",
+            (tenant_id, project_id, consent_type),
+        ).fetchone()
+        return None if row is None else _consent_from_row(tenant_id, project_id, row)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice:
+        """Write the Consent Message and Enable Consent Notice of one type (p.2)."""
+
+        notice.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        with self.connection:
+            current = self.read_consent_notice(
+                notice.tenant_id, notice.project_id, notice.consent_type
+            )
+            if current is None:
+                # Revision 0 is the draft the tab shows for a type nobody has
+                # configured yet; anything else means the caller read a stale row.
+                if expected_revision:
+                    raise AdministrationRevisionConflict(
+                        "ADMIN_CONSENT_REVISION_CONFLICT"
+                    )
+                stored = replace(notice, revision=1, updated_at=stamp, updated_by=actor)
+                self.connection.execute(
+                    """INSERT INTO project_administration_consent_notice
+                           (tenant_id, project_id, consent_type, message,
+                            is_enabled, revision, updated_at, updated_by)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        stored.tenant_id,
+                        stored.project_id,
+                        stored.consent_type,
+                        stored.message,
+                        1 if stored.is_enabled else 0,
+                        stored.revision,
+                        stamp,
+                        actor,
+                    ),
+                )
+                action = "created"
+            else:
+                if current.revision != expected_revision:
+                    raise AdministrationRevisionConflict(
+                        "ADMIN_CONSENT_REVISION_CONFLICT"
+                    )
+                stored = replace(
+                    notice,
+                    revision=current.revision + 1,
+                    updated_at=stamp,
+                    updated_by=actor,
+                )
+                cursor = self.connection.execute(
+                    """UPDATE project_administration_consent_notice
+                       SET message = ?, is_enabled = ?, revision = ?,
+                           updated_at = ?, updated_by = ?
+                       WHERE tenant_id = ? AND project_id = ?
+                         AND consent_type = ? AND revision = ?""",
+                    (
+                        stored.message,
+                        1 if stored.is_enabled else 0,
+                        stored.revision,
+                        stamp,
+                        actor,
+                        notice.tenant_id,
+                        notice.project_id,
+                        notice.consent_type,
+                        current.revision,
+                    ),
+                )
+                if getattr(cursor, "rowcount", 1) != 1:
+                    raise AdministrationRevisionConflict(
+                        "ADMIN_CONSENT_REVISION_CONFLICT"
+                    )
+                action = "updated"
+            self._append_audit(
+                notice.tenant_id,
+                notice.project_id,
+                "consent_notice",
+                notice.consent_type,
+                action,
+                actor,
+                stamp,
+                stored.revision,
+                f"{stored.text_hash} "
+                f"{'enabled' if stored.is_enabled else 'disabled'}",
+            )
+        return stored
+
+    def list_consent_acceptances(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[ConsentAcceptance, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = ? AND project_id = ? AND consent_type = ?
+               ORDER BY user_id""",
+            (tenant_id, project_id, consent_type),
+        ).fetchall()
+        return tuple(
+            _consent_acceptance_from_row(tenant_id, project_id, row) for row in rows
+        )
+
+    def record_consent_acceptance(
+        self, acceptance: ConsentAcceptance
+    ) -> ConsentAcceptance:
+        """Store one user's answer against the text they were shown (p.38, p.168).
+
+        A later answer replaces the earlier one, which is how the user-side Forget
+        User Acceptance and a re-consent after an edit both land.
+        """
+
+        acceptance.validate()
+        with self.connection:
+            notice = self.read_consent_notice(
+                acceptance.tenant_id,
+                acceptance.project_id,
+                acceptance.consent_type,
+            )
+            if notice is None:
+                raise AdministrationPersistenceError("ADMIN_CONSENT_NOTICE_NOT_FOUND")
+            stored = replace(acceptance, accepted_text_hash=notice.text_hash)
+            self.connection.execute(
+                """INSERT INTO project_administration_consent_acceptance
+                       (tenant_id, project_id, consent_type, user_id, decision,
+                        responded_at, responded_by, accepted_text_hash)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (tenant_id, project_id, consent_type, user_id)
+                   DO UPDATE SET decision = excluded.decision,
+                                 responded_at = excluded.responded_at,
+                                 responded_by = excluded.responded_by,
+                                 accepted_text_hash = excluded.accepted_text_hash""",
+                (
+                    stored.tenant_id,
+                    stored.project_id,
+                    stored.consent_type,
+                    stored.user_id,
+                    stored.decision,
+                    stored.responded_at,
+                    stored.responded_by,
+                    stored.accepted_text_hash,
+                ),
+            )
+            self._append_audit(
+                stored.tenant_id,
+                stored.project_id,
+                "consent_acceptance",
+                f"{stored.consent_type}/{stored.user_id}",
+                stored.decision,
+                _actor(stored.responded_by),
+                stored.responded_at,
+                1,
+                stored.consent_type,
+            )
+        return stored
+
+    def list_user_consent_status(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[tuple[str, str, str], ...]:
+        """(user_id, Status, Modified Date) for the Status of User Acceptance tab.
+
+        ch.14 printed p.168 gives the column pair this serves, and ch.12 printed p.3
+        the three states it reports; an answer given to text that has since been
+        edited counts as Not Responded, per the rule on printed p.38.
+        """
+
+        notice = self.read_consent_notice(tenant_id, project_id, consent_type)
+        return tuple(
+            (row.user_id, row.status_for(notice), row.responded_at)
+            for row in self.list_consent_acceptances(
+                tenant_id, project_id, consent_type
+            )
+        )
+
+    def consent_user_status(
+        self, tenant_id: str, project_id: str, consent_type: str, user_id: str
+    ) -> str:
+        """The one-user read the login and action gates ask before proceeding."""
+
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = ? AND project_id = ? AND consent_type = ?
+                 AND user_id = ?""",
+            (tenant_id, project_id, consent_type, user_id),
+        ).fetchone()
+        if row is None:
+            return CONSENT_STATUS_UNRESPONDED
+        acceptance = _consent_acceptance_from_row(tenant_id, project_id, row)
+        return acceptance.status_for(
+            self.read_consent_notice(tenant_id, project_id, consent_type)
+        )
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> int:
+        """ch.12 printed p.3: "To reset all users status of this consent notice
+        type, click Forget All User Acceptance." ch.14 printed p.168 makes the scope
+        explicit: it sets the status for all users "for this consent notice type"."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            cursor = self.connection.execute(
+                """DELETE FROM project_administration_consent_acceptance
+                   WHERE tenant_id = ? AND project_id = ? AND consent_type = ?""",
+                (tenant_id, project_id, consent_type),
+            )
+            removed = int(getattr(cursor, "rowcount", 0) or 0)
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "consent_notice",
+                consent_type,
+                "forget_all",
+                actor,
+                stamp,
+                1,
+                str(removed),
+            )
+        return removed
+
+    def forget_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        user_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> bool:
+        """ch.14 printed p.112: "Click this button if you want to withdraw your
+        previous agreements to consent notices" (User Preferences, Personal
+        Information tab)."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            cursor = self.connection.execute(
+                """DELETE FROM project_administration_consent_acceptance
+                   WHERE tenant_id = ? AND project_id = ? AND consent_type = ?
+                     AND user_id = ?""",
+                (tenant_id, project_id, consent_type, user_id),
+            )
+            removed = bool(getattr(cursor, "rowcount", 0))
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "consent_acceptance",
+                f"{consent_type}/{user_id}",
+                "forgotten",
+                actor,
+                stamp,
+                1,
+                consent_type,
+            )
+        return removed
+
     def _append_audit(
         self,
         tenant_id: str,
@@ -2094,6 +2677,32 @@ class PostgresAdministrationStore:
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, currency_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_consent_notice (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, consent_type)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_consent_acceptance (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                consent_type TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                responded_at TEXT NOT NULL,
+                responded_by TEXT NOT NULL,
+                accepted_text_hash TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id, consent_type, user_id)
             )"""
         )
         self.connection.execute(
@@ -3033,6 +3642,284 @@ class PostgresAdministrationStore:
             current.revision + 1,
             current.name,
         )
+
+    # ------------------------------------------------------------ consent notices
+    # The Consent Notice tab configures one type (ch.12 printed p.2, ch.14 printed
+    # p.38) and the Status of User Acceptance tab reads the answers back (ch.12
+    # printed p.3, ch.14 printed p.168). Placeholder style is the only difference
+    # from the SQLite twin.
+
+    def list_consent_notices(
+        self, tenant_id: str, project_id: str
+    ) -> tuple[ConsentNotice, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = %s AND project_id = %s
+               ORDER BY consent_type""",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(_consent_from_row(tenant_id, project_id, row) for row in rows)
+
+    def read_consent_notice(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> ConsentNotice | None:
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_COLUMNS}
+               FROM project_administration_consent_notice
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s""",
+            (tenant_id, project_id, consent_type),
+        ).fetchone()
+        return None if row is None else _consent_from_row(tenant_id, project_id, row)
+
+    def save_consent_notice(
+        self,
+        notice: ConsentNotice,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> ConsentNotice:
+        """Write the Consent Message and Enable Consent Notice of one type (p.2)."""
+
+        notice.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_consent_notice(
+            notice.tenant_id, notice.project_id, notice.consent_type
+        )
+        if current is None:
+            # Revision 0 is the draft the tab shows for a type nobody has
+            # configured yet; anything else means the caller read a stale row.
+            if expected_revision:
+                raise AdministrationRevisionConflict("ADMIN_CONSENT_REVISION_CONFLICT")
+            stored = replace(notice, revision=1, updated_at=stamp, updated_by=actor)
+            self.connection.execute(
+                """INSERT INTO project_administration_consent_notice
+                       (tenant_id, project_id, consent_type, message,
+                        is_enabled, revision, updated_at, updated_by)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    stored.tenant_id,
+                    stored.project_id,
+                    stored.consent_type,
+                    stored.message,
+                    1 if stored.is_enabled else 0,
+                    stored.revision,
+                    stamp,
+                    actor,
+                ),
+            )
+            action = "created"
+        else:
+            if current.revision != expected_revision:
+                raise AdministrationRevisionConflict("ADMIN_CONSENT_REVISION_CONFLICT")
+            stored = replace(
+                notice,
+                revision=current.revision + 1,
+                updated_at=stamp,
+                updated_by=actor,
+            )
+            cursor = self.connection.execute(
+                """UPDATE project_administration_consent_notice
+                   SET message = %s, is_enabled = %s, revision = %s,
+                       updated_at = %s, updated_by = %s
+                   WHERE tenant_id = %s AND project_id = %s
+                     AND consent_type = %s AND revision = %s""",
+                (
+                    stored.message,
+                    1 if stored.is_enabled else 0,
+                    stored.revision,
+                    stamp,
+                    actor,
+                    notice.tenant_id,
+                    notice.project_id,
+                    notice.consent_type,
+                    current.revision,
+                ),
+            )
+            if getattr(cursor, "rowcount", 1) != 1:
+                raise AdministrationRevisionConflict("ADMIN_CONSENT_REVISION_CONFLICT")
+            action = "updated"
+        self._append_audit(
+            notice.tenant_id,
+            notice.project_id,
+            "consent_notice",
+            notice.consent_type,
+            action,
+            actor,
+            stamp,
+            stored.revision,
+            f"{stored.text_hash} "
+            f"{'enabled' if stored.is_enabled else 'disabled'}",
+        )
+        return stored
+
+    def list_consent_acceptances(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[ConsentAcceptance, ...]:
+        rows = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s
+               ORDER BY user_id""",
+            (tenant_id, project_id, consent_type),
+        ).fetchall()
+        return tuple(
+            _consent_acceptance_from_row(tenant_id, project_id, row) for row in rows
+        )
+
+    def record_consent_acceptance(
+        self, acceptance: ConsentAcceptance
+    ) -> ConsentAcceptance:
+        """Store one user's answer against the text they were shown (p.38, p.168)."""
+
+        acceptance.validate()
+        notice = self.read_consent_notice(
+            acceptance.tenant_id, acceptance.project_id, acceptance.consent_type
+        )
+        if notice is None:
+            raise AdministrationPersistenceError("ADMIN_CONSENT_NOTICE_NOT_FOUND")
+        stored = replace(acceptance, accepted_text_hash=notice.text_hash)
+        self.connection.execute(
+            """INSERT INTO project_administration_consent_acceptance
+                   (tenant_id, project_id, consent_type, user_id, decision,
+                    responded_at, responded_by, accepted_text_hash)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant_id, project_id, consent_type, user_id)
+               DO UPDATE SET decision = excluded.decision,
+                             responded_at = excluded.responded_at,
+                             responded_by = excluded.responded_by,
+                             accepted_text_hash = excluded.accepted_text_hash""",
+            (
+                stored.tenant_id,
+                stored.project_id,
+                stored.consent_type,
+                stored.user_id,
+                stored.decision,
+                stored.responded_at,
+                stored.responded_by,
+                stored.accepted_text_hash,
+            ),
+        )
+        self._append_audit(
+            stored.tenant_id,
+            stored.project_id,
+            "consent_acceptance",
+            f"{stored.consent_type}/{stored.user_id}",
+            stored.decision,
+            _actor(stored.responded_by),
+            stored.responded_at,
+            1,
+            stored.consent_type,
+        )
+        return stored
+
+    def list_user_consent_status(
+        self, tenant_id: str, project_id: str, consent_type: str
+    ) -> tuple[tuple[str, str, str], ...]:
+        """(user_id, Status, Modified Date) for the Status of User Acceptance tab."""
+
+        notice = self.read_consent_notice(tenant_id, project_id, consent_type)
+        return tuple(
+            (row.user_id, row.status_for(notice), row.responded_at)
+            for row in self.list_consent_acceptances(
+                tenant_id, project_id, consent_type
+            )
+        )
+
+    def consent_user_status(
+        self, tenant_id: str, project_id: str, consent_type: str, user_id: str
+    ) -> str:
+        """The one-user read the login and action gates ask before proceeding."""
+
+        row = self.connection.execute(
+            f"""SELECT {_CONSENT_ACCEPTANCE_COLUMNS}
+               FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s
+                 AND user_id = %s""",
+            (tenant_id, project_id, consent_type, user_id),
+        ).fetchone()
+        if row is None:
+            return CONSENT_STATUS_UNRESPONDED
+        acceptance = _consent_acceptance_from_row(tenant_id, project_id, row)
+        return acceptance.status_for(
+            self.read_consent_notice(tenant_id, project_id, consent_type)
+        )
+
+    def forget_all_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> int:
+        """p.3: "To reset all users status of this consent notice type, click Forget
+        All User Acceptance." p.168: it "sets the acceptance status for all users to
+        Not Responded for this consent notice type", so it is scoped to one type."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        cursor = self.connection.execute(
+            """DELETE FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s""",
+            (tenant_id, project_id, consent_type),
+        )
+        removed = int(getattr(cursor, "rowcount", 0) or 0)
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "consent_notice",
+            consent_type,
+            "forget_all",
+            actor,
+            stamp,
+            1,
+            str(removed),
+        )
+        return removed
+
+    def forget_consent_acceptance(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        user_id: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> bool:
+        """ch.14 printed p.112: Forget User Acceptance withdraws the user's answers."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        cursor = self.connection.execute(
+            """DELETE FROM project_administration_consent_acceptance
+               WHERE tenant_id = %s AND project_id = %s AND consent_type = %s
+                 AND user_id = %s""",
+            (tenant_id, project_id, consent_type, user_id),
+        )
+        removed = bool(getattr(cursor, "rowcount", 0))
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "consent_acceptance",
+            f"{consent_type}/{user_id}",
+            "forgotten",
+            actor,
+            stamp,
+            1,
+            consent_type,
+        )
+        return removed
 
     def _append_audit(
         self,
