@@ -91,9 +91,11 @@ def test_users_window_lists_accounts_modules_and_counts(tmp_path: Path) -> None:
         assert set(data["counts"]) == {"engineering", "enterprise"}
         assert data["can_edit_users"] is True
         assert data["current_user_id"] == "preview-admin"
-        # p. 59: the checkbox is off by default, which means the 1-20 rule.
+        # G57530-01 p. 59 prints the password rule for both states and no starting
+        # state; ch. 14 printed p. 72 is the page that says the checkbox is marked by
+        # default, so an unconfigured project reports the 8+alpha+digit rule (D-605).
         assert data["password_policy"] == {
-            "enabled": False,
+            "enabled": True,
             "login_name_max_length": 255,
             "resource_node_max": 5,
         }
@@ -172,8 +174,23 @@ def test_full_account_cycle_through_the_window(tmp_path: Path) -> None:
         assert status == 409, body[:400]
         assert _json(body)["code"] == "USER_REVISION_CONFLICT"
 
-        # The Password button (p. 75). With the policy checkbox clear the guide
-        # allows 1-20 characters, so a short password is accepted here.
+        # The Password button (p. 75). p. 59 allows 1-20 characters only while the
+        # checkbox is clear, and ch. 14 printed p.72 marks it by default, so the test
+        # clears it rather than assuming the shipped state.
+        preferences = _json(_request(runtime.app, "GET", f"{BASE}/preferences", cookie=owner)[1])
+        assert preferences["password_policy_enabled"] is True
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/preferences",
+            body={
+                **preferences,
+                "expected_revision": preferences["revision"],
+                "password_policy_enabled": False,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
         status, body = _request(
             runtime.app,
             "PUT",
@@ -270,8 +287,10 @@ def test_full_account_cycle_through_the_window(tmp_path: Path) -> None:
 
 
 def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> None:
-    """p. 59: "Enable Password Policy ... Password must contain a minimum of eight
-    characters, including one alphabetic and one numeric character"."""
+    """p. 59 sets the rule (password must contain a minimum of eight characters,
+    including one alphabetic and one numeric character) and ch. 14 printed p. 72 adds
+    the starting state: the Enable password policy checkbox is marked by default, and
+    password limitations are not put into effect until the box is marked."""
 
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
     try:
@@ -279,7 +298,8 @@ def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> No
         current = _json(
             _request(runtime.app, "GET", f"{BASE}/preferences", cookie=owner)[1]
         )
-        assert current["password_policy_enabled"] is False
+        # A project nobody has configured yet shows the printed marked default.
+        assert current["password_policy_enabled"] is True
 
         status, body = _request(
             runtime.app,

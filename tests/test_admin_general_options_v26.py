@@ -512,7 +512,9 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "exception_sites",
     ):
         assert column in insert_sql, column
-    assert insert_params[9:14] == (0, "/", "saturday", "5d", ".exe, .js")
+    # Index 9 is the policy flag, and the entity never set it: ch. 14 printed p. 72
+    # marks the checkbox by default, so an untouched dialog writes 1 (step 40).
+    assert insert_params[9:14] == (1, "/", "saturday", "5d", ".exe, .js")
     # The list is stored as one array in the tab's own order, with every row normalized
     # to the same {"template", "is_launchable"} shape.
     assert json.loads(insert_params[14]) == [
@@ -560,6 +562,9 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         ("https://*.magnacorp.com", True)
     ]
     assert row.revision == 7
+    # The row read here stores 0, which is an administrator who cleared the box; the
+    # marked default of p. 72 applies to an absent row, never to a stored decision.
+    assert row.password_policy_enabled is False
 
 
 # -- the default duration reaches the activities it is meant for ----------
@@ -1144,3 +1149,96 @@ def test_choosing_a_view_currency_keeps_the_site_list(tmp_path: Path) -> None:
         assert _preferences(runtime, admin.session_id)["exception_sites"] == _PRINTED_LIST
     finally:
         runtime.close()
+
+
+# -- the one printed default on this dialog (ch. 14 printed p. 72, D-605 row 2) --
+#
+# Every other field of the dialog has no printed starting value, which is why D-601
+# leaves them blank. The Password Policy checkbox is the exception: "The Enable password
+# policy checkbox is marked by default. … password limitations are not put into effect
+# until this checkbox is marked. If this checkbox is not marked, passwords can be up to
+# 20 characters in length, according to the original password policy."
+
+
+def test_the_password_policy_checkbox_starts_marked(tmp_path: Path) -> None:
+    """A project nobody has configured shows the marked box, so the 8/alpha+numeric
+    rule of G57530-01 p. 59 is what its Add dialog enforces from the first boot."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        saved = _preferences(runtime, admin.session_id)
+        assert saved["password_policy_enabled"] is True
+        # The rest of the dialog still has no printed default (D-601).
+        assert saved["code_separator"] == ""
+        assert saved["week_start_day"] == ""
+        assert saved["exception_sites"] == []
+    finally:
+        runtime.close()
+
+
+def test_an_unrelated_write_keeps_a_cleared_checkbox_cleared(tmp_path: Path) -> None:
+    """Clearing the box is a decision; a later General-tab save that never mentions it
+    must not restore the marked default."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        first = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, password_policy_enabled=False),
+        )
+        assert first[0] == 200, first[1][:300]
+        assert json.loads(first[1])["password_policy_enabled"] is False
+        second = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=json.loads(first[1])["revision"],
+                code_separator="|",
+            ),
+        )
+        assert second[0] == 200, second[1][:300]
+        assert json.loads(second[1])["password_policy_enabled"] is False
+        assert _preferences(runtime, admin.session_id)["password_policy_enabled"] is False
+    finally:
+        runtime.close()
+
+
+def test_a_stored_cleared_row_is_not_retro_fitted(tmp_path: Path) -> None:
+    """Migration step 40 moves the column default, never the rows: an existing 0 is
+    indistinguishable from an administrator who cleared the box, and p. 72 prints no
+    rule for overwriting one."""
+
+    connection = sqlite3.connect(tmp_path / "deployed.sqlite3")
+    connection.execute(
+        """CREATE TABLE project_administration_preferences (
+            tenant_id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            unit_of_measure TEXT NOT NULL,
+            date_display TEXT NOT NULL,
+            decimal_places INTEGER NOT NULL,
+            fiscal_year_start_month INTEGER NOT NULL,
+            wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
+            view_currency TEXT NOT NULL DEFAULT '',
+            password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+            revision INTEGER NOT NULL,
+            updated_at TEXT NOT NULL,
+            updated_by TEXT NOT NULL,
+            PRIMARY KEY (tenant_id, project_id)
+        )"""
+    )
+    connection.execute(
+        """INSERT INTO project_administration_preferences VALUES
+           ('T', 'P', 'USD', 'day', 'gregorian', 2, 1, 'Project Phase',
+            '', 0, 3, '2026-12-05T00:00:00+00:00', 'preview-admin')"""
+    )
+    connection.commit()
+
+    store = SQLiteAdministrationStore(connection)
+    store.initialize()
+
+    assert store.read_preferences("T", "P").password_policy_enabled is False
+    connection.close()

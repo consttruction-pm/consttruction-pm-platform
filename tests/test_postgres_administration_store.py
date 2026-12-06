@@ -382,9 +382,10 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # choices, step 37 put the General tab fields after it, step 38 put the
     # Options-tab document list after those and step 39 put the Exception Site List
     # after that, so a re-key carries the flag, the three unset General values, the
-    # empty document list and the empty site list (0 here: the read row had no
-    # policy) instead of dropping them, and the CAS revision is 19th.
-    assert rekey_params[9] == 0  # password_policy_enabled
+    # empty document list and the empty site list instead of dropping them, and the
+    # CAS revision is 19th. The flag is 1 because the project had no preferences row
+    # at all, and ch.14 printed p.72 marks the checkbox by default.
+    assert rekey_params[9] == 1  # password_policy_enabled, the printed default
     assert rekey_params[10] == ""  # code_separator
     assert rekey_params[11] == ""  # week_start_day
     assert rekey_params[12] == ""  # default_activity_duration
