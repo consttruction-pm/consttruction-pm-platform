@@ -324,7 +324,14 @@ def test_a_new_account_holds_only_the_default_profile_and_can_write_nothing(
 def test_a_profile_grants_exactly_the_box_it_marks(tmp_path: Path) -> None:
     """The matrix is per-row. Giving "Add Resources" (p. 62) opens the resource
     command and leaves "Add/Edit/Delete Roles" (p. 63) refused, on the same account
-    and in the same session."""
+    and in the same session.
+
+    The resource half also carries the chapter 9 precondition: the command needs
+    the privilege *and* a resource grant (p. 79 with p. 58), so the scenario marks
+    the All Resource Access checkbox on the way to the grant and asserts the
+    distinct refusal code on the way there. The roles half is unaffected, which is
+    the point of the row-by-row claim.
+    """
 
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
     try:
@@ -340,6 +347,30 @@ def test_a_profile_grants_exactly_the_box_it_marks(tmp_path: Path) -> None:
             privileges=["global.add_resources"],
         )
         _assign(runtime, owner, user_id, scope="global", profile_id=profile_id)
+
+        # Chapter 9 says the box is not the whole answer: p. 79, "If a user has no
+        # resources access, all global resource-related privileges are ignored",
+        # read with p. 58, "By default, new users do not have access to resources".
+        # The account was created through Add, which stores the checkbox clear and
+        # no resource node, so the command is now refused by resource security - a
+        # different code from the matrix denial above, and not a privilege row.
+        held = _request(
+            runtime.app, "POST", f"{P6}/resources", body=RESOURCE, cookie=client
+        )
+        assert held[0] == 403, held[1][:400]
+        assert _json(held[1])["code"] == "RESOURCE_SECURITY_NO_ACCESS", held[1][:400]
+
+        # The fix is the Users window's own control, Global Access step 4 (p. 59):
+        # "To enable access to all resources, mark the All Resource Access checkbox."
+        opened = _request(
+            runtime.app,
+            "PUT",
+            f"{ADMIN}/users/{user_id}",
+            body={"resource_all_access": True},
+            cookie=owner,
+        )
+        assert opened[0] == 200, opened[1][:400]
+        assert _json(opened[1])["user"]["resource_all_access"] is True, opened[1][:400]
 
         status, created = _allowed(
             runtime, "POST", f"{P6}/resources", cookie=client, body=RESOURCE

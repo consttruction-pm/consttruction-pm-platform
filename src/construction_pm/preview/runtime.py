@@ -105,6 +105,7 @@ from construction_pm.p6_data_limits import (
 from construction_pm.p6_time_periods import (
     policy_from_administration_store as time_periods_policy_from_store,
 )
+from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
 )
@@ -1820,6 +1821,11 @@ def open_preview_runtime(
     time_periods_policy = time_periods_policy_from_store(
         repositories.administration
     )
+    # G57530-01 §9 pp. 58/79: the Users dialog's resource grant, read live over the
+    # connection the Administration window writes. p. 58, "By default, new users do
+    # not have access to resources", is enforced on the dictionary here instead of
+    # only being remembered as a checkbox value.
+    resource_security = resource_security_from_connection(connection)
     lifecycle_service = ProjectLifecycleService(
         sessions,
         project_repository,
@@ -2155,6 +2161,8 @@ def open_preview_runtime(
                 repositories.calendars,
                 id_lengths=id_lengths_policy,
                 data_limits=data_limits_policy,
+                # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+                resource_security=resource_security,
             ),
             repositories.risks,
             policy,
@@ -2195,6 +2203,8 @@ def open_preview_runtime(
                 repositories.calendars,
                 id_lengths=id_lengths_policy,
                 data_limits=data_limits_policy,
+                # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+                resource_security=resource_security,
             ),
             repositories.layouts,
             policy,
@@ -2358,6 +2368,8 @@ def open_preview_runtime(
             repositories.calendars,
             id_lengths=id_lengths_policy,
             data_limits=data_limits_policy,
+            # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+            resource_security=resource_security,
         ),
         p6_expense_api=P6ExpenseAPI(repositories.expense_service, policy),
         p6_cost_account_api=P6CostAccountAPI(

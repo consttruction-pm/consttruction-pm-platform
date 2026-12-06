@@ -143,6 +143,7 @@ from ..p6_resource_capacity_repository import (
 )
 from ..p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from ..p6_resource_master_api import P6ResourceAPI
+from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
 from ..p6_resource_rate_repository import (
@@ -778,6 +779,10 @@ class ProductionRuntime:
             calendar_master_repository,
             id_lengths=id_lengths_policy,
             data_limits=data_limits_policy,
+            # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+            resource_security=resource_security_from_connection(
+                connection, dialect="postgres"
+            ),
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
