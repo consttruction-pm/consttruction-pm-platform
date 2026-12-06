@@ -118,11 +118,6 @@ from ..p6_earned_value_read_model import (
     P6EarnedValueSettings,
 )
 from ..p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
-from ..p6_earned_value_period_series import P6EarnedValuePeriodSeriesError
-from ..p6_earned_value_period_series_api import (
-    P6_EARNED_VALUE_PERIOD_SERIES_VERSION,
-    P6EarnedValuePeriodSeriesAPI,
-)
 from ..p6_cash_flow_read_model import (
     P6_CASH_FLOW_READ_MODEL_VERSION,
     P6CashFlowReadModelError,
@@ -374,7 +369,6 @@ class ProjectLifecycleHttpRoutes:
         p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
         p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
         p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
-        p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
         p6_cash_flow_api: P6CashFlowAPI | None = None,
         change_claim_api: ChangeClaimAPI | None = None,
         p6_financial_period_api: P6FinancialPeriodAPI | None = None,
@@ -444,7 +438,6 @@ class ProjectLifecycleHttpRoutes:
         self._p6_baseline_conversion_api = p6_baseline_conversion_api
         self._p6_baseline_capture_api = p6_baseline_capture_api
         self._p6_earned_value_read_api = p6_earned_value_read_api
-        self._p6_earned_value_period_api = p6_earned_value_period_api
         self._p6_cash_flow_api = p6_cash_flow_api
         self._change_claim_api = change_claim_api
         self._p6_financial_period_api = p6_financial_period_api
@@ -551,11 +544,6 @@ class ProjectLifecycleHttpRoutes:
             )
             if earned_value_response is not None:
                 return earned_value_response
-            earned_value_period_response = self._handle_earned_value_period_route(
-                method, path, session_id=session_id, now=now, body=body
-            )
-            if earned_value_period_response is not None:
-                return earned_value_period_response
             cash_flow_response = self._handle_cash_flow_route(
                 method, path, session_id=session_id, now=now
             )
@@ -7691,142 +7679,6 @@ class ProjectLifecycleHttpRoutes:
             )
         except AuthorizationError as exc:
             return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
-        except P6EarnedValueReadModelError as exc:
-            return self._evm_error(exc)
-        except (
-            P6BaselineActivityPersistenceError,
-            P6ActivityPeriodActualPersistenceError,
-            P6ExpensePersistenceError,
-            P6ResourceAssignmentPersistenceError,
-            WBSPersistenceError,
-            ProjectScheduleSettingsPersistenceError,
-        ) as exc:
-            code = str(exc)
-            if code == "REVISION_CONFLICT":
-                return self._error(409, code, "error.p6.evm.conflict")
-            return self._error(400, code, "error.p6.evm.invalid")
-        return self._json(200, result)
-
-    def _handle_earned_value_period_route(
-        self,
-        method: str,
-        path: str,
-        *,
-        session_id: str,
-        now: datetime,
-        body: bytes,
-    ) -> tuple[int, dict[str, str], bytes] | None:
-        """Route one financial-period Earned Value series over stored facts.
-
-        Only the baseline, currency, Data Date and explicit EVM settings are
-        accepted. Period planned value is time-phased by the shared EVM core at
-        each stored period end; period actual cost is summed from stored period
-        actuals. Historical per-period Earned Value is not accepted from the
-        client or fabricated server-side.
-        """
-        if method != "POST" or not path.startswith("/api/projects/"):
-            return None
-        marker = "/p6/earned-value/periods"
-        if not path.endswith(marker):
-            return None
-        project_id = path[len("/api/projects/"):-len(marker)]
-        if not project_id or "/" in project_id:
-            return self._error(
-                400, "EVM_REQUEST_INVALID", "error.request.invalid"
-            )
-        if self._p6_earned_value_period_api is None:
-            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
-        try:
-            context = self._api.open_project(
-                session_id, project_id, now=now
-            ).context
-        except ProjectLifecycleError as exc:
-            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
-                return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
-            raise
-        session = self._api.get_session(session_id, now=now)
-        auth = context.authorization_context(session.roles)
-        scope = BackendScope(
-            context.tenant_id, context.project_id, context.revision
-        )
-        try:
-            payload = json.loads(body.decode("utf-8") or "{}")
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return self._error(
-                400, "EVM_REQUEST_INVALID", "error.request.invalid"
-            )
-        if not isinstance(payload, dict):
-            return self._error(
-                400, "EVM_REQUEST_INVALID", "error.request.invalid"
-            )
-        try:
-            self._reject_unknown_keys(
-                payload,
-                {
-                    "contract_version",
-                    "baseline_id",
-                    "currency",
-                    "data_date",
-                    "etc_method",
-                    "performance_factor",
-                    "settings",
-                },
-                "EVM_REQUEST_UNKNOWN_FIELD",
-            )
-            baseline_id = self._evm_required_string(
-                payload, "baseline_id", "EVM_BASELINE_ID_REQUIRED"
-            )
-            currency = payload.get("currency")
-            if currency is not None and (
-                not isinstance(currency, str) or not currency.strip()
-            ):
-                raise P6EarnedValueReadModelError("EVM_CURRENCY_REQUIRED")
-            raw_data_date = payload.get("data_date")
-            data_date = (
-                None
-                if raw_data_date is None
-                else self._evm_date(raw_data_date)
-            )
-            etc_method = payload.get("etc_method")
-            if etc_method is not None and (
-                not isinstance(etc_method, str) or not etc_method.strip()
-            ):
-                raise P6EarnedValueReadModelError("EVM_ETC_METHOD_INVALID")
-            performance_factor = payload.get("performance_factor")
-            if isinstance(performance_factor, bool) or (
-                performance_factor is not None
-                and not isinstance(performance_factor, (str, int, float))
-            ):
-                raise P6EarnedValueReadModelError(
-                    "EVM_PERFORMANCE_FACTOR_INVALID"
-                )
-            result = self._p6_earned_value_period_api.get(
-                scope,
-                baseline_id,
-                auth_context=auth,
-                currency=currency,
-                data_date=data_date,
-                etc_method=etc_method,
-                performance_factor=performance_factor,
-                settings=self._evm_settings(payload.get("settings")),
-                contract_version=payload.get(
-                    "contract_version", P6_EARNED_VALUE_PERIOD_SERIES_VERSION
-                ),
-            )
-        except AuthorizationError as exc:
-            return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
-        except P6EarnedValuePeriodSeriesError as exc:
-            code = str(exc)
-            if code == "EVM_FINANCIAL_PERIODS_EMPTY":
-                return self._error(
-                    404, code, "error.p6.financial_period.not_found"
-                )
-            if code in {
-                "EVM_BASELINE_CURRENCY_MIXED",
-                "EVM_PERIOD_PLANNED_VALUE_DECREASED",
-            }:
-                return self._error(409, code, "error.p6.evm.conflict")
-            return self._error(400, code, "error.p6.evm.invalid")
         except P6EarnedValueReadModelError as exc:
             return self._evm_error(exc)
         except (

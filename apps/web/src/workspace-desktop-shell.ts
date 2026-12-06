@@ -2598,10 +2598,22 @@ function bindHost(host: HTMLElement): void {
     }
 
     if (event.key === "Escape") return;
-    if (typing) return;
     // A modal dialog owns the keyboard while it is open; application commands
     // must not fire behind it.
     if (host.querySelector("dialog[open]")) return;
+    // Help pp.85-86 and 462-463: F1 answers for the active window even when a
+    // search field owns focus. A function key types nothing, so the typing
+    // guard below must not swallow it (the Projects register focuses its
+    // search box as soon as the window opens).
+    if (
+      event.key === "F1"
+      && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+    ) {
+      event.preventDefault();
+      openContextHelp(host, runtime.state);
+      return;
+    }
+    if (typing) return;
 
     // Alt+mnemonic opens a top-level menu. The access key lives on the menu
     // model, so the bar and this handler cannot drift apart.

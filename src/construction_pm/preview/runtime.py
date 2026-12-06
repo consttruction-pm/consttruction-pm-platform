@@ -108,12 +108,6 @@ from construction_pm.p6_earned_value_read_model import (
     P6EarnedValueReadModelService,
 )
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
-from construction_pm.p6_earned_value_period_series import (
-    P6EarnedValuePeriodSeriesService,
-)
-from construction_pm.p6_earned_value_period_series_api import (
-    P6EarnedValuePeriodSeriesAPI,
-)
 from construction_pm.p6_cash_flow_api import P6CashFlowAPI
 from construction_pm.p6_cash_flow_read_model import P6CashFlowService
 from construction_pm.p6_activity_period_actual_api import P6ActivityPeriodActualAPI
@@ -1923,32 +1917,22 @@ def open_preview_runtime(
             )
         return resolver
 
-    activity_period_actuals = SQLiteP6ActivityPeriodActualRepository(connection)
-    earned_value_service = P6EarnedValueReadModelService(
-        baseline_activities=repositories.baseline_activities,
-        activities=repositories.activities,
-        actuals=activity_period_actuals,
-        expenses=repositories.expenses,
-        resolver_provider=_evm_resolver,
-        wbs_repository=repositories.wbs,
-        # Assignment cost decomposition is only valid when every
-        # activity's assignment budget equals its baseline budget. The
-        # reference workbook's activity budget covers labour, equipment
-        # and non-resource cost while its assignments price only labour
-        # and equipment, so decomposition would be a fabricated split.
-        # EVM therefore measures at activity level; assignments remain
-        # authoritative for the resource histogram and loading views.
-        resource_assignments=None,
-    )
     earned_value_read_api = P6EarnedValueReadModelAPI(
-        earned_value_service,
-        policy,
-    )
-    earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
-        P6EarnedValuePeriodSeriesService(
-            earned_value=earned_value_service,
-            periods=repositories.financial_periods,
-            actuals=activity_period_actuals,
+        P6EarnedValueReadModelService(
+            baseline_activities=repositories.baseline_activities,
+            activities=repositories.activities,
+            actuals=SQLiteP6ActivityPeriodActualRepository(connection),
+            expenses=repositories.expenses,
+            resolver_provider=_evm_resolver,
+            wbs_repository=repositories.wbs,
+            # Assignment cost decomposition is only valid when every
+            # activity's assignment budget equals its baseline budget. The
+            # reference workbook's activity budget covers labour, equipment
+            # and non-resource cost while its assignments price only labour
+            # and equipment, so decomposition would be a fabricated split.
+            # EVM therefore measures at activity level; assignments remain
+            # authoritative for the resource histogram and loading views.
+            resource_assignments=None,
         ),
         policy,
     )
@@ -2229,7 +2213,6 @@ def open_preview_runtime(
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
         p6_earned_value_read_api=earned_value_read_api,
-        p6_earned_value_period_api=earned_value_period_api,
         p6_cash_flow_api=cash_flow_api,
         p6_activity_period_actual_api=P6ActivityPeriodActualAPI(
             P6ActivityPeriodActualApplicationService(

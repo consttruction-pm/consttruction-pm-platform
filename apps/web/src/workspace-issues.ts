@@ -1,8 +1,4 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import {
-  bindRegisterContextMenus,
-  type RegisterRowMenu,
-} from "./workspace-register-context-menu.js";
 
 /**
  * Project issue register client.
@@ -86,30 +82,6 @@ export type IssuePageOptions = {
   activities: readonly IssueActivityOption[];
   wbsNodes: readonly IssueWbsOption[];
 };
-
-/**
- * Help v26 p.89/p.305: "Issue History" is a row command. It opens the History
- * tab that this window already renders, so the menu activates real UI instead
- * of duplicating the history reader. "Notify" (Help p.89) needs a notification
- * transport the service does not expose, so no inert row is offered for it.
- */
-export const ISSUE_REGISTER_MENUS: readonly RegisterRowMenu[] = [
-  {
-    kind: "issue",
-    label: { en: "Issue", fa: "مسئله" },
-    rowSelector: "[data-issue-row]",
-    rowIdAttribute: "data-issue-id",
-    commands: [
-      {
-        command: "issue.history",
-        label: { en: "Issue History", fa: "تاریخچهٔ مسئله" },
-        icon: "clock",
-        control: '[data-issue-tab="history"]',
-        scope: "host",
-      },
-    ],
-  },
-];
 
 function text(locale: string, en: string, fa: string): string {
   return locale.split("-")[0] === "fa" ? fa : en;
@@ -875,10 +847,5 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     await reload(null);
   }
 
-  bindRegisterContextMenus(host, {
-    locale,
-    canWrite: true,
-    menus: ISSUE_REGISTER_MENUS,
-  });
   void reload(null);
 }

@@ -11,8 +11,6 @@ import {
   type ActivityUsageSource,
 } from "./workspace-activity-usage.js";
 import type { AssignmentPeriod } from "./workspace-assignments.js";
-import type { EarnedValuePeriodSeries, EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
-import { PROFILE_OPTIONS_DEFAULTS } from "./workspace-profile-options.js";
 
 const activities = [
   { id: "A110", code: "A110", name: "Design" },
@@ -236,7 +234,7 @@ test("activity usage profile applies the Profile Options legend, 3D bars and bac
     selectedIds: [],
     locale: "en",
     prefs: { metric: "units", scope: "all" },
-    profileOptions: { showLegend: true, threeDBars: true, backgroundColor: "#102030", financialPeriods: false },
+    profileOptions: { showLegend: true, threeDBars: true, backgroundColor: "#102030" },
   });
   assert.match(html, /class="cp-usage-profile-chart is-3d" data-usage-profile-chart style="background-color:#102030"/);
   assert.match(html, /data-usage-profile-legend/);
@@ -254,108 +252,4 @@ test("activity usage profile applies the Profile Options legend, 3D bars and bac
   assert.doesNotMatch(plain, /data-usage-profile-legend/);
   assert.doesNotMatch(plain, /is-3d/);
   assert.doesNotMatch(plain, /background-color:/);
-});
-
-const periodSeries: EarnedValuePeriodSeries = {
-  baselineId: "BL-1",
-  currency: "USD",
-  dataDate: "2026-11-03",
-  periodEarnedValueAvailable: false,
-  periods: [
-    {
-      periodId: "P1", name: "Nov 1–4", startDate: "2026-11-01", endDate: "2026-11-04", status: "OPEN",
-      plannedValue: "400", periodPlannedValue: "400", periodActualCost: "300",
-      cumulativeActualCost: "300", actualActivityCount: 1, pvMethod: "PERCENT_COMPLETE",
-    },
-    {
-      periodId: "P2", name: "Nov 5–13", startDate: "2026-11-05", endDate: "2026-11-13", status: "OPEN",
-      plannedValue: "900", periodPlannedValue: "500", periodActualCost: "500",
-      cumulativeActualCost: "800", actualActivityCount: 2, pvMethod: "PERCENT_COMPLETE",
-    },
-  ],
-  unassignedPeriodActuals: [{ periodId: "PX", periodActualCost: "25", activityCount: 1 }],
-  currentEarnedValue: {
-    plannedValue: "900", earnedValue: "450", actualCost: "850", costVariance: "-400",
-    scheduleVariance: "-450", costPerformanceIndex: "0.5294", schedulePerformanceIndex: "0.5",
-    etcMethod: "REMAINING_COST", budgetAtCompletion: "1500", estimateToComplete: "650",
-    estimateAtCompletion: "1500", varianceAtCompletion: "0", performanceFactor: null,
-  },
-  totals: {
-    storedPeriodActualCost: "800", unassignedPeriodActualCost: "25", plannedValue: "900",
-    earnedValue: "450", actualCost: "850", budgetAtCompletion: "1500",
-  },
-  limitations: [
-    "EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT",
-    "PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES",
-    "PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END",
-    "PERIOD_ACTUAL_COST_EXCLUDES_UNASSIGNED_PERIODS",
-  ],
-};
-
-function financialProfileSource(overrides: Partial<EarnedValuePeriodSeriesSource> = {}): EarnedValuePeriodSeriesSource {
-  return { status: "loaded", errorCode: null, series: periodSeries, ...overrides };
-}
-
-test("the financial-period option plots stored period PV/AC and the current EV snapshot", () => {
-  const html = renderActivityUsage({
-    view: "profile",
-    source: source(),
-    activities,
-    selectedIds: [],
-    locale: "en",
-    prefs: { metric: "units", scope: "all" },
-    profileOptions: { ...PROFILE_OPTIONS_DEFAULTS, financialPeriods: true },
-    periodSeries: financialProfileSource(),
-  });
-  assert.match(html, /data-financial-periods data-financial-status="loaded"/);
-  assert.match(html, /data-financial-period="P1"/);
-  assert.match(html, /data-financial-period="P2"/);
-  assert.match(html, /data-financial-period-planned-value="400"/);
-  assert.match(html, /data-financial-period-actual-cost="500"/);
-  assert.match(html, /data-financial-period-row="P2"/);
-  assert.match(html, /data-financial-cell="cumulative-actual-cost">800/);
-  assert.match(html, /data-financial-snapshot-item="ev"><dt>Earned Value<\/dt><dd>450/);
-  assert.match(html, /Current Earned Value at 2026-11-03/);
-  assert.match(html, /data-financial-cell="stored-period-actual-total">800/);
-  assert.match(html, /data-financial-unassigned-period="PX"/);
-  assert.match(html, /data-financial-limitation="EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT"/);
-  assert.match(html, /historical per-period Earned Value is not stored/);
-});
-
-test("the financial-period section stays hidden while its option is off", () => {
-  const html = renderActivityUsage({
-    view: "profile",
-    source: source(),
-    activities,
-    selectedIds: [],
-    locale: "en",
-    prefs: { metric: "units", scope: "all" },
-    profileOptions: PROFILE_OPTIONS_DEFAULTS,
-    periodSeries: financialProfileSource(),
-  });
-  assert.doesNotMatch(html, /data-financial-periods/);
-});
-
-test("the financial-period section reports loading and baseline/series errors honestly", () => {
-  const base = {
-    view: "profile" as const,
-    source: source(),
-    activities,
-    selectedIds: [],
-    locale: "en",
-    prefs: { metric: "units" as const, scope: "all" as const },
-    profileOptions: { ...PROFILE_OPTIONS_DEFAULTS, financialPeriods: true },
-  };
-  const loading = renderActivityUsage({ ...base, periodSeries: { status: "loading", errorCode: null, series: null } });
-  assert.match(loading, /data-financial-status="loading"/);
-  assert.doesNotMatch(loading, /data-financial-snapshot/);
-  const baseline = renderActivityUsage({ ...base, periodSeries: { status: "error", errorCode: "BASELINE_REQUIRED", series: null } });
-  assert.match(baseline, /No active baseline is available/);
-  assert.match(baseline, /BASELINE_REQUIRED/);
-  const empty = renderActivityUsage({
-    ...base,
-    periodSeries: { status: "loaded", errorCode: null, series: { ...periodSeries, periods: [] } },
-  });
-  assert.match(empty, /data-financial-status="empty"/);
-  assert.match(empty, /No financial period is stored for this project/);
 });

@@ -163,18 +163,11 @@ from ..p6_expense_repository import (
 from ..p6_activity_period_actual_repository import (
     PostgresP6ActivityPeriodActualRepository,
 )
-from ..p6_financial_period_repository import PostgresP6FinancialPeriodRepository
 from ..p6_earned_value_read_model import (
     P6EarnedValueReadModelError,
     P6EarnedValueReadModelService,
 )
 from ..p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
-from ..p6_earned_value_period_series import (
-    P6EarnedValuePeriodSeriesService,
-)
-from ..p6_earned_value_period_series_api import (
-    P6EarnedValuePeriodSeriesAPI,
-)
 from ..report_api import ReportAPI
 from ..project_closeout import (
     PostgresProjectCloseoutStore,
@@ -874,25 +867,15 @@ class ProductionRuntime:
         # baseline window, current progress, period actuals, expenses and the
         # stored project calendar. Assignment decomposition stays disabled
         # because a baseline activity budget is not a priced assignment split.
-        activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
-        earned_value_service = P6EarnedValueReadModelService(
-            baseline_activities=baseline_activity_repository,
-            activities=activity_repository,
-            actuals=activity_period_actuals,
-            expenses=expense_repository,
-            resolver_provider=_evm_resolver,
-            wbs_repository=wbs_repository,
-            resource_assignments=None,
-        )
         earned_value_read_api = P6EarnedValueReadModelAPI(
-            earned_value_service,
-            policy,
-        )
-        earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
-            P6EarnedValuePeriodSeriesService(
-                earned_value=earned_value_service,
-                periods=PostgresP6FinancialPeriodRepository(connection),
-                actuals=activity_period_actuals,
+            P6EarnedValueReadModelService(
+                baseline_activities=baseline_activity_repository,
+                activities=activity_repository,
+                actuals=PostgresP6ActivityPeriodActualRepository(connection),
+                expenses=expense_repository,
+                resolver_provider=_evm_resolver,
+                wbs_repository=wbs_repository,
+                resource_assignments=None,
             ),
             policy,
         )
@@ -1041,7 +1024,6 @@ class ProductionRuntime:
             report_api=report_api,
             closeout_api=closeout_api,
             p6_earned_value_read_api=earned_value_read_api,
-            p6_earned_value_period_api=earned_value_period_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.

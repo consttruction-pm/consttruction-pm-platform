@@ -93,7 +93,6 @@ import {
   storeProfileOptions,
   type ProfileOptions,
 } from "./workspace-profile-options.js";
-import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
 import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
@@ -2467,7 +2466,6 @@ function openActivityUsageProfileOptions(container: HTMLElement, event: MouseEve
           } catch {
             // Presentation-only preferences; the choice still applies to this render.
           }
-          if (options.financialPeriods) record.options.onEarnedValuePeriodsRefresh?.();
           renderBottomSurface(container, record.state, record.options);
         },
       });
@@ -2736,7 +2734,6 @@ function renderBottomPaneContent(state: WorkspaceState, t: WorkspaceLabels, cont
       locale: state.locale,
       prefs: usagePrefs(state),
       profileOptions: profileOptions(state),
-      periodSeries: options.earnedValuePeriodSeries,
     });
   }
   return renderWindowDetailsPanel(state, t, container, options);
@@ -2953,10 +2950,6 @@ export type WorkspaceRendererOptions = {
   activityUsage?: ActivityUsageSource;
   /** Re-reads assignment periods from the resource read API. */
   onActivityUsageRefresh?: () => void;
-  /** Financial-period Earned Value series for the Activity Usage Profile. */
-  earnedValuePeriodSeries?: EarnedValuePeriodSeriesSource;
-  /** Re-reads the financial-period series after its option is turned on. */
-  onEarnedValuePeriodsRefresh?: () => void;
   /** Activity right-click commands that belong to the desktop shell. */
   onActivityContextCommand?: (command: ActivityContextCommand, activityId: string) => void;
   onGanttScaleChange?: (ganttScale: WorkspaceGanttScale) => void;

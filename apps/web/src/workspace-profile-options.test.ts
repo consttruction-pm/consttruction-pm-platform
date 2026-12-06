@@ -28,24 +28,23 @@ function memoryStorage() {
 const CONTEXT = { tenant_id: "tenant-1", project_id: "preview-rps-01" };
 
 test("profile options default to the current render and reject unknown colours", () => {
-  assert.deepEqual(PROFILE_OPTIONS_DEFAULTS, { showLegend: false, threeDBars: false, backgroundColor: null, financialPeriods: false });
+  assert.deepEqual(PROFILE_OPTIONS_DEFAULTS, { showLegend: false, threeDBars: false, backgroundColor: null });
   assert.deepEqual(normalizeProfileOptions(null), PROFILE_OPTIONS_DEFAULTS);
   assert.deepEqual(normalizeProfileOptions("nope"), PROFILE_OPTIONS_DEFAULTS);
-  assert.deepEqual(normalizeProfileOptions({ showLegend: true, threeDBars: true, backgroundColor: "#ABCDEF", financialPeriods: true }), {
+  assert.deepEqual(normalizeProfileOptions({ showLegend: true, threeDBars: true, backgroundColor: "#ABCDEF" }), {
     showLegend: true,
     threeDBars: true,
     backgroundColor: "#abcdef",
-    financialPeriods: true,
   });
   // A value the colour input could never produce falls back to the stylesheet default.
   assert.equal(normalizeProfileOptions({ backgroundColor: "red" }).backgroundColor, null);
   assert.equal(normalizeProfileOptions({ backgroundColor: "javascript:alert(1)" }).backgroundColor, null);
-  assert.deepEqual(normalizeProfileOptions({ showLegend: "yes", threeDBars: 1, financialPeriods: "yes" }), PROFILE_OPTIONS_DEFAULTS);
+  assert.deepEqual(normalizeProfileOptions({ showLegend: "yes", threeDBars: 1 }), PROFILE_OPTIONS_DEFAULTS);
 });
 
 test("profile options round-trip per project and surface", () => {
   const storage = memoryStorage();
-  const chosen = { showLegend: true, threeDBars: true, backgroundColor: "#102030", financialPeriods: true };
+  const chosen = { showLegend: true, threeDBars: true, backgroundColor: "#102030" };
   assert.deepEqual(readProfileOptions(storage, CONTEXT, "activity-usage"), PROFILE_OPTIONS_DEFAULTS);
   assert.deepEqual(storeProfileOptions(storage, CONTEXT, "activity-usage", chosen), chosen);
   assert.deepEqual(readProfileOptions(storage, CONTEXT, "activity-usage"), chosen);
@@ -71,8 +70,8 @@ test("profile options survive unreadable storage and null storage", () => {
   };
   assert.deepEqual(readProfileOptions(broken, CONTEXT, "activity-usage"), PROFILE_OPTIONS_DEFAULTS);
   assert.deepEqual(
-    storeProfileOptions(broken, CONTEXT, "activity-usage", { showLegend: true, threeDBars: false, backgroundColor: null, financialPeriods: false }),
-    { showLegend: true, threeDBars: false, backgroundColor: null, financialPeriods: false },
+    storeProfileOptions(broken, CONTEXT, "activity-usage", { showLegend: true, threeDBars: false, backgroundColor: null }),
+    { showLegend: true, threeDBars: false, backgroundColor: null },
   );
   assert.deepEqual(readProfileOptions(null, CONTEXT, "activity-usage"), PROFILE_OPTIONS_DEFAULTS);
   assert.deepEqual(storeProfileOptions(null, CONTEXT, "resource-usage", PROFILE_OPTIONS_DEFAULTS), PROFILE_OPTIONS_DEFAULTS);
@@ -96,7 +95,7 @@ test("activity profile options body offers the Data and Graph tabs from Help p.3
   const body = renderProfileOptionsBody({
     surface: "activity-usage",
     locale: "en",
-    options: { showLegend: true, threeDBars: false, backgroundColor: "#102030", financialPeriods: false },
+    options: { showLegend: true, threeDBars: false, backgroundColor: "#102030" },
     metric: "cost",
   });
   assert.match(body, /data-profile-options-tab="data"/);
@@ -107,26 +106,13 @@ test("activity profile options body offers the Data and Graph tabs from Help p.3
   assert.match(body, /data-profile-option="threeDBars"/);
   assert.match(body, /data-profile-option="backgroundColor" value="#102030"/);
   assert.match(body, /data-profile-background-state>Background: custom colour/);
-  // Help p.350: the Data tab offers the financial-period Actual/Earned Value plot.
-  assert.match(body, /data-profile-option="financialPeriods">/);
-  assert.match(body, /Display Actual and Earned Value using Financial Period data/);
-  assert.match(body, /Planned and actual cost per stored financial period/);
   // The Graph tab starts hidden behind the Data tab, like the reference dialog.
   assert.match(body, /data-profile-options-panel="graph" role="tabpanel" hidden/);
   assert.match(body, /data-profile-options-ok/);
   assert.match(body, /data-profile-options-cancel/);
   assert.match(body, /data-profile-options-default/);
+  assert.doesNotMatch(body, /Display Actual and Earned Value/);
   assert.doesNotMatch(body, /Vertical Lines|Horizontal Lines/);
-});
-
-test("the financial-period option renders checked when the profile stores it", () => {
-  const body = renderProfileOptionsBody({
-    surface: "activity-usage",
-    locale: "fa-IR",
-    options: { ...PROFILE_OPTIONS_DEFAULTS, financialPeriods: true },
-  });
-  assert.match(body, /data-profile-option="financialPeriods" checked/);
-  assert.match(body, /نمایش مقدار واقعی و کسب‌شده با استفاده از داده‌های دورهٔ مالی/);
 });
 
 test("resource profile options body keeps only the Graph tab it can honour", () => {

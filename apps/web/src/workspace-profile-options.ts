@@ -9,12 +9,10 @@
  *
  * Only options this read-only projection can honour are rendered. The Graph
  * tab also lists vertical and horizontal background lines, but those need a
- * numerical timescale axis this bar-per-period chart does not have, so they
- * are not offered instead of printing a control that changes nothing. The Data
- * tab's "Display Actual and Earned Value using Financial Period data" (p.350)
- * reads the stored financial periods, their period actual cost and the shared
- * EVM core's current snapshot; it never fabricates a historical per-period
- * Earned Value the stored facts do not carry.
+ * numerical timescale axis this bar-per-period chart does not have, and the
+ * Data tab's "Display Actual and Earned Value using Financial Period data"
+ * (p.350) needs actual/Earned Value facts the stored periods do not carry, so
+ * neither is offered instead of printing a checkbox that changes nothing.
  */
 import type { ContextMenuItem } from "./workspace-context-menu.js";
 
@@ -26,15 +24,12 @@ export type ProfileOptions = {
   threeDBars: boolean;
   /** Validated `#rrggbb`, or null for the stylesheet default. */
   backgroundColor: string | null;
-  /** Data tab: plot the financial-period Earned Value series (Help p.350). */
-  financialPeriods: boolean;
 };
 
 export const PROFILE_OPTIONS_DEFAULTS: ProfileOptions = Object.freeze({
   showLegend: false,
   threeDBars: false,
   backgroundColor: null,
-  financialPeriods: false,
 });
 
 export const PROFILE_OPTIONS_STORAGE_PREFIX = "cubi:workspace:usage-profile-options:v1";
@@ -69,7 +64,6 @@ export function normalizeProfileOptions(input: unknown): ProfileOptions {
     showLegend: input.showLegend === true,
     threeDBars: input.threeDBars === true,
     backgroundColor: normalizeColor(input.backgroundColor),
-    financialPeriods: input.financialPeriods === true,
   };
 }
 
@@ -176,18 +170,6 @@ export function renderProfileOptionsBody(input: ProfileOptionsBodyInput): string
           <label><input type="radio" name="profile-metric" data-profile-option="metric" value="units"${metric === "units" ? " checked" : ""}> ${esc(text(locale, "Units", "واحدها"))}</label>
           <label><input type="radio" name="profile-metric" data-profile-option="metric" value="cost"${metric === "cost" ? " checked" : ""}> ${esc(text(locale, "Cost", "هزینه"))}</label>
         </fieldset>
-        <fieldset><legend>${esc(text(locale, "Earned Value", "مقدار کسب‌شده"))}</legend>
-          <label><input type="checkbox" data-profile-option="financialPeriods"${options.financialPeriods ? " checked" : ""}> ${esc(text(
-            locale,
-            "Display Actual and Earned Value using Financial Period data",
-            "نمایش مقدار واقعی و کسب‌شده با استفاده از داده‌های دورهٔ مالی",
-          ))}</label>
-          <p class="cp-profile-options-state">${esc(text(
-            locale,
-            "Planned and actual cost per stored financial period, plus the current Earned Value snapshot at the Data Date.",
-            "هزینهٔ برنامه‌ای و واقعی هر دورهٔ مالی ذخیره‌شده، به‌همراه وضعیت فعلی مقدار کسب‌شده در تاریخ داده.",
-          ))}</p>
-        </fieldset>
       </section>`
     : "";
   const tabs = surface === "activity-usage"
@@ -293,7 +275,7 @@ export function openProfileOptionsDialog(input: {
         const name = field.dataset.profileOption;
         if (name === "metric") {
           metric = field.value === "cost" ? "cost" : "units";
-        } else if (name === "showLegend" || name === "threeDBars" || name === "financialPeriods") {
+        } else if (name === "showLegend" || name === "threeDBars") {
           draft = { ...draft, [name]: field.checked };
         } else if (name === "backgroundColor") {
           draft = { ...draft, backgroundColor: normalizeColor(field.value) };

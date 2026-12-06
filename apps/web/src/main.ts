@@ -126,12 +126,6 @@ import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
-import { readProfileOptions } from "./workspace-profile-options.js";
-import {
-  DISABLED_EVM_PERIOD_SERIES,
-  loadEarnedValuePeriodSeries,
-  type EarnedValuePeriodSeriesSource,
-} from "./workspace-evm-period-series.js";
 import { mountWorkspaceProgressPage } from "./workspace-progress.js";
 import { mountWorkspaceRolesPage } from "./workspace-roles.js";
 import { mountFormulaEditorPanel } from "./p6-formula-panel.js";
@@ -247,11 +241,6 @@ let activeAssignmentPeriodsProjectId: string | null = null;
 let activeAssignmentPeriodsStatus: "loading" | "loaded" | "error" = "loaded";
 let activeAssignmentPeriodsError: string | null = null;
 const activeAssignmentPeriodsInflight = new Set<string>();
-/** Financial-period EVM series shown when the Activity Usage option is on. */
-let activeEarnedValuePeriodSeries: EarnedValuePeriodSeriesSource = DISABLED_EVM_PERIOD_SERIES;
-let activeEarnedValuePeriodSeriesKey: string | null = null;
-let activeEarnedValuePeriodSeriesProjectId: string | null = null;
-const activeEarnedValuePeriodSeriesInflight = new Set<string>();
 /** Open windows and deferred focus are browser-local shell state, not project data. */
 let openWindowKeys: WorkspaceMenuKey[] | null = null;
 /** Project whose per-project window set the shell currently reads. */
@@ -3732,10 +3721,6 @@ function renderApp(
     onActivityUsageRefresh: () => {
       void loadActiveAssignmentPeriods(container, state.context, true);
     },
-    earnedValuePeriodSeries: activeEarnedValuePeriodSeriesSource(state.context),
-    onEarnedValuePeriodsRefresh: () => {
-      void loadActiveEarnedValuePeriodSeries(container, state.context, true);
-    },
     onProjectOpen: (projectId) => {
       // Opening the project that is already current still lands on Activities,
       // so the Projects register is a real entry point to the activity grid.
@@ -4908,7 +4893,6 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
     activeProjectDataDate = result.data;
     activeProjectDataDateProjectId = projectId;
     renderAppPreservingDrafts(container, current);
-    void loadActiveEarnedValuePeriodSeries(container, context);
   } finally {
     activeProjectDataDateInflight.delete(projectId);
   }
@@ -4991,7 +4975,6 @@ async function loadActiveProjectBaseline(container: HTMLElement, context: Projec
     renderAppPreservingDrafts(container, current);
   } finally {
     activeBaselineInflight.delete(scopeKey);
-    void loadActiveEarnedValuePeriodSeries(container, context);
   }
 }
 
@@ -5044,77 +5027,6 @@ async function loadActiveAssignmentPeriods(
   }
 }
 
-/** Identity of the financial-period series state: scope, baseline and Data Date. */
-function earnedValuePeriodSeriesKey(context: ProjectContext): string {
-  const baselineId = activeBaselineFactsFor(context)?.baselineId ?? "";
-  const dataDate = activeProjectDataDateFor(context.project_id) ?? "";
-  return `${baselineScopeKey(context)}:${baselineId}:${dataDate}`;
-}
-
-function activeEarnedValuePeriodSeriesSource(context: ProjectContext): EarnedValuePeriodSeriesSource {
-  return activeEarnedValuePeriodSeriesKey === earnedValuePeriodSeriesKey(context)
-    ? activeEarnedValuePeriodSeries
-    : DISABLED_EVM_PERIOD_SERIES;
-}
-
-/**
- * Reads the financial-period Earned Value series for the Activity Usage Profile
- * only while its Data tab option is on. The series always comes from the stored
- * financial periods, period actuals and the shared EVM core; a missing baseline
- * or a server error is surfaced instead of drawing a derived curve.
- */
-async function loadActiveEarnedValuePeriodSeries(
-  container: HTMLElement,
-  context: ProjectContext,
-  force = false,
-): Promise<void> {
-  let enabled = false;
-  try {
-    enabled = readProfileOptions(window.localStorage, context, "activity-usage").financialPeriods;
-  } catch {
-    enabled = false;
-  }
-  if (!enabled) {
-    activeEarnedValuePeriodSeries = DISABLED_EVM_PERIOD_SERIES;
-    activeEarnedValuePeriodSeriesKey = null;
-    return;
-  }
-  const projectId = context.project_id;
-  const key = earnedValuePeriodSeriesKey(context);
-  if (activeEarnedValuePeriodSeriesInflight.has(key)) return;
-  if (!force && activeEarnedValuePeriodSeriesKey === key && activeEarnedValuePeriodSeries.status === "loaded") return;
-  activeEarnedValuePeriodSeriesInflight.add(key);
-  const baselineId = activeBaselineFactsFor(context)?.baselineId ?? null;
-  const current = currentWorkspaceState;
-  if (baselineId === null) {
-    activeEarnedValuePeriodSeries = { status: "error", errorCode: "BASELINE_REQUIRED", series: null };
-    activeEarnedValuePeriodSeriesKey = key;
-    activeEarnedValuePeriodSeriesProjectId = projectId;
-    activeEarnedValuePeriodSeriesInflight.delete(key);
-    if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
-    return;
-  }
-  activeEarnedValuePeriodSeries = { status: "loading", errorCode: null, series: null };
-  activeEarnedValuePeriodSeriesKey = key;
-  activeEarnedValuePeriodSeriesProjectId = projectId;
-  if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
-  try {
-    const result = await loadEarnedValuePeriodSeries(
-      new FetchApiTransport(window.location.origin),
-      context,
-      { baselineId, dataDate: activeProjectDataDateFor(projectId) },
-    );
-    const latest = currentWorkspaceState;
-    if (!latest || earnedValuePeriodSeriesKey(latest.context) !== key) return;
-    activeEarnedValuePeriodSeries = result.ok
-      ? { status: "loaded", errorCode: null, series: result.data }
-      : { status: "error", errorCode: result.error.code, series: null };
-    renderAppPreservingDrafts(container, latest);
-  } finally {
-    activeEarnedValuePeriodSeriesInflight.delete(key);
-  }
-}
-
 /** The name the server already gave us for this project, from record or session list. */
 function activeProjectLabel(projectId: string): string {
   if (activeProjectSummary && activeProjectSummaryProjectId === projectId && activeProjectSummary.name) {
@@ -5164,14 +5076,6 @@ function renderBootstrapState(
       activeAssignmentPeriodsProjectId = null;
       activeAssignmentPeriodsStatus = "loaded";
       activeAssignmentPeriodsError = null;
-    }
-    if (
-      activeEarnedValuePeriodSeriesProjectId !== null
-      && activeEarnedValuePeriodSeriesProjectId !== state.context.project_id
-    ) {
-      activeEarnedValuePeriodSeries = DISABLED_EVM_PERIOD_SERIES;
-      activeEarnedValuePeriodSeriesKey = null;
-      activeEarnedValuePeriodSeriesProjectId = null;
     }
     // A project transition discards the previous project's unsaved overlay:
     // it is bound to the old context and must not be saved against the new one.

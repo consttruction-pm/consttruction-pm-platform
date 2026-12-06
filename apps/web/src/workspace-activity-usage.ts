@@ -1,11 +1,6 @@
 import type { AssignmentPeriod } from "./workspace-assignments.js";
 import { addDecimalText } from "./workspace-assignments.js";
 import {
-  DISABLED_EVM_PERIOD_SERIES,
-  type EarnedValuePeriodSeries,
-  type EarnedValuePeriodSeriesSource,
-} from "./workspace-evm-period-series.js";
-import {
   PROFILE_OPTIONS_DEFAULTS,
   profileChartBackground,
   profileChartClassName,
@@ -79,8 +74,6 @@ export type ActivityUsageRenderOptions = {
   prefs: ActivityUsagePrefs;
   /** Profile Options dialog result (Help p.350/p.396); defaults when absent. */
   profileOptions?: ProfileOptions;
-  /** Financial-period Earned Value series read for this project. */
-  periodSeries?: EarnedValuePeriodSeriesSource;
 };
 
 export const ACTIVITY_USAGE_DEFAULT_PREFS: ActivityUsagePrefs = { metric: "units", scope: "all" };
@@ -344,192 +337,25 @@ function barHeight(value: string | null, peak: string | null): number {
   return Math.max(2, Math.min(100, Math.round((numeric / maximum) * 100)));
 }
 
-function limitationText(locale: string, code: string): string {
-  switch (code) {
-    case "EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT":
-      return text(
-        locale,
-        "Earned Value is the current progress snapshot at the Data Date; historical per-period Earned Value is not stored, so no per-period EV points are drawn.",
-        "مقدار کسب‌شده، وضعیت فعلی پیشرفت در تاریخ داده است؛ مقدار کسب‌شدهٔ تاریخی هر دوره ذخیره نشده است، بنابراین نقطهٔ EV در هر دوره ترسیم نمی‌شود.",
-      );
-    case "PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES":
-      return text(
-        locale,
-        "Period actual cost sums stored activity period actuals only; stored expenses are included in the Earned Value snapshot's actual cost, not in the period bars.",
-        "هزینهٔ واقعی دوره فقط از مقادیر واقعی دوره فعالیت‌های ذخیره‌شده جمع می‌شود؛ هزینه‌های ذخیره‌شده در هزینهٔ واقعی وضعیت مقدار کسب‌شده لحاظ می‌شوند، نه در میله‌های دوره.",
-      );
-    case "PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END":
-      return text(
-        locale,
-        "Planned value is time-phased by the shared Earned Value core at each financial period's end date.",
-        "ارزش برنامه‌ای توسط هستهٔ مشترک مقدار کسب‌شده در تاریخ پایان هر دورهٔ مالی توزیع زمانی می‌شود.",
-      );
-    case "PERIOD_ACTUAL_COST_EXCLUDES_UNASSIGNED_PERIODS":
-      return text(
-        locale,
-        "Actual cost stored against a period this project does not define is listed separately and is not part of the period bars.",
-        "هزینهٔ واقعی ذخیره‌شده برای دوره‌ای که این پروژه تعریف نکرده است، جداگانه فهرست می‌شود و در میله‌های دوره نیست.",
-      );
-    default:
-      return code;
-  }
-}
-
-function renderFinancialSnapshot(series: EarnedValuePeriodSeries, locale: string): string {
-  const snapshot = series.currentEarnedValue;
-  const item = (key: string, label: string, value: string | null): string =>
-    `<div data-financial-snapshot-item="${key}"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value ?? "—")}</dd></div>`;
-  return `<div class="cp-financial-snapshot" data-financial-snapshot>
-    <div class="cp-financial-snapshot-head">${escapeHtml(text(
-      locale,
-      `Current Earned Value at ${series.dataDate}`,
-      `مقدار کسب‌شدهٔ فعلی در ${series.dataDate}`,
-    ))} <span>${escapeHtml(series.currency)}</span></div>
-    <dl>
-      ${item("pv", text(locale, "Planned Value", "ارزش برنامه‌ای"), snapshot.plannedValue)}
-      ${item("ev", text(locale, "Earned Value", "مقدار کسب‌شده"), snapshot.earnedValue)}
-      ${item("ac", text(locale, "Actual Cost", "هزینهٔ واقعی"), snapshot.actualCost)}
-      ${item("bac", text(locale, "Budget at Completion", "بودجهٔ پایان کار"), snapshot.budgetAtCompletion)}
-      ${item("cv", text(locale, "Cost Variance", "انحراف هزینه"), snapshot.costVariance)}
-      ${item("sv", text(locale, "Schedule Variance", "انحراف زمان‌بندی"), snapshot.scheduleVariance)}
-      ${item("cpi", text(locale, "Cost Performance Index", "شاخص عملکرد هزینه"), snapshot.costPerformanceIndex)}
-      ${item("spi", text(locale, "Schedule Performance Index", "شاخص عملکرد زمان‌بندی"), snapshot.schedulePerformanceIndex)}
-    </dl>
-  </div>`;
-}
-
-function renderFinancialPeriodSection(
-  source: EarnedValuePeriodSeriesSource,
-  locale: string,
-): string {
-  const heading = `<h4 class="cp-financial-heading">${escapeHtml(text(
-    locale,
-    "Financial Period Earned Value",
-    "مقدار کسب‌شدهٔ دورهٔ مالی",
-  ))}</h4>`;
-  if (source.status === "loading" || source.status === "disabled") {
-    return `<section class="cp-financial-periods" data-financial-periods data-financial-status="loading">${heading}
-      <div class="cp-calendar-empty" data-financial-periods-status="loading" role="status">${escapeHtml(text(locale, "Reading financial periods and period actuals…", "در حال خواندن دوره‌های مالی و مقادیر واقعی دوره…"))}</div>
-    </section>`;
-  }
-  if (source.status === "error") {
-    const code = source.errorCode ?? "UNKNOWN";
-    const message = code === "BASELINE_REQUIRED"
-      ? text(locale, "No active baseline is available, so the financial-period series cannot be read.", "هیچ مبنای فعالی موجود نیست؛ بنابراین سری دورهٔ مالی خوانده نمی‌شود.")
-      : text(locale, "The financial-period Earned Value series could not be read", "خواندن سری مقدار کسب‌شدهٔ دورهٔ مالی ناموفق بود");
-    return `<section class="cp-financial-periods" data-financial-periods data-financial-status="error">${heading}
-      <div class="cp-calendar-empty" data-financial-periods-status="error" role="alert">${escapeHtml(message)} (${escapeHtml(code)})</div>
-    </section>`;
-  }
-  const series = source.series;
-  if (!series || series.periods.length === 0) {
-    return `<section class="cp-financial-periods" data-financial-periods data-financial-status="empty">${heading}
-      <div class="cp-calendar-empty" data-financial-periods-status="empty">${escapeHtml(text(locale, "No financial period is stored for this project.", "هیچ دورهٔ مالی برای این پروژه ذخیره نشده است."))}</div>
-    </section>`;
-  }
-  let peak = 0;
-  for (const row of series.periods) {
-    for (const value of [row.periodPlannedValue, row.periodActualCost]) {
-      const numeric = Number.parseFloat(value);
-      if (Number.isFinite(numeric) && numeric > peak) peak = numeric;
-    }
-  }
-  const chart = series.periods.map((row) => {
-    const title = `${row.name} (${row.startDate} – ${row.endDate})`;
-    return `<div class="cp-financial-period-group" data-financial-period="${escapeHtml(row.periodId)}" title="${escapeHtml(title)}">
-      <div class="cp-financial-period-bars">
-        <b class="is-planned" data-financial-period-planned-value="${escapeHtml(row.periodPlannedValue)}" style="height:${barHeight(row.periodPlannedValue, String(peak))}%"></b>
-        <b class="is-actual" data-financial-period-actual-cost="${escapeHtml(row.periodActualCost)}" style="height:${barHeight(row.periodActualCost, String(peak))}%"></b>
-      </div>
-      <em>${escapeHtml(row.name)}</em>
-    </div>`;
-  }).join("");
-  const body = series.periods.map((row) => `<tr data-financial-period-row="${escapeHtml(row.periodId)}">
-    <th scope="row">${escapeHtml(row.name)}</th>
-    <td>${escapeHtml(`${row.startDate} – ${row.endDate}`)}</td>
-    <td>${escapeHtml(row.status)}</td>
-    <td data-financial-cell="planned-value">${escapeHtml(row.plannedValue)}</td>
-    <td data-financial-cell="period-planned-value">${escapeHtml(row.periodPlannedValue)}</td>
-    <td data-financial-cell="period-actual-cost">${escapeHtml(row.periodActualCost)}</td>
-    <td data-financial-cell="cumulative-actual-cost">${escapeHtml(row.cumulativeActualCost)}</td>
-    <td data-financial-cell="actual-activity-count">${escapeHtml(String(row.actualActivityCount))}</td>
-  </tr>`).join("");
-  const unassigned = series.unassignedPeriodActuals.length
-    ? `<ul class="cp-financial-unassigned" data-financial-unassigned>
-        ${series.unassignedPeriodActuals.map((row) => `<li data-financial-unassigned-period="${escapeHtml(row.periodId)}">${escapeHtml(text(
-          locale,
-          `${row.periodId}: ${row.periodActualCost} across ${row.activityCount} activity(ies) is stored against a period this project does not define.`,
-          `${row.periodId}: ${row.periodActualCost} برای ${row.activityCount} فعالیت در دوره‌ای ذخیره شده که این پروژه تعریف نکرده است.`,
-        ))}</li>`).join("")}
-      </ul>`
-    : "";
-  const limitations = series.limitations.length
-    ? `<ul class="cp-financial-limitations" data-financial-limitations>
-        ${series.limitations.map((code) => `<li data-financial-limitation="${escapeHtml(code)}">${escapeHtml(limitationText(locale, code))}</li>`).join("")}
-      </ul>`
-    : "";
-  return `<section class="cp-financial-periods" data-financial-periods data-financial-status="loaded">
-    ${heading}
-    <p class="cp-usage-source" data-financial-periods-source>${escapeHtml(text(
-      locale,
-      `Baseline ${series.baselineId} · ${series.currency} · Data Date ${series.dataDate} · ${series.periods.length} stored period(s)`,
-      `مبنای ${series.baselineId} · ${series.currency} · تاریخ داده ${series.dataDate} · ${series.periods.length} دورهٔ ذخیره‌شده`,
-    ))}</p>
-    <div class="cp-financial-period-chart" data-financial-period-chart role="img" aria-label="${escapeHtml(text(locale, "Planned value and actual cost by financial period", "ارزش برنامه‌ای و هزینهٔ واقعی به تفکیک دورهٔ مالی"))}">${chart}</div>
-    <ul class="cp-financial-period-legend" data-financial-period-legend>
-      <li><i class="cp-financial-swatch is-planned" aria-hidden="true"></i>${escapeHtml(text(locale, "Planned Value (period)", "ارزش برنامه‌ای (دوره)"))}</li>
-      <li><i class="cp-financial-swatch is-actual" aria-hidden="true"></i>${escapeHtml(text(locale, "Actual Cost (period)", "هزینهٔ واقعی (دوره)"))}</li>
-    </ul>
-    <div class="cp-usage-table-wrap" data-financial-period-table>
-      <table class="cp-usage-table">
-        <thead><tr>
-          <th scope="col">${escapeHtml(text(locale, "Period", "دوره"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Dates", "تاریخ‌ها"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Status", "وضعیت"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Planned Value (cumulative)", "ارزش برنامه‌ای (تجمعی)"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Planned Value (period)", "ارزش برنامه‌ای (دوره)"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Actual Cost (period)", "هزینهٔ واقعی (دوره)"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Actual Cost (cumulative)", "هزینهٔ واقعی (تجمعی)"))}</th>
-          <th scope="col">${escapeHtml(text(locale, "Activities", "فعالیت‌ها"))}</th>
-        </tr></thead>
-        <tbody>${body}</tbody>
-        <tfoot><tr data-financial-totals>
-          <th scope="row">${escapeHtml(text(locale, "Stored period actual cost", "هزینهٔ واقعی دوره‌های ذخیره‌شده"))}</th>
-          <td colspan="6"></td>
-          <td data-financial-cell="stored-period-actual-total">${escapeHtml(series.totals.storedPeriodActualCost)}</td>
-        </tr></tfoot>
-      </table>
-    </div>
-    ${unassigned}
-    ${renderFinancialSnapshot(series, locale)}
-    ${limitations}
-  </section>`;
-}
-
 function renderProfile(options: ActivityUsageRenderOptions, model: ActivityUsageSpreadsheetModel): string {
   const { locale } = options;
   const heading = `<h3 id="cp-usage-heading">${escapeHtml(text(locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"))}</h3>`;
   const controls = renderControls(locale, options.prefs, model.storedPeriodCount);
-  const profileOptions = options.profileOptions ?? PROFILE_OPTIONS_DEFAULTS;
-  const financial = profileOptions.financialPeriods
-    ? renderFinancialPeriodSection(options.periodSeries ?? DISABLED_EVM_PERIOD_SERIES, locale)
-    : "";
   if (model.storedPeriodCount === 0) {
     return `<div class="cp-usage-surface" data-usage-view="profile" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}">
       ${heading}${controls}
       <div class="cp-calendar-empty" data-usage-status="empty" data-usage-empty>${escapeHtml(text(locale, "No assignment period is stored for this project, so the Activity Usage Profile has no bars to draw.", "برای این پروژه دورهٔ تخصیصی ذخیره نشده است؛ بنابراین نیم‌رخ مصرف فعالیت میله‌ای برای ترسیم ندارد."))}</div>
-      ${financial}
     </div>`;
   }
   if (!model.rows.length) {
     return `<div class="cp-usage-surface" data-usage-view="profile" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}">
       ${heading}${controls}${renderSummary(locale, model)}
       <div class="cp-calendar-empty" data-usage-status="scope-empty" data-usage-scope-empty>${escapeHtml(text(locale, "No stored assignment period belongs to the selected activities.", "هیچ دورهٔ تخصیص ذخیره‌شده‌ای به فعالیت‌های انتخاب‌شده تعلق ندارد."))}</div>
-      ${financial}
     </div>`;
   }
   const profile = buildActivityUsageProfile(model);
   const metricLabel = model.metric === "units" ? text(locale, "Units", "واحدها") : text(locale, "Cost", "هزینه");
+  const profileOptions = options.profileOptions ?? PROFILE_OPTIONS_DEFAULTS;
   const chartClass = profileChartClassName("cp-usage-profile-chart", profileOptions);
   const chartStyle = profileChartBackground(profileOptions);
   const bars = profile.points.map((point) => {
@@ -549,7 +375,6 @@ function renderProfile(options: ActivityUsageRenderOptions, model: ActivityUsage
     ))}</p>
     <div class="${chartClass}" data-usage-profile-chart${chartStyle ? ` style="${chartStyle}"` : ""} role="img" aria-label="${escapeHtml(text(locale, "Stored values by period", "مقادیر ذخیره‌شده به تفکیک دوره"))}">${bars}</div>
     ${profileOptions.showLegend ? renderProfileLegend("activity-usage", locale, model.metric) : ""}
-    ${financial}
   </div>`;
 }
 
