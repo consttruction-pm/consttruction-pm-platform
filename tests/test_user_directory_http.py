@@ -642,3 +642,113 @@ def test_only_an_admin_superuser_maintains_an_admin_superuser_over_http(
         )["users"] == []
     finally:
         runtime.connection.close()
+
+
+def test_a_project_profile_keyed_on_an_obs_element_over_http(tmp_path: Path) -> None:
+    """G57530-01 pp. 60, 77 at the HTTP boundary.
+
+    "When you assign a project profile to a user, you also associate the project
+    profile with an OBS element/responsible manager", and the procedure is
+    "Double-click the OBS element/responsible manager whose project information you
+    want to allow the user to access ... Double-click the Security Profile field,
+    then select a profile" (p. 77, steps 4-5). The element itself is created
+    through the route that owns it (:file:`/api/projects/<p>/p6/obs-nodes`), so the
+    assignment is answered against real OBS data rather than a fixture, and an
+    element that does not exist is answered as a missing referent (404) rather than
+    as a malformed request. The node is left behind deliberately: the Administration
+    window has no delete verb for OBS elements, and the database is this test's own
+    temporary file. The account is deleted again, as every account here is.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"/api/projects/{PROJECT}/p6/obs-nodes",
+            body={"obs_id": "obs-http-alpha", "code": "OBS-HTTP-ALPHA",
+                  "name": "HTTP Engineering"},
+            cookie=owner,
+        )
+        assert status == 200, (status, body[:400])
+        assert _json(body)["obs_node"]["obs_id"] == "obs-http-alpha"
+
+        status, body = _create(
+            runtime, owner, login_name="obs.assigned", personal_name="OBS Assigned"
+        )
+        assert status == 200, body[:400]
+        user_id = _json(body)["user"]["user_id"]
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-http-alpha",
+                "profile_id": "sp-project-manager-project",
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assigned = _json(body)
+        assert assigned["obs_id"] == "obs-http-alpha"
+        assert assigned["obs_element"]["name"] == "HTTP Engineering"
+        assert isinstance(assigned["governs_projects"], list)
+        assert "project.schedule_projects" in assigned["effective_privileges"]
+
+        listed = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        row = next(u for u in listed["users"] if u["user_id"] == user_id)
+        assert row["obs_project_profiles"] == [
+            {"obs_id": "obs-http-alpha", "profile_id": "sp-project-manager-project"}
+        ]
+        # The element row is a second key, not a rename of the project one: the
+        # per-project list stays empty because no project row was written.
+        assert row["project_profiles"] == []
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-never-created",
+                "profile_id": "sp-project-manager-project",
+            },
+            cookie=owner,
+        )
+        assert status == 404, (status, body[:300])
+        refused = _json(body)
+        assert refused["code"] == "OBS_ELEMENT_NOT_FOUND"
+        assert refused["details"]["obs_id"] == "obs-never-created"
+        after = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        assert next(u for u in after["users"] if u["user_id"] == user_id) == row
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-http-alpha",
+                "profile_id": "sp-project-manager-project",
+                "remove": True,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:300]
+        cleared = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        assert next(
+            u for u in cleared["users"] if u["user_id"] == user_id
+        )["obs_project_profiles"] == []
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
+        )
+        assert status == 200, body[:300]
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == []
+    finally:
+        runtime.connection.close()

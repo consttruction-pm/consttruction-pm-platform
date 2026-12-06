@@ -1004,12 +1004,24 @@ def unknown_keys(values: Iterable[str]) -> tuple[str, ...]:
 # --------------------------------------------------------------------------
 # Module access — G57530-01 p. 60.
 #
-# The guide's modules are the two client products a user may sign into:
-# P6 Professional and P6 Visualizer. CUBI's native equivalents are the product
-# environments reachable from the Personal Workbench, so the Engineering
-# Administration surface manages those. The Global Administration environment
-# is deliberately absent: it is entered by the platform owner's role, never by a
-# grant this surface can add or withdraw.
+# The guide's modules are the client products a user may sign into: "The modules
+# available for P6 Professional are: P6 Professional, P6 Visualizer. You can
+# assign a user access to either or both" (G57530-01 p. 58), and p. 60 states what
+# the second row does: "The Visualizer module access option controls whether users
+# can attempt to log into the Visualizer application." CUBI's native equivalents
+# of the sign-in targets are the product environments reachable from the Personal
+# Workbench, so the Engineering Administration surface manages those two.
+# No third visualizer row ships, and this is a documented refusal rather than a
+# gap (D-50 in docs/branding/design-system/11-decision-log.md): CUBI has no
+# Visualizer application to sign into - the name appears in this repository only
+# in the generated reference catalogue
+# (apps/web/src/scheduling-reference-catalog.generated.ts) and as the unmapped
+# VIZ-001 entry in src/construction_pm/p6_code_reference.py, whose own gap note
+# reads "A separate visualizer-equivalent layout/output and logic-diagram
+# regression suite are not mapped in this catalog" - so a checkbox would gate a
+# route that does not exist. The Global Administration environment is likewise
+# absent: it is entered by the platform owner's role, never by a grant this
+# surface can add or withdraw.
 # --------------------------------------------------------------------------
 @dataclass(frozen=True)
 class ModuleDefinition:

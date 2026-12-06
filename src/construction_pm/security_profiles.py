@@ -93,6 +93,8 @@ SUPERUSER_PROFILE_REQUIRES_OWNER = "SUPERUSER_PROFILE_REQUIRES_OWNER"
 # touch an Admin Superuser account.
 ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED = "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED"
 MODULE_UNKNOWN = "MODULE_UNKNOWN"
+# The Project Access tab picks an OBS element first (G57530-01 pp. 60, 77; # G57535-02 pp. 487-488), so an assignment can name an element that was deleted # or never existed. That is a missing referent, not a malformed request.
+OBS_ELEMENT_NOT_FOUND = "OBS_ELEMENT_NOT_FOUND"
 # A caller asked for a scope that is neither "global" nor "project". This is a
 # malformed request rather than a clash with stored state, so it answers 400.
 INVALID_SCOPE = "INVALID_PRIVILEGE_SCOPE"
@@ -118,6 +120,7 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
     PRIVILEGE_NOT_IN_CATALOGUE: "validation",
     PRIVILEGE_PREREQUISITE_MISSING: "validation",
     MODULE_UNKNOWN: "validation",
+    OBS_ELEMENT_NOT_FOUND: "not_found",
     INVALID_SCOPE: "validation",
     NO_UPDATES: "validation",
 }
@@ -472,13 +475,16 @@ CREATE TABLE IF NOT EXISTS user_security_profiles (
     user_id TEXT NOT NULL,
     scope TEXT NOT NULL,
     project_id TEXT NOT NULL DEFAULT '',
+    obs_id TEXT NOT NULL DEFAULT '',
     profile_id TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     updated_by TEXT NOT NULL,
-    PRIMARY KEY (tenant_id, user_id, scope, project_id)
+    PRIMARY KEY (tenant_id, user_id, scope, project_id, obs_id)
     -- No foreign key: deleting a profile that is still assigned is refused by
     -- the service (PROFILE_IN_USE) instead of silently dropping access rows.
 );
+CREATE INDEX IF NOT EXISTS user_security_profiles_obs
+    ON user_security_profiles (tenant_id, user_id, scope, obs_id);
 CREATE INDEX IF NOT EXISTS security_profiles_scope
     ON security_profiles (tenant_id, scope, name);
 CREATE INDEX IF NOT EXISTS user_security_profiles_profile
@@ -537,6 +543,7 @@ class SecurityProfileStore:
         because a security profile is application-wide data owned per tenant
         (G57530-01 p. 58) and the deployed database serves many of them.
         """
+        self._upgrade_assignment_key()
         if self.dialect == "sqlite":
             self.connection.execute("PRAGMA foreign_keys = ON")
             self.connection.executescript(self._sql(_SCHEMA))
@@ -546,6 +553,114 @@ class SecurityProfileStore:
         if tenant_id:
             self.ensure_tenant(tenant_id)
         self.commit()
+
+    def _upgrade_assignment_key(self) -> None:
+        """Give a deployed assignment table the OBS element the Help keys it on.
+
+        "When you assign a project profile to a user, you also associate the
+        project profile with an OBS element/responsible manager" (G57530-01 §8
+        p. 60 - the EPPM sentence above it says the same for a P6 EPPM database),
+        and the procedure repeats it: "Double-click the OBS element/responsible
+        manager whose project information you want to allow the user to access,
+        then click Close. Double-click the Security Profile field, then select a
+        profile" (p. 77, step 4-5). One user therefore holds one project profile
+        **per OBS element**, which the shipped key
+        ``(tenant_id, user_id, scope, project_id)`` cannot store: every OBS row
+        shares the empty ``project_id`` and the second assignment would overwrite
+        the first. Fresh databases get the five-column key from ``_SCHEMA``; this
+        repairs the ones that predate it, and is idempotent.
+
+        :meth:`initialize` runs it *before* the schema, because ``_SCHEMA``
+        also creates the OBS index: against a table that still has four columns
+        that ``CREATE INDEX`` would fail on the missing column instead of
+        widening it first.
+        """
+
+        if self.dialect == "sqlite":
+            columns = self.connection.execute(
+                "PRAGMA table_info(user_security_profiles)"
+            ).fetchall()
+            if not columns:
+                return
+            names = [str(column[1]) for column in columns]
+            if "obs_id" not in names:
+                self.connection.execute(
+                    "ALTER TABLE user_security_profiles ADD COLUMN obs_id TEXT"
+                    " NOT NULL DEFAULT ''"
+                )
+            if any(str(column[1]) == "obs_id" and int(column[5] or 0) for column in columns):
+                return
+            # SQLite cannot widen a primary key, so the rows move through a
+            # rebuild. The new key is a superset of the old one, so no stored
+            # row can collide on the copy, and the swap runs in one transaction:
+            # a failure part-way leaves the original table in place.
+            statements = [
+                """
+                CREATE TABLE user_security_profiles_v26_obs (
+                    tenant_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    scope TEXT NOT NULL,
+                    project_id TEXT NOT NULL DEFAULT '',
+                    obs_id TEXT NOT NULL DEFAULT '',
+                    profile_id TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    updated_by TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, user_id, scope, project_id, obs_id)
+                )
+                """,
+                """
+                INSERT INTO user_security_profiles_v26_obs (tenant_id, user_id, scope,
+                    project_id, obs_id, profile_id, updated_at, updated_by)
+                    SELECT tenant_id, user_id, scope, project_id, obs_id, profile_id,
+                        updated_at, updated_by FROM user_security_profiles
+                """,
+                "DROP TABLE user_security_profiles",
+                "ALTER TABLE user_security_profiles_v26_obs RENAME TO user_security_profiles",
+                """
+                CREATE INDEX IF NOT EXISTS user_security_profiles_obs
+                    ON user_security_profiles (tenant_id, user_id, scope, obs_id)
+                """,
+            ]
+            self.connection.execute("BEGIN IMMEDIATE")
+            try:
+                for statement in statements:
+                    self.connection.execute(statement)
+            except Exception:
+                self.connection.rollback()
+                raise
+            self.connection.commit()
+            return
+        present = self._fetchone(
+            "SELECT to_regclass('user_security_profiles') IS NOT NULL"
+        )
+        if not (present and bool(present[0])):
+            return
+        self._execute(
+            "ALTER TABLE user_security_profiles ADD COLUMN IF NOT EXISTS obs_id"
+            " TEXT NOT NULL DEFAULT ''"
+        )
+        keyed = self._fetchone(
+            "SELECT COUNT(*) FROM pg_constraint c"
+            " JOIN pg_attribute a ON a.attrelid = c.conrelid"
+            " AND a.attnum = ANY (c.conkey)"
+            " WHERE c.conrelid = 'user_security_profiles'::regclass"
+            " AND c.contype = 'p' AND a.attname = 'obs_id'"
+        )
+        if keyed and int(keyed[0] or 0):
+            return
+        row = self._fetchone(
+            "SELECT conname FROM pg_constraint"
+            " WHERE conrelid = 'user_security_profiles'::regclass"
+            " AND contype = 'p'"
+        )
+        if row:
+            self._execute(
+                f"ALTER TABLE user_security_profiles DROP CONSTRAINT {row[0]}"
+            )
+        self._execute(
+            "ALTER TABLE user_security_profiles ADD PRIMARY KEY"
+            " (tenant_id, user_id, scope, project_id, obs_id)"
+        )
 
     def ensure_tenant(self, tenant_id: str) -> bool:
         """Seed one tenant's catalogue once. Returns True when it seeded."""
@@ -699,13 +814,137 @@ class SecurityProfileStore:
         )
 
     def assignments(self, tenant_id: str, user_id: str) -> list[tuple[str, str, str]]:
-        """(scope, project_id, profile_id) rows recorded for one user."""
+        """(scope, project_id, profile_id) rows recorded for one user.
+
+        Only the rows the surface held before the OBS key existed: an
+        OBS-element assignment carries an empty ``project_id``, so it belongs to
+        :meth:`obs_assignments` and must not answer a per-project lookup.
+        """
         return [
             (str(row[0]), str(row[1] or ""), str(row[2]))
             for row in self._fetchall(
                 "SELECT scope, project_id, profile_id FROM user_security_profiles "
-                "WHERE tenant_id = ? AND user_id = ?",
+                "WHERE tenant_id = ? AND user_id = ? AND obs_id = ''",
                 (tenant_id, user_id),
+            )
+        ]
+
+    def obs_assignments(self, tenant_id: str, user_id: str) -> list[tuple[str, str]]:
+        """(obs_id, profile_id) rows of the Project Access tab (p. 60, p. 77)."""
+        return [
+            (str(row[0]), str(row[1]))
+            for row in self._fetchall(
+                "SELECT obs_id, profile_id FROM user_security_profiles "
+                "WHERE tenant_id = ? AND user_id = ? AND scope = ? AND obs_id <> ''"
+                " ORDER BY obs_id",
+                (tenant_id, user_id, PROJECT_SCOPE),
+            )
+        ]
+
+    def obs_profile(self, tenant_id: str, user_id: str, obs_id: str) -> str | None:
+        row = self._fetchone(
+            "SELECT profile_id FROM user_security_profiles WHERE tenant_id = ? "
+            "AND user_id = ? AND scope = ? AND obs_id = ?",
+            (tenant_id, user_id, PROJECT_SCOPE, obs_id),
+        )
+        return str(row[0]) if row else None
+
+    def _optional_rows(self, statement: str, params: Sequence[Any] = ()) -> list[Any]:
+        """Read a table this store does not own, and treat its absence as empty.
+
+        ``p6_obs_node`` and the project table belong to the lifecycle stores; a
+        database created before them - or a unit fixture that only initializes
+        profiles - must still answer for the rows this table holds rather than
+        raise inside a security decision.
+        """
+
+        try:
+            return self._fetchall(statement, params)
+        except Exception:  # pragma: no cover - engine-specific missing table
+            self.rollback()
+            return []
+
+    def obs_table_present(self) -> bool:
+        """Whether this database has an OBS structure to select an element from.
+
+        Admin > Users can only offer the Project Access tab's element list when one
+        exists (G57530-01 p. 77, step 4). A database whose OBS tables were never
+        created still stores the assignment the caller asked for instead of
+        answering every attempt with a missing-element refusal it cannot prove.
+        """
+
+        if self.dialect == "sqlite":
+            return bool(
+                self._fetchall(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table'"
+                    " AND name = 'p6_obs_node'"
+                )
+            )
+        return bool(
+            self._fetchall("SELECT to_regclass('p6_obs_node') IS NOT NULL")
+        )
+
+    def obs_element_exists(self, tenant_id: str, obs_id: str) -> bool:
+        return bool(
+            self._optional_rows(
+                "SELECT 1 FROM p6_obs_node WHERE tenant_id = ? AND obs_id = ?",
+                (tenant_id, obs_id),
+            )
+        )
+
+    def obs_element(self, tenant_id: str, obs_id: str) -> dict[str, str]:
+        """The element's own name and manager, which is what the tab lists."""
+        rows = self._optional_rows(
+            "SELECT name, manager_user_id, code FROM p6_obs_node"
+            " WHERE tenant_id = ? AND obs_id = ?",
+            (tenant_id, obs_id),
+        )
+        if not rows:
+            return {"obs_id": obs_id, "name": "", "manager_user_id": "", "code": ""}
+        row = rows[0]
+        return {
+            "obs_id": obs_id,
+            "name": str(row[0] or ""),
+            "manager_user_id": str(row[1] or ""),
+            "code": str(row[2] or ""),
+        }
+
+    def _project_table(self) -> str:
+        return "preview_project" if self.dialect == "sqlite" else "project_lifecycle_projects"
+
+    def obs_id_for_project(self, tenant_id: str, project_id: str) -> str:
+        """The OBS element a project belongs to (p. 60: the element governs it)."""
+        rows = self._optional_rows(
+            f"SELECT obs_id FROM {self._project_table()} WHERE tenant_id = ?"
+            " AND project_id = ?",
+            (tenant_id, project_id),
+        )
+        if not rows:
+            return ""
+        return str(rows[0][0] or "")
+
+    def projects_at_obs(self, tenant_id: str, obs_id: str) -> list[str]:
+        """The projects whose element is exactly the one the assignment names.
+
+        Two sentences fix the width of this set. "The user's access privileges, as
+        defined in the project profile, will then apply only to those elements of
+        the EPS that are **assigned to** the OBS element/responsible manager you
+        selected" (G57530-01 §8 p. 60), and "If a user's project profile assignment
+        **includes** a WBS element's responsible OBS, then the user can access all
+        activities and issues related to that WBS element" (G57535-02 p. 487). Both
+        speak of the element that carries the assignment, so a child element's
+        project is not governed by its ancestor's row; the page's "based on the OBS
+        hierarchy" describes how the assignments are organised and selected (p. 77,
+        step 4 lists the elements), and no page states a downward grant. The
+        narrower reading is the one the documents support.
+        """
+
+        return [
+            str(row[0])
+            for row in self._optional_rows(
+                f"SELECT project_id FROM {self._project_table()} WHERE tenant_id = ?"
+                " AND obs_id = ? ORDER BY project_id",
+                (tenant_id, obs_id),
             )
         ]
 
@@ -797,7 +1036,6 @@ class SecurityProfileStore:
             "DELETE FROM security_profiles WHERE tenant_id = ? AND profile_id = ?",
             (tenant_id, profile_id),
         )
-
     def assign_profile(
         self,
         *,
@@ -808,25 +1046,32 @@ class SecurityProfileStore:
         profile_id: str,
         actor_id: str,
         when: str,
+        obs_id: str = "",
     ) -> None:
         self._execute(
             "DELETE FROM user_security_profiles WHERE tenant_id = ? AND user_id = ? "
-            "AND scope = ? AND project_id = ?",
-            (tenant_id, user_id, scope, project_id),
+            "AND scope = ? AND project_id = ? AND obs_id = ?",
+            (tenant_id, user_id, scope, project_id, obs_id),
         )
         self._execute(
             "INSERT INTO user_security_profiles (tenant_id, user_id, scope, project_id, "
-            "profile_id, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (tenant_id, user_id, scope, project_id, profile_id, when, actor_id),
+            "obs_id, profile_id, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (tenant_id, user_id, scope, project_id, obs_id, profile_id, when, actor_id),
         )
 
     def unassign_profile(
-        self, *, tenant_id: str, user_id: str, scope: str, project_id: str
+        self,
+        *,
+        tenant_id: str,
+        user_id: str,
+        scope: str,
+        project_id: str,
+        obs_id: str = "",
     ) -> None:
         self._execute(
             "DELETE FROM user_security_profiles WHERE tenant_id = ? AND user_id = ? "
-            "AND scope = ? AND project_id = ?",
-            (tenant_id, user_id, scope, project_id),
+            "AND scope = ? AND project_id = ? AND obs_id = ?",
+            (tenant_id, user_id, scope, project_id, obs_id),
         )
 
     def set_module_access(
@@ -1094,8 +1339,22 @@ class SecurityProfileService:
         target: TargetUser,
         profile_id: str,
         *,
-        project_id: str,
+        project_id: str = "",
+        obs_id: str = "",
     ) -> dict[str, Any]:
+        """Give a user a project profile for one project or one OBS element.
+
+        The Help's own key is the OBS element: "When you assign a project profile
+        to a user, you also associate the project profile with an OBS
+        element/responsible manager", and the privileges "will then apply only to
+        those elements of the EPS that are assigned to the OBS element/responsible
+        manager you selected" (G57530-01 §8 p. 60; the same on pp. 76-77 as the
+        Project Access tab, and G57535-02 p. 487: "Project profiles are assigned to
+        users based on the OBS hierarchy"). ``obs_id`` is that sentence; the
+        ``project_id`` form is CUBI's narrower per-project grant, kept because rows
+        assigned that way already decide access. Exactly one of the two is a row.
+        """
+
         profile = self.profile(target.tenant_id, profile_id)
         if profile.scope != PROJECT_SCOPE:
             raise SecurityProfileError(
@@ -1103,8 +1362,19 @@ class SecurityProfileService:
                 {"profile_id": profile_id, "expected": PROJECT_SCOPE, "actual": profile.scope},
             )
         clean_project = (project_id or "").strip()
-        if not clean_project:
-            raise SecurityProfileError(PROFILE_SCOPE_MISMATCH, {"project_id": clean_project})
+        clean_obs = (obs_id or "").strip()
+        if bool(clean_project) == bool(clean_obs):
+            # Two keys name two rows, and neither names one.
+            raise SecurityProfileError(
+                PROFILE_SCOPE_MISMATCH,
+                {"project_id": clean_project, "obs_id": clean_obs},
+            )
+        if clean_obs and self.store.obs_table_present():
+            if not self.store.obs_element_exists(target.tenant_id, clean_obs):
+                raise SecurityProfileError(
+                    OBS_ELEMENT_NOT_FOUND,
+                    {"obs_id": clean_obs, "tenant_id": target.tenant_id},
+                )
         self._assert_target_writable(actor, target)
         self._assert_profile_assignable(actor, profile)
         self.store.assign_profile(
@@ -1115,28 +1385,54 @@ class SecurityProfileService:
             profile_id=profile_id,
             actor_id=actor.user_id,
             when=_now_iso(None),
+            obs_id=clean_obs,
         )
         self.store.commit()
-        return {
+        payload: dict[str, Any] = {
             "contract_version": CONTRACT_VERSION,
             "user_id": target.user_id,
             "scope": PROJECT_SCOPE,
             "project_id": clean_project,
             "profile": profile.as_dict(),
             "effective_privileges": sorted(
-                self.effective_privileges(target, PROJECT_SCOPE, clean_project)
+                self.effective_privileges(
+                    target,
+                    PROJECT_SCOPE,
+                    clean_project,
+                    obs_id=clean_obs or None,
+                )
             ),
         }
+        if clean_obs:
+            payload["obs_id"] = clean_obs
+            payload["obs_element"] = self.store.obs_element(target.tenant_id, clean_obs)
+            payload["governs_projects"] = self.store.projects_at_obs(target.tenant_id, clean_obs)[:50]
+        return payload
 
     def unassign_project_profile(
-        self, actor: Actor, target: TargetUser, *, project_id: str
+        self,
+        actor: Actor,
+        target: TargetUser,
+        *,
+        project_id: str = "",
+        obs_id: str = "",
     ) -> dict[str, Any]:
+        """Remove one Project Access row (p. 77: the tab lists them per element)."""
+
         self._assert_target_writable(actor, target)
+        clean_project = (project_id or "").strip()
+        clean_obs = (obs_id or "").strip()
+        if bool(clean_project) == bool(clean_obs):
+            raise SecurityProfileError(
+                PROFILE_SCOPE_MISMATCH,
+                {"project_id": clean_project, "obs_id": clean_obs},
+            )
         self.store.unassign_profile(
             tenant_id=target.tenant_id,
             user_id=target.user_id,
             scope=PROJECT_SCOPE,
-            project_id=(project_id or "").strip(),
+            project_id=clean_project,
+            obs_id=clean_obs,
         )
         self.store.commit()
         return {
@@ -1274,13 +1570,45 @@ class SecurityProfileService:
         return frozenset(collected)
 
     def assigned_profile_ids(
-        self, target: TargetUser, scope: str, project_id: str = ""
+        self,
+        target: TargetUser,
+        scope: str,
+        project_id: str = "",
+        *,
+        obs_id: str | None = None,
     ) -> tuple[str, ...]:
-        return tuple(
-            row[2]
-            for row in self.store.assignments(target.tenant_id, target.user_id)
-            if row[0] == scope and row[1] == (project_id if scope == PROJECT_SCOPE else "")
-        )
+        """The profiles that answer for this user on this project.
+
+        A per-project row and an OBS-element row both count: "The user's access
+        privileges, as defined in the project profile, will then apply only to
+        those elements of the EPS that are assigned to the OBS
+        element/responsible manager you selected" (G57530-01 §8 p. 60). The project's
+        own element is read from the project row unless the caller names one, so an
+        assignment follows a project that is later moved to another element.
+        """
+
+        rows = self.store.assignments(target.tenant_id, target.user_id)
+        if scope != PROJECT_SCOPE:
+            return tuple(row[2] for row in rows if row[0] == scope and row[1] == "")
+        wanted = [
+            row[2] for row in rows if row[0] == PROJECT_SCOPE and row[1] == project_id
+        ]
+        if project_id:
+            element = (
+                self.store.obs_id_for_project(target.tenant_id, project_id)
+                if obs_id is None
+                else (obs_id or "")
+            )
+        else:
+            # No project named: only a caller that states an element gets an OBS
+            # answer. A bare project lookup must keep meaning "no project
+            # profile", which is rule 5 of :meth:`effective_privileges`.
+            element = obs_id or ""
+        if element:
+            held = self.store.obs_profile(target.tenant_id, target.user_id, element)
+            if held and held not in wanted:
+                wanted.append(held)
+        return tuple(wanted)
 
     def default_profile_id(self, tenant_id: str, scope: str) -> str | None:
         for profile in self.store.list_profiles(tenant_id, scope):
@@ -1289,7 +1617,12 @@ class SecurityProfileService:
         return None
 
     def effective_privileges(
-        self, target: TargetUser, scope: str, project_id: str = ""
+        self,
+        target: TargetUser,
+        scope: str,
+        project_id: str = "",
+        *,
+        obs_id: str | None = None,
     ) -> frozenset[str]:
         """The privileges that actually apply to this user right now.
 
@@ -1310,7 +1643,9 @@ class SecurityProfileService:
         """
         if target.is_platform_owner:
             return frozenset(definition.key for definition in catalogue(scope))
-        profile_ids = list(self.assigned_profile_ids(target, scope, project_id))
+        profile_ids = list(
+            self.assigned_profile_ids(target, scope, project_id, obs_id=obs_id)
+        )
         if scope == GLOBAL_SCOPE:
             if not profile_ids:
                 default = self.default_profile_id(target.tenant_id, GLOBAL_SCOPE)
@@ -1324,12 +1659,29 @@ class SecurityProfileService:
             return frozenset()
         return self.resolve_privileges(target.tenant_id, scope, profile_ids)
 
-    def can(self, target: TargetUser, privilege_key: str, project_id: str = "") -> bool:
+    def can(
+        self,
+        target: TargetUser,
+        privilege_key: str,
+        project_id: str = "",
+        *,
+        obs_id: str | None = None,
+    ) -> bool:
+        """Whether the profile that governs this project carries the privilege.
+
+        ``obs_id`` lets a caller that already knows the element skip the lookup;
+        ``None`` reads it from the project row, which is what makes an OBS-keyed
+        assignment follow the project's own element (p. 60).
+        """
+
         definition = PRIVILEGE_BY_KEY.get(privilege_key)
         if definition is None:
             return False
         return privilege_key in self.effective_privileges(
-            target, definition.scope, project_id if definition.scope == PROJECT_SCOPE else ""
+            target,
+            definition.scope,
+            project_id if definition.scope == PROJECT_SCOPE else "",
+            obs_id=obs_id,
         )
 
     def stored_module_access(self, target: TargetUser) -> Mapping[str, bool]:
@@ -1362,9 +1714,21 @@ class SecurityProfileService:
             if project_id
             else []
         )
+        obs_rows = [
+            {
+                "obs_id": obs_id,
+                "profile_id": profile_id,
+                "obs_element": self.store.obs_element(target.tenant_id, obs_id),
+                "governs_projects": self.store.projects_at_obs(target.tenant_id, obs_id)[:50],
+            }
+            for obs_id, profile_id in self.store.obs_assignments(
+                target.tenant_id, target.user_id
+            )
+        ]
         return {
             "contract_version": CONTRACT_VERSION,
             "user_id": target.user_id,
+            "obs_project_profiles": obs_rows,
             "global_profile_id": global_ids[0] if global_ids else self.default_profile_id(target.tenant_id, GLOBAL_SCOPE),
             "global_profile_assigned": bool(global_ids),
             "project_profile_id": project_ids[0] if project_ids else None,
@@ -1390,6 +1754,7 @@ __all__ = [
     "INVALID_SCOPE",
     "MODULE_UNKNOWN",
     "NO_UPDATES",
+    "OBS_ELEMENT_NOT_FOUND",
     "PRIVILEGE_NOT_IN_CATALOGUE",
     "PRIVILEGE_PREREQUISITE_MISSING",
     "PROFILE_IN_USE",

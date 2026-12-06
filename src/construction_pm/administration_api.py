@@ -1131,6 +1131,7 @@ class AdministrationAPI:
         scope: str,
         profile_id: str,
         assignment_project_id: str = "",
+        obs_id: str = "",
         remove: bool = False,
     ) -> dict[str, Any]:
         try:
@@ -1145,6 +1146,7 @@ class AdministrationAPI:
                     user_id,
                     scope=scope,
                     project_id=assignment_project_id,
+                    obs_id=obs_id,
                 )
             else:
                 result = service.assign_profile(
@@ -1153,6 +1155,7 @@ class AdministrationAPI:
                     scope=scope,
                     profile_id=profile_id,
                     project_id=assignment_project_id,
+                    obs_id=obs_id,
                 )
             return {"contract_version": ADMIN_API_VERSION, **{
                 key: value for key, value in result.items() if key != "contract_version"

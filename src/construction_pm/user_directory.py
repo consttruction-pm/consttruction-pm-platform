@@ -231,6 +231,9 @@ class DirectoryUser:
     module_access: Mapping[str, bool] = field(default_factory=dict)
     global_profile_id: str | None = None
     project_profiles: tuple[tuple[str, str], ...] = ()
+    # (obs_id, profile_id) rows of the same tab: the Help keys a project
+    # profile to an OBS element, not to a project (G57530-01 pp. 60, 77).
+    obs_project_profiles: tuple[tuple[str, str], ...] = ()
     created_at: str = ""
     last_login_at: str = ""
     revision: int = 1
@@ -254,6 +257,10 @@ class DirectoryUser:
             "resource_nodes": list(self.resource_nodes),
             "module_access": dict(self.module_access),
             "global_profile_id": self.global_profile_id,
+            "obs_project_profiles": [
+                {"obs_id": obs_id, "profile_id": profile_id}
+                for obs_id, profile_id in self.obs_project_profiles
+            ],
             "project_profiles": [
                 {"project_id": project_id, "profile_id": profile_id}
                 for project_id, profile_id in self.project_profiles
@@ -379,6 +386,9 @@ class UserDirectoryStore:
                     user.tenant_id, user.user_id, GLOBAL_SCOPE
                 ),
                 project_profiles=self.project_assignments(user.tenant_id, user.user_id),
+                obs_project_profiles=self.obs_project_assignments(
+                    user.tenant_id, user.user_id
+                ),
             )
         return users
 
@@ -434,7 +444,8 @@ class UserDirectoryStore:
     ) -> str | None:
         row = self._fetchone(
             "SELECT profile_id FROM user_security_profiles"
-            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND project_id = ?",
+            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND project_id = ?"
+            " AND obs_id = ''",
             (tenant_id, user_id, scope, project_id),
         )
         return str(row[0]) if row else None
@@ -442,9 +453,25 @@ class UserDirectoryStore:
     def project_assignments(
         self, tenant_id: str, user_id: str
     ) -> tuple[tuple[str, str], ...]:
+        """Rows named per project; the element rows are :meth:`obs_project_assignments`."""
+
         rows = self._fetchall(
             "SELECT project_id, profile_id FROM user_security_profiles"
-            " WHERE tenant_id = ? AND user_id = ? AND scope = ? ORDER BY project_id",
+            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND obs_id = ''"
+            " ORDER BY project_id",
+            (tenant_id, user_id, PROJECT_SCOPE),
+        )
+        return tuple((str(row[0]), str(row[1])) for row in rows)
+
+    def obs_project_assignments(
+        self, tenant_id: str, user_id: str
+    ) -> tuple[tuple[str, str], ...]:
+        """The Project Access rows keyed on an OBS element (p. 60, p. 77)."""
+
+        rows = self._fetchall(
+            "SELECT obs_id, profile_id FROM user_security_profiles"
+            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND obs_id <> ''"
+            " ORDER BY obs_id",
             (tenant_id, user_id, PROJECT_SCOPE),
         )
         return tuple((str(row[0]), str(row[1])) for row in rows)
@@ -989,6 +1016,7 @@ class UserDirectoryService:
         scope: str,
         profile_id: str,
         project_id: str = "",
+        obs_id: str = "",
     ) -> dict[str, Any]:
         target = self._require_target(actor.tenant_id, user_id)
         service = self._profiles()
@@ -997,7 +1025,11 @@ class UserDirectoryService:
             result = service.assign_global_profile(actor, subject, profile_id)
         elif scope == PROJECT_SCOPE:
             result = service.assign_project_profile(
-                actor, subject, profile_id, project_id=project_id
+                actor,
+                subject,
+                profile_id,
+                project_id=project_id,
+                obs_id=obs_id,
             )
         else:
             raise SecurityProfileError(
@@ -1008,6 +1040,9 @@ class UserDirectoryService:
             "contract_version": CONTRACT_VERSION,
             "user": self._require_target(actor.tenant_id, user_id).as_dict(),
             "profile": result.get("profile"),
+            "obs_id": result.get("obs_id", ""),
+            "obs_element": result.get("obs_element"),
+            "governs_projects": result.get("governs_projects", []),
             "effective_privileges": result.get("effective_privileges", []),
         }
 
@@ -1018,13 +1053,14 @@ class UserDirectoryService:
         *,
         scope: str,
         project_id: str = "",
+        obs_id: str = "",
     ) -> dict[str, Any]:
         target = self._require_target(actor.tenant_id, user_id)
         service = self._profiles()
         subject = self._target(target)
         if scope == PROJECT_SCOPE:
             result = service.unassign_project_profile(
-                actor, subject, project_id=project_id
+                actor, subject, project_id=project_id, obs_id=obs_id
             )
         elif scope == GLOBAL_SCOPE:
             # A user must keep a global profile (p. 61), so clearing the field

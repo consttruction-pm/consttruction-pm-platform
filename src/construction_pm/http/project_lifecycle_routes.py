@@ -5793,6 +5793,11 @@ class ProjectLifecycleHttpRoutes:
                                                 assignment_project_id=str(
                                                     payload.get("project_id", "")
                                                 ),
+                                                # G57530-01 pp. 60, 77: the Project
+                                                # Access row is keyed on the OBS
+                                                # element/responsible manager the tab
+                                                # picks, so the payload names it.
+                                                obs_id=str(payload.get("obs_id", "")),
                                                 remove=bool(payload.get("remove", False)),
                                             )
                                         )
