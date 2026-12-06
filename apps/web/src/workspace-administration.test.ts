@@ -3,6 +3,10 @@ import { test } from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
+  RESOURCE_DICTIONARY_API_VERSION,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
+import {
   ADMIN_API_VERSION,
   CENTRAL_AUDIT_API_VERSION,
   PERIOD_API_VERSION,
@@ -30,6 +34,7 @@ import {
   loadSecurityProfiles,
   loadUdfDefinitions,
   loadUsers,
+  loadUserProjectAccess,
   loginNameError,
   missingPrivilegePrerequisites,
   mountWorkspaceAdministrationPage,
@@ -49,8 +54,13 @@ import {
   parseSecurityProfilesView,
   parseUdfDefinitionList,
   parseUsersView,
+  parseUserProjectAccess,
   passwordRuleError,
   passwordsMatch,
+  projectAccessPath,
+  projectAccessSummary,
+  resourceModeOf,
+  resourceNodeTree,
   renameWbsCategory,
   saveDictionary,
   saveCurrency,
@@ -60,6 +70,7 @@ import {
   securityProfilesPath,
   setUserModules,
   setUserPassword,
+  toggleResourceNode,
   updateUser,
   updateSecurityProfile,
   usersFailure,
@@ -517,11 +528,98 @@ function usersViewPayload(overrides: Record<string, unknown> = {}): Record<strin
   };
 }
 
+/**
+ * One Project Access row, shaped as `security_profiles.py:project_access` returns it:
+ * keyed on the OBS element, labelled by its responsible manager, citing p. 75 for the
+ * Assign/Remove commands the row exists for.
+ */
+function projectAccessRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    obs_id: "obs-1",
+    element: { obs_id: "obs-1", name: "Civil Division", code: "CIV", manager_user_id: "usr-2" },
+    element_missing: false,
+    responsible_manager: { user_id: "usr-2", personal_name: "Other User" },
+    profile: {
+      profile_id: "sp-project-1",
+      name: "Project Editor",
+      is_builtin: false,
+      is_project_superuser: false,
+    },
+    governs_projects: [{ project_id: "P-1", name: "Tower A" }],
+    page: 75,
+    ...overrides,
+  };
+}
+
+function projectAccessPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    user_id: "usr-1",
+    rows: [projectAccessRow()],
+    project_rows: [],
+    access: {
+      mode: "project-profiles",
+      reason: "assigned-rows",
+      help_page: 60,
+      decision: "",
+      all_projects: false,
+      accessible_projects: ["P-1"],
+      project_count: 1,
+    },
+    elements_without_a_row: [{ obs_id: "obs-2", name: "Building Division" }],
+    global_profile_id: "sp-global-read-only",
+    ...overrides,
+  };
+}
+
+/** p. 77, step 4: the Assign dialog offers "an existing project security profile". */
+function projectProfileRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...securityProfileRow,
+    profile_id: "sp-project-1",
+    scope: "project",
+    name: "Project Editor",
+    is_default: false,
+    assigned_users: 1,
+    ...overrides,
+  };
+}
+
+/** The resource master the picker draws (p. 79): a root, a branch and a leaf. */
+function resourceDictionaryPayload(
+  rows?: Array<Record<string, unknown>>,
+): Record<string, unknown> {
+  return {
+    contract_version: RESOURCE_DICTIONARY_API_VERSION,
+    resources: (
+      rows ?? [
+        { resource_id: "R-ROOT", name: "Construction", resource_type: "labor", is_active: true, parent_resource_id: null },
+        { resource_id: "R-BRANCH", name: "Civil Crew", resource_type: "labor", is_active: true, parent_resource_id: "R-ROOT" },
+        { resource_id: "R-LEAF", name: "Carpenters", resource_type: "labor", is_active: true, parent_resource_id: "R-BRANCH" },
+        { resource_id: "R-ORPHAN", name: "Retired Crew", resource_type: "nonlabor", is_active: true, parent_resource_id: "R-GONE" },
+      ]
+    ).map((resource) => ({
+      contract_version: RESOURCE_DICTIONARY_API_VERSION,
+      kind: "p6_resource",
+      scope: { tenant_id: "T-1", project_id: "P-1" },
+      resource,
+    })),
+  };
+}
+
 type UsersStub = {
   overrides?: Record<string, unknown>;
   failure?: { code: string; on: string };
   /** Stands in for a runtime whose migrations stop before step 32. */
   unavailable?: boolean;
+  /** Overrides for the Project Access tab of the selected account (pp. 59, 75). */
+  access?: Record<string, unknown>;
+  /** A runtime whose users routes answer the tab with a foreign contract. */
+  accessUnavailable?: boolean;
+  /** Resource rows behind the picker; `null` stands in for no dictionary at all. */
+  resources?: Array<Record<string, unknown>> | null;
+  /** Project-scope profiles the Assign select lists; unset keeps the old behaviour. */
+  projectProfiles?: Array<Record<string, unknown>>;
 };
 
 /**
@@ -554,6 +652,12 @@ function usersStub(call: Call, state: UsersStub = {}): ApiResult<unknown> {
         available_actions: [],
       },
     };
+  }
+  if (accountPath.endsWith("/project-access")) {
+    if (state.accessUnavailable) {
+      return { ok: true, data: { contract_version: "some-other-api.v9", rows: [] } };
+    }
+    return { ok: true, data: projectAccessPayload(state.access ?? {}) };
   }
   if (call.method === "GET") {
     return { ok: true, data: usersViewPayload(overrides) };
@@ -1539,6 +1643,35 @@ function mountTransport(
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
     if (call.path.startsWith(`${BASE}/users`)) return usersStub(call, users);
+    if (
+      call.path.includes("security-profiles?scope=project") &&
+      users.projectProfiles &&
+      call.method === "GET"
+    ) {
+      return {
+        ok: true,
+        data: securityViewPayload({
+          scope: "project",
+          profiles: users.projectProfiles,
+          assigned_profile_ids: [],
+          effective_privileges: [],
+        }),
+      };
+    }
+    if (call.path.endsWith("/p6/resources")) {
+      if (users.resources === null) {
+        return {
+          ok: false,
+          error: {
+            code: "RESOURCE_DIRECTORY_UNAVAILABLE",
+            retryable: false,
+            message_key: "error.admin.unavailable",
+            available_actions: [],
+          },
+        };
+      }
+      return { ok: true, data: resourceDictionaryPayload(users.resources) };
+    }
     if (call.path.endsWith("/preferences/view-currency")) {
       return { ok: true, data: preferences({ view_currency: "EUR", revision: 2 }) };
     }
@@ -2198,6 +2331,7 @@ test("every account write lands on the route the guide describes", async () => {
     modules: ["enterprise", "engineering"],
     resourceAllAccess: false,
     resourceNodes: [],
+    resourceMode: "none",
     globalProfileId: "",
     revision: null,
   };
@@ -2271,6 +2405,9 @@ test("every account write lands on the route the guide describes", async () => {
     scope: "global",
     profile_id: "sp-resource-manager",
     project_id: "",
+    // `assign_user_profile` takes exactly one of project_id and obs_id; a global row
+    // sends neither, so the element field travels empty rather than absent.
+    obs_id: "",
     remove: false,
   });
 
@@ -2537,7 +2674,7 @@ test("saving an account writes module access and the profile separately", async 
   );
   assert.deepEqual(
     stub.calls.find((call) => call.path.endsWith("/profiles"))?.body,
-    { scope: "global", profile_id: "sp-resource-manager", project_id: "", remove: false },
+    { scope: "global", profile_id: "sp-resource-manager", project_id: "", obs_id: "", remove: false },
   );
 });
 
@@ -3221,4 +3358,499 @@ test("deleting a view currency reports the display falling back to the base", as
     host.innerHTML,
     /Currency deleted; amounts display in the base currency again\./,
   );
+});
+
+test("the Project Access tab parses the stored rows and fails closed", async () => {
+  const view = parseUserProjectAccess(projectAccessPayload());
+  assert.equal(view.userId, "usr-1");
+  assert.deepEqual(
+    view.rows.map((row) => [row.obsId, row.elementName, row.managerName, row.profileName, row.page]),
+    [["obs-1", "Civil Division", "Other User", "Project Editor", 75]],
+  );
+  assert.deepEqual(view.rows[0].projects, [{ projectId: "P-1", name: "Tower A" }]);
+  assert.deepEqual(view.elementsWithoutRow, [{ obsId: "obs-2", name: "Building Division" }]);
+  assert.equal(view.access.helpPage, 60);
+  // The route is the one the tab reads, not a paraphrase of it.
+  assert.equal(projectAccessPath(context, "usr-1"), `${BASE}/users/usr-1/project-access`);
+
+  for (const bad of [
+    { ...projectAccessPayload(), contract_version: "p6-administration-api.v2" },
+    { ...projectAccessPayload(), rows: "none" },
+    { ...projectAccessPayload(), project_rows: null },
+    projectAccessPayload({ rows: [{ obs_id: " " }] }),
+    projectAccessPayload({ rows: [{ obs_id: "obs-1", page: "75" }] }),
+  ]) {
+    assert.throws(() => parseUserProjectAccess(bad));
+  }
+  // A row outlives its element only in CUBI; the tab must be able to show that.
+  const missing = parseUserProjectAccess(
+    projectAccessPayload({ rows: [projectAccessRow({ element_missing: true })] }),
+  );
+  assert.equal(missing.rows[0].elementMissing, true);
+
+  const stub = transport((call) =>
+    call.path.endsWith("/project-access")
+      ? { ok: true, data: { contract_version: "other", rows: [] } }
+      : { ok: true, data: {} },
+  );
+  const read = await loadUserProjectAccess(stub.transport, context, "usr-1");
+  assert.equal(read.ok, false);
+  if (!read.ok) assert.equal(read.error.code, "INVALID_PROJECT_ACCESS");
+  assert.deepEqual(stub.calls.map((call) => call.path), [
+    `${BASE}/users/usr-1/project-access`,
+  ]);
+});
+
+test("the summary sentence cites the page that decides it, or a decision id", () => {
+  const assigned = projectAccessSummary({
+    mode: "project-profiles",
+    reason: "assigned-rows",
+    helpPage: 60,
+    decision: "",
+    allProjects: false,
+    accessibleProjects: ["P-1", "P-2"],
+    projectCount: 2,
+  });
+  assert.equal(assigned.citation, "(p. 60)");
+  assert.equal(
+    assigned.en,
+    "Project access follows the profiles listed below (2 projects).",
+  );
+
+  // p. 78's Note is the negative case: no profile, no project information.
+  const none = projectAccessSummary({
+    mode: "no-project-profile",
+    reason: "no-assigned-row",
+    helpPage: 78,
+    decision: "",
+    allProjects: false,
+    accessibleProjects: [],
+    projectCount: 0,
+  });
+  assert.equal(none.citation, "(p. 78)");
+  assert.match(none.en, /cannot access project information/);
+
+  // p. 61 / p. 78 for the Admin Superuser widening.
+  const superuser = projectAccessSummary({
+    mode: "all-projects",
+    reason: "admin-superuser",
+    helpPage: 78,
+    decision: "",
+    allProjects: true,
+    accessibleProjects: ["P-1"],
+    projectCount: 1,
+  });
+  assert.match(superuser.en, /Admin Superuser profile reaches all global information/);
+  assert.equal(superuser.citation, "(p. 78)");
+
+  // D-44: the owner's answer carries a decision because no page states it (p. 0).
+  const owner = projectAccessSummary({
+    mode: "all-projects",
+    reason: "platform-owner",
+    helpPage: 0,
+    decision: "D-44",
+    allProjects: true,
+    accessibleProjects: ["P-1", "P-2"],
+    projectCount: 2,
+  });
+  assert.equal(owner.citation, "(D-44)");
+  assert.match(owner.en, /platform owner is not restricted by a project profile/);
+});
+
+test("the picker keeps p. 59's five nodes and p. 79's hierarchy", () => {
+  // A sixth node is refused here rather than sent and bounced by the store.
+  const full = ["R-1", "R-2", "R-3", "R-4", "R-5"];
+  const sixth = toggleResourceNode(full, "R-6", 5);
+  assert.deepEqual(sixth.nodes, full);
+  assert.equal(sixth.refused, true);
+  const fifth = toggleResourceNode(full.slice(0, 4), "R-5", 5);
+  assert.deepEqual(fifth.nodes, full);
+  assert.equal(fifth.refused, false);
+  // Unticking is never capped, and the list stays sorted for a stable diff.
+  assert.deepEqual(toggleResourceNode(full, "R-3", 5).nodes, ["R-1", "R-2", "R-4", "R-5"]);
+  assert.deepEqual(toggleResourceNode(["b", "a"], "c", 5).nodes, ["a", "b", "c"]);
+
+  const entries: ResourceDictionaryEntry[] = [
+    { resourceId: "R-1", name: "Root", resourceType: "labor", parentResourceId: "", isActive: true },
+    { resourceId: "R-2", name: "Branch", resourceType: "labor", parentResourceId: "R-1", isActive: true },
+    { resourceId: "R-3", name: "Leaf", resourceType: "nonlabor", parentResourceId: "R-2", isActive: true },
+    { resourceId: "R-4", name: "Detached", resourceType: "material", parentResourceId: "R-gone", isActive: true },
+  ];
+  // A parent that is not in the dictionary is treated as a root, so no node is hidden.
+  assert.deepEqual(
+    resourceNodeTree(entries).map((node) => [node.entry.resourceId, node.depth, node.descendants]),
+    [["R-1", 0, 2], ["R-2", 1, 1], ["R-3", 2, 0], ["R-4", 0, 0]],
+  );
+
+  // p. 79's three modes come out of the two stored columns.
+  assert.equal(resourceModeOf(true, []), "all");
+  assert.equal(resourceModeOf(true, ["R-2"]), "all");
+  assert.equal(resourceModeOf(false, ["R-2"]), "selected");
+  assert.equal(resourceModeOf(false, []), "none");
+});
+
+test("the Project Access tab renders the rows and their two commands", async () => {
+  const stub = mountTransport({}, { projectProfiles: [projectProfileRow()] });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  assert.equal(
+    stub.calls.some((call) => call.path === `${BASE}/users/usr-1/project-access`),
+    true,
+  );
+  assert.match(
+    host.innerHTML,
+    /Project access follows the profiles listed below \(1 project\)\. \(p\. 60\)/,
+  );
+  assert.match(host.innerHTML, /data-admin-access-row="obs-1"/);
+  assert.match(host.innerHTML, /Civil Division <code>CIV<\/code>/);
+  assert.match(host.innerHTML, /Other User/);
+  assert.match(host.innerHTML, /Project Editor/);
+  assert.match(host.innerHTML, /data-admin-access-remove="obs-1"/);
+  assert.match(host.innerHTML, /data-admin-access-assign\s*>Assign<\/button>/);
+  // The element's own citation travels with the row (p. 75 for Assign/Remove).
+  assert.match(host.innerHTML, /data-admin-access-row="obs-1"[\s\S]*?<code>p\. 75<\/code>/);
+});
+
+test("an account with no row is told what p. 78 makes of it", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      projectProfiles: [projectProfileRow()],
+      access: projectAccessPayload({
+        rows: [],
+        elements_without_a_row: [{ obs_id: "obs-2", name: "Building Division" }],
+        access: {
+          mode: "no-project-profile",
+          reason: "no-assigned-row",
+          help_page: 78,
+          decision: "",
+          all_projects: false,
+          accessible_projects: [],
+          project_count: 0,
+        },
+      }),
+    },
+  );
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  assert.match(
+    host.innerHTML,
+    /Without a project profile this account cannot access project information\. \(p\. 78\)/,
+  );
+  assert.match(host.innerHTML, /No project access row is assigned \(p\. 78\)/);
+});
+
+test("the owner account shows the exemption instead of controls (D-44)", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: {
+        users: [
+          directoryUserRow({ user_id: "GLOBAL_ADMIN", login_name: "GLOBAL_ADMIN", protected: true }),
+        ],
+        current_user_id: "GLOBAL_ADMIN",
+      },
+      access: projectAccessPayload({
+        user_id: "GLOBAL_ADMIN",
+        rows: [],
+        access: {
+          mode: "all-projects",
+          reason: "platform-owner",
+          help_page: 0,
+          decision: "D-44",
+          all_projects: true,
+          accessible_projects: ["P-1", "P-2"],
+          project_count: 2,
+        },
+      }),
+    },
+  );
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  // The exemption is stated, and no filter control is offered for it to contradict.
+  assert.match(host.innerHTML, /data-admin-access-owner/);
+  assert.match(host.innerHTML, /exempt from project profiles, resource filters and menu limits \(D-44\)/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-access-table/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-access-assign/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-access-remove=/);
+  assert.match(host.innerHTML, /data-admin-resource-owner/);
+  // Every project still reads through the exemption, so nothing is refused in the panel.
+  assert.match(host.innerHTML, /data-admin-access-summary[^>]*>The platform owner is not restricted[^<]*\(D-44\)/);
+});
+
+test("Assign writes the element row and Remove takes it off again", async () => {
+  const stub = mountTransport({}, { projectProfiles: [projectProfileRow()] });
+  const { host, click, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  clickAttr("[data-admin-access-assign]", { adminAccessAssign: "" });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-access-assign-panel/);
+  assert.match(host.innerHTML, /name="admin-project-access-profile"/);
+  // The Assign list is the complement, not a demand that every element hold a row (p. 78).
+  assert.match(host.innerHTML, /data-admin-access-element="obs-2"/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-access-element]", { adminAccessElement: "obs-2" });
+  await settled();
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${BASE}/users/usr-1/profiles`);
+  assert.deepEqual(put?.body, {
+    scope: "project",
+    profile_id: "sp-project-1",
+    project_id: "",
+    obs_id: "obs-2",
+    remove: false,
+  });
+  assert.match(host.innerHTML, /Project profile assigned to the OBS element \(p\. 77\)/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-access-remove]", { adminAccessRemove: "obs-1" });
+  await settled();
+  const removed = stub.calls.find((call) => call.method === "PUT");
+  assert.deepEqual(removed?.body, {
+    scope: "project",
+    profile_id: "",
+    project_id: "",
+    obs_id: "obs-1",
+    remove: true,
+  });
+  assert.match(
+    host.innerHTML,
+    /Project access for that OBS element was removed \(p\. 75\)/,
+  );
+
+  // A refusal on the element is reported, not swallowed.
+  const refused = mountTransport(
+    {},
+    {
+      failure: { on: "PUT/usr-1/profiles", code: "OBS_ELEMENT_NOT_FOUND" },
+      projectProfiles: [projectProfileRow()],
+    },
+  );
+  const second = mountHost();
+  mountWorkspaceAdministrationPage(second.host, {
+    transport: refused.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  second.click("users");
+  await settled();
+  second.clickAttr("[data-admin-access-assign]", { adminAccessAssign: "" });
+  await settled();
+  second.clickAttr("[data-admin-access-element]", { adminAccessElement: "obs-2" });
+  await settled();
+  assert.match(second.host.innerHTML, /That OBS element no longer exists \(p\. 60\)/);
+  void fire;
+  void element;
+});
+
+test("the resource picker offers p. 79's three modes and the hierarchy behind one", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: { users: [directoryUserRow({ resource_nodes: ["R-BRANCH"] })] },
+      projectProfiles: [projectProfileRow()],
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  // The three modes are radio choices, and the stored pair reads back as one of them.
+  assert.match(host.innerHTML, /name="admin-user-resource-mode" value="all"/);
+  assert.match(host.innerHTML, /name="admin-user-resource-mode" value="none"/);
+  assert.match(host.innerHTML, /name="admin-user-resource-mode" value="selected" checked/);
+  assert.equal(
+    stub.calls.some((call) => call.path === "/api/projects/P-1/p6/resources"),
+    true,
+  );
+  // The branch is listed under its root and says how many children a tick carries (p. 79).
+  assert.match(host.innerHTML, /data-admin-user-node="R-ROOT"/);
+  assert.match(host.innerHTML, /data-admin-user-node="R-BRANCH" checked/);
+  assert.match(host.innerHTML, /2 children \(p\. 79\)/);
+  // A node outside the dictionary is kept and ticked, so a save cannot drop it quietly.
+  assert.match(host.innerHTML, /data-admin-resource-count>1 \/ 5 nodes \(p\. 59/);
+
+  // p. 59, step 4: switching to All Resources empties the node list, and No Resources
+  // is the same pair with the flag cleared.
+  fire("change", element([], { name: "admin-user-resource-mode", value: "all" }));
+  await tick();
+  assert.match(host.innerHTML, /value="all" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-resource-tree/);
+  fire("change", element([], { name: "admin-user-resource-mode", value: "none" }));
+  await tick();
+  assert.match(host.innerHTML, /value="none" checked/);
+
+  fire("change", element([], { name: "admin-user-resource-mode", value: "selected" }));
+  await tick();
+  assert.match(host.innerHTML, /data-admin-resource-tree/);
+});
+
+test("a sixth resource node is refused in the panel before it can be saved", async () => {
+  const five = ["R-1", "R-2", "R-3", "R-4", "R-5"];
+  const stub = mountTransport(
+    {},
+    {
+      overrides: { users: [directoryUserRow({ resource_nodes: five })] },
+      resources: [
+        ...five.map((id) => ({
+          resource_id: id,
+          name: `Node ${id}`,
+          resource_type: "labor",
+          is_active: true,
+          parent_resource_id: null,
+        })),
+        { resource_id: "R-6", name: "Node R-6", resource_type: "labor", is_active: true, parent_resource_id: null },
+      ],
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-resource-count>5 \/ 5 nodes/);
+  fire("change", element([], { dataset: { adminUserNode: "R-6" }, checked: true }));
+  await tick();
+  // The panel says why, and the sixth node is not rendered as selected.
+  assert.match(host.innerHTML, /Select up to five resource nodes for this user \(p\. 59\)/);
+  assert.match(host.innerHTML, /data-admin-user-node="R-6"(?! checked)/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-node="R-6" checked/);
+
+  fire("change", element([], { dataset: { adminUserNode: "R-1" }, checked: false }));
+  await tick();
+  assert.match(host.innerHTML, /data-admin-resource-count>4 \/ 5 nodes/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-node="R-1" checked/);
+});
+
+test("an Admin Superuser is told the resource settings are ignored (p. 79)", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      access: projectAccessPayload({
+        rows: [],
+        access: {
+          mode: "all-projects",
+          reason: "admin-superuser",
+          help_page: 78,
+          decision: "",
+          all_projects: true,
+          accessible_projects: ["P-1", "P-2"],
+          project_count: 2,
+        },
+      }),
+    },
+  );
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-resource-superuser/);
+  assert.match(
+    host.innerHTML,
+    /An Admin Superuser is always granted All Resources; these settings are ignored \(p\. 79\)/,
+  );
+  assert.match(
+    host.innerHTML,
+    /The Admin Superuser profile reaches all global information and all projects\. \(p\. 78\)/,
+  );
+});
+
+test("Resource nodes opens the picker before a node is ticked (p. 79)", async () => {
+  const stub = mountTransport({}, { projectProfiles: [projectProfileRow()] });
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  // The stored pair reads as No Resources, so that is the mode shown (p. 79).
+  assert.match(host.innerHTML, /value="none" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-resource-tree/);
+
+  fire("change", element([], { name: "admin-user-resource-mode", value: "selected" }));
+  await tick();
+  // The picker opens on the hierarchy with nothing chosen yet, which is the screen
+  // p. 59, step 4 describes before the operator has picked any of the five nodes.
+  assert.match(host.innerHTML, /data-admin-resource-tree/);
+  assert.match(host.innerHTML, /data-admin-resource-count>0 \/ 5 nodes/);
+  assert.match(host.innerHTML, /data-admin-user-node="R-ROOT"  >/);
+});
+
+test("a directory without the tab still renders the users window", async () => {
+  const stub = mountTransport({}, { accessUnavailable: true });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  // Fails closed with the code, and the rest of the form is untouched.
+  assert.match(host.innerHTML, /data-admin-access-summary[^>]*>Project access is not available in this workspace \(INVALID_PROJECT_ACCESS\)/);
+  assert.match(host.innerHTML, /data-admin-user="usr-1"/);
+  assert.match(host.innerHTML, /Module Access<\/h4>/);
 });

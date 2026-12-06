@@ -1,4 +1,8 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  loadResourceDictionary,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
 
 /**
  * Project administration client.
@@ -1715,6 +1719,13 @@ export type UserDraft = {
   modules: string[];
   resourceAllAccess: boolean;
   resourceNodes: string[];
+  /**
+   * p. 79's three modes as the tab holds them. Two columns store the state, so
+   * "Resource nodes" with nothing ticked yet is a screen the operator can be on
+   * while the stored pair still reads as No Resources; the picker would otherwise
+   * refuse to open at all.
+   */
+  resourceMode: "all" | "none" | "selected";
   globalProfileId: string;
   revision: number | null;
 };
@@ -1813,6 +1824,264 @@ export function parseUsersView(value: unknown): UsersView {
     canEditUsers: value.can_edit_users === true,
     currentUserId: typeof value.current_user_id === "string" ? value.current_user_id : "",
   };
+}
+
+
+/**
+ * The Project Access tab of the Users window (G57530-01 pp. 59, 75, 77, 78).
+ *
+ * p. 75, step 4 gives the tab its shape: "To remove the user's current access to
+ * project information associated with a specific responsible manager, select the
+ * manager, then click Remove. To grant the user access to project information
+ * associated with a specific responsible manager, click Assign. Double-click the OBS
+ * element to which you want to grant access, then click Close. To change the user's
+ * security profile for a project, double-click the security profile you want to
+ * change, then select a new project profile." So one row is (OBS element, project
+ * profile) labelled by that element's manager, and the two commands are Assign and
+ * Remove - which is what the server's `rows` of
+ * `construction_pm.security_profiles.py:project_access` return, row keyed on the
+ * element under D-49's exact-element boundary.
+ *
+ * p. 78's Note is the sentence the summary line prints, p. 61 the Admin Superuser
+ * case, and the owner exemption (D-44) carries a decision id instead of a page
+ * because no page of the guide states it.
+ */
+export type UserProjectAccessRow = {
+  obsId: string;
+  elementName: string;
+  elementCode: string;
+  elementMissing: boolean;
+  managerId: string;
+  managerName: string;
+  profileId: string;
+  profileName: string;
+  isProjectSuperuser: boolean;
+  projects: Array<{ projectId: string; name: string }>;
+  page: number;
+};
+
+export type UserProjectAccess = {
+  userId: string;
+  rows: UserProjectAccessRow[];
+  projectRows: Array<{ projectId: string; name: string; profileId: string }>;
+  access: {
+    mode: string;
+    reason: string;
+    helpPage: number;
+    decision: string;
+    allProjects: boolean;
+    accessibleProjects: string[];
+    projectCount: number;
+  };
+  elementsWithoutRow: Array<{ obsId: string; name: string }>;
+};
+
+export function projectAccessPath(context: ProjectContext, userId: string): string {
+  return usersPath(context, `/${encodeURIComponent(userId)}/project-access`);
+}
+
+export function parseUserProjectAccess(value: unknown): UserProjectAccess {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_PROJECT_ACCESS");
+  }
+  if (!Array.isArray(value.rows) || !Array.isArray(value.project_rows)) {
+    throw new Error("INVALID_PROJECT_ACCESS");
+  }
+  const rows = value.rows.map((item) => {
+    if (!isRecord(item)) throw new Error("INVALID_PROJECT_ACCESS");
+    const element = isRecord(item.element) ? item.element : {};
+    const manager = isRecord(item.responsible_manager) ? item.responsible_manager : {};
+    const profile = isRecord(item.profile) ? item.profile : {};
+    return {
+      obsId: requiredText(item.obs_id, "INVALID_PROJECT_ACCESS"),
+      elementName: typeof element.name === "string" ? element.name : "",
+      elementCode: typeof element.code === "string" ? element.code : "",
+      // The guide is silent about a row whose element was deleted; the server
+      // flags it rather than hiding it, and the tab has to show the difference.
+      elementMissing: item.element_missing === true,
+      managerId: typeof manager.user_id === "string" ? manager.user_id : "",
+      managerName: typeof manager.personal_name === "string" ? manager.personal_name : "",
+      profileId: typeof profile.profile_id === "string" ? profile.profile_id : "",
+      profileName: typeof profile.name === "string" ? profile.name : "",
+      isProjectSuperuser: profile.is_project_superuser === true,
+      projects: Array.isArray(item.governs_projects)
+        ? item.governs_projects.flatMap((project) =>
+            isRecord(project) && typeof project.project_id === "string"
+              ? [
+                  {
+                    projectId: project.project_id,
+                    name: typeof project.name === "string" ? project.name : project.project_id,
+                  },
+                ]
+              : [],
+          )
+        : [],
+      page: integer(item.page, "INVALID_PROJECT_ACCESS"),
+    };
+  });
+  const projectRows = Array.isArray(value.project_rows)
+    ? value.project_rows.flatMap((item) =>
+        isRecord(item) && typeof item.project_id === "string"
+          ? [
+              {
+                projectId: item.project_id,
+                name: typeof item.name === "string" ? item.name : item.project_id,
+                profileId: typeof item.profile_id === "string" ? item.profile_id : "",
+              },
+            ]
+          : [],
+      )
+    : [];
+  const access = isRecord(value.access) ? value.access : {};
+  const withoutRow = Array.isArray(value.elements_without_a_row)
+    ? value.elements_without_a_row.flatMap((item) =>
+        isRecord(item) && typeof item.obs_id === "string"
+          ? [{ obsId: item.obs_id, name: typeof item.name === "string" ? item.name : item.obs_id }]
+          : [],
+      )
+    : [];
+  return {
+    userId: typeof value.user_id === "string" ? value.user_id : "",
+    rows,
+    projectRows,
+    access: {
+      mode: typeof access.mode === "string" ? access.mode : "no-project-profile",
+      reason: typeof access.reason === "string" ? access.reason : "",
+      helpPage: typeof access.help_page === "number" ? access.help_page : 0,
+      decision: typeof access.decision === "string" ? access.decision : "",
+      allProjects: access.all_projects === true,
+      accessibleProjects: Array.isArray(access.accessible_projects)
+        ? access.accessible_projects.map((id) => String(id))
+        : [],
+      projectCount: typeof access.project_count === "number" ? access.project_count : 0,
+    },
+    elementsWithoutRow: withoutRow,
+  };
+}
+
+export async function loadUserProjectAccess(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+): Promise<ApiResult<UserProjectAccess>> {
+  const result = await transport.get<unknown>(projectAccessPath(context, userId), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseUserProjectAccess(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_PROJECT_ACCESS");
+  }
+}
+
+/**
+ * p. 59, step 4: "To restrict resource access to specific resource nodes, select up
+ * to five resource nodes." The cap is the stored one (`resource_node_max`), and a
+ * sixth selection is refused here rather than sent and bounced, so the panel never
+ * shows a state the server cannot hold.
+ */
+export function toggleResourceNode(
+  current: readonly string[],
+  resourceId: string,
+  max: number,
+): { nodes: string[]; refused: boolean } {
+  if (current.includes(resourceId)) {
+    return { nodes: current.filter((id) => id !== resourceId), refused: false };
+  }
+  if (max > 0 && current.length >= max) {
+    return { nodes: [...current], refused: true };
+  }
+  return { nodes: [...current, resourceId].sort(), refused: false };
+}
+
+/**
+ * The hierarchy the guide draws. p. 79: "the administrator assigns each user to one
+ * or more resource nodes in the resource hierarchy. These are the user's root nodes"
+ * and "the user has access to the root node and all of its children", so the picker
+ * lists a node with the children it carries under it, and says how many.
+ */
+export function resourceNodeTree(
+  entries: readonly ResourceDictionaryEntry[],
+): Array<{ entry: ResourceDictionaryEntry; depth: number; descendants: number }> {
+  const byParent = new Map<string, ResourceDictionaryEntry[]>();
+  const ids = new Set(entries.map((entry) => entry.resourceId));
+  for (const entry of entries) {
+    // A parent that is not in the list is treated as a root, so a partial
+    // dictionary never hides a node the operator has to be able to grant.
+    const key = entry.parentResourceId && ids.has(entry.parentResourceId)
+      ? entry.parentResourceId
+      : "";
+    const bucket = byParent.get(key);
+    if (bucket) bucket.push(entry);
+    else byParent.set(key, [entry]);
+  }
+  const countBelow = (entry: ResourceDictionaryEntry): number =>
+    (byParent.get(entry.resourceId) ?? []).reduce(
+      (total, child) => total + 1 + countBelow(child),
+      0,
+    );
+  const out: Array<{ entry: ResourceDictionaryEntry; depth: number; descendants: number }> = [];
+  const walk = (parent: ResourceDictionaryEntry, depth: number): void => {
+    out.push({ entry: parent, depth, descendants: countBelow(parent) });
+    for (const child of byParent.get(parent.resourceId) ?? []) walk(child, depth + 1);
+  };
+  for (const root of byParent.get("") ?? []) walk(root, 0);
+  return out;
+}
+
+/**
+ * What the tab says about the account's project access, in the guide's own words.
+ *
+ * p. 78's Note decides the negative case - "unless a user's global profile is Admin
+ * Superuser, a user cannot access project information without a project profile" -
+ * p. 61 the Admin Superuser case - "complete access to all global information and all
+ * projects" - and p. 60 the positive one, where the profile "applies only to those
+ * elements of the EPS that are assigned to the OBS element/responsible manager you
+ * selected". The owner's answer carries the decision id instead of a page because no
+ * page of the guide states it (D-44).
+ */
+export function projectAccessSummary(access: UserProjectAccess["access"]): {
+  en: string;
+  fa: string;
+  citation: string;
+} {
+  if (access.reason === "platform-owner") {
+    return {
+      en: "The platform owner is not restricted by a project profile, a resource filter or a menu limit.",
+      fa: "مالک پلتفرم با هیچ پروفایل پروژه، فیلتر منبع یا محدودیت منو محدود نمی‌شود.",
+      citation: "(D-44)",
+    };
+  }
+  const citation = access.helpPage ? `(p. ${access.helpPage})` : "";
+  if (access.mode === "all-projects") {
+    return {
+      en: "The Admin Superuser profile reaches all global information and all projects.",
+      fa: "پروفایل Admin Superuser به همهٔ اطلاعات جهانی و همهٔ پروژه‌ها دسترسی دارد.",
+      citation,
+    };
+  }
+  if (access.mode === "project-profiles") {
+    return {
+      en: `Project access follows the profiles listed below (${access.projectCount} project${
+        access.projectCount === 1 ? "" : "s"
+      }).`,
+      fa: `دسترسی پروژه از پروفایل‌های زیر پیروی می‌کند (${access.projectCount} پروژه).`,
+      citation,
+    };
+  }
+  return {
+    en: "Without a project profile this account cannot access project information.",
+    fa: "بدون پروفایل پروژه، این حساب به اطلاعات پروژه دسترسی ندارد.",
+    citation,
+  };
+}
+
+/** The three modes p. 79 lists, read back out of the two stored columns. */
+export function resourceModeOf(
+  allAccess: boolean,
+  nodes: readonly string[],
+): "all" | "none" | "selected" {
+  if (allAccess) return "all";
+  return nodes.length ? "selected" : "none";
 }
 
 /**
@@ -1997,6 +2266,8 @@ export async function assignUserProfile(
     scope: SecurityScope;
     profileId: string;
     projectId?: string;
+    /** p. 59, step 5: a Project Access row is keyed on the OBS element. */
+    obsId?: string;
     remove?: boolean;
   },
 ): Promise<ApiResult<{ user: DirectoryUser; effective: string[] }>> {
@@ -2007,6 +2278,9 @@ export async function assignUserProfile(
       scope: args.scope,
       profile_id: args.profileId,
       project_id: args.projectId ?? "",
+      // `assign_user_profile` accepts exactly one of project_id and obs_id, so an
+      // element-keyed row (pp. 60, 77) travels in its own field.
+      obs_id: args.obsId ?? "",
       remove: args.remove === true,
     },
     context,
@@ -2099,6 +2373,11 @@ export function usersFailure(say: (en: string, fa: string) => string, code: stri
       );
     case "USER_RESOURCE_NODES_INVALID":
       return say("Resource nodes are entered as a list of identifiers.", "گره‌های منبع فهرست شناسه‌اند.");
+    case "OBS_ELEMENT_NOT_FOUND":
+      return say(
+        "That OBS element no longer exists (p. 60).",
+        "آن عنصر OBS دیگر وجود ندارد (ص ۶۰).",
+      );
     case "USER_NOT_FOUND":
       return say(
         "That account is not in the user list any more.",
@@ -2198,6 +2477,16 @@ type PageState = {
   userDraft: UserDraft;
   userMode: "browse" | "create";
   userSelected: string | null;
+  /** The Project Access tab of the selected account (pp. 59, 75, 77, 78). */
+  projectAccess: UserProjectAccess | null;
+  projectAccessError: string | null;
+  assignOpen: boolean;
+  assignProfileId: string;
+  /** Project-scope profiles, the list p. 77 step 4 offers in the Assign dialog. */
+  userProjectProfiles: SecurityProfile[];
+  /** The resource hierarchy behind the node picker (pp. 59, 79). */
+  resourceChoices: ResourceDictionaryEntry[] | null;
+  resourceChoicesError: string | null;
   userPassword: string;
   userPasswordConfirm: string;
   audit: CentralAuditEvent[];
@@ -2292,6 +2581,7 @@ function defaultUserDraft(): UserDraft {
     modules: [],
     resourceAllAccess: false,
     resourceNodes: [],
+    resourceMode: "none",
     globalProfileId: "",
     revision: null,
   };
@@ -2311,6 +2601,7 @@ function userDraftOf(user: DirectoryUser, modules: string[]): UserDraft {
     modules: modules.filter((key) => user.moduleAccess[key]),
     resourceAllAccess: user.resourceAllAccess,
     resourceNodes: [...user.resourceNodes],
+    resourceMode: resourceModeOf(user.resourceAllAccess, user.resourceNodes),
     globalProfileId: user.globalProfileId ?? "",
     revision: user.revision,
   };
@@ -2400,6 +2691,13 @@ export function mountWorkspaceAdministrationPage(
     userDraft: defaultUserDraft(),
     userMode: "browse",
     userSelected: null,
+    projectAccess: null,
+    projectAccessError: null,
+    assignOpen: false,
+    assignProfileId: "",
+    userProjectProfiles: [],
+    resourceChoices: null,
+    resourceChoicesError: null,
     userPassword: "",
     userPasswordConfirm: "",
     audit: [],
@@ -2743,6 +3041,59 @@ export function mountWorkspaceAdministrationPage(
   }
 
   /** p. 74: the account list the window shows is always the server's answer. */
+  /**
+   * Read the Project Access tab for one account (pp. 59, 75).
+   *
+   * Optional for the same reason the rest of the window is: a runtime without the
+   * route must keep showing the users list and say why the tab is empty.
+   */
+  async function loadProjectAccess(userId: string | null): Promise<void> {
+    if (!userId) {
+      state.projectAccess = null;
+      state.projectAccessError = null;
+      return;
+    }
+    const result = await loadUserProjectAccess(transport, context, userId);
+    if (result.ok) {
+      state.projectAccess = result.data;
+      state.projectAccessError = null;
+      if (!state.assignProfileId) {
+        state.assignProfileId =
+          state.userProjectProfiles.find((profile) => profile.isDefault)?.profileId ??
+          state.userProjectProfiles[0]?.profileId ??
+          "";
+      }
+    } else {
+      state.projectAccess = null;
+      state.projectAccessError = result.error.code;
+    }
+    render();
+  }
+
+  /** p. 77, step 4: the Assign dialog offers "an existing project security profile". */
+  async function ensureProjectProfiles(): Promise<void> {
+    if (state.userProjectProfiles.length) return;
+    const result = await loadSecurityProfiles(transport, context, "project");
+    if (result.ok) {
+      state.userProjectProfiles = result.data.profiles.filter(
+        (profile) => profile.scope === "project",
+      );
+    }
+  }
+
+  /** The hierarchy behind the picker (pp. 59, 79). Read once per open window. */
+  async function ensureResourceChoices(): Promise<void> {
+    if (state.resourceChoices) return;
+    const result = await loadResourceDictionary(transport, context);
+    if (result.ok) {
+      state.resourceChoices = [...result.data];
+      state.resourceChoicesError = null;
+    } else {
+      state.resourceChoices = [];
+      state.resourceChoicesError = result.error.code;
+    }
+  }
+
   function selectUserFromList(): void {
     const listed =
       state.users?.users.find((user) => user.userId === state.userSelected) ??
@@ -2780,6 +3131,9 @@ export function mountWorkspaceAdministrationPage(
         `${say("Users were not read", "کاربران خوانده نشد")} (${result.error.code})`,
       );
     }
+    // The tab belongs to the selected account, so every list reload re-reads it: a
+    // save, an Assign/Remove and a delete all move that selection.
+    void loadProjectAccess(state.userSelected);
     render();
   }
 
@@ -3330,6 +3684,138 @@ export function mountWorkspaceAdministrationPage(
             ? say("At least 8 characters, with one letter and one digit (p. 59).", "حداقل ۸ نویسه شامل یک حرف و یک رقم (ص ۵۹).")
             : say("1-20 characters, case-sensitive (p. 59).", "۱ تا ۲۰ نویسه، حساس به حروف (ص ۵۹)."),
         )}</p>`;
+    // p. 79 names the three modes, and the Admin Superuser sentence on the same page
+    // ("For Admin superusers, resource security access settings are ignored; they are
+    // always granted All Resources access") is shown from the project-access answer
+    // rather than from a second read, because that answer is where the server decides
+    // the profile. The owner account is exempt from every one of these controls (D-44),
+    // so the tab shows the exemption instead of controls that would be ignored.
+    const ownerControlled = selected?.isProtected === true;
+    const accessView = state.projectAccess;
+    const access = accessView?.access ?? null;
+    const summary = access ? projectAccessSummary(access) : null;
+    const adminSuperuser = access?.mode === "all-projects";
+    // The tab follows the draft, not the stored pair: p. 79's third mode is a screen
+    // the operator is on before any node is ticked.
+    const resourceMode = draft.resourceMode;
+    const nodeMax = view.passwordPolicy.resourceNodeMax;
+    const modeRows = (
+      [
+        ["all", "All Resources", "همه منابع", say("p. 79: access to all resources with no restriction; this option disables resource security", "ص ۷۹: دسترسی به همه منابع بدون محدودیت؛ این گزینه امنویت منبع را غیرفعال می‌کند")],
+        ["none", "No Resources", "هیچ منبعی", say("p. 79: the user has no access to resources; this is the default resource access to new users", "ص ۷۹: کاربر هیچ دسترسی به منابع ندارد؛ این حالت پیش‌فرض کاربران جدید است")],
+        ["selected", "Resource nodes (Selected Resources)", "گره‌های منبع (منابع انتخابی)", say("pp. 59, 79: access to the assigned nodes and their children; select up to five resource nodes", "ص ۵۹ و ۷۹: دسترسی به گره‌های انتخابی و فرزندان آن‌ها؛ تا پنج گره انتخاب کنید")],
+      ] as Array<[string, string, string, string]>
+    )
+      .map(
+        ([key, en, fa, help]) =>
+          `<label class="cp-check" title="${escapeHtml(help)}"><input type="radio" name="admin-user-resource-mode" value="${key}" ${resourceMode === key ? "checked" : ""} ${locked ? "disabled" : ""}><span>${escapeHtml(say(en, fa))}</span></label>`,
+      )
+      .join("");
+    const nodeRows = (() => {
+      if (state.resourceChoices === null) {
+        return `<li class="cp-calendar-empty">${escapeHtml(say("Reading the resource hierarchy…", "در حال خواندن سلسله‌مراتب منابع…"))}</li>`;
+      }
+      const choices = state.resourceChoices;
+      if (!choices.length) {
+        return `<li class="cp-calendar-empty">${escapeHtml(
+          state.resourceChoicesError
+            ? `${say("The resource dictionary is not available in this workspace", "فهرست منابع در این محیط در دسترس نیست")} (${state.resourceChoicesError})`
+            : say("The resource dictionary has no nodes (p. 79).", "فهرست منابع گره‌ای ندارد (ص ۷۹)."),
+        )}</li>`;
+      }
+      // p. 79: "the administrator assigns each user to one or more resource nodes in the
+      // resource hierarchy. These are the user's root nodes… the user has access to the
+      // root node and all of its children." So the list is the hierarchy, and each node
+      // says how many children a tick on it carries.
+      const listed = resourceNodeTree(choices)
+        .map(
+          ({ entry, depth, descendants }) =>
+            `<li><label class="cp-check cp-resource-node" style="padding-inline-start:${depth * 14}px"><input type="checkbox" data-admin-user-node="${escapeHtml(entry.resourceId)}" ${draft.resourceNodes.includes(entry.resourceId) ? "checked" : ""} ${locked ? "disabled" : ""}><span>${escapeHtml(entry.name || entry.resourceId)}</span><code>${escapeHtml(entry.resourceId)}</code>${descendants ? `<em data-admin-resource-children>${descendants} ${escapeHtml(say("children (p. 79)", "زیرمجموعه (ص ۷۹)"))}</em>` : ""}</label></li>`,
+        )
+        .join("");
+      // A stored node the dictionary no longer lists stays visible and ticked so a save
+      // cannot silently drop it; p. 79 says a deleted resource means "no access", which is
+      // the server's answer, not something the panel should pretend away.
+      const stale = draft.resourceNodes
+        .filter((id) => !choices.some((entry) => entry.resourceId === id))
+        .map(
+          (id) =>
+            `<li><label class="cp-check cp-resource-node"><input type="checkbox" data-admin-user-node="${escapeHtml(id)}" checked ${locked ? "disabled" : ""}><span>${escapeHtml(id)}</span><em>${escapeHtml(say("not in the resource dictionary (p. 79)", "در فهرست منابع نیست (ص ۷۹)"))}</em></label></li>`,
+        )
+        .join("");
+      return listed + stale;
+    })();
+    const resourcePanel = `<h4>${escapeHtml(say("Resource Access", "دسترسی به منبع"))}</h4>
+        <div class="cp-privilege-grid cp-resource-modes" data-admin-resource-modes>${modeRows}</div>
+        ${adminSuperuser ? `<p class="cp-register-notice" role="status" data-admin-resource-superuser>${escapeHtml(say("An Admin Superuser is always granted All Resources; these settings are ignored (p. 79).", "پروفایل Admin Superuser همیشه به همهٔ منابع دسترسی دارد؛ این تنظیمات نادیده گرفته می‌شود (ص ۷۹)."))}</p>` : ""}
+        ${ownerControlled ? `<p class="cp-register-notice" data-admin-resource-owner>${escapeHtml(say("No resource filter applies to the platform owner (D-44).", "هیچ فیلتر منبعی روی مالک پلتفرم اعمال نمی‌شود (D-44)."))}</p>` : ""}
+        ${
+          resourceMode === "selected"
+            ? `<p class="cp-register-notice" data-admin-resource-count>${draft.resourceNodes.length} / ${nodeMax} ${escapeHtml(say("nodes (p. 59: select up to five resource nodes).", "گره (ص ۵۹: تا پنج گرهٔ منبع انتخاب کنید)."))}</p>
+        <ul class="cp-resource-tree" data-admin-resource-tree>${nodeRows}</ul>
+        <label>${escapeHtml(say("Resource Nodes", "گره‌های منبع"))}<input name="admin-user-nodes" value="${escapeHtml(draft.resourceNodes.join(", "))}" ${locked ? "disabled" : ""}></label>`
+            : ""
+        }`;
+    const accessRows = accessView
+      ? accessView.rows
+          .map(
+            (row) =>
+              `<tr data-admin-access-row="${escapeHtml(row.obsId)}"><td>${escapeHtml(row.elementName || row.obsId)}${row.elementCode ? ` <code>${escapeHtml(row.elementCode)}</code>` : ""}${row.elementMissing ? `<em> ${escapeHtml(say("element missing (p. 60)", "عنصر موجود نیست (ص ۶۰)"))}</em>` : ""}</td><td>${escapeHtml(row.managerName || row.managerId || "—")}</td><td>${escapeHtml(row.profileName || row.profileId || "—")}${row.isProjectSuperuser ? ` <span>${escapeHtml(say("Project Superuser", "ارشد پروژه"))}</span>` : ""}</td><td>${row.projects.length ? `${row.projects.length} — ${escapeHtml(row.projects.slice(0, 3).map((project) => project.name).join(", "))}` : "—"}</td><td><code>p. ${row.page}</code></td><td>${ownerControlled ? "" : `<button type="button" data-admin-access-remove="${escapeHtml(row.obsId)}" ${editable ? "" : "disabled"}>${escapeHtml(say("Remove", "حذف"))}</button>`}</td></tr>`,
+          )
+          .join("")
+      : "";
+    const assignPanel =
+      state.assignOpen && accessView
+        ? `<div class="cp-privilege-grid cp-access-assign" data-admin-access-assign-panel>
+            <label>${escapeHtml(say("Project security profile", "پروفایل امنیتی پروژه"))}<select name="admin-project-access-profile" ${editable ? "" : "disabled"}>${
+              state.userProjectProfiles.length
+                ? state.userProjectProfiles
+                    .map(
+                      (profile) =>
+                        `<option value="${escapeHtml(profile.profileId)}" ${state.assignProfileId === profile.profileId ? "selected" : ""}>${escapeHtml(profile.name)}</option>`,
+                    )
+                    .join("")
+                : `<option value="">${escapeHtml(say("No project profile", "پروفایل پروژه‌ای نیست"))}</option>`
+            }</select></label>
+            ${
+              accessView.elementsWithoutRow.length
+                ? accessView.elementsWithoutRow
+                    .map(
+                      (element) =>
+                        `<button type="button" data-admin-access-element="${escapeHtml(element.obsId)}" ${editable && state.assignProfileId ? "" : "disabled"} title="${escapeHtml(say("Assign this OBS element with the selected profile (p. 59, step 5).", "این عنصر OBS را با پروفایل انتخابی اختصاص دهید (ص ۵۹، گام ۵)."))}">+ ${escapeHtml(element.name)}</button>`,
+                    )
+                    .join("")
+                : `<p class="cp-register-notice">${escapeHtml(say("Every OBS element already holds a row (p. 78).", "همهٔ عناصر OBS ردیف دارند (ص ۷۸)."))}</p>`
+            }
+            <button type="button" data-admin-access-cancel>${escapeHtml(say("Cancel", "لغو"))}</button>
+          </div>`
+        : "";
+    const projectPanel = `<h4>${escapeHtml(say("Project Access", "دسترسی به پروژه"))}</h4>
+        <p class="cp-register-notice" role="status" data-admin-access-summary>${
+          summary
+            ? `${escapeHtml(say(summary.en, summary.fa))} ${summary.citation}`
+            : state.projectAccessError
+              ? `${escapeHtml(say("Project access is not available in this workspace", "دسترسی پروژه در این محیط در دسترس نیست"))} (${escapeHtml(state.projectAccessError)})`
+              : escapeHtml(say("Reading project access…", "در حال خواندن دسترسی پروژه…"))
+        }</p>
+        ${
+          ownerControlled
+            ? `<p class="cp-register-notice" data-admin-access-owner>${escapeHtml(say("The platform owner is exempt from project profiles, resource filters and menu limits (D-44), so this tab holds no row for the account.", "مالک پلتفرم از پروفایل‌های پروژه، فیلتر منابع و محدودیت منو مستثنی است (D-44)؛ بنابراین این تب ردیفی برای این حساب ندارد."))}</p>`
+            : `<table class="cp-user-access-table" data-admin-access-table>
+            <thead><tr><th>${escapeHtml(say("OBS Element", "عنصر OBS"))}</th><th>${escapeHtml(say("Responsible Manager", "مدیر مسئول"))}</th><th>${escapeHtml(say("Project Profile", "پروفایل پروژه"))}</th><th>${escapeHtml(say("Projects", "پروژه‌ها"))}</th><th>${escapeHtml(say("Help", "راهنما"))}</th><th></th></tr></thead>
+            <tbody>${accessRows || `<tr><td colspan="6">${escapeHtml(say("No project access row is assigned (p. 78).", "ردیف دسترسی پروژه‌ای اختصاص نیافته است (ص ۷۸)."))}</td></tr>`}</tbody>
+          </table>
+          ${
+            accessView && accessView.projectRows.length
+              ? `<p class="cp-register-notice" data-admin-access-project-rows>${escapeHtml(say("Stored project-keyed rows", "ردیف‌های ذخیره‌شده بر پایهٔ پروژه"))}: ${accessView.projectRows.length} — ${escapeHtml(accessView.projectRows.slice(0, 3).map((row) => row.name || row.projectId).join(", "))}</p>`
+              : ""
+          }
+          <div class="cp-calendar-panel-actions">
+            <button type="button" data-admin-access-assign ${editable && !state.assignOpen ? "" : "disabled"}>${escapeHtml(say("Assign", "اختصاص"))}</button>
+            <span data-admin-access-hint>${escapeHtml(say("Assign puts an OBS element (responsible manager) on the account with a project profile (p. 59, step 5).", "اختصاص، عنصر OBS (مدیر مسئول) را با پروفایل پروژه روی حساب می‌گذارد (ص ۵۹، گام ۵)."))}</span>
+          </div>
+          ${assignPanel}`
+        }`;
     const saveLabel = creating ? say("Add user", "افزودن کاربر") : say("Save user", "ذخیره کاربر");
     return `<div class="cp-security-layout cp-users-layout">
       <div class="cp-security-list">
@@ -3361,9 +3847,8 @@ export function mountWorkspaceAdministrationPage(
         <h4>${escapeHtml(say("Global Access", "دسترسی جهانی"))}</h4>
         <label>${escapeHtml(say("Global Profile", "پروفایل جهانی"))}<select name="admin-user-profile" ${locked ? "disabled" : ""}>${profileOptions || `<option value="">${escapeHtml(say("No profile", "پروفایلی نیست"))}</option>`}</select></label>
         <p class="cp-register-notice">${escapeHtml(say("Effective privileges are applied as soon as the profile is saved.", "دسترسی‌های مؤثر بلافاصله پس از ذخیرهٔ پروفایل اعمال می‌شوند."))} ${selected ? `— ${escapeHtml(nameOfProfile(selected.globalProfileId))}` : ""}</p>
-        <h4>${escapeHtml(say("Resource Access", "دسترسی به منبع"))}</h4>
-        <label class="cp-check"><input type="checkbox" name="admin-user-all-resources" ${draft.resourceAllAccess ? "checked" : ""} ${locked ? "disabled" : ""}> ${escapeHtml(say("All Resource Access", "دسترسی به همهٔ منابع"))}</label>
-        <label>${escapeHtml(say("Resource Nodes", "گره‌های منبع"))}<input name="admin-user-nodes" value="${escapeHtml(draft.resourceNodes.join(", "))}" ${locked ? "disabled" : ""}></label>
+        ${resourcePanel}
+        ${projectPanel}
         ${passwordFields}
         <div class="cp-calendar-panel-actions">
           <button type="submit" ${locked || state.busy ? "disabled" : ""}>${escapeHtml(saveLabel)}</button>
@@ -3479,6 +3964,12 @@ export function mountWorkspaceAdministrationPage(
       state.pendingDelete = null;
       if (tab === "categories" && !state.categories.length) void loadCategories();
       if (tab === "currencies") void refreshConversion().then(render);
+      if (tab === "users") {
+        void (async () => {
+          await Promise.all([ensureProjectProfiles(), ensureResourceChoices()]);
+          await loadProjectAccess(state.userSelected);
+        })();
+      }
       render();
       return;
     }
@@ -3716,8 +4207,87 @@ export function mountWorkspaceAdministrationPage(
         state.userPassword = "";
         state.userPasswordConfirm = "";
         state.notice = null;
+        state.projectAccess = null;
+        state.projectAccessError = null;
+        state.assignOpen = false;
         render();
+        void loadProjectAccess(user.userId);
       }
+      return;
+    }
+    // p. 59, step 5 and p. 75, step 4 are the tab's only two commands: Assign puts
+    // an OBS element with a project profile on the account, Remove takes it off.
+    // The owner's row is exempt from both (D-44), so the controls are not rendered
+    // for it at all rather than disabled after a click.
+    if (target.closest<HTMLElement>("[data-admin-access-assign]")) {
+      state.assignOpen = !state.assignOpen;
+      render();
+      void ensureProjectProfiles();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-access-cancel]")) {
+      state.assignOpen = false;
+      render();
+      return;
+    }
+    const assignElement = target.closest<HTMLElement>("[data-admin-access-element]")?.dataset
+      .adminAccessElement;
+    if (assignElement && state.userSelected) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await assignUserProfile(transport, context, {
+          userId: state.userSelected ?? "",
+          scope: "project",
+          profileId: state.assignProfileId,
+          obsId: assignElement,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", usersFailure(say, result.error.code));
+          render();
+          return;
+        }
+        state.assignOpen = false;
+        notice(
+          "ok",
+          say(
+            "Project profile assigned to the OBS element (p. 77).",
+            "پروفایل پروژه به عنصر OBS اختصاص یافت (ص ۷۷).",
+          ),
+        );
+        await reloadUsers();
+      })();
+      return;
+    }
+    const removeElement = target.closest<HTMLElement>("[data-admin-access-remove]")?.dataset
+      .adminAccessRemove;
+    if (removeElement && state.userSelected) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await assignUserProfile(transport, context, {
+          userId: state.userSelected ?? "",
+          scope: "project",
+          profileId: "",
+          obsId: removeElement,
+          remove: true,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", usersFailure(say, result.error.code));
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            "Project access for that OBS element was removed (p. 75).",
+            "دسترسی پروژهٔ آن عنصر OBS حذف شد (ص ۷۵).",
+          ),
+        );
+        await reloadUsers();
+      })();
       return;
     }
     const currencyDelete = target.closest<HTMLElement>("[data-admin-currency-delete]")?.dataset
@@ -4060,6 +4630,24 @@ export function mountWorkspaceAdministrationPage(
       case "admin-user-all-resources":
         state.userDraft.resourceAllAccess = (target as HTMLInputElement).checked;
         break;
+      case "admin-user-resource-mode": {
+        // p. 79 names three modes; only two columns store them, so the third value
+        // is the empty node list rather than a new field.
+        const mode = target.value === "all" || target.value === "selected" ? target.value : "none";
+        state.userDraft.resourceMode = mode;
+        state.userDraft.resourceAllAccess = mode === "all";
+        // p. 59: "To disable access to all resources, clear the All Resource Access
+        // checkbox (if necessary), and do not select a resource node" - so No Resources
+        // empties the list, while All Resources leaves the stored nodes alone.
+        if (mode === "none") state.userDraft.resourceNodes = [];
+        state.notice = null;
+        render();
+        break;
+      }
+      case "admin-project-access-profile":
+        state.assignProfileId = target.value;
+        render();
+        break;
       case "admin-user-search":
         state.userFilters.query = target.value.trim();
         void reloadUsers();
@@ -4082,6 +4670,19 @@ export function mountWorkspaceAdministrationPage(
           // still editable because the profile is what decides that server-side.
           state.userDraft.modules = [...next].sort();
           state.notice = null;
+          render();
+          break;
+        }
+        const nodeKey = (target as HTMLElement).dataset.adminUserNode;
+        if (nodeKey !== undefined) {
+          const max = state.users?.passwordPolicy.resourceNodeMax ?? 5;
+          const next = toggleResourceNode(state.userDraft.resourceNodes, nodeKey, max);
+          state.userDraft.resourceNodes = next.nodes;
+          // p. 59: "select up to five resource nodes". The panel says so and leaves
+          // the stored list alone rather than queuing a write the server refuses.
+          state.notice = next.refused
+            ? { kind: "error", message: usersFailure(say, "USER_RESOURCE_NODES_LIMIT") }
+            : null;
           render();
           break;
         }
