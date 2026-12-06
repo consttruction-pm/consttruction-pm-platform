@@ -15,6 +15,100 @@ reviewer can find the sentence with one `grep` of the quoted phrase.
 
 ---
 
+## Unit 6 — Options: the Admin Preferences General tab
+
+### D-601 — Which fields are on the General tab, and what does an unset one mean?
+
+ch.12 printed p.5 (of 49) gives the three procedures, and each one names its own
+section: "Click the General tab, then type a new code separator character in the
+Code Separator section", "In the Starting Day of Week section, select the day on
+which you want the workweek to begin", "In the Activity Duration section, type a
+default activity duration in minutes, hours, days, weeks, months, or years".
+
+ch.14 printed p.71 (of 187) defines them: "Code Separator: The character that
+separates cost account and activity codes to indicate hierarchy levels. You can
+type a new character." ch.12 printed p.4 adds the fallback the field exists for:
+"The global code separator is used to indicate work breakdown structure (WBS)
+hierarchy levels if you do not specify a code separator for a project."
+
+**Help prints no starting value for any of the three fields.** The inference
+recorded here (not a quoted fact) is therefore: an unset field stores the empty
+string, the product keeps its own behaviour until the administrator types a
+value, and an empty string is a legal saved value that means "cleared". The
+separator is one character, because p.5 types "a character"; a space and
+non-printable characters are refused as they cannot separate anything.
+
+Status: implemented — `AdministrationPreferences.code_separator` +
+`INVALID_ADMIN_CODE_SEPARATOR`, carried by both stores, migration step 37, and
+the Preferences form. Evidence:
+`tests/test_admin_general_options_v26.py::test_a_single_printable_separator_is_accepted`,
+`::test_a_separator_that_is_not_one_visible_character_is_refused`,
+`apps/web/src/workspace-administration.test.ts::the General fields compose one duration and save with the row`.
+
+### D-602 — What does the week start change? (Help explicit)
+
+ch.12 printed p.5 note: "This setting applies to all global, project, and
+resource calendars." ch.14 printed p.71: "Starting Day of Week: The first day of
+the week for global, project, and resource calendars. You can select a new
+weekday."
+
+The stored value is one of the seven lowercase weekday keys, or the empty string
+for "not set"; p.5 says "select the day", so a value outside the seven is refused
+(`INVALID_ADMIN_WEEK_START_DAY`) rather than normalised.
+
+Status: field, validation, storage and dialog are implemented. **Open row:** the
+consumers p.5 names — the week columns of the global/project/resource calendars —
+are not yet read from this field; wiring them is the next step of Unit 6 and is
+tracked there rather than assumed done.
+
+### D-603 — What does the default activity duration apply to? (Help explicit)
+
+ch.12 printed p.5 note: "If you change the default activity duration setting, the
+new default applies only to activities added after the change; existing activities
+are not affected." ch.14 printed p.71: "Activity Duration: The default duration
+for activities in all projects. You can type a new duration."
+
+So the value is a whole count plus one of the six printed units, and the units are
+stored in the product's own duration letters `m h d w mo y` — that spelling is the
+inference (Help names the units in words, not as abbreviations); the word list
+itself is quoted. Anything else, including a bare number, a bare unit, a
+fractional duration and a unit outside the six, is refused
+(`INVALID_ADMIN_ACTIVITY_DURATION`).
+
+Status: field, validation, storage and dialog are implemented. **Open row:** the
+activity-creation path does not yet read this default, and per the quoted note it
+must apply only to activities created after the change; that wiring is the next
+step of Unit 6.
+
+### D-604 — Who may view and who may edit the General tab? (Help explicit)
+
+ch.12 printed p.3 (of 49): "While all users can view these settings, a user must
+have special security privileges to edit them."
+
+Status: implemented as the existing preferences gate — `PROJECT_READ` for the GET,
+the administration write privilege for the PUT — so a viewer sees the three fields
+disabled and gets no Save button. Evidence:
+`::test_every_role_can_view_the_general_tab_and_only_admins_edit_it` and the web
+test `a viewer reads the General tab but cannot edit it`.
+
+### D-605 — Two General-tab items this step deliberately did not change (Help quoted, gap recorded)
+
+ch.14 printed p.71 lists two more entries on the same tab:
+
+1. "Finish date filters use start of Current Date, Week, and Month: Determines how
+   to define the timeframe of Current Day, Week, or Month filters that use finish
+   dates." — a fourth General field, outside the three the owner's step named, so
+   it is recorded here as an open Unit 6 row rather than folded into this step.
+2. "Password Policy: The Enable password policy checkbox is marked by default." —
+   the same page says the checkbox ships marked, while G57530-01 printed p.59 and
+   the shipped product treat the policy as off until an administrator marks it,
+   and every existing password-rule test is written against that. Flipping the
+   default changes the Admin > Users behaviour of Units 1-5 at once, so it is not
+   silently changed inside the General-tab step; it is recorded as a conflict
+   between two printed pages for its own step.
+
+---
+
 ## Unit 5 — Consent Notices
 
 ### D-501 — What are the consent types? (was: an inference)

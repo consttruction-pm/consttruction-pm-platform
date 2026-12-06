@@ -570,8 +570,13 @@ class AdministrationApplicationService:
                 view_currency=current.view_currency,
                 # A rename rewrites the whole preferences row, so it has to carry
                 # the password policy flag too; dropping it would silently clear
-                # the checkbox the Users window follows (G57530-01 p. 59).
+                # the checkbox the Users window follows (G57530-01 p. 59). The
+                # General tab fields (G57535-02 ch. 12 p. 5) ride along for the
+                # same reason.
                 password_policy_enabled=current.password_policy_enabled,
+                code_separator=current.code_separator,
+                week_start_day=current.week_start_day,
+                default_activity_duration=current.default_activity_duration,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -741,8 +746,12 @@ class AdministrationApplicationService:
                 wbs_category_name=current.wbs_category_name,
                 view_currency=wanted,
                 # Choosing a display currency must not decide the password policy:
-                # the flag is carried over from the row that was just read.
+                # the flag is carried over from the row that was just read, as are
+                # the General tab fields (G57535-02 ch. 12 p. 5).
                 password_policy_enabled=current.password_policy_enabled,
+                code_separator=current.code_separator,
+                week_start_day=current.week_start_day,
+                default_activity_duration=current.default_activity_duration,
             ),
             expected_revision=expected_revision,
             context=context,

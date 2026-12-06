@@ -1,0 +1,518 @@
+"""Admin, Admin Preferences - General tab as G57535-02 (ch. 12) describes it.
+
+The printed procedure (ch. 12 printed p. 5) is three controls and nothing else:
+step 2 "Click the General tab, then type a new code separator character in the
+Code Separator section", step 3 "In the Starting Day of Week section, select the
+day on which you want the workweek to begin", and "In the Activity Duration
+section, type a default activity duration in minutes, hours, days, weeks, months,
+or years". The field definitions (ch. 14 printed p. 71) add the scope: the
+separator is "the character that separates cost account and activity codes to
+indicate hierarchy levels", and the week start is "the first day of the week for
+global, project, and resource calendars" - a note on p. 5 repeats that it "applies
+to all global, project, and resource calendars". The same chapter (printed p. 3)
+says "While all users can view these settings, a user must have special security
+privileges to edit them", and no printed page gives a starting value for any of the
+three, so an unset General tab is the shipped default (Decision Register
+D-601/D-602/D-603/D-604).
+
+The route-level tests drive the same HTTP surface the web client uses, so every
+assertion is a behaviour an administrator can observe in the dialog box.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from construction_pm.administration_persistence import (
+    AdministrationPersistenceError,
+    AdministrationPreferences,
+    PostgresAdministrationStore,
+    SQLiteAdministrationStore,
+    WEEK_START_DAYS,
+)
+from construction_pm.preview.runtime import open_preview_runtime
+from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from tests.test_admin_currencies_v26 import _request
+from tests.test_administration_api import BASE
+from tests.test_postgres_administration_store import FakeConnection, Result
+
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+
+# The fields every preferences body carries, so a General-tab test changes only
+# what it is about.
+_BASE = {
+    "currency": "USD",
+    "unit_of_measure": "day",
+    "date_display": "gregorian",
+    "decimal_places": 2,
+    "fiscal_year_start_month": 1,
+    "wbs_category_name": "Project Phase",
+}
+
+
+def _body(**overrides) -> dict:
+    payload = dict(_BASE)
+    payload.update(overrides)
+    return payload
+
+
+def _entity(**overrides) -> AdministrationPreferences:
+    payload = {
+        "tenant_id": "T",
+        "project_id": "P",
+        "currency": "USD",
+        "unit_of_measure": "day",
+        "date_display": "gregorian",
+        "decimal_places": 2,
+        "fiscal_year_start_month": 1,
+        "wbs_category_name": "Project Phase",
+    }
+    payload.update(overrides)
+    return AdministrationPreferences(**payload)
+
+
+def _put(app, cookie: str, body: dict):
+    return _request(app, "PUT", f"{BASE}/preferences", body=body, cookie=cookie)
+
+
+# -- the printed defaults -------------------------------------------------
+
+
+def test_an_unset_general_tab_keeps_every_field_blank(tmp_path: Path) -> None:
+    """No printed page gives a starting value, so nothing is pre-filled."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert saved["code_separator"] == ""
+        assert saved["week_start_day"] == ""
+        assert saved["default_activity_duration"] == ""
+        assert saved["revision"] == 0
+    finally:
+        runtime.close()
+
+
+def test_the_general_tab_round_trips(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                code_separator="/",
+                week_start_day="saturday",
+                default_activity_duration="5d",
+            ),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert saved["revision"] == 1
+        assert saved["code_separator"] == "/"
+        assert saved["week_start_day"] == "saturday"
+        assert saved["default_activity_duration"] == "5d"
+
+        status, body = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert status == 200, body[:400]
+        reread = json.loads(body)
+        assert (
+            reread["code_separator"],
+            reread["week_start_day"],
+            reread["default_activity_duration"],
+        ) == ("/", "saturday", "5d")
+    finally:
+        runtime.close()
+
+
+# -- global code separator -------------------------------------------------
+
+
+@pytest.mark.parametrize("separator", ["/", "-", ".", ":", "_"])
+def test_a_single_printable_separator_is_accepted(separator: str) -> None:
+    """p. 5 step 2 types "a new code separator character", one at a time."""
+
+    assert _entity(code_separator=separator).validate() is None
+
+
+@pytest.mark.parametrize("separator", ["//", "/-", " ", "\t", "\n"])
+def test_a_separator_that_is_not_one_visible_character_is_refused(
+    separator: str,
+) -> None:
+    with pytest.raises(AdministrationPersistenceError) as error:
+        _entity(code_separator=separator).validate()
+    assert str(error.value) == "INVALID_ADMIN_CODE_SEPARATOR"
+
+
+def test_the_separator_route_refuses_a_multi_character_value(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app, admin.session_id, _body(expected_revision=0, code_separator="//")
+        )
+        assert status == 400, body[:400]
+        assert json.loads(body)["code"] == "INVALID_ADMIN_CODE_SEPARATOR"
+        # The refused write leaves the stored row untouched.
+        status, body = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert json.loads(body)["code_separator"] == ""
+    finally:
+        runtime.close()
+
+
+# -- starting day of week --------------------------------------------------
+
+
+def test_the_seven_printed_weekdays_are_the_only_choices() -> None:
+    """p. 5 step 3 selects a day of the week from the list (D-602)."""
+
+    assert WEEK_START_DAYS == (
+        "sunday",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+    )
+    for day in WEEK_START_DAYS:
+        assert _entity(week_start_day=day).validate() is None
+    for day in ("funday", "mon", "SATURDAY ", None):
+        with pytest.raises(AdministrationPersistenceError) as error:
+            _entity(week_start_day=day).validate()
+        assert str(error.value) == "INVALID_ADMIN_WEEK_START_DAY"
+
+
+def test_the_route_normalizes_the_week_start_choice(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, week_start_day="  SUNDAY  "),
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["week_start_day"] == "sunday"
+    finally:
+        runtime.close()
+
+
+# -- default activity duration --------------------------------------------
+
+
+@pytest.mark.parametrize("duration", ["1m", "90h", "5d", "2w", "1mo", "1y"])
+def test_the_six_printed_duration_units_are_accepted(duration: str) -> None:
+    """p. 5 step 3 types a duration "in minutes, hours, days, weeks, months, or
+    years" - and the stored form is a whole count plus one of those six units."""
+
+    assert _entity(default_activity_duration=duration).validate() is None
+
+
+@pytest.mark.parametrize(
+    "duration",
+    ["5", "d", "5x", "5h30", "2.5d", "-3d", "d5", "5 minutes", None, 5],
+)
+def test_a_duration_outside_that_form_is_refused(duration: object) -> None:
+    with pytest.raises(AdministrationPersistenceError) as error:
+        _entity(default_activity_duration=duration).validate()
+    assert str(error.value) == "INVALID_ADMIN_ACTIVITY_DURATION"
+
+
+def test_the_route_normalizes_a_typed_duration(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, default_activity_duration=" 5D "),
+        )
+        assert status == 200, body[:400]
+        # "5D" is the day unit the printed list names, not a different measure.
+        assert json.loads(body)["default_activity_duration"] == "5d"
+    finally:
+        runtime.close()
+
+
+# -- absent key means unchanged -------------------------------------------
+
+
+def test_a_body_without_the_general_keys_keeps_the_stored_values(
+    tmp_path: Path,
+) -> None:
+    """The Preferences dialog sends the fields it shows; a key it never mentions
+    means "unchanged", the same rule p. 59 sets for the password policy."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                code_separator="-",
+                week_start_day="monday",
+                default_activity_duration="2w",
+            ),
+        )
+        assert status == 200, body[:400]
+
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=1, unit_of_measure="hour"),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert saved["unit_of_measure"] == "hour"
+        assert (
+            saved["code_separator"],
+            saved["week_start_day"],
+            saved["default_activity_duration"],
+        ) == ("-", "monday", "2w")
+    finally:
+        runtime.close()
+
+
+def test_an_empty_general_value_clears_it_rather_than_keeping_it(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                code_separator=":",
+                week_start_day="friday",
+                default_activity_duration="1mo",
+            ),
+        )
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=1,
+                code_separator="",
+                week_start_day="",
+                default_activity_duration="",
+            ),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert (
+            saved["code_separator"],
+            saved["week_start_day"],
+            saved["default_activity_duration"],
+        ) == ("", "", "")
+        assert saved["revision"] == 2
+    finally:
+        runtime.close()
+
+
+def test_a_stale_revision_still_refuses_the_general_write(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        _put(runtime.app, admin.session_id, _body(expected_revision=0, code_separator="/"))
+        status, body = _put(
+            runtime.app, admin.session_id, _body(expected_revision=0, code_separator="-")
+        )
+        assert status == 409, body[:400]
+        assert json.loads(body)["code"] == "ADMIN_PREFERENCES_REVISION_CONFLICT"
+    finally:
+        runtime.close()
+
+
+# -- who may edit ---------------------------------------------------------
+
+
+def test_every_role_can_view_the_general_tab_and_only_admins_edit_it(
+    tmp_path: Path,
+) -> None:
+    """ch. 12 printed p. 3: all users can view the preferences, editing needs the
+    security privilege."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, code_separator="/", week_start_day="sunday"),
+        )
+        for account in (viewer, planner):
+            status, body = _request(
+                runtime.app, "GET", f"{BASE}/preferences", cookie=account.session_id
+            )
+            assert status == 200, body[:400]
+            saved = json.loads(body)
+            assert (saved["code_separator"], saved["week_start_day"]) == ("/", "sunday")
+            status, body = _put(
+                runtime.app,
+                account.session_id,
+                _body(expected_revision=1, code_separator="-"),
+            )
+            assert status == 403, body[:400]
+    finally:
+        runtime.close()
+
+
+# -- the stores ------------------------------------------------------------
+
+
+def test_the_sqlite_store_converges_a_database_predating_the_general_tab(
+    tmp_path: Path,
+) -> None:
+    """Migration step 37 is Postgres-only, so a stored SQLite file from before the
+    General tab has to gain its columns on open, keeping what it already stored."""
+
+    connection = sqlite3.connect(tmp_path / "stored.sqlite3")
+    connection.execute(
+        """CREATE TABLE project_administration_preferences (
+            tenant_id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            unit_of_measure TEXT NOT NULL,
+            date_display TEXT NOT NULL,
+            decimal_places INTEGER NOT NULL,
+            fiscal_year_start_month INTEGER NOT NULL,
+            wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
+            view_currency TEXT NOT NULL DEFAULT '',
+            password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+            revision INTEGER NOT NULL,
+            updated_at TEXT NOT NULL,
+            updated_by TEXT NOT NULL,
+            PRIMARY KEY (tenant_id, project_id)
+        )"""
+    )
+    connection.execute(
+        """INSERT INTO project_administration_preferences
+           (tenant_id, project_id, currency, unit_of_measure, date_display,
+            decimal_places, fiscal_year_start_month, wbs_category_name,
+            view_currency, password_policy_enabled, revision, updated_at,
+            updated_by)
+           VALUES ('T', 'P', 'USD', 'day', 'gregorian', 2, 1, 'Project Phase',
+                   'EUR', 1, 4, '2026-12-05T00:00:00+00:00', 'preview-admin')"""
+    )
+    connection.commit()
+
+    store = SQLiteAdministrationStore(connection)
+    store.initialize()
+
+    before = store.read_preferences("T", "P")
+    assert (before.code_separator, before.week_start_day) == ("", "")
+    assert (before.revision, before.view_currency, before.password_policy_enabled) == (
+        4,
+        "EUR",
+        True,
+    )
+
+    store.write_preferences(
+        _entity(
+            tenant_id="T",
+            project_id="P",
+            currency="USD",
+            unit_of_measure="day",
+            date_display="gregorian",
+            decimal_places=2,
+            fiscal_year_start_month=1,
+            wbs_category_name="Project Phase",
+            view_currency="EUR",
+            password_policy_enabled=True,
+            code_separator="/",
+            week_start_day="wednesday",
+            default_activity_duration="8h",
+        ),
+        expected_revision=4,
+        actor_id="preview-admin",
+        occurred_at=NOW,
+    )
+    after = store.read_preferences("T", "P")
+    assert (
+        after.code_separator,
+        after.week_start_day,
+        after.default_activity_duration,
+    ) == ("/", "wednesday", "8h")
+    assert after.revision == 5
+    connection.close()
+
+
+def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
+    stored = _entity(
+        tenant_id="T",
+        project_id="P",
+        currency="USD",
+        unit_of_measure="day",
+        date_display="gregorian",
+        decimal_places=2,
+        fiscal_year_start_month=1,
+        wbs_category_name="Project Phase",
+        code_separator="/",
+        week_start_day="saturday",
+        default_activity_duration="5d",
+    )
+    connection = FakeConnection(Result(rowcount=1), Result(), Result(rowcount=1))
+
+    PostgresAdministrationStore(connection).write_preferences(
+        stored, expected_revision=0, actor_id="preview-admin", occurred_at=NOW
+    )
+
+    insert_sql, insert_params = connection.calls[0]
+    for column in ("code_separator", "week_start_day", "default_activity_duration"):
+        assert column in insert_sql, column
+    assert insert_params[9:13] == (0, "/", "saturday", "5d")
+    assert insert_params[16] == 0  # the CAS revision
+
+    reader = FakeConnection(
+        Result(
+            [
+                (
+                    "USD",
+                    "day",
+                    "gregorian",
+                    2,
+                    1,
+                    "Project Phase",
+                    "",
+                    0,
+                    "/",
+                    "saturday",
+                    "5d",
+                    7,
+                    "2026-12-06T00:00:00+00:00",
+                    "preview-admin",
+                )
+            ]
+        )
+    )
+    row = PostgresAdministrationStore(reader).read_preferences("T", "P")
+    select_sql = reader.calls[0][0]
+    assert "code_separator, week_start_day" in select_sql
+    assert "default_activity_duration, revision" in select_sql
+    assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
+        "/",
+        "saturday",
+        "5d",
+    )
+    assert row.revision == 7

@@ -5843,19 +5843,23 @@ class ProjectLifecycleHttpRoutes:
                                     expected, int
                                 ):
                                     raise ValueError("INVALID_ADMIN_REVISION")
-                                # "Enable Password Policy" is absent from a payload
-                                # that does not show the checkbox, which means
-                                # "unchanged" rather than "off" (p. 59).
-                                policy_flag = payload.get("password_policy_enabled")
-                                if policy_flag is None:
-                                    current = self._administration_api.preferences(
-                                        tenant_id=context.tenant_id,
-                                        project_id=context.project_id,
-                                        context=auth,
-                                    )
-                                    policy_flag = current.get(
-                                        "password_policy_enabled", False
-                                    )
+                                # A key the body never mentions comes from a dialog
+                                # without that control, so it keeps the stored value
+                                # instead of wiping it: "Enable Password Policy"
+                                # (G57530-01 p. 59), the view currency (§6 p. 52),
+                                # and the three General-tab fields (G57535-02 ch. 12
+                                # p. 5) all follow that rule.
+                                current = self._administration_api.preferences(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    context=auth,
+                                )
+
+                                def _kept(key: str, fallback: object) -> object:
+                                    if key in payload:
+                                        return payload[key]
+                                    return current.get(key, fallback)
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5872,21 +5876,31 @@ class ProjectLifecycleHttpRoutes:
                                         payload.get("wbs_category_name", "")
                                     )
                                     or "Project Phase",
-                                    password_policy_enabled=bool(policy_flag),
+                                    password_policy_enabled=bool(
+                                        _kept("password_policy_enabled", False)
+                                    ),
                                     # §6 view currency; an empty choice means the
                                     # base currency, which is the shipped default.
-                                    # A body that never mentions the key comes from
-                                    # a dialog without that control, so it keeps the
-                                    # stored selection instead of wiping it.
                                     view_currency=(
                                         str(payload["view_currency"]).strip().upper()
                                         if "view_currency" in payload
-                                        else self._administration_api.preferences(
-                                            tenant_id=context.tenant_id,
-                                            project_id=context.project_id,
-                                            context=auth,
-                                        ).get("view_currency", "")
+                                        else str(
+                                            current.get("view_currency", "")
+                                        ).strip().upper()
                                     ),
+                                    # General tab, ch. 12 p. 5: "/" splits the
+                                    # category from the number in an ID, the week
+                                    # start applies to every calendar, and the
+                                    # duration only seeds activities added later.
+                                    code_separator=str(
+                                        _kept("code_separator", "")
+                                    ).strip(),
+                                    week_start_day=str(
+                                        _kept("week_start_day", "")
+                                    ).strip().lower(),
+                                    default_activity_duration=str(
+                                        _kept("default_activity_duration", "")
+                                    ).strip().lower(),
                                     revision=expected,
                                 )
                                 return _admin_reply(

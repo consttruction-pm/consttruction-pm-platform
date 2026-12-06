@@ -379,10 +379,14 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     assert rekey_params[2] == "IRR"  # currency
     assert rekey_params[8] == ""  # view_currency stays unset
     # Migration step 33 put password_policy_enabled between the two currency
-    # choices and the revision, so a re-key carries it (0 here: the read row had
-    # no policy) instead of dropping the flag, and the CAS revision is now 13th.
+    # choices and step 37 put the General tab fields after it, so a re-key
+    # carries the flag and the three unset General values (0 here: the read row
+    # had no policy) instead of dropping them, and the CAS revision is 17th.
     assert rekey_params[9] == 0  # password_policy_enabled
-    assert rekey_params[13] == 0  # expected_revision
+    assert rekey_params[10] == ""  # code_separator
+    assert rekey_params[11] == ""  # week_start_day
+    assert rekey_params[12] == ""  # default_activity_duration
+    assert rekey_params[16] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:

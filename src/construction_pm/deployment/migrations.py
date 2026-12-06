@@ -632,6 +632,29 @@ def _initialize_consent_notices(connection: Any) -> None:
     PostgresAdministrationStore(connection).initialize()
 
 
+def _initialize_general_options(connection: Any) -> None:
+    """Add the Admin Options General columns to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 5 lists the General tab fields ("Global Code
+    Separator", "Starting Day of Week", "Activity Duration") and ch. 14 printed
+    pp. 71-72 defines them. Their DDL sits in the administration store's
+    ``initialize()``, which step 36 recorded before these columns existed, and a
+    recorded step is never replayed, so a deployed database would answer
+    ``/administration/preferences`` with a missing-column error. Same shape as the
+    step-33 password-policy column: additive, idempotent, no data loss.
+    """
+
+    for column in ("code_separator", "week_start_day", "default_activity_duration"):
+        try:
+            connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                f" ADD COLUMN IF NOT EXISTS {column} TEXT NOT NULL DEFAULT ''"
+            )
+        except Exception as error:
+            if "already exists" not in str(error).lower():
+                raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -842,6 +865,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-consent-notices",
         1,
         _initialize_consent_notices,
+    ),
+    MigrationStep(
+        37,
+        "project-administration-general-options",
+        1,
+        _initialize_general_options,
     ),
 )
 

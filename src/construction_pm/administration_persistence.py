@@ -15,6 +15,7 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
+from itertools import takewhile
 from typing import Any, Protocol
 
 # G57530-01 §5 p.45: the WBS category has one administrative name and the
@@ -32,7 +33,32 @@ PREFERENCE_DEFAULTS = {
     # what decides whether a password must be at least 8 characters with one alpha
     # and one numeric, or simply 1-20 characters.
     "password_policy_enabled": False,
+    # G57535-02 ch.12 printed p.5 and ch.14 printed p.71 (General tab - Admin
+    # Preference dialog box). Help prints what each control does but prints no
+    # starting value for any of them, so an unset General tab keeps the product's
+    # own behaviour until the administrator types one (Decision Register D-601).
+    "code_separator": "",
+    "week_start_day": "",
+    "default_activity_duration": "",
 }
+
+# ch.14 printed p.71: "Starting Day of Week: The first day of the week for global,
+# project, and resource calendars. You can select a new weekday." Seven weekdays,
+# keyed the way the product's other weekday keys are keyed.
+WEEK_START_DAYS = (
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+)
+
+# ch.12 printed p.5: "type a default activity duration in minutes, hours, days,
+# weeks, months, or years" — the six units the product already spells m, h, d, w,
+# mo, y (RATE_UNITS), so a stored duration is "<count><unit>".
+ACTIVITY_DURATION_UNITS = ("m", "h", "d", "w", "mo", "y")
 
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
 
@@ -297,6 +323,10 @@ class AdministrationPreferences:
     wbs_category_name: str = PREFERENCE_DEFAULTS["wbs_category_name"]
     view_currency: str = ""
     password_policy_enabled: bool = PREFERENCE_DEFAULTS["password_policy_enabled"]
+    # General tab of Admin Preferences (ch.12 printed p.5, ch.14 printed p.71).
+    code_separator: str = PREFERENCE_DEFAULTS["code_separator"]
+    week_start_day: str = PREFERENCE_DEFAULTS["week_start_day"]
+    default_activity_duration: str = PREFERENCE_DEFAULTS["default_activity_duration"]
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -342,6 +372,31 @@ class AdministrationPreferences:
         # payload cannot smuggle a truthy string into the policy flag (p. 59).
         if not isinstance(self.password_policy_enabled, bool):
             raise AdministrationPersistenceError("INVALID_ADMIN_PASSWORD_POLICY")
+        # p.5 step 2 types "a new code separator character", so one character is the
+        # whole field; it has to be something a code can be split on, which rules out
+        # the blank and any space the code itself carries. Empty means the
+        # administrator has not set one (D-601).
+        if not isinstance(self.code_separator, str) or len(self.code_separator) > 1:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CODE_SEPARATOR")
+        if self.code_separator and (
+            self.code_separator.isspace()
+            or not self.code_separator.isprintable()
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_CODE_SEPARATOR")
+        # p.5 step 3 selects a weekday, and the same page's note says the choice
+        # applies to all global, project, and resource calendars.
+        if self.week_start_day not in WEEK_START_DAYS + ("",):
+            raise AdministrationPersistenceError("INVALID_ADMIN_WEEK_START_DAY")
+        duration = self.default_activity_duration
+        if not isinstance(duration, str):
+            raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
+        if duration != "":
+            # p.5 step 3 types a duration "in minutes, hours, days, weeks, months, or
+            # years", so the stored form is a whole count and one of those six units.
+            digits = "".join(takewhile(str.isdigit, duration))
+            unit = duration[len(digits):]
+            if not digits or unit not in ACTIVITY_DURATION_UNITS:
+                raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -355,6 +410,9 @@ class AdministrationPreferences:
             "wbs_category_name": self.wbs_category_name,
             "view_currency": self.view_currency,
             "password_policy_enabled": self.password_policy_enabled,
+            "code_separator": self.code_separator,
+            "week_start_day": self.week_start_day,
+            "default_activity_duration": self.default_activity_duration,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1324,6 +1382,9 @@ class SQLiteAdministrationStore:
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                code_separator TEXT NOT NULL DEFAULT '',
+                week_start_day TEXT NOT NULL DEFAULT '',
+                default_activity_duration TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1432,6 +1493,19 @@ class SQLiteAdministrationStore:
                 "ALTER TABLE project_administration_preferences"
                 " ADD COLUMN password_policy_enabled INTEGER NOT NULL DEFAULT 0"
             )
+        # Migration step 37 only reaches a Postgres deployment, so a stored SQLite
+        # database predating the General tab has none of its three columns and every
+        # preferences read would fail on it. Converge them the same way.
+        for column in (
+            "code_separator",
+            "week_start_day",
+            "default_activity_duration",
+        ):
+            if column not in preference_columns:
+                self.connection.execute(
+                    "ALTER TABLE project_administration_preferences"
+                    f" ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+                )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1456,7 +1530,8 @@ class SQLiteAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      password_policy_enabled, revision, updated_at, updated_by
+                      password_policy_enabled, code_separator, week_start_day,
+                      default_activity_duration, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1476,9 +1551,12 @@ class SQLiteAdministrationStore:
             wbs_category_name=row[5],
             view_currency=row[6],
             password_policy_enabled=bool(row[7]),
-            revision=row[8],
-            updated_at=row[9],
-            updated_by=row[10],
+            code_separator=row[8],
+            week_start_day=row[9],
+            default_activity_duration=row[10],
+            revision=row[11],
+            updated_at=row[12],
+            updated_by=row[13],
         )
 
     def write_preferences(
@@ -1510,9 +1588,11 @@ class SQLiteAdministrationStore:
                        (tenant_id, project_id, currency, unit_of_measure,
                         date_display, decimal_places, fiscal_year_start_month,
                         wbs_category_name, view_currency,
-                        password_policy_enabled, revision, updated_at,
+                        password_policy_enabled, code_separator,
+                        week_start_day, default_activity_duration,
+                        revision, updated_at,
                         updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1522,6 +1602,9 @@ class SQLiteAdministrationStore:
                        wbs_category_name = excluded.wbs_category_name,
                        view_currency = excluded.view_currency,
                        password_policy_enabled = excluded.password_policy_enabled,
+                       code_separator = excluded.code_separator,
+                       week_start_day = excluded.week_start_day,
+                       default_activity_duration = excluded.default_activity_duration,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1536,6 +1619,9 @@ class SQLiteAdministrationStore:
                     preferences.wbs_category_name,
                     preferences.view_currency,
                     1 if preferences.password_policy_enabled else 0,
+                    preferences.code_separator,
+                    preferences.week_start_day,
+                    preferences.default_activity_duration,
                     revision,
                     stamp,
                     actor,
@@ -1563,6 +1649,9 @@ class SQLiteAdministrationStore:
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
+            code_separator=preferences.code_separator,
+            week_start_day=preferences.week_start_day,
+            default_activity_duration=preferences.default_activity_duration,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2679,6 +2768,9 @@ class PostgresAdministrationStore:
                 wbs_category_name TEXT NOT NULL DEFAULT 'Project Phase',
                 view_currency TEXT NOT NULL DEFAULT '',
                 password_policy_enabled INTEGER NOT NULL DEFAULT 0,
+                code_separator TEXT NOT NULL DEFAULT '',
+                week_start_day TEXT NOT NULL DEFAULT '',
+                default_activity_duration TEXT NOT NULL DEFAULT '',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -2797,7 +2889,8 @@ class PostgresAdministrationStore:
         row = self.connection.execute(
             """SELECT currency, unit_of_measure, date_display, decimal_places,
                       fiscal_year_start_month, wbs_category_name, view_currency,
-                      password_policy_enabled, revision, updated_at, updated_by
+                      password_policy_enabled, code_separator, week_start_day,
+                      default_activity_duration, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -2817,9 +2910,12 @@ class PostgresAdministrationStore:
             wbs_category_name=row[5],
             view_currency=row[6],
             password_policy_enabled=bool(row[7]),
-            revision=row[8],
-            updated_at=row[9],
-            updated_by=row[10],
+            code_separator=row[8],
+            week_start_day=row[9],
+            default_activity_duration=row[10],
+            revision=row[11],
+            updated_at=row[12],
+            updated_by=row[13],
         )
 
     def write_preferences(
@@ -2843,8 +2939,9 @@ class PostgresAdministrationStore:
                    (tenant_id, project_id, currency, unit_of_measure,
                     date_display, decimal_places, fiscal_year_start_month,
                     wbs_category_name, view_currency,
-                    password_policy_enabled, revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    password_policy_enabled, code_separator, week_start_day,
+                    default_activity_duration, revision, updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -2854,6 +2951,9 @@ class PostgresAdministrationStore:
                    wbs_category_name = EXCLUDED.wbs_category_name,
                    view_currency = EXCLUDED.view_currency,
                    password_policy_enabled = EXCLUDED.password_policy_enabled,
+                   code_separator = EXCLUDED.code_separator,
+                   week_start_day = EXCLUDED.week_start_day,
+                   default_activity_duration = EXCLUDED.default_activity_duration,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -2869,6 +2969,9 @@ class PostgresAdministrationStore:
                 preferences.wbs_category_name,
                 preferences.view_currency,
                 1 if preferences.password_policy_enabled else 0,
+                preferences.code_separator,
+                preferences.week_start_day,
+                preferences.default_activity_duration,
                 revision,
                 stamp,
                 actor,
@@ -2901,6 +3004,9 @@ class PostgresAdministrationStore:
             wbs_category_name=preferences.wbs_category_name,
             view_currency=preferences.view_currency,
             password_policy_enabled=preferences.password_policy_enabled,
+            code_separator=preferences.code_separator,
+            week_start_day=preferences.week_start_day,
+            default_activity_duration=preferences.default_activity_duration,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
+  ACTIVITY_DURATION_UNITS,
   ADMIN_API_VERSION,
   CENTRAL_AUDIT_API_VERSION,
   CONSENT_STATUS_NOT_RESPONDED,
@@ -10,6 +11,7 @@ import {
   CONSENT_TYPES,
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
+  WEEK_START_DAYS,
   assignFinancialPeriodCalendar,
   autoSelectedPrivileges,
   assignUserProfile,
@@ -86,6 +88,7 @@ import {
   saveUdfDefinition,
   securityFailure,
   securityProfilesPath,
+  splitActivityDuration,
   setUserModules,
   setUserPassword,
   updateUser,
@@ -1705,6 +1708,13 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
       // The Users password rule reads this flag, so the panel always sends it
       // rather than letting an omitted key mean "off" (G57530-01 p. 59).
       password_policy_enabled: false,
+      // The same rule covers the General tab (G57535-02 ch.12 printed p.5): the
+      // rename carries the three values back as they were read, so a WBS rename
+      // cannot clear the separator, the week start or the default duration. The
+      // fixture row has none of them, so they go out unset.
+      code_separator: "",
+      week_start_day: "",
+      default_activity_duration: "",
       expected_revision: 1,
     });
     return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
@@ -5524,4 +5534,328 @@ test("a member answers their own notice without any administrator control", asyn
   assert.deepEqual(answer?.body, { consent_type: "login_page", decision: "rejected" });
   assert.match(host.innerHTML, /You declined this consent notice/);
   assert.match(host.innerHTML, /Your status: Rejected/);
+});
+
+// -- Options > General tab (ch.12 printed p.5, ch.14 printed p.71) ----------
+
+test("the General tab offers only the days and units the guide prints", () => {
+  assert.deepEqual(
+    [...WEEK_START_DAYS],
+    [
+      "sunday",
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+    ],
+  );
+  // p.5 types the duration "in minutes, hours, days, weeks, months, or years".
+  assert.deepEqual(
+    ACTIVITY_DURATION_UNITS.map((unit) => unit.value),
+    ["m", "h", "d", "w", "mo", "y"],
+  );
+  assert.deepEqual(splitActivityDuration("5d"), { count: "5", unit: "d" });
+  assert.deepEqual(splitActivityDuration("12mo"), { count: "12", unit: "mo" });
+  // An unset duration still shows a unit so the next typed count keeps the choice.
+  assert.deepEqual(splitActivityDuration(""), { count: "", unit: "d" });
+});
+
+test("the General tab parses from the row and reads unset on a runtime without step 37", () => {
+  const stored = parsePreferences(
+    preferences({
+      code_separator: "/",
+      week_start_day: "Saturday",
+      default_activity_duration: "5D",
+    }),
+  );
+  assert.equal(stored.codeSeparator, "/");
+  assert.equal(stored.weekStartDay, "saturday");
+  assert.equal(stored.defaultActivityDuration, "5d");
+
+  const legacy = parsePreferences(preferences());
+  assert.equal(legacy.codeSeparator, "");
+  assert.equal(legacy.weekStartDay, "");
+  assert.equal(legacy.defaultActivityDuration, "");
+});
+
+test("saving preferences sends the General keys and omits them for a caller without them", async () => {
+  const withGeneral = transport((call) => {
+    if (call.method === "PUT") {
+      assert.deepEqual(call.body, {
+        currency: "USD",
+        unit_of_measure: "day",
+        date_display: "gregorian",
+        decimal_places: 2,
+        fiscal_year_start_month: 1,
+        wbs_category_name: "Project Phase",
+        password_policy_enabled: false,
+        code_separator: "-",
+        week_start_day: "sunday",
+        default_activity_duration: "12mo",
+        expected_revision: 7,
+      });
+      return { ok: true, data: preferences({ revision: 8 }) };
+    }
+    return { ok: true, data: preferences() };
+  });
+  const saved = await savePreferences(
+    withGeneral.transport,
+    context,
+    {
+      currency: "USD",
+      unitOfMeasure: "day",
+      dateDisplay: "gregorian",
+      decimalPlaces: 2,
+      fiscalYearStartMonth: 1,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+      codeSeparator: "-",
+      weekStartDay: "sunday",
+      defaultActivityDuration: "12mo",
+    },
+    7,
+  );
+  assert.equal(saved.ok, true);
+
+  // A body that never mentions the General tab is what the route reads as
+  // "unchanged", so the client must not invent empty values for it.
+  const withoutGeneral = transport((call) => {
+    if (call.method === "PUT") {
+      const body = call.body as Record<string, unknown>;
+      assert.equal("code_separator" in body, false);
+      assert.equal("week_start_day" in body, false);
+      assert.equal("default_activity_duration" in body, false);
+      return { ok: true, data: preferences({ revision: 8 }) };
+    }
+    return { ok: true, data: preferences() };
+  });
+  const legacy = await savePreferences(
+    withoutGeneral.transport,
+    context,
+    {
+      currency: "USD",
+      unitOfMeasure: "day",
+      dateDisplay: "gregorian",
+      decimalPlaces: 2,
+      fiscalYearStartMonth: 1,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+    },
+    7,
+  );
+  assert.equal(legacy.ok, true);
+});
+
+function generalMount(
+  overrides: Record<string, unknown> = {},
+  write: ApiResult<unknown> | null = null,
+): {
+  host: HTMLElement;
+  calls: Call[];
+  click: (tab: string) => void;
+  fire: (type: string, target: Record<string, unknown>) => void;
+  element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
+  submit: (selector: string) => void;
+} {
+  const stub = transport((call) => {
+    if (call.path.endsWith("/preferences")) {
+      if (call.method === "PUT") {
+        if (write) return write;
+        // The server answers with the row it stored, so a test can read the
+        // saved General values back out of the rendered dialog.
+        const sent = (call.body ?? {}) as Record<string, unknown>;
+        return { ok: true, data: { ...preferences(overrides), ...sent, revision: 2 } };
+      }
+      return { ok: true, data: preferences(overrides) };
+    }
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) {
+      return { ok: true, data: securityViewPayload({}) };
+    }
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.endsWith("/currencies")) {
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.includes("/consent")) return { ok: true, data: consentNoticesDto() };
+    return { ok: true, data: periodList };
+  });
+  const { host, click, fire, element, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "preferences",
+  });
+  return { host, calls: stub.calls, click, fire, element, submit };
+}
+
+test("the Preferences tab shows the three General fields filled from the stored row", async () => {
+  const mounted = generalMount({
+    code_separator: "/",
+    week_start_day: "saturday",
+    default_activity_duration: "5d",
+  });
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-code-separator" maxlength="1" size="3" value="\/"/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<select name="admin-week-start" ><option value="">Not set<\/option>/,
+  );
+  assert.match(mounted.host.innerHTML, /<option value="saturday" selected>Saturday<\/option>/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="5"/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="d" selected>Day<\/option>/,
+  );
+  // ch.14 p.71 and ch.12 p.5 are quoted where the administrator reads them.
+  assert.match(mounted.host.innerHTML, /data-admin-general-hint/);
+  assert.match(mounted.host.innerHTML, /applies to all global, project, and resource calendars/);
+  assert.match(
+    mounted.host.innerHTML,
+    /the default only for activities added after the change/,
+  );
+});
+
+test("the General fields compose one duration and save with the row", async () => {
+  const mounted = generalMount({
+    code_separator: "/",
+    week_start_day: "saturday",
+    default_activity_duration: "5d",
+  });
+  await settled();
+
+  // p.5 step 2 types a single character, so an overtyped value is cut to one.
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-code-separator", value: "--" }),
+  );
+  // p.5 step 3 types the count beside the unit the select holds.
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-activity-duration", value: "12" }),
+  );
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-activity-duration-unit", value: "mo" }),
+  );
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-week-start", value: "sunday" }),
+  );
+  await settled();
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${BASE}/preferences`);
+  assert.deepEqual(
+    {
+      code_separator: (put?.body as Record<string, unknown>).code_separator,
+      week_start_day: (put?.body as Record<string, unknown>).week_start_day,
+      default_activity_duration: (
+        put?.body as Record<string, unknown>
+      ).default_activity_duration,
+      expected_revision: (put?.body as Record<string, unknown>).expected_revision,
+    },
+    {
+      code_separator: "-",
+      week_start_day: "sunday",
+      default_activity_duration: "12mo",
+      expected_revision: 1,
+    },
+  );
+  assert.match(mounted.host.innerHTML, /Preferences saved\./);
+  // The saved row comes back into the same controls, so the dialog shows what
+  // the server kept rather than what was typed.
+  assert.match(mounted.host.innerHTML, /value="-"/);
+  assert.match(mounted.host.innerHTML, /<option value="sunday" selected>Sunday<\/option>/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="12"/,
+  );
+  assert.match(mounted.host.innerHTML, /<option value="mo" selected>Month<\/option>/);
+});
+
+test("a refused General save says which rule the value broke", async () => {
+  const mounted = generalMount({}, httpError("INVALID_ADMIN_ACTIVITY_DURATION"));
+  await settled();
+
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-activity-duration", value: "3" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /Preferences were not saved \(INVALID_ADMIN_ACTIVITY_DURATION\)/,
+  );
+  // The dialog keeps the typed value so the administrator can correct it.
+  assert.match(mounted.host.innerHTML, /name="admin-activity-duration"[^>]*value="3"/);
+});
+
+test("a viewer reads the General tab but cannot edit it", async () => {
+  const stub = transport((call) => {
+    if (call.path.endsWith("/preferences")) {
+      return {
+        ok: true,
+        data: preferences({
+          code_separator: ":",
+          week_start_day: "tuesday",
+          default_activity_duration: "8h",
+        }),
+      };
+    }
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) {
+      return { ok: true, data: securityViewPayload({}) };
+    }
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.endsWith("/currencies")) {
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.includes("/consent")) return { ok: true, data: consentNoticesDto() };
+    return { ok: true, data: periodList };
+  });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "preferences",
+  });
+  await settled();
+
+  // ch.12 printed p.3: all users can view the preferences.
+  assert.match(host.innerHTML, /value=":"/);
+  assert.match(host.innerHTML, /<option value="tuesday" selected>Tuesday<\/option>/);
+  assert.match(host.innerHTML, /<option value="h" selected>Hour<\/option>/);
+  // …and only the security privilege edits them.
+  assert.doesNotMatch(host.innerHTML, /Save preferences/);
+  assert.match(host.innerHTML, /<select name="admin-week-start" disabled>/);
+  assert.match(
+    host.innerHTML,
+    /<input name="admin-code-separator" maxlength="1" size="3" value=":" disabled>/,
+  );
 });

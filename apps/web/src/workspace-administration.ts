@@ -49,6 +49,54 @@ export type AdminTab =
 
 export const WBS_CATEGORY_DEFAULT_NAME = "Project Phase";
 
+/**
+ * ch.14 printed p.71 ("You can select a new weekday") and ch.12 printed p.5
+ * ("select the day on which you want the workweek to begin") give the seven
+ * days; the stored form is the lowercase key the server validates.
+ */
+export const WEEK_START_DAYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+] as const;
+
+/**
+ * ch.12 printed p.5 types the default duration "in minutes, hours, days, weeks,
+ * months, or years". The stored form is a whole count and the unit letter the
+ * product's duration format uses, so the list carries both.
+ */
+export const ACTIVITY_DURATION_UNITS = [
+  { value: "m", en: "Minute", fa: "دقیقه" },
+  { value: "h", en: "Hour", fa: "ساعت" },
+  { value: "d", en: "Day", fa: "روز" },
+  { value: "w", en: "Week", fa: "هفته" },
+  { value: "mo", en: "Month", fa: "ماه" },
+  { value: "y", en: "Year", fa: "سال" },
+] as const;
+
+const WEEK_DAY_LABELS: Record<string, { en: string; fa: string }> = {
+  sunday: { en: "Sunday", fa: "یکشنبه" },
+  monday: { en: "Monday", fa: "دوشنبه" },
+  tuesday: { en: "Tuesday", fa: "سه‌شنبه" },
+  wednesday: { en: "Wednesday", fa: "چهارشنبه" },
+  thursday: { en: "Thursday", fa: "پنجشنبه" },
+  friday: { en: "Friday", fa: "جمعه" },
+  saturday: { en: "Saturday", fa: "شنبه" },
+};
+
+/** Splits a stored "5d" into the count and the unit the two controls show. */
+export function splitActivityDuration(
+  value: string,
+): { count: string; unit: string } {
+  const digits = /^\d+/.exec(value)?.[0] ?? "";
+  const unit = digits && value.length > digits.length ? value.slice(digits.length) : "d";
+  return { count: digits, unit };
+}
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -61,6 +109,10 @@ export type AdminPreferences = {
   viewCurrency: string;
   /** p. 59: the Admin Preferences checkbox the Users password rules follow. */
   passwordPolicyEnabled: boolean;
+  /** ch.12 p.5 / ch.14 p.71: the three General-tab defaults, unset by default. */
+  codeSeparator: string;
+  weekStartDay: string;
+  defaultActivityDuration: string;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -76,6 +128,10 @@ export type AdminPreferencesInput = {
   /** §6 p.52: an omitted or empty choice leaves amounts in the base currency */
   viewCurrency?: string;
   passwordPolicyEnabled: boolean;
+  /** Omitted means "unchanged"; an empty string clears the stored value. */
+  codeSeparator?: string;
+  weekStartDay?: string;
+  defaultActivityDuration?: string;
 };
 
 export type PermissionRole = {
@@ -317,6 +373,19 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // default for the checkbox is clear (p. 59), so absence means false rather
     // than making the whole preferences panel unreadable.
     passwordPolicyEnabled: value.password_policy_enabled === true,
+    // A runtime without migration step 37 has no General columns to read, and
+    // ch.12 printed p.5 gives no starting value for any of the three, so absence
+    // means unset rather than an unreadable preferences panel.
+    codeSeparator:
+      typeof value.code_separator === "string" ? value.code_separator : "",
+    weekStartDay:
+      typeof value.week_start_day === "string"
+        ? value.week_start_day.trim().toLowerCase()
+        : "",
+    defaultActivityDuration:
+      typeof value.default_activity_duration === "string"
+        ? value.default_activity_duration.trim().toLowerCase()
+        : "",
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -463,6 +532,18 @@ export async function savePreferences(
         ? {}
         : { view_currency: input.viewCurrency }),
       password_policy_enabled: input.passwordPolicyEnabled,
+      // ch.12 printed p.5: the General tab is part of the same dialog, so the
+      // preferences body carries it. A caller with no General controls leaves the
+      // keys out, which the route reads as "unchanged".
+      ...(input.codeSeparator === undefined
+        ? {}
+        : { code_separator: input.codeSeparator }),
+      ...(input.weekStartDay === undefined
+        ? {}
+        : { week_start_day: input.weekStartDay }),
+      ...(input.defaultActivityDuration === undefined
+        ? {}
+        : { default_activity_duration: input.defaultActivityDuration }),
       expected_revision: expectedRevision,
     },
     context,
@@ -3478,6 +3559,11 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     wbsCategoryName: preferences.wbsCategoryName,
     viewCurrency: preferences.viewCurrency,
     passwordPolicyEnabled: preferences.passwordPolicyEnabled,
+    // Every caller that rewrites the row sends the General tab back as it was
+    // read, so a currency or WBS change cannot clear it.
+    codeSeparator: preferences.codeSeparator,
+    weekStartDay: preferences.weekStartDay,
+    defaultActivityDuration: preferences.defaultActivityDuration,
   };
 }
 
@@ -3577,6 +3663,9 @@ export function mountWorkspaceAdministrationPage(
     wbsCategoryName: WBS_CATEGORY_DEFAULT_NAME,
     viewCurrency: "",
     passwordPolicyEnabled: false,
+    codeSeparator: "",
+    weekStartDay: "",
+    defaultActivityDuration: "",
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -4135,16 +4224,32 @@ export function mountWorkspaceAdministrationPage(
     }
     const disabled = canAdmin ? "" : "disabled";
     const months = Array.from({ length: 12 }, (_, index) => index + 1);
+    // The General tab of ch.12 printed p.5: one separator character, one weekday,
+    // one default duration.
+    const storedWeekDay = preferenceDraft.weekStartDay ?? "";
+    const weekDays = WEEK_START_DAYS.includes(storedWeekDay as (typeof WEEK_START_DAYS)[number])
+      ? WEEK_START_DAYS
+      : ([...WEEK_START_DAYS, storedWeekDay].filter(Boolean) as string[]);
+    const duration = splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "");
     return `<form data-admin-preferences-form class="cp-expense-fields">
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="admin-currency" maxlength="3" value="${escapeHtml(preferenceDraft.currency)}" ${disabled}></label>
       <label>${escapeHtml(say("Unit of measure", "واحد اندازه‌گیری"))}<input name="admin-unit" maxlength="20" value="${escapeHtml(preferenceDraft.unitOfMeasure)}" ${disabled}></label>
       <label>${escapeHtml(say("Date display", "نمایش تاریخ"))}<select name="admin-date-display" ${disabled}><option value="gregorian" ${preferenceDraft.dateDisplay === "gregorian" ? "selected" : ""}>${escapeHtml(say("Gregorian", "میلادی"))}</option><option value="jalali" ${preferenceDraft.dateDisplay === "jalali" ? "selected" : ""}>${escapeHtml(say("Jalali", "شمسی"))}</option></select></label>
       <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${preferenceDraft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Fiscal year starts", "آغاز سال مالی"))}<select name="admin-fiscal-month" ${disabled}>${months.map((value) => `<option value="${value}" ${preferenceDraft.fiscalYearStartMonth === value ? "selected" : ""}>${escapeHtml(say(`Month ${value}`, `ماه ${value}`))}</option>`).join("")}</select></label>
+      <label>${escapeHtml(say("Code separator", "جداکنندهٔ کد"))}<input name="admin-code-separator" maxlength="1" size="3" value="${escapeHtml(preferenceDraft.codeSeparator ?? "")}" ${disabled}></label>
+      <label>${escapeHtml(say("Starting day of week", "روز آغاز هفته"))}<select name="admin-week-start" ${disabled}><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${weekDays.map((day) => `<option value="${escapeHtml(day)}" ${storedWeekDay === day ? "selected" : ""}>${escapeHtml(say(WEEK_DAY_LABELS[day]?.en ?? day, WEEK_DAY_LABELS[day]?.fa ?? day))}</option>`).join("")}</select></label>
+      <label class="cp-report-field"><span>${escapeHtml(say("Activity duration", "مدت پیش‌فرض فعالیت"))}</span><input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="${escapeHtml(duration.count)}" ${disabled}> <select name="admin-activity-duration-unit" ${disabled}>${ACTIVITY_DURATION_UNITS.map((unit) => `<option value="${unit.value}" ${duration.unit === unit.value ? "selected" : ""}>${escapeHtml(say(unit.en, unit.fa))}</option>`).join("")}</select></label>
       <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
+    <p class="cp-register-notice" data-admin-general-hint>${escapeHtml(
+      say(
+        "General: the code separator splits cost account and activity codes into hierarchy levels (p. 71); the starting day of week applies to all global, project, and resource calendars (p. 5); the activity duration is the default only for activities added after the change (p. 5).",
+        "عمومی: جداکنندهٔ کد، سطوح سلسله‌مراتب را در کدهای حساب هزینه و فعالیت جدا می‌کند (ص ۷۱); روز آغاز هفته بر همهٔ تقویم‌های سراسری، پروژه و منبع اثر می‌گذارد (ص ۵); مدت فعالیت فقط پیش‌فرض فعالیت‌های افزوده‌شده پس از تغییر است (ص ۵).",
+      ),
+    )}</p>
     <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
       preferenceDraft.passwordPolicyEnabled
         ? say(
@@ -5778,6 +5883,20 @@ export function mountWorkspaceAdministrationPage(
     switch (target.name) {
       case "admin-currency": preferenceDraft.currency = target.value.toUpperCase(); break;
       case "admin-unit": preferenceDraft.unitOfMeasure = target.value; break;
+      case "admin-code-separator":
+        // p. 71 types "a new character", so the field carries one at most; the
+        // server still refuses a blank or unprintable choice.
+        preferenceDraft.codeSeparator = target.value.slice(0, 1);
+        break;
+      case "admin-activity-duration": {
+        // p. 5 types a count next to the unit the select holds, so the two
+        // controls compose the one stored form ("5d").
+        const digits = target.value.replace(/\D/g, "").slice(0, 4);
+        preferenceDraft.defaultActivityDuration = digits
+          ? `${digits}${splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "").unit}`
+          : "";
+        break;
+      }
       case "admin-dict-entry": state.draft.entryId = target.value; break;
       case "admin-dict-label": state.draft.label = target.value; break;
       case "admin-dict-sequence": state.draft.sequence = Number(target.value); break;
@@ -5845,6 +5964,17 @@ export function mountWorkspaceAdministrationPage(
       case "admin-date-display":
         preferenceDraft.dateDisplay = target.value;
         break;
+      case "admin-week-start":
+        // p. 5 step 3 selects the day; "Not set" keeps the product's own week.
+        preferenceDraft.weekStartDay = target.value;
+        break;
+      case "admin-activity-duration-unit": {
+        const count = splitActivityDuration(
+          preferenceDraft.defaultActivityDuration ?? "",
+        ).count;
+        preferenceDraft.defaultActivityDuration = count ? `${count}${target.value}` : "";
+        break;
+      }
       case "admin-decimals":
         preferenceDraft.decimalPlaces = Number(target.value);
         break;
