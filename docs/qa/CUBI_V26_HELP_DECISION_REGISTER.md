@@ -13,6 +13,32 @@ Authority corpus (all under `docs/reference/help/`):
 Every page number below is the printed footer that closes the quoted block, so a
 reviewer can find the sentence with one `grep` of the quoted phrase.
 
+## Standing verdict rules
+
+### V-1 — The owner-account exception is not a Help mismatch (owner ruling, 2026-12-06)
+
+The evaluation account is the product owner's `GLOBAL_ADMIN` account, which carries
+no data filter, no resource security and no project-access restriction. The owner
+ruled that this exception is **not** counted as a mismatch with the Help in any final
+evaluation: no row may be graded `PARTIAL` or `GAP`, and no verdict may be softened,
+because the account used for the run sees more than a restricted user would. What a
+row is graded on is whether the behaviour exists for an account that the Help says is
+restricted, proven by the unit/HTTP tests that run as a project-admin or a viewer, not
+by what the owner account happens to observe.
+
+Scope of the ruling: every verdict line this unit has produced, including the
+Preferences line (the Admin Preferences rows of Units 4-6 and the Chapter 12 rows of
+`CUBI_V26_HELP_CAPABILITY_INVENTORY_2026-12-04.md`). Applying it changed no existing
+row: grepping the `PARTIAL`/`GAP` reasons in the inventory, the parity matrix
+`CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md` and the cycle checklist
+`CUBI_V26_PREVIEW_CURRENCY_CYCLE_CHECKLIST_2026-12-05.md` finds none that names the
+owner account, `GLOBAL_ADMIN`, or an unfiltered run as its reason — those rows are
+downgraded for missing behaviour, for a missing source document, or for missing live
+data. The rule is recorded here so a later evaluation run cannot re-introduce the
+downgrade, and so the Preview functional evidence rows are graded against a restricted
+session (checklist item 4 already requires a management session, never
+`GLOBAL_ADMIN`).
+
 ---
 
 ## Unit 6 — Options: the Admin Preferences General tab
