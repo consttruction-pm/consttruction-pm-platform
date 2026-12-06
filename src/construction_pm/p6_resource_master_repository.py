@@ -30,6 +30,7 @@ class P6Resource:
     email: str | None = None
     is_active: bool = True
     record_revision: int = 0
+    notes: str | None = None
 
     def validate(self) -> None:
         if not all(
@@ -53,6 +54,8 @@ class P6Resource:
                 raise ValueError("INVALID_RESOURCE_ATTRIBUTE")
         if self.email is not None and "@" not in self.email:
             raise ValueError("INVALID_RESOURCE_EMAIL")
+        if self.notes is not None and not isinstance(self.notes, str):
+            raise ValueError("INVALID_RESOURCE_NOTES")
         if self.default_units_per_time is not None:
             if not isinstance(self.default_units_per_time, str) or not _DECIMAL.match(
                 self.default_units_per_time.strip()
@@ -211,7 +214,7 @@ def _assert_deletable(
 _COLUMNS = (
     "tenant_id,project_id,project_revision,resource_id,name,resource_type,"
     "parent_resource_id,calendar_id,default_units_per_time,unit_of_measure,email,"
-    "is_active,record_revision"
+    "is_active,record_revision,notes"
 )
 
 
@@ -230,6 +233,7 @@ def _from_row(row: tuple[object, ...]) -> P6Resource:
         None if row[10] is None else str(row[10]),
         bool(row[11]),
         int(row[12]),
+        None if row[13] is None else str(row[13]),
     )
 
 
@@ -245,9 +249,20 @@ class SQLiteP6ResourceRepository:
               default_units_per_time TEXT, unit_of_measure TEXT, email TEXT,
               is_active INTEGER NOT NULL DEFAULT 1,
               record_revision INTEGER NOT NULL DEFAULT 0,
+              notes TEXT,
               PRIMARY KEY (tenant_id, project_id, resource_id)
             )"""
         )
+        columns = {
+            row[1]
+            for row in self.connection.execute(
+                "PRAGMA table_info(p6_resource_master)"
+            ).fetchall()
+        }
+        if "notes" not in columns:
+            self.connection.execute(
+                "ALTER TABLE p6_resource_master ADD COLUMN notes TEXT"
+            )
         self.connection.commit()
 
     def save(
@@ -277,9 +292,10 @@ class SQLiteP6ResourceRepository:
                 resource.email,
                 resource.is_active,
                 1,
+                resource.notes,
             )
             self.connection.execute(
-                f"INSERT INTO p6_resource_master ({_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                f"INSERT INTO p6_resource_master ({_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     stored.tenant_id,
                     stored.project_id,
@@ -294,6 +310,7 @@ class SQLiteP6ResourceRepository:
                     stored.email,
                     int(stored.is_active),
                     stored.record_revision,
+                    stored.notes,
                 ),
             )
             self.connection.commit()
@@ -317,11 +334,12 @@ class SQLiteP6ResourceRepository:
             resource.email,
             resource.is_active,
             current + 1,
+            resource.notes,
         )
         self.connection.execute(
             "UPDATE p6_resource_master SET name=?,resource_type=?,parent_resource_id=?,"
             "calendar_id=?,default_units_per_time=?,unit_of_measure=?,email=?,is_active=?,"
-            "project_revision=?,record_revision=? "
+            "project_revision=?,record_revision=?,notes=? "
             "WHERE tenant_id=? AND project_id=? AND resource_id=? AND record_revision=?",
             (
                 stored.name,
@@ -334,6 +352,7 @@ class SQLiteP6ResourceRepository:
                 int(stored.is_active),
                 stored.project_revision,
                 stored.record_revision,
+                stored.notes,
                 stored.tenant_id,
                 stored.project_id,
                 stored.resource_id,
@@ -438,8 +457,12 @@ class PostgresP6ResourceRepository:
               default_units_per_time TEXT, unit_of_measure TEXT, email TEXT,
               is_active BOOLEAN NOT NULL DEFAULT TRUE,
               record_revision BIGINT NOT NULL DEFAULT 0,
+              notes TEXT,
               PRIMARY KEY (tenant_id, project_id, resource_id)
             )"""
+        )
+        self.connection.execute(
+            "ALTER TABLE p6_resource_master ADD COLUMN IF NOT EXISTS notes TEXT"
         )
 
     def save(
@@ -468,10 +491,11 @@ class PostgresP6ResourceRepository:
                 resource.email,
                 resource.is_active,
                 1,
+                resource.notes,
             )
             self.connection.execute(
                 f"INSERT INTO p6_resource_master ({_COLUMNS}) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (
                     stored.tenant_id,
                     stored.project_id,
@@ -486,6 +510,7 @@ class PostgresP6ResourceRepository:
                     stored.email,
                     stored.is_active,
                     stored.record_revision,
+                    stored.notes,
                 ),
             )
             return stored
@@ -508,11 +533,12 @@ class PostgresP6ResourceRepository:
             resource.email,
             resource.is_active,
             current + 1,
+            resource.notes,
         )
         updated = self.connection.execute(
             "UPDATE p6_resource_master SET name=%s,resource_type=%s,parent_resource_id=%s,"
             "calendar_id=%s,default_units_per_time=%s,unit_of_measure=%s,email=%s,is_active=%s,"
-            "project_revision=%s,record_revision=%s "
+            "project_revision=%s,record_revision=%s,notes=%s "
             "WHERE tenant_id=%s AND project_id=%s AND resource_id=%s AND record_revision=%s "
             "RETURNING resource_id",
             (
@@ -526,6 +552,7 @@ class PostgresP6ResourceRepository:
                 stored.is_active,
                 stored.project_revision,
                 stored.record_revision,
+                stored.notes,
                 stored.tenant_id,
                 stored.project_id,
                 stored.resource_id,

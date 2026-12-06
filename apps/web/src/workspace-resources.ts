@@ -57,6 +57,7 @@ export type ResourceMasterRecord = {
   email: string | null;
   isActive: boolean;
   recordRevision: number;
+  notes: string | null;
 };
 
 export type ResourceInput = {
@@ -69,6 +70,7 @@ export type ResourceInput = {
   unitOfMeasure: string | null;
   email: string | null;
   isActive: boolean;
+  notes: string | null;
 };
 
 export type ResourceCapacitySegment = {
@@ -373,7 +375,7 @@ export function parseRateFact(value: unknown): ResourceRateFact {
 export function parseResourceMaster(value: unknown): ResourceMasterRecord {
   const code = "INVALID_RESOURCE_RECORD";
   if (!isRecord(value)) throw new Error(code);
-  const { resource_id, name, resource_type, parent_resource_id, calendar_id, default_units_per_time, unit_of_measure, email, is_active, record_revision } = value;
+  const { resource_id, name, resource_type, parent_resource_id, calendar_id, default_units_per_time, unit_of_measure, email, is_active, record_revision, notes } = value;
   if (typeof resource_type !== "string" || !RESOURCE_TYPES.includes(resource_type as ResourceType)) throw new Error(code);
   if (typeof is_active !== "boolean") throw new Error(code);
   if (typeof record_revision !== "number" || !Number.isInteger(record_revision) || record_revision < 0) throw new Error(code);
@@ -388,6 +390,7 @@ export function parseResourceMaster(value: unknown): ResourceMasterRecord {
     email: optionalString(email, code),
     isActive: is_active,
     recordRevision: record_revision,
+    notes: optionalString(notes, code),
   };
 }
 
@@ -565,6 +568,7 @@ function buildResourcePayload(input: ResourceInput): Record<string, unknown> | n
     unit_of_measure: nullableText(input.unitOfMeasure),
     email: nullableText(input.email),
     is_active: input.isActive,
+    notes: nullableText(input.notes),
   };
 }
 
@@ -613,7 +617,93 @@ export async function updateResource(
   }
 }
 
-type ResourceTab = "general" | "assignments" | "capacity" | "rates" | "usage";
+export type ResourceDeleteResult = {
+  resourceId: string;
+  removedRows: Record<string, number>;
+};
+
+/**
+ * Stable editor message for a refused delete. The service deletes only a
+ * resource nothing else references, so a blocked delete names the counts the
+ * caller must clear first instead of pretending the row disappeared.
+ */
+export function resourceDeleteErrorNotice(code: string, locale: string, dependencies?: unknown): string {
+  if (code === "RESOURCE_IN_USE") {
+    const counts = isRecord(dependencies)
+      ? Object.entries(dependencies)
+          .filter(([, value]) => typeof value === "number" && value > 0)
+          .map(([key, value]) => `${key}: ${value}`)
+          .join(", ")
+      : "";
+    const message = text(
+      locale,
+      "The resource is still referenced, so it was not deleted",
+      "منبع هنوز ارجاع دارد و حذف نشد",
+    );
+    return `${message}${counts ? ` — ${counts}` : ""} (${code})`;
+  }
+  if (code === "REVISION_CONFLICT") {
+    return text(
+      locale,
+      "The resource changed since this window loaded. Refresh before deleting.",
+      "منبع از زمان بارگذاری این پنجره تغییر کرده است. پیش از حذف به‌روزرسانی کنید.",
+    ) + ` (${code})`;
+  }
+  if (code === "RESOURCE_REVISION_REQUIRED") {
+    return text(
+      locale,
+      "A stored resource revision is required before deleting.",
+      "برای حذف، ویرایش ذخیره‌شدهٔ منبع لازم است.",
+    ) + ` (${code})`;
+  }
+  if (code === "AUTHORIZATION_PERMISSION_DENIED" || code === "AUTHORIZATION_DENIED") {
+    return text(
+      locale,
+      "Your role cannot delete resources.",
+      "نقش شما اجازهٔ حذف منابع را ندارد.",
+    ) + ` (${code})`;
+  }
+  return `${text(locale, "Resource was not deleted", "منبع حذف نشد")} (${code})`;
+}
+
+export async function deleteResource(
+  transport: ApiTransport,
+  context: ProjectContext,
+  resource: ResourceMasterRecord,
+): Promise<ApiResult<ResourceDeleteResult>> {
+  if (resource.recordRevision < 1) return localError("RESOURCE_REVISION_REQUIRED");
+  if (!transport.delete) return localError("RESOURCE_DELETE_TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<{ expected_revision: number }, unknown>(
+    `${resourcePath(context, "resources")}/${encodeURIComponent(resource.resourceId)}`,
+    { expected_revision: resource.recordRevision },
+    context,
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (
+    !isRecord(payload) ||
+    payload.contract_version !== RESOURCE_API_VERSION ||
+    payload.kind !== "p6_resource_deleted" ||
+    payload.deleted !== true
+  ) {
+    return localError("INVALID_RESOURCE_DELETE_RESPONSE");
+  }
+  const removedRows: Record<string, number> = {};
+  if (isRecord(payload.removed_rows)) {
+    for (const [key, value] of Object.entries(payload.removed_rows)) {
+      if (typeof value === "number" && Number.isInteger(value) && value >= 0) removedRows[key] = value;
+    }
+  }
+  return {
+    ok: true,
+    data: {
+      resourceId: typeof payload.resource_id === "string" ? payload.resource_id : resource.resourceId,
+      removedRows,
+    },
+  };
+}
+
+type ResourceTab = "general" | "assignments" | "capacity" | "rates" | "notes" | "usage";
 type ResourceFilter = "all" | ResourceType;
 type RateDraft = {
   rate: string;
@@ -646,6 +736,8 @@ type PageState = {
   filter: ResourceFilter;
   collapsed: Set<string>;
   mode: "browse" | "create" | "edit";
+  /** The delete confirmation is an explicit second step; no row disappears on one click. */
+  deleteConfirm: boolean;
   busy: boolean;
   notice: { kind: "ok" | "error"; message: string } | null;
   draft: ResourceInput;
@@ -674,6 +766,7 @@ function emptyDraft(): ResourceInput {
     unitOfMeasure: null,
     email: null,
     isActive: true,
+    notes: null,
   };
 }
 
@@ -688,6 +781,7 @@ function draftFromMaster(master: ResourceMasterRecord): ResourceInput {
     unitOfMeasure: master.unitOfMeasure,
     email: master.email,
     isActive: master.isActive,
+    notes: master.notes,
   };
 }
 
@@ -742,6 +836,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     filter: "all",
     collapsed: new Set<string>(),
     mode: "browse",
+    deleteConfirm: false,
     busy: false,
     notice: null,
     draft: emptyDraft(),
@@ -938,7 +1033,11 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
         ${field(say("Record Revision", "ویرایش رکورد"), String(master.recordRevision))}
         ${aggregates}
       </div>
-      <div class="cp-calendar-panel-actions"><button type="button" data-resource-action="edit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Edit resource", "ویرایش منبع"))}</button></div>
+      <div class="cp-calendar-panel-actions"><button type="button" data-resource-action="edit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Edit resource", "ویرایش منبع"))}</button><button type="button" data-resource-action="delete-confirm" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete resource", "حذف منبع"))}</button></div>
+      ${state.deleteConfirm ? `<div class="cp-calendar-delete-confirm" data-resource-delete-confirm role="alert">
+        <p>${escapeHtml(say("Delete this stored resource? The service refuses a resource that still has assignments, role links or child resources; clear those first. Capacity and rate facts owned by the resource are removed with it.", "این منبع ذخیره‌شده حذف شود؟ سرویس منبعی را که هنوز تخصیص، پیوند نقش یا منبع فرزند دارد رد می‌کند؛ ابتدا آن‌ها را بردارید. حقایق ظرفیت و نرخ متعلق به منبع همراه آن حذف می‌شوند."))}</p>
+        <div class="cp-calendar-panel-actions"><button type="button" data-resource-action="delete" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete permanently", "حذف قطعی"))}</button><button type="button" data-resource-action="delete-cancel" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Cancel", "لغو"))}</button></div>
+      </div>` : ""}
       <p class="cp-calendar-hint">${escapeHtml(say("Master fields come from the stored resource record; assignments, capacity and rates are separate stored facts. Latest Max Units is the most recently effective stored capacity segment, not a data-date resolution.", "فیلدهای مستر از رکورد ذخیره‌شدهٔ منبع می‌آیند؛ تخصیص‌ها، ظرفیت و نرخ‌ها حقایق ذخیره‌شدهٔ جداگانه‌اند. «آخرین حداکثر واحد» آخرین بازه ظرفیتی ذخیره‌شده و مؤثر است، نه نتیجه محاسبه در تاریخ داده."))}</p>
     </section>`;
   }
@@ -989,6 +1088,19 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
         "Each change appends an effective-dated rate fact; the previous open-ended rate ends the day before the new start when closing is selected. Stored assignment costs and schedule facts are not recalculated here.",
         "هر تغییر یک نرخ مؤثر-تاریخ‌دار جدید ثبت می‌کند؛ در صورت انتخاب بستن، نرخ بدون پایان قبلی در روز قبل از شروع جدید پایان می‌یابد. هزینه‌های ذخیره‌شدهٔ تخصیص و حقایق زمان‌بندی در اینجا بازمحاسبه نمی‌شوند.",
       ))}</p>
+    </section>`;
+  }
+
+  function renderNotes(row: ResourceRow): string {
+    if (!row.master) {
+      return `<section class="cp-calendar-editor-panel" data-resource-panel="notes"><div class="cp-calendar-empty">${escapeHtml(say("Notes belong to a stored resource master; create the master before entering comments.", "یادداشت‌ها متعلق به مستر ذخیره‌شدهٔ منبع هستند؛ پیش از ثبت توضیحات، مستر را ایجاد کنید."))}</div></section>`;
+    }
+    return `<section class="cp-calendar-editor-panel" data-resource-panel="notes">
+      <form data-resource-notes-form class="cp-calendar-fields">
+        <label>${escapeHtml(say("Notes", "یادداشت‌ها"))}<textarea name="resource-notes" rows="6" ${state.busy ? "disabled" : ""}>${escapeHtml(row.master.notes ?? "")}</textarea></label>
+        <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save notes", "ذخیرهٔ یادداشت‌ها"))}</button></div>
+      </form>
+      <p class="cp-calendar-hint">${escapeHtml(say("Resource comments are stored on the resource master and saved through the same record revision as the other master fields.", "توضیحات منبع روی مستر منبع ذخیره می‌شوند و با همان ویرایش رکوردِ سایر فیلدهای مستر ذخیره می‌شوند."))}</p>
     </section>`;
   }
 
@@ -1207,12 +1319,14 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       ["assignments", say("Assignments", "تخصیص‌ها")],
       ["capacity", say("Capacity", "ظرفیت")],
       ["rates", say("Rates", "نرخ‌ها")],
+      ["notes", say("Notes", "یادداشت‌ها")],
       ["usage", say("Usage", "استفاده")],
     ];
     const panel = state.tab === "general" ? renderGeneral(row)
       : state.tab === "assignments" ? renderAssignments(row)
         : state.tab === "capacity" ? renderCapacity(row)
-          : state.tab === "rates" ? renderRates(row) : renderUsage(row);
+          : state.tab === "rates" ? renderRates(row)
+            : state.tab === "notes" ? renderNotes(row) : renderUsage(row);
     return `<div class="cp-calendar-editor-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" data-resource-tab="${key}" aria-selected="${state.tab === key}" class="${state.tab === key ? "is-active" : ""}">${escapeHtml(label)}</button>`).join("")}</div><div class="cp-calendar-editor-content">${panel}</div>`;
   }
 
@@ -1308,10 +1422,11 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       unitOfMeasure: value("resource-uom") || null,
       email: value("resource-email") || null,
       isActive: data.get("resource-active") === "on",
+      notes: state.draft.notes,
     };
   }
 
-  host.addEventListener("click", (event) => {
+  host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
     const toggle = target.closest<HTMLElement>("[data-resource-toggle]");
     if (toggle?.dataset.resourceToggle) {
@@ -1326,6 +1441,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       state.selectedId = row.dataset.resourceId;
       state.tab = "general";
       state.mode = "browse";
+      state.deleteConfirm = false;
       state.notice = null;
       state.rateDraft = emptyRateDraft();
       render();
@@ -1334,6 +1450,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     const tab = target.closest<HTMLElement>("[data-resource-tab]")?.dataset.resourceTab as ResourceTab | undefined;
     if (tab) {
       state.tab = tab;
+      state.deleteConfirm = false;
       const current = selected();
       if (tab === "usage" && current) {
         void ensureUsage(current.resourceId);
@@ -1347,6 +1464,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       state.mode = "create";
       state.draft = emptyDraft();
       state.notice = null;
+      state.deleteConfirm = false;
       state.tab = "general";
       render();
       return;
@@ -1354,6 +1472,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     if (action === "cancel") {
       state.mode = "browse";
       state.notice = null;
+      state.deleteConfirm = false;
       render();
       return;
     }
@@ -1363,6 +1482,50 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       state.mode = "edit";
       state.draft = draftFromMaster(current.master);
       state.notice = null;
+      state.deleteConfirm = false;
+      render();
+      return;
+    }
+    if (action === "delete-confirm") {
+      const current = selected();
+      if (!current?.master || current.master.recordRevision < 1) return;
+      state.deleteConfirm = true;
+      state.notice = null;
+      render();
+      return;
+    }
+    if (action === "delete-cancel") {
+      state.deleteConfirm = false;
+      render();
+      return;
+    }
+    if (action === "delete") {
+      const current = selected();
+      if (!current?.master || state.busy) return;
+      const targetResource = current.master;
+      state.busy = true;
+      state.deleteConfirm = false;
+      render();
+      const result = await deleteResource(transport, context, targetResource);
+      state.busy = false;
+      if (result.ok) {
+        await reload(null);
+        const removed = Object.entries(result.data.removedRows)
+          .filter(([, count]) => count > 0)
+          .map(([key, count]) => `${key}: ${count}`)
+          .join(", ");
+        state.notice = {
+          kind: "ok",
+          message: `${say("Resource deleted", "منبع حذف شد")}: ${targetResource.resourceId}${removed ? ` — ${removed}` : ""}`,
+        };
+      } else {
+        const details = result.error.details;
+        const dependencies = isRecord(details) && isRecord(details.dependencies) ? details.dependencies : details;
+        state.notice = {
+          kind: "error",
+          message: resourceDeleteErrorNotice(result.error.code, locale, dependencies),
+        };
+      }
       render();
       return;
     }
@@ -1463,6 +1626,36 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
 
   host.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
+    if (form.matches("[data-resource-notes-form]")) {
+      event.preventDefault();
+      if (state.busy) return;
+      const current = selected();
+      if (!current?.master) return;
+      const data = new FormData(form);
+      const notes = String(data.get("resource-notes") ?? "");
+      const input: ResourceInput = {
+        ...draftFromMaster(current.master),
+        notes: notes.trim() ? notes : null,
+      };
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await updateResource(transport, context, current.master as ResourceMasterRecord, input);
+        state.busy = false;
+        if (!result.ok) {
+          state.notice = { kind: "error", message: resourceSaveErrorNotice(result.error.code, false, locale) };
+          render();
+          return;
+        }
+        state.notice = {
+          kind: "ok",
+          message: say("Resource notes saved.", "یادداشت‌های منبع ذخیره شد."),
+        };
+        await reload(current.resourceId);
+        render();
+      })();
+      return;
+    }
     if (form.matches("[data-resource-rate-form]")) {
       event.preventDefault();
       if (state.busy) return;

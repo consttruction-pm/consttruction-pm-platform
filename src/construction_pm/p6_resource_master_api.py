@@ -57,6 +57,7 @@ def _dto(resource: P6Resource) -> dict[str, Any]:
             "email": resource.email,
             "is_active": resource.is_active,
             "record_revision": resource.record_revision,
+            "notes": resource.notes,
         },
     }
 

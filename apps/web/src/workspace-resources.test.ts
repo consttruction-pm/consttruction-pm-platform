@@ -10,11 +10,13 @@ import {
   buildResourceRatePayload,
   buildResourceRows,
   createResource,
+  deleteResource,
   loadResourceWorkspace,
   parseCapacitySegment,
   parseRateFact,
   mountWorkspaceResourcesPage,
   parseResourceMaster,
+  resourceDeleteErrorNotice,
   resourceRateErrorNotice,
   resourceSaveErrorNotice,
   saveResourceRate,
@@ -97,6 +99,7 @@ function master(overrides: Partial<ResourceMasterRecord> = {}): ResourceMasterRe
     email: null,
     isActive: true,
     recordRevision: 1,
+    notes: null,
     ...overrides,
   };
 }
@@ -112,6 +115,7 @@ function input(overrides: Partial<ResourceInput> = {}): ResourceInput {
     unitOfMeasure: null,
     email: "crew@example.test",
     isActive: false,
+    notes: null,
     ...overrides,
   };
 }
@@ -165,6 +169,7 @@ function resourceDto(record: ResourceMasterRecord) {
       email: record.email,
       is_active: record.isActive,
       record_revision: record.recordRevision,
+      notes: record.notes,
     },
   };
 }
@@ -464,6 +469,7 @@ test("createResource posts the trimmed master payload with an idempotency key", 
     unit_of_measure: null,
     email: "crew@example.test",
     is_active: false,
+    notes: null,
   });
 
   const missing = await createResource(transport, CONTEXT, input({ resourceId: " " }));
@@ -521,6 +527,7 @@ test("updateResource patches with expected_revision and refuses missing or stale
     unit_of_measure: "crew",
     email: null,
     is_active: true,
+    notes: null,
     expected_revision: 1,
   });
 
@@ -533,6 +540,124 @@ test("updateResource patches with expected_revision and refuses missing or stale
   assert.equal(unpersisted.ok, false);
   if (!unpersisted.ok) assert.equal(unpersisted.error.code, "RESOURCE_REVISION_REQUIRED");
   assert.equal(patches.length, 2);
+});
+
+
+test("deleteResource deletes with expected_revision and reports the removed facts", async () => {
+  const deletes: { path: string; body: Record<string, unknown> }[] = [];
+  const transport: ApiTransport = {
+    async get<T>(): Promise<ApiResult<T>> {
+      throw new Error("delete must not read");
+    },
+    async post<TRequest, TResponse>(): Promise<ApiResult<TResponse>> {
+      throw new Error("delete must not create");
+    },
+    async delete<TRequest, TResponse>(path: string, request: TRequest): Promise<ApiResult<TResponse>> {
+      deletes.push({ path, body: request as Record<string, unknown> });
+      return {
+        ok: true,
+        data: {
+          contract_version: RESOURCE_API_VERSION,
+          kind: "p6_resource_deleted",
+          deleted: true,
+          resource_id: "RPS-CIVIL-CREW",
+          removed_rows: { rate_facts: 2, capacity_segments: 1 },
+        },
+      } as ApiResult<TResponse>;
+    },
+  };
+
+  const result = await deleteResource(transport, CONTEXT, master({ recordRevision: 3 }));
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.data.resourceId, "RPS-CIVIL-CREW");
+    assert.deepEqual(result.data.removedRows, { rate_facts: 2, capacity_segments: 1 });
+  }
+  assert.equal(deletes.length, 1);
+  assert.equal(deletes[0].path, `${RESOURCES_PATH}/RPS-CIVIL-CREW`);
+  assert.deepEqual(deletes[0].body, { expected_revision: 3 });
+
+  const unpersisted = await deleteResource(transport, CONTEXT, master({ recordRevision: 0 }));
+  assert.equal(unpersisted.ok, false);
+  if (!unpersisted.ok) assert.equal(unpersisted.error.code, "RESOURCE_REVISION_REQUIRED");
+  assert.equal(deletes.length, 1);
+
+  const noTransport = await deleteResource(
+    { async get<T>(): Promise<ApiResult<T>> { throw new Error("unused"); }, async post<TRequest, TResponse>(): Promise<ApiResult<TResponse>> { throw new Error("unused"); } },
+    CONTEXT,
+    master(),
+  );
+  assert.equal(noTransport.ok, false);
+  if (!noTransport.ok) assert.equal(noTransport.error.code, "RESOURCE_DELETE_TRANSPORT_UNAVAILABLE");
+});
+
+test("resource delete notices name the references that block the delete", () => {
+  const blocked = resourceDeleteErrorNotice("RESOURCE_IN_USE", "en", { assignments: 2, role_links: 1 });
+  assert.match(blocked, /still referenced/);
+  assert.match(blocked, /assignments: 2/);
+  assert.match(blocked, /role_links: 1/);
+  assert.match(blocked, /RESOURCE_IN_USE/);
+  assert.match(resourceDeleteErrorNotice("RESOURCE_IN_USE", "fa", { assignments: 2 }), /هنوز ارجاع دارد.*RESOURCE_IN_USE/);
+  assert.match(resourceDeleteErrorNotice("REVISION_CONFLICT", "en"), /Refresh before deleting.*REVISION_CONFLICT/);
+  assert.match(resourceDeleteErrorNotice("AUTHORIZATION_DENIED", "fa"), /اجازهٔ حذف منابع را ندارد/);
+});
+
+test("the General tab asks for an explicit confirmation before deleting a stored resource", async () => {
+  const deletes: { path: string; body: Record<string, unknown> }[] = [];
+  const transport = transportWith({
+    "/api/projects/project-1/p6/resource-assignments": {
+      ok: true,
+      data: { contract_version: "p6-resource-read-api.v1", assignments: [] },
+    },
+    "/api/projects/project-1/p6/resource-capacities": {
+      ok: true,
+      data: { contract_version: "p6-resource-capacity-read-api.v1", capacities: [] },
+    },
+    "/api/projects/project-1/p6/resource-rates": {
+      ok: true,
+      data: { contract_version: "p6-resource-rate-read-api.v1", rates: [] },
+    },
+    [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
+    "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+  });
+  transport.delete = async <TRequest, TResponse>(path: string, request: TRequest): Promise<ApiResult<TResponse>> => {
+    deletes.push({ path, body: request as Record<string, unknown> });
+    return {
+      ok: true,
+      data: {
+        contract_version: RESOURCE_API_VERSION,
+        kind: "p6_resource_deleted",
+        deleted: true,
+        resource_id: "RPS-CIVIL-CREW",
+        removed_rows: { rate_facts: 2 },
+      },
+    } as ApiResult<TResponse>;
+  };
+  const { host, click, clickRow } = mountHost();
+  mountWorkspaceResourcesPage(host as unknown as HTMLElement, {
+    transport,
+    context: CONTEXT,
+    locale: "en",
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  clickRow("RPS-CIVIL-CREW");
+
+  assert.match(host.innerHTML, /data-resource-action="delete-confirm"/);
+  assert.doesNotMatch(host.innerHTML, /data-resource-delete-confirm/);
+  assert.equal(deletes.length, 0);
+
+  click("delete-confirm");
+  assert.match(host.innerHTML, /data-resource-delete-confirm/);
+  assert.match(host.innerHTML, /assignments, role links or child resources/);
+  assert.equal(deletes.length, 0);
+
+  click("delete");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(deletes.length, 1);
+  assert.equal(deletes[0].path, `${RESOURCES_PATH}/RPS-CIVIL-CREW`);
+  assert.deepEqual(deletes[0].body, { expected_revision: 1 });
+  assert.match(host.innerHTML, /data-resource-notice/);
+  assert.match(host.innerHTML, /Resource deleted/);
 });
 
 
@@ -1011,6 +1136,39 @@ test("the Rates tab renders an effective-dated change form next to the stored fa
  * second mount is the same page without a preference, which keeps the default form
  * pinned instead of letting a new default pass unnoticed.
  */
+test("the Notes tab renders the stored comments and a save form", async () => {
+  const { host, clickRow, clickTab } = mountHost();
+  mountWorkspaceResourcesPage(host as unknown as HTMLElement, {
+    transport: transportWith({
+      "/api/projects/project-1/p6/resource-assignments": {
+        ok: true,
+        data: { contract_version: "p6-resource-read-api.v1", assignments: [] },
+      },
+      "/api/projects/project-1/p6/resource-capacities": {
+        ok: true,
+        data: { contract_version: "p6-resource-capacity-read-api.v1", capacities: [] },
+      },
+      "/api/projects/project-1/p6/resource-rates": {
+        ok: true,
+        data: { contract_version: "p6-resource-rate-read-api.v1", rates: [] },
+      },
+      [RESOURCES_PATH]: { ok: true, data: resourceList(master({ notes: "Crew works six days; call the foreman first." })) },
+      "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+    }),
+    context: CONTEXT,
+    locale: "en",
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  clickRow("RPS-CIVIL-CREW");
+  clickTab("notes");
+
+  assert.match(host.innerHTML, /data-resource-notes-form/);
+  assert.match(host.innerHTML, /name="resource-notes"/);
+  assert.match(host.innerHTML, /Crew works six days; call the foreman first\./);
+  assert.match(host.innerHTML, /Save notes/);
+  assert.match(host.innerHTML, /same record revision as the other master fields/);
+});
+
 test("the Dates tab reorders effective dates without moving the stored day", async () => {
   const ratesTransport = () => transportWith({
     "/api/projects/project-1/p6/resource-assignments": {

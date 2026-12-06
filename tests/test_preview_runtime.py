@@ -1242,6 +1242,7 @@ def test_preview_resource_master_round_trip_seeds_facts_and_persists_hierarchy(
             "email": None,
             "is_active": True,
             "record_revision": 1,
+            "notes": None,
         }
 
         create_payload = {

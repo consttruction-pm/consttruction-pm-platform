@@ -273,6 +273,8 @@ const resourcesState = `(() => {
       : null,
     empty: page?.querySelector(".cp-calendar-empty")?.textContent?.trim() ?? null,
     filter: page?.querySelector("[data-resource-filter]")?.value ?? null,
+    notesText: page?.querySelector('[data-resource-panel="notes"] textarea[name="resource-notes"]')?.value ?? null,
+    deleteConfirm: Boolean(page?.querySelector("[data-resource-delete-confirm]")),
     refreshDisabled: Boolean(page?.querySelector("[data-resource-action=reload]")?.disabled),
     notice: page?.querySelector("[data-resource-notice]")
       ? {
@@ -495,7 +497,7 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-resources-v26.v2",
+    contract: "cubi-resources-v26.v3",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -998,6 +1000,33 @@ async function main() {
       return { revision: stored.body.resource.record_revision, staleStatus: stale.status };
     });
 
+    await scenario("08b", "تب Notes توضیحات را روی مستر منبع ذخیره می‌کند و پس از بارگذاری دوباره از نسخهٔ ذخیره‌شده می‌خواند", async () => {
+      await page.click('[data-resource-tab="notes"]');
+      await page.waitForSelector('[data-resource-panel="notes"] textarea[name="resource-notes"]', "resource notes form");
+      let state = await page.evaluate(resourcesState);
+      assert(state.activeTab === "notes", `active tab ${state.activeTab}`);
+      assert(state.notesText === "", `new resource notes started as ${JSON.stringify(state.notesText)}`);
+
+      const noteText = "Night shift crew; check site access before 22:00.";
+      await page.setInput('[data-resource-panel="notes"] textarea[name="resource-notes"]', noteText);
+      await page.click('[data-resource-notes-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-resource-notice][data-state="ok"]')?.textContent?.includes("Resource notes saved.") ?? false`,
+        "notes saved notice",
+      );
+      await sleep(400);
+      state = await page.evaluate(resourcesState);
+      assert(state.notesText === noteText, `reloaded notes ${JSON.stringify(state.notesText)}`);
+
+      const stored = await readResource(page, createdId);
+      assert(stored.status === 200, `notes resource GET status ${stored.status}`);
+      assert(stored.body.resource.notes === noteText, `stored notes ${JSON.stringify(stored.body.resource.notes)}`);
+      assert(stored.body.resource.record_revision === 3, `notes update revision ${stored.body.resource.record_revision}`);
+
+      await capture(page, "09b-resource-notes");
+      return { notes: noteText, revision: stored.body.resource.record_revision };
+    });
+
     await scenario("09", "فیلتر نوع منبع سطرها را واقعاً محدود می‌کند و با «همه» بازمی‌گردد", async () => {
       await page.setSelect("[data-resource-filter]", "material");
       await sleep(300);
@@ -1190,6 +1219,54 @@ async function main() {
         },
         restored: restored.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]),
       };
+    });
+
+    await scenario("14", "حذف منبع پس از تأیید صریح انجام می‌شود، منبع ارجاع‌دار رد می‌شود و حذف واقعی سطر و رکورد را برمی‌دارد", async () => {
+      await setLanguage(page, "en");
+      await page.click('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]');
+      await page.waitForSelector('[data-resource-panel="general"] [data-resource-action="delete-confirm"]', "delete action for the crew");
+      await page.click('[data-resource-action="delete-confirm"]');
+      await page.waitForSelector("[data-resource-delete-confirm]", "crew delete confirmation");
+      let state = await page.evaluate(resourcesState);
+      assert(state.deleteConfirm === true, "the delete confirmation panel did not open");
+      assert(state.selectedId === "RPS-CIVIL-CREW", `confirmation changed the selection to ${state.selectedId}`);
+      assert(state.rows.some((row) => row.id === "RPS-CIVIL-CREW"), "the row disappeared before the delete was confirmed");
+
+      await page.click('[data-resource-action="delete-cancel"]');
+      await sleep(250);
+      state = await page.evaluate(resourcesState);
+      assert(state.deleteConfirm === false, "cancelling left the delete confirmation open");
+      assert(state.rows.some((row) => row.id === "RPS-CIVIL-CREW"), "cancelling removed the resource row");
+
+      await page.click('[data-resource-action="delete-confirm"]');
+      await page.waitForSelector("[data-resource-delete-confirm]", "crew delete confirmation after cancel");
+      await page.click('[data-resource-action="delete"]');
+      await page.waitFor(
+        `document.querySelector('[data-resource-notice][data-state="error"]')?.textContent?.includes("RESOURCE_IN_USE") ?? false`,
+        "referenced-resource delete refusal",
+      );
+      state = await page.evaluate(resourcesState);
+      assert(state.rows.some((row) => row.id === "RPS-CIVIL-CREW"), "a refused delete removed the referenced crew");
+      const crewAfter = await readResource(page, "RPS-CIVIL-CREW");
+      assert(crewAfter.status === 200, `referenced crew GET status ${crewAfter.status} after the refused delete`);
+      await capture(page, "18-resource-delete-in-use");
+
+      await page.click(`[data-resource-row][data-resource-id="${createdId}"]`);
+      await page.waitForSelector('[data-resource-panel="general"] [data-resource-action="delete-confirm"]', "delete action for the created resource");
+      await page.click('[data-resource-action="delete-confirm"]');
+      await page.waitForSelector("[data-resource-delete-confirm]", "created resource delete confirmation");
+      await page.click('[data-resource-action="delete"]');
+      await page.waitFor(
+        `document.querySelector('[data-resource-notice][data-state="ok"]')?.textContent?.includes("Resource deleted") ?? false`,
+        "resource deleted notice",
+      );
+      await sleep(400);
+      state = await page.evaluate(resourcesState);
+      assert(!state.rows.some((row) => row.id === createdId), "the deleted resource is still in the register");
+      const gone = await readResource(page, createdId);
+      assert(gone.status === 404, `deleted resource GET status ${gone.status} instead of 404`);
+      await capture(page, "19-resource-deleted");
+      return { inUseNotice: true, crewStatusAfterRefusal: crewAfter.status, deletedStatus: gone.status, remainingRows: state.rows.length };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
