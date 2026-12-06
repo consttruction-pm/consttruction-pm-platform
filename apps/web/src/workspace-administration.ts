@@ -97,6 +97,25 @@ export function splitActivityDuration(
   return { count: digits, unit };
 }
 
+/**
+ * Maps the stored General-tab default onto the duration units an activity can
+ * hold. ch. 12 printed p. 5 types the default in six units ("minutes, hours,
+ * days, weeks, months, or years") while the activity contract stores working days
+ * or working hours; a week, month, year or minute default would have to be
+ * converted through the Hours per Time Period factors that the Time Periods tab
+ * owns, so it returns null and the caller keeps its own starting value instead of
+ * an invented factor (Decision Register D-603).
+ */
+export function activityDurationDefault(
+  value: string,
+): { count: string; unit: "working-day" | "working-hour" } | null {
+  const parts = splitActivityDuration((value ?? "").trim().toLowerCase());
+  if (!parts.count) return null;
+  const unit =
+    parts.unit === "d" ? "working-day" : parts.unit === "h" ? "working-hour" : null;
+  return unit ? { count: parts.count, unit } : null;
+}
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -267,6 +286,13 @@ export type AdministrationPageOptions = {
   canAdmin: boolean;
   /** Tab requested by an Organization menu command; defaults to Preferences. */
   initialTab?: AdminTab;
+  /**
+   * Notifies the shell that a saved row may have changed what the rest of the
+   * product reads from these preferences — today the General tab's starting day of
+   * week and default activity duration (ch. 12 printed p. 5). Without it the shell
+   * keeps the values it read when the project opened.
+   */
+  onPreferencesSaved?: (preferences: AdminPreferences) => void;
 };
 
 function text(locale: string, en: string, fa: string): string {
@@ -3573,7 +3599,7 @@ export function mountWorkspaceAdministrationPage(
 ): void {
   if (host.dataset.administrationMounted === "true") return;
   host.dataset.administrationMounted = "true";
-  const { transport, context, locale, canAdmin } = options;
+  const { transport, context, locale, canAdmin, onPreferencesSaved } = options;
   const say = (en: string, fa: string): string => text(locale, en, fa);
   const state: PageState = {
     tab: options.initialTab ?? "preferences",
@@ -6389,6 +6415,9 @@ export function mountWorkspaceAdministrationPage(
         }
         state.preferences = result.data;
         preferenceDraft = inputFrom(result.data);
+        // Only this form can change the General tab, so this is the point where the
+        // shell's copies of the starting day and default duration go stale.
+        onPreferencesSaved?.(result.data);
         notice("ok", say("Preferences saved.", "ترجیحات ذخیره شد."));
         render();
       })();

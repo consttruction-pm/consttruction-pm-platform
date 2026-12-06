@@ -94,6 +94,7 @@ import {
   type ProfileOptions,
 } from "./workspace-profile-options.js";
 import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
+import { activityDurationDefault } from "./workspace-administration.js";
 import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
@@ -3117,6 +3118,12 @@ export type WorkspaceRendererOptions = {
   presentation?: WorkspacePresentation;
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
+  /**
+   * The Admin Preferences General tab default activity duration, stored as
+   * "<count><unit>" (ch. 12 printed p. 5). "" or an absent read leaves the Add
+   * Activity form on its own starting value.
+   */
+  activityDurationDefault?: string;
   /** Persisted dual-rail toolbar configuration for the signed-in user. */
   toolbarConfig?: ToolbarWorkspaceConfig;
   /** Persists a toolbar customization and repaints the workspace. */
@@ -3196,6 +3203,12 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     percentCompleteType: percentTypeValues.has(storedPercentType.toUpperCase()) ? storedPercentType.toUpperCase() : undefined,
     durationType: durationTypeValues.has(storedDurationType) ? storedDurationType : undefined,
   };
+  // ch. 12 printed p. 5 types "a default activity duration for new activities
+  // added in all projects" on the Admin Preferences General tab, so a new activity
+  // starts from that stored value. Only days and hours are held here; anything the
+  // Time Periods factors would have to convert keeps the form's own 1-day start
+  // (Decision Register D-603).
+  const durationDefault = activityDurationDefault(options.activityDurationDefault ?? "");
   const costAccounts = options.costAccounts ?? [];
   const storedCostAccountId = projectSummary?.default_cost_account_id ?? "";
   let costAccountOptions = [
@@ -3547,8 +3560,8 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
               <h3>${escapeHtml(t.activityCreate)}</h3>
               <label>${escapeHtml(t.activityId)} <input name="activity_id" required maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>
               <label>${escapeHtml(t.activityName)} <input name="name" required maxlength="180" autocomplete="off"></label>
-              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="1" required></label>
-              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day">${escapeHtml(t.workingDay)}</option><option value="working-hour">${escapeHtml(t.workingHour)}</option></select></label>
+              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}" required></label>
+              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>
               <label>${escapeHtml(t.activityWbs)} <select name="wbs_id" required ${state.wbsNodes.length ? "" : "disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>

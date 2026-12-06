@@ -12,6 +12,7 @@ import {
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
   WEEK_START_DAYS,
+  activityDurationDefault,
   assignFinancialPeriodCalendar,
   autoSelectedPrivileges,
   assignUserProfile,
@@ -5562,6 +5563,24 @@ test("the General tab offers only the days and units the guide prints", () => {
   assert.deepEqual(splitActivityDuration(""), { count: "", unit: "d" });
 });
 
+test("only the minutes/hours/days the activity contract can hold become a default", () => {
+  // ch. 12 printed p. 5 offers six units, but src/construction_pm/scheduling/
+  // time_duration.py admits only working-day and working-hour for an activity.
+  assert.deepEqual(activityDurationDefault("5d"), { count: "5", unit: "working-day" });
+  assert.deepEqual(activityDurationDefault("6h"), { count: "6", unit: "working-hour" });
+  assert.deepEqual(activityDurationDefault(" 7D "), { count: "7", unit: "working-day" });
+  // Weeks, months and years need the Time Periods hours-per-period factors, which
+  // the product has not implemented yet, so nothing is adopted for them.
+  assert.equal(activityDurationDefault("2w"), null);
+  assert.equal(activityDurationDefault("1mo"), null);
+  assert.equal(activityDurationDefault("1y"), null);
+  assert.equal(activityDurationDefault("45m"), null);
+  // Unset or malformed values leave the form default alone instead of guessing.
+  assert.equal(activityDurationDefault(""), null);
+  assert.equal(activityDurationDefault("d"), null);
+  assert.equal(activityDurationDefault("5days"), null);
+});
+
 test("the General tab parses from the row and reads unset on a runtime without step 37", () => {
   const stored = parsePreferences(
     preferences({
@@ -5651,6 +5670,7 @@ test("saving preferences sends the General keys and omits them for a caller with
 function generalMount(
   overrides: Record<string, unknown> = {},
   write: ApiResult<unknown> | null = null,
+  onSaved?: Parameters<typeof mountWorkspaceAdministrationPage>[1]["onPreferencesSaved"],
 ): {
   host: HTMLElement;
   calls: Call[];
@@ -5692,6 +5712,7 @@ function generalMount(
     locale: "en",
     canAdmin: true,
     initialTab: "preferences",
+    onPreferencesSaved: onSaved,
   });
   return { host, calls: stub.calls, click, fire, element, submit };
 }
@@ -5808,6 +5829,50 @@ test("a refused General save says which rule the value broke", async () => {
   );
   // The dialog keeps the typed value so the administrator can correct it.
   assert.match(mounted.host.innerHTML, /name="admin-activity-duration"[^>]*value="3"/);
+});
+
+test("the shell learns about a saved General tab and nothing about a refused one", async () => {
+  // ch. 12 printed p. 5 makes the stored values the starting point for the rest of
+  // the workspace, so the only writer of the row has to say when it changed.
+  const saved: Array<{ weekStartDay: string; defaultActivityDuration: string }> = [];
+  const mounted = generalMount(
+    { code_separator: "/", week_start_day: "saturday", default_activity_duration: "5d" },
+    null,
+    (preferences) =>
+      saved.push({
+        weekStartDay: preferences.weekStartDay,
+        defaultActivityDuration: preferences.defaultActivityDuration,
+      }),
+  );
+  await settled();
+
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-week-start", value: "sunday" }),
+  );
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-activity-duration", value: "3" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  assert.deepEqual(saved, [{ weekStartDay: "sunday", defaultActivityDuration: "3d" }]);
+
+  // A save the server refused changed nothing, so the shell keeps its old copy.
+  const refused: Array<{ weekStartDay: string }> = [];
+  const failing = generalMount({}, httpError("INVALID_ADMIN_ACTIVITY_DURATION"), (prefs) =>
+    refused.push({ weekStartDay: prefs.weekStartDay }),
+  );
+  await settled();
+  failing.fire(
+    "input",
+    failing.element([], { name: "admin-activity-duration", value: "3" }),
+  );
+  failing.submit("[data-admin-preferences-form]");
+  await settled();
+  assert.equal(failing.calls.filter((call) => call.method === "PUT").length, 1);
+  assert.deepEqual(refused, []);
 });
 
 test("a viewer reads the General tab but cannot edit it", async () => {

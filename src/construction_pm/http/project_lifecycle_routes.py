@@ -194,6 +194,7 @@ from ..administration_persistence import (
     AdministrationPreferences,
     ConsentNotice,
     DictionaryEntry,
+    split_activity_duration,
 )
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
@@ -2665,20 +2666,64 @@ class ProjectLifecycleHttpRoutes:
                     except ValueError as exc:
                         raise ValueError("INVALID_" + field_name.upper()) from exc
 
+                def administration_default_duration() -> tuple[str, str] | None:
+                    # ch. 12 printed p.5 types "a default activity duration" on the
+                    # General tab and its note says the new default "applies only to
+                    # activities added after the change; existing activities are not
+                    # affected", so this is read when a request adds an activity and
+                    # typed no duration at all — never back-filled on a stored row.
+                    # An unset preference (the empty string, D-601) and a failed read
+                    # both return None, which keeps the existing refusal.
+                    if self._administration_api is None:
+                        return None
+                    stored = self._administration_api.preferences(
+                        tenant_id=context.tenant_id,
+                        project_id=context.project_id,
+                        context=auth,
+                    ).get("default_activity_duration", "")
+                    parts = split_activity_duration(stored)
+                    if parts is None:
+                        return None
+                    count, unit = parts
+                    # The activity contract holds a duration as working days or working
+                    # hours only. A week, month, year or minute default would have to be
+                    # converted through the Hours per Time Period factors (ch. 12, Time
+                    # Periods tab), which this step does not read, so it stays unapplied
+                    # rather than being converted with an invented factor.
+                    mapped = {"d": "working-day", "h": "working-hour"}.get(unit)
+                    if mapped is None:
+                        return None
+                    return count, mapped
+
                 def build_activity(
                     activity_id: str,
                     existing: ActivityMaster | None = None,
                 ) -> ActivityMaster:
+                    admin_default = (
+                        administration_default_duration()
+                        if existing is None
+                        and "duration_value" not in payload
+                        and "duration_unit" not in payload
+                        else None
+                    )
                     duration_raw = payload.get(
                         "duration_value",
-                        existing.duration_value if existing is not None else None,
+                        admin_default[0]
+                        if admin_default is not None
+                        else existing.duration_value
+                        if existing is not None
+                        else None,
                     )
                     if isinstance(duration_raw, bool) or duration_raw is None:
                         raise ValueError("INVALID_DURATION_VALUE")
                     duration_value = Decimal(str(duration_raw))
                     duration_unit_raw = payload.get(
                         "duration_unit",
-                        existing.duration_unit.value if existing is not None else None,
+                        admin_default[1]
+                        if admin_default is not None
+                        else existing.duration_unit.value
+                        if existing is not None
+                        else None,
                     )
                     duration_unit = P6ActivityDurationUnit(duration_unit_raw)
                     raw_remaining_duration = payload.get(

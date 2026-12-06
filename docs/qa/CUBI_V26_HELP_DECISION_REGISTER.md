@@ -56,10 +56,20 @@ The stored value is one of the seven lowercase weekday keys, or the empty string
 for "not set"; p.5 says "select the day", so a value outside the seven is refused
 (`INVALID_ADMIN_WEEK_START_DAY`) rather than normalised.
 
-Status: field, validation, storage and dialog are implemented. **Open row:** the
-consumers p.5 names — the week columns of the global/project/resource calendars —
-are not yet read from this field; wiring them is the next step of Unit 6 and is
-tracked there rather than assumed done.
+Status: field, validation, storage and dialog are implemented, and the consumers
+p.5 names now read it. The calendar page reads `week_start_day` through
+`resolveWeekStartDay` on mount (`apps/web/src/workspace-calendars.ts`), and the
+value rotates both the work-week rows and the month grid — `weekOrder` reorders
+the seven headings and `buildCalendarMonth` recomputes the leading blank cells
+from the same offset, so a label stays attached to its true weekday. An unset,
+unrecognised or refused value leaves the Monday layout: the product already
+presented Monday before this field existed, and p.5 only says the administrator
+"can select a new weekday", so no starting day is invented.
+Evidence: `apps/web/src/workspace-calendars.test.ts::a stored starting day rotates
+the seven weekday columns`, `::the month grid starts its weeks on the stored day`,
+`::a starting day the window cannot read leaves the week Monday-based`, and the
+backend `tests/test_admin_general_options_v26.py::
+test_the_seven_printed_weekdays_are_the_only_choices`.
 
 ### D-603 — What does the default activity duration apply to? (Help explicit)
 
@@ -75,10 +85,30 @@ itself is quoted. Anything else, including a bare number, a bare unit, a
 fractional duration and a unit outside the six, is refused
 (`INVALID_ADMIN_ACTIVITY_DURATION`).
 
-Status: field, validation, storage and dialog are implemented. **Open row:** the
-activity-creation path does not yet read this default, and per the quoted note it
-must apply only to activities created after the change; that wiring is the next
-step of Unit 6.
+Status: implemented, with the unit set deliberately narrowed. The POST activity
+route (`src/construction_pm/http/project_lifecycle_routes.py`,
+`administration_default_duration`) applies the stored value only when a create
+body carries neither `duration_value` nor `duration_unit`, and never for a PATCH,
+which is what "existing activities are not affected" requires. The web add form
+shows the same default through `activityDurationDefault`
+(`apps/web/src/workspace-view.ts`), refreshed by `onPreferencesSaved` when the
+General tab is saved. Narrowing: `src/construction_pm/scheduling/time_duration.py`
+gives an activity only `working-day` and `working-hour`, so a `d` or `h` default is
+applied and an `m`, `w`, `mo` or `y` default is left unapplied — converting those
+would need the Hours per Time Period factors the Time Periods tab owns, and no
+factor is invented here. An explicit `null` duration still refuses, and an unset
+default still requires the caller to supply a duration.
+Evidence: `tests/test_admin_general_options_v26.py::
+test_the_stored_default_duration_becomes_a_new_activities_duration`,
+`::test_a_stored_hour_default_is_applied_as_working_hours`,
+`::test_an_unset_default_duration_still_requires_a_duration`,
+`::test_a_default_the_activity_contract_cannot_hold_is_left_unapplied`,
+`::test_the_default_never_rewrites_an_activity_that_already_exists`; web
+`workspace-administration.test.ts::only the minutes/hours/days the activity
+contract can hold become a default`, `workspace-view.test.ts::the General tab
+default duration pre-fills the add-activity form`,
+`workspace-administration.test.ts::the shell learns about a saved General tab and
+nothing about a refused one`.
 
 ### D-604 — Who may view and who may edit the General tab? (Help explicit)
 

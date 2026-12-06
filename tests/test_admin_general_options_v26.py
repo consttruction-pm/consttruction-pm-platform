@@ -516,3 +516,149 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "5d",
     )
     assert row.revision == 7
+
+
+# -- the default duration reaches the activities it is meant for ----------
+#
+# ch. 12 printed p. 5: "You can specify the default activity duration for new
+# activities added in all projects", with the note "the new default applies only
+# to activities added after the change; existing activities are not affected".
+# Those two sentences are the whole scope of these four tests (D-603).
+
+ACTIVITY_PATH = "/api/projects/preview-rps-01/p6/activities"
+
+
+def _create_activity(app, cookie: str, activity_id: str, **extra):
+    payload = {
+        "contract_version": "p6-activity-master-api.v1",
+        "activity_id": activity_id,
+        "name": "Default duration probe",
+        "wbs_id": "WBS-RPS-CIVIL",
+        **extra,
+    }
+    return _request(
+        app, "POST", ACTIVITY_PATH, body=payload, cookie=cookie
+    )
+
+
+def test_the_stored_default_duration_becomes_a_new_activities_duration(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        saved = _put(
+            runtime.app, admin.session_id, _body(expected_revision=0, default_activity_duration="3d")
+        )
+        assert saved[0] == 200, saved[1][:400]
+        status, body = _create_activity(runtime.app, admin.session_id, "A-DEF-DAY")
+        assert status == 201, body[:400]
+        activity = json.loads(body)["activity"]
+        assert (activity["duration_value"], activity["duration_unit"]) == (
+            "3",
+            "working-day",
+        )
+    finally:
+        runtime.close()
+
+
+def test_a_stored_hour_default_is_applied_as_working_hours(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, default_activity_duration="6h"),
+        )
+        status, body = _create_activity(runtime.app, admin.session_id, "A-DEF-HOUR")
+        assert status == 201, body[:400]
+        activity = json.loads(body)["activity"]
+        assert (activity["duration_value"], activity["duration_unit"]) == (
+            "6",
+            "working-hour",
+        )
+    finally:
+        runtime.close()
+
+
+def test_an_unset_default_duration_still_requires_a_duration(tmp_path: Path) -> None:
+    """No printed starting value (D-601), so an unset field changes nothing."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _create_activity(runtime.app, admin.session_id, "A-NO-DEF")
+        assert status == 400, body[:400]
+        assert "duration" in json.loads(body).get("code", "").lower()
+    finally:
+        runtime.close()
+
+
+def test_a_default_the_activity_contract_cannot_hold_is_left_unapplied(
+    tmp_path: Path,
+) -> None:
+    """A week/month/year/minute default needs the Time Periods conversion factors.
+
+    The activity contract stores working days or working hours, and ch. 12's Time
+    Periods tab is the page that prints the factors ("The values specified for
+    Hours per Time Period are used to convert hours to other time increments").
+    Until that tab is implemented the stored default is deliberately not applied
+    with an invented factor, so the create request is refused exactly as an unset
+    one is.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        revision = 0
+        for stored in ("2w", "1mo", "1y", "45m"):
+            saved = _put(
+                runtime.app,
+                admin.session_id,
+                _body(expected_revision=revision, default_activity_duration=stored),
+            )
+            assert saved[0] == 200, (stored, saved[1][:400])
+            revision = json.loads(saved[1])["revision"]
+            status, body = _create_activity(
+                runtime.app, admin.session_id, f"A-UNAPPLIED-{stored}"
+            )
+            assert status == 400, (stored, body[:400])
+    finally:
+        runtime.close()
+
+
+def _activity_row(app, cookie: str, activity_id: str) -> dict:
+    """Read one activity through the list route the web table uses."""
+
+    status, body = _request(app, "GET", ACTIVITY_PATH, cookie=cookie)
+    assert status == 200, body[:400]
+    return next(
+        item["activity"]
+        for item in json.loads(body)["activities"]
+        if item["activity"]["activity_id"] == activity_id
+    )
+
+
+def test_the_default_never_rewrites_an_activity_that_already_exists(
+    tmp_path: Path,
+) -> None:
+    """ch. 12 printed p. 5 note: "existing activities are not affected"."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        stored = _activity_row(runtime.app, admin.session_id, "A140")
+        saved = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, default_activity_duration="3d"),
+        )
+        assert saved[0] == 200, saved[1][:400]
+        current = _activity_row(runtime.app, admin.session_id, "A140")
+        assert (current["duration_value"], current["duration_unit"]) == (
+            stored["duration_value"],
+            stored["duration_unit"],
+        )
+    finally:
+        runtime.close()

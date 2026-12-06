@@ -15,7 +15,11 @@ type RenderContainer = {
   querySelectorAll: () => HTMLElement[];
 };
 
-function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
+function render(
+  locale: "en" | "fa",
+  activeMenu: WorkspaceMenuKey,
+  extra?: Parameters<typeof renderMainWorkspace>[2],
+): string {
   const state = {
     ...createWorkspaceState(
       { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
@@ -27,9 +31,30 @@ function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
     innerHTML: "",
     querySelectorAll: () => [],
   };
-  renderMainWorkspace(container as unknown as HTMLElement, state);
+  renderMainWorkspace(container as unknown as HTMLElement, state, extra);
   return container.innerHTML;
 }
+
+test("the General tab default duration pre-fills the add-activity form", () => {
+  // ch. 12 printed p. 5: the default "applies only to activities added after the
+  // change", so it belongs on the create form and not on any stored activity.
+  const unitSelect = (html: string) =>
+    html.match(/<select name="duration_unit">[\s\S]*?<\/select>/)?.[0] ?? "";
+
+  const days = render("en", "schedule", { activityDurationDefault: "5d" });
+  assert.match(days, /name="duration_value"[^>]*value="5"/);
+  assert.match(unitSelect(days), /<option value="working-day" selected>/);
+  const hours = render("en", "schedule", { activityDurationDefault: "6h" });
+  assert.match(hours, /name="duration_value"[^>]*value="6"/);
+  assert.match(unitSelect(hours), /<option value="working-hour" selected>/);
+  // An unset default, or a unit the activity contract cannot hold, leaves the
+  // plain starting value alone rather than inventing a conversion (D-603).
+  for (const stored of ["", "2w", "1mo", "1y", "45m", "nonsense"]) {
+    const html = render("en", "schedule", { activityDurationDefault: stored });
+    assert.match(html, /name="duration_value"[^>]*value="1"/);
+    assert.ok(!unitSelect(html).includes("selected"), stored);
+  }
+});
 
 test("workspace shell uses the canonical CUBI logo and focused module layout contracts", () => {
   for (const menu of ["project", "wbs", "schedule", "progress", "resources", "assignments", "roles", "calendars", "cost", "expenses", "documents", "reports", "tracking", "issues", "risks", "thresholds", "control", "settings", "administration", "exchange", "backup"] as const) {

@@ -60,6 +60,26 @@ WEEK_START_DAYS = (
 # mo, y (RATE_UNITS), so a stored duration is "<count><unit>".
 ACTIVITY_DURATION_UNITS = ("m", "h", "d", "w", "mo", "y")
 
+
+def split_activity_duration(value: object) -> tuple[str, str] | None:
+    """Split a stored General-tab default duration into (count, unit).
+
+    ch.12 printed p.5 types the default "in minutes, hours, days, weeks, months,
+    or years" and its note makes it the duration of activities added after the
+    change, so a consumer needs the count and the unit separately. ``None`` means
+    there is nothing to apply: the empty string the field stores while unset
+    (D-601), and any value the General tab would not have accepted, both leave the
+    caller's own behaviour untouched rather than guessing a duration.
+    """
+    if not isinstance(value, str) or value == "":
+        return None
+    digits = "".join(takewhile(str.isdigit, value))
+    unit = value[len(digits):]
+    if not digits or unit not in ACTIVITY_DURATION_UNITS:
+        return None
+    return digits, unit
+
+
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
 
 DICTIONARY_CODES = (
@@ -390,13 +410,10 @@ class AdministrationPreferences:
         duration = self.default_activity_duration
         if not isinstance(duration, str):
             raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
-        if duration != "":
+        if duration != "" and split_activity_duration(duration) is None:
             # p.5 step 3 types a duration "in minutes, hours, days, weeks, months, or
             # years", so the stored form is a whole count and one of those six units.
-            digits = "".join(takewhile(str.isdigit, duration))
-            unit = duration[len(digits):]
-            if not digits or unit not in ACTIVITY_DURATION_UNITS:
-                raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
+            raise AdministrationPersistenceError("INVALID_ADMIN_ACTIVITY_DURATION")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
