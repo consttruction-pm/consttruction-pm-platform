@@ -5129,16 +5129,37 @@ test("the refusal messages repeat the printed rule", () => {
 });
 
 /** The Administration mount, with a consent register that behaves like the store. */
-function consentMount(options: { consentRead?: ApiResult<unknown> } = {}): {
+function consentMount(
+  options: { consentRead?: ApiResult<unknown>; enabled?: Record<string, string> } = {},
+): {
   transport: ApiTransport;
   calls: Call[];
 } {
   const base = mountTransport();
   const calls: Call[] = [];
-  let notices = (consentNoticesDto().notices as Record<string, unknown>[]).map((row) => ({
-    ...row,
-  }));
+  let notices: Record<string, unknown>[] = (
+    consentNoticesDto().notices as Record<string, unknown>[]
+  ).map((row) => {
+    const type = String(row.consent_type);
+    const message = options.enabled?.[type];
+    // A configured notice is the revision 1 row the store returns, not a draft.
+    return message === undefined
+      ? { ...row }
+      : {
+          ...row,
+          message,
+          is_enabled: true,
+          text_hash: "d".repeat(32),
+          revision: 1,
+          updated_at: "2026-12-06T12:00:00+00:00",
+          updated_by: "preview-admin",
+        };
+  });
   let acceptance = consentAcceptanceDto() as Record<string, unknown>;
+  // The logged-in user's own answers, the same two states the store keeps (D-502).
+  const myAnswers: Record<string, string> = {};
+  const noticeOf = (type: string): Record<string, unknown> | undefined =>
+    notices.find((item) => item.consent_type === type);
   const baseTransport = base.transport as unknown as Record<
     string,
     (path: string, body?: unknown, ctx?: ProjectContext, key?: string) => Promise<ApiResult<unknown>>
@@ -5156,10 +5177,63 @@ function consentMount(options: { consentRead?: ApiResult<unknown> } = {}): {
       if (method === "get" && path.startsWith(`${CONSENT_BASE}/acceptance`)) {
         return { ok: true, data: acceptance };
       }
+      if (method === "get" && path.startsWith(`${CONSENT_BASE}/status`)) {
+        const type = new URLSearchParams(path.slice(path.indexOf("?") + 1)).get("consent_type");
+        const row = type ? noticeOf(type) : undefined;
+        if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            consent_type: row.consent_type,
+            label: row.label,
+            required: row.is_enabled === true,
+            status: myAnswers[String(row.consent_type)] ?? CONSENT_STATUS_NOT_RESPONDED,
+            accepted: myAnswers[String(row.consent_type)] === "accepted",
+            message: row.message,
+            revision: row.revision,
+            text_hash: row.text_hash,
+          },
+        };
+      }
+      if (method === "post" && path === `${CONSENT_BASE}/answer`) {
+        const payload = (body ?? {}) as Record<string, unknown>;
+        const type = String(payload.consent_type ?? "");
+        const row = noticeOf(type);
+        if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
+        // p.38: only an enabled notice is shown, so a disabled type has no answer.
+        if (row.is_enabled !== true) return httpError("ADMIN_CONSENT_NOTICE_DISABLED");
+        myAnswers[type] = String(payload.decision ?? "");
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            consent_type: type,
+            user_id: "U-1",
+            decision: payload.decision,
+            responded_at: "2026-12-06T12:00:00+00:00",
+            responded_by: "U-1",
+            accepted_text_hash: row.text_hash,
+          },
+        };
+      }
+      if (method === "post" && path === `${CONSENT_BASE}/forget`) {
+        const types = Object.keys(myAnswers);
+        for (const type of types) delete myAnswers[type];
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            withdrawn: true,
+            consent_types: types,
+            scope: "all",
+          },
+        };
+      }
       if (method === "put") {
         const type = path.slice(`${CONSENT_BASE}/`.length);
         const payload = (body ?? {}) as Record<string, unknown>;
-        const row = notices.find((item) => item.consent_type === type);
+        const row = noticeOf(type);
         if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
         const stored = {
           ...row,
@@ -5172,6 +5246,8 @@ function consentMount(options: { consentRead?: ApiResult<unknown> } = {}): {
         };
         notices = notices.map((item) => (item.consent_type === type ? stored : item));
         acceptance = { ...consentAcceptanceDto(), consent_type: type };
+        // Editing the text is what makes an earlier answer lapse (p. 38).
+        if (String(row.message) !== String(stored.message)) delete myAnswers[type];
         return { ok: true, data: { contract_version: ADMIN_API_VERSION, ...stored } };
       }
       if (method === "post" && path === `${CONSENT_BASE}/forget-all`) {
@@ -5338,4 +5414,114 @@ test("a database without the consent register says so and keeps Administration o
   );
   // An optional read: the rest of the window is still usable.
   assert.match(host.innerHTML, /data-admin-tab="preferences"/);
+});
+
+test("an enabled notice is the one the user is asked about (p. 38, p. 112)", async () => {
+  const { host, clickAttr, change, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: consentMount().transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+
+  // Nothing is configured yet, so the panel says the user is not asked and offers no
+  // answer button — p.38 only shows a notice of an enabled type.
+  assert.match(host.innerHTML, /data-admin-consent-mine/);
+  assert.match(host.innerHTML, /you are not asked for this type/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-answer/);
+
+  clickAttr("[data-admin-action]", { adminAction: "modify-consent" });
+  await settled();
+  change({ name: "admin-consent-message", value: "Accept before you add a resource." });
+  change({ name: "admin-consent-enabled", checked: true });
+  submit("[data-admin-consent-form]");
+  await settled();
+
+  // Preview (D-507): the panel repeats the stored text, which is what the user sees.
+  assert.match(host.innerHTML, /data-admin-consent-preview/);
+  assert.match(host.innerHTML, /Accept before you add a resource\./);
+  assert.match(host.innerHTML, /data-admin-consent-answer="add_resources"/);
+  assert.match(host.innerHTML, /data-admin-consent-decision="rejected"/);
+});
+
+test("the user's own answer is recorded, and withdrawn across the types (p. 112)", async () => {
+  const stub = consentMount({ enabled: { add_resources: "Accept before you add a resource." } });
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+  assert.match(host.innerHTML, /Your status: Not Responded/);
+
+  clickAttr("[data-admin-consent-answer]", {
+    adminConsentAnswer: "add_resources",
+    adminConsentDecision: "accepted",
+  });
+  await settled();
+
+  const answer = stub.calls.find((call) => call.path === `${CONSENT_BASE}/answer`);
+  assert.deepEqual(answer?.body, { consent_type: "add_resources", decision: "accepted" });
+  assert.match(host.innerHTML, /You accepted this consent notice/);
+  assert.match(host.innerHTML, /Your status: Accepted/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-action]", { adminAction: "forget-my-consent" });
+  await settled();
+
+  // p.112 withdraws "your previous agreements to consent notices", so no type is sent.
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method === "POST")
+      .map((call) => [call.path, call.body]),
+    [[`${CONSENT_BASE}/forget`, {}]],
+  );
+  assert.match(host.innerHTML, /withdrawn for 1 consent notice type\(s\)/);
+  assert.match(host.innerHTML, /Your status: Not Responded/);
+  // The panel is read back, so what it shows is the register's answer and not the
+  // click's hope: the withdrawal left the user with no current answer.
+  assert.ok(stub.calls.some((call) => call.path.startsWith(`${CONSENT_BASE}/status`)));
+});
+
+test("a member answers their own notice without any administrator control", async () => {
+  const stub = consentMount({ enabled: { login_page: "Accept before you log in." } });
+  const { host, clickAttr, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "consent",
+  });
+  await settled();
+
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="modify-consent"/);
+  // p.2 step 3 selects the type; the user's own answer follows that selection.
+  change(
+    element(["[data-admin-consent-type]"], {
+      name: "admin-consent-type",
+      dataset: { adminConsentType: "login_page" },
+      checked: true,
+    }),
+  );
+  await settled();
+  assert.match(host.innerHTML, /data-admin-consent-answer="login_page"/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-answer="add_resources"/);
+
+  clickAttr("[data-admin-consent-answer]", {
+    adminConsentAnswer: "login_page",
+    adminConsentDecision: "rejected",
+  });
+  await settled();
+
+  const answer = stub.calls.find((call) => call.path === `${CONSENT_BASE}/answer`);
+  assert.deepEqual(answer?.body, { consent_type: "login_page", decision: "rejected" });
+  assert.match(host.innerHTML, /You declined this consent notice/);
+  assert.match(host.innerHTML, /Your status: Rejected/);
 });

@@ -3298,6 +3298,14 @@ type PageState = {
   /** The Consent Message area and the checkbox, as edited but not yet saved. */
   consentDraft: ConsentNoticeDraft;
   consentNoticeMode: "browse" | "edit";
+  /**
+   * The logged-in user's own answer for the selected type. ch.14 printed p.112 puts
+   * Accept, Decline and Forget User Acceptance on User Preferences > Personal
+   * Information, and the same page prints the withdrawal as clearing "your previous
+   * agreements to consent notices" — the user's own answers, not an audit row.
+   */
+  consentMine: ConsentGate | null;
+  consentMineError: string | null;
   /** ch.12 printed p.3: the Status of User Acceptance tab of the selected type. */
   consentAcceptance: ConsentAcceptanceView | null;
   consentAcceptanceType: string;
@@ -3535,6 +3543,8 @@ export function mountWorkspaceAdministrationPage(
     consentSelected: CONSENT_TYPES[0],
     consentDraft: { consentType: CONSENT_TYPES[0], message: "", isEnabled: false },
     consentNoticeMode: "browse",
+    consentMine: null,
+    consentMineError: null,
     consentAcceptance: null,
     consentAcceptanceType: CONSENT_TYPES[0],
     consentAcceptanceError: null,
@@ -3692,6 +3702,10 @@ export function mountWorkspaceAdministrationPage(
     if (state.tab === "categories") await loadCategories();
     if (state.tab === "currencies") await refreshConversion();
     if (state.tab === "consent-status") await showConsentAcceptance(state.consentAcceptanceType);
+    // The same tab shows the administrator their own answer, because p.112 keeps it
+    // on the user's Personal Information tab; a register that could not be read has
+    // no gate to read either.
+    if (state.tab === "consent" && !state.consentError) await showMyConsent(state.consentSelected);
     render();
   }
 
@@ -3737,6 +3751,18 @@ export function mountWorkspaceAdministrationPage(
     } else {
       state.consentAcceptance = null;
       state.consentAcceptanceError = result.error.code;
+    }
+  }
+
+  /** Read the user's own answer for one type, the way p.112 shows it. */
+  async function showMyConsent(consentType: string): Promise<void> {
+    const result = await loadConsentStatus(transport, context, consentType);
+    if (result.ok) {
+      state.consentMine = result.data;
+      state.consentMineError = null;
+    } else {
+      state.consentMine = null;
+      state.consentMineError = result.error.code;
     }
   }
 
@@ -4766,6 +4792,33 @@ export function mountWorkspaceAdministrationPage(
       <label class="cp-report-field"><input type="checkbox" name="admin-consent-enabled" data-admin-consent-enabled ${saving.isEnabled ? "checked" : ""} ${editing ? disabled : `${disabled} disabled`}> ${escapeHtml(say("Enable Consent Notice", "فعال‌سازی اعلام رضایت"))}</label>
       <div class="cp-calendar-panel-actions">${canAdmin ? (editing ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save notice", "ذخیره پیام"))}</button><button type="button" data-admin-action="cancel-consent">${escapeHtml(say("Cancel", "لغو"))}</button>` : `<button type="button" data-admin-action="modify-consent" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Modify", "تغییر"))}</button>`) : ""}<span data-admin-consent-meta>${escapeHtml(say("Revision", "نسخه"))} ${selected.revision}${selected.updatedBy ? ` · ${escapeHtml(selected.updatedBy)}` : ""}</span></div>
     </form>`;
+    // ch.14 printed p.112: the same notice is answered by the user on their own
+    // Personal Information tab, and Preview (D-507) means the user sees exactly the
+    // stored text, so the panel repeats that text instead of summarising it.
+    const mine = state.consentMine;
+    const minePanel = state.consentMineError
+      ? `<p class="cp-register-notice" role="alert" data-admin-consent-mine-error>${escapeHtml(
+        `${say("Your own consent status could not be read", "وضعیت رضایت شما خوانده نشد")} — ${consentFailure(say, state.consentMineError)}`,
+      )}</p>`
+      : mine && mine.consentType === selected.consentType
+        ? `<div class="cp-security-detail" data-admin-consent-mine>
+          <p class="cp-register-notice" data-admin-consent-preview>${escapeHtml(
+            mine.message
+            || say(
+              "No consent message is stored for this type yet.",
+              "هنوز برای این نوع متنی ذخیره نشده است.",
+            ),
+          )}</p>
+          <p data-admin-consent-mine-status>${escapeHtml(say("Your status", "وضعیت شما"))}: ${escapeHtml(consentStatusText(say, mine.status))}${mine.required ? "" : ` · ${escapeHtml(say("you are not asked for this type", "این نوع از شما پرسیده نمی‌شود"))}`}</p>
+          <div class="cp-calendar-panel-actions">${mine.required ? `<button type="button" data-admin-consent-answer="${escapeHtml(mine.consentType)}" data-admin-consent-decision="accepted" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Accept", "پذیرش"))}</button><button type="button" data-admin-consent-answer="${escapeHtml(mine.consentType)}" data-admin-consent-decision="rejected" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Decline", "رد"))}</button>` : ""}<button type="button" data-admin-action="forget-my-consent" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Forget User Acceptance", "فراموش کردن پذیرش کاربر"))}</button></div>
+          <p class="cp-register-notice">${escapeHtml(
+            say(
+              "Forget User Acceptance withdraws your previous agreements to consent notices (Ch. 14, p. 112), and refusing the login notice denies access to P6 Professional (Getting Started, p. 1).",
+              "«فراموش کردن پذیرش کاربر» توافق‌های قبلی شما را برمی‌دارد (باب ۱۴، ص ۱۱۲)، و رد کردن اعلام رضایت صفحهٔ ورود دسترسی به P6 Professional را می‌بندد (شروع، ص ۱).",
+            ),
+          )}</p>
+        </div>`
+        : "";
     return `<p class="cp-register-notice" data-admin-consent-hint>${escapeHtml(
       say(
         "Once a user has accepted a consent notice type, they will no longer see that notice unless the text has been modified since they accepted it (Ch. 14, p. 38).",
@@ -4774,6 +4827,7 @@ export function mountWorkspaceAdministrationPage(
     )}</p>
     <div class="cp-register-filters"><ul data-admin-consent-list>${list}</ul></div>
     ${form}
+    ${minePanel}
     <p class="cp-register-notice">${escapeHtml(
       selected.revision === 0
         ? say(
@@ -4971,6 +5025,10 @@ export function mountWorkspaceAdministrationPage(
       if (tab === "currencies") void refreshConversion().then(render);
       if (tab === "consent-status" && !state.consentAcceptance) {
         void showConsentAcceptance(state.consentAcceptanceType).then(render);
+      }
+      if (tab === "consent" && !state.consentMine && !state.consentError) {
+        // p.112: the user's own answer is read for the type the list selects.
+        void showMyConsent(state.consentSelected).then(render);
       }
       render();
       return;
@@ -5280,6 +5338,45 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    const consentAnswerRow = target.closest<HTMLElement>("[data-admin-consent-answer]")?.dataset;
+    if (consentAnswerRow?.adminConsentAnswer && consentAnswerRow.adminConsentDecision) {
+      // ch.14 printed p.112: Accept and Decline are the user's own answers, not an
+      // administrator command, so the panel offers them whatever the role is.
+      const consentType = consentAnswerRow.adminConsentAnswer;
+      const decision = consentAnswerRow.adminConsentDecision === "accepted"
+        ? "accepted"
+        : "rejected";
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await recordConsentAnswer(transport, context, consentType, decision);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Your consent answer was not recorded", "پاسخ رضایت شما ثبت نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await showMyConsent(consentType);
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          decision === "accepted"
+            ? say(
+                "You accepted this consent notice (p. 112). If the text is edited later, the notice asks you again (p. 38).",
+                "این اعلام رضایت را پذیرفتید (ص ۱۱۲). اگر بعداً متن تغییر کند، پیام دوباره از شما می‌پرسد (ص ۳۸).",
+              )
+            : say(
+                "You declined this consent notice; the status tab lists you as Rejected (p. 168).",
+                "این اعلام رضایت را رد کردید؛ تب وضعیت شما را «رد شده» نشان می‌دهد (ص ۱۶۸).",
+              ),
+        );
+        await showMyConsent(consentType);
+        render();
+      })();
+      return;
+    }
     const calendarEdit = target.closest<HTMLElement>("[data-admin-calendar-edit]")?.dataset
       .adminCalendarEdit;
     if (calendarEdit) {
@@ -5581,6 +5678,32 @@ export function mountWorkspaceAdministrationPage(
       primeConsentDraft();
       state.notice = null;
       render();
+    } else if (action === "forget-my-consent") {
+      // p.112 withdraws "your previous agreements to consent notices" in the plural,
+      // so no type is named: every answer of this user goes back to Not Responded.
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await forgetConsentAnswer(transport, context);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Your consent answers were not withdrawn", "پاسخ‌های رضایت شما پس گرفته نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            `Your acceptance was withdrawn for ${result.data.consentTypes.length} consent notice type(s) (p. 112).`,
+            `پذیرش شما برای ${result.data.consentTypes.length} نوع اعلام رضایت پس گرفته شد (ص ۱۱۲).`,
+          ),
+        );
+        await showMyConsent(state.consentSelected);
+        render();
+      })();
     } else if (action === "cancel-consent") {
       state.consentNoticeMode = "browse";
       primeConsentDraft();
@@ -5760,6 +5883,9 @@ export function mountWorkspaceAdministrationPage(
         state.consentNoticeMode = "browse";
         primeConsentDraft();
         state.notice = null;
+        // Each type holds its own notice, so the user's answer shown below the form
+        // belongs to the type that was just selected (p.112).
+        if (!state.consentError) void showMyConsent(chosen).then(render);
         render();
         break;
       }
@@ -6031,6 +6157,10 @@ export function mountWorkspaceAdministrationPage(
           ),
         );
         await reloadConsentNotices();
+        // p.38: editing the text sends every user back to the dialog, the viewer
+        // included, so the panel's own status is read again rather than kept.
+        await showMyConsent(state.consentSelected);
+        render();
       })();
       return;
     }
