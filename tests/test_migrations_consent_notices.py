@@ -70,10 +70,10 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 37 (the General tab columns) and 38 (the Options-tab document security
-    # column) follow the consent register, so a database recorded through step 35 now
-    # applies all three of them.
-    assert [step["version"] for step in report.applied] == [36, 37, 38]
+    # Steps 37 (the General tab columns), 38 (the Options-tab document security
+    # column) and 39 (the Options-tab Exception Site List) follow the consent
+    # register, so a database recorded through step 35 now applies all four of them.
+    assert [step["version"] for step in report.applied] == [36, 37, 38, 39]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))
     for relation in _REGISTERS:

@@ -676,6 +676,29 @@ def _initialize_document_security(connection: Any) -> None:
             raise
 
 
+def _initialize_exception_sites(connection: Any) -> None:
+    """Add the Options-tab Exception Site List to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 4 gives the tab its list ("Marked websites are
+    launchable by users"), and ch. 14 printed p. 62 repeats the same field
+    definitions. The rows are a list of templates rather than one scalar, so the
+    column holds the tab's order as a JSON array with "[]" for the administrator who
+    has no list at all - the state that launches nothing. Every recorded step up to 38
+    predates the column, and a recorded step is never replayed, so a deployed database
+    would answer ``/administration/preferences`` with a missing-column error. Same
+    shape as step 38: additive, idempotent, no data loss.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS exception_sites TEXT NOT NULL DEFAULT '[]'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -898,6 +921,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-document-security",
         1,
         _initialize_document_security,
+    ),
+    MigrationStep(
+        39,
+        "project-administration-exception-sites",
+        1,
+        _initialize_exception_sites,
     ),
 )
 

@@ -5,7 +5,7 @@ step 2 "Click the General tab, then type a new code separator character in the
 Code Separator section", step 3 "In the Starting Day of Week section, select the
 day on which you want the workweek to begin", and "In the Activity Duration
 section, type a default activity duration in minutes, hours, days, weeks, months,
-or years". The field definitions (ch. 14 printed p. 71) add the scope: the
+or years". The field definitions (ch. 14 printed p. 72) add the scope: the
 separator is "the character that separates cost account and activity codes to
 indicate hierarchy levels", and the week start is "the first day of the week for
 global, project, and resource calendars" - a note on p. 5 repeats that it "applies
@@ -18,10 +18,12 @@ D-601/D-602/D-603/D-604).
 The route-level tests drive the same HTTP surface the web client uses, so every
 assertion is a behaviour an administrator can observe in the dialog box.
 
-The end of the file covers the same dialog's Options tab, whose only field this unit
-implements is Invalid document types: ch. 12 printed p. 3 "type a comma-separated list
-of file types in the Invalid document types field", defined in ch. 14 printed p. 108 as
-the types "P6 Professional should not accept for upload of documents" (D-606).
+The end of the file covers the same dialog's Options tab. Two of its printed fields
+are implemented: Invalid document types - ch. 12 printed p. 3 "type a comma-separated
+list of file types in the Invalid document types field", defined in ch. 14 printed
+p. 108 as the types "P6 Professional should not accept for upload of documents"
+(D-606) - and the Exception Site List of ch. 12 printed p. 4, whose rows are stored,
+read back and refused here (D-607).
 """
 
 from __future__ import annotations
@@ -433,6 +435,8 @@ def test_the_sqlite_store_converges_a_database_predating_the_general_tab(
     assert (before.code_separator, before.week_start_day) == ("", "")
     # Migration step 38's column converges in the same open, unset rather than 404.
     assert before.invalid_document_types == ""
+    # Step 39's site column converges on the empty list, which launches nothing.
+    assert before.exception_sites == ()
     assert (before.revision, before.view_currency, before.password_policy_enabled) == (
         4,
         "EUR",
@@ -485,6 +489,13 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         week_start_day="saturday",
         default_activity_duration="5d",
         invalid_document_types=".exe, .js",
+        # The shape a preferences dialog posts: a marked row as the tab's pair, a bare
+        # string as an unmarked row (ch. 12 printed p. 4: "Marked websites are
+        # launchable by users").
+        exception_sites=[
+            {"template": "https://*.magnacorp.com", "is_launchable": True},
+            "https://www.magnacorp.com/document",
+        ],
     )
     connection = FakeConnection(Result(rowcount=1), Result(), Result(rowcount=1))
 
@@ -498,10 +509,17 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "week_start_day",
         "default_activity_duration",
         "invalid_document_types",
+        "exception_sites",
     ):
         assert column in insert_sql, column
     assert insert_params[9:14] == (0, "/", "saturday", "5d", ".exe, .js")
-    assert insert_params[17] == 0  # the CAS revision
+    # The list is stored as one array in the tab's own order, with every row normalized
+    # to the same {"template", "is_launchable"} shape.
+    assert json.loads(insert_params[14]) == [
+        {"template": "https://*.magnacorp.com", "is_launchable": True},
+        {"template": "https://www.magnacorp.com/document", "is_launchable": False},
+    ]
+    assert insert_params[18] == 0  # the CAS revision
 
     reader = FakeConnection(
         Result(
@@ -519,6 +537,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     "saturday",
                     "5d",
                     ".exe,.js",
+                    '[{"template":"https://*.magnacorp.com","is_launchable":true}]',
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
@@ -530,12 +549,16 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     select_sql = reader.calls[0][0]
     assert "code_separator, week_start_day" in select_sql
     assert "default_activity_duration, invalid_document_types" in select_sql
+    assert "exception_sites, revision" in select_sql
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
         "saturday",
         "5d",
     )
     assert row.invalid_document_types == ".exe,.js"
+    assert [(site.template, site.is_launchable) for site in row.exception_sites] == [
+        ("https://*.magnacorp.com", True)
+    ]
     assert row.revision == 7
 
 
@@ -924,5 +947,200 @@ def test_an_unset_list_and_an_unmatchable_type_block_nothing(tmp_path: Path) -> 
             filename="still-open.csv",
         )
         assert still_allowed[0] == 201, still_allowed[2][:300]
+    finally:
+        runtime.close()
+
+
+# -- the Exception Site List of the same tab (ch. 12 printed p. 4, D-607) --
+#
+# The printed tab is one template per row plus its checkbox, and p. 4 prints two rules
+# for a template: it "must begin with one of the following: https:// http:// ftps://
+# ftp:// mailto: telnet:" and "Site list paths cannot contain spaces. Use %20 in place
+# of a space." Everything below is the storage of those rows through the same
+# preferences surface the dialog uses; the launchable check itself is
+# tests/test_exception_sites_v26.py.
+
+_PRINTED_LIST = [
+    {"template": "https://*.magnacorp.com", "is_launchable": True},
+    {"template": "https://apps.magnacorp.com", "is_launchable": False},
+]
+
+
+def _preferences(runtime, session_id: str) -> dict:
+    status, body = _request(
+        runtime.app, "GET", f"{BASE}/preferences", cookie=session_id
+    )
+    assert status == 200, body[:300]
+    return json.loads(body)
+
+
+def test_the_site_list_round_trips_in_the_tabs_own_order(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=_PRINTED_LIST),
+        )
+        assert status == 200, body[:400]
+        # The dialog's list is sortable, so what comes back is what was typed, in
+        # order, with each row's checkbox.
+        assert json.loads(body)["exception_sites"] == _PRINTED_LIST
+        assert _preferences(runtime, admin.session_id)["exception_sites"] == _PRINTED_LIST
+    finally:
+        runtime.close()
+
+
+def test_a_bare_template_is_stored_as_an_unmarked_row(tmp_path: Path) -> None:
+    """"Checkbox: Marked websites are launchable by users" - a row with no checkbox is
+    a row that launches nothing, which is the state a bare template is typed into."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=["https://www.magnacorp.com/document"]),
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["exception_sites"] == [
+            {"template": "https://www.magnacorp.com/document", "is_launchable": False}
+        ]
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "www.magnacorp.com/document",  # no printed scheme
+        "file:///share/documents",  # a scheme p. 4 does not list
+        "https://www.magnacorp.com/Rice B/1MCSbdcXKQ",  # a path with a space
+        "",  # nothing was typed
+    ],
+)
+def test_a_template_the_field_would_not_have_accepted_is_refused(
+    tmp_path: Path, template: str
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=[{"template": template}]),
+        )
+        assert status == 400, body[:300]
+        assert json.loads(body)["code"] == "INVALID_ADMIN_SITE_TEMPLATE"
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "https://www.magnacorp.com",  # a typed string where the tab keeps a list
+        [{"template": "https://a.example", "is_launchable": "yes"}],  # not a checkbox
+        [42],  # not a row at all
+    ],
+)
+def test_a_payload_that_is_not_a_site_list_is_refused(
+    tmp_path: Path, payload: object
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=payload),
+        )
+        assert status == 400, body[:300]
+        assert json.loads(body)["code"] == "INVALID_ADMIN_SITE_TEMPLATE"
+    finally:
+        runtime.close()
+
+
+def test_a_write_that_never_mentions_the_list_keeps_the_stored_rows(
+    tmp_path: Path,
+) -> None:
+    """A General-tab save comes from a dialog without the site control, so it must not
+    clear the list (the same keep rule the document type list follows)."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        first = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=_PRINTED_LIST),
+        )
+        assert first[0] == 200, first[1][:300]
+        second = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=json.loads(first[1])["revision"],
+                week_start_day="sunday",
+            ),
+        )
+        assert second[0] == 200, second[1][:300]
+        assert json.loads(second[1])["exception_sites"] == _PRINTED_LIST
+    finally:
+        runtime.close()
+
+
+def test_an_empty_list_clears_the_stored_rows(tmp_path: Path) -> None:
+    """An explicit empty list is the tab with its rows deleted, not a dialog that left
+    the control out, so it stores the empty array that launches nothing."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        first = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=_PRINTED_LIST),
+        )
+        assert first[0] == 200, first[1][:300]
+        second = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=json.loads(first[1])["revision"], exception_sites=[]),
+        )
+        assert second[0] == 200, second[1][:300]
+        assert json.loads(second[1])["exception_sites"] == []
+        assert _preferences(runtime, admin.session_id)["exception_sites"] == []
+    finally:
+        runtime.close()
+
+
+def test_choosing_a_view_currency_keeps_the_site_list(tmp_path: Path) -> None:
+    """Admin, Currencies writes the same preferences row, so the site rows ride along
+    with it instead of being dropped."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        saved = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, exception_sites=_PRINTED_LIST),
+        )
+        assert saved[0] == 200, saved[1][:300]
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/preferences/view-currency",
+            body={
+                "currency_id": "USD",
+                "expected_revision": json.loads(saved[1])["revision"],
+            },
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:300]
+        assert _preferences(runtime, admin.session_id)["exception_sites"] == _PRINTED_LIST
     finally:
         runtime.close()

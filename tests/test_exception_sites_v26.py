@@ -27,8 +27,11 @@ from construction_pm.exception_sites import (
     SITE_TEMPLATE_SCHEMES,
     ExceptionSite,
     normalize_site_template,
+    parse_exception_sites,
     resolve_site_launchable,
     site_template_matches,
+    sites_from_json,
+    sites_to_json,
 )
 
 
@@ -162,3 +165,76 @@ def test_an_unmarked_wildcard_overrides_nothing() -> None:
     # The marked exact row still launches; the unmarked wildcard adds nothing.
     assert resolve_site_launchable(sites, "https://apps.magnacorp.com")
     assert not resolve_site_launchable(sites, "https://www.magnacorp.com")
+
+
+# -- storing the list so the tab can be reopened with its rows ------------
+
+
+def test_the_stored_array_keeps_the_rows_and_their_checkboxes() -> None:
+    """The list is sortable, so the array holds the rows in the order they are shown."""
+
+    sites = (
+        ExceptionSite("https://*.magnacorp.com", True),
+        ExceptionSite("https://apps.magnacorp.com", False),
+    )
+    assert sites_from_json(sites_to_json(sites)) == sites
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "https://www.magnacorp.com/document",
+        {"template": "https://www.magnacorp.com/document"},
+        {"template": "https://www.magnacorp.com/document", "is_launchable": False},
+    ],
+)
+def test_a_row_typed_as_a_bare_template_is_an_unmarked_row(entry: object) -> None:
+    assert parse_exception_sites([entry]) == (
+        ExceptionSite("https://www.magnacorp.com/document", False),
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://www.magnacorp.com",
+        [{"template": "https://a.example", "is_launchable": "yes"}],
+        [42],
+        {"template": "https://a.example"},
+    ],
+)
+def test_a_payload_that_is_not_a_list_of_rows_is_refused(value: object) -> None:
+    assert parse_exception_sites(value) is None
+
+
+def test_no_list_at_all_is_the_empty_list() -> None:
+    """A preferences row that never had the tab filled in has no rows, not an error."""
+
+    assert parse_exception_sites(None) == ()
+    assert parse_exception_sites([]) == ()
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["www.magnacorp.com", "file:///share", "https://a.example/b c", ""],
+)
+def test_a_template_that_breaks_a_printed_rule_refuses_the_whole_list(
+    template: str,
+) -> None:
+    """p. 4 prints no accepted form for these, so the row is not silently dropped: a
+    list holding one bad template is refused the way one bad type refuses the
+    document-type field."""
+
+    assert (
+        parse_exception_sites([template, {"template": "https://ok.example", "is_launchable": True}])
+        is None
+    )
+
+
+@pytest.mark.parametrize("value", ["", "not json", None, 7, "{}", '[{"template": 1}'])
+def test_a_cell_an_older_build_wrote_reads_back_as_no_list(value: object) -> None:
+    """The state of a preferences row that never had a site list is the state that
+    launches nothing, so an unreadable cell degrades to empty rather than an error."""
+
+    assert sites_from_json(value) == ()
+    assert not resolve_site_launchable(sites_from_json(value), "https://www.magnacorp.com")

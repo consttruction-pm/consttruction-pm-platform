@@ -5973,6 +5973,14 @@ class ProjectLifecycleHttpRoutes:
                                     invalid_document_types=str(
                                         _kept("invalid_document_types", "")
                                     ).strip(),
+                                    # The Exception Site List of the same tab (ch. 12
+                                    # printed p. 4, ch. 14 printed p. 62) is a list of
+                                    # rows, not a string, so the kept value is passed
+                                    # through as it is: either the tab's own
+                                    # [{"template", "is_launchable"}] payload or the list
+                                    # this dialog read on GET. validate() refuses a
+                                    # template that breaks a printed rule.
+                                    exception_sites=_kept("exception_sites", []),
                                     revision=expected,
                                 )
                                 return _admin_reply(

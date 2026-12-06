@@ -108,10 +108,11 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # The registers are followed by step 37 (the General tab columns) and step 38
-    # (the Options-tab document security column), so a boot recorded through the
-    # currency step converges on the whole tail.
-    assert [step["version"] for step in report.applied] == [35, 36, 37, 38]
+    # The registers are followed by step 37 (the General tab columns), step 38 (the
+    # Options-tab document security column) and step 39 (the Options-tab Exception
+    # Site List), so a boot recorded through the currency step converges on the whole
+    # tail.
+    assert [step["version"] for step in report.applied] == [35, 36, 37, 38, 39]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 35))
     for relation in _REGISTERS:

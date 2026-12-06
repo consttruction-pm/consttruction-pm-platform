@@ -578,6 +578,10 @@ class AdministrationApplicationService:
                 week_start_day=current.week_start_day,
                 default_activity_duration=current.default_activity_duration,
                 invalid_document_types=current.invalid_document_types,
+                # The Exception Site List belongs to the Options tab, not to the WBS
+                # category rename or the view-currency picker, so the whole stored list
+                # rides along here too (G57535-02 ch. 12 printed p. 4).
+                exception_sites=current.exception_sites,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -754,6 +758,7 @@ class AdministrationApplicationService:
                 week_start_day=current.week_start_day,
                 default_activity_duration=current.default_activity_duration,
                 invalid_document_types=current.invalid_document_types,
+                exception_sites=current.exception_sites,
             ),
             expected_revision=expected_revision,
             context=context,

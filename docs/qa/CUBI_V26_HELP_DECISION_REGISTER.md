@@ -251,7 +251,7 @@ note`, `::the recommended button types the list and the save sends it`, `::typin
 type into the list does not write the row`, `::the field splits the list the way the
 server stores it`.
 
-### D-607 — Exception Site List: the rule is settled, its storage waits one step (Help explicit)
+### D-607 — Exception Site List: rule, storage and endpoint landed; the tab UI waits on a protected file (Help explicit)
 
 ch.12 printed p.4 (of 49): "The Exception Site List tab enables you to specify a list
 of websites that users can launch when displayed in user defined fields (UDFs),
@@ -275,32 +275,93 @@ Launch." The same page prints the two state rules and the matching rule:
 Status: the rule is implemented as its own module
 (`src/construction_pm/exception_sites.py`: `SITE_TEMPLATE_SCHEMES`,
 `normalize_site_template`, `site_template_matches`, `ExceptionSite`,
-`resolve_site_launchable`) and `tests/test_exception_sites_v26.py` (23 PASS) asserts
-each printed case above, including both negatives printed with
+`resolve_site_launchable`, plus the storage pair `parse_exception_sites` /
+`sites_to_json` / `sites_from_json`) and `tests/test_exception_sites_v26.py` (42 PASS)
+asserts each printed case above, including both negatives printed with
 `https://www.magnacorp.com/document`, the "something between https:// and magnacorp.com"
 reason, `https://*`/`http://*`, and the selected-wildcard-overrides-unselected example.
 Two readings are recorded as implementation choices rather than Help claims, because
 p. 4 prints no rule for them: a `*` stops at a path separator (otherwise the printed
 `/projectnano/document` negative could not hold), and a URL containing a raw space
-matches nothing, since the same page forbids a space in the list at all.
+matches nothing, since the same page forbids a space in the list at all. A third choice
+is recorded the same way: a submitted list holding one row that breaks a printed rule
+refuses the whole write (`INVALID_ADMIN_SITE_TEMPLATE`) rather than dropping that row,
+because p. 4 prints no partial-accept behaviour and a silently missing row would read as
+"the administrator never added it".
 
-What is deliberately not in this step is the storage, the HTTP surface and the
-double-click affordance, for a non-Help reason recorded here rather than resolved
-silently. The list needs one more preferences-scoped store, and the parallel
-Administration line (branch `feat/eng-admin-module-access-enterprise` in
-the second clone) has `src/construction_pm/administration_persistence.py`,
-`src/construction_pm/administration_application.py` and
-`src/construction_pm/http/project_lifecycle_routes.py` uncommitted at the same time
-(+50/+15/+5 lines as of this checkpoint), which are the three files that column, its
-keep-current sites and its route would land in. The owner's rule for that case is to
-report it and leave the shared files alone, so the tab waits one step. The Data Limits
-and Time Periods rows of Unit 6 already sit on that line (`p6_data_limits.py`,
-`p6_general_settings.py`), so the two lines stay separable.
+Storage and the HTTP surface landed with migration step 39
+(`project-administration-exception-sites`), one `exception_sites TEXT NOT NULL DEFAULT
+'[]'` column on `project_administration_preferences`, the two keep-current sites in
+`administration_application.py`, and the `_kept("exception_sites", …)` pass-through in
+the preferences PUT. `tests/test_admin_general_options_v26.py` (66 PASS) covers the
+tab-shaped round-trip, a bare template as an unmarked row, the four refusals printed on
+p. 4, three payloads that are not a list, a write that omits the key keeping the stored
+rows, an explicit empty list clearing them, and a view-currency write carrying them
+along.
 
-Re-checked after `ca3473cb4`: that line had moved to `58ca30aeb` and released
-`src/construction_pm/http/project_lifecycle_routes.py`, but
-`administration_persistence.py` and `administration_application.py` are still
-uncommitted there, so the hold stands on exactly those two files.
+What remains is the administrator's own half of the tab and the user's half of the
+sentence, both blocked by files this line must not touch rather than by Help: the
+Add/Delete list UI lives in `apps/web/src/workspace-administration.ts`, which the active
+Administration line holds, and "users can launch when displayed in user defined fields
+(UDFs), projects websites, or Notebook topics, by double clicking on the website and
+selecting Launch" needs those three render sites, so `resolve_site_launchable` still has
+no product caller — only its unit tests. Recorded in the ledger entry of 2026-12-06 and
+in checklist گام ۱۰-۵.
+
+The hold that opened this entry is closed: the parallel line committed its preferences
+work as `4b24e8f85`, which released `administration_persistence.py`,
+`administration_application.py` and `src/construction_pm/http/project_lifecycle_routes.py`
+for this slice. Its own General-tab representation (`general_settings` as one JSON cell,
+no migration step) is a merge question, not a Help one, and is recorded in the ledger.
+
+### D-608 — EPS activity code access follows project access (G57530-01 ch. 10 printed p. 84; settled, implemented on the parallel line)
+
+Source: `docs/reference/help/administration-v26/pages.txt` as committed on
+`origin/docs/g57530-01-administration-audit` (`be65569c2`), chapter 10 *Managing
+EPS-level Activity Code Security (P6 Professional Only)*. That corpus is not an ancestor
+of this line's `main`, so the passage was read with
+`git show be65569c2:docs/reference/help/administration-v26/pages.txt` — read-only, no
+file of the other line touched. Verbatim:
+
+> "The EPS-level activity codes that a user has access to is based on their project
+> access. Do the following to set up user security:
+> 1. Set up the OBS security.
+> 2. Set up the EPS structure and select the responsible manager (OBS name) for the EPS
+>    level. The EPS levels the user can access is based on the OBS selected.
+> 3. Assign a project profile to the user. The project profile determines the privileges
+>    for all aspects of a project."
+
+and the next section of the same page: "Only users with the appropriate combination of
+secure code and global EPS-level activity code privileges can add, edit, delete, view,
+and assign 'secure' EPS-level activity codes and values", with the printed privilege
+pairs (`Add/Edit/Delete EPS Activity Code…` project privileges each paired with
+`Add and Delete Secure Codes` / `Edit Secure Codes` / `Assign Secure Codes`, and code
+*values* additionally needing `Add/Edit Activities Except Relationships` plus
+OBS-based activity access).
+
+The auditable consequence for CUBI is a read rule, not a write rule: the code dictionary
+and a project's code assignments must be filtered by the assigned project profile, so a
+session that passes the coarse role policy but has no profile for that project must not
+see the whole dictionary.
+
+**Implementation lives on the parallel line, at its commit `79353b4a2`** —
+`SecurityProfileService.project_access_for` / `has_assigned_profiles`
+(`src/construction_pm/security_profiles.py`), `project_access_route` and
+`evaluate_project_access_gate` (`src/construction_pm/privilege_gates.py`),
+`AdministrationApi.project_access_gate` (`src/construction_pm/administration_api.py`),
+the code/assignment GET checks in `src/construction_pm/http/project_lifecycle_routes.py`,
+and the witnesses `tests/test_privilege_gates_v26.py`,
+`tests/test_privilege_gates_http.py`, `tests/test_project_access_tab_v26.py`. This line
+wrote no code for the row on purpose: the four files above are that commit's own, and a
+second copy here would be the parallel implementation the owner's rule forbids. What is
+recorded instead is the reading of p. 84 and the boundary it leaves open — the guide's
+"secure" EPS-level dictionary and its Secure checkbox have no CUBI surface on either
+line, so the privilege-pairs half of the page stays a GAP until such a surface exists.
+
+**Verdict rule V-1 applies to this row too.** `evaluate_project_access_gate` puts an
+account with no assignment before the profile check, which is the owner-account
+exception; under V-1 that bypass is never a Help mismatch, and the row's grading comes
+from the restricted-session tests named above, not from what `GLOBAL_ADMIN` can read.
 
 ---
 

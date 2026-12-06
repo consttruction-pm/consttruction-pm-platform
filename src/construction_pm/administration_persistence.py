@@ -19,6 +19,15 @@ from decimal import Decimal, ROUND_HALF_UP
 from itertools import takewhile
 from typing import Any, Protocol
 
+# The Exception Site List rules live in their own module so the tab's stored rows and the
+# launch check read the same printed page (ch. 12 printed p. 4, ch. 14 printed p. 62).
+from .exception_sites import (
+    ExceptionSite,
+    parse_exception_sites,
+    sites_from_json,
+    sites_to_json,
+)
+
 # G57530-01 §5 p.45: the WBS category has one administrative name and the
 # guide's default is "Project Phase".
 WBS_CATEGORY_DEFAULT_NAME = "Project Phase"
@@ -34,7 +43,7 @@ PREFERENCE_DEFAULTS = {
     # what decides whether a password must be at least 8 characters with one alpha
     # and one numeric, or simply 1-20 characters.
     "password_policy_enabled": False,
-    # G57535-02 ch.12 printed p.5 and ch.14 printed p.71 (General tab - Admin
+    # G57535-02 ch.12 printed p.5 and ch.14 printed p.72 (General tab - Admin
     # Preference dialog box). Help prints what each control does but prints no
     # starting value for any of them, so an unset General tab keeps the product's
     # own behaviour until the administrator types one (Decision Register D-601).
@@ -47,7 +56,7 @@ PREFERENCE_DEFAULTS = {
     "invalid_document_types": "",
 }
 
-# ch.14 printed p.71: "Starting Day of Week: The first day of the week for global,
+# ch.14 printed p.72: "Starting Day of Week: The first day of the week for global,
 # project, and resource calendars. You can select a new weekday." Seven weekdays,
 # keyed the way the product's other weekday keys are keyed.
 WEEK_START_DAYS = (
@@ -398,13 +407,17 @@ class AdministrationPreferences:
     wbs_category_name: str = PREFERENCE_DEFAULTS["wbs_category_name"]
     view_currency: str = ""
     password_policy_enabled: bool = PREFERENCE_DEFAULTS["password_policy_enabled"]
-    # General tab of Admin Preferences (ch.12 printed p.5, ch.14 printed p.71).
+    # General tab of Admin Preferences (ch.12 printed p.5, ch.14 printed p.72).
     code_separator: str = PREFERENCE_DEFAULTS["code_separator"]
     week_start_day: str = PREFERENCE_DEFAULTS["week_start_day"]
     default_activity_duration: str = PREFERENCE_DEFAULTS["default_activity_duration"]
     # Options tab, Document Security section: the administrator's own list of file
     # types an upload must not accept (ch. 12 printed p. 3, ch. 14 printed p. 108).
     invalid_document_types: str = PREFERENCE_DEFAULTS["invalid_document_types"]
+    # The Exception Site List of the same tab (ch. 12 printed p. 4, ch. 14 printed
+    # p. 62): one row per template with the "launchable" checkbox beside it, kept in
+    # list order because the printed list is sortable. An empty list launches nothing.
+    exception_sites: tuple[ExceptionSite, ...] = ()
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -477,6 +490,12 @@ class AdministrationPreferences:
         # compare against is refused instead of stored and silently ignored.
         if parse_invalid_document_types(self.invalid_document_types) is None:
             raise AdministrationPersistenceError("INVALID_ADMIN_DOCUMENT_TYPES")
+        # ch. 12 printed p. 4 gives the list two hard rules - a template begins with one
+        # of the six printed protocols and carries no space ("use %20 in place of a
+        # space") - so a row that breaks them is refused on save instead of stored as a
+        # template that could never match a site.
+        if parse_exception_sites(self.exception_sites) is None:
+            raise AdministrationPersistenceError("INVALID_ADMIN_SITE_TEMPLATE")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -494,6 +513,12 @@ class AdministrationPreferences:
             "week_start_day": self.week_start_day,
             "default_activity_duration": self.default_activity_duration,
             "invalid_document_types": self.invalid_document_types,
+            # The DTO carries the normalized rows, so a client reads back exactly the
+            # template the store keeps and the checkbox state printed for it.
+            "exception_sites": [
+                site.as_dict()
+                for site in (parse_exception_sites(self.exception_sites) or ())
+            ],
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1467,6 +1492,7 @@ class SQLiteAdministrationStore:
                 week_start_day TEXT NOT NULL DEFAULT '',
                 default_activity_duration TEXT NOT NULL DEFAULT '',
                 invalid_document_types TEXT NOT NULL DEFAULT '',
+                exception_sites TEXT NOT NULL DEFAULT '[]',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1590,6 +1616,13 @@ class SQLiteAdministrationStore:
                     "ALTER TABLE project_administration_preferences"
                     f" ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
                 )
+        # The site list is an array, so it converges on its empty-array default
+        # rather than the empty string the four scalar columns above use.
+        if "exception_sites" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN exception_sites TEXT NOT NULL DEFAULT '[]'"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1616,7 +1649,7 @@ class SQLiteAdministrationStore:
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, code_separator, week_start_day,
                       default_activity_duration, invalid_document_types,
-                      revision, updated_at, updated_by
+                      exception_sites, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1640,9 +1673,10 @@ class SQLiteAdministrationStore:
             week_start_day=row[9],
             default_activity_duration=row[10],
             invalid_document_types=row[11],
-            revision=row[12],
-            updated_at=row[13],
-            updated_by=row[14],
+            exception_sites=sites_from_json(row[12]),
+            revision=row[13],
+            updated_at=row[14],
+            updated_by=row[15],
         )
 
     def write_preferences(
@@ -1677,9 +1711,10 @@ class SQLiteAdministrationStore:
                         password_policy_enabled, code_separator,
                         week_start_day, default_activity_duration,
                         invalid_document_types,
+                        exception_sites,
                         revision, updated_at,
                         updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1693,6 +1728,7 @@ class SQLiteAdministrationStore:
                        week_start_day = excluded.week_start_day,
                        default_activity_duration = excluded.default_activity_duration,
                        invalid_document_types = excluded.invalid_document_types,
+                       exception_sites = excluded.exception_sites,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1711,6 +1747,7 @@ class SQLiteAdministrationStore:
                     preferences.week_start_day,
                     preferences.default_activity_duration,
                     preferences.invalid_document_types,
+                    sites_to_json(preferences.exception_sites),
                     revision,
                     stamp,
                     actor,
@@ -1742,6 +1779,7 @@ class SQLiteAdministrationStore:
             week_start_day=preferences.week_start_day,
             default_activity_duration=preferences.default_activity_duration,
             invalid_document_types=preferences.invalid_document_types,
+            exception_sites=parse_exception_sites(preferences.exception_sites) or (),
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -2982,7 +3020,7 @@ class PostgresAdministrationStore:
                       fiscal_year_start_month, wbs_category_name, view_currency,
                       password_policy_enabled, code_separator, week_start_day,
                       default_activity_duration, invalid_document_types,
-                      revision, updated_at, updated_by
+                      exception_sites, revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -3006,9 +3044,10 @@ class PostgresAdministrationStore:
             week_start_day=row[9],
             default_activity_duration=row[10],
             invalid_document_types=row[11],
-            revision=row[12],
-            updated_at=row[13],
-            updated_by=row[14],
+            exception_sites=sites_from_json(row[12]),
+            revision=row[13],
+            updated_at=row[14],
+            updated_by=row[15],
         )
 
     def write_preferences(
@@ -3034,8 +3073,9 @@ class PostgresAdministrationStore:
                     wbs_category_name, view_currency,
                     password_policy_enabled, code_separator, week_start_day,
                     default_activity_duration, invalid_document_types,
+                    exception_sites,
                     revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -3049,6 +3089,7 @@ class PostgresAdministrationStore:
                    week_start_day = EXCLUDED.week_start_day,
                    default_activity_duration = EXCLUDED.default_activity_duration,
                    invalid_document_types = EXCLUDED.invalid_document_types,
+                   exception_sites = EXCLUDED.exception_sites,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -3068,6 +3109,7 @@ class PostgresAdministrationStore:
                 preferences.week_start_day,
                 preferences.default_activity_duration,
                 preferences.invalid_document_types,
+                sites_to_json(preferences.exception_sites),
                 revision,
                 stamp,
                 actor,
@@ -3104,6 +3146,7 @@ class PostgresAdministrationStore:
             week_start_day=preferences.week_start_day,
             default_activity_duration=preferences.default_activity_duration,
             invalid_document_types=preferences.invalid_document_types,
+            exception_sites=parse_exception_sites(preferences.exception_sites) or (),
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

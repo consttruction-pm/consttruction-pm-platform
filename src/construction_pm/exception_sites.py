@@ -32,8 +32,11 @@ scheme) and not ``https://www.magnacorp.com/projectnano/document`` (a different 
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 # Printed on ch. 12 p. 4 in exactly this order.
 SITE_TEMPLATE_SCHEMES: tuple[str, ...] = (
@@ -106,6 +109,81 @@ class ExceptionSite:
     template: str
     is_launchable: bool
 
+    def as_dict(self) -> dict[str, Any]:
+        return {"template": self.template, "is_launchable": bool(self.is_launchable)}
+
+
+def parse_exception_sites(value: object) -> tuple[ExceptionSite, ...] | None:
+    """Normalise a submitted site list, or return None when an entry is not one.
+
+    The printed tab takes one template per row plus its checkbox (ch. 12 printed p. 4),
+    so a payload entry is either that pair or a bare template string - which is an
+    unmarked row, since only a marked website is launchable. p. 4 prints no rule about a
+    template appearing twice, so the order and the count are kept as the administrator
+    typed them.
+    """
+
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple)):
+        return None
+    sites: list[ExceptionSite] = []
+    for entry in value:
+        if isinstance(entry, ExceptionSite):
+            template, marked = entry.template, entry.is_launchable
+        elif isinstance(entry, str):
+            template, marked = entry, False
+        elif isinstance(entry, Mapping):
+            template = entry.get("template")
+            marked = entry.get("is_launchable", False)
+            if not isinstance(marked, bool):
+                return None
+        else:
+            return None
+        normalized = normalize_site_template(template)
+        if normalized is None:
+            # p. 4 prints no accepted form for a template that is blank, holds a space,
+            # or names none of the six schemes, and normalize_site_template returns None
+            # for exactly those, so the whole submitted list is refused rather than
+            # silently losing a row.
+            return None
+        sites.append(ExceptionSite(template=normalized, is_launchable=bool(marked)))
+    return tuple(sites)
+
+
+def sites_to_json(sites: object) -> str:
+    """The stored form of the list: one JSON array, ordered as the tab shows it.
+
+    The rows are normalized on the way in, so a caller that built its list from the
+    submitted JSON (a bare template string, a ``{"template", "is_launchable"}`` pair)
+    stores exactly the shape that ``sites_from_json`` reads back. A payload that is not
+    a list at all stores as the empty list; refusing it is the job of
+    ``AdministrationPreferences.validate`` on the way to the write.
+    """
+
+    return json.dumps(
+        [site.as_dict() for site in (parse_exception_sites(sites) or ())],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def sites_from_json(value: object) -> tuple[ExceptionSite, ...]:
+    """Read the stored array back; anything unreadable is an empty list.
+
+    A cell written by an older build, or left at its column default, means the
+    administrator has no site list, which is the state that launches nothing.
+    """
+
+    if isinstance(value, str):
+        try:
+            payload = json.loads(value)
+        except ValueError:
+            return ()
+    else:
+        payload = value
+    return parse_exception_sites(payload) or ()
+
 
 def resolve_site_launchable(
     sites: tuple[ExceptionSite, ...] | list[ExceptionSite],
@@ -129,8 +207,10 @@ def resolve_site_launchable(
 __all__ = [
     "ExceptionSite",
     "SITE_TEMPLATE_SCHEMES",
-    "SiteTemplateError",
     "normalize_site_template",
+    "parse_exception_sites",
     "resolve_site_launchable",
     "site_template_matches",
+    "sites_from_json",
+    "sites_to_json",
 ]
