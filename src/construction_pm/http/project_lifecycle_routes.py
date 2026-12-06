@@ -1844,6 +1844,7 @@ class ProjectLifecycleHttpRoutes:
                             None if payload.get("default_units_per_time") is None else str(payload.get("default_units_per_time")),
                             payload.get("unit_of_measure"), payload.get("email"),
                             payload.get("is_active", True),
+                            notes=None if payload.get("notes") is None else str(payload.get("notes")),
                         )
                         return self._json(200, self._p6_resource_api.create(resource, auth_context=auth))
                     if method == "PATCH" and len(parts) == 1 and parts[0]:
@@ -1859,6 +1860,7 @@ class ProjectLifecycleHttpRoutes:
                             None if payload.get("default_units_per_time") is None else str(payload.get("default_units_per_time")),
                             payload.get("unit_of_measure"), payload.get("email"),
                             payload.get("is_active", True),
+                            notes=None if payload.get("notes") is None else str(payload.get("notes")),
                         )
                         return self._json(200, self._p6_resource_api.update(
                             resource, expected_revision=expected_revision, auth_context=auth,

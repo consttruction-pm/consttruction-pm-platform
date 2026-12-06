@@ -85,6 +85,7 @@ def test_resource_http_create_read_list_and_update():
         "calendar_id": "CAL-1",
         "default_units_per_time": "8",
         "unit_of_measure": "crew",
+        "notes": "Call the foreman first.",
     }
     status, _, body = r.handle(
         "POST",
@@ -96,6 +97,7 @@ def test_resource_http_create_read_list_and_update():
     created = json.loads(body)
     assert created["contract_version"] == "p6-resource-api.v1"
     assert created["resource"]["record_revision"] == 1
+    assert created["resource"]["notes"] == "Call the foreman first."
 
     status, _, body = r.handle(
         "GET", "/api/projects/p1/p6/resources/R-CREW", cookies={"cp_session": "s1"}
@@ -109,7 +111,12 @@ def test_resource_http_create_read_list_and_update():
     assert status == 200
     assert json.loads(body)["resources"] == [created]
 
-    update = {"name": "Senior Civil Crew", "resource_type": "labor", "expected_revision": 1}
+    update = {
+        "name": "Senior Civil Crew",
+        "resource_type": "labor",
+        "expected_revision": 1,
+        "notes": "Crew works six days.",
+    }
     status, _, body = r.handle(
         "PATCH",
         "/api/projects/p1/p6/resources/R-CREW",
@@ -120,6 +127,7 @@ def test_resource_http_create_read_list_and_update():
     updated = json.loads(body)
     assert updated["resource"]["name"] == "Senior Civil Crew"
     assert updated["resource"]["record_revision"] == 2
+    assert updated["resource"]["notes"] == "Crew works six days."
 
 
 def test_resource_http_hierarchy_conflicts_and_revision_guard():

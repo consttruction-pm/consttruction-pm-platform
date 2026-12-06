@@ -88,9 +88,52 @@ def test_resource_api_round_trip_keeps_master_fields():
         "email": "crew@example.com",
         "is_active": True,
         "record_revision": 1,
+        "notes": None,
     }
     assert service.get("t1", "p1", 3, "R-1", auth_context=auth()) == created
     assert service.list("t1", "p1", 3, auth_context=auth()) == (created,)
+
+
+def test_resource_notes_round_trip_and_legacy_schema_upgrade():
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        """CREATE TABLE p6_resource_master (
+          tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          project_revision INTEGER NOT NULL, resource_id TEXT NOT NULL,
+          name TEXT NOT NULL, resource_type TEXT NOT NULL DEFAULT 'labor',
+          parent_resource_id TEXT, calendar_id TEXT,
+          default_units_per_time TEXT, unit_of_measure TEXT, email TEXT,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          record_revision INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (tenant_id, project_id, resource_id)
+        )"""
+    )
+    service = api(connection)
+    columns = {
+        row[1]
+        for row in connection.execute("PRAGMA table_info(p6_resource_master)").fetchall()
+    }
+    assert "notes" in columns
+
+    created = service.create(
+        resource(notes="Call the foreman before mobilising."), auth_context=auth()
+    )
+    assert created["resource"]["notes"] == "Call the foreman before mobilising."
+    updated = service.update(
+        resource(notes="Crew works six days."),
+        expected_revision=1,
+        auth_context=auth(),
+    )
+    assert updated["resource"]["notes"] == "Crew works six days."
+    assert updated["resource"]["record_revision"] == 2
+    cleared = service.update(
+        resource(notes=None), expected_revision=2, auth_context=auth()
+    )
+    assert cleared["resource"]["notes"] is None
+    assert service.get("t1", "p1", 3, "R-1", auth_context=auth()) == cleared
+
+    with pytest.raises(ValueError, match="INVALID_RESOURCE_NOTES"):
+        service.create(resource("R-2", notes=7), auth_context=auth())
 
 
 def test_resource_api_enforces_scope_permission_and_type():
