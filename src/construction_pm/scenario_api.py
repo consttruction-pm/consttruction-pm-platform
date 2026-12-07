@@ -17,11 +17,14 @@ Boundaries this module keeps:
   read, so the copy is taken from one stated source revision and the later
   difference/merge steps can detect that the source moved afterwards.
 * **No invented scope.** The copy carries WBS elements (with their weighted
-  milestones), activities and relationships — the schedule the Help describes the
-  reflection changing. It does not carry baselines, resources, costs, documents,
-  risks or user-defined fields. Those are separate registered surfaces, and a
-  caller asking for them gets ``SCENARIO_OPTION_UNSUPPORTED`` instead of a request
-  that silently does nothing.
+  milestones), activities and relationships. Baselines are carried only when the
+  caller selects them, because that is what the Help's Copy Baselines dialog is
+  (G57535-02 p.19: a project without baselines gets a reflection immediately,
+  otherwise the dialog lists the baselines and the Copy column decides). It does
+  not carry resources, costs, documents, risks or user-defined fields. Those are
+  separate registered surfaces, and a caller asking for them gets
+  ``SCENARIO_OPTION_UNSUPPORTED`` instead of a request that silently does
+  nothing.
 * **Authoritative state is not touched by comparison.** Reading the source is the
   strongest thing a difference run does; only :class:`~construction_pm.scenario_merge`
   writes to an existing project, and it writes through the same P6 APIs the browser
@@ -40,6 +43,12 @@ from .activity_master_repository import (
 )
 from .application.project_lifecycle import ProjectLifecycleService, ProjectSummary
 from .backend_p0.models import BackendScope
+from .p6_baseline_activity_repository import (
+    P6BaselineActivity,
+    P6BaselineActivityPersistenceError,
+)
+from .p6_baseline_assignment import P6BaselineAssignmentError
+from .p6_baseline_repository import P6Baseline, P6BaselinePersistenceError
 from .preview.storage import utc_now
 from .relationship_master_repository import (
     RelationshipPersistenceError,
@@ -61,11 +70,17 @@ from .wbs_master_repository import (
 
 SCENARIO_SERVICE_VERSION = "scenario-service.v1"
 
+# The only dialog field this release acts on. ``copy_baselines`` is the Copy
+# column of the Copy Baselines dialog (G57535-02 p.19), so it is accepted here;
+# its value is validated against the source's real baselines.
+SUPPORTED_COPY_OPTIONS = ("copy_baselines",)
+
 # Dialog options this release deliberately does not implement. Refusing them is
 # the honest behaviour: an accepted-but-ignored copy option would make the later
-# difference report wrong about what the reflection actually holds.
+# difference report wrong about what the reflection actually holds. Each reason
+# names the surface that owns the data instead of inventing a reflection-local
+# copy path for it.
 UNSUPPORTED_COPY_OPTIONS: dict[str, str] = {
-    "copy_baselines": "baseline sets belong to the baseline surface",
     "copy_resources": "resource assignments belong to the resource surface",
     "copy_costs": "cost and expense rows belong to the cost surface",
     "copy_documents": "project documents belong to the documents surface",
@@ -97,6 +112,8 @@ class ScenarioCopyReport:
     activities: int = 0
     relationships: int = 0
     source_root_mapped: bool = False
+    baselines: int = 0
+    baseline_activities: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -105,6 +122,8 @@ class ScenarioCopyReport:
             "activities": self.activities,
             "relationships": self.relationships,
             "source_root_mapped": self.source_root_mapped,
+            "baselines": self.baselines,
+            "baseline_activities": self.baseline_activities,
         }
 
 
@@ -164,6 +183,9 @@ class ScenarioService:
         wbs: WBSMasterRepository,
         activities: ActivityMasterRepository,
         relationships: RelationshipMasterRepository,
+        baselines: Any,
+        baseline_activities: Any,
+        baseline_role_assignments: Any,
         clock: Callable[[], datetime] = utc_now,
         audit: Any | None = None,
     ) -> None:
@@ -172,6 +194,12 @@ class ScenarioService:
         self._wbs = wbs
         self._activities = activities
         self._relationships = relationships
+        # Required rather than optional: the Copy Baselines dialog is part of the
+        # documented create step, so a wiring that forgets these would answer a
+        # real user request with a silently incomplete reflection.
+        self._baselines = baselines
+        self._baseline_activities = baseline_activities
+        self._baseline_role_assignments = baseline_role_assignments
         self._clock = clock
         self._audit = audit
 
@@ -196,9 +224,15 @@ class ScenarioService:
         """
 
         moment = self._now(now)
-        self._reject_unsupported_options(dict(options or {}))
+        options = dict(options or {})
+        self._reject_unsupported_options(options)
         source = self._readable_project(session_id, source_project_id, now=moment)
         tenant_id = source.tenant_id
+        source_scope = BackendScope(tenant_id, source.project_id, source.revision)
+        # The Copy Baselines answer is resolved before anything is written,
+        # because the Help puts the dialog before the copy is made: an unknown
+        # baseline id must not leave a half-created reflection behind.
+        chosen_baselines = self._resolve_baseline_selection(source_scope, options)
 
         reflection_id = (reflection_project_id or "").strip()
         if reflection_id:
@@ -263,11 +297,19 @@ class ScenarioService:
         except Exception as exc:
             raise self._status_failure(exc, reflection_id=reflection_id) from exc
 
-        source_scope = BackendScope(tenant_id, source.project_id, source.revision)
         reflection_scope = BackendScope(tenant_id, reflection.project_id, reflection.revision)
         try:
-            copy = self._copy_schedule(source_scope, reflection_scope)
-        except (WBSPersistenceError, ActivityPersistenceError, RelationshipPersistenceError) as exc:
+            copy = self._copy_schedule(
+                source_scope, reflection_scope, chosen_baselines
+            )
+        except (
+            WBSPersistenceError,
+            ActivityPersistenceError,
+            RelationshipPersistenceError,
+            P6BaselinePersistenceError,
+            P6BaselineActivityPersistenceError,
+            P6BaselineAssignmentError,
+        ) as exc:
             raise self._copy_failure(
                 exc, source=source, reflection=reflection, actor_user_id=created.user_id
             ) from exc
@@ -385,6 +427,8 @@ class ScenarioService:
                     "SCENARIO_OPTION_UNSUPPORTED",
                     f"{key} is not copied by the reflection service",
                 ).with_detail(option=key, reason=UNSUPPORTED_COPY_OPTIONS[key])
+            if key in SUPPORTED_COPY_OPTIONS:
+                continue
             raise ScenarioError("SCENARIO_OPTION_UNKNOWN").with_detail(option=key)
 
     def _readable_project(
@@ -444,20 +488,119 @@ class ScenarioService:
             "the reflection project was created but was not marked what-if",
         ).with_detail(reflection_project_id=reflection_id, reason=str(exc))
 
+    def _resolve_baseline_selection(
+        self, source_scope: BackendScope, options: Mapping[str, Any]
+    ) -> tuple[P6Baseline, ...]:
+        """Answer the Copy Baselines dialog against the source's real baselines.
+
+        ``copy_baselines`` accepts ``True`` for every baseline the source holds
+        at the pinned revision, or a list of baseline ids. Anything else is
+        refused: a silently ignored selection would make the reflection claim to
+        hold baselines it does not.
+        """
+
+        value = options.get("copy_baselines")
+        if not value:
+            return ()
+        available = self._baselines.list(source_scope)
+        if value is True:
+            return available
+        if not isinstance(value, (list, tuple)):
+            raise ScenarioError(
+                "SCENARIO_OPTION_INVALID",
+                "copy_baselines must be true or a list of baseline ids",
+            ).with_detail(option="copy_baselines", received=type(value).__name__)
+        wanted: list[str] = []
+        for item in value:
+            if not isinstance(item, str) or not item.strip():
+                raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                    option="copy_baselines", received=repr(item)
+                )
+            wanted.append(item.strip())
+        by_id = {baseline.baseline_id: baseline for baseline in available}
+        missing = [item for item in wanted if item not in by_id]
+        if missing:
+            # Help creates the reflection without a dialog when the source has no
+            # baselines, so asking for a named one that is not there is a refusal
+            # rather than a no-op.
+            raise ScenarioError(
+                "SCENARIO_BASELINE_NOT_FOUND",
+                f"{missing[0]} is not a baseline of {source_scope.project_id}",
+            ).with_detail(
+                requested=tuple(missing),
+                available=tuple(sorted(by_id)),
+            )
+        return tuple(by_id[item] for item in dict.fromkeys(wanted))
+
+    def _copy_baselines(
+        self,
+        source_scope: BackendScope,
+        reflection_scope: BackendScope,
+        chosen: tuple[P6Baseline, ...],
+        wbs_map: Mapping[str, str],
+    ) -> tuple[int, int]:
+        """Copy each selected baseline, its activity values and its role slots.
+
+        The baseline rows are re-stamped with the reflection's scope, because
+        they are revision-bound to the project that now owns them. Their
+        ``source_revision`` stays the source's: it records when the dataset was
+        captured, and rewriting it would invent a capture the reflection never
+        had. Baseline activity ``wbs_id`` values follow the same root remap the
+        activity copy uses.
+        """
+
+        baseline_count = 0
+        activity_count = 0
+        for baseline in chosen:
+            self._baselines.upsert(replace(baseline, scope=reflection_scope))
+            baseline_count += 1
+            rows = self._baseline_activities.list(source_scope, baseline.baseline_id)
+            if rows:
+                self._baseline_activities.save_many(
+                    tuple(
+                        replace(
+                            row,
+                            scope=reflection_scope,
+                            wbs_id=wbs_map.get(row.wbs_id or "", row.wbs_id or "")
+                            if row.wbs_id
+                            else None,
+                        )
+                        for row in rows
+                    )
+                )
+                activity_count += len(rows)
+            for assignment in self._baseline_role_assignments.list(source_scope):
+                if assignment.baseline_id != baseline.baseline_id:
+                    continue
+                # The new project has no slots yet, so ``replace`` only matters
+                # for a retried copy of the same reflection.
+                self._baseline_role_assignments.assign(
+                    replace(assignment, scope=reflection_scope), replace=True
+                )
+        return baseline_count, activity_count
+
     def _copy_schedule(
-        self, source_scope: BackendScope, reflection_scope: BackendScope
+        self,
+        source_scope: BackendScope,
+        reflection_scope: BackendScope,
+        chosen_baselines: tuple[P6Baseline, ...] = (),
     ) -> ScenarioCopyReport:
         wbs_elements, milestones, root_mapped, wbs_map = self._copy_wbs(
             source_scope, reflection_scope
         )
         activities = self._copy_activities(source_scope, reflection_scope, wbs_map)
         relationships = self._copy_relationships(source_scope, reflection_scope)
+        baselines, baseline_activities = self._copy_baselines(
+            source_scope, reflection_scope, chosen_baselines, wbs_map
+        )
         return ScenarioCopyReport(
             wbs_elements=wbs_elements,
             milestones=milestones,
             activities=activities,
             relationships=relationships,
             source_root_mapped=root_mapped,
+            baselines=baselines,
+            baseline_activities=baseline_activities,
         )
 
     def _copy_wbs(

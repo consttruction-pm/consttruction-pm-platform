@@ -27,6 +27,9 @@ from construction_pm.application.project_lifecycle import (
     ProjectSummary,
 )
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.p6_baseline_activity_repository import P6BaselineActivity
+from construction_pm.p6_baseline_assignment import P6BaselineRoleAssignment
+from construction_pm.p6_baseline_repository import P6Baseline
 from construction_pm.preview.runtime import (
     PreviewRepositories,
     PreviewProjectInitializer,
@@ -39,6 +42,7 @@ from construction_pm.preview.storage import (
     PreviewStore,
 )
 from construction_pm.relationship_master_repository import (
+    RelationshipPersistenceError,
     RelationshipMaster,
     SQLiteRelationshipMasterRepository,
 )
@@ -87,6 +91,16 @@ class _Clock:
         return self.moment
 
 
+class _AuditRecorder:
+    """Collects the audit events the service writes, in order."""
+
+    def __init__(self) -> None:
+        self.events: list[dict[str, object]] = []
+
+    def record(self, **event: object) -> None:
+        self.events.append(event)
+
+
 class Harness:
     """One preview-shaped stack: store, lifecycle, schedule repositories, scenarios."""
 
@@ -111,13 +125,18 @@ class Harness:
         )
         self.scenarios = SQLiteScenarioRepository(self.connection)
         self.clock = _Clock()
+        self.audit = _AuditRecorder()
         self.service = ScenarioService(
             lifecycle=self.lifecycle,
             scenarios=self.scenarios,
             wbs=self.repositories.wbs,
             activities=self.repositories.activities,
             relationships=self.repositories.relationships,
+            baselines=self.repositories.baselines,
+            baseline_activities=self.repositories.baseline_activities,
+            baseline_role_assignments=self.repositories.baseline_assignments,
             clock=self.clock,
+            audit=self.audit,
         )
         self.wbs = self.repositories.wbs
         self.activities = self.repositories.activities
@@ -150,6 +169,47 @@ def harness() -> object:
         yield stack
     finally:
         stack.close()
+
+
+def _capture_baseline(
+    stack: Harness,
+    baseline_id: str,
+    name: str,
+    activities: dict[str, str | None],
+) -> None:
+    """Put a baseline on the source, the way the baseline surface stores one.
+
+    Rows are written through the same SQLite repositories the product uses, at
+    the source's live revision, so the reflection's copy is compared against real
+    baseline data rather than a fixture shaped for this test.
+    """
+
+    scope = stack.scope(SOURCE)
+    stack.repositories.baselines.upsert(
+        P6Baseline(
+            scope=scope,
+            baseline_id=baseline_id,
+            name=name,
+            baseline_type="PRIMARY" if baseline_id.endswith("1") else "SECONDARY",
+            source_revision=scope.project_revision,
+            created_at=NOW.isoformat(),
+        )
+    )
+    stack.repositories.baseline_activities.save_many(
+        tuple(
+            P6BaselineActivity(
+                scope=scope,
+                baseline_id=baseline_id,
+                activity_id=activity_id,
+                planned_start=date(2026, 11, 1),
+                planned_finish=date(2026, 11, 20),
+                budgeted_cost=Decimal("1000"),
+                currency="USD",
+                wbs_id=wbs_id,
+            )
+            for activity_id, wbs_id in activities.items()
+        )
+    )
 
 
 def _seed_source(stack: Harness, session_id: str) -> None:
@@ -294,6 +354,9 @@ def test_reflection_is_a_real_what_if_project_holding_the_copied_schedule(
         "activities": 2,
         "relationships": 1,
         "source_root_mapped": True,
+        # No baseline was selected, so the reflection holds none.
+        "baselines": 0,
+        "baseline_activities": 0,
     }
 
 
@@ -424,10 +487,10 @@ def test_unknown_or_unsupported_dialog_options_are_refused(harness: Harness) -> 
 
     with pytest.raises(ScenarioError) as unsupported:
         harness.service.create_reflection(
-            session_id, SOURCE, options={"copy_baselines": True}, now=harness.clock()
+            session_id, SOURCE, options={"copy_resources": True}, now=harness.clock()
         )
     assert unsupported.value.code == "SCENARIO_OPTION_UNSUPPORTED"
-    assert unsupported.value.detail["option"] == "copy_baselines"
+    assert unsupported.value.detail["option"] == "copy_resources"
 
     with pytest.raises(ScenarioError) as unknown:
         harness.service.create_reflection(
@@ -443,6 +506,164 @@ def test_unknown_or_unsupported_dialog_options_are_refused(harness: Harness) -> 
         session_id, SOURCE, options={"copy_baselines": False}, now=harness.clock()
     )
     assert result["scenario"]["source_project_id"] == SOURCE
+    assert result["copy"]["baselines"] == 0
+
+
+def test_selected_baselines_are_copied_and_the_others_are_not(
+    harness: Harness,
+) -> None:
+    """Help p.19: the Copy column of the Copy Baselines dialog decides.
+
+    A reflection must hold exactly the baselines the caller marked, with their
+    activity values, under the reflection's own scope.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+    _capture_baseline(harness, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT", "A110": None})
+    _capture_baseline(harness, "BL-2", "Baseline 2", {"A100": "WBS-STRUCT"})
+
+    result = harness.service.create_reflection(
+        session_id,
+        SOURCE,
+        options={"copy_baselines": ["BL-1"]},
+        now=harness.clock(),
+    )
+    reflection_id = result["scenario"]["project_id"]
+    scope = harness.scope(reflection_id)
+
+    assert result["copy"]["baselines"] == 1
+    assert result["copy"]["baseline_activities"] == 2
+    assert [
+        baseline.baseline_id
+        for baseline in harness.repositories.baselines.list(scope)
+    ] == ["BL-1"]
+    copied = harness.repositories.baseline_activities.list(scope, "BL-1")
+    assert sorted(row.activity_id for row in copied) == ["A100", "A110"]
+    assert all(row.budgeted_cost == Decimal("1000") for row in copied)
+    # The copied rows belong to the reflection, not to the source.
+    assert all(row.scope.project_id == reflection_id for row in copied)
+
+
+def test_copy_baselines_true_copies_every_baseline_and_its_role_slot(
+    harness: Harness,
+) -> None:
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+    _capture_baseline(harness, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+    _capture_baseline(harness, "BL-2", "Baseline 2", {"A110": None})
+    source_scope = harness.scope(SOURCE)
+    harness.repositories.baseline_assignments.assign(
+        P6BaselineRoleAssignment(
+            scope=source_scope,
+            role="PRIMARY",
+            baseline_id="BL-1",
+            assigned_at=NOW.isoformat(),
+            assigned_by="author-1",
+        ),
+        replace=False,
+    )
+
+    result = harness.service.create_reflection(
+        session_id, SOURCE, options={"copy_baselines": True}, now=harness.clock()
+    )
+    reflection_id = result["scenario"]["project_id"]
+    scope = harness.scope(reflection_id)
+
+    assert result["copy"]["baselines"] == 2
+    assert sorted(
+        baseline.baseline_id for baseline in harness.repositories.baselines.list(scope)
+    ) == ["BL-1", "BL-2"]
+    assigned = harness.repositories.baseline_assignments.list(scope)
+    assert [(item.role, item.baseline_id) for item in assigned] == [("PRIMARY", "BL-1")]
+
+
+def test_an_unmarked_baseline_is_refused_before_anything_is_written(
+    harness: Harness,
+) -> None:
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+    _capture_baseline(harness, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+
+    with pytest.raises(ScenarioError) as refused:
+        harness.service.create_reflection(
+            session_id, SOURCE, options={"copy_baselines": ["BL-9"]}, now=harness.clock()
+        )
+
+    assert refused.value.code == "SCENARIO_BASELINE_NOT_FOUND"
+    assert refused.value.detail["requested"] == ("BL-9",)
+    assert refused.value.detail["available"] == ("BL-1",)
+    assert harness.store.get_for_tenant(PREVIEW_TENANT_ID, f"{SOURCE}-R1") is None
+    assert harness.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE) == ()
+
+
+def test_a_malformed_copy_baselines_answer_is_refused(harness: Harness) -> None:
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    with pytest.raises(ScenarioError) as refused:
+        harness.service.create_reflection(
+            session_id, SOURCE, options={"copy_baselines": 3}, now=harness.clock()
+        )
+    assert refused.value.code == "SCENARIO_OPTION_INVALID"
+
+
+def test_a_failed_copy_leaves_an_unlinked_reflection_and_is_audited(
+    harness: Harness,
+) -> None:
+    """The disclosure that matters when a copy breaks halfway.
+
+    There is no project-delete path in this codebase, so the service cannot
+    remove the half-filled reflection. What it guarantees instead is that the
+    project never becomes a reflection: no source link is stored, so merge and
+    difference runs refuse it, and the failure is audited with the reflection id.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise RelationshipPersistenceError("REL_TEST_FAILURE")
+
+    harness.relationships.save = explode  # type: ignore[method-assign]
+
+    with pytest.raises(ScenarioError) as failed:
+        harness.service.create_reflection(session_id, SOURCE, now=harness.clock())
+
+    assert failed.value.code == "SCENARIO_COPY_FAILED"
+    reflection_id = failed.value.detail["reflection_project_id"]
+    assert reflection_id == f"{SOURCE}-R1"
+    assert harness.scenarios.get(PREVIEW_TENANT_ID, reflection_id) is None
+    assert harness.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE) == ()
+    with pytest.raises(ScenarioError) as not_a_reflection:
+        harness.service.require_reflection(PREVIEW_TENANT_ID, reflection_id)
+    assert not_a_reflection.value.code == "SCENARIO_NOT_A_REFLECTION"
+
+    actions = [event["action"] for event in harness.audit.events]
+    assert "scenario.reflection.create_failed" in actions
+    assert "scenario.reflection.create" not in actions
+    failure = next(
+        event
+        for event in harness.audit.events
+        if event["action"] == "scenario.reflection.create_failed"
+    )
+    assert failure["detail"]["reason"] == "REL_TEST_FAILURE"  # type: ignore[index]
+    assert failure["actor_user_id"] == "author-1"
+
+
+def test_a_successful_reflection_is_audited_once(harness: Harness) -> None:
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    harness.service.create_reflection(session_id, SOURCE, now=harness.clock())
+
+    assert [event["action"] for event in harness.audit.events] == [
+        "scenario.reflection.create"
+    ]
+    event = harness.audit.events[0]
+    assert event["entity_kind"] == "scenario_reflection"
+    assert event["detail"]["source_project_id"] == SOURCE  # type: ignore[index]
+    assert event["detail"]["activities"] == 2  # type: ignore[index]
 
 
 # ------------------------------------------------------------- authorization
