@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   ADMIN_CONTRACT_VERSION,
   ADMIN_ROLE_KEYS,
+  ASSIGNABLE_ADMIN_ROLE_KEYS,
   GlobalAdminClient,
   adminLabels,
   adminLocales,
@@ -211,12 +212,14 @@ test("an editor patch only sends the changed fields", () => {
   assert.throws(() => buildUserPatch({ displayName: " " }), /DISPLAY_NAME_INVALID/);
 });
 
-test("the create form offers every role and the active locale", () => {
+test("the create form offers every assignable role and the active locale", () => {
   const html = renderCreateUserForm("tr");
-  for (const role of ADMIN_ROLE_KEYS) assert.ok(html.includes(`value="${role}"`), role);
+  for (const role of ASSIGNABLE_ADMIN_ROLE_KEYS) assert.ok(html.includes(`value="${role}"`), role);
+  // D-59: the owner role is described in the catalogue but never assignable.
+  assert.ok(!html.includes('value="global_admin"'));
   assert.ok(html.includes('value="tr"'));
   assert.ok(html.includes("data-admin-action=\"create-user\""));
-  assert.ok(html.includes("Genel Yönetici"));
+  assert.ok(html.includes("Kuruluş Yöneticisi"));
 });
 
 test("user rows render the working action buttons for editing", () => {

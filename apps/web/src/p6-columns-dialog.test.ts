@@ -4,10 +4,13 @@ import {
   addAllAvailableColumns,
   addAvailableColumn,
   availableColumns,
+  clampEditColumnWidth,
   columnHasCustomTitle,
   copyColumnsFrom,
   createP6ColumnsDraft,
   draftToLayout,
+  EDIT_COLUMN_WIDTH_MAX,
+  EDIT_COLUMN_WIDTH_MIN,
   moveSelectedColumn,
   removeAllColumns,
   removeSelectedColumn,
@@ -179,6 +182,32 @@ test("edit column keeps the default title visible and restores it on Default", (
   assert.equal(columnHasCustomTitle(draft, restored), false);
   // Width and alignment are separate Edit Column fields and survive Default.
   assert.equal(restored.width, 300);
+});
+
+test("the Edit Column width field honours the printed 10 to 1000 range", () => {
+  // Help G57530-01, Edit Column dialog box, printed page 58: "Change the width
+  // by choosing a number from 10 to 1000."
+  assert.equal(EDIT_COLUMN_WIDTH_MIN, 10);
+  assert.equal(EDIT_COLUMN_WIDTH_MAX, 1000);
+  assert.equal(clampEditColumnWidth(250), 250);
+  assert.equal(clampEditColumnWidth(10), 10);
+  assert.equal(clampEditColumnWidth(1000), 1000);
+  assert.equal(clampEditColumnWidth(9), 10);
+  assert.equal(clampEditColumnWidth(1001), 1000);
+  assert.equal(clampEditColumnWidth("640"), 640);
+  assert.equal(clampEditColumnWidth(250.6), 251);
+  // A blank or non-numeric field leaves the previous width in place, which is
+  // what the submit handler relies on with `?? column.width`.
+  assert.equal(clampEditColumnWidth(""), undefined);
+  assert.equal(clampEditColumnWidth("wide"), undefined);
+  assert.equal(clampEditColumnWidth(Number.NaN), undefined);
+
+  // Both printed bounds round-trip through the draft that OK/Apply saves.
+  let draft = createP6ColumnsDraft(registry, layout());
+  draft = updateColumnDraft(draft, "activity.name", { width: clampEditColumnWidth(10) });
+  draft = updateColumnDraft(draft, "activity.id", { width: clampEditColumnWidth(1000) });
+  assert.equal(draft.columns.find((column) => column.field_id === "activity.name")?.width, 10);
+  assert.equal(draft.columns.find((column) => column.field_id === "activity.id")?.width, 1000);
 });
 
 test("reset replaces the draft with server defaults that exist in the registry", () => {

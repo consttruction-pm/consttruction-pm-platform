@@ -27,6 +27,7 @@ from .p6_resource_assignment_repository import (
     P6ResourceAssignmentPeriodRepository,
     P6ResourceAssignmentRepository,
 )
+from .p6_time_periods import P6TimePeriodPolicy, settings_or_defaults
 from .project_schedule_settings_repository import (
     ProjectScheduleSettings,
     ProjectScheduleSettingsPersistenceError,
@@ -82,6 +83,7 @@ class AuthoritativeScheduleInputComposer:
         resource_assignment_repository: P6ResourceAssignmentRepository,
         resource_period_repository: P6ResourceAssignmentPeriodRepository,
         project_schedule_settings_repository: ProjectScheduleSettingsRepository,
+        time_periods_policy: P6TimePeriodPolicy | None = None,
         wbs_repository: WBSMasterRepository | None = None,
     ) -> None:
         self.activity_repository = activity_repository
@@ -93,6 +95,7 @@ class AuthoritativeScheduleInputComposer:
         self.resource_assignment_repository = resource_assignment_repository
         self.resource_period_repository = resource_period_repository
         self.project_schedule_settings_repository = project_schedule_settings_repository
+        self.time_periods_policy = time_periods_policy
         self.wbs_repository = wbs_repository
 
     @staticmethod
@@ -201,6 +204,40 @@ class AuthoritativeScheduleInputComposer:
         if not value.is_finite() or value <= 0:
             raise ScheduleInputCompositionError("INVALID_CALENDAR_HOURS_PER_DAY")
         return value
+
+    def _hours_per_day_for_rate(
+        self, scope: BackendScope, assignment: object
+    ) -> Decimal | None:
+        """The hours-per-day a non-daily assignment rate converts through.
+
+        G57530-01 §4 p. 39 ("Set default workhours") gives the administrator two
+        modes on the Time Periods tab, and G57535-02 p. 694 states each as an
+        absolute. Marked: P6 "converts and stores units and durations using the Hours
+        per Time Period settings defined in each activity's or resource's assigned
+        calendar" - which is this class's existing behaviour, including that an
+        assignment with no versioned calendar leaves the factor unresolved rather than
+        borrowing the tab's number. Cleared: P6 "always use[s] the Hours per Time
+        Period settings you specify on this tab" - so the tab answers and the
+        calendar is not read at all. Exactly one source is consulted per mode.
+        """
+        periods = settings_or_defaults(
+            self.time_periods_policy, scope.tenant_id, scope.project_id
+        )
+        if not periods.use_assigned_calendar_hours:
+            # The tab answers on its own: the calendar is not consulted, so a
+            # calendar-less assignment still converts in this mode.
+            return periods.resolve_hours_per_day(None)
+        calendar_id = getattr(assignment, "calendar_id", None)
+        calendar_version = getattr(assignment, "calendar_version", None)
+        if not isinstance(calendar_id, str) or not calendar_id.strip():
+            return None
+        if not isinstance(calendar_version, str) or not calendar_version.strip():
+            return None
+        return periods.resolve_hours_per_day(
+            self._load_calendar_hours_per_day(
+                scope, calendar_id, calendar_version
+            )
+        )
 
     def _wbs_ancestry_map(
         self,
@@ -592,19 +629,11 @@ class AuthoritativeScheduleInputComposer:
                             assignment.remaining_units if in_progress else None
                         ),
                         calendar_hours_per_day=(
-                            self._load_calendar_hours_per_day(
-                                scope,
-                                assignment.calendar_id,
-                                assignment.calendar_version,
-                            )
+                            self._hours_per_day_for_rate(scope, assignment)
                             if (
                                 isinstance(assignment.units_per_time_period, str)
                                 and assignment.units_per_time_period.strip().lower()
                                 != "day"
-                                and isinstance(assignment.calendar_id, str)
-                                and assignment.calendar_id.strip()
-                                and isinstance(assignment.calendar_version, str)
-                                and assignment.calendar_version.strip()
                             )
                             else None
                         ),

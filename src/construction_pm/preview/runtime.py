@@ -98,6 +98,14 @@ from construction_pm.form_builder_api import FormBuilderAPI
 from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
 from construction_pm.form_builder_templates import seed_organization_library
 from construction_pm.preview.form_bindings import PreviewFormBindingProvider, PreviewFormDirectory
+from construction_pm.p6_id_lengths import policy_from_administration_store
+from construction_pm.p6_data_limits import (
+    policy_from_administration_store as data_limits_policy_from_store,
+)
+from construction_pm.p6_time_periods import (
+    policy_from_administration_store as time_periods_policy_from_store,
+)
+from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
 )
@@ -176,7 +184,11 @@ from construction_pm.document_storage import LocalDocumentStorage
 from construction_pm.administration_api import AdministrationAPI
 from construction_pm.administration_application import AdministrationApplicationService
 from construction_pm.administration_persistence import SQLiteAdministrationStore
-from construction_pm.security_profiles import SecurityProfileService, SecurityProfileStore
+from construction_pm.security_profiles import (
+    Actor,
+    SecurityProfileService,
+    SecurityProfileStore,
+)
 from construction_pm.identity_session import SQLiteIdentityStore
 from construction_pm.user_directory import UserDirectoryService, UserDirectoryStore
 from construction_pm.backup_application import BackupService
@@ -217,6 +229,13 @@ from construction_pm.threshold_persistence import SQLiteThresholdStore
 from construction_pm.p6_financial_period_repository import (
     P6FinancialPeriodApplicationService,
     SQLiteP6FinancialPeriodRepository,
+)
+from construction_pm.p6_financial_period_calendar_api import (
+    P6FinancialPeriodCalendarAPI,
+)
+from construction_pm.p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendarApplicationService,
+    SQLiteP6FinancialPeriodCalendarRepository,
 )
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import (
@@ -510,6 +529,8 @@ class PreviewRepositories:
     cost_account_service: P6CostAccountApplicationService
     financial_periods: SQLiteP6FinancialPeriodRepository
     financial_period_service: P6FinancialPeriodApplicationService
+    financial_period_calendars: SQLiteP6FinancialPeriodCalendarRepository
+    financial_period_calendar_service: P6FinancialPeriodCalendarApplicationService
     issues: SQLiteP6IssueRepository
     activity_steps: SQLiteP6ActivityStepRepository
     activity_step_service: P6ActivityStepApplicationService
@@ -610,6 +631,13 @@ class PreviewRepositories:
         financial_periods = SQLiteP6FinancialPeriodRepository(connection)
         financial_period_service = P6FinancialPeriodApplicationService(
             financial_periods, transaction_manager
+        )
+        # Admin, Financial Period Calendars (Help printed p.21): one register per
+        # organization, one calendar of it marked Default, and a project linked to the
+        # calendar its periods are cut along (Ch.14, Assign Financial Period Calendars).
+        financial_period_calendars = SQLiteP6FinancialPeriodCalendarRepository(connection)
+        financial_period_calendar_service = P6FinancialPeriodCalendarApplicationService(
+            financial_period_calendars, transaction_manager
         )
         issues = SQLiteP6IssueRepository(connection)
         activity_steps = SQLiteP6ActivityStepRepository(connection)
@@ -737,6 +765,8 @@ class PreviewRepositories:
             obs_node_service=obs_node_service,
             financial_periods=financial_periods,
             financial_period_service=financial_period_service,
+            financial_period_calendars=financial_period_calendars,
+            financial_period_calendar_service=financial_period_calendar_service,
             issues=issues,
             activity_steps=activity_steps,
             activity_step_service=activity_step_service,
@@ -1163,6 +1193,11 @@ def publish_fixture_snapshot(
             resource_assignment_repository=repositories.resource_assignments,
             resource_period_repository=repositories.resource_periods,
             project_schedule_settings_repository=repositories.settings,
+            # Live read of the Time Periods tab, bound to the same preferences row
+            # the Administration window writes (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy_from_store(
+                repositories.administration
+            ),
             wbs_repository=repositories.wbs,
         ),
         snapshot_repository=repositories.snapshots,
@@ -1790,6 +1825,29 @@ def open_preview_runtime(
         # creator. The seeded fixture projects remain shared and read-only.
         member_user_ids=() if public_demo else DEMO_PROJECT_MEMBER_USER_IDS,
     )
+    # G57530-01 §4 p. 39: every surface that mints one of the tab's five
+    # project-scoped codes shares this policy over the same preferences row
+    # the Admin Preferences window writes, live rather than at process start.
+    id_lengths_policy = policy_from_administration_store(
+        repositories.administration
+    )
+    # G57530-01 §4 pp. 38-39: the Data Limits tab of the same dialog. Read live
+    # over the row the Administration window writes, so a saved ceiling applies to
+    # the next added or edited element rather than at process start.
+    data_limits_policy = data_limits_policy_from_store(
+        repositories.administration
+    )
+    # G57530-01 §4 p. 39: the Time Periods tab of the same dialog. Read live over
+    # the same preferences row, so a saved Hours per Time Period change applies to
+    # the next composed schedule rather than at process start.
+    time_periods_policy = time_periods_policy_from_store(
+        repositories.administration
+    )
+    # G57530-01 §9 pp. 58/79: the Users dialog's resource grant, read live over the
+    # connection the Administration window writes. p. 58, "By default, new users do
+    # not have access to resources", is enforced on the dictionary here instead of
+    # only being remembered as a checkbox value.
+    resource_security = resource_security_from_connection(connection)
     lifecycle_service = ProjectLifecycleService(
         sessions,
         project_repository,
@@ -1849,6 +1907,11 @@ def open_preview_runtime(
             resource_assignment_repository=repositories.resource_assignments,
             resource_period_repository=repositories.resource_periods,
             project_schedule_settings_repository=repositories.settings,
+            # Live read of the Time Periods tab, bound to the same preferences row
+            # the Administration window writes (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy_from_store(
+                repositories.administration
+            ),
             wbs_repository=repositories.wbs,
         ),
         snapshot_repository=repositories.snapshots,
@@ -1872,6 +1935,7 @@ def open_preview_runtime(
             repositories.baselines, repositories.transaction_manager
         ),
         policy,
+        data_limits=data_limits_policy,
     )
     baseline_activity_api = P6BaselineActivityAPI(
         repositories.baseline_activities,
@@ -2012,7 +2076,10 @@ def open_preview_runtime(
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
         permission_adapter = PreviewAIPermissionAdapter(sessions, store)
         activity_api = P6ActivityMasterAPI(
-            repositories.activities, policy, checkout_lease=checkout_lease
+            repositories.activities,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
         relationship_api = P6RelationshipAPI(
             repositories.relationships,
@@ -2104,6 +2171,10 @@ def open_preview_runtime(
         user_directory=UserDirectoryService(
             repositories.user_directory, preview_security_profiles
         ),
+        # Admin > Users > Project Access writes the same preview_project_member
+        # rows this store reads back on list and on open, so an assignment made
+        # in the dialog is what lets the account reach the project.
+        project_membership=store,
     )
     exchange_api = ExchangeAPI(
         ExchangeService(
@@ -2114,15 +2185,26 @@ def open_preview_runtime(
                 repositories.resources,
                 policy,
                 repositories.calendars,
+                id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
+                # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+                resource_security=resource_security,
             ),
             repositories.risks,
             policy,
             wbs_repository=repositories.wbs,
             activity_api=P6ActivityMasterAPI(
-                repositories.activities, policy, checkout_lease=checkout_lease
+                repositories.activities,
+                policy,
+                checkout_lease=checkout_lease,
+                id_lengths=id_lengths_policy,
             ),
             wbs_api=P6WBSMasterAPI(
-                repositories.wbs, policy, checkout_lease=checkout_lease
+                repositories.wbs,
+                policy,
+                checkout_lease=checkout_lease,
+                id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
             assignment_service=repositories.resource_assignment_service,
             expense_service=repositories.expense_service,
@@ -2145,6 +2227,10 @@ def open_preview_runtime(
                 repositories.resources,
                 policy,
                 repositories.calendars,
+                id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
+                # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+                resource_security=resource_security,
             ),
             repositories.layouts,
             policy,
@@ -2160,10 +2246,17 @@ def open_preview_runtime(
     )
     knowledge_plan_port = MasterDataPlanPort(
         wbs_api=P6WBSMasterAPI(
-            repositories.wbs, policy, checkout_lease=checkout_lease
+            repositories.wbs,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         ),
         activity_api=P6ActivityMasterAPI(
-            repositories.activities, policy, checkout_lease=checkout_lease
+            repositories.activities,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         ),
         relationship_api=P6RelationshipAPI(
             repositories.relationships,
@@ -2197,6 +2290,8 @@ def open_preview_runtime(
         calculation_context_repository=repositories.contexts,
         authorization_policy=policy,
         activity_master_repository=repositories.activities,
+        id_lengths_policy=id_lengths_policy,
+        data_limits_policy=data_limits_policy,
         activity_operation_api=activity_operation_api,
         activity_progress_history_repository=repositories.progress_history,
         activity_progress_transaction_manager=repositories.transaction_manager,
@@ -2222,7 +2317,9 @@ def open_preview_runtime(
         p6_layout_definition_api=P6LayoutDefinitionAPI(repositories.layouts, policy),
         # /p6/codes and /p6/code-assignments are served by the same canonical
         # handler production uses; the preview only supplies the stores.
-        p6_code_api=P6CodeAPI(repositories.code_service, policy),
+        p6_code_api=P6CodeAPI(
+            repositories.code_service, policy, data_limits=data_limits_policy
+        ),
         p6_code_assignment_api=P6CodeAssignmentAPI(repositories.code_assignment_service, policy),
         p6_formula_authority_api=P6FormulaAuthorityAPI(
             repositories.field_service,
@@ -2281,7 +2378,10 @@ def open_preview_runtime(
             authorization_policy=policy,
             codecs={PREVIEW_INTERCHANGE_FORMAT: P6PrimaveraXmlCodec()},
         ),
-        p6_role_api=P6RoleAPI(repositories.roles, policy),
+        p6_role_api=P6RoleAPI(
+            repositories.roles, policy, id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        ),
         p6_role_details_api=P6RoleDetailsAPI(
             repositories.roles,
             repositories.resources,
@@ -2292,14 +2392,35 @@ def open_preview_runtime(
             repositories.resources,
             policy,
             repositories.calendars,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+            # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+            resource_security=resource_security,
         ),
         p6_expense_api=P6ExpenseAPI(repositories.expense_service, policy),
         p6_cost_account_api=P6CostAccountAPI(
-            repositories.cost_account_service, policy, checkout_lease=checkout_lease
+            repositories.cost_account_service,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         ),
-        p6_obs_node_api=P6OBSNodeAPI(repositories.obs_node_service, policy),
+        p6_obs_node_api=P6OBSNodeAPI(
+            repositories.obs_node_service, policy, data_limits=data_limits_policy
+        ),
         p6_financial_period_api=P6FinancialPeriodAPI(
-            repositories.financial_period_service, policy
+            repositories.financial_period_service,
+            policy,
+        ),
+        p6_financial_period_calendar_api=P6FinancialPeriodCalendarAPI(
+            repositories.financial_period_calendar_service,
+            policy,
+            # p.24 gates this register by name: "You must have the Add/Edit/Delete
+            # Financial Period Calendars global privilege to add or edit data". The
+            # same profile service the Security Profiles dialog writes through answers.
+            lambda context, key: administration_api.security_write_allowed(
+                Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+            ),
         ),
         p6_issue_api=issue_api,
         p6_activity_step_api=P6ActivityStepReadAPI(

@@ -296,6 +296,60 @@ class PostgresProjectRepository(ProjectRepository):
         ).fetchone()
         return row is not None
 
+    def project_exists(self, tenant_id: str, project_id: str) -> bool:
+        row = self._connection.execute(
+            "SELECT 1 FROM project_lifecycle_projects "
+            "WHERE tenant_id=%s AND project_id=%s",
+            (tenant_id, project_id),
+        ).fetchone()
+        return row is not None
+
+    def add_members(
+        self, tenant_id: str, project_id: str, user_ids: tuple[str, ...]
+    ) -> int:
+        """Grant Project Access rows, the way the tab's Assign button does.
+
+        ``ON CONFLICT DO NOTHING`` keeps a repeat Assign idempotent: the printed
+        procedure adds one row per element, and re-assigning the same account is
+        not an error and must not double the list (G57530-01 printed p. 77).
+        """
+
+        added = 0
+        for user_id in sorted(set(user_ids)):
+            if not user_id or not user_id.strip():
+                continue
+            cursor = self._connection.execute(
+                "INSERT INTO project_lifecycle_memberships "
+                "(tenant_id, project_id, user_id) VALUES (%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (tenant_id, project_id, user_id),
+            )
+            added += max(0, int(getattr(cursor, "rowcount", 0) or 0))
+        return added
+
+    def remove_members(
+        self, tenant_id: str, project_id: str, user_ids: tuple[str, ...]
+    ) -> int:
+        removed = 0
+        for user_id in sorted(set(user_ids)):
+            if not user_id or not user_id.strip():
+                continue
+            cursor = self._connection.execute(
+                "DELETE FROM project_lifecycle_memberships "
+                "WHERE tenant_id=%s AND project_id=%s AND user_id=%s",
+                (tenant_id, project_id, user_id),
+            )
+            removed += max(0, int(getattr(cursor, "rowcount", 0) or 0))
+        return removed
+
+    def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
+        rows = self._connection.execute(
+            "SELECT user_id FROM project_lifecycle_memberships "
+            "WHERE tenant_id=%s AND project_id=%s ORDER BY user_id",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(str(row[0]) for row in rows)
+
     def create_for_user(
         self,
         tenant_id: str,

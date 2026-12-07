@@ -290,6 +290,7 @@ class DocumentApplicationService:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        invalid_extensions: frozenset[str] = frozenset(),
     ) -> DocumentContentUpload:
         """Store immutable bytes for a document and record the new version.
 
@@ -324,6 +325,10 @@ class DocumentApplicationService:
             declared_content_type=declared_content_type,
             filename=filename,
             max_bytes=self.max_content_bytes,
+            # The caller resolves the administrator's Options-tab list (ch. 12
+            # printed p. 3) because this service has no administration handle of
+            # its own; an empty set means nothing beyond the accept-list is blocked.
+            invalid_extensions=invalid_extensions,
         )
         if replay is not None:
             if (

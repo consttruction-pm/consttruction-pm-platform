@@ -16,7 +16,7 @@ Guide basis for the mechanism, quoted from Chapter 8:
 * p. 58 (PDF p. 58): security is managed with *modules* and *profiles* — a
   module decides whether an account can enter the product, a profile decides
   which commands inside it work.
-* pp. 61-67: the 55 global privileges; pp. 68-73: the 44 project privileges.
+* pp. 61-67: the 55 global privileges; pp. 68-72: the 44 project privileges.
   Each is the named owner of a concrete command in the reference product, which
   is what the table below maps onto CUBI's endpoints.
 * p. 67: an Admin Superuser profile holds every global privilege; p. 73: a
@@ -32,10 +32,14 @@ routes ask the account's effective privileges *before* the domain service runs.
 
 Deliberate limits, stated rather than hidden:
 
-* Only mutation routes are gated. Reads stay under the coarse
-  ``project.read``/``form.read`` policy, because the guide's privilege list
-  describes what a user may *change*, and gating reads would change the
-  workspace's load behaviour without a Help basis.
+* ``GATE_RULES`` gates mutation routes only, with the one exception the guide
+  creates itself: chapter 10 (p. 84) makes a *read* depend on project access - "The
+  EPS-level activity codes that a user has access to is based on their project
+  access", committed again at G57535-02 p. 503 - so the activity-code dictionary is
+  governed by ``project_access_route`` and :func:`evaluate_project_access_gate`.
+  Every other read stays under the coarse ``project.read``/``form.read`` policy,
+  because Chapter 8's privilege list describes what a user may *change* and no page
+  of it speaks about those routes.
 * Risk, document, threshold, calendar and financial-period routes are gated
   only at the families listed in ``GATE_RULES``: ``/risks``, ``/documents`` and
   ``/thresholds`` sit beside ``/p6`` on the project path, and the calendar and
@@ -82,6 +86,12 @@ __all__ = [
     "evaluate_gate",
     "evaluate_module_gate",
     "module_denial_detail",
+    "PROJECT_ACCESS_KEY",
+    "PROJECT_ACCESS_LABEL",
+    "PROJECT_ACCESS_HELP_PAGE",
+    "PROJECT_ACCESS_V26_PAGE",
+    "project_access_route",
+    "evaluate_project_access_gate",
     "is_engineering_path",
     "route_privilege",
 ]
@@ -160,8 +170,13 @@ class RoutePrivilege:
     v26_page: int
     """Page of the committed G57535-02 PDF carrying the same definition."""
 
+    label_override: str = ""
+    """Name for a gate the catalogue has no box for, such as project access."""
+
     @property
     def label(self) -> str:
+        if self.label_override:
+            return self.label_override
         definition = PRIVILEGE_BY_KEY.get(self.key)
         return definition.label_en if definition is not None else self.key
 
@@ -401,6 +416,10 @@ GATE_RULES: tuple[_Rule, ...] = (
     # Under /p6: calendars assigned to projects (p. 68) and the financial-period
     # register, whose box lives in the global catalogue (p. 67) even though the
     # route is project-scoped — the same pattern as resources and roles above.
+    # The box owns every write in the Financial Periods dialog, not just the add
+    # path: G57530-01 repeats "You must have the Add/Edit/Delete Financial Period
+    # Calendars global privilege to add or edit data in the Financial Periods
+    # dialog box" on pp. 55, 56 and 57, and p. 57 is the delete instruction.
     _rule(
         "calendars",
         WRITE_METHODS,
@@ -409,9 +428,9 @@ GATE_RULES: tuple[_Rule, ...] = (
     ),
     _rule(
         "financial-periods",
-        ("POST",),
+        WRITE_METHODS,
         "global.add_edit_delete_financial_period_calendars",
-        "POST /api/projects/<id>/p6/financial-periods",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/financial-periods[...]",
     ),
 )
 
@@ -547,6 +566,98 @@ def evaluate_gate(
     if not assigned:
         return GateDecision(coarse_allowed, "legacy-role-bridge", route)
     return GateDecision(False, "profile-denied", route)
+
+
+# ----------------------------------------------------- chapter 10: access as read rule
+#
+# Everything above answers "may this account run this command?". Chapter 10 asks
+# the other half: "does this account have access to this project at all?". Its
+# first sentence is the rule - G57530-01 p. 84, "The EPS-level activity codes that
+# a user has access to is based on their project access" - and the copy committed
+# in the engineering help adds the two corroborations this gate needs. G57535-02
+# p. 523 describes the dictionary as a *read* of the accessible EPS levels ("The
+# list includes the EPS levels the user has access to use"), and p. 534 shows the
+# same rows arriving through the Project Access list of the Users window
+# ("Assign: Assigns the selected OBS element to the Project Access list"). p. 78's
+# Note then decides what happens when there is no project profile: "a user cannot
+# access project information without a project profile".
+#
+# CUBI has no EPS-level code dictionary and no Secure checkbox, so the half that
+# chapter 10 can speak about today is this: the activity-code dictionary and the
+# code-value assignments of a project are project information, and project
+# information follows the assigned project profile.
+
+PROJECT_ACCESS_KEY = "project.access"
+PROJECT_ACCESS_LABEL = "Project access (project profile)"
+PROJECT_ACCESS_HELP_PAGE = 84
+PROJECT_ACCESS_V26_PAGE = 503
+
+# The two read families the chapter names: the code dictionary and, through it,
+# the values attached to activities. Writes keep their own boxes (pp. 70-71).
+_CODE_READ_NAMESPACES = frozenset({"codes", "code-assignments"})
+
+
+def project_access_route(
+    method: str, path: str, *, project_id: str = ""
+) -> RoutePrivilege | None:
+    """The read route chapter 10 governs, or ``None`` for everything else.
+
+    Deliberately narrow: a GET on the activity-code namespace only. An account
+    that cannot reach the project still gets the route's own answer for every
+    other read, because no page of chapter 10 speaks about those.
+    """
+
+    if (method or "").upper() != "GET":
+        return None
+    segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+    if segments[:2] != ["api", "projects"] or len(segments) < 5:
+        return None
+    if not project_id:
+        project_id = segments[2]
+    if not project_id:
+        return None
+    if segments[3] != "p6" or segments[4] not in _CODE_READ_NAMESPACES:
+        return None
+    return RoutePrivilege(
+        key=PROJECT_ACCESS_KEY,
+        route="GET /api/projects/<id>/p6/codes[/<code_id>] and /p6/code-assignments",
+        help_page=PROJECT_ACCESS_HELP_PAGE,
+        v26_page=PROJECT_ACCESS_V26_PAGE,
+        label_override=PROJECT_ACCESS_LABEL,
+    )
+
+
+def evaluate_project_access_gate(
+    *,
+    route: RoutePrivilege,
+    target: TargetUser,
+    project_id: str,
+    service: Any,
+    coarse_allowed: bool,
+) -> GateDecision:
+    """Whether p. 84 lets this account read this project's code information.
+
+    The same precedence :func:`evaluate_gate` applies to a command, because the
+    guide gives the read and the write one authority - the assigned project
+    profile:
+
+    1. no profile store means there is no matrix to consult, so the coarse role
+       answer stands;
+    2. an account the Administration window has never assigned a profile to keeps
+       the answer it had before this rule existed. The bridge is the same one
+       chapter 8 ships for, and it disappears with the first row;
+    3. after that :meth:`SecurityProfileService.project_access_for` answers, which
+       already puts the platform owner first (D-44) and an Admin Superuser
+       everywhere (pp. 78, 61) and otherwise asks the project's own element
+       (p. 60).
+    """
+
+    if service is None:
+        return GateDecision(coarse_allowed, "no-profile-store", route)
+    if not service.has_assigned_profiles(target):
+        return GateDecision(coarse_allowed, "legacy-profile-bridge", route)
+    answer = service.project_access_for(target, project_id)
+    return GateDecision(bool(answer["granted"]), str(answer["reason"]), route)
 
 
 def denial_detail(decision: GateDecision) -> Mapping[str, Any]:

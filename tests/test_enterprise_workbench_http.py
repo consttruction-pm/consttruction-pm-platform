@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 from construction_pm.application.project_lifecycle import SessionError
 from construction_pm.enterprise_workbench_http import (
+    _ADMIN_KINDS,
+    _KINDS,
     EnterpriseWorkbenchHttpMiddleware,
     EnterpriseWorkbenchStore,
 )
@@ -27,6 +29,11 @@ class FakeLifecycle:
             ),
             "dave-session": SimpleNamespace(
                 user_id="dave", tenant_id="tenant-a", roles=frozenset({"project_manager"})
+            ),
+            # D-44 / CUBI-ARCH-ROLE-001: the platform owner holds its authority
+            # through the Engineering role model, not through an Enterprise grant.
+            "owner-session": SimpleNamespace(
+                user_id="jalal", tenant_id="tenant-a", roles=frozenset({"global_admin"})
             ),
         }
 
@@ -117,6 +124,116 @@ class EnterpriseWorkbenchHttpTests(unittest.TestCase):
         status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="dave-session")
         self.assertTrue(status.startswith("403"))
         self.assertEqual(payload["code"], "ENTERPRISE_ACCESS_DENIED")
+
+    def test_enterprise_is_not_a_role_or_grant_authority(self):
+        # CUBI-ARCH-ROLE-001 section 3: Enterprise may not define roles or
+        # grants. Both registers are removed from the route table itself, so no
+        # session — the platform owner included — can read or write them.
+        for kind in ("roles", "grants"):
+            with self.subTest(kind=kind):
+                status, payload = _request(
+                    self.app, "GET", f"/api/enterprise/{kind}"
+                )
+                self.assertTrue(status.startswith("404"), payload)
+                self.assertEqual(payload["code"], "ROUTE_NOT_FOUND")
+                status, payload = _request(
+                    self.app,
+                    "POST",
+                    f"/api/enterprise/{kind}",
+                    body={"name": "x", "scope": "tenant_read", "subject_id": "u", "resource_id": "p", "role": "viewer"},
+                )
+                self.assertTrue(status.startswith("404"), payload)
+                self.assertEqual(payload["code"], "ROUTE_NOT_FOUND")
+                # The owner bypass relaxes Engineering restrictions, not the
+                # Enterprise read-model: an absent register stays absent.
+                status, payload = _request(
+                    self.app, "GET", f"/api/enterprise/{kind}", session="owner-session"
+                )
+                self.assertTrue(status.startswith("404"), payload)
+                self.assertEqual(payload["code"], "ROUTE_NOT_FOUND")
+                # Nothing in the register vocabulary resurrects them, and the
+                # rows a deployed database used to seed are no longer exposed.
+                self.assertNotIn(kind, _KINDS)
+                self.assertNotIn(kind, _ADMIN_KINDS)
+                rows = self.app._store.connection.execute(
+                    "SELECT COUNT(*) FROM enterprise_records WHERE kind = ?", (kind,)
+                ).fetchone()[0]
+                self.assertEqual(rows, 0)
+
+    def test_engineering_roles_decide_the_workbench(self):
+        # planner writes project-level registers, viewer only reads, and
+        # project_admin keeps the admin kinds. No enterprise_* grant is needed.
+        self.app._lifecycle.sessions["eng-planner"] = SimpleNamespace(
+            user_id="planner", tenant_id="tenant-a", roles=frozenset({"planner"})
+        )
+        self.app._lifecycle.sessions["eng-viewer"] = SimpleNamespace(
+            user_id="viewer", tenant_id="tenant-a", roles=frozenset({"viewer"})
+        )
+        self.app._lifecycle.sessions["eng-admin"] = SimpleNamespace(
+            user_id="project-admin", tenant_id="tenant-a", roles=frozenset({"project_admin"})
+        )
+
+        status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="eng-planner")
+        self.assertTrue(status.startswith("200"), payload)
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/risks",
+            body={"title": "Planner risk"},
+            session="eng-planner",
+        )
+        self.assertTrue(status.startswith("201"), payload)
+
+        status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="eng-viewer")
+        self.assertTrue(status.startswith("200"), payload)
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/risks",
+            body={"title": "Viewer risk"},
+            session="eng-viewer",
+        )
+        self.assertTrue(status.startswith("403"), payload)
+        self.assertEqual(payload["code"], "ENTERPRISE_WRITE_DENIED")
+
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/settings",
+            body={"key": "k", "value": "v"},
+            session="eng-planner",
+        )
+        self.assertTrue(status.startswith("403"), payload)
+        self.assertEqual(payload["code"], "ENTERPRISE_ADMIN_REQUIRED")
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/settings",
+            body={"key": "k", "value": "v"},
+            session="eng-admin",
+        )
+        self.assertTrue(status.startswith("201"), payload)
+
+    def test_platform_owner_is_not_locked_out_of_the_workbench(self):
+        # The owner's session carries only the Engineering role. Before the
+        # CUBI-ARCH-ROLE-001 non-regression fix this read answered 403, even
+        # though the document gate lets global_admin into the Enterprise area.
+        status, payload = _request(
+            self.app, "GET", "/api/enterprise/teams", session="owner-session"
+        )
+        self.assertTrue(status.startswith("200"), payload)
+        self.assertIsInstance(payload["items"], list)
+
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/teams",
+            body={"name": "Owner team"},
+            headers={"Idempotency-Key": "owner-team"},
+            session="owner-session",
+        )
+        self.assertTrue(status.startswith("201"), payload)
+        self.assertEqual(payload["record"]["name"], "Owner team")
 
     def test_admin_kinds_require_enterprise_admin(self):
         self.connection.execute(

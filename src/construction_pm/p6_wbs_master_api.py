@@ -10,6 +10,12 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
+from .p6_data_limits import (
+    P6DataLimitPolicy,
+    chain_depth,
+    limits_or_defaults as data_limits_for,
+)
 from .project_checkout import (
     ProjectCheckoutLease,
     require_project_write_ownership,
@@ -90,12 +96,55 @@ class P6WBSMasterAPI:
     repository: WBSMasterRepository
     authorization_policy: AuthorizationPolicy
     checkout_lease: ProjectCheckoutLease | None = None
+    # G57530-01 §4 p. 39: WBS Code maximum characters.
+    id_lengths: P6IdLengthPolicy | None = None
+    # G57530-01 §4 p. 38: EPS/WBS tree maximum levels (G57535-02 p. 565, 1-50).
+    data_limits: P6DataLimitPolicy | None = None
+
+    def _check_depth(self, item: WBSMaster, actor_roles: frozenset) -> None:
+        """Refuse a WBS element the tab's ceiling would not allow.
+
+        G57530-01 §4 p. 38 puts this on the Data Limits tab and G57535-02 p. 565
+        bounds it: "EPS/WBS tree maximum levels: Specify the maximum number of
+        hierarchy levels for the enterprise project structure (EPS) and work
+        breakdown structures (WBS). Valid values are 1-50." CUBI has no separate EPS
+        write path, so the one field governs the WBS tree, and a node hung straight
+        off the project is level 1 - a ceiling of 1 means "roots only".
+
+        The walk reads the stored tree, so the element being written is excluded by
+        id: an update that re-parents a node measures the new position rather than
+        counting the node twice.
+        """
+
+        parent_of = {
+            node.wbs_id: node.parent_wbs_id
+            for node in self.repository.list(item.scope)
+            if node.wbs_id != item.wbs_id
+        }
+        data_limits_for(
+            self.data_limits,
+            item.scope.tenant_id,
+            item.scope.project_id,
+            actor_roles=actor_roles,
+        ).check_depth("eps_wbs_levels", chain_depth(item.parent_wbs_id, parent_of.get))
 
     def create(self, item: WBSMaster, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         _require_scope(item.scope, auth_context)
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_WRITE):
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, item.scope, auth_context)
+        # The tab has a single WBS field; CUBI keeps two typed identifiers on a
+        # WBS row - the id the register keys on and the code the WBS column
+        # shows - so the one maximum bounds both.
+        wbs_limits = limits_or_defaults(
+            self.id_lengths,
+            item.scope.tenant_id,
+            item.scope.project_id,
+            actor_roles=auth_context.roles,
+        )
+        for value in (item.wbs_id, item.code):
+            wbs_limits.check("wbs_code", value)
+        self._check_depth(item, auth_context.roles)
         return _dto(self.repository.save(item, expected_revision=0))
 
     def update(
@@ -115,6 +164,18 @@ class P6WBSMasterAPI:
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_WRITE):
             raise AuthorizationError("authorization denied for permission=project.write")
         require_project_write_ownership(self.checkout_lease, item.scope, auth_context)
+        # The tab has a single WBS field; CUBI keeps two typed identifiers on a
+        # WBS row - the id the register keys on and the code the WBS column
+        # shows - so the one maximum bounds both.
+        wbs_limits = limits_or_defaults(
+            self.id_lengths,
+            item.scope.tenant_id,
+            item.scope.project_id,
+            actor_roles=auth_context.roles,
+        )
+        for value in (item.wbs_id, item.code):
+            wbs_limits.check("wbs_code", value)
+        self._check_depth(item, auth_context.roles)
         stored = self.repository.save(item, expected_revision=expected_revision)
         return _dto(stored, self.repository.list_milestones(item.scope, stored.wbs_id))
 

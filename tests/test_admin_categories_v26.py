@@ -11,7 +11,11 @@ from io import BytesIO
 from pathlib import Path
 
 from construction_pm.preview.runtime import open_preview_runtime
-from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from construction_pm.preview.storage import (
+    DEMO_USERS_BY_ROLE,
+    PREVIEW_TENANT_ID,
+    DemoUser,
+)
 
 PROJECT = "preview-rps-01"
 BASE = f"/api/projects/{PROJECT}/administration"
@@ -567,5 +571,306 @@ def test_document_status_rename_and_viewer_read_only(tmp_path: Path) -> None:
         )
         assert readable["rows"][0]["label"] == "Awaiting Approval"
         assert readable["movable"] is True and readable["nestable"] is False
+    finally:
+        runtime.close()
+# ---------------------------------------------------------------------------
+# The §8 privilege behind the §5 tabs.
+#
+# G57530-01 p. 58 separates the two questions a profile answers: the module
+# decides whether an account can enter the application, the profile decides which
+# commands inside it work. Admin Categories is the case that the coarse
+# ``project_admin`` role alone cannot answer, so the accounts below are created
+# through Admin > Users itself (p. 76, "Add"), hold the same coarse role, and
+# differ only in the profile assigned to them. Each account and each profile is
+# deleted again before the test returns, and the last assertion confirms both
+# lists are back to the shipped set. No real credential is involved: preview
+# sessions are opaque server-held tokens and the password field only satisfies the
+# create form.
+# ---------------------------------------------------------------------------
+
+PASSWORD = "Cat-2026-Test-1"  # a throwaway test password, never the owner's
+CATEGORIES_PRIVILEGE = "global.add_edit_delete_categories"
+READ_ONLY_PROFILE = "sp-global-read-only"
+
+# The deployed Preview owner holds ``global_admin``; the preview composition has no
+# such demo persona, so that identity is composed here the way
+# tests/test_privilege_gates_http.py composes it.
+OWNER = DemoUser(
+    "preview-admin",
+    "Owner",
+    "مالک",
+    "owner",
+    frozenset({"global_admin", "project_admin"}),
+)
+
+
+def _global_profiles(app, cookie: str) -> list[str]:
+    payload = _json(
+        *_request(app, "GET", f"{BASE}/security-profiles?scope=global", cookie=cookie)
+    )
+    return sorted(profile["profile_id"] for profile in payload["profiles"])
+
+
+def _create_profile(app, owner: str, *, name: str, privileges: list[str]) -> str:
+    status, body = _request(
+        app,
+        "POST",
+        f"{BASE}/security-profiles",
+        body={"scope": "global", "name": name, "privileges": privileges},
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+    return str(json.loads(body)["profile"]["profile_id"])
+
+
+def _assign_profile(app, owner: str, user_id: str, profile_id: str) -> None:
+    status, body = _request(
+        app,
+        "PUT",
+        f"{BASE}/users/{user_id}/profiles",
+        body={"scope": "global", "profile_id": profile_id},
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+
+
+def _gate_account(
+    runtime, owner: str, login_name: str, *, roles: frozenset[str]
+) -> tuple[str, str]:
+    """Add an account, give it membership, and return its (user_id, session)."""
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        f"{BASE}/users",
+        body={
+            "login_name": login_name,
+            "personal_name": f"Categories {login_name}",
+            "password": PASSWORD,
+            "modules": ["engineering"],
+        },
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+    created = json.loads(body)["user"]
+    user_id = str(created["user_id"])
+    # p. 76: a new account inherits the shipped default profile, which is what
+    # switches the coarse-role bridge off for it.
+    assert created["global_profile_id"] == READ_ONLY_PROFILE, created
+    # Project membership has no Administration route in CUBI yet, so this one row
+    # is written through the preview store; everything asserted after it is HTTP.
+    runtime.store.add_members(PREVIEW_TENANT_ID, PROJECT, [user_id])
+    cookie = runtime.sessions.create(
+        DemoUser(user_id, "Categories Gate", "کاربر آزمون", "planner", roles)
+    ).session_id
+    return user_id, cookie
+
+
+def _revision(app, cookie: str, entry_id: str) -> int:
+    entry = _json(
+        *_request(
+            app, "GET", f"{BASE}/dictionaries/cost_category/{entry_id}", cookie=cookie
+        )
+    )
+    return int(entry["revision"])
+
+
+def _seed_two_entries(app, cookie: str) -> None:
+    for index, entry_id in enumerate(("GATE-A", "GATE-B"), start=1):
+        assert _create(
+            app,
+            cookie,
+            "cost_category",
+            entry_id,
+            entry_id.title(),
+            sequence=index,
+            idempotency_key=f"cat-gate-{entry_id}",
+        )[0] == 200
+
+
+def test_category_writes_follow_the_categories_privilege(tmp_path: Path) -> None:
+    """§8 p. 61: Add/Edit/Delete Categories is what opens the §5 tabs to write."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"]).session_id
+        profiles_before = _global_profiles(runtime.app, owner)
+
+        # An administrator with no profile assigned keeps the write path (the
+        # coarse-role bridge), so the shipped persona is unaffected by the gate.
+        _seed_two_entries(runtime.app, admin)
+
+        user_id, client = _gate_account(
+            runtime, owner, "cat-gate", roles=frozenset({"project_admin"})
+        )
+
+        # Reading stays open: the privilege list describes what a user may change.
+        readable = _json(
+            *_request(
+                runtime.app, "GET", f"{BASE}/categories/cost_category",
+                cookie=client,
+            )
+        )
+        assert [row["entry_id"] for row in readable["rows"]] == ["GATE-A", "GATE-B"]
+
+        for label, call in (
+            ("add", lambda: _create(
+                runtime.app, client, "cost_category", "GATE-C", "Gate C",
+                sequence=3, idempotency_key="cat-gate-deny-add")),
+            ("edit", lambda: _request(
+                runtime.app, "PUT", f"{BASE}/dictionaries/cost_category/GATE-A",
+                body={"label": "Renamed Under Read Only", "sequence": 1,
+                      "is_active": True,
+                      "expected_revision": _revision(runtime.app, admin, "GATE-A")},
+                cookie=client)),
+            ("move", lambda: _request(
+                runtime.app, "POST",
+                f"{BASE}/dictionaries/cost_category/GATE-B/move",
+                body={"direction": "up"}, cookie=client)),
+            ("delete", lambda: _request(
+                runtime.app, "DELETE",
+                f"{BASE}/dictionaries/cost_category/GATE-A",
+                body={"expected_revision": _revision(runtime.app, admin, "GATE-A")},
+                cookie=client)),
+        ):
+            status, body = call()
+            assert status == 403, (label, body[:300])
+            assert json.loads(body)["code"] == "ADMIN_PERMISSION_DENIED", (label, body[:300])
+
+        # Nothing was written: the entries and their revisions are untouched, so the
+        # refusals came from the privilege and not from a stale revision.
+        unchanged = _json(
+            *_request(
+                runtime.app, "GET", f"{BASE}/categories/cost_category", cookie=admin
+            )
+        )
+        assert [row["entry_id"] for row in unchanged["rows"]] == ["GATE-A", "GATE-B"]
+        assert unchanged["rows"][0]["revision"] == 1, unchanged["rows"]
+        # The account itself is known to the directory, so the refusals above are
+        # privilege answers rather than an unresolved identity.
+        assert "cat-gate" in [
+            user["login_name"]
+            for user in _json(
+                *_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)
+            )["users"]
+        ]
+
+        # Tick the box: the identical account can now add, reorder and edit.
+        granted = _create_profile(
+            runtime.app, owner, name="Categories Writer",
+            privileges=[CATEGORIES_PRIVILEGE],
+        )
+        _assign_profile(runtime.app, owner, user_id, granted)
+        assert (
+            _create(
+                runtime.app, client, "cost_category", "GATE-C", "Gate C",
+                sequence=3, idempotency_key="cat-gate-allow-add",
+            )[0]
+            == 200
+        )
+        moved = _json(
+            *_request(
+                runtime.app, "POST",
+                f"{BASE}/dictionaries/cost_category/GATE-C/move",
+                body={"direction": "up"}, cookie=client,
+            )
+        )
+        assert [row["entry_id"] for row in moved["entries"]] == [
+            "GATE-A",
+            "GATE-C",
+            "GATE-B",
+        ], moved["entries"]
+        renamed = _json(
+            *_request(
+                runtime.app, "PUT", f"{BASE}/dictionaries/cost_category/GATE-A",
+                body={"label": "Renamed By The Box", "sequence": 1,
+                      "is_active": True,
+                      "expected_revision": _revision(runtime.app, admin, "GATE-A")},
+                cookie=client,
+            )
+        )
+        assert renamed["label"] == "Renamed By The Box", renamed
+
+        # Clear the box again: the write path closes, the reads do not.
+        _assign_profile(runtime.app, owner, user_id, READ_ONLY_PROFILE)
+        status, body = _request(
+            runtime.app, "DELETE",
+            f"{BASE}/dictionaries/cost_category/GATE-B",
+            body={"expected_revision": _revision(runtime.app, admin, "GATE-B")},
+            cookie=client,
+        )
+        assert status == 403, body[:300]
+        assert json.loads(body)["code"] == "ADMIN_PERMISSION_DENIED"
+
+        # Cleanup: the account and the test profile are removed again.
+        assert (
+            _request(runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner)[0]
+            == 200
+        )
+        assert (
+            _request(
+                runtime.app, "DELETE", f"{BASE}/security-profiles/{granted}",
+                cookie=owner,
+            )[0]
+            == 200
+        )
+        assert _global_profiles(runtime.app, owner) == profiles_before
+        assert "cat-gate" not in [
+            user["login_name"]
+            for user in _json(
+                *_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)
+            )["users"]
+        ]
+    finally:
+        runtime.close()
+
+
+def test_the_platform_owner_writes_categories_under_a_restricted_profile(
+    tmp_path: Path,
+) -> None:
+    """The owner invariant: no profile can take the §5 tabs away from the owner."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        user_id, client = _gate_account(
+            runtime,
+            owner,
+            "cat-owner",
+            roles=frozenset({"global_admin", "project_admin"}),
+        )
+        # The account inherits the profile that grants nothing at all, and is still
+        # marked protected: p. 67 puts every global privilege on the owner's profile.
+        effective = _json(
+            *_request(runtime.app, "GET", f"{BASE}/security/effective", cookie=client)
+        )
+        assert effective["global_profile_id"] == READ_ONLY_PROFILE, effective
+        assert effective["protected"] is True, effective
+        assert CATEGORIES_PRIVILEGE in effective["effective_privileges"]["global"], (
+            effective["effective_privileges"]["global"][:5]
+        )
+
+        assert (
+            _create(
+                runtime.app, client, "cost_category", "OWNER-1", "Owner Entry",
+                sequence=1, idempotency_key="cat-owner-add",
+            )[0]
+            == 200
+        )
+        assert (
+            _request(
+                runtime.app, "DELETE",
+                f"{BASE}/dictionaries/cost_category/OWNER-1",
+                body={"expected_revision": _revision(runtime.app, client, "OWNER-1")},
+                cookie=client,
+            )[0]
+            == 200
+        )
+
+        assert (
+            _request(runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner)[0]
+            == 200
+        )
     finally:
         runtime.close()

@@ -89,11 +89,14 @@ def runtime() -> ProductionRuntime:
             roles=frozenset({"project_admin", "enterprise_admin"}),
             password_hash=hash_password(PASSWORD),
         ),
+        # CUBI-ARCH-ROLE-001 §8: this account carries no Enterprise token at all.
+        # It witnesses the unified rule (an Engineering role needs no separate
+        # Enterprise grant), not the retired Enterprise-entitlement model.
         "unentitled": IdentityUser(
             user_id=f"user-unentitled-{suffix}",
             tenant_id=tenant_a,
             email=f"unentitled-{suffix}@example.test",
-            display_name="Project Admin Without Enterprise Grant",
+            display_name="Project Admin Without Enterprise Tokens",
             roles=frozenset({"project_admin"}),
             password_hash=hash_password(PASSWORD),
         ),
@@ -577,11 +580,21 @@ def test_enterprise_task_api_uses_production_session_csrf_and_project_authorizat
     assert completed["completed_by_user_id"] == ids["users"]["admin"].user_id
 
 
-def test_enterprise_task_api_requires_an_explicit_environment_role(runtime):
-    cookie, csrf = login(runtime, "unentitled")
+def test_enterprise_task_api_follows_the_unified_role_model(runtime):
+    # CUBI-ARCH-ROLE-001 §8: the Enterprise registers answer from the Engineering
+    # role model. A project administrator needs no Enterprise token and no
+    # Enterprise grant to read the register, and an Engineering read role is
+    # still not a write role — both halves are answered by the shared model,
+    # never by a hidden Enterprise entitlement list.
+    cookie, _ = login(runtime, "unentitled")
     status, _, body = call(runtime, "GET", "/api/enterprise/tasks", cookie=cookie)
-    assert status == 403
-    assert json.loads(body)["code"] == "ENTERPRISE_ACCESS_DENIED"
+    assert status == 200, body
+    assert "tasks" in json.loads(body)
+
+    cookie, csrf = login(runtime, "viewer", VIEWER_PASSWORD)
+    status, _, body = call(runtime, "GET", "/api/enterprise/tasks", cookie=cookie)
+    assert status == 200, body
+    assert "tasks" in json.loads(body)
 
     status, _, body = call(
         runtime,
@@ -591,9 +604,9 @@ def test_enterprise_task_api_requires_an_explicit_environment_role(runtime):
         csrf=csrf,
         body={
             "contract_version": "cubi-enterprise-task.v1",
-            "title": "Must be denied without Enterprise entitlement",
+            "title": "Must be denied to an Engineering read role",
         },
-        headers={"Idempotency-Key": "unentitled-enterprise-task-1"},
+        headers={"Idempotency-Key": "viewer-enterprise-task-write-1"},
     )
-    assert status == 403
-    assert json.loads(body)["code"] == "ENTERPRISE_ACCESS_DENIED"
+    assert status == 403, body
+    assert json.loads(body)["code"] == "ENTERPRISE_WRITE_DENIED"
