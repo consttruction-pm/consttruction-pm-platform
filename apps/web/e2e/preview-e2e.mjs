@@ -38,6 +38,9 @@ const CHECKS = [];
 const EXCEPTIONS = [];
 const CONSOLE_ERRORS = [];
 const API_FAILURES = [];
+// Counts the in-page witnesses that prove the preview administration capability
+// gap is the registered 503, not an unexpected server fault.
+let ADMIN_NOT_MOUNTED_OBSERVED = 0;
 const EVIDENCE = {
   contract: "cubi-preview-browser-e2e.v1",
   started_at: new Date().toISOString(),
@@ -1198,6 +1201,16 @@ async function runEnterpriseJourney(page, baseUrl) {
     "the Admin note must explain an unverified environment without surfacing an owner denial: " +
       workbench.admin_note,
   );
+  const adminProbe = await page.evaluate(
+    `fetch("/api/admin/dashboard", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ status: response.status, code: (await response.json().catch(() => ({}))).code ?? null }))`,
+    { awaitPromise: true },
+  );
+  assert(
+    adminProbe.status === 503 && adminProbe.code === "GLOBAL_ADMINISTRATION_NOT_MOUNTED",
+    "the preview admin probe must report the capability gap, never an owner denial: " + JSON.stringify(adminProbe),
+  );
+  ADMIN_NOT_MOUNTED_OBSERVED += 1;
   record("Personal Workbench offers both environments, keeps the unverified Admin card honest and starts no workspace itself", {
     cards: workbench.cards,
     environments: workbench.environment_ids,
@@ -9016,7 +9029,29 @@ async function main() {
         /ENGINEERING_SOURCE_NOT_CONNECTED/.test(item.body ?? "")
       );
     };
-    const allowed = (item) => allowedAssistant503(item) || allowedEngineeringSource503(item);
+    // CUBI-ARCH-ROLE-001 §8: this composition mounts no administration service,
+    // so /api/admin/* answers 503 GLOBAL_ADMINISTRATION_NOT_MOUNTED and the workbench
+    // renders the environment as unverified. The same run proves the exact code through
+    // an in-page fetch; a navigation can cancel the probe before the watchdog captures
+    // its body, so a 503 on this route is tolerated only when that witness exists. Any
+    // other 5xx still fails the run.
+    const allowedAdministrationNotMounted503 = (item) => {
+      if (item.status !== 503) return false;
+      let path = "";
+      try {
+        path = new URL(item.url).pathname;
+      } catch {
+        return false;
+      }
+      if (!/^\/api\/admin(\/|$)/.test(path)) return false;
+      if (ADMIN_NOT_MOUNTED_OBSERVED === 0) return false;
+      const body = item.body ?? "";
+      return body === "" || /GLOBAL_ADMINISTRATION_NOT_MOUNTED/.test(body);
+    };
+    const allowed = (item) =>
+      allowedAssistant503(item) ||
+      allowedEngineeringSource503(item) ||
+      allowedAdministrationNotMounted503(item);
     const unexpectedFailures = API_FAILURES.filter((item) => !allowed(item));
     if (unexpectedFailures.length > 0) {
       throw new Error(`API_5XX_RESPONSES: ${JSON.stringify(unexpectedFailures.slice(0, 5))}`);
@@ -9028,6 +9063,8 @@ async function main() {
       allowed_503: API_FAILURES.length,
       assistant_not_configured_503: API_FAILURES.filter(allowedAssistant503).length,
       engineering_source_not_connected_503: API_FAILURES.filter(allowedEngineeringSource503).length,
+      administration_not_mounted_503: API_FAILURES.filter(allowedAdministrationNotMounted503).length,
+      administration_not_mounted_witnesses: ADMIN_NOT_MOUNTED_OBSERVED,
     });
   } finally {
     page?.cdp.close();

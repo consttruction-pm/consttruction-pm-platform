@@ -259,26 +259,30 @@ def test_live_admin_http_flow(tmp_path: Path) -> None:
         assert test_user["is_test_user"] is True
         connection.commit()
 
-        # 7. Granting/removing global_admin requires reauthentication.
-        status, _, body = admin("PATCH", f"/api/admin/users/{user_id}", body={"roles": ["global_admin"]})
-        assert status == 403, body
-        assert json.loads(body)["code"] == "REAUTHENTICATION_REQUIRED"
+        # 7. D-59: the owner role is not a grant any workflow can add or remove.
+        # No password, a wrong password and the correct password must all be
+        # refused, and the owner account itself cannot be demoted.
+        for confirm in (None, "wrong-password", admin_password):
+            payload: dict[str, object] = {"roles": ["global_admin"]}
+            if confirm is not None:
+                payload["confirm_password"] = confirm
+            status, _, body = admin("PATCH", f"/api/admin/users/{user_id}", body=payload)
+            assert status == 400, body
+            assert json.loads(body)["code"] == "GLOBAL_ADMIN_NOT_ASSIGNABLE"
 
         status, _, body = admin(
             "PATCH",
-            f"/api/admin/users/{user_id}",
-            body={"roles": ["global_admin"], "confirm_password": "wrong-password"},
+            f"/api/admin/users/usr-owner-{suffix}",
+            body={"roles": ["engineering_viewer"], "confirm_password": admin_password},
         )
-        assert status == 403, body
-        assert json.loads(body)["code"] == "REAUTHENTICATION_FAILED"
-
-        status, _, body = admin(
-            "PATCH",
-            f"/api/admin/users/{user_id}",
-            body={"roles": ["global_admin"], "confirm_password": admin_password},
-        )
-        assert status == 200, body
+        assert status == 400, body
+        assert json.loads(body)["code"] == "GLOBAL_ADMIN_IMMUTABLE"
         connection.commit()
+
+        # The owner's own session still holds the role the attempted demotion
+        # could not take away.
+        status, _, body = admin("GET", "/api/admin/dashboard")
+        assert status == 200, body
 
         # 8. A non-admin session (the disposable test account) is rejected at the
         # HTTP layer, even though it is a perfectly valid login.
