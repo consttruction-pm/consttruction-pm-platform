@@ -1669,6 +1669,11 @@ class PreviewRuntime:
     ai_assistant_enabled: bool = False
     ai_actions_enabled: bool = False
     ai_tool_names: tuple[str, ...] = ()
+    # The scenario services are carried so a caller (test or UI probe) reaches the same
+    # objects the mounted routes call, never a second instance over the same store.
+    scenario_service: object | None = None
+    scenario_differences: object | None = None
+    scenario_merge: object | None = None
 
     def close(self) -> None:
         self.connection.close()
@@ -2460,6 +2465,68 @@ def open_preview_runtime(
         # proposal review, decision and execution are backed by a real service.
         capabilities=WorkbenchCapabilities(proposal_execution=True),
     )
+    # Scenario Merge: the *Preview Changes to Project* dialog (G57535-02 p.21-22,
+    # p.112-114) is served by a middleware in front of the same authenticated
+    # application, over the canonical repositories the preview already owns. Writes go
+    # through the P6 boundaries, and the dialog's *Prior to merging* baseline reuses the
+    # production capture API, so a merge started from the UI is the same code path a
+    # hand edit takes rather than a preview-only stand-in.
+    #
+    # Imported here rather than at module scope: ``scenario_api`` resolves its clock
+    # through ``construction_pm.preview.storage``, which runs this package's
+    # ``__init__`` and therefore this module. A module-level import would make the
+    # scenario services unimportable in that order, so the composition seam — the only
+    # place they are used — takes them lazily, the way ``_date_based_mode`` does.
+    from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
+    from construction_pm.scenario_api import ScenarioService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_merge import ScenarioMergeService
+    from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+    scenario_store = SQLiteScenarioRepository(connection)
+    scenario_service = ScenarioService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        baselines=repositories.baselines,
+        baseline_activities=repositories.baseline_activities,
+        baseline_role_assignments=repositories.baseline_assignments,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    scenario_differences = ScenarioDifferenceService(
+        scenarios=scenario_store,
+        lifecycle=lifecycle_api,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    scenario_merge = ScenarioMergeService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        differences=scenario_differences,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        wbs=repositories.wbs,
+        baselines=repositories.baselines,
+        transactions=repositories.transaction_manager,
+        policy=policy,
+        checkout_lease=checkout_lease,
+        baseline_capture=baseline_capture_api,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    app = ScenarioHttpMiddleware(
+        app,
+        scenarios=scenario_service,
+        merge=scenario_merge,
+        lifecycle_api=lifecycle_api,
+        clock=PreviewClock(),
+    )
     return PreviewRuntime(
         database=database,
         web_root=None if web_root is None else Path(web_root).expanduser().resolve(),
@@ -2473,6 +2540,9 @@ def open_preview_runtime(
         ai_assistant_enabled=ai_assistant_enabled,
         ai_actions_enabled=ai_actions_enabled,
         ai_tool_names=ai_tool_names,
+        scenario_service=scenario_service,
+        scenario_differences=scenario_differences,
+        scenario_merge=scenario_merge,
     )
 
 

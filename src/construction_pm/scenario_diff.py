@@ -47,7 +47,7 @@ from .relationship_master_repository import (
     RelationshipMaster,
     RelationshipMasterRepository,
 )
-from .scenario_api import ScenarioError
+from .scenario_api import ScenarioError, session_of
 from .scenario_repository import (
     RUN_DIFFERENCE,
     ScenarioRepository,
@@ -587,7 +587,7 @@ class ScenarioDifferenceService:
         if record is None:
             raise ScenarioError("SCENARIO_NOT_A_REFLECTION", reflection.project_id)
         source = self._readable(session_id, record.source_project_id, now=moment)
-        actor = self._lifecycle.session(session_id, now=moment).user_id
+        actor = session_of(self._lifecycle, session_id, now=moment).user_id
         if source.tenant_id != record.source_tenant_id:
             # CMP-01 §211: cross-tenant comparison is denied by default.
             raise ScenarioError("SCENARIO_CROSS_TENANT_LINK").with_detail(

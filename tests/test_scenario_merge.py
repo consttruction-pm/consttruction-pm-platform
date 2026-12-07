@@ -21,6 +21,7 @@ import pytest
 from construction_pm.activity_master_repository import ActivityMaster
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
+from construction_pm.p6_baseline_capture import P6BaselineCaptureError
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_baseline_repository import P6Baseline
 from construction_pm.preview.storage import PREVIEW_TENANT_ID
@@ -732,6 +733,7 @@ def test_the_prior_to_merge_baseline_is_named_project_name_dash_bx(stack: Harnes
         "created": True,
         "baseline_id": "B1",
         "name": "Tower Block A - B1",
+        "currency": "USD",
         "activities": 0,
         "replayed": False,
         "excluded_activity_ids": [],
@@ -739,6 +741,9 @@ def test_the_prior_to_merge_baseline_is_named_project_name_dash_bx(stack: Harnes
     scope, request, auth = stub.requests[0]
     assert scope.project_id == SOURCE, "the rollback copy belongs to the source project"
     assert request.name == "Tower Block A - B1"
+    # No currency was offered, so the capture is left to detect one from the source's own
+    # cost rows, which is what its boundary does (DEC-012).
+    assert request.currency is None
     assert auth.project_id == SOURCE
 
     # A second reflection of the same source increments x over what the source holds.
@@ -752,6 +757,78 @@ def test_the_prior_to_merge_baseline_is_named_project_name_dash_bx(stack: Harnes
     assert again["baseline"]["name"] == "Tower Block A - B2"
     stored = stack.repositories.baselines.list(BackendScope(PREVIEW_TENANT_ID, SOURCE, 0))
     assert [item.name for item in stored] == ["Tower Block A - B1", "Tower Block A - B2"]
+
+
+def test_a_baseline_currency_override_reaches_the_capture(stack: Harness) -> None:
+    """DEC-012: the caller may state what the capture's own page lets it state.
+
+    The merge never invents a currency: an explicit one is forwarded to the boundary and
+    reported back, and a malformed one is refused as an invalid option before any write.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    baseline_api, stub = _baseline_api(stack)
+    service = _merge_service(stack, baseline_capture=baseline_api)
+
+    result = service.merge(
+        session_id,
+        reflection_id,
+        options={"baseline_copy": True, "baseline_currency": "EUR"},
+        now=stack.clock(),
+    )
+
+    assert stub.requests[0][1].currency == "EUR"
+    assert result["baseline"]["currency"] == "USD", "what the capture stored is reported"
+
+    for received in ("usd", "UU", "", 7, "USDD"):
+        # A fresh reflection each time: the merge's own state gate runs first, so an
+        # already-merged reflection would answer with that refusal instead.
+        other_id = stack.service.create_reflection(session_id, SOURCE, now=stack.clock())[
+            "scenario"
+        ]["project_id"]
+        _bump(stack, other_id, "A110", duration_value=Decimal("20"))
+        with pytest.raises(ScenarioError) as refused:
+            service.merge(
+                session_id,
+                other_id,
+                options={"baseline_copy": True, "baseline_currency": received},
+                now=stack.clock(),
+            )
+        assert refused.value.code == "SCENARIO_OPTION_INVALID", received
+        assert refused.value.detail["option"] == "baseline_currency", received
+    assert len(stub.requests) == 1, "a refused option must not reach the capture"
+
+
+def test_a_documented_capture_refusal_is_not_reported_as_a_failed_write(
+    stack: Harness,
+) -> None:
+    """The preview promised a rollback copy the source cannot provide.
+
+    A project with no cost currency is a precondition the user can act on (add cost data,
+    state a currency, or clear the box), so it surfaces as a refusal with the capture's
+    own code — not as the 500-class "the write failed" that an unexpected error is.
+    """
+
+    class _NoCurrencyService(_CaptureService):
+        def capture(self, scope, request, *, auth_context=None):
+            raise P6BaselineCaptureError("BASELINE_CAPTURE_CURRENCY_REQUIRED")
+
+    session_id, reflection_id = _edited(stack)
+    before = _activity(stack, SOURCE, "A100")
+    service = _merge_service(
+        stack, baseline_capture=P6BaselineCaptureAPI(_NoCurrencyService(stack), stack.policy)
+    )
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(
+            session_id, reflection_id, options={"baseline_copy": True}, now=stack.clock()
+        )
+
+    assert refused.value.code == "SCENARIO_BASELINE_COPY_REFUSED"
+    assert refused.value.detail["capture_code"] == "BASELINE_CAPTURE_CURRENCY_REQUIRED"
+    assert refused.value.detail["baseline_name"] == "Tower Block A - B1"
+    assert _activity(stack, SOURCE, "A100").record_revision == before.record_revision
+    assert stack.scenarios.list_merges(PREVIEW_TENANT_ID, reflection_id) == ()
 
 
 def test_a_requested_baseline_without_the_surface_refuses_the_merge(stack: Harness) -> None:

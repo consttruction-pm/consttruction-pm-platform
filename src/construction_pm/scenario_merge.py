@@ -5,10 +5,16 @@ Authority: Help G57535-02 (v26) — *Merging a Reflection with the Source projec
 dialog box* reference (printed p.112-114 of 187, corpus lines 33836-33902) and the
 reflection FAQ (printed p.24 of 61, corpus lines 15671-15703). Where the Help is
 silent the behaviour is provisional and is recorded in
-``docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md`` (DEC-003..DEC-008), not
+``docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md`` (DEC-003..DEC-011), not
 invented here.
 
 What the documented dialog demands of this service:
+
+* **Preview first** (p.21: "ready to either preview and/or merge selected changes").
+  ``merge(..., dry_run=True)`` runs every gate, the comparison and the plan, and stops
+  at the first write: it returns the dialog grid, the planned operations and the
+  baseline the apply *would* name. Refusals are identical, because a preview that
+  accepted an option the merge rejects would mislead (DEC-010).
 
 * **Selection** (p.21, p.113). Check boxes exist "for activity rows", the default is
   that every changed activity is marked, and ``Select All``/``Clear All`` move the
@@ -56,6 +62,7 @@ apply to a hand edit. This module never writes a row directly.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, fields, replace
 from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -74,7 +81,7 @@ from .p6_relationship_api import P6RelationshipAPI
 from .preview.storage import utc_now
 from .project_checkout import ProjectCheckoutLease
 from .relationship_master_repository import RelationshipMaster
-from .scenario_api import ScenarioError
+from .scenario_api import ScenarioError, session_of
 from .scenario_diff import (
     DOMAIN_ACTIVITIES,
     DOMAIN_MILESTONES,
@@ -108,12 +115,38 @@ AFTER_DELETE = "delete"
 AFTER_REPLACE = "replace"
 AFTER_MERGING_VALUES = (AFTER_KEEP, AFTER_DELETE, AFTER_REPLACE)
 
-SUPPORTED_MERGE_OPTIONS = ("baseline_copy", "baseline_name", "after_merging")
+SUPPORTED_MERGE_OPTIONS = (
+    "baseline_copy",
+    "baseline_name",
+    "baseline_currency",
+    "after_merging",
+)
+
+# The capture boundary's own currency rule (``P6Baseline*`` models reject anything
+# else), stated here so a bad option is refused as an option rather than as a
+# baseline failure.
+_CURRENCY_CODE = re.compile(r"[A-Z]{3}")
 
 # Shared by the two "After merging" outcomes this release cannot honour.
 PROJECT_DELETE_REASON = (
     "DEC-003: no repository in src/construction_pm deletes a project together with its "
     "schedule rows, so a reflection cannot be removed from the EPS"
+)
+
+# The capture boundary's documented preconditions (``p6_baseline_capture``): each names a
+# project state the caller can change, so the merge reports it as a refusal rather than
+# pretending a write was attempted. Anything outside this set is an unexpected failure.
+_CAPTURE_PRECONDITIONS = frozenset(
+    {
+        "BASELINE_CAPTURE_CURRENCY_REQUIRED",
+        "BASELINE_CAPTURE_CURRENCY_AMBIGUOUS",
+        "BASELINE_CAPTURE_CURRENCY_MISMATCH",
+        "BASELINE_CAPTURE_STALE_REVISION",
+        "BASELINE_CAPTURE_TARGET_EXISTS",
+        "BASELINE_CAPTURE_SCHEDULE_EMPTY",
+        "BASELINE_CAPTURE_SCHEDULE_SNAPSHOT_MISSING",
+        "BASELINE_CAPTURE_NO_MEASURABLE_ACTIVITIES",
+    }
 )
 
 # Dialog controls this release cannot honour. Each reason names the missing surface
@@ -282,6 +315,7 @@ class ScenarioMergeService:
         options: Mapping[str, Any] | None = None,
         run_id: str | None = None,
         now: datetime | None = None,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Apply the marked reflection changes to the source project.
 
@@ -290,6 +324,12 @@ class ScenarioMergeService:
         Select All/Clear All, and ``{"activity_ids": [...]}`` (or a plain list) marks
         exactly those activities. ``options`` carries the dialog's *Prior to merging*
         and *After merging* groups.
+
+        ``dry_run`` is the dialog's Preview step: the same gates, the same grid and the
+        same plan are produced, and nothing is written (Help p.21 splits the step into
+        "preview and/or merge selected changes", and CMP-01 §217 keeps a comparison
+        read-only). The returned ``run_id`` is the one the apply call has to send back,
+        so a preview is what makes the stale-run guard reachable from the UI.
         """
 
         moment = self._now(now)
@@ -314,7 +354,7 @@ class ScenarioMergeService:
                 reflection_tenant_id=reflection.tenant_id,
             )
 
-        session = self._lifecycle.session(session_id, now=moment)
+        session = session_of(self._lifecycle, session_id, now=moment)
         actor = session.user_id
         source_scope = BackendScope(source.tenant_id, source.project_id, source.revision)
         reflection_scope = BackendScope(
@@ -376,6 +416,22 @@ class ScenarioMergeService:
         )
         self._validate_plan(plan, source_scope=source_scope)
 
+        if dry_run:
+            # The Preview step has to predict the apply, refusals included, so it runs
+            # every gate above and stops at the first write. The baseline block says
+            # what *would* be created instead of creating it (DEC-010).
+            baseline = self._preview_baseline(
+                options=options, source=source, source_scope=source_scope,
+                reflection=reflection,
+            )
+            return self._response(
+                record=record, source=source, reflection=reflection, plan=plan,
+                operations=[], baseline=baseline, after_merging=after_merging,
+                warnings=self._warnings(plan, baseline=baseline, dry_run=True),
+                difference=difference, applied_run_id=applied_run_id,
+                marked_run_id=marked_run_id, rows=rows, dry_run=True,
+            )
+
         baseline = self._capture_baseline(
             options=options, source=source, source_scope=source_scope,
             source_auth=source_auth, reflection=reflection,
@@ -401,7 +457,7 @@ class ScenarioMergeService:
             record=record, source=source, reflection=reflection, plan=plan,
             operations=records, baseline=baseline, after_merging=after_merging,
             warnings=warnings, difference=difference, applied_run_id=applied_run_id,
-            marked_run_id=marked_run_id,
+            marked_run_id=marked_run_id, rows=rows,
         )
 
     def merge_history(
@@ -913,6 +969,81 @@ class ScenarioMergeService:
 
     # ------------------------------------------------------------------- baseline
 
+    def _baseline_request(
+        self, options: Mapping[str, Any]
+    ) -> tuple[bool, str | None, str | None]:
+        """The dialog's *Prior to merging* box, validated the same way in both passes.
+
+        Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
+        and the derived name but no currency field, while the platform's capture boundary
+        takes its currency from the project's own cost rows; the override exists so the
+        caller can state what that boundary's own Baselines page lets it state (DEC-012),
+        never so a merge could guess a currency the project does not hold.
+        """
+
+        requested = bool(options.get("baseline_copy"))
+        if not requested:
+            return False, None, None
+        name = options.get("baseline_name")
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                option="baseline_name", received=repr(name)
+            )
+        currency = options.get("baseline_currency")
+        if currency is not None:
+            if not isinstance(currency, str) or not _CURRENCY_CODE.fullmatch(currency):
+                raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                    option="baseline_currency",
+                    received=repr(currency),
+                    expected="a three-letter uppercase currency code",
+                )
+        return True, ((name or "").strip() or None), currency
+
+    def _preview_baseline(
+        self,
+        *,
+        options: Mapping[str, Any],
+        source: ProjectSummary,
+        source_scope: BackendScope,
+        reflection: ProjectSummary,
+    ) -> dict[str, Any]:
+        """Name the baseline an apply *would* capture, without capturing it.
+
+        The preview refuses exactly what the apply refuses — an unwired capture surface
+        or an invalid name — because a preview that quietly accepted an option the merge
+        would reject is worse than no preview (DEC-010).
+        """
+
+        requested, override, currency = self._baseline_request(options)
+        if not requested:
+            return {
+                "requested": False,
+                "created": False,
+                "would_create": False,
+                "reason": "the Prior to merging baseline check box was not marked "
+                "(G57535-02 p.22); the merge cannot be rolled back through this service",
+            }
+        if self._baseline_capture is None or self._baselines is None:
+            raise ScenarioError(
+                "SCENARIO_BASELINE_SURFACE_UNAVAILABLE",
+                "the baseline copy was requested but this composition has no baseline "
+                "capture surface",
+            ).with_detail(option="baseline_copy")
+        baseline_id, baseline_name = self._next_baseline(
+            source_scope, source, override=override
+        )
+        return {
+            "requested": True,
+            "created": False,
+            "would_create": True,
+            "baseline_id": baseline_id,
+            "name": baseline_name,
+            "currency": currency,
+            "reason": f"preview only: applying the merge captures this baseline in "
+            f"{source.project_id} prior to merging reflection {reflection.project_id} "
+            "(G57535-02 p.22)",
+        }
+
     def _capture_baseline(
         self,
         *,
@@ -932,7 +1063,7 @@ class ScenarioMergeService:
         a rollback existed.
         """
 
-        requested = bool(options.get("baseline_copy"))
+        requested, override, currency = self._baseline_request(options)
         if not requested:
             return {
                 "requested": False,
@@ -946,13 +1077,8 @@ class ScenarioMergeService:
                 "the baseline copy was requested but this composition has no baseline "
                 "capture surface",
             ).with_detail(option="baseline_copy")
-        name = options.get("baseline_name")
-        if name is not None and (not isinstance(name, str) or not name.strip()):
-            raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
-                option="baseline_name", received=repr(name)
-            )
         baseline_id, baseline_name = self._next_baseline(
-            source_scope, source, override=(name or "").strip() or None
+            source_scope, source, override=override
         )
         try:
             result = self._baseline_capture.capture(
@@ -962,6 +1088,7 @@ class ScenarioMergeService:
                 expected_revision=source_scope.project_revision,
                 auth_context=source_auth,
                 baseline_type="USER_SELECTED",
+                currency=currency,
                 notes=(
                     f"Prior to merging reflection {reflection.project_id} into "
                     f"{source.project_id} (G57535-02 p.22)"
@@ -970,17 +1097,28 @@ class ScenarioMergeService:
         except ScenarioError:
             raise
         except Exception as exc:
+            # A refusal the capture boundary documents (no cost currency to detect, a
+            # mixed set, a stale revision) is a precondition the caller can act on, not a
+            # server fault; only an unexpected error is reported as a failed write.
+            code = str(exc).split(":", 1)[0].strip()
+            known = code in _CAPTURE_PRECONDITIONS
             raise ScenarioError(
-                "SCENARIO_BASELINE_COPY_FAILED",
+                "SCENARIO_BASELINE_COPY_REFUSED" if known
+                else "SCENARIO_BASELINE_COPY_FAILED",
                 "the prior-to-merge baseline could not be captured, so the merge was "
                 "not attempted",
-            ).with_detail(baseline_name=baseline_name, reason=str(exc)) from exc
+            ).with_detail(
+                baseline_name=baseline_name,
+                reason=str(exc),
+                **({"capture_code": code} if known else {}),
+            ) from exc
         counts = result.get("counts") or {}
         return {
             "requested": True,
             "created": True,
             "baseline_id": baseline_id,
             "name": baseline_name,
+            "currency": str(result.get("currency") or currency or ""),
             "activities": counts.get("activities", 0),
             "replayed": bool(result.get("replayed")),
             "excluded_activity_ids": list(result.get("excluded_activity_ids") or ()),
@@ -1474,34 +1612,48 @@ class ScenarioMergeService:
             return "SCENARIO_MERGE_WRITE_DENIED"
         return "SCENARIO_MERGE_APPLY_FAILED"
 
-    def _warnings(self, plan: MergePlan, *, baseline: Mapping[str, Any]) -> list[str]:
+    def _warnings(
+        self,
+        plan: MergePlan,
+        *,
+        baseline: Mapping[str, Any],
+        dry_run: bool = False,
+    ) -> list[str]:
         notes: list[str] = []
+        # A preview that names the baseline it would capture already carries the
+        # rollback the warning asks for; only an unmarked box is a real gap.
+        covered = bool(baseline.get("created") or baseline.get("would_create"))
+        removed = "would be" if dry_run else "were"
         deleted = [op for op in plan.operations if op.kind == "relationship.delete"]
-        if deleted and not baseline.get("created"):
+        if deleted and not covered:
             # DEC-001: the engine cannot tell "deleted from the reflection" from "added
             # to the source afterwards", and a relationship removal is not on Help p.113's
             # protected list, so the removal is applied — the baseline is what makes it
             # reversible, and saying so is the least this service can do.
             notes.append(
-                f"{len(deleted)} source relationship(s) were removed by this merge. The "
-                "engine cannot distinguish a reflection deletion from a source addition "
-                "made after the reflection was created (DEC-001); mark the Prior to "
-                "merging baseline next time to make the removal reversible."
+                f"{len(deleted)} source relationship(s) {removed} removed by this merge. "
+                "The engine cannot distinguish a reflection deletion from a source "
+                "addition made after the reflection was created (DEC-001); mark the Prior "
+                "to merging baseline to make the removal reversible."
             )
         if plan.manual_deletions:
             notes.append(
                 "Records listed under manual_deletion_required still exist in the source "
                 "project: a merge does not delete them (G57535-02 p.113)."
             )
-        if not baseline.get("created"):
+        if not covered:
             notes.append(
-                "No prior-to-merge baseline was created, so this merge has no rollback "
-                "copy in the source project (G57535-02 p.22)."
+                "No prior-to-merge baseline is marked, so this merge would have no "
+                "rollback copy in the source project (G57535-02 p.22)."
+                if dry_run
+                else "No prior-to-merge baseline was created, so this merge has no "
+                "rollback copy in the source project (G57535-02 p.22)."
             )
         if plan.scheduling_fields:
             notes.append(
-                "Scheduling related date fields are not shown in the preview but were "
-                "updated by the merge (G57535-02 p.24): "
+                "Scheduling related date fields are not shown in the preview but "
+                + ("would be" if dry_run else "were")
+                + " updated by the merge (G57535-02 p.24): "
                 + ", ".join(plan.scheduling_fields)
             )
         return notes
@@ -1533,6 +1685,8 @@ class ScenarioMergeService:
         difference: dict[str, Any],
         applied_run_id: str,
         marked_run_id: str,
+        rows: Sequence[Mapping[str, Any]] = (),
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         stored = self._scenarios.get(record.tenant_id, record.project_id)
         merge_id = operations[0]["merge_id"] if operations else ""
@@ -1540,7 +1694,9 @@ class ScenarioMergeService:
             "contract_version": MERGE_SERVICE_VERSION,
             "kind": "scenario_merge",
             "merge_id": merge_id,
-            "outcome": "applied",
+            "outcome": "preview" if dry_run else "applied",
+            "dry_run": dry_run,
+            "applied": not dry_run,
             "run_id": marked_run_id,
             "applied_run_id": applied_run_id,
             "scenario": (stored or record).as_dict(),
@@ -1554,24 +1710,30 @@ class ScenarioMergeService:
                 "revision": reflection.revision,
                 "status": reflection.status,
             },
+            "grid": self._grid(rows, plan),
             "selection": plan.as_dict(),
             "counts": {
                 "operations": len(operations),
-                "activities_created": sum(1 for item in operations if item["kind"] == "activity.create"),
-                "activities_updated": sum(1 for item in operations if item["kind"] == "activity.update"),
+                # The plan's own operations, so a preview reports the same numbers the
+                # apply writes (one record per planned operation, or nothing at all).
+                "activities_created": sum(1 for op in plan.operations if op.kind == "activity.create"),
+                "activities_updated": sum(1 for op in plan.operations if op.kind == "activity.update"),
                 "relationships_created": sum(
-                    1 for item in operations if item["kind"] == "relationship.create"
+                    1 for op in plan.operations if op.kind == "relationship.create"
                 ),
                 "relationships_updated": sum(
-                    1 for item in operations if item["kind"] == "relationship.update"
+                    1 for op in plan.operations if op.kind == "relationship.update"
                 ),
                 "relationships_deleted": sum(
-                    1 for item in operations if item["kind"] == "relationship.delete"
+                    1 for op in plan.operations if op.kind == "relationship.delete"
                 ),
                 "not_applied": len(plan.not_applied),
                 "manual_deletion_required": len(plan.manual_deletions),
             },
             "records": operations,
+            "planned_operations": [
+                op.as_dict(before=None, after=None) for op in plan.operations
+            ],
             "scheduling_fields_applied": list(plan.scheduling_fields),
             "not_applied": list(plan.not_applied),
             "manual_deletion_required": list(plan.manual_deletions),
@@ -1585,8 +1747,64 @@ class ScenarioMergeService:
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": warnings,
             "next_actions": self._next_actions(plan),
+            # "atomic" describes the apply this response reports: a preview states what
+            # one transaction would do, an applied response states what it did.
             "atomic": True,
+            "writes": 0 if dry_run else len(operations),
         }
+
+    @staticmethod
+    def _grid(
+        rows: Sequence[Mapping[str, Any]], plan: MergePlan
+    ) -> list[dict[str, Any]]:
+        """The dialog's own lines: Status / Field / before / after / Merge.
+
+        One line per changed field, tagged with the band it belongs to and whether this
+        plan applies it, so the grid never shows a tick that has no write behind it
+        (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+        """
+
+        reasons: dict[tuple[str, str], str] = {}
+        for item in list(plan.not_applied) + list(plan.manual_deletions):
+            reasons[(str(item["domain"]), str(item["entity_id"]))] = str(item["reason"])
+        applied: dict[tuple[str, str], str] = {
+            (op.domain, op.entity_id): op.kind for op in plan.operations
+        }
+        marked = set(plan.marked)
+        grid: list[dict[str, Any]] = []
+        for row in rows:
+            key = (str(row["domain"]), str(row["entity_id"]))
+            activity_id = str(row.get("activity_id") or "")
+            selectable = bool(row["merge_selectable"])
+            will_apply = key in applied
+            reason = reasons.get(key)
+            for detail in row["fields"]:
+                if not detail.get("shown", True):
+                    # p.24: "Scheduling related date fields are not shown in the preview
+                    # but may be updated upon merging changes" — the grid stays silent and
+                    # the apply lists them in ``scheduling_fields_applied`` (DEC-009).
+                    continue
+                grid.append(
+                    {
+                        "domain": row["domain"],
+                        "subject_area": row.get("subject_area", ""),
+                        "band": row.get("title", ""),
+                        "activity_id": activity_id,
+                        "entity_id": row["entity_id"],
+                        "status": row.get("help_status") or row["status"],
+                        "classification": row.get("classification", ""),
+                        "field": detail["field"],
+                        "label": detail.get("label", detail["field"]),
+                        "value_before_merging": detail["value_before_merging"],
+                        "value_after_merging": detail["value_after_merging"],
+                        "merge_selectable": selectable,
+                        "marked": selectable and activity_id in marked,
+                        "will_apply": will_apply,
+                        "operation": applied.get(key, ""),
+                        "not_applied_reason": reason or "",
+                    }
+                )
+        return grid
 
     def _journal_dict(self, journal: ScenarioMergeJournal) -> dict[str, Any]:
         return {

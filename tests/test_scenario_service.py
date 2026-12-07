@@ -3,16 +3,15 @@
 These run against the same SQLite repositories, project store and lifecycle
 service the preview runtime wires together, so a pass means a reflection is a
 real project holding copied WBS/activity/relationship rows — not a fixture the
-service invents. Acceptance against the Help procedure text lives in
-``tests/test_scenario_acceptance.py``; HTTP behaviour lives in
-``tests/test_scenario_http_routes.py``.
+service invents. HTTP behaviour lives in ``tests/test_scenario_http_routes.py``, and
+the merge's own gates in ``tests/test_scenario_merge.py``.
 """
 
 from __future__ import annotations
 
 import sqlite3
 from dataclasses import replace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -82,6 +81,10 @@ from construction_pm.wbs_master_repository import (
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
 SOURCE = "CUBI-SRC"
 
+# See ``Harness.sign_in``: the fixture's sessions outlive the run so the pinned
+# service clock, not the wall clock, decides what these tests see.
+SESSION_NEVER_EXPIRES = timedelta(days=36_500)
+
 
 class _Clock:
     def __init__(self) -> None:
@@ -104,11 +107,19 @@ class _AuditRecorder:
 class Harness:
     """One preview-shaped stack: store, lifecycle, schedule repositories, scenarios."""
 
-    def __init__(self) -> None:
-        self.connection = sqlite3.connect(":memory:")
+    def __init__(
+        self,
+        connection: sqlite3.Connection | None = None,
+        *,
+        sessions: PreviewSessionRepository | None = None,
+    ) -> None:
+        # The overrides exist for the concurrency suite: two service stacks over one
+        # file-backed database sharing one session store, so two HTTP-shaped callers can
+        # race the same merge through two separate SQLite connections.
+        self.connection = connection or sqlite3.connect(":memory:")
         self.connection.row_factory = None
         self.store = PreviewStore(self.connection)
-        self.sessions = PreviewSessionRepository()
+        self.sessions = sessions or PreviewSessionRepository()
         self.repositories = PreviewRepositories.create(self.connection)
         self.projects = PreviewProjectRepository(
             self.store,
@@ -143,9 +154,17 @@ class Harness:
         self.relationships = self.repositories.relationships
 
     def sign_in(self, user_id: str, roles: tuple[str, ...]) -> str:
+        # ``PreviewSessionRepository.get()`` drops a session against the *wall* clock
+        # (production behaviour), while this suite pins the service clock to ``NOW``.
+        # Created at the default TTL the fixture would therefore start raising
+        # SESSION_NOT_FOUND once the real time passed ``NOW + 8h``, which is an
+        # environment date bomb and not a scenario assertion. The session lifetime is
+        # the sessions' own contract and is covered by their tests; this suite pins it
+        # open so the fixture's fixed timestamps stay the only clock that matters.
         session = self.sessions.create(
             DemoUser(user_id, user_id, user_id, user_id, frozenset(roles)),
             now=NOW,
+            ttl=SESSION_NEVER_EXPIRES,
         )
         return session.session_id
 

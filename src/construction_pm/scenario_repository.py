@@ -548,15 +548,28 @@ class SQLiteScenarioRepository:
         if run.result_hash and run.result_hash != digest:
             raise ScenarioPersistenceError("SCENARIO_RUN_HASH_MISMATCH")
         stored = replace(run, result_hash=digest)
-        existing = self.get_run(stored.tenant_id, stored.run_id)
-        if existing is not None:
-            if _same_run(existing, stored):
-                return existing
-            # A difference run is immutable evidence; a recomputation must be a
-            # new run so an earlier comparison can still be replayed.
-            raise ScenarioPersistenceError("SCENARIO_RUN_IMMUTABLE")
         owns = self._begin()
         try:
+            # The existence check must sit inside the write transaction. Two
+            # connections recomputing the same comparison race the old
+            # check-then-insert window: both saw no row, both INSERTed, and the
+            # loser died on the primary key (surfaced downstream as
+            # SCENARIO_RUN_WRITE_FAILED) instead of recognising its own run.
+            # BEGIN IMMEDIATE serialises writers, so the loser now observes the
+            # winner's committed row and the idempotency contract below holds.
+            existing = self.get_run(stored.tenant_id, stored.run_id)
+            if existing is not None:
+                # Nothing was written on this path: close the write transaction
+                # before handing the stored run back (or refusing). Returning
+                # inside the open BEGIN IMMEDIATE leaked the transaction — the
+                # caller kept the write lock for the rest of its lifetime and
+                # every later write landed in a transaction nothing committed.
+                self._finish(owns, ok=True)
+                if _same_run(existing, stored):
+                    return existing
+                # A difference run is immutable evidence; a recomputation must be a
+                # new run so an earlier comparison can still be replayed.
+                raise ScenarioPersistenceError("SCENARIO_RUN_IMMUTABLE")
             self.connection.execute(
                 "INSERT INTO scenario_run (run_id, tenant_id, scenario_project_id, kind,"
                 " base_project_id, base_revision, target_revision, created_by, created_at,"
@@ -580,6 +593,17 @@ class SQLiteScenarioRepository:
                 raise ScenarioPersistenceError("SCENARIO_READBACK_MISMATCH")
             self._finish(owns, ok=True)
             return readback
+        except sqlite3.IntegrityError as exc:
+            # Belt-and-braces for a caller whose outer transaction is not an
+            # IMMEDIATE write lock: classify exactly like the pre-check above
+            # instead of surfacing a raw constraint failure.
+            self._finish(owns, ok=False)
+            existing = self.get_run(stored.tenant_id, stored.run_id)
+            if existing is not None and _same_run(existing, stored):
+                return existing
+            if existing is not None:
+                raise ScenarioPersistenceError("SCENARIO_RUN_IMMUTABLE") from exc
+            raise
         except BaseException:
             self._finish(owns, ok=False)
             raise
@@ -867,24 +891,43 @@ class PostgresScenarioRepository:
             if _same_run(existing, stored):
                 return existing
             raise ScenarioPersistenceError("SCENARIO_RUN_IMMUTABLE")
-        self.connection.execute(
-            "INSERT INTO scenario_run (run_id, tenant_id, scenario_project_id, kind,"
-            " base_project_id, base_revision, target_revision, created_by, created_at,"
-            " result_hash, payload_json) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-            (
-                stored.run_id,
-                stored.tenant_id,
-                stored.scenario_project_id,
-                stored.kind,
-                stored.base_project_id,
-                stored.base_revision,
-                stored.target_revision,
-                stored.created_by,
-                stored.created_at.isoformat(),
-                stored.result_hash,
-                canonical_json(stored.payload),
-            ),
-        )
+        # A concurrent identical recomputation can still win the primary key
+        # between the pre-check and the INSERT. Under the adapter contract the
+        # caller owns the surrounding transaction, so guard the INSERT with a
+        # savepoint: without it the unique violation would abort the caller's
+        # whole transaction. On conflict, classify exactly like the pre-check —
+        # identical content is an idempotent replay, anything else is immutable
+        # evidence that must not be rewritten.
+        self.connection.execute("SAVEPOINT scenario_run_insert")
+        try:
+            self.connection.execute(
+                "INSERT INTO scenario_run (run_id, tenant_id, scenario_project_id, kind,"
+                " base_project_id, base_revision, target_revision, created_by, created_at,"
+                " result_hash, payload_json) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    stored.run_id,
+                    stored.tenant_id,
+                    stored.scenario_project_id,
+                    stored.kind,
+                    stored.base_project_id,
+                    stored.base_revision,
+                    stored.target_revision,
+                    stored.created_by,
+                    stored.created_at.isoformat(),
+                    stored.result_hash,
+                    canonical_json(stored.payload),
+                ),
+            )
+        except Exception as exc:
+            self.connection.execute("ROLLBACK TO SAVEPOINT scenario_run_insert")
+            self.connection.execute("RELEASE SAVEPOINT scenario_run_insert")
+            if type(exc).__name__ != "UniqueViolation":
+                raise
+            existing = self.get_run(stored.tenant_id, stored.run_id)
+            if existing is not None and _same_run(existing, stored):
+                return existing
+            raise ScenarioPersistenceError("SCENARIO_RUN_IMMUTABLE") from exc
+        self.connection.execute("RELEASE SAVEPOINT scenario_run_insert")
         readback = self.get_run(stored.tenant_id, stored.run_id)
         if readback is None or readback.result_hash != stored.result_hash:
             raise ScenarioPersistenceError("SCENARIO_READBACK_MISMATCH")

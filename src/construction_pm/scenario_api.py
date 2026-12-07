@@ -168,6 +168,35 @@ def _reflection_suffix(name: str, index: int) -> str:
     return f"{name} - Reflection {index}"
 
 
+def session_of(lifecycle: object, session_id: str, *, now: datetime) -> Any:
+    """Resolve the caller's own session through whichever lifecycle boundary is wired.
+
+    ``ProjectLifecycleService`` names it ``session``; the transport-facing
+    :class:`~construction_pm.application.project_lifecycle_api.ProjectLifecycleAPI`
+    names the same lookup ``get_session`` and returns the same fields. The scenario
+    services accept either so the identity path is the product's, never a test-only
+    shortcut; a composition with neither is a wiring defect and is refused as one.
+    """
+
+    resolve = getattr(lifecycle, "session", None) or getattr(lifecycle, "get_session", None)
+    if not callable(resolve):
+        raise ScenarioError("SCENARIO_LIFECYCLE_BOUNDARY_UNAVAILABLE")
+    return resolve(session_id, now=now)
+
+
+def actor_of(created: Any) -> str:
+    """The creating user of a just-created project, from either boundary's shape.
+
+    ``ProjectLifecycleService.create_project`` returns the ``ProjectContext`` itself,
+    while ``ProjectLifecycleAPI`` wraps it in ``ProjectContextResponse``. Reading the
+    actor through one helper keeps reflection creation working in both compositions
+    instead of pinning it to one wrapper.
+    """
+
+    context = getattr(created, "context", created)
+    return str(getattr(context, "user_id", "") or "")
+
+
 class ScenarioService:
     """Create and inspect reflection projects against the authoritative stores.
 
@@ -280,6 +309,7 @@ class ScenarioService:
             # (G57530-01 p.68) governs it: the lifecycle service's refusal is
             # carried out unchanged instead of being masked by a copy error.
             raise ScenarioError(str(exc)) from exc
+        actor_user_id = actor_of(created)
         # The what-if status goes through the lifecycle service rather than a
         # column write, so the Projects register shows the same audited status
         # event a manual change would have produced.
@@ -311,7 +341,7 @@ class ScenarioService:
             P6BaselineAssignmentError,
         ) as exc:
             raise self._copy_failure(
-                exc, source=source, reflection=reflection, actor_user_id=created.user_id
+                exc, source=source, reflection=reflection, actor_user_id=actor_user_id
             ) from exc
 
         record = ScenarioRecord(
@@ -320,7 +350,7 @@ class ScenarioService:
             source_tenant_id=tenant_id,
             source_project_id=source.project_id,
             source_revision=source.revision,
-            created_by=created.user_id,
+            created_by=actor_user_id,
             created_at=moment,
             status=SCENARIO_OPEN,
         )
@@ -338,7 +368,7 @@ class ScenarioService:
         self._record_audit(
             tenant_id=tenant_id,
             project_id=reflection.project_id,
-            actor_user_id=created.user_id,
+            actor_user_id=actor_user_id,
             action="scenario.reflection.create",
             detail={
                 "source_project_id": source.project_id,
@@ -742,4 +772,6 @@ __all__ = [
     "ScenarioCopyReport",
     "ScenarioError",
     "ScenarioService",
+    "actor_of",
+    "session_of",
 ]
