@@ -6300,6 +6300,15 @@ class ProjectLifecycleHttpRoutes:
                                     online_help_f1_enabled=bool(
                                         _kept("online_help_f1_enabled", False)
                                     ),
+                                    # Industry tab (ch. 12 printed p. 9, ch. 14 printed
+                                    # p. 91): one of the four printed keys. A body from a
+                                    # dialog with no Industry control keeps the stored
+                                    # choice; before any choice was made the fallback is
+                                    # the empty string, because neither page prints a
+                                    # starting industry.
+                                    industry_type=str(
+                                        _kept("industry_type", "")
+                                    ).strip(),
                                     revision=expected,
                                 )
                                 return _admin_reply(

@@ -39,6 +39,7 @@ from construction_pm.administration_persistence import (
     RECOMMENDED_INVALID_DOCUMENT_TYPES,
     AdministrationPersistenceError,
     AdministrationPreferences,
+    INDUSTRY_TYPES,
     ONLINE_HELP_DEFAULT_URL,
     PostgresAdministrationStore,
     SQLiteAdministrationStore,
@@ -497,6 +498,8 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
             {"template": "https://*.magnacorp.com", "is_launchable": True},
             "https://www.magnacorp.com/document",
         ],
+        # Industry tab (ch. 12 printed p. 9, ch. 14 printed p. 91): one of the four keys.
+        industry_type="utilities_oil_gas",
     )
     connection = FakeConnection(Result(rowcount=1), Result(), Result(rowcount=1))
 
@@ -513,6 +516,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "exception_sites",
         "online_help_url",
         "online_help_f1_enabled",
+        "industry_type",
     ):
         assert column in insert_sql, column
     # Index 9 is the policy flag, and the entity never set it: ch. 14 printed p. 72
@@ -525,9 +529,10 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         {"template": "https://www.magnacorp.com/document", "is_launchable": False},
     ]
     # The integrated row keeps the three Preferences tabs as JSON cells beside the
-    # General columns (id_lengths, data_limits, time_periods) and step 41 appends the
-    # Online Help pair after them, so the CAS parameter that closes the statement
-    # sits five places further along than it did before either line landed.
+    # General columns (id_lengths, data_limits, time_periods); step 41 appends the
+    # Online Help pair after them and step 42 the Industry-tab choice after the pair,
+    # so the CAS parameter that closes the statement sits three places further along
+    # than it did before either line landed.
     assert json.loads(insert_params[15]) == json.loads(
         json.dumps(stored.id_lengths.as_dict())
     )
@@ -541,8 +546,14 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # field, so the write carries the URL printed as the default and the unmarked
     # checkbox (ch. 14 printed p. 108).
     assert insert_params[18:20] == (ONLINE_HELP_DEFAULT_URL, 0)
-    assert insert_params[20] == 1  # the revision this write produces
-    assert insert_params[23] == 0  # the CAS revision
+    # The Industry tab's choice follows the Online Help pair (step 42); the entity chose
+    # Utilities, so the write carries its key unchanged.
+    assert insert_params[20] == "utilities_oil_gas"
+    assert insert_params[21] == 1  # the revision this write produces
+    assert insert_params[24] == 0  # the CAS revision
+    # The row carries one bound value per placeholder; a column added without its
+    # placeholder (or the reverse) would fail only against a live Postgres server.
+    assert insert_sql.count("%s") == len(insert_params)
 
     reader = FakeConnection(
         Result(
@@ -566,6 +577,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     '{"hours_per_day": 8}',
                     "http://intranet.example/p6help/",
                     1,
+                    "utilities_oil_gas",
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
@@ -578,7 +590,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     assert "code_separator, week_start_day" in select_sql
     assert "default_activity_duration, invalid_document_types" in select_sql
     assert "exception_sites, id_lengths" in select_sql
-    assert "online_help_url, online_help_f1_enabled" in select_sql
+    assert "online_help_url, online_help_f1_enabled, industry_type" in select_sql
     assert "revision, updated_at, updated_by" in select_sql
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
@@ -593,6 +605,9 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # gives them (ch. 12 printed p. 8, ch. 14 printed p. 108).
     assert row.online_help_url == "http://intranet.example/p6help/"
     assert row.online_help_f1_enabled is True
+    assert row.industry_type == "utilities_oil_gas"
+    assert row.as_dict()["industry_terminology"] == "budgeted"
+    assert row.as_dict()["industry_startup_window"] == "projects"
     assert row.revision == 7
     # The row read here stores 0, which is an administrator who cleared the box; the
     # marked default of p. 72 applies to an absent row, never to a stored decision.
@@ -1274,3 +1289,296 @@ def test_a_stored_cleared_row_is_not_retro_fitted(tmp_path: Path) -> None:
 
     assert store.read_preferences("T", "P").password_policy_enabled is False
     connection.close()
+
+
+# -- the Industry tab's four printed choices (D-612) ----------------------
+#
+# ch. 14 printed p. 91 names the four choices and says the choice "causes the
+# application to use terminology and default settings for calculations that most
+# closely align with the selected industry"; ch. 12 printed p. 9 prints the table
+# that spells the two effects this product can carry: the terminology examples and
+# the default startup window.
+
+
+def test_the_industry_list_is_the_printed_four() -> None:
+    assert INDUSTRY_TYPES == (
+        "engineering_construction",
+        "government_aerospace_defense",
+        "high_technology_manufacturing_others",
+        "utilities_oil_gas",
+    )
+
+
+@pytest.mark.parametrize(
+    "industry,terminology,startup_window",
+    [
+        ("engineering_construction", "budgeted", "activities"),
+        ("government_aerospace_defense", "planned", "projects"),
+        ("high_technology_manufacturing_others", "planned", "projects"),
+        ("utilities_oil_gas", "budgeted", "projects"),
+    ],
+)
+def test_the_four_printed_industry_rows_map_to_their_printed_effects(
+    industry: str, terminology: str, startup_window: str
+) -> None:
+    entity = _entity(industry_type=industry)
+    entity.validate()
+    saved = entity.as_dict()
+    assert saved["industry_type"] == industry
+    assert saved["industry_terminology"] == terminology
+    assert saved["industry_startup_window"] == startup_window
+
+
+def test_an_unset_industry_choice_derives_nothing() -> None:
+    """Neither page prints a starting industry, so an unset row invents none."""
+
+    entity = _entity()
+    assert entity.industry_type == ""
+    entity.validate()
+    saved = entity.as_dict()
+    assert saved["industry_terminology"] is None
+    assert saved["industry_startup_window"] is None
+
+
+def test_a_choice_outside_the_printed_four_is_refused() -> None:
+    with pytest.raises(AdministrationPersistenceError) as error:
+        _entity(industry_type="mining").validate()
+    assert str(error.value) == "INVALID_ADMIN_INDUSTRY_TYPE"
+
+
+def test_the_industry_choice_round_trips_and_survives_an_unrelated_write(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, industry_type="utilities_oil_gas"),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        assert saved["industry_type"] == "utilities_oil_gas"
+        assert saved["industry_terminology"] == "budgeted"
+        assert saved["industry_startup_window"] == "projects"
+
+        # A later General-tab write never mentions the Industry tab, so the route keeps
+        # the stored choice instead of falling back to the empty string.
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=1, code_separator="/"),
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["industry_type"] == "utilities_oil_gas"
+
+        status, body = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert status == 200, body[:400]
+        assert json.loads(body)["industry_type"] == "utilities_oil_gas"
+    finally:
+        runtime.close()
+
+
+# -- the Options tab's Online Help pair (step 41) --------------------------
+#
+# G57535-02 ch. 12 printed p. 8 is the procedure ("In the P6 Professional Online Help
+# URL field: Leave the default URL to launch the version of the Help hosted by Oracle…
+# Remove the URL to disable the Online Help option from the Help menu for all users…
+# Select the Always launch Online Help for the F1 shortcut key and context-sensitive
+# help option… Click OK"), and ch. 14 printed p. 108 is the field definition that
+# prints both starting states. The tests below drive that procedure over the same HTTP
+# surface the dialog uses, so a passing assertion is a behaviour an administrator can
+# observe; the tab's own control lives in apps/web/src/workspace-administration.ts,
+# which belongs to the parallel Administration line, so the surface stays backend-only
+# here and is reported that way (D-606, D-612 precedent).
+
+
+def test_the_help_url_starts_at_the_printed_default(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        saved = _preferences(runtime, admin.session_id)
+        # ch. 14 printed p. 108: the field "is populated with the version hosted by
+        # Oracle", and the F1 checkbox "is not selected by default".
+        assert saved["online_help_url"] == ONLINE_HELP_DEFAULT_URL
+        assert saved["online_help_f1_enabled"] is False
+        assert saved["online_help_enabled"] is True
+    finally:
+        runtime.close()
+
+
+def test_removing_the_url_disables_the_help_menu_option(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, online_help_url="", online_help_f1_enabled=False),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        # p. 8 makes a removed URL a decision, not a gap: the stored row keeps the
+        # empty string and the derived flag is what the Help menu reads.
+        assert saved["online_help_url"] == ""
+        assert saved["online_help_enabled"] is False
+        assert _preferences(runtime, admin.session_id)["online_help_enabled"] is False
+    finally:
+        runtime.close()
+
+
+def test_a_marked_f1_checkbox_with_a_blank_url_is_refused(tmp_path: Path) -> None:
+    """p. 108 makes the checkbox unreachable once the URL is blank, so the combination
+    describes a dialog that cannot be shown."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, online_help_url="", online_help_f1_enabled=True),
+        )
+        assert status == 400, body[:400]
+        assert json.loads(body)["code"] == "INVALID_ADMIN_ONLINE_HELP"
+        # The refused write moves no row: the revision is still the one before it.
+        assert _preferences(runtime, admin.session_id)["revision"] == 0
+    finally:
+        runtime.close()
+
+
+def test_the_route_trims_the_typed_url_the_way_the_field_does(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                online_help_url="  http://intranet.example/p6help/  ",
+                online_help_f1_enabled=True,
+            ),
+        )
+        assert status == 200, body[:400]
+        saved = json.loads(body)
+        # validate() refuses an untrimmed value, so a stored row is always the trimmed
+        # text; the F1 checkbox rides along because the URL it needs is present.
+        assert saved["online_help_url"] == "http://intranet.example/p6help/"
+        assert saved["online_help_f1_enabled"] is True
+        assert saved["online_help_enabled"] is True
+    finally:
+        runtime.close()
+
+
+def test_an_unrelated_write_keeps_the_help_pair(tmp_path: Path) -> None:
+    """A preferences body from a dialog with no Online Help control must not hand the
+    Help menu its printed default back (ch. 12 printed p. 8)."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        first = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                online_help_url="http://intranet.example/p6help/",
+                online_help_f1_enabled=True,
+            ),
+        )
+        assert first[0] == 200, first[1][:400]
+        second = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=1, invalid_document_types=".csv"),
+        )
+        assert second[0] == 200, second[1][:400]
+        saved = json.loads(second[1])
+        assert saved["online_help_url"] == "http://intranet.example/p6help/"
+        assert saved["online_help_f1_enabled"] is True
+        assert saved["invalid_document_types"] == ".csv"
+    finally:
+        runtime.close()
+
+
+def test_the_help_pair_and_the_industry_choice_keep_each_other(tmp_path: Path) -> None:
+    """The two Options-tab fields landed on different lines and share one row, so each
+    write has to leave the other alone (p. 8 and p. 9 read together)."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        help_write = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, online_help_url="http://intranet.example/p6help/"),
+        )
+        assert help_write[0] == 200, help_write[1][:400]
+        industry_write = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=1, industry_type="government_aerospace_defense"),
+        )
+        assert industry_write[0] == 200, industry_write[1][:400]
+        saved = json.loads(industry_write[1])
+        assert saved["industry_type"] == "government_aerospace_defense"
+        assert saved["online_help_url"] == "http://intranet.example/p6help/"
+        back = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=2, online_help_url=""),
+        )
+        assert back[0] == 200, back[1][:400]
+        assert json.loads(back[1])["industry_type"] == "government_aerospace_defense"
+    finally:
+        runtime.close()
+
+
+def test_a_fifth_industry_choice_is_refused_over_http(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, industry_type="mining"),
+        )
+        assert status == 400, body[:400]
+        assert json.loads(body)["code"] == "INVALID_ADMIN_INDUSTRY_TYPE"
+    finally:
+        runtime.close()
+
+
+def test_the_help_and_industry_fields_follow_the_same_edit_gate(tmp_path: Path) -> None:
+    """G57535-02 ch. 14 printed p. 3: "While all users can view these settings, a user
+    must have special security privileges to edit them" - the new fields inherit the
+    preferences gate rather than opening a second one."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=0, industry_type="utilities_oil_gas"),
+        )
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        saved = _preferences(runtime, viewer.session_id)
+        assert saved["industry_type"] == "utilities_oil_gas"
+        assert saved["online_help_url"] == ONLINE_HELP_DEFAULT_URL
+        for key, value in (
+            ("online_help_url", "http://intranet.example/p6help/"),
+            ("industry_type", "engineering_construction"),
+        ):
+            status, body = _put(
+                runtime.app,
+                viewer.session_id,
+                _body(expected_revision=1, **{key: value}),
+            )
+            assert status == 403, body[:400]
+    finally:
+        runtime.close()

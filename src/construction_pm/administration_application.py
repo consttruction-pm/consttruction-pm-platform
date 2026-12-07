@@ -592,6 +592,10 @@ class AdministrationApplicationService:
                 # (G57535-02 ch. 12 printed p. 8, ch. 14 printed p. 108).
                 online_help_url=current.online_help_url,
                 online_help_f1_enabled=current.online_help_f1_enabled,
+                # The Industry tab's choice belongs to neither a WBS rename nor a
+                # display-currency change, so it rides along unchanged too
+                # (G57535-02 ch. 12 printed p. 9, ch. 14 printed p. 91).
+                industry_type=current.industry_type,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -779,6 +783,10 @@ class AdministrationApplicationService:
                 # (G57535-02 ch. 12 printed p. 8, ch. 14 printed p. 108).
                 online_help_url=current.online_help_url,
                 online_help_f1_enabled=current.online_help_f1_enabled,
+                # Picking a display currency decides nothing about the industry the
+                # project is administered for, so the choice is carried over
+                # (G57535-02 ch. 12 printed p. 9, ch. 14 printed p. 91).
+                industry_type=current.industry_type,
             ),
             expected_revision=expected_revision,
             context=context,

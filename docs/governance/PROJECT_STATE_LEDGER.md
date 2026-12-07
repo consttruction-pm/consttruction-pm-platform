@@ -2153,3 +2153,49 @@ Recommendation: **(A)** for this slice, delivered as a presentation over the exi
 - **Commits (local `main` only — no push, no merge):** `e61636cc7` "fix(admin): let a transaction frame survive a connection it no longer owns" carries `backend_p0/transactions.py` and its six tests on their own, so the integrator can take the defect fix into the other line without the preferences work; `ae4031987` "feat(admin): ship the printed Password Policy default on its own step (D-605 row 2, step 40)" carries the four remaining source files and the eight test files; the register entries **D-609** (the three rows the other line already took, recorded by reference) and **D-610** (the savepoint diagnosis, explicitly a non-Help entry) ride the `docs(qa)` commit after these two.
 - **Status / next:** Preview untouched — cycle «معلق تا اتصال تب», migration steps 35-40 unapplied there, no test account created or deleted. Next: D-605 row 1 stays a settled rule only (no Current Day/Week/Month finish-date filter surface exists), then Online Help URL storage + endpoint on this line, then the Industry Type row checked against the terminology the product actually renders.
 
+## 2026-12-07 — The Industry tab's stored choice (D-612, step 42), stacked on the Online Help pair
+
+**Branch / base:** the deliverable is one commit in the detached verify worktree
+`C:/Users/SAAM FF/Documents/GitHub/pref-verify`; its parent is a throwaway copy
+(`08b66651a`) of the in-flight Online Help working tree (9 files, step 41, D-611), taken only
+so the owner's migration number and column order stay theirs. `pref-next` points at the
+deliverable. No push, merge, force, reset or deploy; no new branch or Issue; the owner's
+working trees were not edited.
+
+- **D-612 landed as migration step 42** `project-administration-industry-type`: one
+  `industry_type TEXT NOT NULL DEFAULT ''` column, added to the SQLite fresh DDL, the SQLite
+  converge pass, both stores' SELECTs and INSERTs, and the Postgres step. `""` means no choice
+  because neither ch. 12 printed p. 9 nor ch. 14 printed p. 91 prints a starting industry;
+  `INVALID_ADMIN_INDUSTRY_TYPE` refuses anything outside the four keys. `as_dict()` derives
+  `industry_terminology` and `industry_startup_window` from the p. 9 table and nothing else.
+  The choice is carried by `rename_wbs_category`, `set_view_currency` and the preferences
+  PUT's `_kept("industry_type", "")`, so a General-tab save cannot clear it.
+- **The corpus' row name varies:** p. 9 prints "High-Technology, Manufacturing" while p. 10
+  and p. 91 print "High-Technology, Manufacturing, and Others"; they are one choice, and the
+  p. 91 field definition (the dialog's own wording) supplies the stored key.
+- **Held, with its reason:** the Industry tab control is in
+  `apps/web/src/workspace-administration.ts`, the parallel Administration line's file, and the
+  terminology sweep would replace CUBI's single neutral "Budgeted or Planned" label
+  (`apps/web/src/workspace-activity-details.ts`) with one printed set per industry — a surface
+  decision, not a decorative control, so neither is half-applied here.
+- **Tests:** 22 passed in 21.98s (the four mappings, unset, refused value, the HTTP round-trip
+  and keep-current write, the Postgres twin, the currency re-key, and the three registry
+  tails), 1 passed in 7.86s for the placeholder-count twin, **119 passed in 571.16s** on the
+  regression group (`test_admin_general_options_v26.py`, `test_postgres_administration_store.py`,
+  the three migration-registry files, `test_administration_api.py`,
+  `tests/architecture/test_production_runtime_route_wiring.py`,
+  `test_administration_production_composition.py`) and 3 passed in 0.48s on
+  `test_database_migration_parity.py`.
+- **Files:** `src/construction_pm/administration_persistence.py`,
+  `src/construction_pm/administration_application.py`,
+  `src/construction_pm/http/project_lifecycle_routes.py`,
+  `src/construction_pm/deployment/migrations.py`, `tests/test_admin_general_options_v26.py`,
+  `tests/test_postgres_administration_store.py`,
+  `tests/test_migrations_admin_categories.py`,
+  `tests/test_migrations_consent_notices.py`,
+  `tests/test_migrations_financial_periods.py`,
+  `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` (D-612), this ledger.
+- **Integration note:** step 41 stays the Online Help WIP's; this commit is step 42 and appends
+  `industry_type` after `online_help_f1_enabled`, so cherry-pick it onto the owner's Online
+  Help commit rather than merging it into `main` first.
+

@@ -129,9 +129,9 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # (the financial period and calendar registers), 36 (the consent notice
     # register), 37 (the General tab columns), 38 (the Options-tab document
     # security column), 39 (the Options-tab Exception Site List), 40 (the printed
-    # Password Policy default) and 41 (the Options-tab Online Help pair) are pending
-    # too, and the registry runs the steps in version order, so a boot past step 31
-    # converges on all ten.
+    # Password Policy default), 41 (the Options-tab Online Help pair) and 42 (the
+    # Industry-tab choice) are pending too, and the registry runs the steps in version
+    # order, so a boot past step 31 converges on all eleven.
     assert [step["version"] for step in report.applied] == [
         32,
         33,
@@ -143,6 +143,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         39,
         40,
         41,
+        42,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
@@ -161,6 +162,9 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     assert "ADD COLUMN IF NOT EXISTS online_help_url" in sql
     assert "'http://docs.oracle.com/cd/E63417_01_01/client_help/'" in sql
     assert "ADD COLUMN IF NOT EXISTS online_help_f1_enabled INTEGER NOT NULL DEFAULT 0" in sql
+    # Step 42 adds the Industry tab's stored choice (ch. 12 printed p. 9, ch. 14 printed
+    # p. 91). Neither page prints a starting industry, so the column converges on ''.
+    assert "ADD COLUMN IF NOT EXISTS industry_type TEXT NOT NULL DEFAULT ''" in sql
 
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:
