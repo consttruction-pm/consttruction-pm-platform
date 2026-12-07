@@ -662,8 +662,16 @@ class PreviewStore:
         user_ids: Iterable[str],
         *,
         commit: bool = True,
-    ) -> None:
+    ) -> int:
+        """Insert the Project Access rows, counting the ones that were new.
+
+        ``INSERT OR IGNORE`` makes a repeat Assign a no-op (G57530-01 printed
+        p. 77 adds one row per element), and the count lets the route tell a real
+        assignment from a click on an account that was already on the project.
+        """
+
         owns_transaction = not self.connection.in_transaction
+        added = 0
         for user_id in sorted(set(user_ids)):
             if not isinstance(user_id, str) or not user_id.strip():
                 continue
@@ -672,8 +680,40 @@ class PreviewStore:
                 "(tenant_id, project_id, user_id) VALUES (?,?,?)",
                 (tenant_id, project_id, user_id),
             )
+            added += max(0, int(self.connection.execute("SELECT changes()").fetchone()[0]))
         if owns_transaction:
             self.connection.commit()
+        return added
+
+    def remove_members(
+        self,
+        tenant_id: str,
+        project_id: str,
+        user_ids: Iterable[str],
+        *,
+        commit: bool = True,
+    ) -> int:
+        """Drop the Project Access rows that hand a project to these accounts.
+
+        Returns how many memberships disappeared, so the route can tell an
+        administrator a real removal from a no-op (G57530-01 printed p. 77,
+        where the tab's Remove button deletes the access row).
+        """
+
+        owns_transaction = not self.connection.in_transaction
+        removed = 0
+        for user_id in sorted(set(user_ids)):
+            if not isinstance(user_id, str) or not user_id.strip():
+                continue
+            cursor = self.connection.execute(
+                "DELETE FROM preview_project_member "
+                "WHERE tenant_id=? AND project_id=? AND user_id=?",
+                (tenant_id, project_id, user_id),
+            )
+            removed += max(0, int(cursor.rowcount or 0))
+        if owns_transaction and commit:
+            self.connection.commit()
+        return removed
 
     def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
         rows = self.connection.execute(

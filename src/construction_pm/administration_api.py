@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any, Mapping, Protocol
 
 from .administration_application import (
     AdministrationApplicationService,
@@ -102,6 +102,26 @@ def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
     return {"contract_version": ADMIN_API_VERSION, **currency.as_dict()}
 
 
+MEMBERSHIP_UNAVAILABLE = "PROJECT_MEMBERSHIP_STORE_UNAVAILABLE"
+PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND"
+
+# Project Access rows are a project-store concern, not a security-profile one:
+# the same table decides whether a login can list and open a project. Both the
+# preview store and the production repository answer this shape.
+class ProjectMembershipStore(Protocol):
+    def project_exists(self, tenant_id: str, project_id: str) -> bool: ...
+
+    def add_members(
+        self, tenant_id: str, project_id: str, user_ids: tuple[str, ...]
+    ) -> int: ...
+
+    def remove_members(
+        self, tenant_id: str, project_id: str, user_ids: tuple[str, ...]
+    ) -> int: ...
+
+    def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]: ...
+
+
 @dataclass(frozen=True)
 class AdministrationAPI:
     """Thin DTO boundary over the administration application service."""
@@ -109,6 +129,12 @@ class AdministrationAPI:
     service: AdministrationApplicationService
     security_profiles: SecurityProfileService | None = None
     user_directory: UserDirectoryService | None = None
+    # The store the Admin > Users > Project Access tab writes through: one row
+    # per account and project, read back by the project list and the project-open
+    # gate. The preview runtime hands it the ``preview_project_member`` store and
+    # production the ``project_lifecycle_memberships`` repository, so granting
+    # access works the same in both.
+    project_membership: "ProjectMembershipStore | None" = None
 
     def permission_matrix(self) -> dict[str, Any]:
         grants = default_role_permissions()
@@ -1300,6 +1326,73 @@ class AdministrationAPI:
             return {"contract_version": ADMIN_API_VERSION, **{
                 key: value for key, value in result.items() if key != "contract_version"
             }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+
+    def assign_user_project(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        target_project_id: str = "",
+        remove: bool = False,
+    ) -> dict[str, Any]:
+        """Assign or remove one Project Access row (G57530-01 pp. 75-78).
+
+        Chapter 8 gives the Admin, Users dialog an Assign and a Remove button on
+        the Project Access tab, and chapter 10 makes the row behind them the
+        thing that decides whether the account can reach the project at all.
+        Until now nothing in the product wrote that row: the harness had to call
+        the store directly, so no administrator could grant access.
+
+        Three rules from the brief decide the shape:
+
+        * the write is gated like every other Users edit - ``PROJECT_ADMIN`` on
+          the administration scope plus the Add/Edit/Delete Users privilege of
+          p. 63, so a viewer or a profile without that box is refused (403);
+        * ``global_admin`` is never narrowed, because the platform owner sits
+          above the profile matrix everywhere else in this surface;
+        * access is granted to the *project*, not through an organizational
+          unit, so an owner can put a colleague on their own Engineering project
+          without making anyone a member of an organization.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            # Raises when the directory is missing or the profile lacks
+            # Add/Edit/Delete Users; the platform owner passes both.
+            directory = self._users(actor)
+            store = self.project_membership
+            if store is None:
+                raise SecurityProfileError(MEMBERSHIP_UNAVAILABLE)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            target = (target_project_id or project_id).strip()
+            if not target:
+                raise SecurityProfileError(PROJECT_NOT_FOUND)
+            if not store.project_exists(tenant_id, target):
+                raise SecurityProfileError(PROJECT_NOT_FOUND, {"project_id": target})
+            changed = (
+                store.remove_members(tenant_id, target, (account.user_id,))
+                if remove
+                else store.add_members(tenant_id, target, (account.user_id,))
+            )
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tenant_id": tenant_id,
+                "project_id": target,
+                "user_id": account.user_id,
+                "action": "removed" if remove else "assigned",
+                "changed": changed,
+                "members": list(store.member_ids(tenant_id, target)),
+            }
         except Exception as exc:
             return self._security_error(exc)
 

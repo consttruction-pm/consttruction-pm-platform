@@ -1078,6 +1078,10 @@ class ProductionRuntime:
                 UserDirectoryStore(connection, dialect="postgres"),
                 administration_security,
             ),
+            # Project Access rows live in ``project_lifecycle_memberships``, the
+            # same table the project list and project-open gate read, so an
+            # assignment made in the Users dialog takes effect immediately.
+            project_membership=PostgresProjectRepository(connection),
         )
 
         # Central audit: one append-only register for project, activity and

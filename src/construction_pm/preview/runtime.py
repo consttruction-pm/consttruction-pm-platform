@@ -2171,6 +2171,10 @@ def open_preview_runtime(
         user_directory=UserDirectoryService(
             repositories.user_directory, preview_security_profiles
         ),
+        # Admin > Users > Project Access writes the same preview_project_member
+        # rows this store reads back on list and on open, so an assignment made
+        # in the dialog is what lets the account reach the project.
+        project_membership=store,
     )
     exchange_api = ExchangeAPI(
         ExchangeService(

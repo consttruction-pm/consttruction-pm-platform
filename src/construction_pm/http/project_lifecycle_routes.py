@@ -6136,6 +6136,41 @@ class ProjectLifecycleHttpRoutes:
                                                 user_id=parts[1],
                                             )
                                         )
+                                    if method in {"PUT", "PATCH", "POST"}:
+                                        # The same tab's Assign and Remove buttons
+                                        # (G57530-01 pp. 75-78). Until now the tab was
+                                        # read-only in the product: nothing over HTTP
+                                        # wrote the membership row that chapter 10 makes
+                                        # the project-access gate, so granting a project
+                                        # to an account took a direct store call from the
+                                        # harness. The row names the project, not an
+                                        # organization, which is what lets a user manage
+                                        # their own Engineering projects.
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_project(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                target_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                remove=bool(payload.get("remove", False)),
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_project(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                target_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                remove=True,
+                                            )
+                                        )
                                 elif len(parts) == 3 and parts[2] == "password":
                                     if method in {"PUT", "PATCH"}:
                                         return _admin_reply(
