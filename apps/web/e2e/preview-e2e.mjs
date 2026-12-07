@@ -1145,15 +1145,37 @@ async function runEnterpriseJourney(page, baseUrl) {
     return {
       identity: document.querySelector(".cp-wb-identity dd")?.textContent ?? "",
       cards: document.querySelectorAll(".cp-wb-card").length,
+      environment_ids: Array.from(document.querySelectorAll(".cp-wb-card")).map((card) =>
+        card.className.replace("cp-wb-card cp-wb-card-", ""),
+      ),
       enterprise_href: enterprise?.getAttribute("href") ?? null,
       engineering_href: engineering?.getAttribute("href") ?? null,
       projects: Array.from(document.querySelectorAll(".cp-wb-project-list a")).map((a) => a.getAttribute("href")),
       task_link: document.querySelector(".cp-wb-tasks a")?.getAttribute("href") ?? null,
       restricted: document.querySelectorAll(".cp-wb-restricted").length,
+      restricted_in: Array.from(document.querySelectorAll(".cp-wb-restricted")).map(
+        (note) => (note.closest(".cp-wb-card")?.className ?? "").replace("cp-wb-card cp-wb-card-", ""),
+      ),
+      admin_open: Boolean(document.querySelector(".cp-wb-card-admin a.cp-wb-button")),
+      admin_retry: Boolean(document.querySelector(".cp-wb-card-admin button.cp-wb-button")),
+      admin_note: document.querySelector(".cp-wb-card-admin .cp-wb-restricted")?.textContent ?? "",
     };
   })()`);
   assert(workbench.identity.includes("preview-enterprise"), "the workbench must show the signed-in identity: " + workbench.identity);
-  assert(workbench.cards === 2, "the Personal Workbench must offer both environments");
+  // CUBI-ARCH-ROLE-001 §8: this runtime mounts no administration service, so the
+  // Admin probe answers 503 GLOBAL_ADMINISTRATION_NOT_MOUNTED and the environment
+  // stays visible as *unverified*. The retired 403 behaviour hid the owner's own
+  // environment behind a capability gap; an open control would advertise a surface
+  // this runtime cannot serve. Both environments the persona really holds must
+  // still be openable, in their server-decided order.
+  assert(
+    JSON.stringify(workbench.environment_ids) === JSON.stringify(["engineering", "enterprise", "admin"]),
+    "the workbench must offer both environments plus an honest unverified Admin card: " +
+      JSON.stringify(workbench.environment_ids),
+  );
+  assert(workbench.cards === 3, "the preview workbench must render exactly the three environment cards");
+  assert(workbench.admin_open === false, "an unverified environment must not offer an open control");
+  assert(workbench.admin_retry === true, "an unverified environment must offer a real retry, not a dead card");
   assert(
     (workbench.enterprise_href ?? "").startsWith("/cubi/enterprise/dashboard"),
     "the Enterprise card must open the Enterprise dashboard, never Engineering: " + workbench.enterprise_href,
@@ -1166,9 +1188,21 @@ async function runEnterpriseJourney(page, baseUrl) {
     workbench.projects.length === SEEDED_PROJECT_IDS.length,
     "the authorized project list must render every seeded project: " + JSON.stringify(workbench.projects),
   );
-  assert(workbench.restricted === 0, "an Enterprise administrator must not see a restricted note");
-  record("Personal Workbench offers the two environments and starts no workspace itself", {
+  assert(
+    workbench.restricted === 1 && workbench.restricted_in.join(",") === "admin",
+    "only the unverified Admin card may carry a note, never an entitled one: " +
+      JSON.stringify(workbench.restricted_in),
+  );
+  assert(
+    workbench.admin_note.length > 0 && !/GLOBAL_ADMIN_REQUIRED/i.test(workbench.admin_note),
+    "the Admin note must explain an unverified environment without surfacing an owner denial: " +
+      workbench.admin_note,
+  );
+  record("Personal Workbench offers both environments, keeps the unverified Admin card honest and starts no workspace itself", {
     cards: workbench.cards,
+    environments: workbench.environment_ids,
+    admin_open: workbench.admin_open,
+    admin_retry: workbench.admin_retry,
     enterprise_href: workbench.enterprise_href,
     engineering_href: workbench.engineering_href,
     projects: workbench.projects.length,
@@ -3339,35 +3373,46 @@ async function main() {
       await removeChromeProfile(enterpriseChrome.userDataDir);
     }
 
-    // A session without an Enterprise entitlement must never see the Enterprise
-    // data area; the server sends it to the Personal Workbench where the
-    // restriction is explained.
+    // CUBI-ARCH-ROLE-001 §8 removes the second (Enterprise) role model, so an
+    // Engineering planner needs no separate Enterprise entitlement and does read
+    // the Enterprise reporting area. What must survive is the real gate: a visitor
+    // with no session never reaches it. Both halves are witnessed here.
     const denialChrome = await launchChrome();
     let denialPage;
     try {
       denialPage = new Page(denialChrome.cdp);
       await denialPage.initialize();
-      await denialPage.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "planner sign-in for the Enterprise denial");
+      await denialPage.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "planner sign-in for the unified Enterprise read");
       await denialPage.click('button[name="role"][value="planner"]');
       await denialPage.waitFor(`location.pathname === "/workbench/"`, "planner lands on the Personal Workbench", 30000);
       await denialPage.waitForSelector(".cp-wb-card-enterprise", "Personal Workbench cards after planner sign-in");
+      const plannerCard = await denialPage.evaluate(`(() => ({
+        open: document.querySelector(".cp-wb-card-enterprise a.cp-wb-button")?.getAttribute("href") ?? null,
+        restricted: Boolean(document.querySelector(".cp-wb-card-enterprise .cp-wb-restricted")),
+      }))()`);
+      assert(
+        (plannerCard.open ?? "").startsWith("/cubi/enterprise/dashboard"),
+        "an Engineering planner must receive the Enterprise reporting open control, not a hidden card: " +
+          plannerCard.open,
+      );
+      assert(
+        plannerCard.restricted === false,
+        "a planner must not be shown a missing-entitlement note now that Enterprise has no role model of its own",
+      );
       await denialPage.cdp.send("Page.navigate", { url: `${baseUrl}/cubi/enterprise/dashboard` });
-      await denialPage.waitFor(`location.pathname === "/workbench/"`, "Enterprise gate returns a planner to the Personal Workbench", 30000);
       await denialPage.waitFor(
-        `Boolean(document.querySelector(".cp-wb-card-enterprise .cp-wb-restricted"))`,
-        "the Enterprise card explains the missing entitlement",
+        `location.pathname.startsWith("/cubi/enterprise")`,
+        "the Enterprise gate admits an Engineering role with no separate grant",
         30000,
       );
-      const denial = await denialPage.evaluate(`(() => ({
-        path: location.pathname,
-        enterprise_link: Boolean(document.querySelector(".cp-wb-card-enterprise a.cp-wb-button")),
-        note: document.querySelector(".cp-wb-card-enterprise .cp-wb-restricted")?.textContent ?? "",
-      }))()`);
-      assert(denial.path === "/workbench/", "a planner must not enter the Enterprise data area");
-      assert(denial.enterprise_link === false, "a planner must not receive an Enterprise open control");
-      assert(/entitlement/i.test(denial.note), "the restriction must name the missing entitlement: " + denial.note);
-      record("server gate returns a non-Enterprise session to the Personal Workbench with the reason", {
-        path: denial.path,
+      record("Enterprise admission answers from the unified Engineering role model", {
+        path: await denialPage.evaluate("location.pathname"),
+      });
+      await denialPage.cdp.send("Network.clearBrowserCookies");
+      await denialPage.cdp.send("Page.navigate", { url: `${baseUrl}/cubi/enterprise/dashboard` });
+      await denialPage.waitFor(`location.pathname === "/login"`, "an anonymous visitor is sent to sign-in", 30000);
+      record("dropping the Enterprise role model does not drop the Enterprise gate", {
+        path: await denialPage.evaluate("location.pathname"),
       });
     } finally {
       if (denialPage) denialPage.cdp.close();

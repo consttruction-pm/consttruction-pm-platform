@@ -106,6 +106,17 @@ Personal and organizational project access was reviewed, not changed: the owner
 bypass runs through `effective_project_roles` and `is_platform_owner`, and normal
 roles remain bound by their project membership, as the negative tests show.
 
+Two consequences of the preview change are visible and are now witnessed by
+`apps/web/e2e/preview-e2e.mjs`. Because a preview probe can no longer return a
+definitive denial, the Global Administration environment is rendered as
+*unverified* for every preview persona: visible, retryable, never openable. The
+silent removal a 403 produced hid the owner environment behind a capability gap,
+so the card stays and carries the honest note; no administration code, role or
+grant is reachable from it. Enterprise admission follows the unified model too:
+an Engineering planner reads the Enterprise reporting area without a separate
+Enterprise grant, while a session with no identity at all is still redirected to
+sign-in, so retiring the second role model did not remove the gate.
+
 ## 9. Architecture guard tests
 
 `tests/test_role_architecture_guards_v26.py` fails the build if any of these
