@@ -121,6 +121,10 @@ class SQLiteRelationshipMasterRepository:
 
     def save(self, relationship: RelationshipMaster, expected_revision: int | None = None) -> RelationshipMaster:
         relationship.validate()
+        # A caller that already opened the transaction owns the commit. Committing here
+        # would end it, and a multi-record write — a scenario merge — would lose its
+        # atomicity and then fail on the savepoint the outer boundary already released.
+        was_in_transaction = self.connection.in_transaction
         if expected_revision is not None and (
             isinstance(expected_revision, bool)
             or not isinstance(expected_revision, int)
@@ -156,7 +160,8 @@ class SQLiteRelationshipMasterRepository:
                     stored.lag_unit.value, stored.record_revision,
                 ),
             )
-            self.connection.commit()
+            if not was_in_transaction:
+                self.connection.commit()
             return stored
 
         current = _from_row(relationship.scope, row[:7])
@@ -183,9 +188,11 @@ class SQLiteRelationshipMasterRepository:
             ),
         )
         if cursor.rowcount != 1:
-            self.connection.rollback()
+            if not was_in_transaction:
+                self.connection.rollback()
             raise RelationshipPersistenceError("REVISION_CONFLICT")
-        self.connection.commit()
+        if not was_in_transaction:
+            self.connection.commit()
         return stored
 
     def get(self, scope: BackendScope, relationship_id: str) -> RelationshipMaster | None:
@@ -219,6 +226,9 @@ class SQLiteRelationshipMasterRepository:
         scope.validate()
         _validate_relationship_id(relationship_id)
         _validate_expected_record_revision(expected_revision)
+        # Same rule as ``save``: the caller that opened the transaction owns the commit,
+        # so a merge keeps its relationship removals inside the same boundary.
+        was_in_transaction = self.connection.in_transaction
         row = self.connection.execute(
             "SELECT record_revision,project_revision FROM relationship_master "
             "WHERE tenant_id=? AND project_id=? AND relationship_id=?",
@@ -234,14 +244,17 @@ class SQLiteRelationshipMasterRepository:
             (scope.tenant_id, scope.project_id, scope.project_revision, relationship_id, expected_revision),
         )
         if cursor.rowcount != 1:
-            self.connection.rollback()
+            if not was_in_transaction:
+                self.connection.rollback()
             raise RelationshipPersistenceError("REVISION_CONFLICT")
         try:
             self._delete_lag_override(scope, relationship_id)
         except Exception:
-            self.connection.rollback()
+            if not was_in_transaction:
+                self.connection.rollback()
             raise
-        self.connection.commit()
+        if not was_in_transaction:
+            self.connection.commit()
         return True
 
     def _delete_lag_override(self, scope: BackendScope, relationship_id: str) -> None:

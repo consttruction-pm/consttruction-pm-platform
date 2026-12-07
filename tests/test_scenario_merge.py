@@ -1,0 +1,952 @@
+"""Merging a reflection into its source: the Merge Changes button of Help p.21-22.
+
+These cases run on the real SQLite stack (the same repositories the preview runtime
+wires), with the merge expressed the way the dialog expresses it — marked activity
+bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
+anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+p.24 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+asserts the *refusal*, never a substitute behaviour.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+
+from construction_pm.activity_master_repository import ActivityMaster
+from construction_pm.backend_p0.models import BackendScope
+from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
+from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
+from construction_pm.p6_baseline_repository import P6Baseline
+from construction_pm.preview.storage import PREVIEW_TENANT_ID
+from construction_pm.relationship_master_repository import (
+    RelationshipMaster,
+    RelationshipPersistenceError,
+)
+from construction_pm.scenario_api import ScenarioError
+from construction_pm.scenario_diff import (
+    DOMAIN_PROJECT,
+    DOMAIN_RELATIONSHIPS,
+    DOMAIN_WBS,
+    STATUS_UPDATED,
+)
+from construction_pm.scenario_merge import (
+    AFTER_KEEP,
+    BAND_WITHOUT_CHECKBOX_REASON,
+    MANUAL_DELETION_REASON,
+    MERGE_SERVICE_VERSION,
+    ScenarioMergeService,
+)
+from construction_pm.scenario_repository import RUN_DIFFERENCE, SCENARIO_MERGED, SCENARIO_OPEN
+from construction_pm.scheduling.relationships import RelationshipType
+from construction_pm.scheduling.time_duration import DurationUnit
+from test_scenario_service import NOW, SOURCE, Harness, _seed_source
+
+
+@pytest.fixture
+def stack() -> Harness:
+    harness = Harness()
+    try:
+        yield harness
+    finally:
+        harness.close()
+
+
+# --------------------------------------------------------------------- test doubles
+
+
+class _Lease:
+    """A checkout lease that reports a chosen holder per project."""
+
+    def __init__(self, holders: dict[str, str]) -> None:
+        self.holders = holders
+
+    def checked_out_by(self, scope: BackendScope) -> str | None:
+        return self.holders.get(scope.project_id)
+
+
+class _CaptureService:
+    """Stands in for ``P6BaselineCaptureService`` and stores a real baseline row.
+
+    The full capture service needs a published schedule source plus assignment and
+    expense repositories; what the merge depends on is the *boundary* contract — coarse
+    permission, scope match, revision guard, baseline type — so this stub runs the
+    request through ``P6BaselineCaptureRequest.validate`` and writes the baseline
+    metadata that the Help's ``- Bx`` increment has to read back. Every other part of
+    the capture (the rows, the snapshot) belongs to the baseline package, not here.
+    """
+
+    def __init__(self, harness: Harness) -> None:
+        self.harness = harness
+        self.requests: list[tuple[BackendScope, object, object]] = []
+
+    def capture(self, scope: BackendScope, request, *, auth_context=None):
+        request.validate()
+        self.requests.append((scope, request, auth_context))
+        baseline = P6Baseline(
+            scope=scope,
+            baseline_id=request.baseline_id,
+            name=request.name,
+            baseline_type=request.baseline_type,
+            source_revision=scope.project_revision,
+            created_at=NOW.isoformat(),
+            notes=request.notes,
+        )
+        self.harness.repositories.baselines.upsert(baseline)
+        return SimpleNamespace(
+            baseline=baseline,
+            rows=(),
+            schedule=SimpleNamespace(
+                snapshot_id="SNAP-MERGE",
+                calculation_run_identity="run-merge",
+                project_finish=date(2026, 12, 31),
+                activities=(),
+            ),
+            currency="USD",
+            excluded_activity_ids=(),
+            unattributed_expense_ids=(),
+            replayed=False,
+            budgeted_cost_total=lambda: Decimal("0"),
+        )
+
+
+class _RecordingActivityAPI:
+    """Wraps the real boundary to prove the merge delegates its writes."""
+
+    def __init__(self, harness: Harness) -> None:
+        self.inner = P6ActivityMasterAPI(
+            repository=harness.repositories.activities,
+            authorization_policy=harness.policy,
+        )
+        self.calls: list[tuple[str, str]] = []
+
+    def create(self, activity, *, auth_context):
+        self.calls.append(("activity.create", activity.activity_id))
+        return self.inner.create(activity, auth_context=auth_context)
+
+    def update(self, activity, *, expected_revision, auth_context):
+        self.calls.append(("activity.update", activity.activity_id))
+        return self.inner.update(
+            activity, expected_revision=expected_revision, auth_context=auth_context
+        )
+
+
+class _FailingRelationshipAPI:
+    """Refuses one relationship write mid-merge, as a lock conflict would."""
+
+    def __init__(self, harness: Harness) -> None:
+        self.repository = harness.repositories.relationships
+
+    def create(self, relationship, *, auth_context):
+        return {"relationship": self.repository.save(relationship, expected_revision=0)}
+
+    def update(self, relationship, *, expected_revision, auth_context):
+        raise RelationshipPersistenceError("REVISION_CONFLICT")
+
+    def delete(self, scope, relationship_id, *, expected_revision, auth_context):
+        return {
+            "deleted": self.repository.delete(
+                scope, relationship_id, expected_revision=expected_revision
+            )
+        }
+
+
+# -------------------------------------------------------------------------- helpers
+
+
+def _merge_service(harness: Harness, **overrides) -> ScenarioMergeService:
+    from test_scenario_diff import _service
+
+    kwargs: dict = {
+        "lifecycle": harness.lifecycle,
+        "scenarios": harness.scenarios,
+        "differences": _service(harness),
+        "activities": harness.repositories.activities,
+        "relationships": harness.repositories.relationships,
+        "wbs": harness.repositories.wbs,
+        "baselines": harness.repositories.baselines,
+        "transactions": harness.repositories.transaction_manager,
+        "policy": harness.policy,
+        "clock": harness.clock,
+        "audit": harness.audit,
+    }
+    kwargs.update(overrides)
+    return ScenarioMergeService(**kwargs)
+
+
+def _baseline_api(harness: Harness) -> tuple[P6BaselineCaptureAPI, _CaptureService]:
+    stub = _CaptureService(harness)
+    return P6BaselineCaptureAPI(stub, harness.policy), stub
+
+
+def _plain_reflection(stack: Harness) -> tuple[str, str]:
+    """A signed-in author, a seeded source and a reflection nobody has edited yet."""
+
+    session_id = stack.sign_in("author-1", ("project_admin",))
+    _seed_source(stack, session_id)
+    created = stack.service.create_reflection(session_id, SOURCE, now=stack.clock())
+    return session_id, created["scenario"]["project_id"]
+
+
+def _edited(stack: Harness, *edits: tuple[str, dict]) -> tuple[str, str]:
+    """A reflection whose activities were edited, plus the authoring session."""
+
+    session_id, reflection_id = _plain_reflection(stack)
+    for activity_id, changes in edits or (("A100", {"duration_value": Decimal("8")}),):
+        _bump(stack, reflection_id, activity_id, **changes)
+    return session_id, reflection_id
+
+
+def _bump(stack: Harness, reflection_id: str, activity_id: str, **changes) -> None:
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    current = stack.activities.get(scope, activity_id)
+    assert current is not None
+    stack.activities.save(replace(current, **changes), expected_revision=current.record_revision)
+
+
+def _delete_activity(stack: Harness, reflection_id: str, activity_id: str) -> None:
+    """Remove a copied activity from the reflection.
+
+    The Activity Master surface has no delete route in this release, so the row is
+    removed the way a reflection-side deletion would already have happened; the merge
+    then only sees the resulting "Not in Reflection" band.
+    """
+
+    stack.activities.connection.execute(
+        "DELETE FROM activity_master WHERE tenant_id=? AND project_id=? AND activity_id=?",
+        (PREVIEW_TENANT_ID, reflection_id, activity_id),
+    )
+
+
+def _drop_relationship(stack: Harness, reflection_id: str, relationship_id: str) -> None:
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    relationship = stack.relationships.get(scope, relationship_id)
+    assert relationship is not None
+    stack.relationships.delete(scope, relationship_id, expected_revision=relationship.record_revision)
+
+
+def _activity(stack: Harness, project_id: str, activity_id: str) -> ActivityMaster | None:
+    return stack.activities.get(BackendScope(PREVIEW_TENANT_ID, project_id, 0), activity_id)
+
+
+def _relationship_ids(stack: Harness, project_id: str) -> list[str]:
+    return [
+        item.relationship_id
+        for item in stack.relationships.list(BackendScope(PREVIEW_TENANT_ID, project_id, 0))
+    ]
+
+
+def _journal(stack: Harness, reflection_id: str):
+    return stack.scenarios.list_merges(PREVIEW_TENANT_ID, reflection_id)
+
+
+def _added_activity(stack: Harness, reflection_id: str, activity_id: str, **changes) -> None:
+    stack.activities.save(
+        ActivityMaster(
+            scope=BackendScope(PREVIEW_TENANT_ID, reflection_id, 0),
+            activity_id=activity_id,
+            duration_value=Decimal("4"),
+            duration_unit=DurationUnit.WORKING_DAY,
+            name="Cure slab",
+            wbs_id="WBS-STRUCT",
+            **changes,
+        ),
+        expected_revision=0,
+    )
+
+
+# ------------------------------------------------------------- selection (p.20-21)
+
+
+def test_a_default_merge_applies_every_changed_activity(stack: Harness) -> None:
+    """p.21: "if there are any activities with changes, all activity check boxes will
+    be marked", and Merge Changes writes them into the source project."""
+
+    session_id, reflection_id = _edited(stack)
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert result["contract_version"] == MERGE_SERVICE_VERSION
+    assert result["kind"] == "scenario_merge"
+    assert result["outcome"] == "applied"
+    assert result["selection"] == {
+        "selection_mode": "default",
+        "marked_activity_ids": ["A100"],
+        "operations": ["activity.update"],
+        "not_applied": [],
+        "manual_deletion_required": [],
+    }
+    merged = _activity(stack, SOURCE, "A100")
+    assert merged is not None and merged.duration_value == Decimal("8")
+    assert result["atomic"] is True
+
+
+def test_marking_a_subset_leaves_the_other_band_alone(stack: Harness) -> None:
+    session_id, reflection_id = _edited(
+        stack, ("A100", {"duration_value": Decimal("7")}), ("A110", {"duration_value": Decimal("12")})
+    )
+
+    result = _merge_service(stack).merge(
+        session_id, reflection_id, selection={"activity_ids": ["A100"]}, now=stack.clock()
+    )
+
+    assert result["selection"]["marked_activity_ids"] == ["A100"]
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("7")
+    assert _activity(stack, SOURCE, "A110").duration_value == Decimal("5")
+    cleared = [item for item in result["not_applied"] if item["activity_id"] == "A110"]
+    assert cleared and "cleared" in cleared[0]["reason"]
+
+
+def test_select_all_marks_the_same_bands_as_the_default(stack: Harness) -> None:
+    session_id, reflection_id = _edited(
+        stack, ("A100", {"duration_value": Decimal("7")}), ("A110", {"duration_value": Decimal("12")})
+    )
+
+    result = _merge_service(stack).merge(
+        session_id, reflection_id, selection={"mode": "all"}, now=stack.clock()
+    )
+
+    assert result["selection"]["selection_mode"] == "all"
+    assert result["selection"]["marked_activity_ids"] == ["A100", "A110"]
+    assert result["counts"]["activities_updated"] == 2
+
+
+def test_clear_all_leaves_the_source_project_alone(stack: Harness) -> None:
+    """p.113 keeps Clear All to mark a few boxes afterwards. A merge with nothing
+    marked has no documented action, so the service refuses instead of pretending."""
+
+    session_id, reflection_id = _edited(stack)
+    before = _activity(stack, SOURCE, "A100")
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(
+            session_id, reflection_id, selection={"mode": "none"}, now=stack.clock()
+        )
+
+    assert refused.value.code == "SCENARIO_SELECTION_EMPTY"
+    assert refused.value.detail["mergeable"] == ("A100",)
+    assert _activity(stack, SOURCE, "A100") == before
+
+
+def test_an_id_the_grid_cannot_mark_is_refused(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(session_id, reflection_id, selection=["A900"], now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_SELECTION_UNKNOWN_ACTIVITY"
+    assert refused.value.detail["requested"] == ("A900",)
+    assert refused.value.detail["mergeable"] == ("A100",)
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+
+
+def test_a_wbs_only_reflection_cannot_be_merged(stack: Harness) -> None:
+    """p.21 gives check boxes to activity rows only, so a reflection whose only edit is
+    a WBS rename has nothing the merge is allowed to apply."""
+
+    session_id = stack.sign_in("author-1", ("project_admin",))
+    _seed_source(stack, session_id)
+    reflection_id = stack.service.create_reflection(
+        session_id, SOURCE, now=stack.clock()
+    )["scenario"]["project_id"]
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    node = stack.wbs.get(scope, "WBS-STRUCT")
+    assert node is not None
+    stack.wbs.save(replace(node, name="Structure phase 2"), expected_revision=node.record_revision)
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_SELECTION_EMPTY"
+    assert "merge-selectable" in refused.value.detail["reason"]
+    assert stack.store.get_for_tenant(PREVIEW_TENANT_ID, SOURCE) is not None
+
+
+def test_a_marked_band_holding_only_a_protected_deletion_is_refused(stack: Harness) -> None:
+    """The refusal must not become a silent success: a merge that can only report a
+    manual deletion applied nothing, and saying so is the honest answer."""
+
+    session_id, reflection_id = _edited(stack)
+    _drop_relationship(stack, reflection_id, "REL-1")
+    _delete_activity(stack, reflection_id, "A110")
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(
+            session_id, reflection_id, selection={"activity_ids": ["A110"]}, now=stack.clock()
+        )
+
+    assert refused.value.code == "SCENARIO_NOTHING_TO_APPLY"
+    assert refused.value.detail["manual_deletion_required"][0]["entity_id"] == "A110"
+
+
+# ------------------------------------------------------- refusal states (p.21, p.24)
+
+
+def test_a_fresh_reflection_has_nothing_to_merge(stack: Harness) -> None:
+    """p.21: the dialog only appears "if there are any changes to merge"."""
+
+    session_id, reflection_id = _edited(stack)
+    _bump(stack, reflection_id, "A100", duration_value=Decimal("10"))
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_NOTHING_TO_MERGE"
+
+
+def test_a_merged_reflection_is_not_merged_a_second_time(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+    service.merge(session_id, reflection_id, now=stack.clock())
+    _bump(stack, reflection_id, "A100", duration_value=Decimal("9"))
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_ALREADY_MERGED"
+    assert refused.value.detail["status"] == SCENARIO_MERGED
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("8")
+
+
+def test_a_non_reflection_project_is_refused(stack: Harness) -> None:
+    session_id, _ = _edited(stack)
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(session_id, SOURCE, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_NOT_A_REFLECTION"
+
+
+def test_a_planner_without_project_superuser_is_refused(stack: Harness) -> None:
+    """p.21: "You will also need superuser access to the source project"; p.24 disables
+    the menu when the user lacks it for either side."""
+
+    session_id, reflection_id = _edited(stack)
+    stack.store.add_members(PREVIEW_TENANT_ID, SOURCE, ("planner-1",))
+    stack.store.add_members(PREVIEW_TENANT_ID, reflection_id, ("planner-1",))
+    planner = stack.sign_in("planner-1", ("planner",))
+    stack.audit.events.clear()
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(planner, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_SUPERUSER_REQUIRED"
+    assert refused.value.detail["missing_on"] == ("source", "reflection")
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+    refusal = [item for item in stack.audit.events if item["action"] == "scenario.merge.refused"]
+    assert refusal and refusal[0]["detail"]["reason"] == "SCENARIO_SUPERUSER_REQUIRED"
+
+
+def test_the_platform_owner_may_merge_a_reflection_they_do_not_author(
+    stack: Harness,
+) -> None:
+    """Invariant 1: the unified model must never narrow ``global_admin``."""
+
+    session_id, reflection_id = _edited(stack)
+    owner = stack.sign_in("owner-1", ("global_admin",))
+
+    result = _merge_service(stack).merge(owner, reflection_id, now=stack.clock())
+
+    assert result["outcome"] == "applied"
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("8")
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None and record.merged_by == "owner-1"
+
+
+def test_a_checked_out_source_blocks_the_merge_even_for_its_holder(stack: Harness) -> None:
+    """p.24 lists "The source project has been checked out" without the "by another
+    user" qualifier, so this is stricter than the ordinary write-ownership rule."""
+
+    session_id, reflection_id = _edited(stack)
+    before = _activity(stack, SOURCE, "A100")
+    service = _merge_service(stack, checkout_lease=_Lease({SOURCE: "author-1"}))
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_SOURCE_CHECKED_OUT"
+    assert refused.value.detail["holders"] == {"source": "author-1"}
+    assert _activity(stack, SOURCE, "A100") == before
+    assert stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id).status == SCENARIO_OPEN
+
+
+def test_a_reflection_held_by_another_user_blocks_and_the_actors_own_does_not(
+    stack: Harness,
+) -> None:
+    session_id, reflection_id = _edited(stack)
+
+    other = _merge_service(stack, checkout_lease=_Lease({reflection_id: "someone-else"}))
+    with pytest.raises(ScenarioError) as refused:
+        other.merge(session_id, reflection_id, now=stack.clock())
+    assert refused.value.code == "SCENARIO_SOURCE_CHECKED_OUT"
+    assert refused.value.detail["holders"] == {"reflection": "someone-else"}
+
+    own = _merge_service(stack, checkout_lease=_Lease({reflection_id: "author-1"}))
+    assert own.merge(session_id, reflection_id, now=stack.clock())["outcome"] == "applied"
+
+
+# --------------------------------------------------- what a merge does and does not do
+
+
+def test_an_added_activity_and_relationship_are_created_in_the_source(stack: Harness) -> None:
+    """The reflection's own work has to reach the source, logic included."""
+
+    session_id, reflection_id = _edited(stack)
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    _added_activity(stack, reflection_id, "A120")
+    stack.relationships.save(
+        RelationshipMaster(
+            scope=scope,
+            relationship_id="REL-2",
+            predecessor_id="A110",
+            successor_id="A120",
+            relationship_type=RelationshipType.FS,
+            lag_value=Decimal("0"),
+            lag_unit=DurationUnit.WORKING_DAY,
+        ),
+        expected_revision=0,
+    )
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert result["counts"]["activities_created"] == 1
+    assert result["counts"]["activities_updated"] == 1
+    assert result["counts"]["relationships_created"] == 1
+    assert _activity(stack, SOURCE, "A120").name == "Cure slab"
+    assert set(_relationship_ids(stack, SOURCE)) == {"REL-1", "REL-2"}
+    # Activities are written before the logic that points at them.
+    assert [item["kind"] for item in result["records"]] == [
+        "activity.create",
+        "activity.update",
+        "relationship.create",
+    ]
+
+
+def test_a_relationship_removed_in_the_reflection_is_removed_from_the_source(
+    stack: Harness,
+) -> None:
+    """p.113 protects activities, WBS elements and the other named elements from a merge
+    deletion; logic links are not on that list, so their removal is applied — and the
+    journal says so loudly because the cause is not observable (DEC-001)."""
+
+    session_id, reflection_id = _edited(stack)
+    _drop_relationship(stack, reflection_id, "REL-1")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert result["counts"]["relationships_deleted"] == 1
+    assert _relationship_ids(stack, SOURCE) == []
+    assert any("DEC-001" in note for note in result["warnings"])
+
+
+def test_an_activity_deleted_in_the_reflection_survives_in_the_source(stack: Harness) -> None:
+    """p.113: "merging will not necessarily remove items from the source project ... you
+    will have to manually delete them from the source project"."""
+
+    session_id, reflection_id = _edited(stack)
+    _drop_relationship(stack, reflection_id, "REL-1")
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert _activity(stack, SOURCE, "A110") is not None, "a merge must not delete activities"
+    protected = result["manual_deletion_required"]
+    assert [item["entity_id"] for item in protected] == ["A110"]
+    assert protected[0]["reason"] == MANUAL_DELETION_REASON
+    assert any("manually" in note for note in result["next_actions"])
+
+
+def test_a_wbs_rename_is_reported_but_not_applied(stack: Harness) -> None:
+    session_id = stack.sign_in("author-1", ("project_admin",))
+    _seed_source(stack, session_id)
+    reflection_id = stack.service.create_reflection(
+        session_id, SOURCE, now=stack.clock()
+    )["scenario"]["project_id"]
+    reflection_scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    node = stack.wbs.get(reflection_scope, "WBS-STRUCT")
+    assert node is not None
+    stack.wbs.save(replace(node, name="Structure phase 2"), expected_revision=node.record_revision)
+    # A WBS-only edit is refused outright, so give the merge an activity band to apply.
+    _bump(stack, reflection_id, "A100", duration_value=Decimal("6"))
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    source_node = stack.wbs.get(BackendScope(PREVIEW_TENANT_ID, SOURCE, 0), "WBS-STRUCT")
+    assert source_node is not None and source_node.name == "Structure"
+    wbs_rows = [item for item in result["not_applied"] if item["domain"] == DOMAIN_WBS]
+    assert wbs_rows and wbs_rows[0]["reason"] == BAND_WITHOUT_CHECKBOX_REASON
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("6")
+
+
+def test_a_project_band_change_is_not_applied(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+    summary = stack.store.get_for_tenant(PREVIEW_TENANT_ID, reflection_id)
+    assert summary is not None
+    stack.lifecycle.update_project(
+        session_id,
+        reflection_id,
+        name=summary.name,
+        description="Fast-track study",
+        expected_revision=summary.settings_revision,
+        now=stack.clock(),
+    )
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    source = stack.store.get_for_tenant(PREVIEW_TENANT_ID, SOURCE)
+    assert source is not None and source.description != "Fast-track study"
+    project_rows = [item for item in result["not_applied"] if item["domain"] == DOMAIN_PROJECT]
+    assert project_rows and project_rows[0]["status"] == STATUS_UPDATED
+
+
+def test_a_renamed_activity_id_becomes_a_new_source_record(stack: Harness) -> None:
+    """p.21: after changing A1000 to A1005 in the reflection, "the source project now
+    contains two activities, A1000 and A1005, which are identical except for the
+    Activity ID"."""
+
+    session_id, reflection_id = _plain_reflection(stack)
+    _drop_relationship(stack, reflection_id, "REL-1")
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    original = stack.activities.get(scope, "A100")
+    assert original is not None
+    stack.activities.save(replace(original, activity_id="A105"), expected_revision=0)
+    _delete_activity(stack, reflection_id, "A100")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    kept = _activity(stack, SOURCE, "A100")
+    added = _activity(stack, SOURCE, "A105")
+    assert kept is not None and added is not None
+    assert added.name == kept.name
+    assert added.duration_value == kept.duration_value
+    assert added.wbs_id == kept.wbs_id
+    assert added.activity_id != kept.activity_id
+    assert [item["entity_id"] for item in result["manual_deletion_required"]] == ["A100"]
+
+
+def test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded(
+    stack: Harness,
+) -> None:
+    """p.24: "Scheduling related date fields are not shown in the preview but may be
+    updated upon merging changes" — so the merge applies them and the journal lists them
+    instead of staying silent about an invisible write."""
+
+    session_id, reflection_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert result["scheduling_fields_applied"] == ["A100.planned_finish"]
+    assert _activity(stack, SOURCE, "A100").planned_finish == date(2026, 12, 20)
+    assert any("Scheduling related date fields" in note for note in result["warnings"])
+    assert "A100.planned_finish" in _journal(stack, reflection_id)[0].detail[
+        "scheduling_fields_applied"
+    ]
+
+
+def test_a_reflection_activity_on_a_reflection_only_wbs_is_refused(stack: Harness) -> None:
+    """A new activity under a WBS element only the reflection has cannot be merged: WBS
+    changes have no check box (p.21), so the refusal names what to create."""
+
+    session_id, reflection_id = _edited(stack)
+    reflection_scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    node = stack.wbs.get(reflection_scope, "WBS-STRUCT")
+    assert node is not None
+    stack.wbs.save(
+        replace(node, wbs_id="WBS-EXTRA", code="1.9", name="Extra", record_revision=0),
+        expected_revision=0,
+    )
+    stack.activities.save(
+        ActivityMaster(
+            scope=reflection_scope,
+            activity_id="A130",
+            duration_value=Decimal("3"),
+            duration_unit=DurationUnit.WORKING_DAY,
+            name="Survey",
+            wbs_id="WBS-EXTRA",
+        ),
+        expected_revision=0,
+    )
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_MERGE_WBS_REFERENCE_MISSING"
+    assert refused.value.detail["activity_id"] == "A130"
+    assert _activity(stack, SOURCE, "A130") is None
+
+
+def test_a_relationship_to_an_unmarked_activity_is_refused(stack: Harness) -> None:
+    """Marking the logic band but not the new activity would leave the source with a
+    relationship pointing at nothing, so the whole merge is refused."""
+
+    session_id, reflection_id = _edited(stack)
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    _added_activity(stack, reflection_id, "A120")
+    stack.relationships.save(
+        RelationshipMaster(
+            scope=scope,
+            relationship_id="REL-2",
+            predecessor_id="A110",
+            successor_id="A120",
+            relationship_type=RelationshipType.FS,
+            lag_value=Decimal("0"),
+            lag_unit=DurationUnit.WORKING_DAY,
+        ),
+        expected_revision=0,
+    )
+    service = _merge_service(stack)
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(
+            session_id, reflection_id, selection={"activity_ids": ["A110"]}, now=stack.clock()
+        )
+
+    assert refused.value.code == "SCENARIO_MERGE_ENDPOINT_MISSING"
+    assert refused.value.detail["missing_activity_ids"] == ("A120",)
+    assert _relationship_ids(stack, SOURCE) == ["REL-1"]
+    # Marking both bands is what the refusal tells the user to do.
+    assert "coverage" in service.merge(session_id, reflection_id, now=stack.clock())
+
+
+# --------------------------------------------------- prior to / after merging (p.22)
+
+
+def test_the_prior_to_merge_baseline_is_named_project_name_dash_bx(stack: Harness) -> None:
+    """p.22: the copy is "a baseline in the source project with the name of the project
+    with - Bx appended to it, where x is an incremented number"."""
+
+    session_id, reflection_id = _edited(stack)
+    baseline_api, stub = _baseline_api(stack)
+    service = _merge_service(stack, baseline_capture=baseline_api)
+
+    result = service.merge(
+        session_id, reflection_id, options={"baseline_copy": True}, now=stack.clock()
+    )
+
+    assert result["baseline"] == {
+        "requested": True,
+        "created": True,
+        "baseline_id": "B1",
+        "name": "Tower Block A - B1",
+        "activities": 0,
+        "replayed": False,
+        "excluded_activity_ids": [],
+    }
+    scope, request, auth = stub.requests[0]
+    assert scope.project_id == SOURCE, "the rollback copy belongs to the source project"
+    assert request.name == "Tower Block A - B1"
+    assert auth.project_id == SOURCE
+
+    # A second reflection of the same source increments x over what the source holds.
+    second_id = stack.service.create_reflection(session_id, SOURCE, now=stack.clock())[
+        "scenario"
+    ]["project_id"]
+    _bump(stack, second_id, "A110", duration_value=Decimal("20"))
+
+    again = service.merge(session_id, second_id, options={"baseline_copy": True}, now=stack.clock())
+
+    assert again["baseline"]["name"] == "Tower Block A - B2"
+    stored = stack.repositories.baselines.list(BackendScope(PREVIEW_TENANT_ID, SOURCE, 0))
+    assert [item.name for item in stored] == ["Tower Block A - B1", "Tower Block A - B2"]
+
+
+def test_a_requested_baseline_without_the_surface_refuses_the_merge(stack: Harness) -> None:
+    """Proceeding without the rollback copy the user asked for would be the worst
+    available answer, so the merge is refused and the source stays untouched."""
+
+    session_id, reflection_id = _edited(stack)
+    before = _activity(stack, SOURCE, "A100")
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(
+            session_id, reflection_id, options={"baseline_copy": True}, now=stack.clock()
+        )
+
+    assert refused.value.code == "SCENARIO_BASELINE_SURFACE_UNAVAILABLE"
+    assert _activity(stack, SOURCE, "A100") == before
+
+
+def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harness) -> None:
+    """DEC-004 and DEC-003 stay open: the dialog offers these controls, and the honest
+    behaviour is to refuse them rather than mark them satisfied."""
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+    expected = {
+        "xer_backup": "DEC-004",
+        "delete_reflection": "DEC-003",
+        "replace_reflection": "DEC-003",
+    }
+    for option, marker in expected.items():
+        with pytest.raises(ScenarioError) as refused:
+            service.merge(session_id, reflection_id, options={option: True}, now=stack.clock())
+        assert refused.value.code == "SCENARIO_OPTION_UNSUPPORTED"
+        assert marker in refused.value.detail["reason"]
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, options={"after_merging": "delete"}, now=stack.clock())
+    assert refused.value.code == "SCENARIO_OPTION_UNSUPPORTED"
+    assert "DEC-003" in refused.value.detail["reason"]
+
+    with pytest.raises(ScenarioError) as unknown:
+        service.merge(session_id, reflection_id, options={"copy_risks": True}, now=stack.clock())
+    assert unknown.value.code == "SCENARIO_OPTION_UNKNOWN"
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+
+
+def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
+    stack: Harness,
+) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    result = service.merge(session_id, reflection_id, now=stack.clock())
+
+    assert result["after_merging"] == {
+        "requested": AFTER_KEEP,
+        "applied": AFTER_KEEP,
+        "delete": "unavailable (DEC-003)",
+        "replace": "unavailable (DEC-003)",
+    }
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None
+    assert record.status == SCENARIO_MERGED
+    assert record.merged_at == NOW
+    history = service.merge_history(session_id, reflection_id, now=stack.clock())
+    assert [item["outcome"] for item in history["merges"]] == ["applied"]
+    detail = history["merges"][0]["detail"]
+    assert detail["selection"]["marked_activity_ids"] == ["A100"]
+    assert detail["counts"]["activities_updated"] == 1
+    assert detail["atomic"] is True
+    assert detail["next_actions"][0].startswith("Open and schedule the source project")
+
+
+# ------------------------------------------------------------- atomicity and evidence
+
+
+def test_a_failed_write_leaves_no_partial_change_and_journals_the_attempt(
+    stack: Harness,
+) -> None:
+    """p.24 answers a failed merge with "the merge process failed" plus a log, not a
+    half-applied project: the transaction rolls back and the attempt is recorded."""
+
+    session_id, reflection_id = _edited(stack)
+    reflection_scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    relationship = stack.relationships.get(reflection_scope, "REL-1")
+    assert relationship is not None
+    stack.relationships.save(
+        replace(relationship, lag_value=Decimal("5")), expected_revision=relationship.record_revision
+    )
+    before_activity = _activity(stack, SOURCE, "A100")
+    service = _merge_service(stack, relationship_api=_FailingRelationshipAPI(stack))
+    stack.audit.events.clear()
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_MERGE_APPLY_FAILED"
+    assert refused.value.detail["failure"]["code"] == "SCENARIO_MERGE_RELATIONSHIP_WRITE_REJECTED"
+    assert _activity(stack, SOURCE, "A100") == before_activity, "the activity write rolled back"
+    assert stack.relationships.get(
+        BackendScope(PREVIEW_TENANT_ID, SOURCE, 0), "REL-1"
+    ).lag_value == Decimal("2")
+    assert stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id).status == SCENARIO_OPEN
+    journals = _journal(stack, reflection_id)
+    assert [item.outcome for item in journals] == ["failed"]
+    assert journals[0].detail["source_changed"] is False
+    assert journals[0].detail["planned_operations"] == ["activity.update", "relationship.update"]
+    assert any(event["action"] == "scenario.merge.failed" for event in stack.audit.events)
+
+
+def test_the_merge_writes_through_the_p6_boundaries(stack: Harness) -> None:
+    """No repository write from this service: the same application boundary the browser
+    uses, so its permission, checkout and validation rules still apply."""
+
+    session_id, reflection_id = _edited(stack)
+    source_record = _activity(stack, SOURCE, "A100")
+    assert source_record is not None
+    recorder = _RecordingActivityAPI(stack)
+
+    result = _merge_service(stack, activity_api=recorder).merge(
+        session_id, reflection_id, now=stack.clock()
+    )
+
+    assert recorder.calls == [("activity.update", "A100")]
+    assert result["records"][0]["record_revision_before"] == source_record.record_revision
+    assert result["records"][0]["record_revision_after"] == source_record.record_revision + 1
+    assert _activity(stack, SOURCE, "A100").record_revision == source_record.record_revision + 1
+
+
+def test_the_journal_records_the_run_and_the_revisions_it_guarded(stack: Harness) -> None:
+    """CMP-01 §64: the merge is its own identified event, and DEC-001 says a schedule
+    write does not move the source revision — the journal records the read, not an
+    assumption."""
+
+    session_id, reflection_id = _edited(stack)
+    assert stack.scenarios.latest_run(PREVIEW_TENANT_ID, reflection_id, kind=RUN_DIFFERENCE) is None
+    service = _merge_service(stack)
+
+    result = service.merge(session_id, reflection_id, now=stack.clock())
+
+    stored = stack.scenarios.get_run(PREVIEW_TENANT_ID, result["run_id"])
+    assert stored is not None and stored.kind == RUN_DIFFERENCE
+    journal = _journal(stack, reflection_id)[0]
+    assert journal.run_id == result["run_id"]
+    assert journal.source_revision_before == 0
+    assert journal.source_revision_after == 0, "schedule writes do not move the revision"
+    assert journal.reflection_revision == 0
+    assert journal.actor_user_id == "author-1"
+
+
+def test_a_stale_difference_run_is_refused_and_names_the_recomputed_one(stack: Harness) -> None:
+    """CMP-01 §167: a saved run must not be re-executed against data that has moved. The
+    merge answers with the run it actually computed."""
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+    marked = service._differences.compare(session_id, reflection_id, now=stack.clock())
+    run_id = marked["run"]["run_id"]
+    _bump(stack, reflection_id, "A110", duration_value=Decimal("14"))
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, run_id=run_id, now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_RUN_STALE"
+    assert "the difference grid itself is no longer the stored one" in refused.value.detail["reasons"]
+    recomputed = refused.value.detail["recomputed_run_id"]
+    assert recomputed != run_id
+
+    result = service.merge(session_id, reflection_id, run_id=recomputed, now=stack.clock())
+    assert result["run_id"] == recomputed
+    assert _activity(stack, SOURCE, "A110").duration_value == Decimal("14")
+
+
+def test_an_unknown_run_id_is_refused(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+
+    with pytest.raises(ScenarioError) as refused:
+        _merge_service(stack).merge(session_id, reflection_id, run_id="diff-nope", now=stack.clock())
+
+    assert refused.value.code == "SCENARIO_RUN_NOT_FOUND"
+
+
+def test_the_journal_reports_what_the_difference_run_did_not_look_at(stack: Harness) -> None:
+    """CMP-01 §29: a merge must say what it did not compare, in the same terms as the
+    difference run it came from."""
+
+    session_id, reflection_id = _edited(stack)
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    coverage = result["coverage"]
+    assert DOMAIN_RELATIONSHIPS in coverage["compared_domains"]
+    assert "risks" in coverage["not_compared"]
+    journal = _journal(stack, reflection_id)[0]
+    # The journal stores canonical JSON, so a tuple comes back as a list.
+    stored = journal.detail["coverage"]
+    assert list(stored["compared_domains"]) == list(coverage["compared_domains"])
+    assert stored["not_compared"] == coverage["not_compared"]
