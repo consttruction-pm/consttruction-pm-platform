@@ -261,8 +261,9 @@ const MAX_DETAILS_SPLIT = 80;
 // share those bounds so a width chosen in the dialog is not snapped back by
 // the next drag. FallbackWidth is the contract default (120) used only when a
 // header carries no recorded width yet.
-const MIN_COLUMN_WIDTH = 10;
-const MAX_COLUMN_WIDTH = 1000;
+// Exported so the resize tests assert the printed bound itself, not a copy of it.
+export const MIN_COLUMN_WIDTH = 10;
+export const MAX_COLUMN_WIDTH = 1000;
 const UNMEASURED_COLUMN_WIDTH = 120;
 
 function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState): string {

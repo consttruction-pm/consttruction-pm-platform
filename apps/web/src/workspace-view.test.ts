@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { beginWorkspaceRepaint, isWorkspaceRepaint, isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
+import {
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  beginWorkspaceRepaint,
+  isWorkspaceRepaint,
+  isWorkspaceTopLayoutAvailable,
+  isWorkspaceTraceLogicAvailable,
+  readWorkspaceBottomLayout,
+  renderMainWorkspace,
+  workspaceMenuItems,
+} from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
@@ -2409,7 +2419,14 @@ test("desktop workbench exposes real keyboard-operable resize separators and res
   const html = render("en", "schedule");
   assert.match(html, /data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0"[^>]*aria-valuemin="25"[^>]*aria-valuemax="75"[^>]*aria-valuenow="50"/);
   assert.match(html, /data-details-splitter[^>]*role="separator" aria-orientation="horizontal" tabindex="0"[^>]*aria-valuemin="40"[^>]*aria-valuemax="80"[^>]*aria-valuenow="70"/);
-  assert.match(html, /data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="48"[^>]*aria-valuemax="640"[^>]*aria-valuenow="\d+"/);
+  // Keyboard-operable separators advertise the printed Edit Column range,
+  // not the old private 48-640 clamp (G57530-01 p. 58).
+  assert.match(
+    html,
+    new RegExp(
+      `data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="${MIN_COLUMN_WIDTH}"[^>]*aria-valuemax="${MAX_COLUMN_WIDTH}"[^>]*aria-valuenow="\\d+"`,
+    ),
+  );
   assert.match(html, /data-layout-options-open/);
   assert.match(html, /data-reset-table-split/);
   assert.match(html, /data-reset-details-split/);
