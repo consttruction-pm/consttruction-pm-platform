@@ -1551,20 +1551,48 @@ async function runEnterpriseJourney(page, baseUrl) {
     '[data-testid="access-registers"]',
     "Enterprise access registers",
   );
+  // CUBI-ARCH-ROLE-001 §8: Enterprise keeps its organization registers and loses its
+  // role and grant authority. The roles register this journey used to wait for must
+  // now be absent, and the server must answer 404 for both authority routes.
   await page.waitFor(
-    `document.querySelectorAll('[data-testid="access-users"] table tbody tr').length > 0 && document.querySelectorAll('[data-testid="access-roles"] table tbody tr').length >= 3`,
-    "seeded users and roles in the access registers",
+    `document.querySelectorAll('[data-testid="access-users"] table tbody tr').length > 0 && document.querySelectorAll('[data-testid="access-organizations"] table tbody tr').length > 0`,
+    "seeded people and organizations in the access registers",
     30000,
   );
   const access = await page.evaluate(`(() => ({
     users: document.querySelectorAll('[data-testid="access-users"] table tbody tr').length,
-    roles: document.querySelectorAll('[data-testid="access-roles"] table tbody tr').length,
     teams: document.querySelectorAll('[data-testid="access-teams"] table tbody tr').length,
     organizations: document.querySelectorAll('[data-testid="access-organizations"] table tbody tr').length,
+    roles_register: document.querySelectorAll('[data-testid="access-roles"]').length,
+    grants_register: document.querySelectorAll('[data-testid="access-grants"]').length,
+    policy_rows: document.querySelectorAll('[data-testid="access-policy"] table tbody tr').length,
+    policy_text: document.querySelector('[data-testid="access-policy"]')?.textContent ?? "",
   }))()`);
   assert(access.users >= 5, "the seeded demo identities must be listed");
   assert(access.teams >= 1 && access.organizations >= 1, "the seeded team and organization must be listed");
-  record("Enterprise access registers read the seeded tenant store", access);
+  assert(
+    access.roles_register === 0 && access.grants_register === 0,
+    "Enterprise must render no role or grant register of its own: " + JSON.stringify(access),
+  );
+  assert(
+    access.policy_rows === 3 && /project_admin/.test(access.policy_text),
+    "the access page must report the Engineering role reference instead: " + access.policy_text.slice(0, 160),
+  );
+  const authority = await page.evaluate(
+    `Promise.all(["/api/enterprise/roles", "/api/enterprise/grants"].map((path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ path, status: response.status, code: (await response.json().catch(() => ({}))).code ?? null }))))`,
+    { awaitPromise: true },
+  );
+  for (const answer of authority) {
+    assert(
+      answer.status === 404 && answer.code === "ROUTE_NOT_FOUND",
+      "Enterprise must not serve a role or grant register: " + JSON.stringify(answer),
+    );
+  }
+  record("Enterprise access reads the seeded tenant store and defines no role or grant register", {
+    ...access,
+    authority,
+  });
 
   // A real Enterprise write with a revision-carrying read-back and a reload.
   await page.navigate(
