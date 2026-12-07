@@ -1068,3 +1068,74 @@ test("Group and Sort edits an ordered multi-level group plan", () => {
   assert.deepEqual(junk.groupLevels, []);
   assert.equal(junk.groupBy, "none");
 });
+
+test("Tools > Check Schedule renders Help's parameter sheet and its results", async () => {
+  const { defaultScheduleCheckSettings, evaluateScheduleCheck } = await import("./workspace-schedule-check.js");
+  const settings = defaultScheduleCheckSettings();
+  const report = evaluateScheduleCheck({
+    contractVersion: "p6-schedule-check.v1",
+    snapshotId: "S-9",
+    snapshotHash: "h".repeat(64),
+    calculationRunIdentity: "r".repeat(64),
+    scope: { projectId: "P1", projectRevision: 3 },
+    population: { activities: 40, relationships: 10 },
+    populationExposed: true,
+    total: 2,
+    counts: { error: 0, warning: 2, info: 0 },
+    rules: [
+      { ruleId: "OPEN_START", severity: "WARNING", count: 2 },
+      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0 },
+    ],
+    findings: [],
+  }, settings);
+
+  const html = renderLayoutDialogs(dialogOptions({
+    scheduleCheck: {
+      tab: "dates",
+      settings,
+      projects: [{ id: "P1", label: "Harbour upgrade" }],
+      copyFromProjectId: "P1",
+      reportFileName: "check.csv",
+      report,
+      running: false,
+      error: null,
+    },
+  }));
+
+  assert.match(html, /data-desktop-dialog="check-schedule"/);
+  for (const tab of ["relationships", "dates", "constraints"]) {
+    assert.match(html, new RegExp(`data-schedule-check-tab="${tab}"`));
+    assert.match(html, new RegExp(`data-schedule-check-panel="${tab}"`));
+  }
+  // The active tab is the one the caller asked for.
+  assert.match(html, /data-schedule-check-panel="dates">/);
+  assert.match(html, /data-schedule-check-panel="relationships" hidden/);
+  for (const rule of ["OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "NEGATIVE_FLOAT", "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT"]) {
+    assert.match(html, new RegExp(`name="checkEnabled${rule}"`));
+    assert.match(html, new RegExp(`name="checkTarget${rule}"`));
+  }
+  assert.match(html, /Use Check Schedule parameters from/);
+  assert.match(html, /name="scheduleCheckCopyFrom"/);
+  assert.match(html, /Harbour upgrade/);
+  assert.match(html, /name="scheduleCheckReportName"[^>]*value="check\.csv"/);
+  assert.match(html, /name="scheduleCheckOverwrite"/);
+  assert.match(html, /name="scheduleCheckAction" value="run"/);
+  assert.match(html, /name="scheduleCheckAction" value="save"/);
+  assert.match(html, /data-status="pass"[^>]*>[\s\S]*?Pass/);
+  assert.match(html, /40 activities \/ 10 relationships/);
+  // The report download is only offered once a report exists.
+  const withoutReport = renderLayoutDialogs(dialogOptions({
+    scheduleCheck: {
+      tab: "relationships",
+      settings,
+      projects: [],
+      copyFromProjectId: "",
+      reportFileName: "check.csv",
+      report: null,
+      running: false,
+      error: null,
+    },
+  }));
+  assert.match(withoutReport, /data-schedule-check-report-save disabled/);
+  assert.match(withoutReport, /No report yet/);
+});

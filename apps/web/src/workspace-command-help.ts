@@ -88,6 +88,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "tools.schedule": "ENG-WS-SCHEDULE",
   "tools.run-schedule": "ENG-WS-SCHEDULE",
   "project.schedule-options": "ENG-WS-SCHEDULE",
+  // Help p.34's Check Schedule dialog sits inside the "Scheduling Projects"
+  // topic (chapter "Checking Schedules"), which is the recorded evidence row.
+  "tools.check-schedule": "ENG-WS-SCHEDULE",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.

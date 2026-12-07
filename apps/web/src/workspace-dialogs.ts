@@ -13,6 +13,18 @@ import {
   type PageSetup,
 } from "./workspace-page-setup.js";
 import {
+  SCHEDULE_CHECK_TABS,
+  SCHEDULE_CHECK_TARGET_MAX_PERCENT,
+  SCHEDULE_CHECK_UNEVALUATED,
+  defaultScheduleCheckSettings,
+  formatScheduleCheckPercent,
+  isScheduleCheckTab,
+  scheduleCheckParametersForTab,
+  scheduleCheckReportFileName,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
+import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_FILTERS,
   GANTT_BAR_KINDS,
@@ -160,6 +172,12 @@ export type DialogOptions = {
   calendarFactors?: CalendarFactorSet | null;
   /** Printed page contract for this user and project; defaults to the shipped A4 landscape. */
   pageSetup?: PageSetup;
+  /**
+   * Tools > Check Schedule parameter sheet plus the last report this session
+   * produced. Absent means the dialog has never been opened, which renders the
+   * shipped defaults rather than an empty form.
+   */
+  scheduleCheck?: ScheduleCheckDialogState | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -1138,6 +1156,150 @@ function ganttChartEditor(optionsInput: DialogOptions): string {
     </fieldset>`;
 }
 
+/**
+ * Tools > Check Schedule, Help v26 p.34 and the p.73 toolbar row.
+ *
+ * The form is Help's parameter sheet: every analysis it documents is a checkbox
+ * with the percentage of activities (or relationships) the user is willing to
+ * accept, split over the three Help tabs. "Check Schedule" itself is the submit
+ * button because the analysis is what the dialog exists to run, so the markup
+ * also reserves the read-only result region the server's findings are rendered
+ * into. Nothing here computes a number: counts, severities and findings come
+ * from the schedule query's `p6-schedule-check.v1` block.
+ */
+export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.scheduleCheck;
+  const settings = state?.settings ?? defaultScheduleCheckSettings();
+  const tab = state?.tab ?? "relationships";
+  const tabs = SCHEDULE_CHECK_TABS.map(
+    (entry) => `<button type="button" role="tab" class="cp-dialog-tab${entry.id === tab ? " is-active" : ""}" data-schedule-check-tab="${entry.id}" aria-selected="${entry.id === tab ? "true" : "false"}">${esc(t(locale, entry.label.en, entry.label.fa))}</button>`,
+  ).join("");
+  const panels = SCHEDULE_CHECK_TABS.map((entry) => {
+    const rows = scheduleCheckParametersForTab(entry.id)
+      .map((parameter) => {
+        const enabled = settings.enabled[parameter.ruleId] !== false;
+        const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
+        return `<div class="cp-dialog-row cp-schedule-check-rule" data-schedule-check-rule="${esc(parameter.ruleId)}" data-help-page="${parameter.helpPage}">
+          <label class="cp-dialog-check"><input type="checkbox" name="checkEnabled${esc(parameter.ruleId)}" value="1"${enabled ? " checked" : ""}> ${esc(t(locale, parameter.label.en, parameter.label.fa))}</label>
+          <label class="cp-schedule-check-target"><span>${esc(t(locale, "Target %", "درصد مجاز"))}</span>
+            <input type="number" name="checkTarget${esc(parameter.ruleId)}" min="0" max="${SCHEDULE_CHECK_TARGET_MAX_PERCENT}" step="0.5" value="${target}" aria-label="${esc(t(locale, `${parameter.label.en} target percentage`, `درصد مجاز «${parameter.label.fa}»`))}">
+          </label>
+        </div>`;
+      })
+      .join("");
+    return `<div class="cp-dialog-tabpanel" data-schedule-check-panel="${entry.id}"${entry.id === tab ? "" : " hidden"}>
+      <p class="cp-dialog-note">${esc(t(locale, "Percentages are of the activities or relationships this analysis can see; a finding above the target fails the check.", "درصدها نسبت به فعالیت‌ها یا رابطاتی این تحلیل می‌بیند محاسبه می‌شود؛ اگر تعداد موارد بیشتر از هدف باشد، این بررسی رد می‌شود."))}</p>
+      ${rows}
+    </div>`;
+  }).join("");
+  const projectOptions = (state?.projects ?? [])
+    .map((project) => `<option value="${esc(project.id)}"${state?.copyFromProjectId === project.id ? " selected" : ""}>${esc(project.label)}</option>`)
+    .join("");
+  const report = state?.report ?? null;
+  const reportRows = report
+    ? report.rows
+        .map(
+          (row) => `<tr data-schedule-check-result="${esc(row.ruleId)}" data-status="${row.status}">
+            <td>${esc(t(locale, row.label.en, row.label.fa))}</td>
+            <td>${esc(row.severity)}</td>
+            <td class="cp-num">${row.count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</td>
+            <td class="cp-num">${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
+            <td class="cp-num">${esc(formatScheduleCheckPercent(row.targetPercent, locale))}</td>
+            <td>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}</td>
+          </tr>`,
+        )
+        .join("")
+    : "";
+  const summary = report
+    ? esc(
+        t(
+          locale,
+          `${report.totals.pass} pass, ${report.totals.fail} fail, ${report.totals.skipped} not checked · ${report.totals.findings} findings · ${report.population.activities} activities / ${report.population.relationships} relationships on revision ${report.projectRevision}`,
+          `${report.totals.pass} قبول، ${report.totals.fail} رد، ${report.totals.skipped} بررسی نشد · ${report.totals.findings} مورد · ${report.population.activities} فعالیت / ${report.population.relationships} رابطه در بازنگری ${report.projectRevision}`,
+        ),
+      )
+    : esc(t(locale, "No report yet. Check Schedule runs the CPM engine over the saved activities and reports what it finds.", "هنوز گزارشی نیست. «بررسی زمان‌بندی» موتور CPM را روی فعالیت‌های ذخیره‌شده اجرا می‌کند و یافته‌ها را نشان می‌دهد."));
+  const populationNote = report && !report.populationExposed
+    ? `<p class="cp-dialog-error" data-schedule-check-population>${esc(t(locale, "The server that answered does not expose the analysis population, so no percentage can be honestly measured; counts are shown and every percentage row stays unchecked.", "سروری که پاسخ داد جمعیت تحلیل را ارائه نمی‌کند، بنابراین درصدی قابل سنجش نیست؛ تعدادها نمایش داده می‌شوند و ردیف‌های درصدی «بررسی نشد» می‌مانند."))}</p>`
+    : "";
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="scheduleCheckAction" value="run" data-schedule-check-run${state?.running ? " disabled aria-disabled=\"true\"" : ""}>${esc(t(locale, "Check Schedule", "بررسی زمان‌بندی"))}</button>
+      <button type="submit" class="cp-dialog-apply" name="scheduleCheckAction" value="save" data-dialog-apply>${esc(t(locale, "Save", "ذخیره"))}</button>
+      <button type="button" data-dialog-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(t(locale, "Help", "راهنما"))}</button>
+    </div>`;
+  return shell(
+    locale,
+    "check-schedule",
+    t(locale, "Check Schedule", "بررسی زمان‌بندی"),
+    `<input type="hidden" name="scheduleCheckTab" value="${esc(tab)}">
+      <p class="cp-dialog-note">${esc(t(locale, "Help p.34: each project keeps its own targets. The analysis itself is the schedule engine's, so a check is only listed while the engine answers for it.", "طبق صفحهٔ ۳۴ Help، هر پروژه هدف‌های خودش را نگه می‌دارد. خودِ تحلیل همان موتور زمان‌بندی است، بنابراین فقط بررسی‌ای فهرست می‌شود که موتور برای آن پاسخ می‌دهد."))}</p>
+      <div class="cp-dialog-tabs" role="tablist">${tabs}</div>
+      ${panels}
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Use Check Schedule parameters from", "استفاده از پارامترهای بررسی زمان‌بندی از"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Project", "پروژه"))}</span>
+          <select name="scheduleCheckCopyFrom" aria-label="${esc(t(locale, "Use Check Schedule parameters from", "استفاده از پارامترهای بررسی زمان‌بندی از"))}">${projectOptions}</select>
+        </label>
+        <button type="submit" class="cp-dialog-apply" name="scheduleCheckAction" value="copy" data-schedule-check-copy${(state?.projects ?? []).length ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Copy parameters", "کپی پارامترها"))}</button>
+        <p class="cp-dialog-note">${esc(t(locale, "Only projects open in this session are listed; a project you cannot read is never offered.", "فقط پروژه‌های باز در این نشست فهرست می‌شوند؛ پروژه‌ای که خواندن آن ممکن نیست هرگز پیشنهاد نمی‌شود."))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Results", "نتایج"))}</legend>
+        <p class="cp-dialog-note" data-schedule-check-summary>${summary}</p>
+        ${populationNote}
+        ${state?.error ? `<p class="cp-dialog-error" data-schedule-check-error>${esc(state.error)}</p>` : ""}
+        <table class="cp-dialog-table" data-schedule-check-report>
+          <thead><tr>
+            <th>${esc(t(locale, "Parameter", "پارامتر"))}</th>
+            <th>${esc(t(locale, "Severity", "شدت"))}</th>
+            <th>${esc(t(locale, "Findings", "موارد"))}</th>
+            <th>${esc(t(locale, "Actual %", "درصد واقعی"))}</th>
+            <th>${esc(t(locale, "Target %", "درصد مجاز"))}</th>
+            <th>${esc(t(locale, "Result", "نتیجه"))}</th>
+          </tr></thead>
+          <tbody>${reportRows}</tbody>
+        </table>
+      </fieldset>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Save Report To", "ذخیرهٔ گزارش در"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "File", "فایل"))}</span>
+          <input type="text" name="scheduleCheckReportName" value="${esc(state?.reportFileName ?? scheduleCheckReportFileName("", new Date().toISOString()))}" data-schedule-check-report-name>
+        </label>
+        <label class="cp-dialog-check"><input type="checkbox" name="scheduleCheckOverwrite" value="1"> ${esc(t(locale, "Overwrite existing", "بازنویسی فایل موجود"))}</label>
+        <button type="submit" class="cp-dialog-apply" name="scheduleCheckAction" value="report" data-schedule-check-report-save${report ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Save report", "ذخیرهٔ گزارش"))}</button>
+        <p class="cp-dialog-note">${esc(t(locale, "Help's network path becomes a browser download: the same report rows as CSV.", "مسیر شبکه‌ای Help همان گزارش را به‌صورت دانلود مرورگر می‌دهد: ردیف‌های CSV یکسان."))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Not offered", "ارائه نمی‌شود"))}</legend>
+        ${SCHEDULE_CHECK_UNEVALUATED.map((entry) => `<p class="cp-dialog-note">${esc(t(locale, entry.en, entry.fa))}</p>`).join("")}
+        <p class="cp-dialog-note">${esc(t(locale, "These Help analyses have no rule in the schedule engine yet, so they are listed rather than shown as empty checkboxes an operator could believe are running.", "این تحلیل‌های Help هنوز قاعده‌ای در موتور زمان‌بندی ندارند، بنابراین فهرست می‌شوند نه اینکه به‌شکل چک‌باکس خالی نمایش داده شوند تا کاربر تصور کند در حال اجراست."))}</p>
+      </fieldset>`,
+    false,
+    footer,
+  );
+}
+
+/** Moves the Check Schedule dialog between its Help tabs without a server round-trip. */
+export function syncScheduleCheckTab(dialog: HTMLElement | null, tab: ScheduleCheckTab): void {
+  if (!dialog || !isScheduleCheckTab(tab)) return;
+  dialog.querySelectorAll<HTMLElement>("[data-schedule-check-panel]").forEach((panel) => {
+    const name = panel.getAttribute("data-schedule-check-panel");
+    if (name === tab) panel.removeAttribute("hidden");
+    else panel.setAttribute("hidden", "");
+  });
+  dialog.querySelectorAll<HTMLElement>("[data-schedule-check-tab]").forEach((button) => {
+    const name = button.getAttribute("data-schedule-check-tab");
+    const active = name === tab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const field = dialog.querySelector<HTMLInputElement>('input[name="scheduleCheckTab"]');
+  if (field) field.value = tab;
+}
+
 export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   const { locale, layout } = optionsInput;
   const sortColumns = optionsInput.sortColumns.some((column) => column.id === "wbs")
@@ -1334,6 +1496,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     shell(locale, "font-row", t(locale, "Table Font and Row", "قلم و ردیف جدول"), fontRow),
     shell(locale, "user-preferences", t(locale, "User Preferences", "ترجیحات کاربر"), preferences, true),
     shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true),
+    scheduleCheckDialogMarkup(optionsInput),
   ].join("");
 }
 

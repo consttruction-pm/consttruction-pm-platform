@@ -1,0 +1,98 @@
+{
+  "contract": "cubi-schedule-check-v26.v1",
+  "baseUrl": "http://127.0.0.1:4198",
+  "gitHead": "9ae6e3e4b9eeb7b3d5e3c9add239d4ea3af76357",
+  "testedCodeSha": "9ae6e3e4b9eeb7b3d5e3c9add239d4ea3af76357",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-07T15:45:41.553Z",
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Tools > Check Schedule opens Help's parameter sheet from the menu and the rail",
+      "status": "pass",
+      "at": "2026-12-07T15:45:47.595Z",
+      "targets": {
+        "OPEN_START": "10",
+        "OPEN_FINISH": "10",
+        "NEGATIVE_LAG": "0",
+        "ACTIVITY_CONSTRAINT": "25"
+      },
+      "rows": 6,
+      "projects": 1
+    },
+    {
+      "id": "S2",
+      "name": "the tab strip switches Help's three tabs without losing the sheet",
+      "status": "pass",
+      "at": "2026-12-07T15:45:48.221Z",
+      "constraintsHidden": false
+    },
+    {
+      "id": "S3",
+      "name": "Save keeps the sheet per user and project, and a reload restores it",
+      "status": "pass",
+      "at": "2026-12-07T15:45:51.529Z",
+      "openFinishTarget": "3"
+    },
+    {
+      "id": "S4",
+      "name": "Check Schedule runs the authoritative query and grades the engine's counts",
+      "status": "pass",
+      "at": "2026-12-07T15:45:52.612Z",
+      "summary": "4 pass, 1 fail, 1 not checked · 3 findings · 14 activities / 15 relationships on revision 7",
+      "statuses": [
+        "pass",
+        "fail",
+        "pass",
+        "pass",
+        "pass",
+        "skipped"
+      ],
+      "population": {
+        "activities": 14,
+        "relationships": 15
+      }
+    },
+    {
+      "id": "S5",
+      "name": "Save Report To downloads the same rows as a CSV",
+      "status": "pass",
+      "at": "2026-12-07T15:45:53.112Z",
+      "file": "check-schedule-preview-rps-01-20261207-154550.csv",
+      "lines": 7
+    },
+    {
+      "id": "S6",
+      "name": "Default returns every check to Help's shipped values",
+      "status": "pass",
+      "at": "2026-12-07T15:45:54.013Z",
+      "target": "10"
+    }
+  ],
+  "screenshots": [
+    "s1-dialog.png",
+    "s2-tabs.png",
+    "s3-persisted.png",
+    "s4-results.png",
+    "s6-default.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:4198/api/v1/schedule/query",
+      "at": 1796658351860
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "http://127.0.0.1:4198/api/v1/schedule/query",
+      "at": 1796658351884
+    }
+  ],
+  "passed": 6,
+  "failed": 0
+}

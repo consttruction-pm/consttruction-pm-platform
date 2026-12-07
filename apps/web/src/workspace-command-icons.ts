@@ -172,6 +172,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "project.risks-window": WORKSPACE_WINDOW_ICONS.risks,
   // Tools
   "tools.schedule": "clock",
+  "tools.check-schedule": "check",
   "tools.apply-actuals": "tracking",
   "tools.update-progress": "progress",
   // Help's Store Period Performance runs on the Progress window's period section,
