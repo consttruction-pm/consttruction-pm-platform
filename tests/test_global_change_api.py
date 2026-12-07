@@ -458,6 +458,14 @@ def test_run_history_is_immutable_and_newest_first(env):
     assert [run["run_id"] for run in runs] == ["GCH-2", "GCH-1"]
     detail = env.service.read_run(tenant_id=TENANT, project_id=PROJECT, run_id="GCH-1")
     assert detail["affected_count"] == 20
+    # The History route has to be able to show what was done, not only that
+    # something was done: the immutable plan travels with the run.
+    assert detail["plan"]["subject"] == "activities"
+    assert detail["plan"]["filter"]["match"] == "all"
+    assert detail["idempotency_key"] is None
+    assert detail["entries"][0]["previous_record_revision"] == 1
+    assert detail["entries"][0]["new_record_revision"] == 2
+    assert env.service.read_run(tenant_id=TENANT, project_id=PROJECT, run_id="GCH-1") == detail
     assert codes(env.service.read_run, tenant_id=TENANT, project_id=PROJECT, run_id="GCH-99") == (
         "GLOBAL_CHANGE_RUN_NOT_FOUND"
     )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from typing import Callable, Mapping
 
 from construction_pm.application.authorization import AuthorizationContext, AuthorizationPolicy
@@ -122,6 +123,54 @@ from construction_pm.scheduling_job_lifecycle import (
     SchedulingJobService,
 )
 from construction_pm.scheduling_job_runner import SchedulingEngineJobRunner
+from construction_pm.global_change_api import GlobalChangeService
+from construction_pm.global_change_persistence import (
+    ActivityMasterProjectRevisionSource,
+    SQLiteGlobalChangeStore,
+)
+from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
+
+
+def _build_global_change_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> GlobalChangeHttpRoutes | None:
+    """Mount the Global Change window, or not at all.
+
+    The preview/apply service needs the authoritative Activity Master store and
+    a transactional preview/run store on the same connection. Only the SQLite
+    repository of this slice provides that, so a deployment wired with some other
+    activity repository gets ``None`` here: the routes are absent and answer 404
+    through the lifecycle router, instead of a window that pretends a bulk change
+    was applied. The PostgreSQL store is a separate package and is not claimed.
+
+    Creating the tables at composition time mirrors ``SQLiteActivityMasterRepository``,
+    which also builds its own schema; ``initialize`` is ``IF NOT EXISTS``, so a
+    restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteGlobalChangeStore(connection)
+    store.initialize()
+    service = GlobalChangeService(
+        activities=activities,
+        store=store,
+        revisions=ActivityMasterProjectRevisionSource(connection),
+        clock=clock,
+    )
+    return GlobalChangeHttpRoutes(
+        service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
 
 
 def build_project_lifecycle_wsgi_app(
@@ -428,6 +477,13 @@ def build_project_lifecycle_wsgi_app(
             ),
             authorization_policy=authorization_policy,
         )
+    global_change_routes = _build_global_change_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -497,7 +553,12 @@ def build_project_lifecycle_wsgi_app(
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
     )
-    app: object = ProjectLifecycleWsgiApp(routes)
+    app: object = ProjectLifecycleWsgiApp(
+        routes,
+        # Additive mount: the Global Change family answers its own namespace and
+        # every other path still reaches the unchanged lifecycle router.
+        extra_routes=() if global_change_routes is None else (global_change_routes,),
+    )
     if knowledge_database:
         # Mounted in front of the lifecycle application: the middleware answers
         # only /api/knowledge* and /api/projects/{id}/knowledge and delegates

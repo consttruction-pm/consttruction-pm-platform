@@ -608,9 +608,16 @@ class GlobalChangeService:
 
     def read_run(self, *, tenant_id: str, project_id: str, run_id: str) -> dict[str, object]:
         try:
-            return self._store.get_run(tenant_id, project_id, run_id).as_dict()
+            run = self._store.get_run(tenant_id, project_id, run_id)
         except GlobalChangeRunUnknown as exc:
             raise GlobalChangeError("GLOBAL_CHANGE_RUN_NOT_FOUND", 404) from exc
+        payload = run.as_dict()
+        # The History route is specified as "one run with its plan and before/after
+        # audit" (contract p. 55), and the plan is immutable, so the canonical JSON
+        # stored with the run is the answer. The list envelope stays lean.
+        payload["plan"] = json_loads(run.plan_json)
+        payload["idempotency_key"] = run.idempotency_key
+        return payload
 
     # -- write side -------------------------------------------------------
     def apply(

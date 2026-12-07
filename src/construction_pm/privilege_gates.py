@@ -249,6 +249,9 @@ _V26_PAGES: dict[str, int] = {
     "project.add_edit_delete_risks": 489,
     "project.add_edit_delete_documents": 489,
     "project.add_edit_delete_project_calendars": 488,
+    # "Run Global Change option" heads the box on the page below the Project
+    # Privilege Definitions heading, read out of the committed text.
+    "project.run_global_change": 491,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -412,6 +415,18 @@ GATE_RULES: tuple[_Rule, ...] = (
         ("POST",),
         "global.add_edit_delete_financial_period_calendars",
         "POST /api/projects/<id>/p6/financial-periods",
+    ),
+    # Admin > Project > Global Change (G57530-01 p. 71, G57535-02 p. 491): the
+    # box says "run Global Change to update activity detail information", which
+    # is what both the preview and the apply of p6-global-change-api.v1 do --
+    # the preview is refused by the same box because it evaluates a plan against
+    # the project's activities. A stored run is never mutated or deleted, so the
+    # write methods on /<run_id> are refused by the route itself.
+    _rule(
+        "global-changes",
+        WRITE_METHODS,
+        "project.run_global_change",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-changes[/…]",
     ),
 )
 
