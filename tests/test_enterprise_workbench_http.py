@@ -28,6 +28,11 @@ class FakeLifecycle:
             "dave-session": SimpleNamespace(
                 user_id="dave", tenant_id="tenant-a", roles=frozenset({"project_manager"})
             ),
+            # D-44 / CUBI-ARCH-ROLE-001: the platform owner holds its authority
+            # through the Engineering role model, not through an Enterprise grant.
+            "owner-session": SimpleNamespace(
+                user_id="jalal", tenant_id="tenant-a", roles=frozenset({"global_admin"})
+            ),
         }
 
     def get_session(self, session_id, *, now):
@@ -117,6 +122,27 @@ class EnterpriseWorkbenchHttpTests(unittest.TestCase):
         status, payload = _request(self.app, "GET", "/api/enterprise/teams", session="dave-session")
         self.assertTrue(status.startswith("403"))
         self.assertEqual(payload["code"], "ENTERPRISE_ACCESS_DENIED")
+
+    def test_platform_owner_is_not_locked_out_of_the_workbench(self):
+        # The owner's session carries only the Engineering role. Before the
+        # CUBI-ARCH-ROLE-001 non-regression fix this read answered 403, even
+        # though the document gate lets global_admin into the Enterprise area.
+        status, payload = _request(
+            self.app, "GET", "/api/enterprise/teams", session="owner-session"
+        )
+        self.assertTrue(status.startswith("200"), payload)
+        self.assertIsInstance(payload["items"], list)
+
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/teams",
+            body={"name": "Owner team"},
+            headers={"Idempotency-Key": "owner-team"},
+            session="owner-session",
+        )
+        self.assertTrue(status.startswith("201"), payload)
+        self.assertEqual(payload["record"]["name"], "Owner team")
 
     def test_admin_kinds_require_enterprise_admin(self):
         self.connection.execute(

@@ -1756,3 +1756,30 @@ def test_official_oracle_help_sources_have_exact_documentation_traceability():
         "Project Code",
     ):
         assert navigation_or_access_term in document
+
+
+def test_platform_owner_is_not_locked_out_of_enterprise_dashboards():
+    # D-44 / CUBI-ARCH-ROLE-001 section 2: the owner holds its authority through
+    # the Engineering role model, so an Enterprise dashboard surface that only
+    # knows enterprise_admin/enterprise_user/enterprise_viewer must not answer
+    # ENTERPRISE_ACCESS_DENIED for it. Before the non-regression fix the create
+    # below raised WRITE_DENIED and the list ACCESS_DENIED.
+    service, repository, lifecycle, _ = make_service()
+    repository.users.add(("tenant-a", "jalal"))
+    lifecycle.sessions["owner-session"] = SimpleNamespace(
+        user_id="jalal",
+        tenant_id="tenant-a",
+        roles=frozenset({"global_admin"}),
+    )
+
+    created = create_dashboard(service, session_id="owner-session")
+    assert created.dashboard.owner_user_id == "jalal"
+
+    visible = service.list_dashboards("owner-session")
+    assert created.dashboard.dashboard_id in [
+        item.dashboard.dashboard_id for item in visible
+    ]
+
+    # The owner stays tenant-bound: the bypass is authority, not a cross-tenant read.
+    other = SimpleNamespace(user_id="other", tenant_id="tenant-b", roles=frozenset({"global_admin"}))
+    assert service._can_view(created.dashboard, other) is False

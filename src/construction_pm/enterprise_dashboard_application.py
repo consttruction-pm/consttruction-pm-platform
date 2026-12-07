@@ -5,7 +5,11 @@ from datetime import datetime, timezone
 from typing import Mapping
 from uuid import uuid4
 
-from .application.authorization import AuthorizationContext, Permission
+from .application.authorization import (
+    AuthorizationContext,
+    PLATFORM_OWNER_ROLE,
+    Permission,
+)
 from .application.project_lifecycle import ProjectLifecycleError, SessionError
 from .enterprise_dashboard import (
     ENTERPRISE_ROLES,
@@ -1119,6 +1123,9 @@ class EnterpriseDashboardApplicationService:
         if dashboard.tenant_id != session.tenant_id:
             return False
         roles = frozenset(getattr(session, "roles", ()))
+        # D-44: the platform owner's own tenant cannot hide a dashboard from it.
+        if PLATFORM_OWNER_ROLE in roles:
+            return True
         if dashboard.status == "archived":
             return dashboard.owner_user_id == session.user_id or "enterprise_admin" in roles
         return (
@@ -1131,7 +1138,8 @@ class EnterpriseDashboardApplicationService:
 
     @staticmethod
     def _is_admin(session: object) -> bool:
-        return "enterprise_admin" in frozenset(getattr(session, "roles", ()))
+        roles = frozenset(getattr(session, "roles", ()))
+        return "enterprise_admin" in roles or PLATFORM_OWNER_ROLE in roles
 
     @classmethod
     def _require_manage(cls, dashboard: EnterpriseDashboard, session: object) -> None:
@@ -1148,6 +1156,10 @@ class EnterpriseDashboardApplicationService:
     @staticmethod
     def _require_enterprise(session: object, *, write: bool) -> None:
         roles = frozenset(getattr(session, "roles", ()))
+        # D-44 and CUBI-ARCH-ROLE-001 section 2: the owner keeps the Engineering
+        # authority over its own tenant, so the Enterprise area cannot refuse it.
+        if PLATFORM_OWNER_ROLE in roles:
+            return
         if not roles.intersection(ENTERPRISE_ROLES):
             raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ACCESS_DENIED")
         if write and not roles.intersection({"enterprise_user", "enterprise_admin"}):
