@@ -1,0 +1,668 @@
+{
+ "document": "P6 Professional Administration Guide",
+ "edition": "V26",
+ "pdf": "p6-professional-administration-guide.pdf",
+ "pages": 84,
+ "entries": [
+  {
+   "depth": 0,
+   "title": "Contents",
+   "page": 3
+  },
+  {
+   "depth": 0,
+   "title": "1 About This Guide",
+   "page": 7
+  },
+  {
+   "depth": 0,
+   "title": "2 Managing Personal Information in P6 Professional",
+   "page": 8
+  },
+  {
+   "depth": 1,
+   "title": "About Consent Notices",
+   "page": 8
+  },
+  {
+   "depth": 2,
+   "title": "About Personal Information",
+   "page": 8
+  },
+  {
+   "depth": 2,
+   "title": "Cookies Usage in P6 Professional",
+   "page": 8
+  },
+  {
+   "depth": 1,
+   "title": "Your Responsibilities",
+   "page": 9
+  },
+  {
+   "depth": 2,
+   "title": "Personal Information (PI) Data in P6 Professional",
+   "page": 9
+  },
+  {
+   "depth": 2,
+   "title": "Configuring Consent Notices (P6 Professional Only)",
+   "page": 9
+  },
+  {
+   "depth": 2,
+   "title": "Auditing Consent Notices (P6 Professional Only)",
+   "page": 10
+  },
+  {
+   "depth": 0,
+   "title": "3 Installing P6 Professional",
+   "page": 11
+  },
+  {
+   "depth": 1,
+   "title": "Database Client Software",
+   "page": 11
+  },
+  {
+   "depth": 2,
+   "title": "Oracle Server Database Client Software",
+   "page": 11
+  },
+  {
+   "depth": 3,
+   "title": "Configuring Client Computers for Oracle Instant Client",
+   "page": 11
+  },
+  {
+   "depth": 2,
+   "title": "Microsoft SQL Server Database Client Software",
+   "page": 12
+  },
+  {
+   "depth": 1,
+   "title": "Running the Installation Wizard",
+   "page": 12
+  },
+  {
+   "depth": 2,
+   "title": "Typical Installation",
+   "page": 13
+  },
+  {
+   "depth": 2,
+   "title": "Advanced Installation",
+   "page": 13
+  },
+  {
+   "depth": 2,
+   "title": "Removing Specific Drivers from Installation",
+   "page": 14
+  },
+  {
+   "depth": 1,
+   "title": "Running Database Configuration After Installation",
+   "page": 15
+  },
+  {
+   "depth": 2,
+   "title": "Configuring a Microsoft SQL Server Database Connection From the Command Line",
+   "page": 16
+  },
+  {
+   "depth": 2,
+   "title": "Prerequisites for Connecting to Autonomous Databases",
+   "page": 19
+  },
+  {
+   "depth": 2,
+   "title": "Configuring an Oracle Database Connection From the Command Line",
+   "page": 20
+  },
+  {
+   "depth": 2,
+   "title": "Configuring a Microsoft SQLite Database Connection From the Command Line",
+   "page": 23
+  },
+  {
+   "depth": 2,
+   "title": "Database Administrator Settings for a Non-Default Microsoft SQL Server Port",
+   "page": 26
+  },
+  {
+   "depth": 2,
+   "title": "Running Database Configuration Manually",
+   "page": 26
+  },
+  {
+   "depth": 1,
+   "title": "Setting the Industry Type",
+   "page": 27
+  },
+  {
+   "depth": 1,
+   "title": "Set the Industry Type (P6 EPPM Only)",
+   "page": 28
+  },
+  {
+   "depth": 1,
+   "title": "Installing Local Copies of P6 Professional and Visualizer Help",
+   "page": 29
+  },
+  {
+   "depth": 1,
+   "title": "Installing Multiple Versions of P6 Professional",
+   "page": 30
+  },
+  {
+   "depth": 1,
+   "title": "Installing P6 Visualizer Only",
+   "page": 30
+  },
+  {
+   "depth": 2,
+   "title": "Installing Local Copies of Visualizer Help",
+   "page": 31
+  },
+  {
+   "depth": 1,
+   "title": "Unattended Setup for P6 Professional",
+   "page": 31
+  },
+  {
+   "depth": 2,
+   "title": "Unattended Setup",
+   "page": 32
+  },
+  {
+   "depth": 2,
+   "title": "Running Unattended Setup",
+   "page": 32
+  },
+  {
+   "depth": 2,
+   "title": "Creating Database Connections for Unattended Setup",
+   "page": 35
+  },
+  {
+   "depth": 0,
+   "title": "4 Defining Administrative Preferences (P6 Professional Only)",
+   "page": 36
+  },
+  {
+   "depth": 1,
+   "title": "Administrative preferences (P6 Professional Only)",
+   "page": 36
+  },
+  {
+   "depth": 1,
+   "title": "Define invalid file types for upload (P6 Professional Only)",
+   "page": 36
+  },
+  {
+   "depth": 1,
+   "title": "Define Clickable Websites",
+   "page": 36
+  },
+  {
+   "depth": 1,
+   "title": "Change the global code separator (P6 Professional Only)",
+   "page": 37
+  },
+  {
+   "depth": 1,
+   "title": "Set the week start day (P6 Professional Only)",
+   "page": 38
+  },
+  {
+   "depth": 1,
+   "title": "Set a default activity duration (P6 Professional Only)",
+   "page": 38
+  },
+  {
+   "depth": 1,
+   "title": "Define maximum hierarchy levels (P6 Professional Only)",
+   "page": 38
+  },
+  {
+   "depth": 1,
+   "title": "Define maximum project activity codes (P6 Professional Only)",
+   "page": 39
+  },
+  {
+   "depth": 1,
+   "title": "Define maximum baselines (P6 Professional Only)",
+   "page": 39
+  },
+  {
+   "depth": 1,
+   "title": "Define maximum ID lengths (P6 Professional Only)",
+   "page": 39
+  },
+  {
+   "depth": 1,
+   "title": "Set default workhours (P6 Professional Only)",
+   "page": 39
+  },
+  {
+   "depth": 1,
+   "title": "Set abbreviations for displaying time (P6 Professional Only)",
+   "page": 39
+  },
+  {
+   "depth": 1,
+   "title": "Define default earned value settings (P6 Professional Only)",
+   "page": 40
+  },
+  {
+   "depth": 1,
+   "title": "Set global summarization options (P6 Professional Only)",
+   "page": 40
+  },
+  {
+   "depth": 1,
+   "title": "Set the Online Help location (P6 Professional Only)",
+   "page": 41
+  },
+  {
+   "depth": 0,
+   "title": "5 Defining Administrative Categories (P6 Professional Only)",
+   "page": 43
+  },
+  {
+   "depth": 1,
+   "title": "Administrative categories (P6 Professional Only)",
+   "page": 43
+  },
+  {
+   "depth": 1,
+   "title": "Baseline Types (P6 Professional Only)",
+   "page": 43
+  },
+  {
+   "depth": 2,
+   "title": "Create a baseline type",
+   "page": 43
+  },
+  {
+   "depth": 2,
+   "title": "Edit a baseline type (P6 Professional Only)",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Delete a baseline type (P6 Professional Only)",
+   "page": 44
+  },
+  {
+   "depth": 1,
+   "title": "Expense Categories (P6 Professional Only)",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Create expense categories (P6 Professional Only)",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Rename expense categories (P6 Professional Only)",
+   "page": 44
+  },
+  {
+   "depth": 2,
+   "title": "Delete expense categories (P6 Professional Only)",
+   "page": 45
+  },
+  {
+   "depth": 1,
+   "title": "WBS Category (P6 Professional Only)",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Edit the WBS category (P6 Professional Only)",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Create WBS category values (P6 Professional Only)",
+   "page": 45
+  },
+  {
+   "depth": 2,
+   "title": "Assign WBS Category values (P6 Professional Only)",
+   "page": 46
+  },
+  {
+   "depth": 2,
+   "title": "Change WBS category values (P6 Professional Only)",
+   "page": 46
+  },
+  {
+   "depth": 2,
+   "title": "Delete WBS category values (P6 Professional Only)",
+   "page": 46
+  },
+  {
+   "depth": 1,
+   "title": "Document Categories (P6 Professional Only)",
+   "page": 46
+  },
+  {
+   "depth": 2,
+   "title": "Create document categories (P6 Professional Only)",
+   "page": 46
+  },
+  {
+   "depth": 2,
+   "title": "Rename document categories (P6 Professional Only)",
+   "page": 47
+  },
+  {
+   "depth": 2,
+   "title": "Delete document categories (P6 Professional Only)",
+   "page": 47
+  },
+  {
+   "depth": 1,
+   "title": "Document Statuses (P6 Professional Only)",
+   "page": 47
+  },
+  {
+   "depth": 2,
+   "title": "Create a document status (P6 Professional Only)",
+   "page": 47
+  },
+  {
+   "depth": 2,
+   "title": "Change document status names (P6 Professional Only)",
+   "page": 48
+  },
+  {
+   "depth": 2,
+   "title": "Delete a document status (P6 Professional Only)",
+   "page": 48
+  },
+  {
+   "depth": 1,
+   "title": "Risk Categories (P6 Professional Only)",
+   "page": 48
+  },
+  {
+   "depth": 2,
+   "title": "Create risk categories (P6 Professional Only)",
+   "page": 48
+  },
+  {
+   "depth": 2,
+   "title": "Edit risk categories (P6 Professional Only)",
+   "page": 49
+  },
+  {
+   "depth": 2,
+   "title": "Delete risk categories (P6 Professional Only)",
+   "page": 49
+  },
+  {
+   "depth": 1,
+   "title": "Notebook Topics (P6 Professional Only)",
+   "page": 49
+  },
+  {
+   "depth": 2,
+   "title": "Create notebooks (P6 Professional Only)",
+   "page": 49
+  },
+  {
+   "depth": 2,
+   "title": "Change notebook names (P6 Professional Only)",
+   "page": 50
+  },
+  {
+   "depth": 2,
+   "title": "Delete notebooks (P6 Professional Only)",
+   "page": 50
+  },
+  {
+   "depth": 1,
+   "title": "Units of Measure (P6 Professional Only)",
+   "page": 50
+  },
+  {
+   "depth": 2,
+   "title": "Define the units of measure for material resources (P6 Professional Only)",
+   "page": 50
+  },
+  {
+   "depth": 2,
+   "title": "Delete Units of Measure (P6 Professional Only)",
+   "page": 51
+  },
+  {
+   "depth": 0,
+   "title": "6 Defining Currencies (P6 Professional Only)",
+   "page": 52
+  },
+  {
+   "depth": 1,
+   "title": "Currencies (P6 Professional Only)",
+   "page": 52
+  },
+  {
+   "depth": 1,
+   "title": "Add a view currency (P6 Professional Only)",
+   "page": 52
+  },
+  {
+   "depth": 1,
+   "title": "Define a base currency (P6 Professional Only)",
+   "page": 53
+  },
+  {
+   "depth": 0,
+   "title": "7 Managing Financial Periods (P6 Professional Only)",
+   "page": 54
+  },
+  {
+   "depth": 1,
+   "title": "Financial Periods (P6 Professional Only)",
+   "page": 54
+  },
+  {
+   "depth": 1,
+   "title": "Create a financial period calendar (P6 Professional Only)",
+   "page": 54
+  },
+  {
+   "depth": 1,
+   "title": "Create a financial period (P6 Professional Only)",
+   "page": 55
+  },
+  {
+   "depth": 1,
+   "title": "Create a batch of financial periods (P6 Professional Only)",
+   "page": 56
+  },
+  {
+   "depth": 1,
+   "title": "Delete a financial period (P6 Professional Only)",
+   "page": 57
+  },
+  {
+   "depth": 0,
+   "title": "8 Managing User Security (P6 Professional Only)",
+   "page": 58
+  },
+  {
+   "depth": 1,
+   "title": "Users (P6 Professional Only)",
+   "page": 58
+  },
+  {
+   "depth": 1,
+   "title": "Setting up user security (P6 Professional Only)",
+   "page": 59
+  },
+  {
+   "depth": 1,
+   "title": "Module access (P6 Professional Only)",
+   "page": 60
+  },
+  {
+   "depth": 1,
+   "title": "Security profiles",
+   "page": 60
+  },
+  {
+   "depth": 1,
+   "title": "Global profiles",
+   "page": 61
+  },
+  {
+   "depth": 2,
+   "title": "Global Privilege Definitions (P6 Professional Only)",
+   "page": 61
+  },
+  {
+   "depth": 3,
+   "title": "Admin superuser",
+   "page": 67
+  },
+  {
+   "depth": 1,
+   "title": "Project profiles",
+   "page": 67
+  },
+  {
+   "depth": 2,
+   "title": "Project Privilege Definitions (P6 Professional Only)",
+   "page": 68
+  },
+  {
+   "depth": 3,
+   "title": "Project superuser",
+   "page": 73
+  },
+  {
+   "depth": 1,
+   "title": "Add new users (P6 Professional Only)",
+   "page": 73
+  },
+  {
+   "depth": 1,
+   "title": "List number of users having access to P6 Professional (P6 Professional Only)",
+   "page": 74
+  },
+  {
+   "depth": 1,
+   "title": "Change user security profiles (P6 Professional Only)",
+   "page": 74
+  },
+  {
+   "depth": 1,
+   "title": "Change user passwords (P6 Professional Only)",
+   "page": 75
+  },
+  {
+   "depth": 1,
+   "title": "Enable or disable user access to P6 Professional (P6 Professional Only)",
+   "page": 76
+  },
+  {
+   "depth": 1,
+   "title": "Remove users (P6 Professional Only)",
+   "page": 76
+  },
+  {
+   "depth": 1,
+   "title": "Create global profiles (P6 Professional Only)",
+   "page": 76
+  },
+  {
+   "depth": 1,
+   "title": "Assign global profiles (P6 Professional Only)",
+   "page": 76
+  },
+  {
+   "depth": 1,
+   "title": "Change global profiles (P6 Professional Only)",
+   "page": 77
+  },
+  {
+   "depth": 1,
+   "title": "Delete global profiles (P6 Professional Only)",
+   "page": 77
+  },
+  {
+   "depth": 1,
+   "title": "Create project profiles (P6 Professional Only)",
+   "page": 77
+  },
+  {
+   "depth": 1,
+   "title": "Assign project profiles (P6 Professional Only)",
+   "page": 77
+  },
+  {
+   "depth": 1,
+   "title": "Change project profiles (P6 Professional Only)",
+   "page": 78
+  },
+  {
+   "depth": 1,
+   "title": "Delete project profiles (P6 Professional Only)",
+   "page": 78
+  },
+  {
+   "depth": 0,
+   "title": "9 Managing Resource Security (P6 Professional Only)",
+   "page": 79
+  },
+  {
+   "depth": 1,
+   "title": "Introduction to Resource Security",
+   "page": 79
+  },
+  {
+   "depth": 1,
+   "title": "Implementing Resource Security (P6 Professional Only)",
+   "page": 80
+  },
+  {
+   "depth": 1,
+   "title": "Enable Resource Security (P6 Professional Only)",
+   "page": 81
+  },
+  {
+   "depth": 1,
+   "title": "Disable Resource Security (P6 Professional Only)",
+   "page": 82
+  },
+  {
+   "depth": 1,
+   "title": "Displaying Resource Access Information (P6 Professional Only)",
+   "page": 82
+  },
+  {
+   "depth": 1,
+   "title": "Change Resource Security (P6 Professional Only)",
+   "page": 83
+  },
+  {
+   "depth": 0,
+   "title": "10 Managing EPS-level Activity Code Security (P6 Professional Only)",
+   "page": 84
+  },
+  {
+   "depth": 1,
+   "title": "Set up security for EPS-level activity codes (P6 Professional Only)",
+   "page": 84
+  },
+  {
+   "depth": 1,
+   "title": "Global and project privileges for EPS-level activity code security (P6 Professional Only)",
+   "page": 84
+  }
+ ]
+}

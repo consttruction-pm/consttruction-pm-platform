@@ -7,8 +7,13 @@ Three things are pinned here, in increasing distance from the reference product:
    page of the committed help text that actually carries that box;
 2. ``evaluate_gate`` — the precedence Chapter 8 sets (owner, superuser profile,
    assigned profiles, and only then the legacy coarse role);
-3. the boundary of the change: reads, and any route the guide does not name, are
-   deliberately left to the coarse policy.
+3. the boundary of the change: a write the guide does not pair with a box, and any
+   read outside chapter 10's activity-code namespace, is left to the coarse policy.
+
+Chapter 10 (p. 84) is the exception the last line used to cover: "The EPS-level
+activity codes that a user has access to is based on their project access", which is
+a rule about a read, so ``project_access_route`` and ``evaluate_project_access_gate``
+below carry it. The same paragraph is committed at G57535-02 p. 503.
 
 Runtime behaviour against the real WSGI app is covered by
 ``tests/test_privilege_gates_http.py``.
@@ -38,13 +43,19 @@ from construction_pm.privilege_gates import (
     MODULE_HELP_PAGE,
     MODULE_V26_PAGE,
     PRIVILEGE_DENIED,
+    PROJECT_ACCESS_HELP_PAGE,
+    PROJECT_ACCESS_KEY,
+    PROJECT_ACCESS_LABEL,
+    PROJECT_ACCESS_V26_PAGE,
     RoutePrivilege,
     _V26_PAGES,
     denial_detail,
     evaluate_gate,
     evaluate_module_gate,
+    evaluate_project_access_gate,
     is_engineering_path,
     module_denial_detail,
+    project_access_route,
     route_privilege,
 )
 from construction_pm.security_privileges import (
@@ -548,3 +559,139 @@ def test_the_gate_covers_the_environment_and_not_the_sign_in_state(
     assert is_engineering_path(path) is engineering
     if path != "/api/projects":
         assert any(path.startswith(prefix) for prefix in ENGINEERING_PATH_PREFIXES) is engineering
+
+
+# --------------------------------------------- chapter 10: access as a read rule
+class _FakeAccess:
+    """The two answers ``evaluate_project_access_gate`` asks of the profile service."""
+
+    def __init__(self, *, granted: bool, reason: str, assigned: bool = True) -> None:
+        self.granted = granted
+        self.reason = reason
+        self.assigned = assigned
+        self.asked: list[tuple[str, str]] = []
+
+    def has_assigned_profiles(self, target: TargetUser) -> bool:
+        return self.assigned
+
+    def project_access_for(self, target: TargetUser, project_id: str) -> dict:
+        self.asked.append((target.user_id, project_id))
+        return {"granted": self.granted, "reason": self.reason, "project_id": project_id}
+
+
+def _access_route() -> RoutePrivilege:
+    route = project_access_route("GET", "/api/projects/p1/p6/codes")
+    assert route is not None
+    return route
+
+
+@pytest.mark.parametrize(
+    "method, path, expected",
+    [
+        ("GET", "/api/projects/p1/p6/codes", True),
+        ("GET", "/api/projects/p1/p6/codes/ACT-PHASE", True),
+        ("GET", "/api/projects/p1/p6/code-assignments?owner_type=ACTIVITY", True),
+        # A write of the same namespace belongs to its own box (pp. 70-71), not here.
+        ("POST", "/api/projects/p1/p6/codes", False),
+        ("DELETE", "/api/projects/p1/p6/code-assignments", False),
+        # Chapter 10 names the code dictionary; nothing else is swept into the rule.
+        ("GET", "/api/projects/p1/p6/activities", False),
+        ("GET", "/api/projects/p1/p6/wbs", False),
+        ("GET", "/api/projects/p1", False),
+        ("GET", "/api/projects/p1/administration/users", False),
+        ("GET", "/api/organization/forms", False),
+        ("GET", "/api/projects/p1/p6", False),
+    ],
+)
+def test_chapter_10_governs_the_code_reads_and_nothing_else(
+    method: str, path: str, expected: bool
+) -> None:
+    route = project_access_route(method, path)
+    assert (route is not None) is expected, path
+    if expected:
+        assert route.key == PROJECT_ACCESS_KEY
+        assert route.help_page == 84
+        assert route.v26_page == 503
+        assert route.scope == PROJECT_SCOPE
+        # Not a box of the catalogue, so the detail has to name the rule itself.
+        assert route.label == PROJECT_ACCESS_LABEL
+        assert route.key not in PRIVILEGE_BY_KEY
+
+
+def test_the_read_gate_cites_the_pages_that_actually_carry_the_rule() -> None:
+    """The numbers above are read out of the committed text, not asserted blind."""
+
+    pages = io.open(HELP_TEXT, encoding="utf-8", errors="replace").read().split("\f")
+    body = pages[PROJECT_ACCESS_V26_PAGE - 1]
+    assert "Managing EPS-level Activity Code Security" in body
+    assert (
+        "The EPS-level activity codes that a user has access to is based on their "
+        "project access" in body
+    )
+    assert "Assign a project profile to the user" in body
+    # The dialog page that makes it a read rule, and the one that shows the rows
+    # arrive through the Project Access list.
+    assert "The list includes the EPS levels the user has" in pages[523 - 1]
+    assert "Assigns the selected OBS element to the Project Access list" in pages[534 - 1]
+    assert PROJECT_ACCESS_HELP_PAGE == 84
+
+
+def test_the_read_gate_keeps_the_precedence_chapter_8_sets() -> None:
+    route = _access_route()
+
+    # No matrix to consult: the coarse answer stands, as it does for a mutation.
+    uncomposed = evaluate_project_access_gate(
+        route=route, target=_target(), project_id="p1", service=None, coarse_allowed=True
+    )
+    assert (uncomposed.allowed, uncomposed.reason) == (True, "no-profile-store")
+
+    # An account the Administration window never assigned a profile to keeps the
+    # behaviour it had before this rule existed, even when the coarse policy says no.
+    legacy = _FakeAccess(granted=False, reason="no-assigned-row", assigned=False)
+    bridged = evaluate_project_access_gate(
+        route=route, target=_target(), project_id="p1", service=legacy, coarse_allowed=False
+    )
+    assert (bridged.allowed, bridged.reason) == (False, "legacy-profile-bridge")
+    assert legacy.asked == []
+
+    # Once the window has spoken, the assigned project profile answers - in both
+    # directions, and it is the project the request named that gets asked about.
+    granted = _FakeAccess(granted=True, reason="assigned-rows")
+    allowed = evaluate_project_access_gate(
+        route=route, target=_target(), project_id="p7", service=granted, coarse_allowed=False
+    )
+    assert (allowed.allowed, allowed.reason) == (True, "assigned-rows")
+    assert granted.asked == [("u-2", "p7")]
+
+    refused = _FakeAccess(granted=False, reason="no-assigned-row")
+    denied = evaluate_project_access_gate(
+        route=route, target=_target(), project_id="p7", service=refused, coarse_allowed=True
+    )
+    assert (denied.allowed, denied.reason) == (False, "no-assigned-row")
+
+
+def test_the_read_denial_names_the_rule_and_where_it_comes_from() -> None:
+    service = _FakeAccess(granted=False, reason="no-assigned-row")
+    decision = evaluate_project_access_gate(
+        route=_access_route(),
+        target=_target(),
+        project_id="p1",
+        service=service,
+        coarse_allowed=True,
+    )
+    detail = denial_detail(decision)
+    assert detail["privilege"] == "project.access"
+    assert detail["privilege_label"] == "Project access (project profile)"
+    assert detail["scope"] == "project"
+    assert detail["reason"] == "no-assigned-row"
+    assert detail["help_document"] == "G57530-01"
+    assert detail["help_page"] == 84
+    assert detail["v26_help_document"] == "G57535-02"
+    assert detail["v26_page"] == 503
+    assert detail["route"] == (
+        "GET /api/projects/<id>/p6/codes[/<code_id>] and /p6/code-assignments"
+    )
+    # And a mutation route is still reported the way it always was: no override.
+    mutation = _route("project.add_project_activity_codes")
+    assert mutation.label == PRIVILEGE_BY_KEY["project.add_project_activity_codes"].label_en
+    assert mutation.label_override == ""

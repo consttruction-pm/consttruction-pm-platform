@@ -586,11 +586,14 @@ def test_enterprise_public_entry_pages_render_without_a_session(app):
         assert b"CUBI Enterprise Workbench" in body
 
 
-def test_a_session_without_an_enterprise_entitlement_cannot_open_the_data_area(app):
+def test_an_engineering_session_opens_the_enterprise_data_area(app):
+    # CUBI-ARCH-ROLE-001: Enterprise is a reporting/view-only consumer of the
+    # Engineering role model, so a Planner session opens its shell without a
+    # separate enterprise_* grant. Record authorization stays server-side.
     cookie, _ = login(app)
     status, headers, body = call(app, "GET", "/cubi/enterprise/dashboard", cookie=cookie)
-    assert status == 303
-    assert headers["location"][0] == "/workbench/"
+    assert status == 200
+    assert b"CUBI Enterprise Workbench" in body
 
     # The session keeps working inside the Enterprise document itself: the
     # public entry page is a signed-in document, not Engineering.

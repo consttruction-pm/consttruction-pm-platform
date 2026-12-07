@@ -102,11 +102,28 @@ def test_postgres_financial_period_is_scoped_immutable_and_idempotent(connection
     assert repo.list(scope) == (item,)
     with pytest.raises(P6FinancialPeriodPersistenceError, match="REVISION_CONFLICT"):
         repo.get(BackendScope(scope.tenant_id, scope.project_id, 8), item.period_id)
+
+    # p.22 lets the window rename a period, so the name edit persists here too.
+    renamed = P6FinancialPeriod(
+        scope, item.period_id, "October", item.start_date, item.end_date, item.status
+    )
+    with connection.transaction():
+        assert repo.upsert(renamed) == renamed
+    assert repo.get(scope, item.period_id) == renamed
+
+    # The dates are the immutable facts, in either direction.
     with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
         repo.upsert(
             P6FinancialPeriod(
-                scope, item.period_id, "Changed", item.start_date,
+                scope, item.period_id, "October", "2026-10-02",
                 item.end_date, item.status,
+            )
+        )
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
+        repo.upsert(
+            P6FinancialPeriod(
+                scope, item.period_id, "October", item.start_date,
+                item.end_date, "CLOSED",
             )
         )
 

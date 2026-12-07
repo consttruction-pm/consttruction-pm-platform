@@ -157,6 +157,7 @@ class DocumentAPI:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        invalid_extensions: frozenset[str] = frozenset(),
     ) -> dict[str, Any]:
         try:
             upload = self.service.upload_content(
@@ -171,6 +172,7 @@ class DocumentAPI:
                 context=context,
                 actor_id=actor_id,
                 occurred_at=occurred_at,
+                invalid_extensions=invalid_extensions,
             )
             return {
                 "contract_version": DOCUMENT_CONTENT_API_VERSION,
