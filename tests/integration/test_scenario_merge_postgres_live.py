@@ -42,6 +42,10 @@ pytestmark = pytest.mark.skipif(
 TENANT = "scenario-merge-pg-live"
 REFLECTION = "project-scenario-pg-live"
 SOURCE = "project-scenario-pg-live-src"
+# The race test keeps its own reflection: the atomicity test above merges the
+# shared REFLECTION row and a real database carries that committed state into
+# this test, whose setup insert would then be refused as SCENARIO_ALREADY_EXISTS.
+REFLECTION_RACE = REFLECTION + "-race"
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
 
 
@@ -179,15 +183,15 @@ def test_a_second_concurrent_merge_loses_the_cas_race():
         ready.wait(timeout=30)
         try:
             with PostgresTransactionManager(conn).transaction():
-                repo.insert_run(_run(f"run-{tag}"))
+                repo.insert_run(_run(f"run-{tag}", REFLECTION_RACE))
                 repo.mark_merged(
                     tenant_id=TENANT,
-                    project_id=REFLECTION,
+                    project_id=REFLECTION_RACE,
                     actor_user_id=f"actor-{tag}",
                     merged_at=NOW,
                 )
                 repo.insert_merge(
-                    _journal(f"merge-{tag}", f"run-{tag}", REFLECTION, f"actor-{tag}")
+                    _journal(f"merge-{tag}", f"run-{tag}", REFLECTION_RACE, f"actor-{tag}")
                 )
             outcome[tag] = "applied"
         except ScenarioPersistenceError as exc:
@@ -202,12 +206,12 @@ def test_a_second_concurrent_merge_loses_the_cas_race():
         loser_repo.initialize()
         conn_b.commit()
 
-        winner_repo.insert(_record())
+        winner_repo.insert(_record(REFLECTION_RACE))
         conn_a.commit()
 
         # Both sessions hold their own committed view of the same open row.
-        assert winner_repo.get(TENANT, REFLECTION).status == SCENARIO_OPEN
-        assert loser_repo.get(TENANT, REFLECTION).status == SCENARIO_OPEN
+        assert winner_repo.get(TENANT, REFLECTION_RACE).status == SCENARIO_OPEN
+        assert loser_repo.get(TENANT, REFLECTION_RACE).status == SCENARIO_OPEN
 
         threads = [
             Thread(target=_attempt, args=("a", conn_a, winner_repo)),
@@ -228,10 +232,10 @@ def test_a_second_concurrent_merge_loses_the_cas_race():
 
     with connect() as conn:
         repo = PostgresScenarioRepository(conn)
-        final = repo.get(TENANT, REFLECTION)
+        final = repo.get(TENANT, REFLECTION_RACE)
         assert final is not None and final.status == "merged", final
         assert final.merged_by == f"actor-{applied[0]}", final
-        merges = repo.list_merges(TENANT, REFLECTION)
+        merges = repo.list_merges(TENANT, REFLECTION_RACE)
         # Unproven #3, store half: exactly one journal row, from the winner only.
         assert [item.outcome for item in merges] == ["applied"], merges
         assert merges[0].actor_user_id == f"actor-{applied[0]}", merges

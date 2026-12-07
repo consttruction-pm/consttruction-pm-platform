@@ -75,7 +75,16 @@ class _ScriptedConnection:
                 payload_json,
             )
             return _Result([])
+        if sql in self.savepoint_statements:
+            return _Result([])
         raise AssertionError(f"unexpected statement: {sql[:60]}")
+
+    # The exact three statements the adapter's insert guard may issue.
+    savepoint_statements = (
+        "SAVEPOINT scenario_run_insert",
+        "ROLLBACK TO SAVEPOINT scenario_run_insert",
+        "RELEASE SAVEPOINT scenario_run_insert",
+    )
 
     def inserts(self) -> list[tuple[str, tuple]]:
         return [call for call in self.calls if call[0].startswith("INSERT INTO scenario_run")]
@@ -107,10 +116,24 @@ def test_a_postgres_run_round_trips_its_payload() -> None:
     assert stored.payload == loads(dumps(_run().payload))
     assert stored.created_at == CREATED_AT
     assert len(connection.inserts()) == 1
+    # The adapter guards the INSERT with one named savepoint; the contract
+    # tests below pin exactly those three statements, so a re-run that lost
+    # the guard would fail here instead of silently corrupting a caller's
+    # transaction on a real unique violation.
+    savepoint_names = [
+        sql
+        for sql, _params in connection.calls
+        if sql in _ScriptedConnection.savepoint_statements
+    ]
+    assert savepoint_names == [
+        "SAVEPOINT scenario_run_insert",
+        "RELEASE SAVEPOINT scenario_run_insert",
+    ], savepoint_names
     # Every statement the adapter emits is placeholder-bound, never interpolated.
+    # The savepoint statements carry no parameters; only SELECT/INSERT bind values.
     for sql, _params in connection.calls:
         assert "?" not in sql
-        if not sql.startswith("INSERT"):
+        if sql.startswith(("SELECT", "INSERT")):
             assert "%s" in sql
 
 
