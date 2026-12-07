@@ -407,7 +407,7 @@ hot key `Alt+T, H`).
 **Merge reconciliation (2026-12-07, re-run on `ef6770a21`).** `apps/web/public/styles.css` is a
 tracked file even though `apps/web/public` is gitignored; the CB-14 commit updated only the source
 copy, so the byte-for-byte identity gate would have failed on a fresh checkout while passing
-locally. Committed as `847747162` (mirror of the 12 Check Schedule rules). `origin/main` had moved
+locally. Committed as `846b77a62` (mirror of the 12 Check Schedule rules). `origin/main` had moved
 to `462856311` (+12 commits, Admin Users/Categories/Currencies, the Chapter 8 privilege matrix,
 WBS chart-box template); eight of those files overlap this unit's edits, so main was merged into
 the branch (`ef6770a21`) rather than rebased, to keep the pushed commits referenced and history
