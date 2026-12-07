@@ -245,6 +245,41 @@ test("WBS band format reads its own font, ink, height and label flags", () => {
   assert.equal(patch.presentation?.table.fontFamily, DEFAULT_PRESENTATION.table.fontFamily);
 });
 
+test("WBS chart colours and box template are read from the chart fieldset", () => {
+  const patch = readLayoutPatch(form({
+    wbsChartFields: "1",
+    "wbs.chartBackColor": "#0a1a2a",
+    "wbs.chartBoxColor": "#f0f0f0",
+    "wbs.chartField.code": "on",
+    "wbs.chartField.name": "on",
+    "wbs.chartField.revision": "on",
+    // Activities and Sequence are unticked, so they are absent from FormData.
+  }), DEFAULT_PRESENTATION);
+  const wbs = patch.presentation?.wbs;
+  assert.equal(wbs?.chartBackColor, "#0a1a2a");
+  assert.equal(wbs?.chartBoxColor, "#f0f0f0");
+  // The stored order is the vocabulary order, so the box stays predictable.
+  assert.deepEqual(wbs?.chartBoxTemplate, ["code", "name", "revision"]);
+  // A chart-only change leaves the band format and the table alone.
+  assert.deepEqual(wbs?.labels, DEFAULT_PRESENTATION.wbs.labels);
+  assert.deepEqual(wbs?.levelColors, DEFAULT_PRESENTATION.wbs.levelColors);
+  assert.equal(patch.presentation?.table.fontFamily, DEFAULT_PRESENTATION.table.fontFamily);
+
+  // Unchecking every information type cannot blank the box: the stored template
+  // survives, because a chart with no content is not a layout P6 can show.
+  const emptied = readLayoutPatch(form({ wbsChartFields: "1" }), {
+    ...DEFAULT_PRESENTATION,
+    wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: ["activities", "code"] },
+  });
+  assert.deepEqual(emptied.presentation?.wbs.chartBoxTemplate, ["code", "activities"]);
+
+  // A colour submitted without its fieldset still writes, and the template keeps
+  // the stored value because no checkbox was reported.
+  const colourOnly = readLayoutPatch(form({ "wbs.chartBoxColor": "#123456" }), DEFAULT_PRESENTATION);
+  assert.equal(colourOnly.presentation?.wbs.chartBoxColor, "#123456");
+  assert.deepEqual(colourOnly.presentation?.wbs.chartBoxTemplate, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
+});
+
 test("WBS band reset restores only the band format", () => {
   const patch = readLayoutPatch(form({
     wbsFields: "1",
@@ -289,6 +324,41 @@ test("Timescale and User Preferences dialogs expose the persisted controls", () 
   assert.match(html, /name="wbsReset" value="1" data-dialog-reset/);
   assert.match(html, /Reset band format/);
   assert.match(html, /Fiscal year, shift and hour intervals are not rendered/);
+});
+
+test("the WBS chart fieldset renders the colours and the box template P6 offers", () => {
+  const html = renderLayoutDialogs(dialogOptions());
+  assert.match(html, /<legend>WBS chart format<\/legend>/);
+  assert.match(html, /name="wbsChartFields" value="1"/);
+  assert.match(html, /name="wbs\.chartBackColor" value="#ffffff"/);
+  assert.match(html, /name="wbs\.chartBoxColor" value="#ffffff"/);
+  // Every information type is offered; the ones in the default template arrive ticked.
+  for (const field of ["code", "name", "activities", "sequence", "revision"]) {
+    assert.match(html, new RegExp(`name="wbs\\.chartField\\.${field}"`));
+  }
+  assert.match(html, /name="wbs\.chartField\.code" checked/);
+  assert.match(html, /name="wbs\.chartField\.name" checked/);
+  assert.match(html, /name="wbs\.chartField\.sequence" checked/);
+  assert.match(html, /name="wbs\.chartField\.revision" checked/);
+  assert.match(html, /name="wbs\.chartField\.activities"(?! checked)/);
+
+  // A stored layout drives the controls instead of the defaults.
+  const stored = renderLayoutDialogs(dialogOptions({
+    presentation: {
+      ...DEFAULT_PRESENTATION,
+      wbs: {
+        ...DEFAULT_PRESENTATION.wbs,
+        chartBackColor: "#102030",
+        chartBoxColor: "#abcdef",
+        chartBoxTemplate: ["name", "activities"],
+      },
+    },
+  }));
+  assert.match(stored, /name="wbs\.chartBackColor" value="#102030"/);
+  assert.match(stored, /name="wbs\.chartBoxColor" value="#abcdef"/);
+  assert.match(stored, /name="wbs\.chartField\.name" checked/);
+  assert.match(stored, /name="wbs\.chartField\.activities" checked/);
+  assert.match(stored, /name="wbs\.chartField\.code"(?! checked)/);
 });
 
 

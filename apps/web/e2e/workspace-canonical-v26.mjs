@@ -93,6 +93,16 @@ const pageState = `(() => {
       heading: text(page.querySelector(":scope > .cp-register-toolbar strong")),
       tabs: [...page.querySelectorAll("[data-reports-tab], [data-administration-tab], [data-exchange-tab], [data-backup-tab]")].map((tab) => text(tab)),
       adminTab: page.querySelector("[data-admin-body]")?.dataset.adminActiveTab ?? null,
+      // Security Profiles evidence: the rendered list rows and the size of the
+      // privilege grid, both read from the DOM rather than from a client state copy.
+      securityProfiles: [...page.querySelectorAll("[data-admin-security-profile]")].map((node) => text(node)),
+      securityPrivileges: page.querySelectorAll("[data-admin-privilege]").length,
+      // Users evidence (G57530-01 pp. 73-76): the directory rows, the Module
+      // Access checkboxes and the count panel, all read from the rendered DOM.
+      userRows: [...page.querySelectorAll("[data-admin-user]")].map((node) => text(node)),
+      userModules: page.querySelectorAll("[data-admin-user-module]").length,
+      userCounts: [...page.querySelectorAll("[data-admin-user-count]")].map((node) => text(node)),
+      userProtectedNotice: Boolean(page.querySelector("[data-admin-user-protected]")),
       text: text(page).slice(0, 400),
     };
   };
@@ -361,6 +371,11 @@ async function main() {
         "admin.permissions": { command: "admin.permissions", tab: "matrix", access: "m" },
         "admin.categories": { command: "admin.categories", tab: "dictionaries", access: "c" },
         "admin.periods": { command: "admin.periods", tab: "periods", access: "f" },
+        // G57530-01 pp. 73-76: Admin > Users is the account window (General, Contact,
+        // Global Access, Module Access, Resource Access). It left the unavailable
+        // list once the users tab shipped.
+        "admin.users": { command: "admin.users", tab: "users", access: "u" },
+        "admin.security": { command: "admin.security", tab: "security", access: "s" },
       };
       for (const [id, want] of Object.entries(expected)) {
         const item = byId.get(id);
@@ -373,8 +388,10 @@ async function main() {
       const recoveryRow = byId.get("admin.recovery");
       assert(recoveryRow?.window === "backup", `admin.recovery opens ${recoveryRow?.window ?? "nothing"} instead of the backup window`);
       // Entries with no shipped surface still explain themselves rather than
-      // rendering an enabled item that would do nothing.
-      for (const id of ["admin.users", "admin.security", "admin.currencies", "admin.audit"]) {
+      // rendering an enabled item that would do nothing. The audit and security rows
+      // left this list when those Administration tabs shipped, and users followed
+      // once the account window shipped (G57530-01 pp. 73-76).
+      for (const id of ["admin.currencies"]) {
         const item = byId.get(id);
         assert(item, `${id} is missing`);
         assert(item.disabled === true && item.reason, `${id} must state why it is unavailable`);
@@ -400,6 +417,48 @@ async function main() {
       assert(categories.pages.administration?.adminTab === "dictionaries", `categories landed on ${categories.pages.administration?.adminTab} instead of the category dictionaries`);
       assert(categories.tabs.filter((tab) => tab.key === "administration").length === 1, "administration must not be duplicated in the tab strip");
 
+      // Security Profiles is the surface G57530-01 pp. 76-78 document, so the row
+      // has to reach the profile dialog and show the shipped catalogue.
+      await openDesktopMenu(page, "administration");
+      await clickDesktopItem(page, "admin.security");
+      await page.waitForSelector("[data-administration-page] .cp-register-toolbar strong", "administration window on security profiles");
+      await sleep(700);
+      const securityTab = await page.evaluate(pageState);
+      assert(securityTab.pages.administration?.adminTab === "security", `security profiles landed on ${securityTab.pages.administration?.adminTab} instead of the profile dialog`);
+      assert(securityTab.pages.administration?.securityProfiles.length >= 3, `security profile list shows ${JSON.stringify(securityTab.pages.administration?.securityProfiles)}`);
+      assert(securityTab.pages.administration?.securityProfiles.some((name) => name.includes("Admin Superuser")), `shipped superuser profile missing from ${JSON.stringify(securityTab.pages.administration?.securityProfiles)}`);
+      assert(securityTab.pages.administration?.securityPrivileges === 55, `global privilege grid shows ${securityTab.pages.administration?.securityPrivileges} options instead of the 55 documented on pp. 61-67`);
+      await capture(page, "06a-administration-security");
+
+      // Users is the surface G57530-01 pp. 73-76 document: the account list, the
+      // Module Access checkboxes of p. 60 and the per-module Count panel. The
+      // scenario stays read-only here - it proves the window is reachable and
+      // populated, while the write cycle runs under a test account.
+      await openDesktopMenu(page, "administration");
+      await clickDesktopItem(page, "admin.users");
+      await page.waitForSelector("[data-administration-page] .cp-register-toolbar strong", "administration window on users");
+      await sleep(700);
+      const usersTab = await page.evaluate(pageState);
+      assert(usersTab.pages.administration?.adminTab === "users", `users landed on ${usersTab.pages.administration?.adminTab} instead of the account window`);
+      assert(usersTab.pages.administration?.userRows.length >= 1, `user directory lists ${JSON.stringify(usersTab.pages.administration?.userRows)}`);
+      assert(
+        usersTab.pages.administration?.userRows.some((row) => /\b(you|owner)\b/.test(row)),
+        `no account is badged as the signed-in owner in ${JSON.stringify(usersTab.pages.administration?.userRows)}`,
+      );
+      assert(
+        usersTab.pages.administration?.userModules === 2,
+        `module access grid shows ${usersTab.pages.administration?.userModules} environments instead of the Engineering and Enterprise modules CUBI ships`,
+      );
+      assert(
+        usersTab.pages.administration?.userCounts.length === 2,
+        `count panel shows ${JSON.stringify(usersTab.pages.administration?.userCounts)}`,
+      );
+      assert(
+        usersTab.pages.administration?.userCounts.every((row) => /^(Engineering|Enterprise): \d+/.test(row)),
+        `count panel rows are not per-module totals: ${JSON.stringify(usersTab.pages.administration?.userCounts)}`,
+      );
+      await capture(page, "06b-administration-users");
+
       // The same tab routing has to be reachable with the keyboard only, because
       // Help documents these rows as `Alt+A, <letter>` hot keys.
       await runHotKey(page, "administration", "a", "p");
@@ -409,7 +468,17 @@ async function main() {
       const byPeriodsKey = await page.evaluate(pageState);
       assert(byPeriodsKey.pages.administration?.adminTab === "periods", `Alt+A, F left the page on ${byPeriodsKey.pages.administration?.adminTab} instead of the financial period calendars`);
       assert(byPeriodsKey.tabs.filter((tab) => tab.key === "administration").length === 1, "the hot key opened a second administration tab");
-      await capture(page, "06b-administration-hotkeys");
+      // Help p.45 binds Alt+A, S to Admin > Security Profiles.
+      await runHotKey(page, "administration", "a", "s");
+      const bySecurityKey = await page.evaluate(pageState);
+      assert(bySecurityKey.pages.administration?.adminTab === "security", `Alt+A, S left the page on ${bySecurityKey.pages.administration?.adminTab} instead of Security Profiles`);
+      assert(bySecurityKey.tabs.filter((tab) => tab.key === "administration").length === 1, "the security hot key opened a second administration tab");
+      // Help p.45 binds Alt+A, U to Admin > Users.
+      await runHotKey(page, "administration", "a", "u");
+      const byUsersKey = await page.evaluate(pageState);
+      assert(byUsersKey.pages.administration?.adminTab === "users", `Alt+A, U left the page on ${byUsersKey.pages.administration?.adminTab} instead of the account window`);
+      assert(byUsersKey.tabs.filter((tab) => tab.key === "administration").length === 1, "the users hot key opened a second administration tab");
+      await capture(page, "06c-administration-hotkeys");
 
       await openViaMenu(page, "administration", "admin.recovery", "[data-backup-page]", "backup window from administration");
       const recovery = await page.evaluate(pageState);

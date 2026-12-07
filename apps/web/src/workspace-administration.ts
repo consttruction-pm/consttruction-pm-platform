@@ -13,17 +13,38 @@ export const ADMIN_API_VERSION = "p6-administration-api.v1";
 export const PERIOD_API_VERSION = "p6-financial-period-api.v1";
 export const CENTRAL_AUDIT_API_VERSION = "cubi-central-audit.v1";
 
+/**
+ * The dictionary codes the server accepts. G57530-01 §5 (pp.43-51) lists the
+ * Admin Categories tabs; the two extra CUBI codes predate that crosswalk.
+ */
 export const ADMIN_DICTIONARY_CODES = [
+  "baseline_type",
   "cost_category",
   "risk_category",
   "issue_type",
   "document_type",
+  "document_status",
   "expense_category",
+  "notebook_topic",
+  "unit_of_measure",
+  "wbs_category",
 ] as const;
 
 export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
-export type AdminTab = "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit";
+export type AdminTab =
+  | "preferences"
+  | "categories"
+  | "dictionaries"
+  | "currencies"
+  | "udfs"
+  | "users"
+  | "security"
+  | "matrix"
+  | "periods"
+  | "audit";
+
+export const WBS_CATEGORY_DEFAULT_NAME = "Project Phase";
 
 export type AdminPreferences = {
   currency: string;
@@ -31,6 +52,12 @@ export type AdminPreferences = {
   dateDisplay: "gregorian" | "jalali";
   decimalPlaces: number;
   fiscalYearStartMonth: number;
+  /** §5 p.45: the WBS Category tab is named by this project fact. */
+  wbsCategoryName: string;
+  /** §6 p.52: the currency amounts are displayed in, empty meaning the base. */
+  viewCurrency: string;
+  /** p. 59: the Admin Preferences checkbox the Users password rules follow. */
+  passwordPolicyEnabled: boolean;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -42,6 +69,10 @@ export type AdminPreferencesInput = {
   dateDisplay: string;
   decimalPlaces: number;
   fiscalYearStartMonth: number;
+  wbsCategoryName: string;
+  /** §6 p.52: an omitted or empty choice leaves amounts in the base currency */
+  viewCurrency?: string;
+  passwordPolicyEnabled: boolean;
 };
 
 export type PermissionRole = {
@@ -60,6 +91,10 @@ export type DictionaryEntry = {
   label: string;
   sequence: number;
   isActive: boolean;
+  /** §5 p.49: risk categories nest, every other tab stays flat. */
+  parentEntryId: string | null;
+  /** §5 p.50: notebook topics carry one boolean per view column. */
+  attributes: Record<string, boolean>;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -71,6 +106,8 @@ export type DictionaryDraft = {
   label: string;
   sequence: number;
   isActive: boolean;
+  parentEntryId?: string | null;
+  attributes?: Record<string, boolean>;
 };
 
 export type FinancialPeriod = {
@@ -192,12 +229,28 @@ export function parsePreferences(value: unknown): AdminPreferences {
   if (fiscalYearStartMonth < 1 || fiscalYearStartMonth > 12) {
     throw new Error("INVALID_ADMIN_PREFERENCES");
   }
+  // A runtime without the §6 column reads as "display in the base currency",
+  // which is the same answer the server gives and keeps Preferences usable.
+  const viewCurrency =
+    typeof value.view_currency === "string" ? value.view_currency.trim() : "";
+  if (viewCurrency && !/^[A-Z]{3}$/.test(viewCurrency)) {
+    throw new Error("INVALID_ADMIN_PREFERENCES");
+  }
   return {
     currency,
     unitOfMeasure: requiredText(value.unit_of_measure, "INVALID_ADMIN_PREFERENCES"),
     dateDisplay,
     decimalPlaces,
     fiscalYearStartMonth,
+    wbsCategoryName:
+      typeof value.wbs_category_name === "string" && value.wbs_category_name.trim()
+        ? value.wbs_category_name
+        : WBS_CATEGORY_DEFAULT_NAME,
+    viewCurrency,
+    // A runtime without migration step 33 has no column to read, and the guide's
+    // default for the checkbox is clear (p. 59), so absence means false rather
+    // than making the whole preferences panel unreadable.
+    passwordPolicyEnabled: value.password_policy_enabled === true,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -250,6 +303,17 @@ export function parseDictionaryEntry(value: unknown): DictionaryEntry {
     label: requiredText(value.label, "INVALID_ADMIN_DICTIONARY"),
     sequence,
     isActive: value.is_active,
+    parentEntryId:
+      typeof value.parent_entry_id === "string" && value.parent_entry_id
+        ? value.parent_entry_id
+        : null,
+    attributes: isRecord(value.attributes)
+      ? Object.fromEntries(
+          Object.entries(value.attributes)
+            .filter(([, flag]) => typeof flag === "boolean")
+            .map(([flagName, flag]) => [flagName, flag as boolean]),
+        )
+      : {},
     revision: integer(value.revision, "INVALID_ADMIN_DICTIONARY"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -326,6 +390,13 @@ export async function savePreferences(
       date_display: input.dateDisplay,
       decimal_places: input.decimalPlaces,
       fiscal_year_start_month: input.fiscalYearStartMonth,
+      wbs_category_name: input.wbsCategoryName,
+      // Absent and empty both mean "display in the base currency" (§6 p.52),
+      // so a caller that has no view-currency control leaves the key out.
+      ...(input.viewCurrency === undefined
+        ? {}
+        : { view_currency: input.viewCurrency }),
+      password_policy_enabled: input.passwordPolicyEnabled,
       expected_revision: expectedRevision,
     },
     context,
@@ -392,6 +463,8 @@ export async function saveDictionary(
         label: input.label,
         sequence: input.sequence,
         is_active: input.isActive,
+        parent_entry_id: input.parentEntryId ?? null,
+        attributes: input.attributes ?? {},
       },
       context,
       idempotencyKey,
@@ -413,6 +486,10 @@ export async function saveDictionary(
       label: input.label,
       sequence: input.sequence,
       is_active: input.isActive,
+      // The server rebuilds the entry from this payload, so an edit that only
+      // changes the label has to carry the hierarchy and the view columns too.
+      parent_entry_id: input.parentEntryId ?? null,
+      attributes: input.attributes ?? {},
       expected_revision: editingRevision,
     },
     context,
@@ -425,22 +502,555 @@ export async function saveDictionary(
   }
 }
 
+export type CategoryDeletion = {
+  deleted: boolean;
+  deletedEntries: string[];
+  childrenRemoved: string[];
+  references: Record<string, number>;
+  detachedAssignments: Record<string, number>;
+};
+
+/**
+ * Delete one dictionary entry.
+ *
+ * G57530-01 §5 p.49 deletes a category together with its children and p.51
+ * confirms a value that is still in use, so both answers are carried as flags
+ * instead of a second request.
+ */
 export async function deleteDictionary(
   transport: ApiTransport,
   context: ProjectContext,
-  entry: DictionaryEntry,
-): Promise<ApiResult<{ deleted: boolean }>> {
+  entry: { dictionaryCode: string; entryId: string; revision: number },
+  options: { cascadeChildren?: boolean; confirmInUse?: boolean } = {},
+): Promise<ApiResult<CategoryDeletion>> {
   if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
   const result = await transport.delete<Record<string, unknown>, unknown>(
     adminPath(
       context,
       `/dictionaries/${encodeURIComponent(entry.dictionaryCode)}/${encodeURIComponent(entry.entryId)}`,
     ),
-    { expected_revision: entry.revision },
+    {
+      expected_revision: entry.revision,
+      cascade_children: options.cascadeChildren === true,
+      confirm_in_use: options.confirmInUse === true,
+    },
     context,
   );
   if (!result.ok) return result;
-  return { ok: true, data: { deleted: isRecord(result.data) && result.data.deleted === true } };
+  if (!isRecord(result.data) || result.data.deleted !== true) {
+    return localError("INVALID_ADMIN_DICTIONARY_DELETE");
+  }
+  const counts = (value: unknown): Record<string, number> =>
+    isRecord(value)
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, count]) => typeof count === "number")
+            .map(([key, count]) => [key, count as number]),
+        )
+      : {};
+  const strings = (value: unknown): string[] =>
+    Array.isArray(value) ? value.map((item) => String(item)) : [];
+  return {
+    ok: true,
+    data: {
+      deleted: true,
+      deletedEntries: strings(result.data.deleted_entries),
+      childrenRemoved: strings(result.data.children_removed),
+      references: counts(result.data.references),
+      detachedAssignments: counts(result.data.detached_assignments),
+    },
+  };
+}
+
+/** One tab of the Admin Categories dialog, with only the commands the guide gives it. */
+export type AdminCategoryTab = {
+  code: AdminDictionaryCode;
+  label: string;
+  labelFa: string;
+  ordering: boolean;
+  hierarchy: boolean;
+  create: boolean;
+  rename: boolean;
+  delete: boolean;
+  cascadeDelete: boolean;
+  inUseConfirm: boolean;
+  renameableCategory: boolean;
+  hasReferences: boolean;
+  attributes: string[];
+};
+
+/** One grid row: the stored entry plus the nesting and in-use facts of §5. */
+export type AdminCategoryRow = DictionaryEntry & {
+  depth: number;
+  childCount: number;
+  referenceCount: number | null;
+  referencesKnown: boolean;
+};
+
+export type AdminCategoryGrid = {
+  tab: AdminCategoryTab;
+  rows: AdminCategoryRow[];
+  movable: boolean;
+  nestable: boolean;
+};
+
+const CATEGORY_ERROR = "INVALID_ADMIN_CATEGORY_TABS";
+const GRID_ERROR = "INVALID_ADMIN_CATEGORY_GRID";
+
+function flagList(value: unknown, code: string): string[] {
+  if (!Array.isArray(value)) throw new Error(code);
+  return value.map((item) => requiredText(item, code));
+}
+
+function parseCategoryTab(value: unknown): AdminCategoryTab {
+  if (!isRecord(value)) throw new Error(CATEGORY_ERROR);
+  return {
+    code: dictionaryCodeOf(value.code),
+    label: requiredText(value.en, CATEGORY_ERROR),
+    labelFa: typeof value.fa === "string" ? value.fa : "",
+    ordering: value.ordering === true,
+    hierarchy: value.hierarchy === true,
+    create: value.create === true,
+    rename: value.rename === true,
+    delete: value.delete === true,
+    cascadeDelete: value.cascade_delete === true,
+    inUseConfirm: value.in_use_confirm === true,
+    renameableCategory: value.renameable_category === true,
+    hasReferences: value.has_references === true,
+    attributes: Array.isArray(value.attributes)
+      ? value.attributes.map((attribute) => String(attribute))
+      : [],
+  };
+}
+
+export function parseCategoryTabs(value: unknown): AdminCategoryTab[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error(CATEGORY_ERROR);
+  }
+  if (!Array.isArray(value.tabs) || !value.tabs.length) throw new Error(CATEGORY_ERROR);
+  const tabs = value.tabs.map((tab) => parseCategoryTab(tab));
+  const codes = new Set(tabs.map((tab) => tab.code));
+  if (codes.size !== tabs.length) throw new Error(CATEGORY_ERROR);
+  return tabs;
+}
+
+function parseCategoryRow(value: unknown): AdminCategoryRow {
+  if (!isRecord(value)) throw new Error(GRID_ERROR);
+  return {
+    ...parseDictionaryEntry(value),
+    depth: integer(value.depth, GRID_ERROR),
+    childCount: integer(value.child_count, GRID_ERROR),
+    referenceCount: typeof value.reference_count === "number" ? value.reference_count : null,
+    referencesKnown: value.references_known === true,
+  };
+}
+
+export function parseCategoryGrid(value: unknown): AdminCategoryGrid {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error(GRID_ERROR);
+  }
+  if (!Array.isArray(value.rows)) throw new Error(GRID_ERROR);
+  const rows = value.rows.map((row) => parseCategoryRow(row));
+  if (!isRecord(value.tab)) throw new Error(GRID_ERROR);
+  const tab = parseCategoryTab(value.tab);
+  if (value.dictionary_code !== tab.code) throw new Error(GRID_ERROR);
+  return {
+    tab,
+    rows,
+    movable: value.movable === true,
+    nestable: value.nestable === true,
+  };
+}
+
+export async function loadCategoryTabs(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<AdminCategoryTab[]>> {
+  const result = await transport.get<unknown>(adminPath(context, "/categories"), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCategoryTabs(result.data) };
+  } catch {
+    return localError(CATEGORY_ERROR);
+  }
+}
+
+export async function loadAdminCategoryGrid(
+  transport: ApiTransport,
+  context: ProjectContext,
+  code: string,
+  search = "",
+): Promise<ApiResult<AdminCategoryGrid>> {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  const query = params.toString();
+  const result = await transport.get<unknown>(
+    `${adminPath(context, `/categories/${encodeURIComponent(code)}`)}${query ? `?${query}` : ""}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCategoryGrid(result.data) };
+  } catch {
+    return localError(GRID_ERROR);
+  }
+}
+
+/** Shift Up/Down/Right/Left; the reply is the reordered grid (§5 p.44-49). */
+export async function moveCategoryEntry(
+  transport: ApiTransport,
+  context: ProjectContext,
+  grid: { code: string; entryId: string },
+  direction: "up" | "down" | "right" | "left",
+): Promise<ApiResult<DictionaryEntry[]>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(
+      context,
+      `/dictionaries/${encodeURIComponent(grid.code)}/${encodeURIComponent(grid.entryId)}/move`,
+    ),
+    { direction },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || !Array.isArray(result.data.entries)) {
+    return localError(GRID_ERROR);
+  }
+  try {
+    return { ok: true, data: result.data.entries.map((row) => parseDictionaryEntry(row)) };
+  } catch {
+    return localError(GRID_ERROR);
+  }
+}
+
+export async function deleteCategoryValue(
+  transport: ApiTransport,
+  context: ProjectContext,
+  entry: { dictionaryCode: string; entryId: string; revision: number },
+  options: { cascadeChildren?: boolean; confirmInUse?: boolean },
+): Promise<ApiResult<CategoryDeletion>> {
+  return deleteDictionary(transport, context, entry, options);
+}
+
+/** §5 p.45: renaming the WBS category renames its tab, not its values. */
+export async function renameWbsCategory(
+  transport: ApiTransport,
+  context: ProjectContext,
+  preferences: AdminPreferences,
+  name: string,
+): Promise<ApiResult<AdminPreferences>> {
+  return savePreferences(
+    transport,
+    context,
+    { ...inputFrom(preferences), wbsCategoryName: name },
+    preferences.revision,
+  );
+}
+
+/**
+ * One row of the Admin, Currencies table of G57530-01 §6 (printed pp. 52-53).
+ *
+ * The guide gives the dialog its General tab (ID, name, symbol, global exchange
+ * rate) and its Appearance tab (decimal separator, thousands separator, decimal
+ * places and the positive or negative format). ``exchangeRate`` stays a string so
+ * a stored ``0.75`` renders exactly as the server holds it instead of through
+ * binary float rounding, and ``revision`` 0 marks the projected base row that has
+ * never been written to the table.
+ */
+export const CURRENCY_NEGATIVE_FORMATS = [
+  "minus",
+  "parentheses",
+  "trailing_minus",
+] as const;
+export type CurrencyNegativeFormat = (typeof CURRENCY_NEGATIVE_FORMATS)[number];
+export const CURRENCY_DECIMAL_SEPARATORS = [".", ","] as const;
+export const CURRENCY_THOUSANDS_SEPARATORS = [",", ".", " ", "-"] as const;
+
+export type AdminCurrency = {
+  currencyId: string;
+  name: string;
+  symbol: string;
+  exchangeRate: string;
+  isBase: boolean;
+  decimalSeparator: string;
+  thousandsSeparator: string;
+  decimalPlaces: number;
+  negativeFormat: CurrencyNegativeFormat;
+  revision: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type AdminCurrencyDraft = {
+  currencyId: string;
+  name: string;
+  symbol: string;
+  exchangeRate: string;
+  isBase: boolean;
+  decimalSeparator: string;
+  thousandsSeparator: string;
+  decimalPlaces: number;
+  negativeFormat: CurrencyNegativeFormat;
+};
+
+/** What §6 p.52 shows a user once a view currency is selected. */
+export type CurrencyConversion = {
+  amount: string;
+  currencyId: string;
+  currencyName: string;
+  symbol: string;
+  exchangeRate: string;
+  isBase: boolean;
+  decimalPlaces: number;
+  displayAmount: string;
+  displayText: string;
+  storedAmount: string;
+  baseCurrency: string;
+  viewCurrency: string;
+};
+
+function negativeFormat(value: unknown): CurrencyNegativeFormat {
+  if (
+    typeof value === "string" &&
+    (CURRENCY_NEGATIVE_FORMATS as readonly string[]).includes(value)
+  ) {
+    return value as CurrencyNegativeFormat;
+  }
+  throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+}
+
+/**
+ * A separator is read as the exact character it is. A space is one of the
+ * thousands separators §6 offers, so this cannot reuse the trim-based reader.
+ */
+function separator(value: unknown, allowed: readonly string[]): string {
+  if (typeof value === "string" && allowed.includes(value)) return value;
+  throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+}
+
+export function parseCurrency(value: unknown): AdminCurrency {
+  if (!isRecord(value)) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const currencyId = requiredText(value.currency_id, "INVALID_ADMIN_CURRENCY_LIST");
+  if (!/^[A-Z]{3}$/.test(currencyId)) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  if (typeof value.is_base !== "boolean") throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const decimalPlaces = integer(value.decimal_places, "INVALID_ADMIN_CURRENCY_LIST");
+  if (decimalPlaces < 0 || decimalPlaces > 4) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const decimalSeparator = separator(
+    value.decimal_separator,
+    CURRENCY_DECIMAL_SEPARATORS,
+  );
+  const thousandsSeparator = separator(
+    value.thousands_separator,
+    CURRENCY_THOUSANDS_SEPARATORS,
+  );
+  // The store refuses a row whose two separators are the same character, and a
+  // table that answers with one would render amounts nobody can read.
+  if (decimalSeparator === thousandsSeparator) {
+    throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  }
+  return {
+    currencyId,
+    name: requiredText(value.name, "INVALID_ADMIN_CURRENCY_LIST"),
+    symbol: requiredText(value.symbol, "INVALID_ADMIN_CURRENCY_LIST"),
+    exchangeRate: requiredText(value.exchange_rate, "INVALID_ADMIN_CURRENCY_LIST"),
+    isBase: value.is_base,
+    decimalSeparator,
+    thousandsSeparator,
+    decimalPlaces,
+    negativeFormat: negativeFormat(value.negative_format),
+    revision: integer(value.revision, "INVALID_ADMIN_CURRENCY_LIST"),
+    updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
+    updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
+  };
+}
+
+export function parseCurrencyList(value: unknown): AdminCurrency[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  }
+  if (!Array.isArray(value.currencies)) throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  const rows = value.currencies.map(parseCurrency);
+  if (new Set(rows.map((row) => row.currencyId)).size !== rows.length) {
+    throw new Error("INVALID_ADMIN_CURRENCY_LIST");
+  }
+  return rows;
+}
+
+function parseConversion(value: unknown): CurrencyConversion {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_CONVERSION");
+  }
+  const asText = (key: string): string =>
+    typeof value[key] === "string" ? (value[key] as string) : String(value[key] ?? "");
+  // The notice the page builds reads the amount, both results and the two
+  // currency IDs, so a reply that omits one of them is a contract break rather
+  // than a sentence with a blank in it. The symbol may be absent, and an empty
+  // view currency is the documented "display in the base" state.
+  for (const key of [
+    "amount",
+    "currency_id",
+    "display_amount",
+    "display_text",
+    "stored_amount",
+    "base_currency",
+  ]) {
+    if (typeof value[key] !== "string" || !value[key]) {
+      throw new Error("INVALID_ADMIN_CONVERSION");
+    }
+  }
+  if (typeof value.is_base !== "boolean") throw new Error("INVALID_ADMIN_CONVERSION");
+  return {
+    amount: asText("amount"),
+    currencyId: asText("currency_id"),
+    currencyName: asText("currency_name"),
+    symbol: asText("symbol"),
+    exchangeRate: asText("exchange_rate"),
+    isBase: value.is_base,
+    decimalPlaces: integer(value.decimal_places, "INVALID_ADMIN_CONVERSION"),
+    displayAmount: asText("display_amount"),
+    displayText: asText("display_text"),
+    storedAmount: asText("stored_amount"),
+    baseCurrency: asText("base_currency"),
+    viewCurrency: asText("view_currency"),
+  };
+}
+
+export async function loadCurrencies(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<AdminCurrency[]>> {
+  const result = await transport.get<unknown>(adminPath(context, "/currencies"), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCurrencyList(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CURRENCY_LIST");
+  }
+}
+
+/**
+ * Save one currency row.
+ *
+ * A create posts the new ID; §6 p.53 changes the base currency by typing a new
+ * ID over the existing row, so an edit addresses the row by the ID it holds
+ * today (``currentCurrencyId``) and may rename it.
+ */
+export async function saveCurrency(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: AdminCurrencyDraft,
+  options: { currentCurrencyId?: string; expectedRevision?: number; idempotencyKey?: string } = {},
+): Promise<ApiResult<AdminCurrency>> {
+  const body = {
+    currency_id: draft.currencyId,
+    name: draft.name,
+    symbol: draft.symbol,
+    exchange_rate: draft.exchangeRate,
+    is_base: draft.isBase,
+    decimal_separator: draft.decimalSeparator,
+    thousands_separator: draft.thousandsSeparator,
+    decimal_places: draft.decimalPlaces,
+    negative_format: draft.negativeFormat,
+  };
+  if (options.expectedRevision === undefined) {
+    if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+    const result = await transport.post<Record<string, unknown>, unknown>(
+      adminPath(context, "/currencies"),
+      body,
+      context,
+      options.idempotencyKey,
+    );
+    if (!result.ok) return result;
+    try {
+      return { ok: true, data: parseCurrency(result.data) };
+    } catch {
+      return localError("INVALID_ADMIN_CURRENCY_LIST");
+    }
+  }
+  if (!transport.patch || !options.currentCurrencyId) {
+    return localError("TRANSPORT_UNAVAILABLE");
+  }
+  const result = await transport.patch<Record<string, unknown>, unknown>(
+    adminPath(context, `/currencies/${encodeURIComponent(options.currentCurrencyId)}`),
+    { ...body, expected_revision: options.expectedRevision },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCurrency(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CURRENCY_LIST");
+  }
+}
+
+export type CurrencyDeletion = {
+  deleted: boolean;
+  currencyId: string;
+  clearedViewCurrency: boolean;
+};
+
+export async function deleteCurrency(
+  transport: ApiTransport,
+  context: ProjectContext,
+  currency: AdminCurrency,
+): Promise<ApiResult<CurrencyDeletion>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    adminPath(context, `/currencies/${encodeURIComponent(currency.currencyId)}`),
+    { expected_revision: currency.revision },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.deleted !== true) {
+    return localError("INVALID_ADMIN_CURRENCY_DELETE");
+  }
+  return {
+    ok: true,
+    data: {
+      deleted: true,
+      currencyId: requiredText(result.data.currency_id, "INVALID_ADMIN_CURRENCY_DELETE"),
+      clearedViewCurrency: result.data.cleared_view_currency === true,
+    },
+  };
+}
+
+/** §6 p.52: the view currency is a preferences field, so it saves through them. */
+export async function chooseViewCurrency(
+  transport: ApiTransport,
+  context: ProjectContext,
+  preferences: AdminPreferences,
+  currencyId: string,
+): Promise<ApiResult<AdminPreferences>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, "/preferences/view-currency"),
+    { currency_id: currencyId, expected_revision: preferences.revision },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePreferences(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+export async function convertAmount(
+  transport: ApiTransport,
+  context: ProjectContext,
+  amount: string,
+): Promise<ApiResult<CurrencyConversion>> {
+  const params = new URLSearchParams({ amount });
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/currencies/convert")}?${params.toString()}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConversion(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONVERSION");
+  }
 }
 
 export const UDF_API_VERSION = "p6-field-registry-api.v1";
@@ -654,6 +1264,886 @@ export async function createFinancialPeriod(
   }
 }
 
+// ------------------------------------------------------------ security profiles
+//
+// Administration Guide G57530-01, Chapter 8 (PDF pp. 58-78). A user's privileges
+// come from a global profile (application-wide options, pp. 61-67) and, per
+// project, from a project profile (pp. 68-73). Admin > Security Profiles edits
+// those rows; the server stores them and answers what is actually applied, so
+// the checkboxes here are not a decorative copy of a matrix.
+
+export const SECURITY_API_VERSION = "cubi-security-profiles.v1";
+
+export type SecurityScope = "global" | "project";
+
+export type SecurityPrivilege = {
+  key: string;
+  label: string;
+  labelFa: string;
+  group: string;
+  page: number;
+  summary: string;
+  implies: string[];
+  requires: string[];
+  alsoRequires: string[];
+};
+
+export type SecurityProfile = {
+  profileId: string;
+  tenantId: string;
+  scope: SecurityScope;
+  name: string;
+  privileges: string[];
+  isBuiltin: boolean;
+  isDefault: boolean;
+  revision: number;
+  assignedUsers: number;
+  editable: boolean;
+};
+
+export type SecurityProfilesView = {
+  scope: SecurityScope;
+  profiles: SecurityProfile[];
+  privileges: SecurityPrivilege[];
+  groups: string[];
+  canEdit: boolean;
+  canEditUsers: boolean;
+  assigned: string[];
+  effective: string[];
+};
+
+export type PrivilegeCatalogue = {
+  scope: SecurityScope;
+  privileges: SecurityPrivilege[];
+  groups: string[];
+  modules: Array<{ key: string; labelEn: string; labelFa: string; route: string }>;
+  passwordPolicy: {
+    loginNameMaxLength: number;
+    policyOnMinLength: number;
+    policyOnMaxLength: number;
+    policyOffMaxLength: number;
+  };
+  canEdit: boolean;
+  canEditUsers: boolean;
+};
+
+export type SecurityProfileDraft = {
+  profileId: string | null;
+  scope: SecurityScope;
+  name: string;
+  privileges: string[];
+  isDefault: boolean;
+  revision: number | null;
+};
+
+function securityScope(value: unknown): SecurityScope {
+  if (value !== "global" && value !== "project") throw new Error("INVALID_SECURITY_SCOPE");
+  return value;
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new Error("INVALID_SECURITY_PRIVILEGES");
+  return value.map((item) => requiredText(item, "INVALID_SECURITY_PRIVILEGES"));
+}
+
+export function parseSecurityPrivilege(value: unknown): SecurityPrivilege {
+  if (!isRecord(value)) throw new Error("INVALID_SECURITY_PRIVILEGE");
+  return {
+    key: requiredText(value.key, "INVALID_SECURITY_PRIVILEGE"),
+    label: requiredText(value.label_en, "INVALID_SECURITY_PRIVILEGE"),
+    labelFa: typeof value.label_fa === "string" ? value.label_fa : "",
+    group: requiredText(value.group, "INVALID_SECURITY_PRIVILEGE"),
+    page: integer(value.page, "INVALID_SECURITY_PRIVILEGE"),
+    summary: typeof value.summary_en === "string" ? value.summary_en : "",
+    implies: stringList(value.implies),
+    requires: stringList(value.requires),
+    alsoRequires: stringList(value.also_requires),
+  };
+}
+
+export function parseSecurityProfile(value: unknown): SecurityProfile {
+  if (!isRecord(value)) throw new Error("INVALID_SECURITY_PROFILE");
+  return {
+    profileId: requiredText(value.profile_id, "INVALID_SECURITY_PROFILE"),
+    tenantId: requiredText(value.tenant_id, "INVALID_SECURITY_PROFILE"),
+    scope: securityScope(value.scope),
+    name: requiredText(value.name, "INVALID_SECURITY_PROFILE"),
+    privileges: stringList(value.privileges),
+    isBuiltin: value.is_builtin === true,
+    isDefault: value.is_default === true,
+    revision: integer(value.revision, "INVALID_SECURITY_PROFILE"),
+    assignedUsers: integer(value.assigned_users, "INVALID_SECURITY_PROFILE"),
+    editable: value.editable === true,
+  };
+}
+
+function parsePrivilegeList(value: unknown): SecurityPrivilege[] {
+  if (!Array.isArray(value) || !value.length) throw new Error("INVALID_SECURITY_PRIVILEGES");
+  return value.map(parseSecurityPrivilege);
+}
+
+export function parseSecurityProfilesView(value: unknown): SecurityProfilesView {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_SECURITY_PROFILE_LIST");
+  }
+  const scope = securityScope(value.scope);
+  if (!Array.isArray(value.profiles)) throw new Error("INVALID_SECURITY_PROFILE_LIST");
+  if (!Array.isArray(value.groups)) throw new Error("INVALID_SECURITY_PROFILE_LIST");
+  return {
+    scope,
+    profiles: value.profiles.map(parseSecurityProfile),
+    privileges: parsePrivilegeList(value.privileges),
+    groups: value.groups.map((group) => requiredText(group, "INVALID_SECURITY_PROFILE_LIST")),
+    canEdit: value.can_edit_security_profiles === true,
+    canEditUsers: value.can_edit_users === true,
+    assigned: stringList(value.assigned_profile_ids),
+    effective: stringList(value.effective_privileges),
+  };
+}
+
+export function parsePrivilegeCatalogue(value: unknown): PrivilegeCatalogue {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_PRIVILEGE_CATALOGUE");
+  }
+  const scope = securityScope(value.scope);
+  // An empty module list would silently remove every Module Access checkbox from
+  // the Users dialog (p. 60), so it is treated as a broken contract.
+  if (!Array.isArray(value.modules) || !value.modules.length || !Array.isArray(value.groups)) {
+    throw new Error("INVALID_PRIVILEGE_CATALOGUE");
+  }
+  const policy = isRecord(value.password_policy) ? value.password_policy : {};
+  return {
+    scope,
+    privileges: parsePrivilegeList(value.privileges),
+    groups: value.groups.map((group) => requiredText(group, "INVALID_PRIVILEGE_CATALOGUE")),
+    modules: value.modules.map((module) => {
+      if (!isRecord(module)) throw new Error("INVALID_PRIVILEGE_CATALOGUE");
+      return {
+        key: requiredText(module.key, "INVALID_PRIVILEGE_CATALOGUE"),
+        labelEn: requiredText(module.label_en, "INVALID_PRIVILEGE_CATALOGUE"),
+        labelFa: typeof module.label_fa === "string" ? module.label_fa : "",
+        route: typeof module.route === "string" ? module.route : "",
+      };
+    }),
+    passwordPolicy: {
+      loginNameMaxLength: integer(policy.login_name_max_length, "INVALID_PRIVILEGE_CATALOGUE"),
+      policyOnMinLength: integer(policy.policy_on_min_length, "INVALID_PRIVILEGE_CATALOGUE"),
+      policyOnMaxLength: integer(policy.policy_on_max_length, "INVALID_PRIVILEGE_CATALOGUE"),
+      policyOffMaxLength: integer(policy.policy_off_max_length, "INVALID_PRIVILEGE_CATALOGUE"),
+    },
+    canEdit: value.can_edit_security_profiles === true,
+    canEditUsers: value.can_edit_users === true,
+  };
+}
+
+/**
+ * The options the guide says are selected along with the checked ones.
+ *
+ * p. 63 words these as "This privilege also selects …", so the dialog ticks them
+ * for the administrator instead of waiting for a server refusal. The closure is
+ * transitive: an implied option can imply another one.
+ */
+export function autoSelectedPrivileges(
+  privileges: SecurityPrivilege[],
+  selected: Iterable<string>,
+): Set<string> {
+  const byKey = new Map(privileges.map((privilege) => [privilege.key, privilege]));
+  const result = new Set<string>([...selected].filter((key) => byKey.has(key)));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const key of [...result]) {
+      for (const implied of byKey.get(key)?.implies ?? []) {
+        if (byKey.has(implied) && !result.has(implied)) {
+          result.add(implied);
+          grew = true;
+        }
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Options that cannot be selected until another one is (p. 69: "You must assign
+ * … before you can select this privilege"). Evaluated on the closed set, because
+ * an auto-selected option satisfies a precondition just like a manual one.
+ */
+export function missingPrivilegePrerequisites(
+  privileges: SecurityPrivilege[],
+  selected: Iterable<string>,
+): Array<{ privilege: SecurityPrivilege; requires: SecurityPrivilege[] }> {
+  const byKey = new Map(privileges.map((privilege) => [privilege.key, privilege]));
+  const closed = autoSelectedPrivileges(privileges, selected);
+  const missing: Array<{ privilege: SecurityPrivilege; requires: SecurityPrivilege[] }> = [];
+  for (const key of [...closed].sort()) {
+    const definition = byKey.get(key);
+    if (!definition) continue;
+    const unmet = definition.requires.filter((need) => !closed.has(need));
+    if (unmet.length) {
+      missing.push({
+        privilege: definition,
+        requires: unmet.map((need) => byKey.get(need)).filter(Boolean) as SecurityPrivilege[],
+      });
+    }
+  }
+  return missing;
+}
+
+export function securityProfilesPath(context: ProjectContext, scope: SecurityScope): string {
+  return `${adminPath(context, "/security-profiles")}?scope=${scope}`;
+}
+
+export async function loadSecurityProfiles(
+  transport: ApiTransport,
+  context: ProjectContext,
+  scope: SecurityScope,
+): Promise<ApiResult<SecurityProfilesView>> {
+  const result = await transport.get<unknown>(securityProfilesPath(context, scope), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseSecurityProfilesView(result.data) };
+  } catch {
+    return localError("INVALID_SECURITY_PROFILE_LIST");
+  }
+}
+
+export async function loadPrivilegeCatalogue(
+  transport: ApiTransport,
+  context: ProjectContext,
+  scope: SecurityScope,
+): Promise<ApiResult<PrivilegeCatalogue>> {
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/privileges")}?scope=${scope}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePrivilegeCatalogue(result.data) };
+  } catch {
+    return localError("INVALID_PRIVILEGE_CATALOGUE");
+  }
+}
+
+export async function createSecurityProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: SecurityProfileDraft,
+): Promise<ApiResult<SecurityProfile>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/security-profiles"),
+    {
+      scope: draft.scope,
+      name: draft.name,
+      privileges: draft.privileges,
+      is_default: draft.isDefault,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (!isRecord(result.data) || !isRecord(result.data.profile)) {
+      throw new Error("INVALID_SECURITY_PROFILE");
+    }
+    return { ok: true, data: parseSecurityProfile(result.data.profile) };
+  } catch {
+    return localError("INVALID_SECURITY_PROFILE");
+  }
+}
+
+export async function updateSecurityProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: SecurityProfileDraft,
+): Promise<ApiResult<SecurityProfile>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  if (!draft.profileId || draft.revision === null) return localError("INVALID_SECURITY_PROFILE");
+  const body: Record<string, unknown> = { expected_revision: draft.revision };
+  if (draft.name) body.name = draft.name;
+  // Sent even when empty: clearing every option is a valid save, and omitting the
+  // field would leave the stored privileges untouched.
+  body.privileges = [...draft.privileges].sort();
+  body.is_default = draft.isDefault;
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    `${adminPath(context, "/security-profiles")}/${encodeURIComponent(draft.profileId)}`,
+    body,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (!isRecord(result.data) || !isRecord(result.data.profile)) {
+      throw new Error("INVALID_SECURITY_PROFILE");
+    }
+    return { ok: true, data: parseSecurityProfile(result.data.profile) };
+  } catch {
+    return localError("INVALID_SECURITY_PROFILE");
+  }
+}
+
+export async function deleteSecurityProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  profileId: string,
+): Promise<ApiResult<{ deleted: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${adminPath(context, "/security-profiles")}/${encodeURIComponent(profileId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || typeof result.data.deleted !== "string") {
+    return localError("INVALID_SECURITY_PROFILE");
+  }
+  return { ok: true, data: { deleted: result.data.deleted } };
+}
+
+/**
+ * What the dialog says when the server refuses a profile change.
+ *
+ * The wording follows the guide's own sentences, so an administrator can connect
+ * the message on screen to the documented rule (pp. 61, 63, 69, 76, 78).
+ */
+export function securityFailure(
+  say: (en: string, fa: string) => string,
+  code: string,
+): string {
+  switch (code) {
+    case "PROFILE_IS_BUILTIN":
+      return say(
+        "The shipped superuser profile cannot be edited or deleted (p. 61).",
+        "پروفایل سوپرکاربری همراه محصول قابل ویرایش یا حذف نیست (ص ۶۱).",
+      );
+    case "PROFILE_IS_DEFAULT":
+      return say(
+        "Clear the Default checkbox before deleting this profile (p. 76).",
+        "پیش از حذف، تیک پیش‌فرض را بردارید (ص ۷۶).",
+      );
+    case "PROFILE_IN_USE":
+      return say(
+        "This profile is assigned to users; remove the assignment first (p. 78).",
+        "این پروفایل به کاربرانی اختصاص یافته؛ نخست اختصاص آن را بردارید (ص ۷۸).",
+      );
+    case "PRIVILEGE_PREREQUISITE_MISSING":
+      return say(
+        "A selected privilege requires a privilege that is not selected (p. 69).",
+        "یکی از دسترسی‌های انتخابی پیش‌نیازی دارد که انتخاب نشده است (ص ۶۹).",
+      );
+    case "PRIVILEGE_NOT_IN_CATALOGUE":
+      return say(
+        "That privilege is not in the Administration privilege list.",
+        "آن دسترسی در فهرست دسترسی‌های مدیریت نیست.",
+      );
+    case "PROFILE_NAME_DUPLICATE":
+      return say(
+        "A profile with this name already exists in this scope (p. 76).",
+        "پروفایلی با همین نام در این دامنه وجود دارد (ص ۷۶).",
+      );
+    case "PROFILE_NAME_INVALID":
+      return say("Enter a name for the profile (p. 76).", "برای پروفایل نام وارد کنید (ص ۷۶).");
+    case "REVISION_CONFLICT":
+      return say(
+        "Someone saved this profile first; the list was reloaded.",
+        "تغییر دیگری زودتر ذخیره شده بود؛ فهرست تازه شد.",
+      );
+    case "SUPERUSER_PROFILE_REQUIRES_OWNER":
+      return say(
+        "Only an Admin Superuser can apply the Admin Superuser profile (p. 61).",
+        "تنها سوپرکاربر مدیریت می‌تواند پروفایل سوپرکاربر را اختصاص دهد (ص ۶۱).",
+      );
+    case "GLOBAL_ADMIN_PROTECTED":
+      return say(
+        "The platform owner's account is not managed from this surface.",
+        "حساب مالک پلتفرم از این سطح مدیریت نمی‌شود.",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Your profile does not include Add/Edit/Delete Security Profiles (p. 63).",
+        "پروفایل شما افزودن/ویرایش/حذف پروفایل‌های امنیتی را ندارد (ص ۶۳).",
+      );
+    default:
+      return `${say("Security profile was not saved", "پروفایل امنیتی ذخیره نشد")} (${code})`;
+  }
+}
+
+/**
+ * Admin > Users (G57530-01 Chapter 8, PDF pp. 58-78).
+ *
+ * The window is where an account is given the three things the guide says an
+ * account needs before it can work: module access, a global profile and — for
+ * project work — a project profile (p. 58, p. 59). The client only mirrors the
+ * rules it can apply before sending (the login-name length and the two password
+ * regimes); the server remains the authority and refuses with the same codes.
+ */
+
+export type DirectoryUser = {
+  userId: string;
+  loginName: string;
+  personalName: string;
+  email: string;
+  status: "active" | "inactive";
+  roles: string[];
+  officePhone: string;
+  calendarResourceId: string;
+  resourceAllAccess: boolean;
+  resourceNodes: string[];
+  moduleAccess: Record<string, boolean>;
+  globalProfileId: string | null;
+  projectProfiles: Array<{ projectId: string; profileId: string }>;
+  isProtected: boolean;
+  revision: number;
+};
+
+export type UsersView = {
+  users: DirectoryUser[];
+  modules: Array<{ key: string; labelEn: string; labelFa: string; page: number }>;
+  counts: Record<string, { total: number; loginNames: string[] }>;
+  passwordPolicy: { enabled: boolean; loginNameMaxLength: number; resourceNodeMax: number };
+  canEditUsers: boolean;
+  currentUserId: string;
+};
+
+export type UserDraft = {
+  userId: string | null;
+  loginName: string;
+  personalName: string;
+  email: string;
+  officePhone: string;
+  calendarResourceId: string;
+  status: "active" | "inactive";
+  modules: string[];
+  resourceAllAccess: boolean;
+  resourceNodes: string[];
+  globalProfileId: string;
+  revision: number | null;
+};
+
+export type UserFilters = { query: string; status: string; module: string };
+
+function booleanMap(value: unknown): Record<string, boolean> {
+  if (!isRecord(value)) throw new Error("INVALID_USER_LIST");
+  const out: Record<string, boolean> = {};
+  for (const [key, item] of Object.entries(value)) {
+    out[key] = item === true;
+  }
+  return out;
+}
+
+export function parseDirectoryUser(value: unknown): DirectoryUser {
+  if (!isRecord(value)) throw new Error("INVALID_USER");
+  const status = value.status === "inactive" ? "inactive" : "active";
+  const projectProfiles = Array.isArray(value.project_profiles)
+    ? value.project_profiles.flatMap((assignment) =>
+        isRecord(assignment) && typeof assignment.project_id === "string"
+          ? [
+              {
+                projectId: assignment.project_id,
+                profileId: typeof assignment.profile_id === "string" ? assignment.profile_id : "",
+              },
+            ]
+          : [],
+      )
+    : [];
+  return {
+    userId: requiredText(value.user_id, "INVALID_USER"),
+    loginName: requiredText(value.login_name, "INVALID_USER"),
+    personalName: typeof value.personal_name === "string" ? value.personal_name : "",
+    email: typeof value.email === "string" ? value.email : "",
+    status,
+    roles: Array.isArray(value.roles)
+      ? value.roles.map((role) => requiredText(role, "INVALID_USER"))
+      : [],
+    officePhone: typeof value.office_phone === "string" ? value.office_phone : "",
+    calendarResourceId:
+      typeof value.calendar_resource_id === "string" ? value.calendar_resource_id : "",
+    resourceAllAccess: value.resource_all_access === true,
+    resourceNodes: stringList(value.resource_nodes),
+    moduleAccess: booleanMap(value.module_access),
+    globalProfileId:
+      typeof value.global_profile_id === "string" && value.global_profile_id
+        ? value.global_profile_id
+        : null,
+    projectProfiles,
+    // The server marks the platform owner's row; the dialog must not offer a
+    // control that can only fail.
+    isProtected: value.protected === true,
+    revision: integer(value.revision, "INVALID_USER"),
+  };
+}
+
+export function parseUsersView(value: unknown): UsersView {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_USER_LIST");
+  }
+  if (!Array.isArray(value.users) || !Array.isArray(value.modules) || !value.modules.length) {
+    // An empty module list would silently remove every Module Access checkbox
+    // (p. 60), so it is treated as a broken contract rather than an empty window.
+    throw new Error("INVALID_USER_LIST");
+  }
+  const policy = isRecord(value.password_policy) ? value.password_policy : {};
+  const counts = isRecord(value.counts) ? value.counts : {};
+  const parsedCounts: UsersView["counts"] = {};
+  for (const [key, entry] of Object.entries(counts)) {
+    if (!isRecord(entry) || !Array.isArray(entry.login_names)) {
+      throw new Error("INVALID_USER_LIST");
+    }
+    parsedCounts[key] = {
+      total: integer(entry.total, "INVALID_USER_LIST"),
+      loginNames: entry.login_names.map((name) => requiredText(name, "INVALID_USER_LIST")),
+    };
+  }
+  return {
+    users: value.users.map(parseDirectoryUser),
+    modules: value.modules.map((module) => {
+      if (!isRecord(module)) throw new Error("INVALID_USER_LIST");
+      return {
+        key: requiredText(module.key, "INVALID_USER_LIST"),
+        labelEn: requiredText(module.label, "INVALID_USER_LIST"),
+        labelFa: typeof module.label_fa === "string" ? module.label_fa : "",
+        page: integer(module.page, "INVALID_USER_LIST"),
+      };
+    }),
+    counts: parsedCounts,
+    passwordPolicy: {
+      enabled: policy.enabled === true,
+      loginNameMaxLength: integer(policy.login_name_max_length, "INVALID_USER_LIST"),
+      resourceNodeMax: integer(policy.resource_node_max, "INVALID_USER_LIST"),
+    },
+    canEditUsers: value.can_edit_users === true,
+    currentUserId: typeof value.current_user_id === "string" ? value.current_user_id : "",
+  };
+}
+
+/**
+ * The password rule the Add and Password buttons apply (p. 59, p. 75).
+ *
+ * With the Admin Preferences checkbox clear a password is 1-20 characters; with
+ * it set the password needs at least eight characters including one letter and
+ * one digit. The codes match the server's, so a message shown here and one
+ * returned by the store read the same.
+ */
+export function passwordRuleError(
+  password: string,
+  policyEnabled: boolean,
+  maxLength = 20,
+): string | null {
+  // Counted in characters, not UTF-16 units, and judged with the Unicode letter and
+  // decimal-digit classes, so a Persian password is measured here exactly as
+  // ``password_policy_error`` measures it in Python (p. 59, p. 75).
+  const length = [...password].length;
+  if (!password) return "PASSWORD_REQUIRED";
+  if (policyEnabled) {
+    if (length < 8) return "PASSWORD_POLICY_TOO_SHORT";
+    if (length > maxLength) return "PASSWORD_POLICY_TOO_LONG";
+    if (!/\p{L}/u.test(password)) return "PASSWORD_POLICY_NEEDS_ALPHA";
+    if (!/\p{Nd}/u.test(password)) return "PASSWORD_POLICY_NEEDS_DIGIT";
+    return null;
+  }
+  if (length > maxLength) return "PASSWORD_TOO_LONG";
+  return null;
+}
+
+/** p. 73: the Add dialog asks for the password twice. */
+export function passwordsMatch(password: string, confirm: string): boolean {
+  return password === confirm;
+}
+
+/** p. 59: a login name is 1-255 characters and carries no separators. */
+export function loginNameError(loginName: string, maxLength = 255): string | null {
+  const value = loginName.trim();
+  const length = [...value].length;
+  if (!value || length > maxLength) return "USER_LOGIN_NAME_INVALID";
+  if (/[\s@]/.test(value)) return "USER_LOGIN_NAME_INVALID";
+  return null;
+}
+
+export function usersPath(context: ProjectContext, suffix = ""): string {
+  return `${adminPath(context, "/users")}${suffix}`;
+}
+
+export function usersListPath(context: ProjectContext, filters: UserFilters): string {
+  const params = new URLSearchParams();
+  if (filters.query.trim()) params.set("q", filters.query.trim());
+  if (filters.status) params.set("status", filters.status);
+  if (filters.module) params.set("module", filters.module);
+  const query = params.toString();
+  return query ? `${usersPath(context)}?${query}` : usersPath(context);
+}
+
+export async function loadUsers(
+  transport: ApiTransport,
+  context: ProjectContext,
+  filters: UserFilters = { query: "", status: "", module: "" },
+): Promise<ApiResult<UsersView>> {
+  const result = await transport.get<unknown>(usersListPath(context, filters), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseUsersView(result.data) };
+  } catch {
+    return localError("INVALID_USER_LIST");
+  }
+}
+
+function userFromResult(result: unknown): DirectoryUser {
+  if (!isRecord(result) || !isRecord(result.user)) throw new Error("INVALID_USER");
+  return parseDirectoryUser(result.user);
+}
+
+export async function createUser(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: UserDraft,
+  password: string,
+): Promise<ApiResult<DirectoryUser>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    usersPath(context),
+    {
+      login_name: draft.loginName.trim(),
+      personal_name: draft.personalName.trim(),
+      password,
+      email: draft.email.trim(),
+      office_phone: draft.officePhone.trim(),
+      calendar_resource_id: draft.calendarResourceId.trim(),
+      global_profile_id: draft.globalProfileId || null,
+      modules: [...draft.modules].sort(),
+      resource_all_access: draft.resourceAllAccess,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: userFromResult(result.data) };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function updateUser(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: UserDraft,
+): Promise<ApiResult<DirectoryUser>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  if (!draft.userId || draft.revision === null) return localError("INVALID_USER");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(draft.userId)}`),
+    {
+      expected_revision: draft.revision,
+      personal_name: draft.personalName.trim(),
+      email: draft.email.trim(),
+      status: draft.status,
+      office_phone: draft.officePhone.trim(),
+      calendar_resource_id: draft.calendarResourceId.trim(),
+      resource_all_access: draft.resourceAllAccess,
+      resource_nodes: draft.resourceNodes,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: userFromResult(result.data) };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function setUserPassword(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+  password: string,
+): Promise<ApiResult<{ userId: string }>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(userId)}/password`),
+    { password },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.password_changed !== true) {
+    return localError("INVALID_USER");
+  }
+  return { ok: true, data: { userId } };
+}
+
+export async function setUserModules(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+  modules: string[],
+): Promise<ApiResult<Record<string, boolean>>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(userId)}/modules`),
+    { modules: [...modules].sort() },
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data)) return localError("INVALID_USER");
+  try {
+    return { ok: true, data: booleanMap(result.data.module_access) };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function assignUserProfile(
+  transport: ApiTransport,
+  context: ProjectContext,
+  args: {
+    userId: string;
+    scope: SecurityScope;
+    profileId: string;
+    projectId?: string;
+    remove?: boolean;
+  },
+): Promise<ApiResult<{ user: DirectoryUser; effective: string[] }>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(args.userId)}/profiles`),
+    {
+      scope: args.scope,
+      profile_id: args.profileId,
+      project_id: args.projectId ?? "",
+      remove: args.remove === true,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (!isRecord(result.data)) throw new Error("INVALID_USER");
+    return {
+      ok: true,
+      data: {
+        user: parseDirectoryUser(result.data.user),
+        effective: Array.isArray(result.data.effective_privileges)
+          ? stringList(result.data.effective_privileges)
+          : [],
+      },
+    };
+  } catch {
+    return localError("INVALID_USER");
+  }
+}
+
+export async function deleteUser(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+): Promise<ApiResult<{ loginName: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    usersPath(context, `/${encodeURIComponent(userId)}`),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || !isRecord(result.data.deleted)) {
+    return localError("INVALID_USER");
+  }
+  const loginName = result.data.deleted.login_name;
+  if (typeof loginName !== "string") return localError("INVALID_USER");
+  return { ok: true, data: { loginName } };
+}
+
+/**
+ * What the window says when the server refuses an account change. The wording
+ * repeats the documented rule so the operator can find it in the guide.
+ */
+export function usersFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "USER_LOGIN_NAME_INVALID":
+      return say(
+        "A login name is 1-255 characters and cannot contain spaces (p. 59).",
+        "نام کاربری ۱ تا ۲۵۵ نویسه و بدون فاصله (ص ۵۹).",
+      );
+    case "USER_LOGIN_NAME_TAKEN":
+      return say(
+        "Another account already uses this login name (p. 59).",
+        "حساب دیگری همین نام کاربری را دارد (ص ۵۹).",
+      );
+    case "USER_PERSONAL_NAME_INVALID":
+      return say(
+        "Enter the personal name shown in lookups (p. 73).",
+        "نام نمایشی کاربر را وارد کنید (ص ۷۳).",
+      );
+    case "USER_EMAIL_INVALID":
+      return say(
+        "The Contact tab needs a valid email address (p. 73).",
+        "برای تب تماس، یک رایانامهٔ معتبر لازم است (ص ۷۳).",
+      );
+    case "USER_EMAIL_TAKEN":
+      return say(
+        "Another account already uses this email address.",
+        "حساب دیگری همین رایانامه را دارد.",
+      );
+    case "USER_PASSWORD_REJECTED":
+    case "PASSWORD_REQUIRED":
+    case "PASSWORD_POLICY_TOO_SHORT":
+    case "PASSWORD_POLICY_TOO_LONG":
+    case "PASSWORD_POLICY_NEEDS_ALPHA":
+    case "PASSWORD_POLICY_NEEDS_DIGIT":
+    case "PASSWORD_TOO_LONG":
+      return say(
+        "The password does not match the rule set in Admin Preferences (p. 59, p. 75).",
+        "رمز با قانون انتخاب‌شده در ترجیحات مدیریت نمی‌خواند (ص ۵۹، ۷۵).",
+      );
+    case "USER_STATUS_INVALID":
+      return say("Use an active or inactive status.", "وضعیت را فعال یا غیرفعال انتخاب کنید.");
+    case "USER_RESOURCE_NODES_LIMIT":
+      return say(
+        "Select up to five resource nodes for this user (p. 59).",
+        "حداکثر پنج گره منبع برای کاربر انتخاب کنید (ص ۵۹).",
+      );
+    case "USER_RESOURCE_NODES_INVALID":
+      return say("Resource nodes are entered as a list of identifiers.", "گره‌های منبع فهرست شناسه‌اند.");
+    case "USER_NOT_FOUND":
+      return say(
+        "That account is not in the user list any more.",
+        "این حساب دیگر در فهرست کاربران نیست.",
+      );
+    case "USER_REVISION_CONFLICT":
+      return say(
+        "Someone saved this account first; the list was reloaded.",
+        "تغییر دیگری زودتر ذخیره شده بود؛ فهرست تازه شد.",
+      );
+    case "USER_DELETE_SELF":
+      return say(
+        "Sign in as another administrator to remove your own account.",
+        "برای حذف حساب خودتان با مدیر دیگری وارد شوید.",
+      );
+    case "GLOBAL_ADMIN_PROTECTED":
+      return say(
+        "The platform owner's account is not managed from this window.",
+        "حساب مالک پلتفرم از این پنجره مدیریت نمی‌شود.",
+      );
+    case "SUPERUSER_PROFILE_REQUIRES_OWNER":
+      return say(
+        "Only an Admin Superuser can apply the Admin Superuser profile (p. 60).",
+        "تنها سوپرکاربر مدیریت می‌تواند پروفایل سوپرکاربر را اختصاص دهد (ص ۶۰).",
+      );
+    case "PROFILE_NOT_FOUND":
+      return say(
+        "That security profile does not exist in this scope (p. 76).",
+        "آن پروفایل امنیتی در این دامنه وجود ندارد (ص ۷۶).",
+      );
+    case "USER_DIRECTORY_UNAVAILABLE":
+      return say(
+        "The user directory is not available in this workspace (migration step 32).",
+        "فهرست کاربران در این محیط در دسترس نیست (مرحلهٔ ۳۲ مهاجرت).",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Your profile does not include Add/Edit/Delete Users (p. 63).",
+        "پروفایل شما افزودن/ویرایش/حذف کاربران را ندارد (ص ۶۳).",
+      );
+    default:
+      return `${say("User was not saved", "کاربر ذخیره نشد")} (${code})`;
+  }
+}
+
 type PageState = {
   tab: AdminTab;
   status: "loading" | "loaded" | "error";
@@ -662,6 +2152,17 @@ type PageState = {
   matrix: PermissionMatrix | null;
   entries: DictionaryEntry[];
   codes: AdminDictionaryCode[];
+  categories: AdminCategoryTab[];
+  categoryCode: string;
+  categoryGrid: AdminCategoryGrid | null;
+  categoryError: string | null;
+  categorySearch: string;
+  categoryMode: "browse" | "create" | "edit";
+  categoryRevision: number | null;
+  categoryDraft: { entryId: string; label: string; attributes: Record<string, boolean> };
+  /** §5 p.51: the dialog asks before an in-use value or a category with children. */
+  pendingDelete: { entryId: string; label: string; reason: "children" | "in_use" } | null;
+  wbsNameDraft: string | null;
   filters: { code: string; search: string };
   dictionaryMode: "browse" | "create" | "edit";
   editingRevision: number | null;
@@ -673,6 +2174,32 @@ type PageState = {
   udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
+  currencies: AdminCurrency[];
+  currencyError: string | null;
+  currencyMode: "browse" | "create" | "edit";
+  currencyEditingId: string | null;
+  currencyRevision: number | null;
+  currencyDraft: AdminCurrencyDraft;
+  /** The guide's own check: base USD, view EUR, so $10 displays as 7.5. */
+  currencyPreviewAmount: string;
+  currencyConversion: CurrencyConversion | null;
+  security: SecurityProfilesView | null;
+  securityError: string | null;
+  securityScope: SecurityScope;
+  securityDraft: SecurityProfileDraft;
+  securityMode: "browse" | "create";
+  securitySort: "name" | "selected";
+  users: UsersView | null;
+  usersError: string | null;
+  /** Global profiles for the Global Access tab, read independently of the other tab. */
+  userGlobalProfiles: SecurityProfile[];
+  userFilters: UserFilters;
+  userDraft: UserDraft;
+  userMode: "browse" | "create";
+  userSelected: string | null;
+  userPassword: string;
+  userPasswordConfirm: string;
   audit: CentralAuditEvent[];
   auditError: string | null;
   busy: boolean;
@@ -689,8 +2216,104 @@ function defaultDraft(): DictionaryDraft {
   };
 }
 
+function emptyCategoryDraft(): {
+  entryId: string;
+  label: string;
+  attributes: Record<string, boolean>;
+} {
+  return { entryId: "", label: "", attributes: {} };
+}
+
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+/**
+ * A new view currency starts the way §6 p.52 describes one: rate 1 (the guide's
+ * example continues with 0.75 for EUR), two decimals, plain separators and a
+ * minus sign for a negative amount.
+ */
+function defaultCurrencyDraft(): AdminCurrencyDraft {
+  return {
+    currencyId: "",
+    name: "",
+    symbol: "",
+    exchangeRate: "1",
+    isBase: false,
+    decimalSeparator: ".",
+    thousandsSeparator: ",",
+    decimalPlaces: 2,
+    negativeFormat: "minus",
+  };
+}
+
+/** The stored state of a row, so a cancelled edit returns to it. */
+function currencyDraftOf(currency: AdminCurrency): AdminCurrencyDraft {
+  return {
+    currencyId: currency.currencyId,
+    name: currency.name,
+    symbol: currency.symbol,
+    exchangeRate: currency.exchangeRate,
+    isBase: currency.isBase,
+    decimalSeparator: currency.decimalSeparator,
+    thousandsSeparator: currency.thousandsSeparator,
+    decimalPlaces: currency.decimalPlaces,
+    negativeFormat: currency.negativeFormat,
+  };
+}
+
+/** A new profile starts empty: the guide adds a name first, then the options. */
+function defaultSecurityDraft(scope: SecurityScope): SecurityProfileDraft {
+  return { profileId: null, scope, name: "", privileges: [], isDefault: false, revision: null };
+}
+
+/** The stored state of a profile, so the form can be reset to it after a cancel. */
+function securityDraftOf(profile: SecurityProfile): SecurityProfileDraft {
+  return {
+    profileId: profile.profileId,
+    scope: profile.scope,
+    name: profile.name,
+    privileges: [...profile.privileges],
+    isDefault: profile.isDefault,
+    revision: profile.revision,
+  };
+}
+
+/** A new account: the Add User dialog opens with the name fields empty (p. 73). */
+function defaultUserDraft(): UserDraft {
+  return {
+    userId: null,
+    loginName: "",
+    personalName: "",
+    email: "",
+    officePhone: "",
+    calendarResourceId: "",
+    status: "active",
+    modules: [],
+    resourceAllAccess: false,
+    resourceNodes: [],
+    globalProfileId: "",
+    revision: null,
+  };
+}
+
+/** The stored state of an account, so a cancel returns the form to it. */
+function userDraftOf(user: DirectoryUser, modules: string[]): UserDraft {
+  return {
+    userId: user.userId,
+    // p. 59: the login name identifies the account, so it is shown, not typed.
+    loginName: user.loginName,
+    personalName: user.personalName,
+    email: user.email,
+    officePhone: user.officePhone,
+    calendarResourceId: user.calendarResourceId,
+    status: user.status,
+    modules: modules.filter((key) => user.moduleAccess[key]),
+    resourceAllAccess: user.resourceAllAccess,
+    resourceNodes: [...user.resourceNodes],
+    globalProfileId: user.globalProfileId ?? "",
+    revision: user.revision,
+  };
 }
 
 function defaultUdf(subjectArea: string = "Activity"): UdfDraft {
@@ -713,6 +2336,9 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     dateDisplay: preferences.dateDisplay,
     decimalPlaces: preferences.decimalPlaces,
     fiscalYearStartMonth: preferences.fiscalYearStartMonth,
+    wbsCategoryName: preferences.wbsCategoryName,
+    viewCurrency: preferences.viewCurrency,
+    passwordPolicyEnabled: preferences.passwordPolicyEnabled,
   };
 }
 
@@ -732,6 +2358,16 @@ export function mountWorkspaceAdministrationPage(
     matrix: null,
     entries: [],
     codes: [...ADMIN_DICTIONARY_CODES],
+    categories: [],
+    categoryCode: "",
+    categoryGrid: null,
+    categoryError: null,
+    categorySearch: "",
+    categoryMode: "browse",
+    categoryRevision: null,
+    categoryDraft: emptyCategoryDraft(),
+    pendingDelete: null,
+    wbsNameDraft: null,
     filters: { code: "", search: "" },
     dictionaryMode: "browse",
     editingRevision: null,
@@ -743,6 +2379,29 @@ export function mountWorkspaceAdministrationPage(
     udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
+    currencies: [],
+    currencyError: null,
+    currencyMode: "browse",
+    currencyEditingId: null,
+    currencyRevision: null,
+    currencyDraft: defaultCurrencyDraft(),
+    currencyPreviewAmount: "10",
+    currencyConversion: null,
+    security: null,
+    securityError: null,
+    securityScope: "global",
+    securityDraft: defaultSecurityDraft("global"),
+    securityMode: "browse",
+    securitySort: "name",
+    users: null,
+    usersError: null,
+    userGlobalProfiles: [],
+    userFilters: { query: "", status: "", module: "" },
+    userDraft: defaultUserDraft(),
+    userMode: "browse",
+    userSelected: null,
+    userPassword: "",
+    userPasswordConfirm: "",
     audit: [],
     auditError: null,
     busy: false,
@@ -754,6 +2413,9 @@ export function mountWorkspaceAdministrationPage(
     dateDisplay: "gregorian",
     decimalPlaces: 2,
     fiscalYearStartMonth: 1,
+    wbsCategoryName: WBS_CATEGORY_DEFAULT_NAME,
+    viewCurrency: "",
+    passwordPolicyEnabled: false,
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -763,13 +2425,28 @@ export function mountWorkspaceAdministrationPage(
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     render();
-    const [prefs, matrix, dictionaries, periods, audit, udfs] = await Promise.all([
+    const [
+      prefs,
+      matrix,
+      dictionaries,
+      periods,
+      audit,
+      udfs,
+      security,
+      currencies,
+      users,
+      userProfiles,
+    ] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
       loadDictionaries(transport, context, state.filters),
       loadFinancialPeriods(transport, context),
       loadProjectAudit(transport, context),
       loadUdfDefinitions(transport, context, state.udfSubjectArea),
+      loadSecurityProfiles(transport, context, state.securityScope),
+      loadCurrencies(transport, context),
+      loadUsers(transport, context, state.userFilters),
+      loadSecurityProfiles(transport, context, "global"),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -781,6 +2458,15 @@ export function mountWorkspaceAdministrationPage(
       state.codes = dictionaries.data.codes;
     }
     if (periods.ok) state.periods = periods.data;
+    // The currency table is optional for the same reason as the audit trail: a
+    // database that has not run migration step 34 must still open Preferences.
+    if (currencies.ok) {
+      state.currencies = currencies.data;
+      state.currencyError = null;
+    } else {
+      state.currencies = [];
+      state.currencyError = currencies.error.code;
+    }
     // The audit trail is an optional read: an older runtime without the route
     // must not turn the whole Administration page into an error.
     if (audit.ok) {
@@ -800,6 +2486,30 @@ export function mountWorkspaceAdministrationPage(
       state.udfs = [];
       state.udfError = udfs.error.code;
     }
+    // Security profiles are optional for the same reason: a runtime without
+    // migration step 31 must still open Preferences.
+    if (security.ok) {
+      state.security = security.data;
+      state.securityError = null;
+    } else {
+      state.security = null;
+      state.securityError = security.error.code;
+    }
+    // Users is optional for the same reason: a runtime without migration step 32
+    // must still open Preferences instead of blanking the whole page.
+    if (users.ok) {
+      state.users = users.data;
+      state.usersError = null;
+      selectUserFromList();
+    } else {
+      state.users = null;
+      state.usersError = users.error.code;
+    }
+    if (userProfiles.ok) {
+      state.userGlobalProfiles = userProfiles.data.profiles.filter(
+        (profile) => profile.scope === "global",
+      );
+    }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
       state.status = "error";
@@ -808,6 +2518,10 @@ export function mountWorkspaceAdministrationPage(
       state.status = "loaded";
       state.errorCode = null;
     }
+    // A menu command can open the page straight on Admin Categories, so the
+    // tab is read here as well as when it is clicked.
+    if (state.tab === "categories") await loadCategories();
+    if (state.tab === "currencies") await refreshConversion();
     render();
   }
 
@@ -822,8 +2536,191 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
-  async function reloadUdfs(): Promise<void> {
-    const result = await loadUdfDefinitions(transport, context, state.udfSubjectArea);
+  /**
+   * Re-read the §6 p.52 conversion for the amount typed in the dialog.
+   *
+   * The arithmetic is the server's, so the dialog shows the number an amount
+   * really displays and stores as instead of a client-side approximation. An
+   * amount the server refuses just leaves the previous answer out.
+   */
+  async function refreshConversion(): Promise<void> {
+    if (state.currencyError) {
+      state.currencyConversion = null;
+      return;
+    }
+    const result = await convertAmount(transport, context, state.currencyPreviewAmount);
+    state.currencyConversion = result.ok ? result.data : null;
+  }
+
+  /**
+   * Re-read §6 after a write.
+   *
+   * The base row can be re-keyed and a delete can clear the display choice, so
+   * both the table and the preferences come back from the server rather than
+   * being patched locally.
+   */
+  async function reloadCurrencies(): Promise<void> {
+    const result = await loadCurrencies(transport, context);
+    if (result.ok) {
+      state.currencies = result.data;
+      state.currencyError = null;
+    } else {
+      state.currencies = [];
+      state.currencyError = result.error.code;
+    }
+    const prefs = await loadPreferences(transport, context);
+    if (prefs.ok) {
+      state.preferences = prefs.data;
+      preferenceDraft = inputFrom(prefs.data);
+    }
+    await refreshConversion();
+    render();
+  }
+
+  /**
+   * Read the Admin Categories tabs and the selected grid.
+   *
+   * Like the audit trail this is an optional read: a runtime without the
+   * versioned categories routes must still render the rest of the page and say
+   * which contract is missing.
+   */
+  async function loadCategories(): Promise<void> {
+    const tabs = await loadCategoryTabs(transport, context);
+    if (!tabs.ok) {
+      state.categories = [];
+      state.categoryGrid = null;
+      state.categoryError = tabs.error.code;
+      render();
+      return;
+    }
+    state.categories = tabs.data;
+    state.categoryError = null;
+    if (!tabs.data.some((tab) => tab.code === state.categoryCode)) {
+      state.categoryCode = tabs.data[0]?.code ?? "";
+    }
+    await loadCategoryGrid();
+  }
+
+  async function loadCategoryGrid(): Promise<void> {
+    const code = state.categoryCode;
+    if (!code) {
+      state.categoryGrid = null;
+      render();
+      return;
+    }
+    const grid = await loadAdminCategoryGrid(
+      transport,
+      context,
+      code,
+      state.categorySearch,
+    );
+    if (state.categoryCode !== code) {
+      // The operator switched tabs while this read was in flight. The newer
+      // request renders its own grid, so painting this one would show another
+      // category's columns and values under the selected tab (§5 p.43).
+      return;
+    }
+    if (grid.ok && grid.data.tab.code !== code) {
+      state.categoryGrid = null;
+      state.categoryError = GRID_ERROR;
+    } else if (grid.ok) {
+      state.categoryGrid = grid.data;
+      state.categoryError = null;
+    } else {
+      state.categoryGrid = null;
+      state.categoryError = grid.error.code;
+    }
+    render();
+  }
+
+  /** Run one confirmed delete and report what the server removed with it. */
+  async function removeCategoryValue(
+    entryId: string,
+    revision: number,
+    options: { cascadeChildren?: boolean; confirmInUse?: boolean },
+  ): Promise<void> {
+    if (!state.categoryCode) return;
+    state.busy = true;
+    render();
+    const result = await deleteCategoryValue(
+      transport,
+      context,
+      { dictionaryCode: state.categoryCode, entryId, revision },
+      options,
+    );
+    state.busy = false;
+    if (!result.ok) {
+      if (result.error.code === "ADMIN_DICTIONARY_HAS_CHILDREN") {
+        state.pendingDelete = {
+          entryId,
+          label: entryId,
+          reason: "children",
+        };
+      } else if (result.error.code === "ADMIN_DICTIONARY_IN_USE") {
+        state.pendingDelete = { entryId, label: entryId, reason: "in_use" };
+      }
+      notice(
+        "error",
+        `${say("The value was not deleted", "مقدار حذف نشد")} (${result.error.code})`,
+      );
+      render();
+      return;
+    }
+    const extras: string[] = [];
+    if (result.data.childrenRemoved.length) {
+      extras.push(
+        `${result.data.childrenRemoved.length} ${say("children removed", "زیرمجموعه حذف شد")}`,
+      );
+    }
+    for (const [label, count] of Object.entries(result.data.detachedAssignments)) {
+      if (count) extras.push(`${count} ${say(`${label} detached`, `${label} جدا شد`)}`);
+    }
+    notice(
+      "ok",
+      `${say("Category value deleted.", "مقدار دسته حذف شد.")}${extras.length ? ` (${extras.join(", ")})` : ""}`,
+    );
+    await loadCategoryGrid();
+  }
+
+  /**
+   * §5 p.50: the notebook columns live in the grid, so marking a checkbox
+   * writes the entry it belongs to instead of a separate settings form.
+   */
+  async function persistCategoryAttribute(input: HTMLInputElement): Promise<void> {
+    const entryId = input.dataset.adminCatEntry ?? "";
+    const attribute = input.dataset.attrName ?? "";
+    const revision = Number(input.dataset.attrRevision ?? "0");
+    const row = state.categoryGrid?.rows.find((item) => item.entryId === entryId);
+    if (!row || !state.categoryCode || !attribute) return;
+    state.busy = true;
+    render();
+    const result = await saveDictionary(
+      transport,
+      context,
+      {
+        dictionaryCode: state.categoryCode as AdminDictionaryCode,
+        entryId,
+        label: row.label,
+        sequence: row.sequence,
+        isActive: row.isActive,
+        parentEntryId: row.parentEntryId,
+        attributes: { ...row.attributes, [attribute]: input.checked },
+      },
+      revision,
+    );
+    state.busy = false;
+    if (!result.ok) {
+      notice(
+        "error",
+        `${say("The notebook column was not saved", "ستون دفترچه ذخیره نشد")} (${result.error.code})`,
+      );
+    } else {
+      notice("ok", say("Notebook columns saved.", "ستون‌های دفترچه ذخیره شد."));
+    }
+    await loadCategoryGrid();
+  }
+
+  async function reloadUdfs(): Promise<void> {    const result = await loadUdfDefinitions(transport, context, state.udfSubjectArea);
     if (result.ok) {
       state.udfs = result.data;
       state.udfError = null;
@@ -845,11 +2742,80 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  /** p. 74: the account list the window shows is always the server's answer. */
+  function selectUserFromList(): void {
+    const listed =
+      state.users?.users.find((user) => user.userId === state.userSelected) ??
+      state.users?.users[0];
+    if (!listed) {
+      state.userSelected = null;
+      if (state.userMode !== "create") state.userDraft = defaultUserDraft();
+      return;
+    }
+    state.userSelected = listed.userId;
+    if (state.userMode !== "create") {
+      state.userDraft = userDraftOf(listed, state.users?.modules.map((module) => module.key) ?? []);
+    }
+  }
+
+  async function reloadUsers(): Promise<void> {
+    const [result, profiles] = await Promise.all([
+      loadUsers(transport, context, state.userFilters),
+      loadSecurityProfiles(transport, context, "global"),
+    ]);
+    if (profiles.ok) {
+      state.userGlobalProfiles = profiles.data.profiles.filter(
+        (profile) => profile.scope === "global",
+      );
+    }
+    if (result.ok) {
+      state.users = result.data;
+      state.usersError = null;
+      selectUserFromList();
+    } else {
+      state.users = null;
+      state.usersError = result.error.code;
+      notice(
+        "error",
+        `${say("Users were not read", "کاربران خوانده نشد")} (${result.error.code})`,
+      );
+    }
+    render();
+  }
+
+  /** Re-read the profile list; the server's answer is the only source here. */
+  async function reloadSecurity(): Promise<void> {
+    const result = await loadSecurityProfiles(transport, context, state.securityScope);
+    if (result.ok) {
+      state.security = result.data;
+      state.securityError = null;
+      // Keep the draft on the profile the dialog actually shows, so an unsaved
+      // selection is replaced by the stored one after a reload instead of
+      // drifting onto a different profile.
+      if (state.securityMode !== "create") {
+        const shown =
+          result.data.profiles.find(
+            (profile) => profile.profileId === state.securityDraft.profileId,
+          ) ?? result.data.profiles[0];
+        if (shown) state.securityDraft = securityDraftOf(shown);
+      }
+    } else {
+      state.security = null;
+      state.securityError = result.error.code;
+      notice("error", `${say("Security profiles were not read", "پروفایل‌های امنیتی خوانده نشد")} (${result.error.code})`);
+    }
+    render();
+  }
+
   function renderTabs(): string {
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
+      ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
+      ["currencies", "Currencies", "ارزها"],
       ["udfs", "User Defined Fields", "فیلدهای سفارشی"],
+      ["users", "Users", "کاربران"],
+      ["security", "Security Profiles", "پروفایل‌های امنیتی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
       ["audit", "Audit History", "تاریخچهٔ ممیزی"],
@@ -875,9 +2841,21 @@ export function mountWorkspaceAdministrationPage(
       <label>${escapeHtml(say("Date display", "نمایش تاریخ"))}<select name="admin-date-display" ${disabled}><option value="gregorian" ${preferenceDraft.dateDisplay === "gregorian" ? "selected" : ""}>${escapeHtml(say("Gregorian", "میلادی"))}</option><option value="jalali" ${preferenceDraft.dateDisplay === "jalali" ? "selected" : ""}>${escapeHtml(say("Jalali", "شمسی"))}</option></select></label>
       <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${preferenceDraft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Fiscal year starts", "آغاز سال مالی"))}<select name="admin-fiscal-month" ${disabled}>${months.map((value) => `<option value="${value}" ${preferenceDraft.fiscalYearStartMonth === value ? "selected" : ""}>${escapeHtml(say(`Month ${value}`, `ماه ${value}`))}</option>`).join("")}</select></label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
-    <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>`;
+    <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
+    <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
+      preferenceDraft.passwordPolicyEnabled
+        ? say(
+            "With the policy on, a new password needs at least 8 characters including one letter and one digit (p. 59, p. 75). Passwords already set stay valid.",
+            "با سیاست روشن، رمز تازه حداقل ۸ نویسه شامل یک حرف و یک رقم می‌خواهد (ص ۵۹، ۷۵). رمزهای قبلی معتبر می‌مانند.",
+          )
+        : say(
+            "With the policy off, a password is 1-20 characters and case-sensitive (p. 59, p. 75).",
+            "با سیاست خاموش، رمز ۱ تا ۲۰ نویسه و حساس به حروف بزرگ/کوچک است (ص ۵۹، ۷۵).",
+          ),
+    )}</p>`;
   }
 
   function renderDictionaryForm(): string {
@@ -892,6 +2870,113 @@ export function mountWorkspaceAdministrationPage(
     </form>`;
   }
 
+  /**
+   * The Admin Categories dialog of G57530-01 §5 (pp.43-51): one tab per
+   * category, a grid of values, Shift Up/Down for ordering, Shift Right/Left
+   * for the nested risk categories, notebook view columns and the WBS tab that
+   * carries the category's own name.
+   */
+  function renderCategories(): string {
+    const fa = locale.split("-")[0] === "fa";
+    const strip = `<div class="cp-register-tabs" role="tablist" data-admin-category-tabs>${state.categories
+      .map(
+        (item) =>
+          `<button type="button" role="tab" data-admin-cat-tab="${escapeHtml(item.code)}" aria-selected="${item.code === state.categoryCode}" class="${item.code === state.categoryCode ? "is-active" : ""}">${escapeHtml(fa && item.labelFa ? item.labelFa : item.label)}</button>`,
+      )
+      .join("")}</div>`;
+    if (state.categoryError) {
+      return `${strip || ""}<p class="cp-register-notice" role="alert" data-admin-category-error>${escapeHtml(say("Admin Categories are not available", "دسته‌های مدیریتی در دسترس نیستند"))} (${escapeHtml(state.categoryError)})</p>`;
+    }
+    const selected = state.categories.find((item) => item.code === state.categoryCode);
+    if (!selected) {
+      return `${strip}<div class="cp-calendar-empty" data-admin-category-empty>${escapeHtml(say("No administration categories are published by this runtime.", "این محیط هیچ دستهٔ مدیریتی منتشر نکرده است."))}</div>`;
+    }
+    const grid = state.categoryGrid;
+    const tab = grid?.tab ?? selected;
+    const rows = grid?.rows ?? [];
+    const disabled = canAdmin ? "" : "disabled";
+    const attributeHead = tab.attributes
+      .map(
+        (attribute) =>
+          `<th scope="col">${escapeHtml(attribute.toUpperCase())}</th>`,
+      )
+      .join("");
+    const head = `<tr><th scope="col">${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Abbreviation", "مخفف واحد") : say("Value", "مقدار"))}</th><th scope="col">${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Name", "نام واحد") : say("Label", "برچسب"))}</th>${attributeHead}${tab.hasReferences ? `<th scope="col">${escapeHtml(say("In use", "در حال استفاده"))}</th>` : ""}<th scope="col">${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr>`;
+    const body = rows
+      .map((row) => {
+        const cells = tab.attributes
+          .map(
+            (attribute) =>
+              `<td><input type="checkbox" name="admin-cat-attr" data-admin-cat-attr data-admin-cat-entry="${escapeHtml(row.entryId)}" data-attr-name="${escapeHtml(attribute)}" data-attr-revision="${row.revision}" ${row.attributes[attribute] ? "checked" : ""} ${disabled}></td>`,
+          )
+          .join("");
+        const reference = row.referencesKnown
+          ? `${row.referenceCount ?? 0}${(row.referenceCount ?? 0) > 0 ? "" : ` ${escapeHtml(say("free", "بدون استفاده"))}`}`
+          : "—";
+        const commands = canAdmin
+          ? [
+              tab.rename
+                ? `<button type="button" data-admin-cat-edit="${escapeHtml(row.entryId)}">${escapeHtml(say("Rename", "تغییر نام"))}</button>`
+                : "",
+              grid?.movable
+                ? `<button type="button" data-admin-cat-move="up" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Up", "انتقال به بالا"))}</button><button type="button" data-admin-cat-move="down" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Down", "انتقال به پایین"))}</button>`
+                : "",
+              grid?.nestable
+                ? `<button type="button" data-admin-cat-move="right" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Right", "تودرتو"))}</button><button type="button" data-admin-cat-move="left" data-admin-cat-entry="${escapeHtml(row.entryId)}">${escapeHtml(say("Shift Left", "خروج از تودرتو"))}</button>`
+                : "",
+              tab.delete
+                ? `<button type="button" data-admin-cat-delete="${escapeHtml(row.entryId)}">${escapeHtml(say("Delete", "حذف"))}</button>`
+                : "",
+            ].join("")
+          : "";
+        return `<tr data-admin-cat-row data-entry="${escapeHtml(row.entryId)}" data-revision="${row.revision}" data-children="${row.childCount}" data-refs="${row.referenceCount ?? ""}" style="padding-inline-start:${row.depth * 14}px"><td><strong>${"　".repeat(row.depth)}${escapeHtml(row.entryId)}</strong></td><td>${escapeHtml(row.label)}</td>${cells}${tab.hasReferences ? `<td data-admin-cat-refs="${escapeHtml(row.entryId)}">${reference}</td>` : ""}<td>${row.revision}</td><td>${commands}</td></tr>`;
+      })
+      .join("");
+    const table = rows.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table" data-admin-category-grid><thead>${head}</thead><tbody>${body}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-category-empty>${escapeHtml(say("This category has no values yet.", "این دسته هنوز مقداری ندارد."))}</div>`;
+    const editing = state.categoryMode === "edit";
+    const draft = state.categoryDraft;
+    const attributeBoxes = tab.attributes
+      .map(
+        (attribute) =>
+          `<label class="cp-report-field"><input type="checkbox" name="admin-cat-draft-attr" data-draft-attr="${escapeHtml(attribute)}" ${draft.attributes[attribute] ? "checked" : ""}> ${escapeHtml(attribute.toUpperCase())}</label>`,
+      )
+      .join("");
+    const valueForm =
+      canAdmin && tab.create
+        ? `<form data-admin-cat-form class="cp-expense-fields" data-admin-category-form>
+      <label>${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Abbreviation", "مخفف واحد") : say("Value", "مقدار"))}<input name="admin-cat-entry-id" value="${escapeHtml(draft.entryId)}" ${editing ? "readonly" : ""} maxlength="20"></label>
+      <label>${escapeHtml(tab.code === "unit_of_measure" ? say("Unit Name", "نام واحد") : say("Label", "برچسب"))}<input name="admin-cat-label" value="${escapeHtml(draft.label)}" maxlength="80"></label>
+      ${attributeBoxes}
+      <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save value", "ذخیره مقدار") : say("Add value", "افزودن مقدار"))}</button>${editing ? `<button type="button" data-admin-action="cancel-cat">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
+    </form>`
+        : "";
+    const wbsForm =
+      tab.renameableCategory && canAdmin
+        ? `<form data-admin-wbs-form class="cp-expense-fields">
+      <label>${escapeHtml(say("WBS category name", "نام دستهٔ WBS"))}<input name="admin-wbs-name" value="${escapeHtml(state.wbsNameDraft ?? state.preferences?.wbsCategoryName ?? WBS_CATEGORY_DEFAULT_NAME)}" maxlength="40"></label>
+      <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Rename category", "تغییر نام دسته"))}</button></div>
+    </form>`
+        : "";
+    const confirm = state.pendingDelete
+      ? `<p class="cp-calendar-notice" data-admin-cat-confirm role="status">${escapeHtml(
+          state.pendingDelete.reason === "children"
+            ? say(
+                `Deleting ${state.pendingDelete.label} deletes all its children and their assignments. Continue?`,
+                `حذف ${state.pendingDelete.label} همهٔ زیرمجموعه‌ها و انتساب‌هایشان را حذف می‌کند. ادامه می‌دهید؟`,
+              )
+            : say(
+                `${state.pendingDelete.label} is still in use. The value is removed from the records that use it, but those records remain. Continue?`,
+                `${state.pendingDelete.label} هنوز در حال استفاده است. مقدار از رکوردهای استفاده‌کننده حذف می‌شود ولی خود رکورد می‌ماند. ادامه می‌دهید؟`,
+              ),
+        )}<button type="button" data-admin-cat-confirm="yes">${escapeHtml(say("Yes", "بله"))}</button><button type="button" data-admin-cat-confirm="no">${escapeHtml(say("No", "خیر"))}</button></p>`
+      : "";
+    const filters = `<div class="cp-register-filters"><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-cat-search" value="${escapeHtml(state.categorySearch)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label><span data-admin-cat-count>${rows.length} ${escapeHtml(say("values", "مقادیر"))}</span></div>`;
+    return `${strip}${filters}${wbsForm}${confirm}${valueForm}${table}
+      <p class="cp-register-notice">${escapeHtml(say("Values keep their identity when they are renamed: assignments follow the value, so a rename here reaches every section that uses it.", "مقدارها هویت خود را در تغییر نام نگه می‌دارند: انتساب‌ها با مقدار می‌مانند، پس تغییر نام اینجا به همهٔ بخش‌های استفاده‌کننده می‌رسد."))}</p>`;
+  }
+
   function renderDictionaries(): string {
     const rows = state.entries
       .map(
@@ -903,6 +2988,93 @@ export function mountWorkspaceAdministrationPage(
       ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Entry", "ورودی"))}</th><th>${escapeHtml(say("Dictionary", "فهرست"))}</th><th>${escapeHtml(say("Sequence", "ترتیب"))}</th><th>${escapeHtml(say("Active", "فعال"))}</th><th>${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-dict-empty>${escapeHtml(say("No dictionary entries match the current filters.", "هیچ ورودی فهرستی با پالایه‌های جاری مطابقت ندارد."))}</div>`;
     return `${renderDictionaryForm()}${body}`;
+  }
+
+  /**
+   * The General and Appearance tabs §6 p.52 describes for a currency row.
+   *
+   * The Base check box is read-only here on purpose: the same page states "You
+   * cannot mark or clear this check box", and the guide changes the base currency
+   * by reconfiguring its row instead.
+   */
+  function renderCurrencyForm(): string {
+    const editing = state.currencyMode === "edit";
+    const draft = state.currencyDraft;
+    const disabled = state.busy ? "disabled" : "";
+    const separators = (name: string, values: readonly string[], current: string) =>
+      `<select name="${name}" ${disabled}>${values
+        .map(
+          (value) =>
+            `<option value="${escapeHtml(value)}" ${current === value ? "selected" : ""}>${escapeHtml(
+              value === " " ? say("space", "فاصله") : value,
+            )}</option>`,
+        )
+        .join("")}</select>`;
+    return `<form data-admin-currency-form class="cp-expense-fields">
+      <fieldset class="cp-admin-currency-general"><legend>${escapeHtml(say("General", "عمومی"))}</legend>
+        <label>${escapeHtml(say("ID", "شناسه"))}<input name="admin-cur-id" maxlength="3" value="${escapeHtml(draft.currencyId)}" ${disabled} placeholder="${escapeHtml(say("EUR", "EUR"))}"></label>
+        <label>${escapeHtml(say("Name", "نام"))}<input name="admin-cur-name" maxlength="60" value="${escapeHtml(draft.name)}" ${disabled}></label>
+        <label>${escapeHtml(say("Symbol", "نماد"))}<input name="admin-cur-symbol" maxlength="6" value="${escapeHtml(draft.symbol)}" ${disabled} placeholder="$"></label>
+        <label>${escapeHtml(say("Exchange rate", "نرخ تبدیل"))}<input name="admin-cur-rate" inputmode="decimal" value="${escapeHtml(draft.exchangeRate)}" ${disabled}></label>
+        <label class="cp-report-field"><input type="checkbox" name="admin-cur-base" ${draft.isBase ? "checked" : ""} disabled> ${escapeHtml(say("Base currency", "ارز پایه"))}<span>${escapeHtml(say("Rate is always 1.0", "نرخ همیشه ۱٫۰ است"))}</span></label>
+      </fieldset>
+      <fieldset class="cp-admin-currency-appearance"><legend>${escapeHtml(say("Appearance", "نمایش"))}</legend>
+        <label>${escapeHtml(say("Decimal separator", "جداکننده اعشار"))}${separators("admin-cur-decimal-separator", CURRENCY_DECIMAL_SEPARATORS, draft.decimalSeparator)}</label>
+        <label>${escapeHtml(say("Thousands separator", "جداکننده هزارگان"))}${separators("admin-cur-thousands-separator", CURRENCY_THOUSANDS_SEPARATORS, draft.thousandsSeparator)}</label>
+        <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-cur-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${draft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+        <label>${escapeHtml(say("Positive/Negative", "مثبت/منفی"))}<select name="admin-cur-format" ${disabled}>${CURRENCY_NEGATIVE_FORMATS.map((value) => `<option value="${value}" ${draft.negativeFormat === value ? "selected" : ""}>${escapeHtml(say(value === "minus" ? "-123 (minus sign)" : value === "parentheses" ? "(123) (parentheses)" : "123- (trailing minus)", value === "minus" ? "-۱۲۳ (علامت منفی)" : value === "parentheses" ? "(۱۲۳) (پرانتز)" : "۱۲۳- (منفی انتهایی)"))}</option>`).join("")}</select></label>
+      </fieldset>
+      <div class="cp-calendar-panel-actions">
+        <button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save currency", "ذخیره ارز") : say("Add currency", "افزودن ارز"))}</button>
+        <button type="button" data-admin-currency-cancel>${escapeHtml(say("Cancel", "لغو"))}</button>
+      </div>
+    </form>`;
+  }
+
+  /**
+   * The Admin, Currencies window of G57530-01 §6 (printed pp. 52-53): one base
+   * row and its view currencies, their rates and appearance, and the display
+   * choice that turns a stored base amount into the view currency.
+   */
+  function renderCurrencies(): string {
+    if (state.currencyError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-currency-error>${escapeHtml(say("The currency table is not available", "جدول ارز در دسترس نیست"))} (${escapeHtml(state.currencyError)})</p>`;
+    }
+    const preferences = state.preferences;
+    const view = preferences?.viewCurrency ?? "";
+    const rows = state.currencies
+      .map(
+        (currency) =>
+          `<tr data-admin-currency-row data-currency="${escapeHtml(currency.currencyId)}" data-base="${currency.isBase ? "1" : ""}"><td><strong>${escapeHtml(currency.currencyId)}</strong>${currency.currencyId === view ? `<br><span>${escapeHtml(say("displayed in", "نمایش به"))}</span>` : ""}</td><td>${escapeHtml(currency.name)}</td><td>${escapeHtml(currency.symbol)}</td><td>${escapeHtml(currency.exchangeRate)}</td><td>${currency.isBase ? escapeHtml(say("Yes", "بله")) : escapeHtml(say("No", "خیر"))}</td><td>${escapeHtml(`0${currency.decimalSeparator}1`)}</td><td>${escapeHtml(say(currency.negativeFormat === "minus" ? "-x" : currency.negativeFormat === "parentheses" ? "(x)" : "x-", currency.negativeFormat === "minus" ? "-x" : currency.negativeFormat === "parentheses" ? "(x)" : "x-"))}</td><td>${currency.revision}</td><td>${canAdmin ? `<button type="button" data-admin-currency-edit="${escapeHtml(currency.currencyId)}">${escapeHtml(say(currency.isBase ? "Reconfigure" : "Edit", currency.isBase ? "بازپیکاری" : "ویرایش"))}</button>${currency.isBase ? "" : `<button type="button" data-admin-currency-delete="${escapeHtml(currency.currencyId)}">${escapeHtml(say("Delete", "حذف"))}</button>`}` : ""}</td></tr>`,
+      )
+      .join("");
+    const table = state.currencies.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table" data-admin-currency-table><thead><tr><th>${escapeHtml(say("ID", "شناسه"))}</th><th>${escapeHtml(say("Name", "نام"))}</th><th>${escapeHtml(say("Symbol", "نماد"))}</th><th>${escapeHtml(say("Rate", "نرخ"))}</th><th>${escapeHtml(say("Base", "پایه"))}</th><th>${escapeHtml(say("Decimal", "اعشار"))}</th><th>${escapeHtml(say("Negative", "منفی"))}</th><th>${escapeHtml(say("Revision", "نسخه"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-currency-empty>${escapeHtml(say("The currency table has not been read yet.", "جدول ارز هنوز خوانده نشده است."))}</div>`;
+    const base = state.currencies.find((currency) => currency.isBase);
+    const conversion = state.currencyConversion;
+    return `<div class="cp-register-filters"><label>${escapeHtml(say("Display amounts in", "نمایش مبالغ به"))}<select name="admin-currency-view" ${canAdmin ? "" : "disabled"}><option value="">${escapeHtml(say(`Base currency (${base?.currencyId ?? preferences?.currency ?? "USD"})`, `ارز پایه (${base?.currencyId ?? preferences?.currency ?? "USD"})`))}</option>${state.currencies
+      .filter((currency) => !currency.isBase)
+      .map(
+        (currency) =>
+          `<option value="${escapeHtml(currency.currencyId)}" ${view === currency.currencyId ? "selected" : ""}>${escapeHtml(`${currency.currencyId} — ${currency.name}`)}</option>`,
+      )
+      .join("")}</select></label><label>${escapeHtml(say("Check an amount", "بررسی یک مبلغ"))}<input name="admin-currency-amount" inputmode="decimal" value="${escapeHtml(state.currencyPreviewAmount)}"></label>${canAdmin ? `<button type="button" data-admin-action="new-currency">${escapeHtml(say("New currency", "ارز جدید"))}</button>` : ""}</div>
+    ${
+      conversion
+        ? `<p class="cp-register-notice" data-admin-currency-conversion>${escapeHtml(
+            // The symbol is already inside display_text, which is the server's own
+            // rendering of rate, separators, decimals and negative format.
+            say(
+              `${conversion.amount} ${conversion.baseCurrency} displays as ${conversion.displayText}. An amount entered as ${conversion.amount} ${conversion.currencyId} stores as ${conversion.storedAmount} ${conversion.baseCurrency}.`,
+              `${conversion.amount} ${conversion.baseCurrency} به ${conversion.displayText} نمایش داده می‌شود. مبلغی که به صورت ${conversion.amount} ${conversion.currencyId} وارد شود به ${conversion.storedAmount} ${conversion.baseCurrency} ذخیره می‌شود.`,
+            ),
+          )}</p>`
+        : ""
+    }
+    ${state.currencyMode === "browse" ? "" : renderCurrencyForm()}
+    ${table}
+    <p class="cp-register-notice">${escapeHtml(say("The base currency keeps the rate 1.0 and is reconfigured rather than deleted. Only an administrator with the Add/Edit/Delete Currencies privilege can change this table.", "ارز پایه نرخ ۱٫۰ را نگه می‌دارد و به‌جای حذف، بازپیکاری می‌شود. فقط مدیری با اختیار افزودن/ویرایش/حذف ارز می‌تواند این جدول را تغییر دهد."))}</p>`;
   }
 
   function renderUdfs(): string {
@@ -938,6 +3110,268 @@ export function mountWorkspaceAdministrationPage(
       : `<div class="cp-calendar-empty" data-admin-udf-empty>${escapeHtml(say("No user-defined fields are defined for this subject area.", "هیچ فیلد سفارشی برای این حوزهٔ موضوع تعریف نشده است."))}</div>`;
     return `<label class="cp-register-notice">${escapeHtml(say("Definitions are stored per project revision through the versioned field registry. Only a project administrator can change them.", "تعریف‌ها برای هر نسخهٔ پروژه در ثبت نسخه‌دار فیلد ذخیره می‌شوند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</label>
       ${form}${body}`;
+  }
+
+  /**
+   * The Security Profiles dialog (G57530-01 pp. 76-78).
+   *
+   * Left: the profile list with Add, Delete, Name and the Default checkbox.
+   * Right: the privilege options of the selected profile, grouped as the guide
+   * groups them and carrying its page reference, so a row can be checked against
+   * the printed definition. The locked Admin/Project Superuser pair is shown
+   * complete and uneditable (p. 61).
+   */
+  function renderSecurity(): string {
+    if (state.securityError && !state.security) {
+      return `<p class="cp-register-notice" role="alert" data-admin-security-error>${escapeHtml(say("Security profiles are not available in this workspace", "پروفایل‌های امنیتی در این محیط در دسترس نیست"))} (${escapeHtml(state.securityError)})</p>`;
+    }
+    const view = state.security;
+    if (!view) {
+      return `<div class="cp-calendar-empty">${escapeHtml(say("Reading security profiles…", "در حال خواندن پروفایل‌های امنیتی…"))}</div>`;
+    }
+    const scopeSwitch = (["global", "project"] as SecurityScope[])
+      .map(
+        (scope) =>
+          `<button type="button" data-admin-security-scope="${scope}" aria-pressed="${view.scope === scope}" class="${view.scope === scope ? "is-active" : ""}">${escapeHtml(scope === "global" ? say("Global Profiles", "پروفایل‌های جهانی") : say("Project Profiles", "پروفایل‌های پروژه"))}</button>`,
+      )
+      .join("");
+    // "Add" opens an empty profile, so the grid must describe the draft rather
+    // than fall back to the first (locked, shipped) row of the list.
+    const creating = state.securityMode === "create";
+    const selected = creating
+      ? undefined
+      : view.profiles.find((profile) => profile.profileId === state.securityDraft.profileId) ??
+        view.profiles[0];
+    const draftIsSelected = creating || state.securityDraft.profileId === selected?.profileId;
+    const checked = new Set(
+      draftIsSelected
+        ? state.securityDraft.privileges
+        : selected
+          ? selected.privileges
+          : [],
+    );
+    const listItems = view.profiles
+      .map(
+        (profile) =>
+          `<li><button type="button" data-admin-security-profile="${escapeHtml(profile.profileId)}" aria-current="${profile.profileId === selected?.profileId}" class="${profile.profileId === selected?.profileId ? "is-active" : ""}">${escapeHtml(profile.name)}${profile.isDefault ? ` <span>${escapeHtml(say("default", "پیش‌فرض"))}</span>` : ""}${profile.isBuiltin ? ` <span>${escapeHtml(say("locked", "قفل"))}</span>` : ""}${profile.assignedUsers ? ` <span>${profile.assignedUsers} ${escapeHtml(say("users", "کاربر"))}</span>` : ""}</button></li>`,
+      )
+      .join("");
+    const locked = !view.canEdit || (!creating && !selected?.editable);
+    const uneditable = !creating && !selected?.editable;
+    // A new profile needs a name before the server will accept it (p. 76); an
+    // existing one is editable only when it is not shipped and the caller holds
+    // Add/Edit/Delete Security Profiles (p. 63).
+    const canSave =
+      view.canEdit &&
+      (creating ? Boolean(state.securityDraft.name.trim()) : Boolean(selected?.editable));
+    const blocked = missingPrivilegePrerequisites(view.privileges, checked);
+    // A box is ticked "by itself" only when no other selection drags it in. The
+    // guide words those rows as "This privilege also selects …" (p. 63), so the
+    // dialog marks them instead of leaving an unexplained check.
+    const impliedByOthers = (key: string): boolean => {
+      const without = new Set(checked);
+      without.delete(key);
+      return autoSelectedPrivileges(view.privileges, without).has(key);
+    };
+    const labelOf = (privilege: SecurityPrivilege): string =>
+      locale.split("-")[0] === "fa" && privilege.labelFa ? privilege.labelFa : privilege.label;
+    const blockedKeys = new Map(
+      blocked.map((item) => [item.privilege.key, item.requires.map(labelOf).join(", ")]),
+    );
+    const ordered = view.privileges.slice().sort((left, right) => {
+      if (state.securitySort === "selected") {
+        const rank = (key: string): number => (checked.has(key) ? 0 : 1);
+        if (rank(left.key) !== rank(right.key)) return rank(left.key) - rank(right.key);
+      }
+      return labelOf(left).localeCompare(labelOf(right));
+    });
+    const groupOf = new Map<string, SecurityPrivilege[]>();
+    for (const privilege of ordered) {
+      const bucket = groupOf.get(privilege.group) ?? [];
+      bucket.push(privilege);
+      groupOf.set(privilege.group, bucket);
+    }
+    const groups = view.groups
+      .filter((group) => groupOf.has(group))
+      .map((group) => {
+        const rows = (groupOf.get(group) ?? [])
+          .map((privilege) => {
+            const isSet = checked.has(privilege.key);
+            const implied = isSet && impliedByOthers(privilege.key);
+            const blockedBy = blockedKeys.get(privilege.key);
+            return `<label class="cp-priv-row" data-admin-priv-row="${escapeHtml(privilege.key)}"${blockedBy ? ` data-admin-priv-blocked="${escapeHtml(blockedBy)}"` : ""} title="${escapeHtml(blockedBy ? `${say("Requires", "پیش‌نیاز")}: ${blockedBy}` : privilege.summary)} · p. ${privilege.page}">
+              <input type="checkbox" data-admin-privilege="${escapeHtml(privilege.key)}" ${isSet ? "checked" : ""} ${locked ? "disabled" : ""}>
+              <span>${escapeHtml(labelOf(privilege))}</span>
+              ${implied ? `<em>${escapeHtml(say("also selected", "انتخاب خودکار"))}</em>` : ""}
+              <code>p. ${privilege.page}</code>
+            </label>`;
+          })
+          .join("");
+        return `<section class="cp-priv-group"><h4>${escapeHtml(group)}</h4>${rows}</section>`;
+      })
+      .join("");
+    const nameValue = draftIsSelected ? state.securityDraft.name : (selected?.name ?? "");
+    const defaultValue = draftIsSelected
+      ? state.securityDraft.isDefault
+      : (selected?.isDefault ?? false);
+    const actions = `<div class="cp-calendar-panel-actions">
+        <button type="button" data-admin-action="new-profile" ${view.canEdit ? "" : "disabled"}>${escapeHtml(say("Add", "افزودن"))}</button>
+        <button type="submit" ${!canSave || state.busy ? "disabled" : ""}>${creating ? escapeHtml(say("Add profile", "افزودن پروفایل")) : escapeHtml(say("Save privileges", "ذخیرهٔ دسترسی‌ها"))}</button>
+        <button type="button" data-admin-security-delete="${escapeHtml(selected?.profileId ?? "")}" ${!view.canEdit || !selected?.editable || creating ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button>
+        ${creating ? `<button type="button" data-admin-action="cancel-profile">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}
+        <span data-admin-privilege-count>${checked.size} / ${view.privileges.length}</span>
+      </div>`;
+    const blockedNotice = blocked.length
+      ? `<p class="cp-register-notice" role="alert" data-admin-privilege-blocked>${escapeHtml(
+          say(
+            "You must assign these privileges before you can select the marked ones",
+            "پیش از انتخاب گزینه‌های نشان‌دار باید این دسترسی‌ها را اختصاص دهید",
+          ),
+        )}: ${escapeHtml(blocked.map((item) => `${item.privilege.label} ← ${item.requires.map(labelOf).join(", ")}`).join(" · "))}</p>`
+      : "";
+    const appliedNotice = `<p class="cp-register-notice" data-admin-security-applied>${escapeHtml(
+      say(
+        `Applied to your session: ${view.effective.length} privilege(s) from ${view.assigned.length ? "the assigned profile" : `the default profile "${view.profiles.find((profile) => profile.isDefault)?.name ?? "—"}"`}`,
+        `اعمال‌شده برای نشست شما: ${view.effective.length} دسترسی از ${view.assigned.length ? "پروفایل اختصاص‌یافته" : `پروفایل پیش‌فرض «${view.profiles.find((profile) => profile.isDefault)?.name ?? "—"}»`}`,
+      ),
+    )}</p>`;
+    return `<div class="cp-register-filters" role="group" aria-label="${escapeHtml(say("Profile scope", "دامنهٔ پروفایل"))}">${scopeSwitch}
+        <button type="button" data-admin-action="sort-privileges" aria-pressed="${state.securitySort === "selected"}">${escapeHtml(say("Sort by privileges", "مرتب‌سازی بر اساس دسترسی"))}</button>
+      </div>
+      ${uneditable && selected ? `<p class="cp-register-notice">${escapeHtml(say(`"${selected.name}" is shipped by the product and cannot be edited; apply it to a user instead.`, `«${selected.name}» محصولی است و قابل ویرایش نیست؛ آن را به کاربر اختصاص دهید.`))}</p>` : ""}
+      ${blockedNotice}
+      ${appliedNotice}
+      <div class="cp-security-layout">
+        <div class="cp-security-list"><h4>${escapeHtml(say("Profiles", "پروفایل‌ها"))}</h4><ul class="cp-security-profiles" data-admin-security-list>${listItems}</ul></div>
+        <form data-admin-profile-form class="cp-security-detail">
+          <label>${escapeHtml(say("Name", "نام"))}<input name="admin-profile-name" value="${escapeHtml(nameValue)}" maxlength="80" ${locked ? "disabled" : ""}></label>
+          <label class="cp-check"><input type="checkbox" name="admin-profile-default" ${defaultValue ? "checked" : ""} ${locked ? "disabled" : ""}> ${escapeHtml(say("Default", "پیش‌فرض"))}</label>
+          ${actions}
+          <div class="cp-privilege-grid" data-admin-privilege-grid>${groups}</div>
+        </form>
+      </div>`;
+  }
+
+  /**
+   * Admin > Users (pp. 73-76).
+   *
+   * The reference software puts one dialog per account with General, Contact,
+   * Global Access, Project Access and Module Access tabs plus the Add, Delete,
+   * Password and Count buttons, so this panel keeps that shape: the list on the
+   * left, one tabbed form on the right, and the Count figure the guide prints from
+   * the same window (p. 74).
+   */
+  function renderUsers(): string {
+    if (state.usersError && !state.users) {
+      return `<p class="cp-register-notice" role="alert" data-admin-users-error>${escapeHtml(say("The user directory is not available in this workspace", "فهرست کاربران در این محیط در دسترس نیست"))} (${escapeHtml(state.usersError)})</p>`;
+    }
+    const view = state.users;
+    if (!view) {
+      return `<div class="cp-calendar-empty">${escapeHtml(say("Reading users…", "در حال خواندن کاربران…"))}</div>`;
+    }
+    const creating = state.userMode === "create";
+    const selected = creating
+      ? undefined
+      : view.users.find((user) => user.userId === state.userSelected) ?? view.users[0];
+    const draftShowsSelected = creating || state.userDraft.userId === selected?.userId;
+    const draft = draftShowsSelected ? state.userDraft : selected ? userDraftOf(selected, view.modules.map((module) => module.key)) : defaultUserDraft();
+    const editable = view.canEditUsers && !selected?.isProtected;
+    const locked = creating ? !view.canEditUsers : !editable;
+    const labelOf = (module: { key: string; labelEn: string; labelFa: string }): string =>
+      locale.split("-")[0] === "fa" && module.labelFa ? module.labelFa : module.labelEn;
+    const listItems = view.users
+      .map((user) => {
+        const badges = [
+          user.status === "inactive" ? `<span>${escapeHtml(say("inactive", "غیرفعال"))}</span>` : "",
+          user.isProtected ? `<span>${escapeHtml(say("owner", "مالک"))}</span>` : "",
+          user.userId === view.currentUserId ? `<span>${escapeHtml(say("you", "شما"))}</span>` : "",
+        ].join("");
+        return `<li><button type="button" data-admin-user="${escapeHtml(user.userId)}" aria-current="${user.userId === selected?.userId && !creating}" class="${user.userId === selected?.userId && !creating ? "is-active" : ""}">${escapeHtml(user.personalName || user.loginName)} <span class="cp-user-login">${escapeHtml(user.loginName)}</span>${badges}</button></li>`;
+      })
+      .join("");
+    const moduleBoxes = view.modules
+      .map(
+        (module) =>
+          `<label class="cp-priv-row" title="${escapeHtml(say("Module Access", "دسترسی به ماژول"))} · p. ${module.page}">
+            <input type="checkbox" data-admin-user-module="${escapeHtml(module.key)}" ${draft.modules.includes(module.key) ? "checked" : ""} ${locked ? "disabled" : ""}>
+            <span>${escapeHtml(labelOf(module))}</span><code>p. ${module.page}</code>
+          </label>`,
+      )
+      .join("");
+    const profiles = state.userGlobalProfiles;
+    const globalProfiles = profiles.filter((profile) => profile.scope === "global");
+    const defaultProfile = globalProfiles.find((profile) => profile.isDefault);
+    const profileOptions = `<option value="">${escapeHtml(
+      defaultProfile
+        ? say(`Default — ${defaultProfile.name}`, `پیش‌فرض — ${defaultProfile.name}`)
+        : say("Default", "پیش‌فرض"),
+    )}</option>${globalProfiles
+      .map(
+        (profile) =>
+          `<option value="${escapeHtml(profile.profileId)}" ${draft.globalProfileId === profile.profileId ? "selected" : ""}>${escapeHtml(profile.name)}</option>`,
+      )
+      .join("")}`;
+    const nameOfProfile = (profileId: string | null): string =>
+      globalProfiles.find((profile) => profile.profileId === profileId)?.name ??
+      (profileId || "—");
+    const counts = view.modules
+      .map((module) => {
+        const entry = view.counts[module.key] ?? { total: 0, loginNames: [] };
+        return `<div class="cp-user-count-row" data-admin-user-count="${escapeHtml(module.key)}"><strong>${escapeHtml(labelOf(module))}</strong>: ${entry.total}${entry.loginNames.length ? ` — ${escapeHtml(entry.loginNames.join(", "))}` : ""}</div>`;
+      })
+      .join("");
+    // p. 73: the Add dialog collects the password twice. p. 75: the Password
+    // button changes it on an existing account, with the same rule applied.
+    const passwordFields = `<h4>${escapeHtml(creating ? say("Password", "رمز") : say("Change Password", "تغییر رمز"))}</h4>
+        <label>${escapeHtml(say("Password", "رمز"))}<input type="password" name="admin-user-password" autocomplete="new-password" maxlength="64" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Confirm Password", "تأیید رمز"))}<input type="password" name="admin-user-password-confirm" autocomplete="new-password" maxlength="64" ${locked ? "disabled" : ""}></label>
+        <p class="cp-register-notice" data-admin-user-password-hint>${escapeHtml(
+          view.passwordPolicy.enabled
+            ? say("At least 8 characters, with one letter and one digit (p. 59).", "حداقل ۸ نویسه شامل یک حرف و یک رقم (ص ۵۹).")
+            : say("1-20 characters, case-sensitive (p. 59).", "۱ تا ۲۰ نویسه، حساس به حروف (ص ۵۹)."),
+        )}</p>`;
+    const saveLabel = creating ? say("Add user", "افزودن کاربر") : say("Save user", "ذخیره کاربر");
+    return `<div class="cp-security-layout cp-users-layout">
+      <div class="cp-security-list">
+        <div class="cp-register-filters cp-user-filters">
+          <label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-user-search" value="${escapeHtml(state.userFilters.query)}" placeholder="${escapeHtml(say("Login or name", "نام کاربری یا نام"))}"></label>
+          <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-user-status"><option value="">${escapeHtml(say("All", "همه"))}</option><option value="active" ${state.userFilters.status === "active" ? "selected" : ""}>${escapeHtml(say("Active", "فعال"))}</option><option value="inactive" ${state.userFilters.status === "inactive" ? "selected" : ""}>${escapeHtml(say("Inactive", "غیرفعال"))}</option></select></label>
+          <label>${escapeHtml(say("Module", "ماژول"))}<select name="admin-user-module-filter"><option value="">${escapeHtml(say("All", "همه"))}</option>${view.modules.map((module) => `<option value="${escapeHtml(module.key)}" ${state.userFilters.module === module.key ? "selected" : ""}>${escapeHtml(labelOf(module))}</option>`).join("")}</select></label>
+        </div>
+        <ul class="cp-security-profiles" data-admin-user-list>${listItems || `<li class="cp-calendar-empty">${escapeHtml(say("No user matches this filter", "کاربری با این فیلتر نیست"))}</li>`}</ul>
+        <div class="cp-calendar-panel-actions">
+          <button type="button" data-admin-action="new-user" ${view.canEditUsers ? "" : "disabled"}>${escapeHtml(say("Add", "افزودن"))}</button>
+          <button type="button" data-admin-user-delete="${escapeHtml(selected?.userId ?? "")}" ${editable && selected && selected.userId !== view.currentUserId ? "" : "disabled"}>${escapeHtml(say("Delete", "حذف"))}</button>
+          <button type="button" data-admin-user-password="${escapeHtml(selected?.userId ?? "")}" ${editable && selected ? "" : "disabled"}>${escapeHtml(say("Password", "رمز"))}</button>
+        </div>
+        <div class="cp-user-counts" data-admin-user-counts>${counts}</div>
+      </div>
+      ${selected?.isProtected ? `<p class="cp-register-notice" role="status" data-admin-user-protected>${escapeHtml(say("The platform owner's account is not managed from this window; its password, email, status, modules and profile cannot be changed here.", "حساب مالک پلتفرم از این پنجره مدیریت نمی‌شود؛ رمز، رایانامه، وضعیت، ماژول‌ها و پروفایل آن اینجا تغییر نمی‌کند."))}</p>` : ""}
+      <form data-admin-user-form class="cp-security-detail">
+        <h4>${escapeHtml(say("General", "عمومی"))}</h4>
+        <label>${escapeHtml(say("Login Name", "نام کاربری"))}<input name="admin-user-login" value="${escapeHtml(draft.loginName)}" maxlength="255" ${creating ? "" : "readonly"} ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Personal Name", "نام نمایشی"))}<input name="admin-user-name" value="${escapeHtml(draft.personalName)}" maxlength="100" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-user-state" ${locked ? "disabled" : ""}><option value="active" ${draft.status === "active" ? "selected" : ""}>${escapeHtml(say("Active", "فعال"))}</option><option value="inactive" ${draft.status === "inactive" ? "selected" : ""}>${escapeHtml(say("Inactive", "غیرفعال"))}</option></select></label>
+        <h4>${escapeHtml(say("Contact", "تماس"))}</h4>
+        <label>${escapeHtml(say("Email", "رایانامه"))}<input name="admin-user-email" type="email" value="${escapeHtml(draft.email)}" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Office Phone", "تلفن دفتر"))}<input name="admin-user-phone" maxlength="30" value="${escapeHtml(draft.officePhone)}" ${locked ? "disabled" : ""}></label>
+        <label>${escapeHtml(say("Resource ID", "شناسه منبع"))}<input name="admin-user-resource" maxlength="64" value="${escapeHtml(draft.calendarResourceId)}" ${locked ? "disabled" : ""}></label>
+        <h4>${escapeHtml(say("Module Access", "دسترسی به ماژول"))}</h4>
+        <div class="cp-privilege-grid" data-admin-user-modules>${moduleBoxes}</div>
+        <h4>${escapeHtml(say("Global Access", "دسترسی جهانی"))}</h4>
+        <label>${escapeHtml(say("Global Profile", "پروفایل جهانی"))}<select name="admin-user-profile" ${locked ? "disabled" : ""}>${profileOptions || `<option value="">${escapeHtml(say("No profile", "پروفایلی نیست"))}</option>`}</select></label>
+        <p class="cp-register-notice">${escapeHtml(say("Effective privileges are applied as soon as the profile is saved.", "دسترسی‌های مؤثر بلافاصله پس از ذخیرهٔ پروفایل اعمال می‌شوند."))} ${selected ? `— ${escapeHtml(nameOfProfile(selected.globalProfileId))}` : ""}</p>
+        <h4>${escapeHtml(say("Resource Access", "دسترسی به منبع"))}</h4>
+        <label class="cp-check"><input type="checkbox" name="admin-user-all-resources" ${draft.resourceAllAccess ? "checked" : ""} ${locked ? "disabled" : ""}> ${escapeHtml(say("All Resource Access", "دسترسی به همهٔ منابع"))}</label>
+        <label>${escapeHtml(say("Resource Nodes", "گره‌های منبع"))}<input name="admin-user-nodes" value="${escapeHtml(draft.resourceNodes.join(", "))}" ${locked ? "disabled" : ""}></label>
+        ${passwordFields}
+        <div class="cp-calendar-panel-actions">
+          <button type="submit" ${locked || state.busy ? "disabled" : ""}>${escapeHtml(saveLabel)}</button>
+          ${creating ? `<button type="button" data-admin-action="cancel-user">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}
+          <span data-admin-user-meta>${selected ? `${escapeHtml(say("Revision", "نسخه"))} ${selected.revision}` : ""}</span>
+        </div>
+      </form>
+    </div>`;
   }
 
   function renderMatrix(): string {
@@ -1012,15 +3446,23 @@ export function mountWorkspaceAdministrationPage(
     const body =
       state.tab === "preferences"
         ? renderPreferences()
-        : state.tab === "dictionaries"
+        : state.tab === "categories"
+          ? renderCategories()
+          : state.tab === "dictionaries"
           ? renderDictionaries()
+          : state.tab === "currencies"
+          ? renderCurrencies()
           : state.tab === "udfs"
             ? renderUdfs()
-            : state.tab === "matrix"
-              ? renderMatrix()
-              : state.tab === "periods"
-                ? renderPeriods()
-                : renderAudit();
+            : state.tab === "users"
+              ? renderUsers()
+              : state.tab === "security"
+                ? renderSecurity()
+                : state.tab === "matrix"
+                  ? renderMatrix()
+                  : state.tab === "periods"
+                    ? renderPeriods()
+                    : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}
@@ -1028,13 +3470,114 @@ export function mountWorkspaceAdministrationPage(
       ${state.notice ? `<p class="cp-calendar-notice" data-admin-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
   }
 
-  host.addEventListener("click", (event) => {
+  host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
     const tab = target.closest<HTMLElement>("[data-admin-tab]")?.dataset.adminTab as AdminTab | undefined;
     if (tab) {
       state.tab = tab;
       state.notice = null;
+      state.pendingDelete = null;
+      if (tab === "categories" && !state.categories.length) void loadCategories();
+      if (tab === "currencies") void refreshConversion().then(render);
       render();
+      return;
+    }
+    const categoryTab = target.closest<HTMLElement>("[data-admin-cat-tab]")?.dataset
+      .adminCatTab;
+    if (categoryTab && categoryTab !== state.categoryCode) {
+      state.categoryCode = categoryTab as AdminDictionaryCode;
+      state.categoryGrid = null;
+      state.categoryMode = "browse";
+      state.categoryDraft = emptyCategoryDraft();
+      state.pendingDelete = null;
+      state.notice = null;
+      void loadCategoryGrid();
+      return;
+    }
+    const categoryEdit = target.closest<HTMLElement>("[data-admin-cat-edit]")?.dataset
+      .adminCatEdit;
+    if (categoryEdit) {
+      const row = state.categoryGrid?.rows.find((item) => item.entryId === categoryEdit);
+      if (row) {
+        state.categoryMode = "edit";
+        state.categoryRevision = row.revision;
+        state.categoryDraft = {
+          entryId: row.entryId,
+          label: row.label,
+          attributes: { ...row.attributes },
+        };
+        state.pendingDelete = null;
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const moveDirection = target.closest<HTMLElement>("[data-admin-cat-move]")?.dataset
+      .adminCatMove as "up" | "down" | "right" | "left" | undefined;
+    const moveEntry = target.closest<HTMLElement>("[data-admin-cat-move]")?.dataset
+      .adminCatEntry;
+    if (moveDirection && moveEntry && canAdmin && state.categoryCode) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await moveCategoryEntry(
+          transport,
+          context,
+          { code: state.categoryCode, entryId: moveEntry },
+          moveDirection,
+        );
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The value was not moved", "مقدار جابه‌جا نشد")} (${result.error.code})`,
+          );
+          await loadCategoryGrid();
+          return;
+        }
+        notice("ok", say(`Value moved ${moveDirection}.`, `مقدار به ${moveDirection === "up" ? "بالا" : moveDirection === "down" ? "پایین" : moveDirection === "right" ? "تودرتو" : "خروج از تودرتو"} رفت.`));
+        await loadCategoryGrid();
+      })();
+      return;
+    }
+    const categoryDelete = target.closest<HTMLElement>("[data-admin-cat-delete]")?.dataset
+      .adminCatDelete;
+    if (categoryDelete && canAdmin) {
+      const row = state.categoryGrid?.rows.find((item) => item.entryId === categoryDelete);
+      if (row) {
+        const tabFlags = state.categoryGrid?.tab;
+        const hasChildren = row.childCount > 0 && tabFlags?.cascadeDelete;
+        const inUse = (row.referenceCount ?? 0) > 0 && tabFlags?.inUseConfirm;
+        if (hasChildren || inUse) {
+          state.pendingDelete = {
+            entryId: row.entryId,
+            label: row.label,
+            reason: hasChildren ? "children" : "in_use",
+          };
+          render();
+          return;
+        }
+        await removeCategoryValue(row.entryId, row.revision, {});
+        return;
+      }
+    }
+    const confirmAnswer = target.closest<HTMLElement>("[data-admin-cat-confirm]")?.dataset
+      .adminCatConfirm;
+    if (confirmAnswer) {
+      const pending = state.pendingDelete;
+      state.pendingDelete = null;
+      if (confirmAnswer === "no" || !pending) {
+        render();
+        return;
+      }
+      const row = state.categoryGrid?.rows.find((item) => item.entryId === pending.entryId);
+      await removeCategoryValue(
+        pending.entryId,
+        row?.revision ?? 0,
+        pending.reason === "children"
+          ? { cascadeChildren: true }
+          : { confirmInUse: true },
+      );
       return;
     }
     const edit = target.closest<HTMLElement>("[data-admin-dict-edit]");
@@ -1053,6 +3596,8 @@ export function mountWorkspaceAdministrationPage(
           label: entry.label,
           sequence: entry.sequence,
           isActive: entry.isActive,
+          parentEntryId: entry.parentEntryId,
+          attributes: { ...entry.attributes },
         };
         state.notice = null;
         render();
@@ -1094,6 +3639,200 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
+    const securityScopeButton = target.closest<HTMLElement>("[data-admin-security-scope]");
+    if (securityScopeButton) {
+      const scope = securityScopeButton.dataset.adminSecurityScope as SecurityScope;
+      if (scope === "global" || scope === "project") {
+        state.securityScope = scope;
+        state.securityDraft = defaultSecurityDraft(scope);
+        state.securityMode = "browse";
+        state.notice = null;
+        void reloadSecurity();
+      }
+      return;
+    }
+    const securityProfile = target.closest<HTMLElement>("[data-admin-security-profile]");
+    if (securityProfile) {
+      const profile = state.security?.profiles.find(
+        (item) => item.profileId === securityProfile.dataset.adminSecurityProfile,
+      );
+      if (profile) {
+        state.securityMode = "browse";
+        state.securityDraft = securityDraftOf(profile);
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const securityDelete = target.closest<HTMLElement>("[data-admin-security-delete]");
+    if (securityDelete && state.security?.canEdit) {
+      const profileId = securityDelete.dataset.adminSecurityDelete ?? "";
+      const profile = state.security.profiles.find((item) => item.profileId === profileId);
+      if (profile && profile.editable) {
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await deleteSecurityProfile(transport, context, profile.profileId);
+          state.busy = false;
+          if (!result.ok) {
+            notice("error", securityFailure(say, result.error.code));
+          } else {
+            state.securityDraft = defaultSecurityDraft(state.securityScope);
+            notice("ok", say("Security profile deleted.", "پروفایل امنیتی حذف شد."));
+          }
+          await reloadSecurity();
+        })();
+      }
+      return;
+    }
+    const currencyEdit = target.closest<HTMLElement>("[data-admin-currency-edit]")?.dataset
+      .adminCurrencyEdit;
+    if (currencyEdit && canAdmin) {
+      const row = state.currencies.find(
+        (currency) => currency.currencyId === currencyEdit,
+      );
+      if (row) {
+        state.currencyMode = "edit";
+        state.currencyEditingId = row.currencyId;
+        state.currencyRevision = row.revision;
+        state.currencyDraft = currencyDraftOf(row);
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const userPick = target.closest<HTMLElement>("[data-admin-user]");
+    if (userPick) {
+      const user = state.users?.users.find(
+        (item) => item.userId === userPick.dataset.adminUser,
+      );
+      if (user) {
+        state.userMode = "browse";
+        state.userSelected = user.userId;
+        state.userDraft = userDraftOf(
+          user,
+          state.users?.modules.map((module) => module.key) ?? [],
+        );
+        state.userPassword = "";
+        state.userPasswordConfirm = "";
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const currencyDelete = target.closest<HTMLElement>("[data-admin-currency-delete]")?.dataset
+      .adminCurrencyDelete;
+    if (currencyDelete && canAdmin) {
+      const row = state.currencies.find(
+        (currency) => currency.currencyId === currencyDelete,
+      );
+      if (!row) return;
+      state.currencyEditingId = null;
+      state.currencyMode = "browse";
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteCurrency(transport, context, row);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Currency was not deleted", "ارز حذف نشد")} (${result.error.code})`,
+          );
+          await reloadCurrencies();
+          return;
+        }
+        notice(
+          "ok",
+          result.data.clearedViewCurrency
+            ? say(
+                "Currency deleted; amounts display in the base currency again.",
+                "ارز حذف شد؛ مبالغ دوباره به ارز پایه نمایش داده می‌شوند.",
+              )
+            : say("Currency deleted.", "ارز حذف شد."),
+        );
+        await reloadCurrencies();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-currency-cancel]")) {
+      state.currencyMode = "browse";
+      state.currencyEditingId = null;
+      state.currencyRevision = null;
+      state.currencyDraft = defaultCurrencyDraft();
+      state.notice = null;
+      render();
+      return;
+    }
+    const userDelete = target.closest<HTMLElement>("[data-admin-user-delete]");
+    if (userDelete && state.users?.canEditUsers) {
+      const user = state.users.users.find(
+        (item) => item.userId === userDelete.dataset.adminUserDelete,
+      );
+      // p. 76: Remove asks for a yes before the account is taken away.
+      if (user && !user.isProtected && user.userId !== state.users.currentUserId) {
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await deleteUser(transport, context, user.userId);
+          state.busy = false;
+          if (!result.ok) {
+            notice("error", usersFailure(say, result.error.code));
+            await reloadUsers();
+            return;
+          }
+          state.userSelected = null;
+          state.userDraft = defaultUserDraft();
+          notice(
+            "ok",
+            say(
+              `User ${result.data.loginName} removed.`,
+              `کاربر ${result.data.loginName} حذف شد.`,
+            ),
+          );
+          await reloadUsers();
+        })();
+      }
+      return;
+    }
+    const userPassword = target.closest<HTMLElement>("[data-admin-user-password]");
+    if (userPassword && state.users?.canEditUsers) {
+      const user = state.users.users.find(
+        (item) => item.userId === userPassword.dataset.adminUserPassword,
+      );
+      if (user && !user.isProtected) {
+        void (async () => {
+          const rule = passwordRuleError(state.userPassword, state.users?.passwordPolicy.enabled ?? false);
+          if (rule) {
+            notice("error", usersFailure(say, rule));
+            render();
+            return;
+          }
+          if (!passwordsMatch(state.userPassword, state.userPasswordConfirm)) {
+            notice(
+              "error",
+              say("The two passwords do not match (p. 73).", "دو رمز با هم برابر نیستند (ص ۷۳)."),
+            );
+            render();
+            return;
+          }
+          state.busy = true;
+          render();
+          const result = await setUserPassword(transport, context, user.userId, state.userPassword);
+          state.busy = false;
+          // The credential is dropped from the form whether or not the save worked.
+          state.userPassword = "";
+          state.userPasswordConfirm = "";
+          if (!result.ok) {
+            notice("error", usersFailure(say, result.error.code));
+          } else {
+            notice("ok", say("Password changed.", "رمز تغییر کرد."));
+          }
+          await reloadUsers();
+        })();
+      }
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-admin-action]")?.dataset.adminAction;
     if (!action) return;
     if (action === "reload") {
@@ -1108,15 +3847,62 @@ export function mountWorkspaceAdministrationPage(
       state.draft = defaultDraft();
       state.notice = null;
       render();
+    } else if (action === "new-currency" && canAdmin) {
+      state.currencyMode = "create";
+      state.currencyEditingId = null;
+      state.currencyRevision = null;
+      state.currencyDraft = defaultCurrencyDraft();
+      state.notice = null;
+      render();
     } else if (action === "cancel-dict") {
       state.dictionaryMode = "browse";
       state.editingRevision = null;
+      state.notice = null;
+      render();
+    } else if (action === "cancel-cat") {
+      state.categoryMode = "browse";
+      state.categoryRevision = null;
+      state.categoryDraft = emptyCategoryDraft();
+      state.pendingDelete = null;
       state.notice = null;
       render();
     } else if (action === "cancel-udf") {
       state.udfMode = "browse";
       state.udfDraft = defaultUdf(state.udfSubjectArea);
       state.notice = null;
+      render();
+    } else if (action === "new-profile" && state.security?.canEdit) {
+      state.securityMode = "create";
+      state.securityDraft = defaultSecurityDraft(state.securityScope);
+      state.notice = null;
+      render();
+    } else if (action === "cancel-profile") {
+      state.securityMode = "browse";
+      const shown = state.security?.profiles[0];
+      state.securityDraft = shown
+        ? securityDraftOf(shown)
+        : defaultSecurityDraft(state.securityScope);
+      state.notice = null;
+      render();
+    } else if (action === "new-user" && state.users?.canEditUsers) {
+      // p. 73: Add opens an empty dialog; the default global profile is applied by
+      // the server when the account is created without one.
+      state.userMode = "create";
+      state.userSelected = null;
+      state.userDraft = defaultUserDraft();
+      state.userPassword = "";
+      state.userPasswordConfirm = "";
+      state.notice = null;
+      render();
+    } else if (action === "cancel-user") {
+      state.userMode = "browse";
+      state.userPassword = "";
+      state.userPasswordConfirm = "";
+      selectUserFromList();
+      state.notice = null;
+      render();
+    } else if (action === "sort-privileges") {
+      state.securitySort = state.securitySort === "selected" ? "name" : "selected";
       render();
     }
   });
@@ -1129,6 +3915,9 @@ export function mountWorkspaceAdministrationPage(
       case "admin-dict-entry": state.draft.entryId = target.value; break;
       case "admin-dict-label": state.draft.label = target.value; break;
       case "admin-dict-sequence": state.draft.sequence = Number(target.value); break;
+      case "admin-cat-entry-id": state.categoryDraft.entryId = target.value.trim(); break;
+      case "admin-cat-label": state.categoryDraft.label = target.value; break;
+      case "admin-wbs-name": state.wbsNameDraft = target.value; break;
       case "admin-udf-id": state.udfDraft.udfId = target.value.trim(); break;
       case "admin-udf-name": state.udfDraft.displayName = target.value; break;
       case "admin-udf-unit": state.udfDraft.unit = target.value.trim() || null; break;
@@ -1139,9 +3928,36 @@ export function mountWorkspaceAdministrationPage(
           .filter(Boolean);
         break;
       case "admin-period-id": state.periodDraft.periodId = target.value; break;
+      case "admin-user-login": state.userDraft.loginName = target.value; break;
+      case "admin-user-name": state.userDraft.personalName = target.value; break;
+      case "admin-user-email": state.userDraft.email = target.value; break;
+      case "admin-user-phone": state.userDraft.officePhone = target.value; break;
+      case "admin-user-resource": state.userDraft.calendarResourceId = target.value; break;
+      case "admin-user-nodes":
+        // p. 59: up to five resource nodes; the server refuses more, so the form
+        // keeps what was typed and says why the save fails.
+        state.userDraft.resourceNodes = target.value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        break;
+      case "admin-user-password": state.userPassword = target.value; break;
+      case "admin-user-password-confirm": state.userPasswordConfirm = target.value; break;
       case "admin-period-name": state.periodDraft.name = target.value; break;
       case "admin-period-start": state.periodDraft.startDate = target.value; break;
       case "admin-period-end": state.periodDraft.endDate = target.value; break;
+      case "admin-profile-name": {
+        state.securityDraft.name = target.value;
+        // A new profile is only submittable once it is named (p. 76). Toggling the
+        // button directly keeps the caret in the field instead of re-rendering.
+        if (state.securityMode === "create") {
+          const submit = target
+            .closest("form")
+            ?.querySelector<HTMLButtonElement>("button[type=submit]");
+          if (submit) submit.disabled = !target.value.trim();
+        }
+        break;
+      }
       default: break;
     }
   });
@@ -1181,22 +3997,208 @@ export function mountWorkspaceAdministrationPage(
       case "admin-period-status":
         state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
         break;
-      default:
-        if (target.matches("[data-admin-dict-active]")) {
+      case "admin-cat-search":
+        state.categorySearch = target.value.trim();
+        void loadCategoryGrid();
+        break;
+      case "admin-currency-amount":
+        state.currencyPreviewAmount = target.value.trim() || "0";
+        void refreshConversion().then(render);
+        break;
+      case "admin-currency-view":
+        void (async () => {
+          const preferences = state.preferences;
+          if (!preferences) return;
+          state.busy = true;
+          render();
+          const result = await chooseViewCurrency(
+            transport,
+            context,
+            preferences,
+            target.value,
+          );
+          state.busy = false;
+          if (!result.ok) {
+            notice(
+              "error",
+              `${say("Display currency was not saved", "ارز نمایش ذخیره نشد")} (${result.error.code})`,
+            );
+            await reloadCurrencies();
+            return;
+          }
+          state.preferences = result.data;
+          preferenceDraft = inputFrom(result.data);
+          notice(
+            "ok",
+            result.data.viewCurrency
+              ? say(
+                  `Amounts display in ${result.data.viewCurrency}.`,
+                  `مبالغ به ${result.data.viewCurrency} نمایش داده می‌شوند.`,
+                )
+              : say(
+                  "Amounts display in the base currency.",
+                  "مبالغ به ارز پایه نمایش داده می‌شوند.",
+                ),
+          );
+          await refreshConversion();
+          render();
+        })();
+        break;
+      case "admin-password-policy":
+        // p. 59: the checkbox is what the Users password rules follow, so the
+        // panel restates the active rule as soon as it is toggled.
+        preferenceDraft.passwordPolicyEnabled = (target as HTMLInputElement).checked;
+        render();
+        break;
+      case "admin-user-state":
+        state.userDraft.status = target.value === "inactive" ? "inactive" : "active";
+        break;
+      case "admin-user-profile":
+        state.userDraft.globalProfileId = target.value;
+        render();
+        break;
+      case "admin-user-all-resources":
+        state.userDraft.resourceAllAccess = (target as HTMLInputElement).checked;
+        break;
+      case "admin-user-search":
+        state.userFilters.query = target.value.trim();
+        void reloadUsers();
+        break;
+      case "admin-user-status":
+        state.userFilters.status = target.value;
+        void reloadUsers();
+        break;
+      case "admin-user-module-filter":
+        state.userFilters.module = target.value;
+        void reloadUsers();
+        break;
+      default: {
+        const moduleKey = (target as HTMLElement).dataset.adminUserModule;
+        if (moduleKey !== undefined) {
+          const next = new Set(state.userDraft.modules);
+          if ((target as HTMLInputElement).checked) next.add(moduleKey);
+          else next.delete(moduleKey);
+          // p. 60: an Admin Superuser automatically holds every module; the box is
+          // still editable because the profile is what decides that server-side.
+          state.userDraft.modules = [...next].sort();
+          state.notice = null;
+          render();
+          break;
+        }
+        if (target.matches("[data-draft-attr]")) {
+          const draftKey = (target as HTMLElement).dataset.draftAttr ?? "";
+          if (draftKey) {
+            state.categoryDraft.attributes[draftKey] = (target as HTMLInputElement).checked;
+          }
+        } else if (target.matches("[data-admin-cat-attr]")) {
+          void persistCategoryAttribute(target as HTMLInputElement);
+        } else if (target.matches("[data-admin-dict-active]")) {
           state.draft.isActive = (target as HTMLInputElement).checked;
         } else if (target.name === "admin-udf-writable") {
           state.udfDraft.writable = (target as HTMLInputElement).checked;
         } else if (target.name === "admin-udf-nullable") {
           state.udfDraft.nullable = (target as HTMLInputElement).checked;
+        } else if (target.name === "admin-profile-default") {
+          state.securityDraft.isDefault = (target as HTMLInputElement).checked;
+          render();
+        } else {
+          const privilegeKey = (target as HTMLElement).dataset.adminPrivilege;
+          if (privilegeKey && state.security) {
+            const next = new Set(state.securityDraft.privileges);
+            if ((target as HTMLInputElement).checked) next.add(privilegeKey);
+            else next.delete(privilegeKey);
+            // "This privilege also selects …" (p. 63): the stored set is the
+            // closure of what is ticked, exactly as the server will save it.
+            state.securityDraft.privileges = [
+              ...autoSelectedPrivileges(state.security.privileges, next),
+            ].sort();
+            state.notice = null;
+            render();
+          }
         }
         break;
+      }
     }
   });
 
   host.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
     event.preventDefault();
-    if (state.busy || !canAdmin) return;
+    if (state.busy) return;
+    const securityForm = form.matches("[data-admin-profile-form]");
+    const usersForm = form.matches("[data-admin-user-form]");
+    // Security writes are gated by the privilege the guide names (p. 63), which the
+    // server reports through canEdit; the other forms keep the coarse admin gate.
+    if (securityForm ? !state.security?.canEdit : usersForm ? !state.users?.canEditUsers : !canAdmin) return;
+    if (form.matches("[data-admin-currency-form]")) {
+      void (async () => {
+        const raw = (name: string): string =>
+          form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)
+            ?.value ?? "";
+        const value = (name: string): string => raw(name).trim();
+        const editing = state.currencyMode === "edit";
+        const row = editing
+          ? state.currencies.find((item) => item.currencyId === state.currencyEditingId)
+          : undefined;
+        const draft: AdminCurrencyDraft = {
+          currencyId: value("admin-cur-id").toUpperCase(),
+          name: value("admin-cur-name"),
+          symbol: value("admin-cur-symbol"),
+          exchangeRate: value("admin-cur-rate") || "1",
+          // §6 p.53: the Base box cannot be marked or cleared, so an edit keeps
+          // the stored flag and a new row is always a view currency.
+          isBase: editing ? row?.isBase === true : false,
+          // A space is a legal thousands separator, so these two are not trimmed.
+          decimalSeparator: raw("admin-cur-decimal-separator") || ".",
+          thousandsSeparator: raw("admin-cur-thousands-separator") || ",",
+          decimalPlaces: Number(value("admin-cur-decimals") || "2"),
+          negativeFormat: (value("admin-cur-format") || "minus") as CurrencyNegativeFormat,
+        };
+        state.busy = true;
+        render();
+        const result = await saveCurrency(transport, context, draft,
+          editing
+            ? {
+                currentCurrencyId: state.currencyEditingId ?? undefined,
+                expectedRevision: state.currencyRevision ?? 0,
+              }
+            : {
+                idempotencyKey: `admin-cur-${Date.now().toString(36)}-${Math.random()
+                  .toString(36)
+                  .slice(2)}`,
+              },
+        );
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Currency was not saved", "ارز ذخیره نشد")} (${result.error.code})`,
+          );
+          if (result.error.code === "ADMIN_CURRENCY_REVISION_CONFLICT") {
+            state.currencyMode = "browse";
+            state.currencyEditingId = null;
+            state.currencyRevision = null;
+            await reloadCurrencies();
+            return;
+          }
+          render();
+          return;
+        }
+        state.currencyMode = "browse";
+        state.currencyEditingId = null;
+        state.currencyRevision = null;
+        state.currencyDraft = defaultCurrencyDraft();
+        notice(
+          "ok",
+          say(
+            `${result.data.currencyId} (${result.data.name}) saved.`,
+            `${result.data.currencyId} (${result.data.name}) ذخیره شد.`,
+          ),
+        );
+        await reloadCurrencies();
+      })();
+      return;
+    }
     if (form.matches("[data-admin-preferences-form]")) {
       void (async () => {
         if (!state.preferences) return;
@@ -1259,6 +4261,95 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    if (form.matches("[data-admin-cat-form]")) {
+      void (async () => {
+        if (!state.categoryCode) return;
+        const editing = state.categoryMode === "edit";
+        const row = state.categoryGrid?.rows.find(
+          (item) => item.entryId === state.categoryDraft.entryId,
+        );
+        const sequence = editing
+          ? row?.sequence ?? 0
+          : (state.categoryGrid?.rows ?? []).reduce(
+              (highest, item) => Math.max(highest, item.sequence),
+              0,
+            ) + 1;
+        state.busy = true;
+        render();
+        const result = await saveDictionary(
+          transport,
+          context,
+          {
+            dictionaryCode: state.categoryCode as AdminDictionaryCode,
+            entryId: state.categoryDraft.entryId,
+            label: state.categoryDraft.label,
+            sequence,
+            isActive: row?.isActive ?? true,
+            parentEntryId: editing ? row?.parentEntryId ?? null : null,
+            attributes: { ...state.categoryDraft.attributes },
+          },
+          editing ? state.categoryRevision ?? undefined : undefined,
+          editing
+            ? undefined
+            : `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+        );
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The value was not saved", "مقدار ذخیره نشد")} (${result.error.code})`,
+          );
+          if (result.error.code === "ADMIN_DICTIONARY_REVISION_CONFLICT") {
+            state.categoryMode = "browse";
+            await loadCategoryGrid();
+          } else {
+            render();
+          }
+          return;
+        }
+        state.categoryMode = "browse";
+        state.categoryRevision = null;
+        state.categoryDraft = emptyCategoryDraft();
+        notice("ok", say("Category value saved.", "مقدار دسته ذخیره شد."));
+        await loadCategoryGrid();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-wbs-form]")) {
+      void (async () => {
+        if (!state.preferences) return;
+        const name = (state.wbsNameDraft ?? "").trim();
+        if (!name) {
+          notice("error", say("The category name is required.", "نام دسته لازم است."));
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = await renameWbsCategory(transport, context, state.preferences, name);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The category was not renamed", "دسته تغییر نام نیافت")} (${result.error.code})`,
+          );
+          render();
+          return;
+        }
+        state.preferences = result.data;
+        preferenceDraft = inputFrom(result.data);
+        state.wbsNameDraft = null;
+        notice(
+          "ok",
+          say(
+            "WBS category renamed; its values keep their assignments.",
+            "دستهٔ WBS تغییر نام یافت؛ مقادیر انتساب‌شان را نگه می‌دارند.",
+          ),
+        );
+        await loadCategories();
+      })();
+      return;
+    }
     if (form.matches("[data-admin-udf-form]")) {
       void (async () => {
         state.busy = true;
@@ -1292,6 +4383,177 @@ export function mountWorkspaceAdministrationPage(
         state.periodDraft = defaultPeriod();
         notice("ok", say("Financial period saved.", "دورهٔ مالی ذخیره شد."));
         await reloadPeriods();
+      })();
+      return;
+    }
+    if (usersForm) {
+      void (async () => {
+        const creating = state.userMode === "create";
+        const draft = state.userDraft;
+        // The disabled controls are the visible answer; this is the invisible one, so
+        // a scripted submit cannot put a write through to the owner's row either.
+        if (
+          !creating &&
+          state.users?.users.find((item) => item.userId === draft.userId)?.isProtected === true
+        ) {
+          notice("error", usersFailure(say, "GLOBAL_ADMIN_PROTECTED"));
+          render();
+          return;
+        }
+        const policy = state.users?.passwordPolicy;
+        if (creating) {
+          // Client-side pre-check only mirrors the documented rule (pp. 59, 73, 75);
+          // the store remains the authority and can still refuse.
+          const login = loginNameError(draft.loginName, policy?.loginNameMaxLength ?? 255);
+          if (login) {
+            notice("error", usersFailure(say, login));
+            render();
+            return;
+          }
+          if (!draft.personalName.trim()) {
+            notice("error", usersFailure(say, "USER_PERSONAL_NAME_INVALID"));
+            render();
+            return;
+          }
+          const rule = passwordRuleError(state.userPassword, policy?.enabled ?? false);
+          if (rule) {
+            notice("error", usersFailure(say, rule));
+            render();
+            return;
+          }
+          if (!passwordsMatch(state.userPassword, state.userPasswordConfirm)) {
+            notice(
+              "error",
+              say("The two passwords do not match (p. 73).", "دو رمز با هم برابر نیستند (ص ۷۳)."),
+            );
+            render();
+            return;
+          }
+        } else if (!draft.userId || draft.revision === null) {
+          return;
+        }
+        if (draft.resourceNodes.length > (policy?.resourceNodeMax ?? 5)) {
+          notice("error", usersFailure(say, "USER_RESOURCE_NODES_LIMIT"));
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = creating
+          ? await createUser(transport, context, draft, state.userPassword)
+          : await updateUser(transport, context, draft);
+        // Never leave the typed credential in the panel, whichever way the write went.
+        state.userPassword = "";
+        state.userPasswordConfirm = "";
+        if (!result.ok) {
+          state.busy = false;
+          notice("error", usersFailure(say, result.error.code));
+          if (result.error.code === "USER_REVISION_CONFLICT") {
+            // The row moved under the dialog: reload so the next save carries the
+            // current expected_revision instead of failing again.
+            state.userMode = "browse";
+            await reloadUsers();
+          } else {
+            render();
+          }
+          return;
+        }
+        let account = result.data;
+        const partial: string[] = [];
+        const moduleKeys = state.users?.modules.map((module) => module.key) ?? [];
+        // Creating sends modules and profile with the account (p. 73); the resource
+        // nodes are a follow-up write because the Add dialog creates the identity row
+        // first and the node list belongs to the directory extras.
+        if (creating && draft.resourceNodes.length) {
+          const nodes = await updateUser(
+            transport,
+            context,
+            { ...userDraftOf(account, moduleKeys), resourceNodes: draft.resourceNodes },
+          );
+          if (nodes.ok) account = nodes.data;
+          else partial.push(nodes.error.code);
+        }
+        // Editing is a three-part write because the reference dialog keeps the
+        // account, the module access and the profile separate (pp. 60, 76).
+        if (!creating) {
+          const wanted = [...draft.modules].sort();
+          const stored = Object.keys(account.moduleAccess).filter((key) => account.moduleAccess[key]);
+          if (wanted.join(",") !== stored.sort().join(",")) {
+            const modules = await setUserModules(transport, context, account.userId, wanted);
+            if (modules.ok) account = { ...account, moduleAccess: modules.data };
+            else partial.push(modules.error.code);
+          }
+          const wantedProfile = draft.globalProfileId;
+          if (wantedProfile !== (account.globalProfileId ?? "")) {
+            const profile = wantedProfile
+              ? await assignUserProfile(transport, context, {
+                  userId: account.userId,
+                  scope: "global",
+                  profileId: wantedProfile,
+                })
+              : await assignUserProfile(transport, context, {
+                  userId: account.userId,
+                  scope: "global",
+                  profileId: "",
+                  remove: true,
+                });
+            if (profile.ok) account = profile.data.user;
+            else partial.push(profile.error.code);
+          }
+        }
+        state.busy = false;
+        state.userMode = "browse";
+        state.userSelected = account.userId;
+        state.userDraft = userDraftOf(account, moduleKeys);
+        notice(
+          "ok",
+          partial.length
+            ? say(
+                `Account saved, but ${partial.join(", ")} was not applied.`,
+                `حساب ذخیره شد، اما ${partial.join("، ")} اعمال نشد.`,
+              )
+            : creating
+              ? say(
+                  `User ${account.loginName} added.`,
+                  `کاربر ${account.loginName} افزوده شد.`,
+                )
+              : say("User saved.", "کاربر ذخیره شد."),
+        );
+        await reloadUsers();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-profile-form]")) {
+      void (async () => {
+        const creating = state.securityMode === "create";
+        if (creating && !state.securityDraft.name.trim()) return;
+        if (!creating && !state.securityDraft.profileId) return;
+        state.busy = true;
+        render();
+        const result = creating
+          ? await createSecurityProfile(transport, context, state.securityDraft)
+          : await updateSecurityProfile(transport, context, state.securityDraft);
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", securityFailure(say, result.error.code));
+          if (result.error.code === "REVISION_CONFLICT") {
+            // The stored revision moved under the dialog; reload so the next save
+            // carries the right expected_revision instead of failing again.
+            await reloadSecurity();
+          } else {
+            render();
+          }
+          return;
+        }
+        state.securityMode = "browse";
+        state.securityDraft = securityDraftOf(result.data);
+        notice(
+          "ok",
+          creating
+            ? say("Security profile added.", "پروفایل امنیتی افزوده شد.")
+            : say("Security profile saved.", "پروفایل امنیتی ذخیره شد."),
+        );
+        await reloadSecurity();
       })();
     }
   });

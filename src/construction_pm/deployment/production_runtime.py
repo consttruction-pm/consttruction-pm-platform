@@ -63,6 +63,8 @@ from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
+from ..security_profiles import SecurityProfileService, SecurityProfileStore
+from ..user_directory import UserDirectoryService, UserDirectoryStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
 from ..exchange_api import ExchangeAPI
@@ -1011,10 +1013,23 @@ class ProductionRuntime:
         # permission matrix) is a product surface. Without this kwarg the admin
         # branch stays disabled and every /administration route answers
         # ROUTE_NOT_FOUND; the tables come from migration step 27.
+        # Security profiles ride the same API and the same connection; their
+        # tables come from migration step 31 and a tenant's starter profiles are
+        # seeded on first read (G57530-01 p. 58: profiles are application-wide).
+        administration_security = SecurityProfileService(
+            SecurityProfileStore(connection, dialect="postgres")
+        )
         administration_api = AdministrationAPI(
             AdministrationApplicationService(
                 PostgresAdministrationStore(connection), policy, transaction_manager
-            )
+            ),
+            security_profiles=administration_security,
+            # Admin > Users edits the same ``identity_users`` rows the login path
+            # authenticates against; its extra columns come from migration step 33.
+            user_directory=UserDirectoryService(
+                UserDirectoryStore(connection, dialect="postgres"),
+                administration_security,
+            ),
         )
 
         # Central audit: one append-only register for project, activity and

@@ -202,8 +202,10 @@ test("WBS chart view draws the loaded hierarchy and keeps selection on the same 
   };
   listeners.get("click")?.({ target: clickTarget } as unknown as Event);
   assert.match(hierarchy.innerHTML, /data-wbs-chart/);
-  assert.match(hierarchy.innerHTML, /1<\/span>\s*<strong>Project management<\/strong>/);
-  assert.match(hierarchy.innerHTML, /2<\/span>\s*<strong>Civil works<\/strong>/);
+  // The box still pairs the WBS code with the WBS name; the chart box template
+  // marks which information type each line is.
+  assert.match(hierarchy.innerHTML, /1<\/span>\s*<strong[^>]*>Project management<\/strong>/);
+  assert.match(hierarchy.innerHTML, /2<\/span>\s*<strong[^>]*>Civil works<\/strong>/);
   assert.match(hierarchy.innerHTML, /data-wbs-id="WBS-2"/);
 });
 
@@ -2761,6 +2763,65 @@ test("the WBS toolbar arrows close at the branch ends of the selected element", 
   assert.deepEqual(moves, []);
 });
 
+/**
+ * The WBS window in Chart View: renders the window, presses the Chart View
+ * button the same way the shell's click delegation does, and returns the chart
+ * surface the delegation repainted.
+ */
+function wbsChartHtml(presentation: WorkspacePresentation): string {
+  const listeners = new Map<string, (event: Event) => void>();
+  const hierarchy = { innerHTML: "" };
+  const chartButton = {
+    dataset: { wbsView: "chart" } as Record<string, string>,
+    setAttribute: () => undefined,
+    classList: { toggle: () => undefined },
+  };
+  const container = {
+    innerHTML: "",
+    querySelector: (selector: string) => (selector === "[data-wbs-hierarchy]" ? hierarchy : null),
+    querySelectorAll: (selector: string) => (selector === "[data-wbs-view]" ? [chartButton] : []),
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "click") listeners.set(type, listener);
+    },
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...wbsActivityState(), activeMenu: "wbs" as const }, { presentation });
+  assert.match(container.innerHTML, /data-wbs-hierarchy/);
+  listeners.get("click")?.({
+    target: { dataset: { wbsView: "chart" }, closest: (selector: string) => (selector.includes("[data-wbs-view]") ? chartButton : null) },
+  } as unknown as Event);
+  return hierarchy.innerHTML;
+}
+
+test("WBS chart format paints the back and box colours and the box template", () => {
+  const defaultHtml = wbsChartHtml(DEFAULT_PRESENTATION);
+  // The surface keeps what it drew before these switches existed: a plain canvas,
+  // a white box, and the chart's own typeface.
+  assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
+  // The default template shows code, name and the two record facts, in order.
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code">1\.1<\/span><strong data-wbs-chart-field="name">Civil<\/strong><small data-wbs-chart-field="sequence">#10<\/small><small data-wbs-chart-field="revision">R1<\/small>/);
+  assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
+
+  const custom = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBackColor: "#102030",
+      chartBoxColor: "#ffcc00",
+      chartBoxTemplate: ["name", "activities"],
+    },
+  });
+  assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
+  // Only the ticked information types appear, and the count is the loaded
+  // activity count, singular or plural as in the rest of the shell.
+  assert.match(custom, /<strong data-wbs-chart-field="name">Earthwork<\/strong><small data-wbs-chart-field="activities">2 activities<\/small>/);
+  assert.match(custom, /<strong data-wbs-chart-field="name">Structure<\/strong><small data-wbs-chart-field="activities">1 activity<\/small>/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
+  // A box is still the element it names, so selection and the detail tabs keep working.
+  assert.match(custom, /<button type="button" class="cp-wbs-chart-node" data-wbs-id="W-A1"/);
+});
+
 test("WBS band format applies its own font, ink, height and label selection", () => {
   const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
   renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
@@ -3632,3 +3693,34 @@ test("a preference repaint keeps the mounted register windows instead of reloadi
   endRepaint();
   assert.equal(isWorkspaceRepaint(workspaceContainer), false, "releasing twice must not close another sequence");
 });
+
+test("a relationship row command deletes once and only after confirmation", () => {
+  const deletes: Array<[string, number]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
+    {
+      onRelationshipDelete: (relationshipId, recordRevision) => {
+        deletes.push([relationshipId, recordRevision]);
+      },
+    },
+  );
+  // The Details relationships tab, the Logic panel and the Gantt arrow menu all
+  // name the link and its revision on the control, so one delegation carries the
+  // same revision-guarded delete for every surface.
+  fire({ relationshipDelete: "rel-1", relationshipRevision: "4" });
+  assert.deepEqual(deletes, [["rel-1", 4]]);
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: { confirm: () => boolean } }).window = { confirm: () => false };
+  try {
+    fire({ relationshipDelete: "rel-2", relationshipRevision: "9" });
+  } finally {
+    if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = previousWindow;
+  }
+  assert.deepEqual(deletes, [["rel-1", 4]], "a declined confirmation must not unlink anything");
+  fire({ relationshipDelete: "rel-3", relationshipRevision: "0" });
+  assert.deepEqual(deletes, [["rel-1", 4]], "a link without a usable revision is never deleted blindly");
+});
+

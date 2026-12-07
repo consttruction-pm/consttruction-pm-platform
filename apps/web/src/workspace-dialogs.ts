@@ -35,6 +35,7 @@ import {
   GANTT_ORDINAL_INTERVALS,
   GANTT_TIMESCALE_INTERVALS,
   TABLE_FONT_FAMILIES,
+  WBS_CHART_BOX_FIELDS,
   isHexColor,
   isIsoDate,
   normalizeBarStyle,
@@ -1453,7 +1454,32 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       </div>
       <button type="submit" class="cp-dialog-reset" name="wbsReset" value="1" data-dialog-reset>${esc(t(locale, "Reset band format", "بازنشانی قالب باند"))}</button>
     </fieldset>`;
-  const preferences = `${formatsEditor(optionsInput)}${tableEditor(optionsInput, true)}${wbsColors}
+  // Help v26 p.129, "Change the work breakdown structure chart display": the
+  // chart view owns a background colour, a box colour and the information types
+  // drawn inside each box. All three are presentation-only and saved with the
+  // layout, and an old layout keeps the box it draws today.
+  const chartFieldLabels: Record<(typeof WBS_CHART_BOX_FIELDS)[number], [string, string]> = {
+    code: ["WBS Code", "کد WBS"],
+    name: ["WBS Name", "نام WBS"],
+    activities: ["Activities", "فعالیت‌ها"],
+    sequence: ["Sequence", "ترتیب"],
+    revision: ["Revision", "بازنگری"],
+  };
+  const wbsChart = `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "WBS chart format", "قالب نمودار WBS"))}</legend>
+      <input type="hidden" name="wbsChartFields" value="1">
+      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد."))}</p>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Chart back color", "رنگ پس‌زمینهٔ نمودار"))}</span>
+        <input type="color" name="wbs.chartBackColor" value="${esc(wbs.chartBackColor)}" aria-label="${esc(t(locale, "WBS chart back colour", "رنگ پس‌زمینهٔ نمودار WBS"))}">
+      </label>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Chart box color", "رنگ کادر نمودار"))}</span>
+        <input type="color" name="wbs.chartBoxColor" value="${esc(wbs.chartBoxColor)}" aria-label="${esc(t(locale, "WBS chart box colour", "رنگ کادر نمودار WBS"))}">
+      </label>
+      <div class="cp-dialog-radios" role="group" aria-label="${esc(t(locale, "Chart box template", "الگو کادر نمودار"))}">
+        ${WBS_CHART_BOX_FIELDS.map((field) => `<label><input type="checkbox" name="wbs.chartField.${field}"${wbs.chartBoxTemplate.includes(field) ? " checked" : ""}> ${esc(t(locale, chartFieldLabels[field][0], chartFieldLabels[field][1]))}</label>`).join("")}
+      </div>
+    </fieldset>`;
+  const preferences = `${formatsEditor(optionsInput)}${tableEditor(optionsInput, true)}${wbsColors}${wbsChart}
     <fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
@@ -1695,7 +1721,7 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
   // and label selection. Every value is presentation-only and saved with the
   // layout; none of it reaches the schedule model.
   const wbsKeys = keys.filter((key) => key.startsWith("wbs."));
-  if (wbsKeys.length || data.has("wbsFields")) {
+  if (wbsKeys.length || data.has("wbsFields") || data.has("wbsChartFields")) {
     const levelColors: unknown[] = [];
     for (const key of wbsKeys.filter((key) => /^wbs\.color\.\d+$/.test(key))) {
       levelColors[Number(key.slice("wbs.color.".length))] = data.get(key);
@@ -1716,17 +1742,26 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
           name: data.get("wbs.label.name") === "on",
         }
         : undefined,
+      chartBackColor: data.get("wbs.chartBackColor"),
+      chartBoxColor: data.get("wbs.chartBoxColor"),
+      // The same rule for the chart box template: the marker says the fieldset
+      // was submitted, so an unticked information type is removed rather ignored.
+      chartBoxTemplate: data.has("wbsChartFields")
+        ? WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on")
+        : undefined,
     }, presentation.wbs);
     presentationChanged = true;
   }
 
   if (data.get("wbsReset") === "1") {
     // Reset restores the band format only; the activity table, timescale, bars,
-    // Gantt settings and filters keep their saved values.
+    // Gantt settings and filters keep their saved values. The chart box keeps
+    // its own defaults so a band reset never empties a chart template.
     presentation.wbs = {
       ...DEFAULT_PRESENTATION.wbs,
       levelColors: [...DEFAULT_PRESENTATION.wbs.levelColors],
       labels: { ...DEFAULT_PRESENTATION.wbs.labels },
+      chartBoxTemplate: [...DEFAULT_PRESENTATION.wbs.chartBoxTemplate],
     };
     presentationChanged = true;
   }

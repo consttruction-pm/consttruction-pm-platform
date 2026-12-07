@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Mapping
 
-from .administration_application import AdministrationApplicationService
+from .administration_application import (
+    AdministrationApplicationService,
+    AdministrationAuthorizationError,
+)
 from .administration_persistence import (
     DICTIONARY_CODES,
+    AdminCurrency,
     AdministrationPreferences,
     DictionaryEntry,
 )
@@ -17,8 +21,51 @@ from .application.authorization import (
     Permission,
     default_role_permissions,
 )
+from .privilege_gates import (
+    BRIDGE_PERMISSION,
+    ENGINEERING_MODULE,
+    GateDecision,
+    RoutePrivilege,
+    evaluate_gate,
+    evaluate_module_gate,
+)
+from .security_privileges import (
+    GLOBAL_SCOPE,
+    PRIVILEGE_BY_KEY,
+    PROJECT_SCOPE,
+    catalogue_payload,
+)
+from .security_profiles import (
+    CONTRACT_VERSION,
+    INVALID_SCOPE,
+    Actor,
+    SecurityProfileError,
+    SecurityProfileService,
+    TargetUser,
+)
+from .user_directory import DIRECTORY_UNAVAILABLE, UserDirectoryService
 
 ADMIN_API_VERSION = "p6-administration-api.v1"
+
+# G57530-01 p. 63 names the privilege that owns each half of the security area.
+SECURITY_PROFILE_WRITE_PRIVILEGE = "global.add_edit_delete_security_profiles"
+USER_WRITE_PRIVILEGE = "global.add_edit_delete_users"
+# G57530-01 §6 p.52 reserves changing the base currency and adding view
+# currencies to an Admin Superuser; the catalogue names that privilege at p.66.
+CURRENCY_WRITE_PRIVILEGE = "global.add_edit_delete_currencies"
+
+# Accounts that hold the coarse CUBI administrator role before any profile has
+# been assigned to them keep the write path open, so switching the Administration
+# surface onto security profiles cannot lock out an administrator who could
+# already reach it. The bridge disappears the moment a profile is assigned.
+LEGACY_ADMIN_ROLE = "project_admin"
+LEGACY_ADMIN_PRIVILEGES = frozenset(
+    {
+        SECURITY_PROFILE_WRITE_PRIVILEGE,
+        USER_WRITE_PRIVILEGE,
+        CURRENCY_WRITE_PRIVILEGE,
+    }
+)
 
 
 def _preferences_dto(preferences: AdministrationPreferences) -> dict[str, Any]:
@@ -29,11 +76,19 @@ def _entry_dto(entry: DictionaryEntry) -> dict[str, Any]:
     return {"contract_version": ADMIN_API_VERSION, **entry.as_dict()}
 
 
+def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
+    """One Admin, Currencies row, with the §6 exchange rate kept exact."""
+
+    return {"contract_version": ADMIN_API_VERSION, **currency.as_dict()}
+
+
 @dataclass(frozen=True)
 class AdministrationAPI:
     """Thin DTO boundary over the administration application service."""
 
     service: AdministrationApplicationService
+    security_profiles: SecurityProfileService | None = None
+    user_directory: UserDirectoryService | None = None
 
     def permission_matrix(self) -> dict[str, Any]:
         grants = default_role_permissions()
@@ -196,9 +251,11 @@ class AdministrationAPI:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        cascade_children: bool = False,
+        confirm_in_use: bool = False,
     ) -> dict[str, Any]:
         try:
-            self.service.delete_dictionary_entry(
+            result = self.service.delete_dictionary_entry(
                 tenant_id=tenant_id,
                 project_id=project_id,
                 dictionary_code=dictionary_code,
@@ -207,8 +264,90 @@ class AdministrationAPI:
                 context=context,
                 actor_id=actor_id,
                 occurred_at=occurred_at,
+                cascade_children=cascade_children,
+                confirm_in_use=confirm_in_use,
             )
-            return {"contract_version": ADMIN_API_VERSION, "deleted": True}
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "deleted": True,
+                "deleted_entries": list(result.get("deleted", [])),
+                "children_removed": list(result.get("children_removed", [])),
+                "references": dict(result.get("references", {})),
+                "detached_assignments": dict(result.get("detached", {})),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def category_tabs(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tabs": [dict(tab) for tab in self.service.category_tabs(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                )],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def dictionary_grid(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        context: AuthorizationContext,
+        search: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.dictionary_grid(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    dictionary_code=dictionary_code,
+                    context=context,
+                    search=search,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def move_dictionary_entry(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        dictionary_code: str,
+        entry_id: str,
+        direction: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "direction": direction,
+                "entries": [
+                    _entry_dto(entry)
+                    for entry in self.service.move_dictionary_entry(
+                        tenant_id=tenant_id,
+                        project_id=project_id,
+                        dictionary_code=dictionary_code,
+                        entry_id=entry_id,
+                        direction=direction,
+                        context=context,
+                        actor_id=actor_id,
+                        occurred_at=occurred_at,
+                    )
+                ],
+            }
         except Exception as exc:
             return self.service.error_dto(exc)
 
@@ -234,5 +373,742 @@ class AdministrationAPI:
         except Exception as exc:
             return self.service.error_dto(exc)
 
+    # ------------------------------------------------------------- currencies
+    #
+    # G57530-01 §6 (printed pp. 52-53): Admin, Currencies keeps one base
+    # currency plus its view currencies, and the guide's note reserves changing
+    # the base currency and adding view currencies to an Admin Superuser. The P6
+    # privilege that names that authority is already in the catalogue as
+    # "Add/Edit/Delete Currencies" (p. 66), so the write path is checked against
+    # it the same way the security-profile writes are.
 
-__all__ = ["ADMIN_API_VERSION", "AdministrationAPI"]
+    def currencies(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "currencies": [
+                    _currency_dto(currency)
+                    for currency in self.service.currencies(
+                        tenant_id=tenant_id, project_id=project_id, context=context
+                    )
+                ],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def create_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        idempotency_key: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._require_currency_write(context)
+            return _currency_dto(
+                self.service.create_currency(
+                    currency,
+                    idempotency_key=idempotency_key,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def update_currency(
+        self,
+        currency: AdminCurrency,
+        *,
+        current_currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._require_currency_write(context)
+            return _currency_dto(
+                self.service.update_currency(
+                    currency,
+                    current_currency_id=current_currency_id,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def delete_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._require_currency_write(context)
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.delete_currency(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    currency_id=currency_id,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def set_view_currency(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _preferences_dto(
+                self.service.set_view_currency(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    currency_id=currency_id,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def convert_amount(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        amount: object,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Apply the §6 conversion to one base amount without writing anything."""
+
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.currency_conversion(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    amount=amount,
+                    context=context,
+                ),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def _require_currency_write(self, context: AuthorizationContext) -> None:
+        """Enforce the guide's Admin Superuser note through its named privilege."""
+
+        if self.security_profiles is None:
+            return
+        if not self.security_write_allowed(
+            self._security_actor(context), CURRENCY_WRITE_PRIVILEGE
+        ):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+
+    # ------------------------------------------------ security profiles
+    #
+    # G57530-01 Chapter 8 (PDF pp. 58-78). The global and project security
+    # profiles are the native P6 mechanism for "what may this user do", so the
+    # Administration window edits them directly instead of keeping the coarse
+    # role matrix as the only answer. Reads stay inside the administration scope
+    # check; writes additionally require the privilege the guide names (p. 63).
+
+    def _security_actor(self, context: AuthorizationContext) -> Actor:
+        return Actor(context.user_id, context.tenant_id, frozenset(context.roles))
+
+    def _security_error(self, exc: Exception) -> dict[str, Any]:
+        if isinstance(exc, SecurityProfileError):
+            return {"contract_version": ADMIN_API_VERSION, **exc.as_dict()}
+        return self.service.error_dto(exc)
+
+    def security_write_allowed(self, actor: Actor, privilege_key: str) -> bool:
+        """Whether this session may use the privilege-named write path.
+
+        The security-profile model answers first. The coarse-role bridge only
+        applies to an account that has never been assigned a global profile, so
+        assigning "Read Only" to an administrator really does take it away.
+        """
+
+        service = self.security_profiles
+        if service is None:
+            return False
+        target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
+        if service.can(target, privilege_key):
+            return True
+        if actor.is_platform_owner:
+            return True
+        return bool(
+            LEGACY_ADMIN_ROLE in actor.roles
+            and privilege_key in LEGACY_ADMIN_PRIVILEGES
+            and not service.assigned_profile_ids(target, GLOBAL_SCOPE)
+        )
+
+    def _require_security(self, actor: Actor, privilege_key: str) -> SecurityProfileService:
+        service = self.security_profiles
+        if service is None:
+            raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+        if not self.security_write_allowed(actor, privilege_key):
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+        return service
+
+    # ------------------------------------------------ applied privileges
+    #
+    # G57530-01 Chapter 8 pairs every box of the privilege matrix with a command
+    # in the reference product. ``privilege_gates`` names that pair for the
+    # mutation routes; this is the one place a request asks the matrix about it,
+    # so the Administration window and the workspace cannot drift apart.
+
+    def mutation_gate(
+        self,
+        auth: AuthorizationContext,
+        *,
+        route: RoutePrivilege,
+    ) -> GateDecision:
+        """Whether the session's profiles let this mutation through.
+
+        The caller resolves ``route`` with
+        :func:`construction_pm.privilege_gates.route_privilege` first, so an
+        ungoverned route never reaches this method at all.
+        """
+
+        target = TargetUser(auth.user_id, auth.tenant_id, frozenset(auth.roles))
+        coarse_allowed = self.service.authorization_policy.is_allowed(
+            auth, BRIDGE_PERMISSION
+        )
+        return evaluate_gate(
+            route=route,
+            target=target,
+            project_id=auth.project_id,
+            service=self.security_profiles,
+            coarse_allowed=coarse_allowed,
+        )
+
+    def module_gate(
+        self,
+        *,
+        user_id: str,
+        tenant_id: str,
+        roles: Any,
+        module_key: str = ENGINEERING_MODULE,
+    ) -> GateDecision:
+        """Whether Admin > Users lets this account into the Engineering module.
+
+        The other half of Chapter 8: the Module Access tab decides entry, the
+        profile matrix decides commands. No project and no coarse role is
+        consulted here — the guide makes the checkbox unconditional (p. 60), and
+        an environment the account may not enter cannot be reached through a
+        role either.
+        """
+
+        target = TargetUser(user_id, tenant_id, frozenset(roles))
+        return evaluate_module_gate(
+            module_key=module_key, target=target, service=self.security_profiles
+        )
+
+    def privilege_catalogue(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        scope: str = GLOBAL_SCOPE,
+    ) -> dict[str, Any]:
+        """The Global/Project Privilege Definitions list, with its guide pages."""
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            if self.security_profiles is not None:
+                self.security_profiles.ensure_tenant(tenant_id)
+            if scope not in (GLOBAL_SCOPE, PROJECT_SCOPE):
+                raise SecurityProfileError(INVALID_SCOPE, {"scope": scope})
+            payload = catalogue_payload()
+            actor = self._security_actor(context)
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "scope": scope,
+                "privileges": payload[scope],
+                "groups": payload["groups"][scope],
+                "modules": payload["modules"],
+                "password_policy": payload["password_policy"],
+                "can_edit_security_profiles": self.security_write_allowed(
+                    actor, SECURITY_PROFILE_WRITE_PRIVILEGE
+                ),
+                "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def security_profiles_view(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        scope: str = GLOBAL_SCOPE,
+    ) -> dict[str, Any]:
+        """The Security Profiles dialog: its profile list and applied privileges."""
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            service = self.security_profiles
+            if service is None:
+                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+            service.ensure_tenant(tenant_id)
+            view = service.profiles(tenant_id, scope)
+            actor = self._security_actor(context)
+            target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
+            return {
+                **view,
+                "contract_version": ADMIN_API_VERSION,
+                "can_edit_security_profiles": self.security_write_allowed(
+                    actor, SECURITY_PROFILE_WRITE_PRIVILEGE
+                ),
+                "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
+                "assigned_profile_ids": list(
+                    service.assigned_profile_ids(target, scope, project_id)
+                ),
+                "effective_privileges": sorted(
+                    service.effective_privileges(target, scope, project_id)
+                ),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def create_security_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        scope: str,
+        name: str,
+        privileges: list[str] | None = None,
+        is_default: bool = False,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
+            created = service.create_profile(
+                actor,
+                scope=scope,
+                name=name,
+                privileges=privileges or [],
+                is_default=is_default,
+            )
+            return {"contract_version": ADMIN_API_VERSION, "profile": created["profile"]}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def update_security_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        profile_id: str,
+        expected_revision: int,
+        name: str | None = None,
+        privileges: list[str] | None = None,
+        is_default: bool | None = None,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
+            updated = service.update_profile(
+                actor,
+                profile_id,
+                expected_revision=expected_revision,
+                name=name,
+                privileges=privileges,
+                is_default=is_default,
+            )
+            return {"contract_version": ADMIN_API_VERSION, "profile": updated["profile"]}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def delete_security_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        profile_id: str,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
+            result = service.delete_profile(actor, profile_id)
+            return {"contract_version": ADMIN_API_VERSION, "deleted": result["deleted"]}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def effective_security(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """What the signed-in account actually holds, once profiles are applied.
+
+        This is the read-back that proves a saved matrix row has an effect; the
+        platform owner answers with the full catalogue whatever is stored.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            service = self.security_profiles
+            if service is None:
+                raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
+            service.ensure_tenant(tenant_id)
+            actor = self._security_actor(context)
+            target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
+            return {
+                **service.user_security_view(target, project_id),
+                "contract_version": ADMIN_API_VERSION,
+                "security_contract_version": CONTRACT_VERSION,
+                "can_edit_users": self.security_write_allowed(actor, USER_WRITE_PRIVILEGE),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    # ------------------------------------------------ users (Admin > Users)
+    #
+    # G57530-01 Chapter 8, PDF pp. 58-78. The Users window is where a profile is
+    # actually put on an account, so the write gate is the privilege the guide
+    # names on p. 63 ("Add/Edit/Delete Users") on top of PROJECT_ADMIN. Reads stay
+    # inside the administration scope so the window can show a list to anyone who
+    # can already see administration.
+
+    def _users(self, actor: Actor) -> UserDirectoryService:
+        service = self.user_directory
+        if service is None:
+            raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
+        self._require_security(actor, USER_WRITE_PRIVILEGE)
+        return service
+
+    def _password_policy_enabled(
+        self, *, tenant_id: str, project_id: str, context: AuthorizationContext
+    ) -> bool:
+        """The Admin Preferences checkbox the password rules follow (p. 59, p. 75)."""
+
+        try:
+            return bool(
+                self.service.preferences(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ).password_policy_enabled
+            )
+        except Exception:
+            # A project with no preferences row yet falls back to the guide's
+            # un-checked default, which is the looser 1-20 character rule.
+            return False
+
+    def users_view(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        query: str = "",
+        status: str = "",
+        module_key: str = "",
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_READ
+            )
+            service = self.user_directory
+            if service is None:
+                raise SecurityProfileError(DIRECTORY_UNAVAILABLE)
+            if self.security_profiles is not None:
+                self.security_profiles.ensure_tenant(tenant_id)
+            actor = self._security_actor(context)
+            payload = service.users(
+                tenant_id,
+                query=query,
+                status=status,
+                module_key=module_key,
+                password_policy_enabled=self._password_policy_enabled(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+            )
+            return {
+                **payload,
+                "contract_version": ADMIN_API_VERSION,
+                "can_edit_users": self.security_write_allowed(
+                    actor, USER_WRITE_PRIVILEGE
+                ),
+                "current_user_id": actor.user_id,
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def create_user(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._users(actor)
+            modules = payload.get("modules", [])
+            if not isinstance(modules, list) or any(
+                not isinstance(item, str) for item in modules
+            ):
+                raise SecurityProfileError("USER_DIRECTORY_INVALID_MODULES")
+            result = service.create_user(
+                actor,
+                login_name=str(payload.get("login_name", "")),
+                personal_name=str(payload.get("personal_name", "")),
+                password=str(payload.get("password", "")),
+                email=str(payload.get("email", "")),
+                office_phone=str(payload.get("office_phone", "")),
+                calendar_resource_id=str(payload.get("calendar_resource_id", "")),
+                global_profile_id=(
+                    str(payload["global_profile_id"])
+                    if payload.get("global_profile_id")
+                    else None
+                ),
+                modules=[str(item) for item in modules],
+                resource_all_access=bool(payload.get("resource_all_access", False)),
+                password_policy_enabled=self._password_policy_enabled(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+            )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def update_user(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._users(actor)
+            nodes = payload.get("resource_nodes")
+            if nodes is not None and (
+                not isinstance(nodes, list)
+                or any(not isinstance(item, str) for item in nodes)
+            ):
+                raise SecurityProfileError("USER_RESOURCE_NODES_INVALID")
+            expected = payload.get("expected_revision")
+            result = service.update_user(
+                actor,
+                user_id,
+                personal_name=(
+                    str(payload["personal_name"])
+                    if "personal_name" in payload
+                    else None
+                ),
+                email=str(payload["email"]) if "email" in payload else None,
+                status=str(payload["status"]) if "status" in payload else None,
+                office_phone=(
+                    str(payload["office_phone"])
+                    if "office_phone" in payload
+                    else None
+                ),
+                calendar_resource_id=(
+                    str(payload["calendar_resource_id"])
+                    if "calendar_resource_id" in payload
+                    else None
+                ),
+                resource_all_access=(
+                    bool(payload["resource_all_access"])
+                    if "resource_all_access" in payload
+                    else None
+                ),
+                resource_nodes=(
+                    [str(item) for item in nodes] if nodes is not None else None
+                ),
+                expected_revision=(
+                    expected
+                    if isinstance(expected, int) and not isinstance(expected, bool)
+                    else None
+                ),
+            )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def delete_user(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            result = self._users(actor).delete_user(actor, user_id)
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def set_user_password(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        password: str,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            result = self._users(actor).set_password(
+                actor,
+                user_id,
+                password,
+                password_policy_enabled=self._password_policy_enabled(
+                    tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+            )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def set_user_modules(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        modules: list[str],
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            result = self._users(actor).set_modules(actor, user_id, modules)
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def assign_user_profile(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        scope: str,
+        profile_id: str,
+        assignment_project_id: str = "",
+        remove: bool = False,
+    ) -> dict[str, Any]:
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            service = self._users(actor)
+            if remove:
+                result = service.unassign_profile(
+                    actor,
+                    user_id,
+                    scope=scope,
+                    project_id=assignment_project_id,
+                )
+            else:
+                result = service.assign_profile(
+                    actor,
+                    user_id,
+                    scope=scope,
+                    profile_id=profile_id,
+                    project_id=assignment_project_id,
+                )
+            return {"contract_version": ADMIN_API_VERSION, **{
+                key: value for key, value in result.items() if key != "contract_version"
+            }}
+        except Exception as exc:
+            return self._security_error(exc)
+
+
+__all__ = [
+    "ADMIN_API_VERSION",
+    "CURRENCY_WRITE_PRIVILEGE",
+    "SECURITY_PROFILE_WRITE_PRIVILEGE",
+    "USER_WRITE_PRIVILEGE",
+    "AdministrationAPI",
+]

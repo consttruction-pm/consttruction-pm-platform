@@ -1,0 +1,1314 @@
+"""Security profiles: the P6 v26 profile model, persisted and enforced.
+
+Implements *Admin > Security Profiles* and the profile half of *Admin > Users*
+as the reference guide defines them (G57530-01 Chapter 8):
+
+* a **global profile** sets what a user may do to application-wide data, and
+  every user must have one ("P6 Professional requires that all users have a
+  global profile", p. 61);
+* a **project profile** sets what a user may do inside a project, and a user
+  without one cannot reach the project at all unless their global profile is
+  Admin Superuser (p. 68, p. 77);
+* **Admin Superuser** and **Project Superuser** are shipped, locked profiles
+  that carry every privilege of their scope; the Admin Superuser profile
+  "cannot be edited" (p. 61);
+* new users land on the **default** profile of each scope (p. 74, and the
+  Default checkbox on p. 76).
+
+Privilege semantics come from :mod:`construction_pm.security_privileges`; this
+module owns storage, mutation rules and the two invariants the product owner
+fixed for this line.
+
+Invariants
+----------
+
+1. **The platform owner cannot be reached through this surface.** An account
+   holding ``global_admin`` (``authorization.PLATFORM_OWNER_ROLE``) may not be
+   deactivated, locked, expired, re-profiled, module-restricted, password-reset
+   or deleted by anyone, including another administrator. Only the account
+   itself, re-authenticated, may change its own state. Concretely:
+
+   * :data:`GLOBAL_ADMIN_PROTECTED` is raised for every such attempt;
+   * :meth:`SecurityProfileService.effective_privileges` returns the complete
+     catalogue for that account whatever its stored profile says, and
+     :meth:`effective_module_access` returns every module, so a stale or
+     hostile row can never subtract the owner's access.
+
+2. **The shipped superuser profiles stay superusers.** ``Admin Superuser`` and
+   ``Project Superuser`` cannot be renamed, edited, un-defaulted or deleted,
+   and resolve to the full catalogue even if their stored grant rows are
+   missing or were tampered with (:data:`PROFILE_IS_BUILTIN`,
+   :meth:`SecurityProfileService.resolve_privileges`). Applying either profile
+   to a user is an owner-only act, exactly as the guide states on pp. 60, 61,
+   76 and 78.
+
+Both are enforced in the service, not in the UI, so a direct HTTP call hits the
+same wall as a greyed-out button.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping, Sequence
+
+from .application.authorization import PLATFORM_OWNER_ROLE
+from .security_privileges import (
+    GLOBAL_SCOPE,
+    MODULE_KEYS,
+    PRIVILEGE_BY_KEY,
+    PROJECT_SCOPE,
+    catalogue,
+    expand,
+    missing_prerequisites,
+    rejected_privileges,
+)
+
+CONTRACT_VERSION = "cubi-security-profiles.v1"
+
+SUPERUSER_GLOBAL_PROFILE_ID = "sp-global-admin-superuser"
+SUPERUSER_PROJECT_PROFILE_ID = "sp-project-superuser"
+SUPERUSER_GLOBAL_NAME = "Admin Superuser"
+SUPERUSER_PROJECT_NAME = "Project Superuser"
+BUILTIN_PROFILE_IDS = frozenset(
+    {SUPERUSER_GLOBAL_PROFILE_ID, SUPERUSER_PROJECT_PROFILE_ID}
+)
+
+# Stable machine codes. The Administration window shows a localized sentence per
+# code, so the reason an action was refused survives a copy change.
+GLOBAL_ADMIN_PROTECTED = "GLOBAL_ADMIN_PROTECTED"
+PROFILE_IS_BUILTIN = "PROFILE_IS_BUILTIN"
+PROFILE_NOT_FOUND = "PROFILE_NOT_FOUND"
+PROFILE_NAME_REQUIRED = "PROFILE_NAME_INVALID"
+PROFILE_NAME_DUPLICATE = "PROFILE_NAME_DUPLICATE"
+PROFILE_SCOPE_MISMATCH = "PROFILE_SCOPE_MISMATCH"
+PROFILE_IN_USE = "PROFILE_IN_USE"
+PROFILE_IS_DEFAULT = "PROFILE_IS_DEFAULT"
+PROFILE_HAS_NO_GRANTS = "PROFILE_GRANTS_INVALID"
+PRIVILEGE_NOT_IN_CATALOGUE = "PRIVILEGE_NOT_IN_CATALOGUE"
+PRIVILEGE_PREREQUISITE_MISSING = "PRIVILEGE_PREREQUISITE_MISSING"
+SUPERUSER_PROFILE_REQUIRES_OWNER = "SUPERUSER_PROFILE_REQUIRES_OWNER"
+MODULE_UNKNOWN = "MODULE_UNKNOWN"
+# A caller asked for a scope that is neither "global" nor "project". This is a
+# malformed request rather than a clash with stored state, so it answers 400.
+INVALID_SCOPE = "INVALID_PRIVILEGE_SCOPE"
+REVISION_CONFLICT = "REVISION_CONFLICT"
+NO_UPDATES = "NO_UPDATES"
+USER_NOT_FOUND = "USER_NOT_FOUND"
+
+
+ERROR_CATEGORY_BY_CODE: dict[str, str] = {
+    PROFILE_NOT_FOUND: "not_found",
+    USER_NOT_FOUND: "not_found",
+    PROFILE_IS_BUILTIN: "conflict",
+    PROFILE_NAME_DUPLICATE: "conflict",
+    PROFILE_IN_USE: "conflict",
+    PROFILE_IS_DEFAULT: "conflict",
+    PROFILE_SCOPE_MISMATCH: "conflict",
+    REVISION_CONFLICT: "conflict",
+    GLOBAL_ADMIN_PROTECTED: "authorization",
+    SUPERUSER_PROFILE_REQUIRES_OWNER: "authorization",
+    PROFILE_NAME_REQUIRED: "validation",
+    PROFILE_HAS_NO_GRANTS: "validation",
+    PRIVILEGE_NOT_IN_CATALOGUE: "validation",
+    PRIVILEGE_PREREQUISITE_MISSING: "validation",
+    MODULE_UNKNOWN: "validation",
+    INVALID_SCOPE: "validation",
+    NO_UPDATES: "validation",
+}
+
+
+def register_error_categories(mapping: Mapping[str, str]) -> None:
+    """Extend the code -> category table from a module that builds on this one.
+
+    :mod:`construction_pm.user_directory` refuses with its own stable codes; without
+    this hook it would have to import-edit this module (a cycle) or be answered with
+    the default ``conflict`` status, which would call a malformed request a clash
+    with stored state.
+    """
+
+    for code, category in mapping.items():
+        if category not in ("validation", "conflict", "authorization", "not_found"):
+            raise ValueError(f"UNSUPPORTED_ERROR_CATEGORY:{category}")
+        ERROR_CATEGORY_BY_CODE[code] = category
+
+
+class SecurityProfileError(ValueError):
+    """A refused profile operation, with a stable machine code."""
+
+    def __init__(self, code: str, detail: Mapping[str, Any] | None = None) -> None:
+        super().__init__(code)
+        self.code = code
+        self.detail: dict[str, Any] = dict(detail or {})
+
+    def as_dict(self) -> dict[str, Any]:
+        """Transport shape: a code, an HTTP-mappable category and the specifics.
+
+        ``GLOBAL_ADMIN_PROTECTED`` answers 403 rather than 409 because it is a
+        statement about who may touch an account, not about row state.
+        """
+        payload: dict[str, Any] = {
+            "code": self.code,
+            "category": ERROR_CATEGORY_BY_CODE.get(self.code, "conflict"),
+        }
+        if self.detail:
+            payload["detail"] = self.detail
+        return payload
+
+
+def _now_iso(when: datetime | None) -> str:
+    value = when or datetime.now(timezone.utc)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass(frozen=True)
+class SecurityProfile:
+    """One row of the Security Profiles dialog."""
+
+    profile_id: str
+    tenant_id: str
+    scope: str
+    name: str
+    privileges: frozenset[str] = frozenset()
+    is_builtin: bool = False
+    is_default: bool = False
+    revision: int = 1
+    created_at: str = ""
+    updated_at: str = ""
+    updated_by: str = ""
+    assigned_users: int = 0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "profile_id": self.profile_id,
+            "tenant_id": self.tenant_id,
+            "scope": self.scope,
+            "name": self.name,
+            "privileges": sorted(self.privileges),
+            "is_builtin": self.is_builtin,
+            "is_default": self.is_default,
+            "revision": self.revision,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "updated_by": self.updated_by,
+            "assigned_users": self.assigned_users,
+            # The dialog must not offer what the guide forbids editing.
+            "editable": not self.is_builtin,
+        }
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Who is asking, as the server resolved it from the session."""
+
+    user_id: str
+    tenant_id: str
+    roles: frozenset[str] = frozenset()
+
+    @property
+    def is_platform_owner(self) -> bool:
+        return PLATFORM_OWNER_ROLE in self.roles
+
+
+@dataclass(frozen=True)
+class TargetUser:
+    """The identity record a profile or module change is being applied to."""
+
+    user_id: str
+    tenant_id: str
+    roles: frozenset[str] = frozenset()
+    active: bool = True
+
+    @property
+    def is_platform_owner(self) -> bool:
+        return PLATFORM_OWNER_ROLE in self.roles
+
+
+# --------------------------------------------------------------------------
+# Seeded profiles.
+#
+# The guide guarantees exactly two shipped profiles: Admin Superuser and
+# Project Superuser. Everything below them is a CUBI starter set, editable from
+# the dialog like an administrator-created profile, and named after the
+# project-organisation roles the platform owner asked for. Each grant list is
+# written against the catalogue keys and is intentionally narrower than the
+# superuser pair.
+# --------------------------------------------------------------------------
+_SEED_GLOBAL: tuple[tuple[str, str, bool, tuple[str, ...]], ...] = (
+    (
+        "sp-portfolio-manager",
+        "Portfolio Manager",
+        False,
+        (
+            "global.add_edit_delete_global_portfolios",
+            "global.add_edit_delete_funding_sources",
+            "global.add_edit_delete_cost_accounts",
+            "global.view_resource_role_costs",
+            "global.add_edit_delete_global_reports",
+            "global.administer_global_external_applications",
+        ),
+    ),
+    (
+        "sp-resource-manager",
+        "Resource Manager",
+        False,
+        (
+            "global.add_resources",
+            "global.edit_resources",
+            "global.add_edit_delete_roles",
+            "global.add_edit_delete_resource_calendars",
+            "global.add_edit_delete_resource_curves",
+            "global.view_resource_role_proficiency",
+            "global.edit_resource_codes",
+            "global.edit_role_codes",
+        ),
+    ),
+    (
+        "sp-project-manager",
+        "Project Manager",
+        False,
+        (
+            "global.add_edit_delete_global_calendars",
+            "global.edit_global_activity_codes",
+            "global.add_edit_delete_user_defined_fields",
+            "global.add_edit_delete_global_project_wbs_layouts",
+            "global.add_edit_delete_global_layouts_filters",
+        ),
+    ),
+    ("sp-global-read-only", "Read Only", True, ()),
+)
+
+_SEED_PROJECT: tuple[tuple[str, str, bool, tuple[str, ...]], ...] = (
+    (
+        "sp-project-manager-project",
+        "Project Manager",
+        False,
+        (
+            "project.add_edit_activities_except_relationships",
+            "project.add_edit_delete_activity_relationships",
+            "project.delete_activities",
+            "project.edit_activity_id",
+            "project.add_edit_delete_wbs_except_costs",
+            "project.add_edit_delete_project_baselines",
+            "project.maintain_project_baselines",
+            "project.run_baseline_update",
+            "project.schedule_projects",
+            "project.apply_actuals",
+            "project.store_period_performance",
+            "project.edit_period_performance",
+            "project.add_edit_delete_project_calendars",
+            "project.add_edit_delete_documents",
+            "project.add_edit_delete_template_documents",
+            "project.add_edit_delete_issues",
+            "project.add_edit_delete_risks",
+            "project.add_edit_delete_expenses",
+            "project.view_project_costs",
+            "project.edit_project_details_except_costs",
+            "project.add_edit_delete_project_level_layouts",
+            "project.monitor_project_thresholds",
+            "project.approve_timesheets_as_project_manager",
+            "project.level_resources",
+        ),
+    ),
+    (
+        "sp-team-member-project",
+        "Team Member",
+        False,
+        (
+            "project.add_edit_activities_except_relationships",
+            "project.apply_actuals",
+            "project.add_edit_delete_documents",
+            "project.add_edit_delete_project_level_layouts",
+        ),
+    ),
+    (
+        "sp-resource-manager-project",
+        "Resource Manager",
+        False,
+        (
+            "project.level_resources",
+            "project.add_edit_delete_project_calendars",
+            "project.view_project_costs",
+        ),
+    ),
+    ("sp-project-read-only", "Read Only", True, ("project.view_project_costs",)),
+)
+
+# A starter profile must not reference a key the catalogue does not have.
+_SEED_GLOBAL = tuple(
+    (
+        profile_id,
+        name,
+        is_default,
+        tuple(
+            key
+            for key in keys
+            if key in PRIVILEGE_BY_KEY and PRIVILEGE_BY_KEY[key].scope == GLOBAL_SCOPE
+        ),
+    )
+    for profile_id, name, is_default, keys in _SEED_GLOBAL
+)
+_SEED_PROJECT = tuple(
+    (
+        profile_id,
+        name,
+        is_default,
+        tuple(
+            key
+            for key in keys
+            if key in PRIVILEGE_BY_KEY and PRIVILEGE_BY_KEY[key].scope == PROJECT_SCOPE
+        ),
+    )
+    for profile_id, name, is_default, keys in _SEED_PROJECT
+)
+
+
+def _superuser_profile(tenant_id: str, scope: str) -> SecurityProfile:
+    profile_id = (
+        SUPERUSER_GLOBAL_PROFILE_ID
+        if scope == GLOBAL_SCOPE
+        else SUPERUSER_PROJECT_PROFILE_ID
+    )
+    name = SUPERUSER_GLOBAL_NAME if scope == GLOBAL_SCOPE else SUPERUSER_PROJECT_NAME
+    return SecurityProfile(
+        profile_id=profile_id,
+        tenant_id=tenant_id,
+        scope=scope,
+        name=name,
+        privileges=frozenset(definition.key for definition in catalogue(scope)),
+        is_builtin=True,
+        is_default=False,
+        revision=1,
+    )
+
+
+# --------------------------------------------------------------------------
+# Persistence
+# --------------------------------------------------------------------------
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS security_profiles (
+    tenant_id TEXT NOT NULL,
+    profile_id TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    name TEXT NOT NULL,
+    is_builtin INTEGER NOT NULL DEFAULT 0,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, profile_id),
+    UNIQUE (tenant_id, scope, name)
+);
+CREATE TABLE IF NOT EXISTS security_profile_privileges (
+    tenant_id TEXT NOT NULL,
+    profile_id TEXT NOT NULL,
+    privilege_key TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, profile_id, privilege_key),
+    FOREIGN KEY (tenant_id, profile_id)
+        REFERENCES security_profiles (tenant_id, profile_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS user_module_access (
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    module_key TEXT NOT NULL,
+    granted INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, user_id, module_key)
+);
+CREATE TABLE IF NOT EXISTS user_security_profiles (
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    project_id TEXT NOT NULL DEFAULT '',
+    profile_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, user_id, scope, project_id)
+    -- No foreign key: deleting a profile that is still assigned is refused by
+    -- the service (PROFILE_IN_USE) instead of silently dropping access rows.
+);
+CREATE INDEX IF NOT EXISTS security_profiles_scope
+    ON security_profiles (tenant_id, scope, name);
+CREATE INDEX IF NOT EXISTS user_security_profiles_profile
+    ON user_security_profiles (profile_id);
+"""
+
+
+class SecurityProfileStore:
+    """Shared SQLite/PostgreSQL store for profiles, grants and assignments.
+
+    The SQL is written once with ``?`` placeholders and rewritten for
+    PostgreSQL, because every statement here is plain DDL/DML that both engines
+    accept. Unlike the project administration stores this one is tenant-scoped:
+    a security profile is application-wide data (G57530-01 p. 58), not a fact
+    about one project.
+    """
+
+    def __init__(self, connection: Any, *, dialect: str = "sqlite") -> None:
+        if dialect not in ("sqlite", "postgres"):
+            raise ValueError(f"UNSUPPORTED_DIALECT:{dialect}")
+        self.connection = connection
+        self.dialect = dialect
+
+    # -- helpers ---------------------------------------------------------
+    def _sql(self, statement: str) -> str:
+        if self.dialect == "sqlite":
+            return statement
+        return statement.replace("?", "%s").replace(
+            "INTEGER NOT NULL DEFAULT 0", "SMALLINT NOT NULL DEFAULT 0"
+        ).replace(
+            "INTEGER NOT NULL DEFAULT 1", "SMALLINT NOT NULL DEFAULT 1"
+        )
+
+    def _execute(self, statement: str, params: Sequence[Any] = ()) -> Any:
+        return self.connection.execute(self._sql(statement), tuple(params))
+
+    def _fetchone(self, statement: str, params: Sequence[Any] = ()) -> Any:
+        return self._execute(statement, params).fetchone()
+
+    def _fetchall(self, statement: str, params: Sequence[Any] = ()) -> list[Any]:
+        return self._execute(statement, params).fetchall()
+
+    def commit(self) -> None:
+        if self.dialect == "sqlite":
+            self.connection.commit()
+
+    def rollback(self) -> None:
+        if self.dialect == "sqlite":
+            self.connection.rollback()
+
+    # -- lifecycle -------------------------------------------------------
+    def initialize(self, tenant_id: str = "") -> None:
+        """Create the tables, then seed the shipped and starter profiles.
+
+        Production callers pass no tenant here and rely on :meth:`ensure_tenant`,
+        because a security profile is application-wide data owned per tenant
+        (G57530-01 p. 58) and the deployed database serves many of them.
+        """
+        if self.dialect == "sqlite":
+            self.connection.execute("PRAGMA foreign_keys = ON")
+            self.connection.executescript(self._sql(_SCHEMA))
+        else:
+            for statement in filter(None, (part.strip() for part in _SCHEMA.split(";"))):
+                self._execute(statement)
+        if tenant_id:
+            self.ensure_tenant(tenant_id)
+        self.commit()
+
+    def ensure_tenant(self, tenant_id: str) -> bool:
+        """Seed one tenant's catalogue once. Returns True when it seeded."""
+        if not tenant_id:
+            return False
+        row = self._fetchone(
+            "SELECT profile_id FROM security_profiles WHERE tenant_id = ? AND profile_id = ?",
+            (tenant_id, SUPERUSER_GLOBAL_PROFILE_ID),
+        )
+        if row is not None:
+            return False
+        self._seed(tenant_id)
+        self.commit()
+        return True
+
+    def _seed(self, tenant_id: str) -> None:
+        stamp = _now_iso(None)
+        rows: list[tuple[str, str, str, bool, tuple[str, ...]]] = [
+            # (scope, profile_id, name, is_default, granted keys)
+            (GLOBAL_SCOPE, SUPERUSER_GLOBAL_PROFILE_ID, SUPERUSER_GLOBAL_NAME, False, ()),
+            (PROJECT_SCOPE, SUPERUSER_PROJECT_PROFILE_ID, SUPERUSER_PROJECT_NAME, False, ()),
+            *(
+                (GLOBAL_SCOPE, profile_id, name, is_default, keys)
+                for profile_id, name, is_default, keys in _SEED_GLOBAL
+            ),
+            *(
+                (PROJECT_SCOPE, profile_id, name, is_default, keys)
+                for profile_id, name, is_default, keys in _SEED_PROJECT
+            ),
+        ]
+        for scope, profile_id, name, is_default, keys in rows:
+            existing = self._fetchone(
+                "SELECT profile_id FROM security_profiles WHERE tenant_id = ? "
+                "AND profile_id = ?",
+                (tenant_id, profile_id),
+            )
+            if existing is not None:
+                continue
+            self._execute(
+                "INSERT INTO security_profiles (profile_id, tenant_id, scope, name, "
+                "is_builtin, is_default, revision, created_at, updated_at, updated_by) "
+                "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                (
+                    profile_id,
+                    tenant_id,
+                    scope,
+                    name,
+                    1 if profile_id in BUILTIN_PROFILE_IDS else 0,
+                    1 if is_default else 0,
+                    stamp,
+                    stamp,
+                    "system",
+                ),
+            )
+            for key in expand(scope, keys):
+                self._execute(
+                    "INSERT INTO security_profile_privileges (tenant_id, profile_id, "
+                    "privilege_key) VALUES (?, ?, ?)",
+                    (tenant_id, profile_id, key),
+                )
+            if profile_id in BUILTIN_PROFILE_IDS:
+                for definition in catalogue(scope):
+                    self._execute(
+                        "INSERT INTO security_profile_privileges (tenant_id, profile_id, "
+                        "privilege_key) VALUES (?, ?, ?)",
+                        (tenant_id, profile_id, definition.key),
+                    )
+
+    # -- reads -----------------------------------------------------------
+    def list_profiles(self, tenant_id: str, scope: str) -> list[SecurityProfile]:
+        rows = self._fetchall(
+            "SELECT profile_id, scope, name, is_builtin, is_default, revision, "
+            "created_at, updated_at, updated_by FROM security_profiles "
+            "WHERE tenant_id = ? AND scope = ? ORDER BY is_builtin DESC, name",
+            (tenant_id, scope),
+        )
+        profiles: list[SecurityProfile] = []
+        for row in rows:
+            grants = {
+                granted[0]
+                for granted in self._fetchall(
+                    "SELECT privilege_key FROM security_profile_privileges "
+                    "WHERE tenant_id = ? AND profile_id = ?",
+                    (tenant_id, row[0]),
+                )
+            }
+            assigned = int(
+                self._fetchone(
+                    "SELECT COUNT(*) FROM user_security_profiles WHERE tenant_id = ? "
+                    "AND profile_id = ?",
+                    (tenant_id, row[0]),
+                )[0]
+                or 0
+            )
+            profiles.append(
+                SecurityProfile(
+                    profile_id=str(row[0]),
+                    tenant_id=tenant_id,
+                    scope=str(row[1]),
+                    name=str(row[2]),
+                    privileges=frozenset(grants),
+                    is_builtin=bool(row[3]),
+                    is_default=bool(row[4]),
+                    revision=int(row[5]),
+                    created_at=str(row[6] or ""),
+                    updated_at=str(row[7] or ""),
+                    updated_by=str(row[8] or ""),
+                    assigned_users=assigned,
+                )
+            )
+        return profiles
+
+    def get_profile(self, tenant_id: str, profile_id: str) -> SecurityProfile | None:
+        row = self._fetchone(
+            "SELECT scope, name, is_builtin, is_default, revision, created_at, "
+            "updated_at, updated_by FROM security_profiles WHERE tenant_id = ? "
+            "AND profile_id = ?",
+            (tenant_id, profile_id),
+        )
+        if row is None:
+            return None
+        grants = {
+            granted[0]
+            for granted in self._fetchall(
+                "SELECT privilege_key FROM security_profile_privileges "
+                "WHERE tenant_id = ? AND profile_id = ?",
+                (tenant_id, profile_id),
+            )
+        }
+        assigned = int(
+            self._fetchone(
+                "SELECT COUNT(*) FROM user_security_profiles WHERE tenant_id = ? "
+                "AND profile_id = ?",
+                (tenant_id, profile_id),
+            )[0]
+            or 0
+        )
+        return SecurityProfile(
+            profile_id=profile_id,
+            tenant_id=tenant_id,
+            scope=str(row[0]),
+            name=str(row[1]),
+            privileges=frozenset(grants),
+            is_builtin=bool(row[2]),
+            is_default=bool(row[3]),
+            revision=int(row[4]),
+            created_at=str(row[5] or ""),
+            updated_at=str(row[6] or ""),
+            updated_by=str(row[7] or ""),
+            assigned_users=assigned,
+        )
+
+    def assignments(self, tenant_id: str, user_id: str) -> list[tuple[str, str, str]]:
+        """(scope, project_id, profile_id) rows recorded for one user."""
+        return [
+            (str(row[0]), str(row[1] or ""), str(row[2]))
+            for row in self._fetchall(
+                "SELECT scope, project_id, profile_id FROM user_security_profiles "
+                "WHERE tenant_id = ? AND user_id = ?",
+                (tenant_id, user_id),
+            )
+        ]
+
+    def module_access(self, tenant_id: str, user_id: str) -> dict[str, bool]:
+        return {
+            str(row[0]): bool(row[1])
+            for row in self._fetchall(
+                "SELECT module_key, granted FROM user_module_access "
+                "WHERE tenant_id = ? AND user_id = ?",
+                (tenant_id, user_id),
+            )
+        }
+
+    # -- writes ----------------------------------------------------------
+    def insert_profile(self, profile: SecurityProfile) -> None:
+        self._execute(
+            "INSERT INTO security_profiles (profile_id, tenant_id, scope, name, "
+            "is_builtin, is_default, revision, created_at, updated_at, updated_by) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                profile.profile_id,
+                profile.tenant_id,
+                profile.scope,
+                profile.name,
+                1 if profile.is_builtin else 0,
+                1 if profile.is_default else 0,
+                profile.revision,
+                profile.created_at or _now_iso(None),
+                profile.updated_at or _now_iso(None),
+                profile.updated_by,
+            ),
+        )
+        self.replace_grants(profile.tenant_id, profile.profile_id, profile.privileges)
+
+    def replace_grants(self, tenant_id: str, profile_id: str, privileges: Iterable[str]) -> None:
+        self._execute(
+            "DELETE FROM security_profile_privileges WHERE tenant_id = ? "
+            "AND profile_id = ?",
+            (tenant_id, profile_id),
+        )
+        for key in sorted(privileges):
+            self._execute(
+                "INSERT INTO security_profile_privileges (tenant_id, profile_id, "
+                "privilege_key) VALUES (?, ?, ?)",
+                (tenant_id, profile_id, key),
+            )
+
+    def update_profile(self, profile: SecurityProfile, *, expected_revision: int) -> None:
+        result = self._execute(
+            "UPDATE security_profiles SET name = ?, is_default = ?, revision = ?, "
+            "updated_at = ?, updated_by = ? WHERE profile_id = ? AND tenant_id = ? "
+            "AND revision = ?",
+            (
+                profile.name,
+                1 if profile.is_default else 0,
+                expected_revision + 1,
+                profile.updated_at,
+                profile.updated_by,
+                profile.profile_id,
+                profile.tenant_id,
+                expected_revision,
+            ),
+        )
+        rowcount = getattr(result, "rowcount", None)
+        if rowcount is not None and int(rowcount) == 0:
+            raise SecurityProfileError(
+                REVISION_CONFLICT, {"expected_revision": expected_revision}
+            )
+
+    def set_default(self, tenant_id: str, scope: str, profile_id: str) -> None:
+        self._execute(
+            "UPDATE security_profiles SET is_default = 0 WHERE tenant_id = ? "
+            "AND scope = ?",
+            (tenant_id, scope),
+        )
+        self._execute(
+            "UPDATE security_profiles SET is_default = 1 WHERE tenant_id = ? "
+            "AND profile_id = ?",
+            (tenant_id, profile_id),
+        )
+
+    def delete_profile(self, tenant_id: str, profile_id: str) -> None:
+        self._execute(
+            "DELETE FROM security_profile_privileges WHERE tenant_id = ? "
+            "AND profile_id = ?",
+            (tenant_id, profile_id),
+        )
+        self._execute(
+            "DELETE FROM security_profiles WHERE tenant_id = ? AND profile_id = ?",
+            (tenant_id, profile_id),
+        )
+
+    def assign_profile(
+        self,
+        *,
+        tenant_id: str,
+        user_id: str,
+        scope: str,
+        project_id: str,
+        profile_id: str,
+        actor_id: str,
+        when: str,
+    ) -> None:
+        self._execute(
+            "DELETE FROM user_security_profiles WHERE tenant_id = ? AND user_id = ? "
+            "AND scope = ? AND project_id = ?",
+            (tenant_id, user_id, scope, project_id),
+        )
+        self._execute(
+            "INSERT INTO user_security_profiles (tenant_id, user_id, scope, project_id, "
+            "profile_id, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (tenant_id, user_id, scope, project_id, profile_id, when, actor_id),
+        )
+
+    def unassign_profile(
+        self, *, tenant_id: str, user_id: str, scope: str, project_id: str
+    ) -> None:
+        self._execute(
+            "DELETE FROM user_security_profiles WHERE tenant_id = ? AND user_id = ? "
+            "AND scope = ? AND project_id = ?",
+            (tenant_id, user_id, scope, project_id),
+        )
+
+    def set_module_access(
+        self,
+        *,
+        tenant_id: str,
+        user_id: str,
+        module_key: str,
+        granted: bool,
+        actor_id: str,
+        when: str,
+    ) -> None:
+        self._execute(
+            "DELETE FROM user_module_access WHERE tenant_id = ? AND user_id = ? "
+            "AND module_key = ?",
+            (tenant_id, user_id, module_key),
+        )
+        self._execute(
+            "INSERT INTO user_module_access (tenant_id, user_id, module_key, granted, "
+            "updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
+            (tenant_id, user_id, module_key, 1 if granted else 0, when, actor_id),
+        )
+
+    def profile_users(self, tenant_id: str, profile_id: str) -> list[str]:
+        return [
+            str(row[0])
+            for row in self._fetchall(
+                "SELECT user_id FROM user_security_profiles WHERE tenant_id = ? "
+                "AND profile_id = ?",
+                (tenant_id, profile_id),
+            )
+        ]
+
+
+# --------------------------------------------------------------------------
+# Service
+# --------------------------------------------------------------------------
+@dataclass
+class SecurityProfileService:
+    """Profile and module-access rules, with the owner invariants applied."""
+
+    store: SecurityProfileStore
+
+    # -- catalogue -------------------------------------------------------
+    def ensure_tenant(self, tenant_id: str) -> bool:
+        """Seed the shipped and starter profiles for a tenant on first use.
+
+        A migration cannot know which tenants exist, so a deployed database seeds
+        a tenant the first time its administration surface is opened. Seeding is
+        idempotent and never overwrites an edited profile.
+        """
+
+        return self.store.ensure_tenant(tenant_id)
+
+    def profiles(self, tenant_id: str, scope: str) -> dict[str, Any]:
+        if scope not in (GLOBAL_SCOPE, PROJECT_SCOPE):
+            raise SecurityProfileError(INVALID_SCOPE, {"scope": scope})
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "scope": scope,
+            "profiles": [profile.as_dict() for profile in self.store.list_profiles(tenant_id, scope)],
+            "privileges": [definition.as_dict() for definition in catalogue(scope)],
+        }
+
+    def profile(self, tenant_id: str, profile_id: str) -> SecurityProfile:
+        """Fetch one profile inside the caller's tenant.
+
+        A cross-tenant identifier answers PROFILE_NOT_FOUND rather than leaking
+        that the row exists somewhere else.
+        """
+        profile = self.store.get_profile(tenant_id, profile_id)
+        if profile is None:
+            raise SecurityProfileError(PROFILE_NOT_FOUND, {"profile_id": profile_id})
+        return profile
+
+    # -- validation ------------------------------------------------------
+    def _validated_grants(
+        self, scope: str, requested: Iterable[str]
+    ) -> frozenset[str]:
+        keys = [key for key in requested if key is not None]
+        rejected = rejected_privileges(scope, keys)
+        if rejected:
+            raise SecurityProfileError(
+                PRIVILEGE_NOT_IN_CATALOGUE, {"privileges": list(rejected), "scope": scope}
+            )
+        granted = expand(scope, keys)
+        missing = missing_prerequisites(scope, granted)
+        if missing:
+            raise SecurityProfileError(
+                PRIVILEGE_PREREQUISITE_MISSING,
+                {
+                    "privileges": [
+                        {"privilege": key, "requires": list(deps)}
+                        for key, deps in sorted(missing.items())
+                    ]
+                },
+            )
+        return granted
+
+    # -- create ----------------------------------------------------------
+    def create_profile(
+        self,
+        actor: Actor,
+        *,
+        scope: str,
+        name: str,
+        privileges: Iterable[str] = (),
+        is_default: bool = False,
+    ) -> dict[str, Any]:
+        if scope not in (GLOBAL_SCOPE, PROJECT_SCOPE):
+            raise SecurityProfileError(PROFILE_SCOPE_MISMATCH, {"scope": scope})
+        clean = (name or "").strip()
+        if not clean or len(clean) > 100:
+            raise SecurityProfileError(PROFILE_NAME_REQUIRED, {"name": clean})
+        granted = self._validated_grants(scope, privileges)
+        existing = self.store.list_profiles(actor.tenant_id, scope)
+        if any(profile.name.casefold() == clean.casefold() for profile in existing):
+            raise SecurityProfileError(PROFILE_NAME_DUPLICATE, {"name": clean})
+        stamp = _now_iso(None)
+        profile = SecurityProfile(
+            profile_id=f"sp-{secrets.token_hex(6)}",
+            tenant_id=actor.tenant_id,
+            scope=scope,
+            name=clean,
+            privileges=granted,
+            is_builtin=False,
+            # A first profile of a scope becomes its default; the dialog can
+            # move the flag afterwards.
+            is_default=bool(is_default) or not any(not p.is_builtin for p in existing),
+            revision=1,
+            created_at=stamp,
+            updated_at=stamp,
+            updated_by=actor.user_id,
+        )
+        self.store.insert_profile(profile)
+        if profile.is_default:
+            self.store.set_default(actor.tenant_id, scope, profile.profile_id)
+        self.store.commit()
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "profile": self.profile(actor.tenant_id, profile.profile_id).as_dict(),
+        }
+
+    # -- update ----------------------------------------------------------
+    def update_profile(
+        self,
+        actor: Actor,
+        profile_id: str,
+        *,
+        expected_revision: int,
+        name: str | None = None,
+        privileges: Sequence[str] | None = None,
+        is_default: bool | None = None,
+    ) -> dict[str, Any]:
+        profile = self.profile(actor.tenant_id, profile_id)
+        if profile.is_builtin:
+            # p. 61: "You cannot edit the Admin Superuser security profile."
+            # The superuser pair also cannot be un-defaulted or removed, so no
+            # field of it is writable from this surface at all.
+            raise SecurityProfileError(
+                PROFILE_IS_BUILTIN,
+                {"profile_id": profile_id, "name": profile.name},
+            )
+        fields: dict[str, Any] = {}
+        if name is not None:
+            clean = name.strip()
+            if not clean or len(clean) > 100:
+                raise SecurityProfileError(PROFILE_NAME_REQUIRED, {"name": clean})
+            clash = any(
+                other.name.casefold() == clean.casefold()
+                and other.profile_id != profile_id
+                for other in self.store.list_profiles(profile.tenant_id, profile.scope)
+            )
+            if clash:
+                raise SecurityProfileError(PROFILE_NAME_DUPLICATE, {"name": clean})
+            fields["name"] = clean
+        next_grants: frozenset[str] | None = None
+        if privileges is not None:
+            next_grants = self._validated_grants(profile.scope, privileges)
+            fields["privileges"] = next_grants
+        if is_default is not None:
+            fields["is_default"] = bool(is_default)
+        if not fields:
+            raise SecurityProfileError(NO_UPDATES)
+        updated = replace(
+            profile,
+            name=str(fields.get("name", profile.name)),
+            privileges=next_grants if next_grants is not None else profile.privileges,
+            is_default=bool(fields.get("is_default", profile.is_default)),
+            updated_at=_now_iso(None),
+            updated_by=actor.user_id,
+        )
+        self.store.update_profile(updated, expected_revision=expected_revision)
+        if next_grants is not None:
+            self.store.replace_grants(profile.tenant_id, profile_id, next_grants)
+        if fields.get("is_default"):
+            self.store.set_default(profile.tenant_id, profile.scope, profile_id)
+        self.store.commit()
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "profile": self.profile(profile.tenant_id, profile_id).as_dict(),
+        }
+
+    # -- delete ----------------------------------------------------------
+    def delete_profile(self, actor: Actor, profile_id: str) -> dict[str, Any]:
+        profile = self.profile(actor.tenant_id, profile_id)
+        if profile.is_builtin:
+            raise SecurityProfileError(
+                PROFILE_IS_BUILTIN,
+                {"profile_id": profile_id, "name": profile.name},
+            )
+        if profile.is_default:
+            raise SecurityProfileError(
+                PROFILE_IS_DEFAULT, {"profile_id": profile_id, "name": profile.name}
+            )
+        if profile.assigned_users:
+            raise SecurityProfileError(
+                PROFILE_IN_USE,
+                {
+                    "profile_id": profile_id,
+                    "name": profile.name,
+                    "users": profile.assigned_users,
+                },
+            )
+        self.store.delete_profile(profile.tenant_id, profile_id)
+        self.store.commit()
+        return {"contract_version": CONTRACT_VERSION, "deleted": profile_id}
+
+    # -- application to a user ------------------------------------------
+    def assign_global_profile(
+        self, actor: Actor, target: TargetUser, profile_id: str
+    ) -> dict[str, Any]:
+        profile = self.profile(target.tenant_id, profile_id)
+        if profile.scope != GLOBAL_SCOPE:
+            raise SecurityProfileError(
+                PROFILE_SCOPE_MISMATCH,
+                {"profile_id": profile_id, "expected": GLOBAL_SCOPE, "actual": profile.scope},
+            )
+        # The owner-protection invariant is evaluated before anything else about
+        # the request, so an attempt to reach the owner account reports that and
+        # not a secondary rule the same request also broke.
+        self._assert_target_writable(actor, target)
+        self._assert_profile_assignable(actor, profile)
+        self.store.assign_profile(
+            tenant_id=target.tenant_id,
+            user_id=target.user_id,
+            scope=GLOBAL_SCOPE,
+            project_id="",
+            profile_id=profile_id,
+            actor_id=actor.user_id,
+            when=_now_iso(None),
+        )
+        self.store.commit()
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "user_id": target.user_id,
+            "scope": GLOBAL_SCOPE,
+            "profile": profile.as_dict(),
+            "effective_privileges": sorted(self.effective_privileges(target, GLOBAL_SCOPE, "")),
+        }
+
+    def assign_project_profile(
+        self,
+        actor: Actor,
+        target: TargetUser,
+        profile_id: str,
+        *,
+        project_id: str,
+    ) -> dict[str, Any]:
+        profile = self.profile(target.tenant_id, profile_id)
+        if profile.scope != PROJECT_SCOPE:
+            raise SecurityProfileError(
+                PROFILE_SCOPE_MISMATCH,
+                {"profile_id": profile_id, "expected": PROJECT_SCOPE, "actual": profile.scope},
+            )
+        clean_project = (project_id or "").strip()
+        if not clean_project:
+            raise SecurityProfileError(PROFILE_SCOPE_MISMATCH, {"project_id": clean_project})
+        self._assert_target_writable(actor, target)
+        self._assert_profile_assignable(actor, profile)
+        self.store.assign_profile(
+            tenant_id=target.tenant_id,
+            user_id=target.user_id,
+            scope=PROJECT_SCOPE,
+            project_id=clean_project,
+            profile_id=profile_id,
+            actor_id=actor.user_id,
+            when=_now_iso(None),
+        )
+        self.store.commit()
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "user_id": target.user_id,
+            "scope": PROJECT_SCOPE,
+            "project_id": clean_project,
+            "profile": profile.as_dict(),
+            "effective_privileges": sorted(
+                self.effective_privileges(target, PROJECT_SCOPE, clean_project)
+            ),
+        }
+
+    def unassign_project_profile(
+        self, actor: Actor, target: TargetUser, *, project_id: str
+    ) -> dict[str, Any]:
+        self._assert_target_writable(actor, target)
+        self.store.unassign_profile(
+            tenant_id=target.tenant_id,
+            user_id=target.user_id,
+            scope=PROJECT_SCOPE,
+            project_id=(project_id or "").strip(),
+        )
+        self.store.commit()
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "user_id": target.user_id,
+            "scope": PROJECT_SCOPE,
+            "project_id": project_id,
+            "unassigned": True,
+        }
+
+    def _assert_profile_assignable(self, actor: Actor, profile: SecurityProfile) -> None:
+        """pp. 60/61/76/78: only an Admin Superuser may apply a superuser profile."""
+        if profile.profile_id in BUILTIN_PROFILE_IDS and not actor.is_platform_owner:
+            raise SecurityProfileError(
+                SUPERUSER_PROFILE_REQUIRES_OWNER,
+                {"profile_id": profile.profile_id, "name": profile.name},
+            )
+
+    def _assert_target_writable(self, actor: Actor, target: TargetUser) -> None:
+        """Invariant 1: the platform owner is untouchable from this surface.
+
+        No administrator — not even another account holding the owner role
+        reached through this API — may add or subtract a profile or a module
+        grant on an ``global_admin`` account. The owner's own security state is
+        decided in Global Administration by the owner, and the effective view
+        below ignores anything stored here for that account anyway.
+        """
+        if target.is_platform_owner:
+            raise SecurityProfileError(
+                GLOBAL_ADMIN_PROTECTED,
+                {
+                    "user_id": target.user_id,
+                    "actor_user_id": actor.user_id,
+                },
+            )
+
+    # -- module access ---------------------------------------------------
+    def set_module_access(
+        self,
+        actor: Actor,
+        target: TargetUser,
+        *,
+        module_key: str,
+        granted: bool,
+    ) -> dict[str, Any]:
+        if module_key not in MODULE_KEYS:
+            raise SecurityProfileError(MODULE_UNKNOWN, {"module_key": module_key})
+        self._assert_target_writable(actor, target)
+        self.store.set_module_access(
+            tenant_id=target.tenant_id,
+            user_id=target.user_id,
+            module_key=module_key,
+            granted=bool(granted),
+            actor_id=actor.user_id,
+            when=_now_iso(None),
+        )
+        self.store.commit()
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "user_id": target.user_id,
+            "module_access": dict(self.effective_module_access(target)),
+        }
+
+    # -- the applied view ------------------------------------------------
+    def resolve_privileges(
+        self, tenant_id: str, scope: str, profile_ids: Iterable[str]
+    ) -> frozenset[str]:
+        """Union of the catalogue-closed grants of the named profiles.
+
+        A superuser profile short-circuits to the whole scope, so its answer
+        cannot be weakened by a bad row (invariant 2).
+        """
+        collected: set[str] = set()
+        for profile_id in profile_ids:
+            profile = self.store.get_profile(tenant_id, profile_id)
+            if profile is None or profile.scope != scope:
+                continue
+            if profile.profile_id in BUILTIN_PROFILE_IDS:
+                return frozenset(definition.key for definition in catalogue(scope))
+            collected |= set(expand(scope, profile.privileges))
+        return frozenset(collected)
+
+    def assigned_profile_ids(
+        self, target: TargetUser, scope: str, project_id: str = ""
+    ) -> tuple[str, ...]:
+        return tuple(
+            row[2]
+            for row in self.store.assignments(target.tenant_id, target.user_id)
+            if row[0] == scope and row[1] == (project_id if scope == PROJECT_SCOPE else "")
+        )
+
+    def default_profile_id(self, tenant_id: str, scope: str) -> str | None:
+        for profile in self.store.list_profiles(tenant_id, scope):
+            if profile.is_default:
+                return profile.profile_id
+        return None
+
+    def effective_privileges(
+        self, target: TargetUser, scope: str, project_id: str = ""
+    ) -> frozenset[str]:
+        """The privileges that actually apply to this user right now.
+
+        Precedence, top wins:
+
+        1. the platform owner holds every privilege of the scope, unconditionally
+           (invariant 1 — nothing stored here can subtract it);
+        2. an assigned **Admin Superuser** / **Project Superuser** profile holds
+           every privilege of its scope (invariant 2, p. 67 and p. 73);
+        3. otherwise the union of the assigned profiles, closed over ``implies``;
+        4. with no global assignment at all, the scope's default profile, because
+           "when you create new users, they are automatically assigned the
+           default global profile" (p. 74);
+        5. with no project assignment, **nothing** — "unless a user's global
+           profile is Admin Superuser, a user cannot access a project without a
+           project profile" (p. 68, p. 77). Rule 2 of the global profile is what
+           lifts this.
+        """
+        if target.is_platform_owner:
+            return frozenset(definition.key for definition in catalogue(scope))
+        profile_ids = list(self.assigned_profile_ids(target, scope, project_id))
+        if scope == GLOBAL_SCOPE:
+            if not profile_ids:
+                default = self.default_profile_id(target.tenant_id, GLOBAL_SCOPE)
+                if default:
+                    profile_ids = [default]
+        elif not profile_ids:
+            if SUPERUSER_GLOBAL_PROFILE_ID in self.assigned_profile_ids(
+                target, GLOBAL_SCOPE
+            ):
+                return frozenset(definition.key for definition in catalogue(scope))
+            return frozenset()
+        return self.resolve_privileges(target.tenant_id, scope, profile_ids)
+
+    def can(self, target: TargetUser, privilege_key: str, project_id: str = "") -> bool:
+        definition = PRIVILEGE_BY_KEY.get(privilege_key)
+        if definition is None:
+            return False
+        return privilege_key in self.effective_privileges(
+            target, definition.scope, project_id if definition.scope == PROJECT_SCOPE else ""
+        )
+
+    def stored_module_access(self, target: TargetUser) -> Mapping[str, bool]:
+        """The raw Module Access rows, so a gate can tell "cleared" from "never set".
+
+        ``user_module_access`` only carries a row once the tab has been used for
+        that account (Admin > Users > Module Access, G57530-01 p. 60; G57535-02
+        p. 480). A missing row therefore means the surface never spoke about this
+        account — which is what the legacy bridge of
+        :func:`construction_pm.privilege_gates.evaluate_module_gate` needs — while
+        a cleared checkbox is an explicit ``False`` row and means something.
+        """
+
+        return dict(self.store.module_access(target.tenant_id, target.user_id))
+
+    def effective_module_access(self, target: TargetUser) -> Mapping[str, bool]:
+        """Module access as enforced: the owner is never locked out (invariant 1)."""
+        stored = dict(self.store.module_access(target.tenant_id, target.user_id))
+        if target.is_platform_owner:
+            return {key: True for key in MODULE_KEYS}
+        return {key: bool(stored.get(key, False)) for key in MODULE_KEYS}
+
+    def user_security_view(
+        self, target: TargetUser, project_id: str = ""
+    ) -> dict[str, Any]:
+        """Everything the Users dialog shows for one user's security state."""
+        global_ids = self.assigned_profile_ids(target, GLOBAL_SCOPE)
+        project_ids = (
+            self.assigned_profile_ids(target, PROJECT_SCOPE, project_id)
+            if project_id
+            else []
+        )
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "user_id": target.user_id,
+            "global_profile_id": global_ids[0] if global_ids else self.default_profile_id(target.tenant_id, GLOBAL_SCOPE),
+            "global_profile_assigned": bool(global_ids),
+            "project_profile_id": project_ids[0] if project_ids else None,
+            "module_access": dict(self.effective_module_access(target)),
+            "effective_privileges": {
+                GLOBAL_SCOPE: sorted(self.effective_privileges(target, GLOBAL_SCOPE)),
+                PROJECT_SCOPE: sorted(
+                    self.effective_privileges(target, PROJECT_SCOPE, project_id)
+                )
+                if project_id
+                else [],
+            },
+            "protected": target.is_platform_owner,
+        }
+
+
+__all__ = [
+    "BUILTIN_PROFILE_IDS",
+    "CONTRACT_VERSION",
+    "ERROR_CATEGORY_BY_CODE",
+    "GLOBAL_ADMIN_PROTECTED",
+    "INVALID_SCOPE",
+    "MODULE_UNKNOWN",
+    "NO_UPDATES",
+    "PRIVILEGE_NOT_IN_CATALOGUE",
+    "PRIVILEGE_PREREQUISITE_MISSING",
+    "PROFILE_IN_USE",
+    "PROFILE_IS_BUILTIN",
+    "PROFILE_IS_DEFAULT",
+    "PROFILE_NAME_DUPLICATE",
+    "PROFILE_NAME_REQUIRED",
+    "PROFILE_NOT_FOUND",
+    "PROFILE_SCOPE_MISMATCH",
+    "REVISION_CONFLICT",
+    "SUPERUSER_GLOBAL_NAME",
+    "SUPERUSER_GLOBAL_PROFILE_ID",
+    "SUPERUSER_PROFILE_REQUIRES_OWNER",
+    "SUPERUSER_PROJECT_NAME",
+    "SUPERUSER_PROJECT_PROFILE_ID",
+    "SecurityProfile",
+    "SecurityProfileError",
+    "SecurityProfileService",
+    "SecurityProfileStore",
+    "Actor",
+    "TargetUser",
+    "USER_NOT_FOUND",
+]

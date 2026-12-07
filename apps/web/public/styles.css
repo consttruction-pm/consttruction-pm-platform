@@ -967,6 +967,8 @@ th {
 .cp-wbs-chart {
   overflow: auto;
   padding: 4px;
+  /* Chart View > Chart Font and Colors > Back Color (Help v26 p.129). */
+  background: var(--cp-wbs-chart-back, #ffffff);
 }
 
 .cp-wbs-chart ul {
@@ -995,17 +997,21 @@ th {
   padding: 6px 9px;
   border: 1px solid var(--cubi-neutral-border);
   border-radius: 6px;
-  background: #fff;
+  /* Chart View > Chart Font and Colors > Box Color; the chart keeps its own
+     typeface, so the band font applies here too. */
+  background: var(--cp-wbs-chart-box, #fff);
   color: var(--cp-text);
   text-align: start;
   cursor: pointer;
-  font-size: 12px;
+  font-family: var(--cp-wbs-font-family, inherit);
+  font-size: var(--cp-wbs-font-size, 12px);
 }
 
 .cp-wbs-chart-node:hover,
 .cp-wbs-chart-node.is-selected {
   border-color: var(--cp-blue);
-  background: var(--cubi-neutral-subtle);
+  /* Tinted from the box colour so a custom Box Color still reads as selected. */
+  background: color-mix(in srgb, var(--cp-wbs-chart-box, #fff), var(--cp-blue) 14%);
   color: var(--cp-navy);
 }
 
@@ -9529,6 +9535,43 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-admin-body .cp-register-table button { min-height: 22px; padding: 2px 6px; margin-inline-end: 3px; border: 1px solid #b9c6d5; border-radius: 2px; background: #fff; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
 .cp-p6 .cp-admin-body [data-admin-matrix] td { text-align: center; font-variant-numeric: tabular-nums; }
 .cp-p6 .cp-admin-body [data-admin-matrix] th[scope="row"] { white-space: nowrap; text-align: start; }
+/* Security Profiles dialog (G57530-01 pp. 76-78): profile list beside the
+   privilege grid, so the shipped matrix reads like the printed one. */
+.cp-p6 .cp-security-layout { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); gap: 8px; align-items: start; }
+.cp-p6 .cp-security-layout h4 { margin: 0 0 4px; color: #52657a; font-size: 9px; font-weight: 700; }
+.cp-p6 .cp-security-list { border: 1px solid #dbe3ec; background: #f8fafc; padding: 6px; }
+.cp-p6 .cp-security-profiles { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
+.cp-p6 .cp-security-profiles li { margin-bottom: 3px; }
+.cp-p6 .cp-security-profiles button { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; width: 100%; padding: 4px 6px; border: 1px solid #c2cfdd; border-radius: 2px; background: #fff; color: #31465e; font: inherit; font-size: 9px; text-align: start; cursor: pointer; }
+.cp-p6 .cp-security-profiles button:hover { background: #eef4fb; }
+.cp-p6 .cp-security-profiles button[aria-current="true"] { border-color: #173d68; background: #e8f0fa; color: #173d68; font-weight: 700; box-shadow: inset 3px 0 0 #173d68; }
+.cp-p6 .cp-security-profiles span { color: #66788c; font-size: 8.5px; }
+.cp-p6 .cp-security-detail { display: grid; gap: 6px; padding: 6px 8px; border: 1px solid #dbe3ec; background: #fff; }
+.cp-p6 .cp-security-detail > label { display: flex; flex-direction: column; gap: 3px; color: #52657a; font-size: 9px; }
+.cp-p6 .cp-security-detail input[name="admin-profile-name"] { min-height: 26px; padding: 3px 6px; border: 1px solid #cbd5e1; color: #31465e; font: inherit; font-size: 9px; }
+.cp-p6 .cp-security-detail .cp-check { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+.cp-p6 .cp-privilege-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; border: 1px solid #e1e7ee; padding: 6px; background: #fbfdff; }
+.cp-p6 .cp-priv-group { border: 1px solid #dbe3ec; background: #fff; padding: 4px 6px; }
+.cp-p6 .cp-priv-group h4 { margin: 0 0 3px; padding-bottom: 2px; border-bottom: 1px solid #e1e7ee; color: #173d68; font-size: 9px; }
+.cp-p6 .cp-priv-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 2px 0; color: #31465e; font-size: 9px; cursor: pointer; }
+.cp-p6 .cp-priv-row input { margin: 0; }
+.cp-p6 .cp-priv-row em { color: #7a6a1f; font-size: 8.5px; font-style: normal; }
+.cp-p6 .cp-priv-row code { margin-inline-start: auto; color: #8494a8; font-size: 8.5px; }
+.cp-p6 .cp-priv-row[data-admin-priv-blocked] span { text-decoration: underline dotted #b08a2e; }
+/* Admin > Users (G57530-01 pp. 73-76): the account list, its tabs and the Count panel. */
+.cp-p6 .cp-users-layout { grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); }
+.cp-p6 .cp-user-login { font-family: Consolas, "Courier New", monospace; font-size: 8.5px; }
+.cp-p6 .cp-security-profiles button .cp-user-login { color: #8494a8; }
+.cp-p6 .cp-user-filters { display: grid; gap: 4px; margin-bottom: 6px; }
+.cp-p6 .cp-user-filters label { display: flex; flex-direction: column; gap: 2px; color: #52657a; font-size: 8.5px; }
+.cp-p6 .cp-user-filters input, .cp-p6 .cp-user-filters select { min-height: 22px; padding: 2px 5px; border: 1px solid #cbd5e1; border-radius: 2px; background: #fff; color: #31465e; font: inherit; font-size: 9px; }
+.cp-p6 .cp-user-counts { margin-top: 6px; padding: 5px 6px; border: 1px solid #dbe3ec; background: #fff; }
+.cp-p6 .cp-user-count-row { color: #52657a; font-size: 8.5px; line-height: 1.5; }
+.cp-p6 .cp-user-count-row strong { color: #31465e; }
+.cp-p6 .cp-users-layout .cp-security-detail input, .cp-p6 .cp-users-layout .cp-security-detail select { min-height: 24px; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 2px; background: #fff; color: #31465e; font: inherit; font-size: 9px; }
+.cp-p6 .cp-users-layout .cp-security-detail input[readonly] { background: #f1f5f9; color: #64748b; }
+.cp-p6 .cp-users-layout .cp-security-detail input:disabled, .cp-p6 .cp-users-layout .cp-security-detail select:disabled { background: #f8fafc; color: #94a3b8; }
+@media(max-width:900px){.cp-p6 .cp-security-layout{grid-template-columns:minmax(0,1fr)}}
 
 /* Stage F3 — Import / Export window */
 .cp-p6 .cp-exchange-window .cp-register-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 4px 0 6px; }

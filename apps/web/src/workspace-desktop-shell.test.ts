@@ -603,7 +603,16 @@ test("the canonical menu bar reaches the reports, administration, exchange and b
       // pointing at a bare window: each command selects its own tab, so the
       // menu row, the toolbar icon and the hot key cannot drift apart.
       "admin.permissions": "administration:matrix",
+      // G57530-01 pp. 73-76 give Users its own Admin window (the Add User dialog
+      // and its General / Global Access / Module Access tabs); CUBI ships it as
+      // the users tab of the same Administration page.
+      "admin.users": "administration:users",
+      // G57530-01 pp. 76-78 give Security Profiles its own Admin window; CUBI
+      // ships it as the security tab of the same Administration page.
+      "admin.security": "administration:security",
       "admin.categories": "administration:dictionaries",
+      // G57530-01 §6 pp. 52-53 give Currencies its own Admin window and menu row.
+      "admin.currencies": "administration:currencies",
       "admin.periods": "administration:periods",
       "admin.preferences": "administration:preferences",
       "admin.audit": "administration:audit",

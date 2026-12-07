@@ -16,6 +16,15 @@ from ..application.authorization import (
     Permission,
     is_platform_owner,
 )
+from ..privilege_gates import (
+    ENGINEERING_MODULE,
+    MODULE_DENIED,
+    PRIVILEGE_DENIED,
+    denial_detail,
+    is_engineering_path,
+    module_denial_detail,
+    route_privilege,
+)
 from ..change_claim_api import (
     ChangeClaimAPI, ChangeClaimCreateRequest, ChangeClaimReadRequest,
     P0_CHANGE_CLAIM_API_VERSION,
@@ -184,7 +193,11 @@ from ..administration_api import AdministrationAPI
 from ..exchange_api import ExchangeAPI
 from ..central_audit import CentralAuditAPI, CentralAuditRecorder
 from ..backup_api import BackupAPI
-from ..administration_persistence import AdministrationPreferences, DictionaryEntry
+from ..administration_persistence import (
+    AdminCurrency,
+    AdministrationPreferences,
+    DictionaryEntry,
+)
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
 from ..cost_persistence import (
@@ -522,6 +535,119 @@ class ProjectLifecycleHttpRoutes:
             else None
         )
 
+    def _check_module_gate(
+        self,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse the Engineering environment to an account the tab excluded.
+
+        G57530-01 p. 60 (committed as G57535-02 p. 480): "On the Module Access
+        tab, mark the checkbox for P6 Professional. This enables the user to
+        access the application." CUBI's equivalent checkbox is the Module Access
+        row Admin > Users writes, so an explicit cleared row stops the request
+        before any command is examined. Reads are inside this gate even though
+        the privilege matrix only covers mutations: entry is what the box
+        governs here, not a command.
+
+        An account with no stored row, an unreadable session or a missing
+        administration API returns ``None``, so nothing about the shipped
+        personas or the pre-tab identities changes.
+        """
+
+        if self._administration_api is None:
+            return None
+        if not is_engineering_path(path):
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+        except SessionError:
+            return None
+        decision = self._administration_api.module_gate(
+            user_id=session.user_id,
+            tenant_id=session.tenant_id,
+            roles=session.roles,
+        )
+        if decision.allowed:
+            return None
+        detail = dict(module_denial_detail(ENGINEERING_MODULE, decision))
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        # Audit the refusal against the project the request aimed at, so the
+        # central audit window shows it beside the privilege denials; a path with
+        # no project scope is recorded at tenant level.
+        project_id = segments[2] if segments[:2] == ["api", "projects"] and len(segments) > 2 else None
+        self._record_audit(
+            tenant_id=session.tenant_id,
+            project_id=project_id,
+            actor_user_id=session.user_id,
+            action="module.denied",
+            entity_kind="security",
+            entity_id=ENGINEERING_MODULE,
+            detail=detail,
+        )
+        return self._error(403, MODULE_DENIED, "error.module.denied", detail)
+
+    def _check_privilege_gate(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse a mutation whose privilege the account's profile lacks.
+
+        Administration Guide G57530-01 Chapter 8 (PDF pp. 61-73) pairs each box
+        of the privilege matrix with a command; ``privilege_gates.GATE_RULES``
+        holds the pairs, and this is where a request meets them. Everything else
+        about the request is untouched: a route with no pair, an unresolvable
+        scope or a missing administration API returns ``None`` so the handler
+        below answers exactly as it did before.
+        """
+
+        if self._administration_api is None:
+            return None
+        verb = (method or "").upper()
+        if verb not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        if segments[:2] != ["api", "projects"] or len(segments) < 3:
+            return None
+        route = route_privilege(verb, path, body, project_id=segments[2])
+        if route is None:
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+            context = self._api.open_project(session_id, segments[2], now=now).context
+        except (ProjectLifecycleError, SessionError):
+            # Unknown project, no membership, expired session: the route that is
+            # about to run reports its own scope failure with its own code.
+            return None
+        decision = self._administration_api.mutation_gate(
+            context.authorization_context(session.roles), route=route
+        )
+        # Only a matrix refusal is reported here. When the coarse role policy is
+        # the one that says no — a viewer, or an account with no profile at all —
+        # the route below answers with the code it has always answered with, so
+        # switching the matrix on adds enforcement without re-labelling anything.
+        if decision.reason != "profile-denied":
+            return None
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="privilege.denied",
+            entity_kind="security",
+            entity_id=decision.route.key if decision.route else None,
+            detail=dict(denial_detail(decision)),
+        )
+        return self._error(
+            403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
+        )
+
     def handle(
         self,
         method: str,
@@ -545,6 +671,16 @@ class ProjectLifecycleHttpRoutes:
 
         try:
             now = self._clock.now()
+            module_response = self._check_module_gate(
+                path, session_id=session_id, now=now
+            )
+            if module_response is not None:
+                return module_response
+            gate_response = self._check_privilege_gate(
+                method, path, session_id=session_id, now=now, body=body
+            )
+            if gate_response is not None:
+                return gate_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (
@@ -5192,17 +5328,48 @@ class ProjectLifecycleHttpRoutes:
                                 return self._json(200, result)
                             code = str(result["code"])
                             category = str(result["category"])
+                            # A refusal that names the offending rows (a missing
+                            # prerequisite, a profile still assigned to users)
+                            # carries them so the dialog can say what to fix.
+                            specifics = result.get("detail")
+                            detail = specifics if isinstance(specifics, dict) else None
                             if category == "authorization":
-                                return self._error(403, code, "error.authorization.denied")
+                                return self._error(
+                                    403,
+                                    code,
+                                    "error.authorization.denied",
+                                    detail,
+                                )
                             if code.endswith("_NOT_FOUND"):
-                                return self._error(404, code, "error.admin.not_found")
+                                return self._error(404, code, "error.admin.not_found", detail)
                             if category == "conflict":
-                                return self._error(409, code, "error.admin.conflict")
-                            return self._error(400, code, "error.request.invalid")
+                                return self._error(409, code, "error.admin.conflict", detail)
+                            return self._error(400, code, "error.request.invalid", detail)
+
+                        def _admin_flag(
+                            payload_values: dict[str, object],
+                            query_values: dict[str, str],
+                            body_key: str,
+                            query_key: str,
+                        ) -> bool:
+                            """Read a confirm flag from either the body or query."""
+                            value: object = payload_values.get(body_key)
+                            if value is None:
+                                value = query_values.get(query_key)
+                            if isinstance(value, str):
+                                return value.strip().lower() in {
+                                    "1",
+                                    "true",
+                                    "yes",
+                                    "on",
+                                }
+                            return bool(value)
 
                         def _entry_from_payload(
                             dictionary_code: str, entry_id: str, revision: int = 1
                         ) -> DictionaryEntry:
+                            parent = payload.get("parent_entry_id")
+                            attributes = payload.get("attributes")
                             return DictionaryEntry(
                                 tenant_id=context.tenant_id,
                                 project_id=context.project_id,
@@ -5212,6 +5379,16 @@ class ProjectLifecycleHttpRoutes:
                                 sequence=payload.get("sequence", 0),
                                 is_active=payload.get("is_active", True),
                                 revision=revision,
+                                parent_entry_id=(
+                                    None
+                                    if parent is None or str(parent).strip() == ""
+                                    else str(parent)
+                                ),
+                                attributes=(
+                                    dict(attributes)
+                                    if isinstance(attributes, dict)
+                                    else {}
+                                ),
                             )
 
                         try:
@@ -5224,6 +5401,208 @@ class ProjectLifecycleHttpRoutes:
                                 return self._json(
                                     200, self._administration_api.permission_matrix()
                                 )
+                            # Security profiles (Administration Guide G57530-01
+                            # Chapter 8, PDF pp. 58-78): the editable privilege
+                            # matrix behind Admin > Security Profiles.
+                            if method == "GET" and parts == ["privileges"]:
+                                return _admin_reply(
+                                    self._administration_api.privilege_catalogue(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        scope=str(query.get("scope", "global")),
+                                    )
+                                )
+                            if method == "GET" and parts == ["security", "effective"]:
+                                return _admin_reply(
+                                    self._administration_api.effective_security(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if parts[:1] == ["security-profiles"]:
+                                if len(parts) == 1:
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.security_profiles_view(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                scope=str(query.get("scope", "global")),
+                                            )
+                                        )
+                                    if method == "POST":
+                                        grants = payload.get("privileges", [])
+                                        if not isinstance(grants, list) or any(
+                                            not isinstance(item, str) for item in grants
+                                        ):
+                                            raise ValueError("INVALID_PRIVILEGE_LIST")
+                                        return _admin_reply(
+                                            self._administration_api.create_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                scope=str(payload.get("scope", "global")),
+                                                name=str(payload.get("name", "")),
+                                                privileges=[str(g) for g in grants],
+                                                is_default=bool(
+                                                    payload.get("is_default", False)
+                                                ),
+                                            )
+                                        )
+                                elif len(parts) == 2:
+                                    profile_id = parts[1]
+                                    if method in {"PUT", "PATCH"}:
+                                        expected = payload.get("expected_revision")
+                                        if isinstance(expected, bool) or not isinstance(
+                                            expected, int
+                                        ):
+                                            raise ValueError("INVALID_ADMIN_REVISION")
+                                        grants = payload.get("privileges")
+                                        if grants is not None and (
+                                            not isinstance(grants, list)
+                                            or any(
+                                                not isinstance(item, str)
+                                                for item in grants
+                                            )
+                                        ):
+                                            raise ValueError("INVALID_PRIVILEGE_LIST")
+                                        is_default = payload.get("is_default")
+                                        if is_default is not None and not isinstance(
+                                            is_default, bool
+                                        ):
+                                            raise ValueError("INVALID_DEFAULT_FLAG")
+                                        return _admin_reply(
+                                            self._administration_api.update_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                profile_id=profile_id,
+                                                expected_revision=expected,
+                                                name=(
+                                                    str(payload["name"])
+                                                    if "name" in payload
+                                                    else None
+                                                ),
+                                                privileges=(
+                                                    [str(g) for g in grants]
+                                                    if grants is not None
+                                                    else None
+                                                ),
+                                                is_default=is_default,
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.delete_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                profile_id=profile_id,
+                                            )
+                                        )
+                            # Users (Administration Guide G57530-01 Chapter 8, PDF
+                            # pp. 58-78): the Admin > Users window, its General /
+                            # Contact / Global Access / Project Access / Module
+                            # Access tabs, the Password button and the Count dialog.
+                            if parts[:1] == ["users"]:
+                                def _body_list(key: str) -> list[str]:
+                                    value = payload.get(key, [])
+                                    if not isinstance(value, list) or any(
+                                        not isinstance(item, str) for item in value
+                                    ):
+                                        raise ValueError(f"INVALID_{key.upper()}")
+                                    return [str(item) for item in value]
+
+                                if len(parts) == 1:
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.users_view(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                query=str(query.get("q", "")),
+                                                status=str(query.get("status", "")),
+                                                module_key=str(query.get("module", "")),
+                                            )
+                                        )
+                                    if method == "POST":
+                                        # The password in the body is carried
+                                        # straight to the store, which hashes it; it
+                                        # is never echoed back or logged.
+                                        return _admin_reply(
+                                            self._administration_api.create_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                payload={
+                                                    **payload,
+                                                    "modules": _body_list("modules"),
+                                                },
+                                            )
+                                        )
+                                elif len(parts) == 2:
+                                    user_id = parts[1]
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.update_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=user_id,
+                                                payload=payload,
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.delete_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=user_id,
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "password":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_password(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                password=str(payload.get("password", "")),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "modules":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_modules(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                modules=_body_list("modules"),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "profiles":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                scope=str(payload.get("scope", "global")),
+                                                profile_id=str(
+                                                    payload.get("profile_id", "")
+                                                ),
+                                                assignment_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                remove=bool(payload.get("remove", False)),
+                                            )
+                                        )
                             if method == "GET" and parts == ["preferences"]:
                                 return _admin_reply(
                                     self._administration_api.preferences(
@@ -5238,6 +5617,19 @@ class ProjectLifecycleHttpRoutes:
                                     expected, int
                                 ):
                                     raise ValueError("INVALID_ADMIN_REVISION")
+                                # "Enable Password Policy" is absent from a payload
+                                # that does not show the checkbox, which means
+                                # "unchanged" rather than "off" (p. 59).
+                                policy_flag = payload.get("password_policy_enabled")
+                                if policy_flag is None:
+                                    current = self._administration_api.preferences(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                    policy_flag = current.get(
+                                        "password_policy_enabled", False
+                                    )
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5250,11 +5642,149 @@ class ProjectLifecycleHttpRoutes:
                                     fiscal_year_start_month=payload.get(
                                         "fiscal_year_start_month"
                                     ),
+                                    wbs_category_name=str(
+                                        payload.get("wbs_category_name", "")
+                                    )
+                                    or "Project Phase",
+                                    password_policy_enabled=bool(policy_flag),
+                                    # §6 view currency; an empty choice means the
+                                    # base currency, which is the shipped default.
+                                    view_currency=str(
+                                        payload.get("view_currency", "")
+                                    ).strip().upper(),
                                     revision=expected,
                                 )
                                 return _admin_reply(
                                     self._administration_api.update_preferences(
                                         preferences,
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # G57530-01 §6 (printed pp. 52-53): Admin, Currencies
+                            # holds the one base currency plus its view
+                            # currencies. The base row is reconfigured in place,
+                            # so a save may also rename it.
+                            def _currency_from_body(currency_id: str) -> AdminCurrency:
+                                rate = payload.get("exchange_rate", "")
+                                return AdminCurrency(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    currency_id=str(
+                                        payload.get("currency_id", currency_id)
+                                    ).strip().upper(),
+                                    name=str(payload.get("name", "")),
+                                    symbol=str(payload.get("symbol", "")),
+                                    exchange_rate=Decimal(str(rate).strip() or "0"),
+                                    is_base=bool(payload.get("is_base", False)),
+                                    decimal_separator=str(
+                                        payload.get("decimal_separator", ".")
+                                    ),
+                                    thousands_separator=str(
+                                        payload.get("thousands_separator", ",")
+                                    ),
+                                    decimal_places=payload.get("decimal_places", 2),
+                                    negative_format=str(
+                                        payload.get("negative_format", "minus")
+                                    ),
+                                    revision=1,
+                                )
+
+                            if method == "GET" and parts == ["currencies"]:
+                                return _admin_reply(
+                                    self._administration_api.currencies(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method == "GET"
+                                and parts == ["currencies", "convert"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.convert_amount(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        amount=str(query.get("amount", "")),
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["currencies"]:
+                                idempotency_key = (
+                                    request_headers.get("Idempotency-Key")
+                                    or payload.get("idempotency_key")
+                                    or ""
+                                )
+                                return _admin_reply(
+                                    self._administration_api.create_currency(
+                                        _currency_from_body(""),
+                                        idempotency_key=str(idempotency_key),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "currencies"
+                                and parts[1] != "convert"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.update_currency(
+                                        _currency_from_body(parts[1]),
+                                        current_currency_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "currencies"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if expected is None:
+                                    expected = query.get("expected_revision")
+                                if isinstance(expected, str):
+                                    expected = int(expected) if expected.isdigit() else -1
+                                return _admin_reply(
+                                    self._administration_api.delete_currency(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        currency_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and parts == ["preferences", "view-currency"]
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.set_view_currency(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        currency_id=str(
+                                            payload.get("currency_id", "")
+                                        ),
                                         expected_revision=expected,
                                         context=auth,
                                         actor_id=session.user_id,
@@ -5292,6 +5822,46 @@ class ProjectLifecycleHttpRoutes:
                                             occurred_at=now,
                                         )
                                     )
+                            if method == "GET" and parts == ["categories"]:
+                                return _admin_reply(
+                                    self._administration_api.category_tabs(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method == "GET"
+                                and len(parts) == 2
+                                and parts[0] == "categories"
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.dictionary_grid(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        dictionary_code=parts[1],
+                                        context=auth,
+                                        search=query.get("search"),
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and len(parts) == 4
+                                and parts[0] == "dictionaries"
+                                and parts[3] == "move"
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.move_dictionary_entry(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        dictionary_code=parts[1],
+                                        entry_id=parts[2],
+                                        direction=str(payload.get("direction", "")),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
                             if len(parts) == 3 and parts[0] == "dictionaries":
                                 dictionary_code, entry_id = parts[1], parts[2]
                                 if method == "GET":
@@ -5336,6 +5906,12 @@ class ProjectLifecycleHttpRoutes:
                                             context=auth,
                                             actor_id=session.user_id,
                                             occurred_at=now,
+                                            cascade_children=_admin_flag(
+                                                payload, query, "cascade_children", "cascade"
+                                            ),
+                                            confirm_in_use=_admin_flag(
+                                                payload, query, "confirm_in_use", "confirm_in_use"
+                                            ),
                                         )
                                     )
                             if method == "GET" and parts == ["history"]:

@@ -20,8 +20,42 @@ and Bar Styles, and the structure surviving a Refresh.
 
 Out of scope (owned by the other parallel line or by an owner decision): the per-window command bar,
 rail toolbars, menu bar, icons, hot keys and command paths (`docs/audit/fix-log-commandbar.md`).
-Also out of scope: the official Preview, production, database, auth, permission, scheduler and real
+Also out of scope: the Preview *settings*, production, database, auth, permission, scheduler and real
 project data, and the visual-identity work in PR #2254, which is never merged from here.
+
+## Acceptance gate (owner directive, 2026-12-04, final wording)
+
+The official Preview **is** the acceptance environment for this line:
+`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app/login?next=/workbench`. A green
+local gate plus a merge no longer closes a unit.
+
+The order for every unit is fixed: finish the unit → local test gate in this environment (GitHub CI is
+not waited for) → review the diff and the checks → merge to `main` → exercise **that same unit** in
+the real Preview → record the acceptance evidence. If the Preview run shows a defect or a regression,
+this line stops until the finding is resolved. A row without Preview functional evidence is never
+green: an API succeeding or a control rendering is not acceptance, the workflow has to be walked
+through as P6 v26 Help describes it.
+
+Access: the product owner signs in once with their own account to make the session available. No
+password or token of any account is ever printed, stored or changed - not in chat, logs, files or
+reports. A test account, if one is needed, is created through Sign up; granting it admin access needs
+a separate explicit owner confirmation, and any test account is deleted and the deletion confirmed at
+the end. `GLOBAL_ADMIN`'s role, password and permissions stay untouched and always outrank the other
+roles. If sign-in is required and no session is available, the rule is to report it and stop, not to
+log in on the owner's behalf.
+
+Still out of change: PR #2254, the Preview *settings*, production and the real database. Preview
+changes are limited to test data inside a signed-in session.
+
+### Preview acceptance status
+
+| unit | merged at | local gate | Preview status |
+| --- | --- | --- | --- |
+| STR-01 Gantt Bar Settings flags | `0e633b23f` (PR #2265) | green (1528 TS + 16 node) | **not green yet** - the switches live behind the sign-in wall; needs the owner's Preview session, then the Bars dialog and the grouping-band render have to be exercised and recorded |
+| STR-02 WBS move arrows | `a5644b091` (PR #2270) | green (1532 TS + 16 node) | **not green yet** - deployment currency is confirmed (the Preview stylesheet, `Last-Modified: Fri, 04 Dec 2026 13:25:45 GMT`, `ETag: "77b009436542febc570dddf4e66ecc1a"`, carries the `.cp-wbs-move-cell` and `.cp-wbs-table .cp-wbs-move` rules this unit added), but the move itself has to be clicked in a signed-in session |
+| STR-03 WBS chart colours and box template | `1511af3d8` (PR #2273) | green (1537 TS + 16 node) | **not green yet** - the deployed main build still predates the merge: `GET /styles.css` answers the same `ETag "77b009436542febc570dddf4e66ecc1a"` / `Last-Modified: Fri, 04 Dec 2026 13:25:45 GMT` at 13:58 and 14:0x GMT with `--cp-wbs-chart-back` / `--cp-wbs-chart-box` absent, so the next main build has to land before the chart format can be exercised; then View > Chart Font and Colors and Chart Box Template get walked through |
+| STR-04 Details relationships Remove | pending merge (gate `01769f740`) | green (1540 TS + 16 node) | not attempted - no Preview session is reachable from this line's browser yet (see the sign-in row) |
+| Sign-in step | - | - | `/workbench` answers 302 to `/login?next=/workbench`; `GET /api/session` answers 401 `SESSION_REQUIRED`, `GET /preview/login` 401 and `POST /preview/login` 403 `CSRF_ORIGIN_MISMATCH`, so the deployed Preview takes the real credential form only - no fixture persona shortcut. `/api/health/ready` answers 200 (database healthy, schema version 30, 123 tables). The owner reports an admin session on the virtual server, but opening `/workbench` in this line's in-app Browser still lands on the sign-in form, i.e. the session is not carried to this device; nothing was typed and no account was created. Acceptance needs either a session in this Browser surface or an owner-run walkthrough. |
 
 ## Open rows in this boundary (read from the ledgers at `c8e0ef1a3`)
 
@@ -29,8 +63,8 @@ project data, and the visual-identity work in PR #2254, which is never merged fr
 | --- | --- | --- | --- |
 | STR-01 | `v26-window-traceability-and-acceptance-matrix.md` ACT-009 ("per-endpoint patterns/collapsed/summary-only flags remain absent"); Help *Change Gantt Chart Settings*, printed p.337-338 | the two documented Bar Settings switches had no field in the Bars dialog, no place in `GanttBarStyle` and no reader in the group-band renderer, which always painted the hard-coded summary bar | **fixed** - both flags are stored, edited per bar kind and drive the band layers; the per-endpoint pattern controls stay open (not taken: no per-endpoint pattern vocabulary) |
 | STR-02 | `help-topic-verdicts.tsv` row for p.128 "Edit a work breakdown structure element" (PARTIAL) | Help moves an element with the up/down arrow buttons; the product only reorders by typing a sequence number, and the WBS Details General tab is absent | **fixed** - the arrows now move an element inside its own branch through the revision-guarded WBS update route; the absent WBS Details *General* tab stays open (it is the edit-form surface, not the move command) |
-| STR-03 | `help-topic-verdicts.tsv` row for p.129 "Change the work breakdown structure chart display" (PARTIAL) | View > Chart Font and Colors exposes only font family/size; Back Color, Box Color and View > Chart Box Template are not implemented | queued - presentation-only store plus the WBS chart surfaces that already read `presentation.wbs` |
-| STR-04 | ACT-012 / ACT-014 in `v26-window-traceability-and-acceptance-matrix.md`; no `help-topic-verdicts.tsv` GAP row (the product states the limit itself) | the Details Relationships tab renders Remove as a disabled control whose reason says "not wired to the project service", while `DELETE` on the relationship route is live and the Gantt arrow menu already uses it | queued - wire the existing delete path under `expected_revision`, confirmation-guarded, and correct the stale reason |
+| STR-03 | `help-topic-verdicts.tsv` row for p.129 "Change the work breakdown structure chart display" (PARTIAL) | View > Chart Font and Colors exposes only font family/size; Back Color, Box Color and View > Chart Box Template are not implemented | **fixed** - the chart surface colour, the box fill and the box's information types are stored, edited and painted, and the chart now reads the band's own font, so Help's font step covers the chart too |
+| STR-04 | ACT-012 / ACT-014 in `v26-window-traceability-and-acceptance-matrix.md`; no `help-topic-verdicts.tsv` GAP row (the product states the limit itself) | the Details Relationships tab renders Remove as a disabled control whose reason says "not wired to the project service", while `DELETE` on the relationship route is live and the Gantt arrow menu already uses it | **fixed** - each loaded link row now carries its own Remove through the same confirmation-guarded, revision-guarded delete the rest of the product uses; the bar control keeps an honest reason instead of the stale claim |
 | STR-05 | user requirement: structure preserved after Refresh (F5 / `workspace.refresh`) | `workspace.refresh` re-bootstraps the project; the WBS tree, collapse set and group/sort plan come from persisted layout plus the per-project collapse store, which is asserted only indirectly today | queued - an alignment/refresh regression test over the shared display-row model, no new capability |
 | STR-06 | `help-topic-verdicts.tsv` row for p.126 "Work Breakdown Structure" (PARTIAL) | each WBS element needs a calendar, an OBS owner and earned-value/ETC settings; `WBSMaster` stores none of them | not taken - a schema and service change, outside a presentation boundary and blocked on an owner decision |
 
@@ -120,8 +154,106 @@ model for Grid and Gantt (ACT-007).
     branch ends of the selected element" (toolbar arrows follow the selection, an arrow that names no
     element never dispatches).
 - Evidence (local gate, `qoder/structure-wbs-move-20261204` at `1b4f2210e`, rebased on `origin/main`
-  `5c69b35e8`): `npm test` in `apps/web` = 1532 pass /
+  `5c69b35e8`; merged into `main` as `a5644b091`, PR #2270): `npm test` in `apps/web` = 1532 pass /
   0 fail plus the 16 `preview-server.test.mjs` cases, against 1520 + 16 on the STR-01 merge
   (`0e633b23f`) plus the 7 cases the command-bar line added in `#2266`-`#2269`, so the delta from this
   unit is exactly the five new cases and no existing test was weakened. `npx tsc -p
   tsconfig.test.json` (run by `npm test`) and `npm run build` are clean.
+
+### STR-03 - the WBS chart had no colours of its own and a fixed box content
+
+- Rows: `help-topic-verdicts.tsv` p.129 "Change the work breakdown structure chart display" (PARTIAL).
+- BEFORE: Chart View drew one hard-coded white box per element (`apps/web/styles.css`
+  `.cp-wbs-chart-node { background: #fff }`) with code, name and `R{revision} · #{sequence}` fixed in
+  `renderWbsChart` (`apps/web/src/workspace-view.ts`), and it never read `presentation.wbs` at all -
+  the dialog offered only the band font, so Help's Back Color, Box Color and Chart Box Template had no
+  field, no store and no reader.
+- Fix:
+  - `WbsPresentation` gained `chartBackColor`, `chartBoxColor` and an ordered `chartBoxTemplate` over
+    `WBS_CHART_BOX_FIELDS` (`apps/web/src/workspace-presentation.ts`). The vocabulary is limited to
+    fields the WBS core returns - code, name, assigned-activity count, sequence number, record
+    revision - so a template can never ask for data the product does not have. Normalisation keeps
+    the vocabulary order, drops unknown types, and refuses an empty box by falling back to the stored
+    template. Defaults are today's look: a white canvas, a white box, and code + name + the two record
+    facts, so a layout saved before this change paints exactly what it did before.
+  - The Layout dialog's WBS section gained a "WBS chart format" fieldset (Help names it *Chart Font
+    and Colors* plus *Chart Box Template*): two colour inputs and one checkbox per information type,
+    with a `wbsChartFields` marker so an unticked type is removed rather than left stale
+    (`apps/web/src/workspace-dialogs.ts`, `readLayoutPatch`).
+  - `renderWbsChart` now takes the presentation and the loaded activities, paints
+    `--cp-wbs-chart-back` / `--cp-wbs-chart-box` on the chart surface, carries the band's own
+    `--cp-wbs-font-family` / `--cp-wbs-font-size` (Help step 3 applies to the chart too), and draws
+    exactly the template's lines in order. Both Chart View paths - the window and the Table/Chart
+    toggle re-render - go through the same function.
+  - `apps/web/styles.css` (with its byte-identical `public/styles.css`) reads those properties, and
+    the selected box tints the stored box colour with `color-mix` so a custom Box Color still shows
+    selection instead of reverting to a fixed grey.
+- No existing capability was removed: the box still pairs code with name, still names the same
+  element (`data-wbs-id`), stays keyboard reachable, and the band format, level colours and label
+  flags are untouched. The one markup change - each template line now carries
+  `data-wbs-chart-field` - is reflected in the existing chart assertion rather than dropping it.
+- Tests:
+  - `apps/web/src/workspace-presentation.test.ts` - "WBS chart colours and box template normalise and
+    persist with the layout" (defaults, lowercase hex, vocabulary order with a duplicate and an
+    unknown type removed, junk colour falling back, an empty template keeping the stored one, no
+    shared mutable array between layouts).
+  - `apps/web/src/workspace-dialogs.test.ts` - "WBS chart colours and box template are read from the
+    chart fieldset" (unticked types disappear, a chart-only change leaves band and table values
+    alone, unchecking every type cannot blank the box, a colour without its fieldset still writes) and
+    "the WBS chart fieldset renders the colours and the box template P6 offers" (defaults and a
+    stored layout both drive the controls).
+  - `apps/web/src/workspace-view.test.ts` - "WBS chart format paints the back and box colours and the
+    box template" (default surface and box, default field list without the activity count, custom
+    colours plus a name/activities template with the loaded count, and a box that still selects the
+    same record).
+  - `apps/web/src/workspace-presentation-css.test.ts` - "the WBS chart paints its back and box
+    colours from the presentation" pins that the stylesheet, not a constant, decides.
+- Evidence (local gate, `qoder/structure-wbs-chart-colors-20261204` at `36bd9a655`, rebased on
+  `origin/main` `9ae6e3e4b`): `npm test` in `apps/web` = 1537
+  pass / 0 fail plus the 16 `preview-server.test.mjs` cases; the five new cases above are the unit's
+  own delta over the STR-02 merge (`a5644b091`, 1532 + 16). `npm run typecheck`,
+  `tsc -p tsconfig.test.json` and `npm run build` are clean.
+
+## STR-04 - Activity Details can unlink a dependency (2026-12-04)
+
+- Branch `qoder/structure-relationship-remove-20261204`, cut from and rebased on `origin/main`
+  `ec48b1fa5`; local gate commit `01769f740`. The squash-merge SHA on `main` is pinned by the next
+  unit's log commit, following this line's two-step provenance rule (code first, evidence after).
+- Ledger reference: ACT-012 / ACT-014 of
+  `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`; Help *Create and edit
+  activity relationships* (Logic) in G57535-02. No `help-topic-verdicts.tsv` GAP row exists for it -
+  the product stated its own limit in the disabled control's reason.
+- What was wrong: the Predecessors, Successors and Relationships tabs rendered Remove as
+  `disabledControl(..., "Removing relationships from the details pane is not wired to the project
+  service.")`, while `DELETE /api/projects/{id}/p6/relationships/{rel}` under `expected_revision` was
+  already live (`main.ts` `onRelationshipDelete`) and already reached from the Gantt arrow menu
+  (`workspace-view.ts` `case "relationship-delete"`) and the Logic panel (`data-relationship-delete`
+  at view:6746). So the capability existed and the Details pane alone claimed it did not.
+- Fix: `activityTabBody` now carries `id` and `recordRevision` into the relationship rows, and
+  `relationshipRows` gives every loaded link row its own Remove that reuses that exact contract -
+  `data-relationship-delete="<link id>" data-relationship-revision="<stored revision>"` - so the shell
+  delegation asks the documented confirmation ("Delete this relationship? Dates are recalculated
+  after the change.") and deletes through the revision-guarded route, then refreshes the workspace so
+  Grid, Gantt and the schedule facts agree. The control-bar Remove keeps a stated reason, but an honest
+  one that follows the actual state: read-only session, nothing loaded, or removal offered per row.
+- No existing capability was removed: `Go To` per row is unchanged, the Assign control and its reason
+  are unchanged, the columns and their visibility rules are unchanged, and a row whose revision is
+  missing or below 1 simply gets no delete control instead of guessing one.
+- Tests:
+  - `apps/web/src/workspace-activity-details.test.ts` - "the Details relationships row removes through
+    the shell's relationship command" (one control per loaded link, carrying `rel-1`/r4 and
+    `rel-2`/r7, FS with `2 d` and SS with lead `-1 d` printed, the stale "not wired" claim gone) and
+    "a read-only or empty relationships tab offers no removal" (no control when the session cannot
+    write, none when nothing is loaded, none for a link with `recordRevision: 0`).
+  - `apps/web/src/workspace-view.test.ts` - "a relationship row command deletes once and only after
+    confirmation" (dispatch reaches `onRelationshipDelete` with the id and revision, a declined
+    confirmation deletes nothing, a revision below 1 never dispatches).
+- Evidence (local gate): `npm test` in `apps/web` = 1540 pass / 0 fail plus the 16
+  `preview-server.test.mjs` cases; three new cases over the STR-03 merge (`1511af3d8`, 1537 + 16).
+  `npm run typecheck`, `tsc -p tsconfig.test.json` and `npm run build` are clean.
+- Preview acceptance: owed, like the three units before it. This line's browser has no session -
+  `/workbench` answers 302 to `/login?next=/workbench` and `GET /api/session` answers 401
+  `SESSION_REQUIRED`; no credentials were entered and no account created. The owner reports an admin
+  session on the virtual server, so either that session has to be present in this Browser surface or
+  the walkthrough is run by the owner. Until then STR-01 to STR-04 stay "implemented, local-gated,
+  not accepted" and no row in this table is green.

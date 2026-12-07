@@ -6,6 +6,10 @@
 **Supersedes:** The one-product-environment restriction in README.md, docs/product/CUBI_PRODUCT_SURFACE_ARCHITECTURE.md and issue #1712, to the extent it prohibits CUBI Enterprise.  
 **Related:** Form Builder contracts CUBI-FORM-CALC-001 and CUBI-FORM-DESIGN-002; issues #1481 and #1617.
 
+
+
+> **Superseding product-owner decision (2026-12-05):** [CUBI-ARCH-ROLE-001](CUBI_ARCH_ROLE_UNIFIED_ENGINEERING_ENTERPRISE_REPORTING.md) changes the Enterprise authority boundary. Any content in this document describing Enterprise-owned role definitions, access governance, organization-level permission authority, operational approvals, task execution or Engineering mutations is superseded where it conflicts with CUBI-ARCH-ROLE-001. Engineering is the sole role/permission authority; Enterprise is reporting-only. The two-environment presentation and Engineering no-regression protections remain.
+
 ## 1. Product structure
 
 CUBI is one product platform with two complementary work environments:

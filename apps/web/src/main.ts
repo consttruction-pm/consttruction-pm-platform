@@ -325,7 +325,17 @@ function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckRepo
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
-let pendingAdminTab: "preferences" | "dictionaries" | "udfs" | "matrix" | "periods" | "audit" | null = null;
+let pendingAdminTab:
+  | "preferences"
+  | "dictionaries"
+  | "currencies"
+  | "udfs"
+  | "users"
+  | "security"
+  | "matrix"
+  | "periods"
+  | "audit"
+  | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -2498,9 +2508,22 @@ function renderApp(
         pendingAdminTab = "udfs";
         activateWindow("administration");
         return;
+      case "admin.users":
+        // Help's Admin > Users window (G57530-01 pp. 73-76) is the account dialog,
+        // which CUBI ships as a tab of the Administration window.
+        pendingAdminTab = "users";
+        activateWindow("administration");
+        return;
+      case "admin.security":
+        // Help's Admin > Security Profiles window (G57530-01 pp. 76-78) is the
+        // profile dialog, which CUBI ships as a tab of the Administration window.
+        pendingAdminTab = "security";
+        activateWindow("administration");
+        return;
       case "admin.preferences":
       case "admin.permissions":
       case "admin.categories":
+      case "admin.currencies":
       case "admin.periods":
       case "admin.audit": {
         // Help's Admin menu names several surfaces. CUBI keeps one
@@ -2512,11 +2535,13 @@ function renderApp(
           ? "matrix"
           : command === "admin.categories"
             ? "dictionaries"
-            : command === "admin.periods"
-              ? "periods"
-              : command === "admin.audit"
-                ? "audit"
-                : "preferences";
+            : command === "admin.currencies"
+              ? "currencies"
+              : command === "admin.periods"
+                ? "periods"
+                : command === "admin.audit"
+                  ? "audit"
+                  : "preferences";
         pendingAdminTab = tab;
         activateWindow("administration");
         return;

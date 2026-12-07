@@ -207,6 +207,30 @@ def _initialize_central_audit(connection: Any) -> None:
     _harden_tables(connection, ("cubi_audit_event",))
 
 
+def _initialize_security_profiles(connection: Any) -> None:
+    """Create the durable store behind Security Profiles and Module Access.
+
+    G57530-01 pp. 58-78 makes the global and project security profiles, plus the
+    per-user module access flags, the source of a user's privileges. The
+    Administration surface could not offer an editable privilege matrix until
+    these tables existed. Seeding one tenant's starter profiles happens on first
+    use rather than here, because a migration runs before any tenant is known.
+    """
+
+    from ..security_profiles import SecurityProfileStore
+
+    SecurityProfileStore(connection, dialect="postgres").initialize()
+    _harden_tables(
+        connection,
+        (
+            "security_profiles",
+            "security_profile_privileges",
+            "user_module_access",
+            "user_security_profiles",
+        ),
+    )
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -230,6 +254,33 @@ def _initialize_risk(connection: Any) -> None:
     from ..risk_persistence import PostgresRiskStore
 
     PostgresRiskStore(connection).initialize()
+
+
+def _initialize_user_directory(connection: Any) -> None:
+    """Create the durable store behind Admin > Users (step 33).
+
+    G57530-01 pp. 58-78 makes the Users window the place where an account is given
+    its module access, its security profiles and its password, and p. 59 makes the
+    Admin Preferences "Enable Password Policy" checkbox the rule that password has
+    to satisfy. The accounts themselves already live in ``identity_users``, created
+    with the identity store; this step adds only what Administration owns on top of
+    them: the Contact-tab office phone, the personal-calendar resource link and the
+    resource-node selection, plus the preferences column the policy flag needs.
+    """
+
+    from ..user_directory import UserDirectoryStore
+
+    UserDirectoryStore(connection, dialect="postgres").initialize()
+    # ``identity_users`` is already locked by step 16; only the new table needs it.
+    _harden_tables(connection, ("user_directory_extras",))
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT EXISTS "
+            "password_policy_enabled INTEGER NOT NULL DEFAULT 0"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
 
 
 def _harden_tables(connection: Any, tables: tuple[str, ...]) -> None:
@@ -504,6 +555,42 @@ def _initialize_project_administration(connection: Any) -> None:
     )
 
 
+def _initialize_administration_categories(connection: Any) -> None:
+    """Converge an existing database on the Admin Categories columns.
+
+    G57530-01 §5 keeps the category hierarchy (``parent_entry_id``), the per-tab
+    view columns (``attributes``) and the WBS category name
+    (``wbs_category_name``) beside the dictionary and preference rows. That DDL
+    lives in the store's idempotent ``initialize()``, which step 27 already
+    recorded on every deployed database: a recorded step is never re-run, and a
+    step's checksum only covers its version, name, revision and qualname, so
+    widening the body cannot ask the ledger to replay it. Without this step an
+    older deployment answers every preferences, dictionary and ``/categories``
+    read with a database error, while a freshly created database passes.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
+def _initialize_administration_currencies(connection: Any) -> None:
+    """Converge an existing database on the Admin Currencies store.
+
+    G57530-01 §6 (printed pp. 52-53) puts the base currency, its view currencies
+    and the view-currency selection beside the preference rows this ledger
+    already owns. That DDL lives in the administration store's idempotent
+    ``initialize()`` again, so the same reason step 32 existed applies: a
+    recorded step is never replayed, so the currency table needs its own.
+    Without it an older deployment answers ``/administration/currencies`` with a
+    database error, which the service reports as a 400.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -689,6 +776,20 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(28, "project-documents", 1, _initialize_documents),
     MigrationStep(29, "project-exchange", 1, _initialize_exchange),
     MigrationStep(30, "central-audit-register", 1, _initialize_central_audit),
+    MigrationStep(31, "security-profiles", 1, _initialize_security_profiles),
+    MigrationStep(
+        32,
+        "project-administration-categories",
+        1,
+        _initialize_administration_categories,
+    ),
+    MigrationStep(33, "user-directory", 1, _initialize_user_directory),
+    MigrationStep(
+        34,
+        "project-administration-currencies",
+        1,
+        _initialize_administration_currencies,
+    ),
 )
 
 
