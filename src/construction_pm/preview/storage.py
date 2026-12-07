@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
+from construction_pm.application.authorization import PLATFORM_OWNER_ROLE
 from construction_pm.application.project_lifecycle import (
     AuthenticatedSession,
     PROJECT_STATUSES,
@@ -74,8 +75,9 @@ DEMO_USERS: tuple[DemoUser, ...] = (
         "admin",
         frozenset({"project_admin"}),
     ),
-    # Enterprise tier persona. The enterprise_admin role is separate from the
-    # project role, exactly as the production Enterprise contract defines it.
+    # Enterprise reporting persona. CUBI-ARCH-ROLE-001: enterprise_admin is only a
+    # legacy synonym of the Engineering project_admin role, never a second role
+    # model, so the persona carries both tokens while older sessions resolve.
     DemoUser(
         "preview-enterprise",
         "Enterprise administrator",
@@ -102,6 +104,18 @@ DEMO_USER_IDS: tuple[str, ...] = tuple(user.user_id for user in DEMO_USERS)
 # The newcomer stays outside so its first-run state is genuine.
 DEMO_PROJECT_MEMBER_USER_IDS: tuple[str, ...] = tuple(
     user.user_id for user in DEMO_USERS if user.role != "newcomer"
+)
+
+# CUBI-ARCH-ROLE-001 / D-44: the platform owner role is not a demo persona. It is
+# reachable only through the token-gated private staging login, so a public visitor
+# can never select it, and a reviewer can still witness the owner's real authority
+# (all projects, no membership, no grant, no Permission Matrix ceiling).
+PRIVATE_OWNER_USER = DemoUser(
+    "preview-owner",
+    "Platform owner (staging verification)",
+    "مالک پلتفرم ( راستی‌آزمایی استیجینگ )",
+    "owner",
+    frozenset({PLATFORM_OWNER_ROLE}),
 )
 
 
@@ -1613,6 +1627,7 @@ __all__ = [
     "DEMO_USERS_BY_ROLE",
     "DEMO_USER_IDS",
     "DemoUser",
+    "PRIVATE_OWNER_USER",
     "PREVIEW_APPLICATION_ID",
     "PREVIEW_SEED_VERSION",
     "PREVIEW_SESSION_TTL",

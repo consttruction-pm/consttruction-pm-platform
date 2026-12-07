@@ -27,22 +27,24 @@ from typing import Callable, Mapping, Sequence
 from urllib.parse import parse_qs, unquote
 from uuid import uuid4
 
-from .application.authorization import PLATFORM_OWNER_ROLE
+from .application.authorization import (
+    ENGINEERING_ADMIN_ROLES,
+    ENGINEERING_READ_ROLES,
+    ENGINEERING_WRITE_ROLES,
+    PLATFORM_OWNER_ROLE,
+    unified_roles,
+)
 from .application.project_lifecycle import ProjectLifecycleError, SessionError
 
-# The platform owner is the tenant owner: the document gate already admits
-# ``global_admin`` to the Enterprise area and D-44 exempts it from every
-# restriction surface, so the owner must not be locked out of a preview workbench
-# that carries its own role vocabulary (CUBI-ARCH-ROLE-001 section 2). The
-# Enterprise role names stay for now because the migration to the shared
-# Engineering roles has to remove them together with their writers.
-ENTERPRISE_READ_ROLES = frozenset(
-    {"enterprise_viewer", "enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
-)
-ENTERPRISE_WRITE_ROLES = frozenset(
-    {"enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
-)
-ENTERPRISE_ADMIN_ROLES = frozenset({"enterprise_admin", PLATFORM_OWNER_ROLE})
+# One role authority (CUBI-ARCH-ROLE-001): the workbench answers from the
+# Engineering role sets. The exported names are kept because tests and callers
+# read them, but they no longer describe a separate Enterprise vocabulary;
+# legacy ``enterprise_*`` tokens are translated by ``unified_roles`` and mean
+# exactly the Engineering role they map to. The platform owner is checked first
+# (D-44), so no Enterprise decision can subtract from its authority.
+ENTERPRISE_READ_ROLES = ENGINEERING_READ_ROLES | {PLATFORM_OWNER_ROLE}
+ENTERPRISE_WRITE_ROLES = ENGINEERING_WRITE_ROLES | {PLATFORM_OWNER_ROLE}
+ENTERPRISE_ADMIN_ROLES = ENGINEERING_ADMIN_ROLES | {PLATFORM_OWNER_ROLE}
 
 _KINDS = {
     "organizations",
@@ -50,8 +52,6 @@ _KINDS = {
     "teams",
     "memberships",
     "invitations",
-    "roles",
-    "grants",
     "workflows",
     "approvals",
     "feedback",
@@ -75,8 +75,12 @@ _KINDS = {
     "responsibilities",
     "milestones",
 }
+# CUBI-ARCH-ROLE-001 section 3: Enterprise does not define, create, rename,
+# assign or administer a second set of roles or permissions. The former
+# ``roles`` and ``grants`` registers are gone; authorization comes from the
+# Engineering model and its Administration surface, never from a tenant record.
 _ADMIN_KINDS = {
-    "organizations", "users", "teams", "memberships", "invitations", "roles", "grants",
+    "organizations", "users", "teams", "memberships", "invitations",
     "settings", "forms",
 }
 _IMMUTABLE_FIELDS = {"record_id", "tenant_id", "kind", "created_at", "created_by_user_id", "revision"}
@@ -86,8 +90,6 @@ _REQUIRED_FIELDS = {
     "teams": ("name",),
     "memberships": ("team_id", "user_id", "role"),
     "invitations": ("email", "role"),
-    "roles": ("name", "scope"),
-    "grants": ("subject_id", "resource_id", "role"),
     "workflows": ("name", "steps"),
     "approvals": ("title",),
     "feedback": ("title",),
@@ -270,19 +272,6 @@ class EnterpriseWorkbenchStore:
                         "status": "active",
                         "demo": True,
                     },
-                )
-            )
-        for role_id, name, scope, permissions in (
-            ("enterprise_viewer", "Enterprise viewer", "tenant_read", ["read"]),
-            ("enterprise_user", "Enterprise user", "tenant_contribute", ["read", "write"]),
-            ("enterprise_admin", "Enterprise administrator", "tenant_admin", ["read", "write", "admin"]),
-        ):
-            rows.append(
-                (
-                    "roles",
-                    f"role-{role_id}",
-                    name,
-                    {"name": name, "role_id": role_id, "scope": scope, "permissions": permissions, "status": "active", "demo": True},
                 )
             )
         rows.append(
@@ -1002,14 +991,16 @@ class EnterpriseWorkbenchHttpMiddleware:
 
     @staticmethod
     def _require_read(roles: frozenset[str]) -> None:
-        if not roles & ENTERPRISE_READ_ROLES:
+        resolved = unified_roles(roles)
+        if not resolved & ENTERPRISE_READ_ROLES:
             raise EnterpriseApiError(403, "ENTERPRISE_ACCESS_DENIED")
 
     @staticmethod
     def _require_write(roles: frozenset[str], kind: str) -> None:
-        if kind in _ADMIN_KINDS and not roles & ENTERPRISE_ADMIN_ROLES:
+        resolved = unified_roles(roles)
+        if kind in _ADMIN_KINDS and not resolved & ENTERPRISE_ADMIN_ROLES:
             raise EnterpriseApiError(403, "ENTERPRISE_ADMIN_REQUIRED")
-        if not roles & ENTERPRISE_WRITE_ROLES:
+        if not resolved & ENTERPRISE_WRITE_ROLES:
             raise EnterpriseApiError(403, "ENTERPRISE_WRITE_DENIED")
 
     @staticmethod
