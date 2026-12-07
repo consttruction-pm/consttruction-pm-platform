@@ -97,6 +97,19 @@ import {
   readPageSetup,
   writePageSetup,
 } from "./workspace-page-setup.js";
+import {
+  defaultScheduleCheckSettings,
+  evaluateScheduleCheck,
+  readScheduleCheckSettings,
+  renderScheduleCheckCsv,
+  scheduleCheckDefaultFileName,
+  writeScheduleCheckSettings,
+  type ScheduleCheckAction,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckReport,
+  type ScheduleCheckSettings,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -104,7 +117,7 @@ import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspace
 import { createWorkspaceLanguageSelect } from "./workspace-language-switch.js";
 import { mountAIActionPanel } from "./ai-action-panel.js";
 import { mountAIAssistantChatPanel } from "./ai-assistant-chat.js";
-import { mountScheduleCyclePanels } from "./schedule-cycle.js";
+import { mountScheduleCyclePanels, extractScheduleCheck, runAuthoritativeSchedule } from "./schedule-cycle.js";
 import { mountWorkspaceCalendarPage } from "./workspace-calendars.js";
 import { loadAssignmentPeriods, updateWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
 import { updateWorkspaceResourcesPage } from "./workspace-resources.js";
@@ -283,6 +296,31 @@ function currentPageSetup(projectId: string) {
 function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
+}
+/**
+ * Tools > Check Schedule (Help p.34): the parameter sheet persists like Page
+ * Setup, but the produced report is a session artefact - it belongs to one
+ * calculation snapshot, so it is never stored or restored from browser storage.
+ */
+const scheduleCheckReports = new Map<string, ScheduleCheckReport>();
+const scheduleCheckFileNames = new Map<string, string>();
+/** File names this session already downloaded, so Help's "Overwrite existing" is honest. */
+const scheduleCheckSavedNames = new Map<string, Set<string>>();
+let scheduleCheckTab: ScheduleCheckTab = "relationships";
+let scheduleCheckRunning = false;
+let scheduleCheckError: string | null = null;
+function scheduleCheckKey(userId: string, projectId: string): string {
+  return `${userId || "anon"}:${projectId || "none"}`;
+}
+/** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
+function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
+  const url = URL.createObjectURL(new Blob([renderScheduleCheckCsv(report)], { type: "text/csv" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.rel = "noopener";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
@@ -1680,6 +1718,12 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // Capturing a value from an earlier render would restore it over the
     // authoritative presentation on the next render.
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
+    // Page Setup and Check Schedule mirror their own per-user, per-project
+    // registers, exactly like the controls above: restoring a captured draft
+    // over the register would reopen the dialog with stale values after Apply,
+    // Save or Default.
+    const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule") return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1698,6 +1742,8 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     "input, select, textarea",
   ).forEach((field) => {
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
+    const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule") return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -3293,6 +3339,22 @@ function renderApp(
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
       pageSetup: currentPageSetup(state.context.project_id),
+      // Tools > Check Schedule (Help p.34): the sheet is per user and project;
+      // the report is this session's, produced by the real schedule engine.
+      scheduleCheck: (() => {
+        const projectId = state.context.project_id;
+        const key = scheduleCheckKey(activeWorkspaceUserId, projectId);
+        return {
+          tab: scheduleCheckTab,
+          settings: readScheduleCheckSettings(activeWorkspaceUserId, projectId),
+          projects: projectTabsForShell().map((tab) => ({ id: tab.id, label: tab.name })),
+          copyFromProjectId: projectId,
+          reportFileName: scheduleCheckFileNames.get(key) ?? scheduleCheckDefaultFileName(projectId),
+          report: scheduleCheckReports.get(key) ?? null,
+          running: scheduleCheckRunning,
+          error: scheduleCheckError,
+        } satisfies ScheduleCheckDialogState;
+      })(),
     },
     {
       onWindowOpen: activateWindow,
@@ -3309,6 +3371,81 @@ function renderApp(
         storePageSetup(state.context.project_id, setup);
         renderAppPreservingDrafts(container, state, persistence);
         openDesktopDialog(desktopHost, "page-setup");
+      },
+      /**
+       * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
+       * schedule query and renders the engine's own findings against the user's
+       * targets; "save" stores the sheet; "default" restores Help's shipped
+       * values; "copy" loads the source project's sheet; "report" downloads the
+       * produced report as CSV.
+       */
+      onScheduleCheck: (action, payload) => {
+        const projectId = state.context.project_id;
+        const key = scheduleCheckKey(activeWorkspaceUserId, projectId);
+        scheduleCheckTab = payload.tab;
+        scheduleCheckError = null;
+        if (payload.reportFileName.trim()) scheduleCheckFileNames.set(key, payload.reportFileName.trim());
+        const reopen = () => {
+          renderAppPreservingDrafts(container, state, persistence);
+          openDesktopDialog(desktopHost, "check-schedule");
+        };
+        if (action === "default") {
+          writeScheduleCheckSettings(activeWorkspaceUserId, projectId, defaultScheduleCheckSettings());
+          scheduleCheckReports.delete(key);
+          scheduleCheckFileNames.delete(key);
+          reopen();
+          return;
+        }
+        if (action === "copy") {
+          if (payload.copyFromProjectId && payload.copyFromProjectId !== projectId) {
+            const source = readScheduleCheckSettings(activeWorkspaceUserId, payload.copyFromProjectId);
+            writeScheduleCheckSettings(activeWorkspaceUserId, projectId, source);
+          }
+          reopen();
+          return;
+        }
+        if (action === "report") {
+          const report = scheduleCheckReports.get(key);
+          if (report) {
+            const requested = scheduleCheckFileNames.get(key) || scheduleCheckDefaultFileName(projectId);
+            const saved = scheduleCheckSavedNames.get(key) ?? new Set<string>();
+            // Help: without "Overwrite existing", a name already used gets a timestamp.
+            let fileName = requested;
+            if (!payload.overwrite && saved.has(requested)) {
+              const dot = requested.lastIndexOf(".");
+              const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, "");
+              fileName = dot > 0
+                ? `${requested.slice(0, dot)}-${stamp}${requested.slice(dot)}`
+                : `${requested}-${stamp}`;
+            }
+            downloadScheduleCheckReport(fileName, report);
+            saved.add(fileName);
+            scheduleCheckSavedNames.set(key, saved);
+          }
+          return;
+        }
+        // Save and Check Schedule both persist the sheet, which is Help's own
+        // wording for the Check Schedule button.
+        writeScheduleCheckSettings(activeWorkspaceUserId, projectId, payload.settings);
+        if (action !== "run") {
+          reopen();
+          return;
+        }
+        scheduleCheckRunning = true;
+        reopen();
+        void (async () => {
+          try {
+            const run = await runAuthoritativeSchedule(aiTransport, state.context, state.locale);
+            const check = extractScheduleCheck(run.data);
+            if (!check) throw new Error("SCHEDULE_CHECK_MISSING");
+            scheduleCheckReports.set(key, evaluateScheduleCheck(check, payload.settings));
+          } catch (error) {
+            scheduleCheckError = error instanceof Error ? error.message : String(error);
+          } finally {
+            scheduleCheckRunning = false;
+            reopen();
+          }
+        })();
       },
       onLocaleChange: (locale) => changeLocale(locale),
       onHome: goWorkspaceHome,

@@ -1,0 +1,7 @@
+Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result
+Logic - Activities missing predecessors,relationships,WARNING,activities,14,1,7.14,10,pass
+Logic - Activities missing successors,relationships,WARNING,activities,14,2,14.29,3,fail
+Negative Lags - Relationships with a lag duration of less than 0,relationships,INFO,relationships,15,0,0,0,pass
+Negative Float - Activities with a total float less than 0,dates,WARNING,activities,14,0,0,0,pass
+Hard Constraints - Constraints that prevent activities being moved,constraints,WARNING,activities,14,0,0,5,pass
+Soft Constraints - Constraints that do not prevent activities being moved,constraints,INFO,activities,14,0,,25,skipped

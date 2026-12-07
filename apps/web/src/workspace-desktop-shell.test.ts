@@ -1662,3 +1662,40 @@ test("each mapped shortcut also links to its official P6 Help topic", () => {
   // An unmapped CUBI-only command stays without a link instead of citing a guess.
   assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find activities<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
 });
+
+test("Tools > Check Schedule runs Help's dialog and is enabled on the Activities window", () => {
+  const tools = getDesktopMenus(shellState()).find((menu) => menu.id === "tools")!;
+  const row = tools.items.find((item) => item.id === "tools.check-schedule");
+  assert.ok(row, "the Tools menu lost its Check Schedule row");
+  assert.equal(row.command, "dialog.check-schedule");
+  assert.equal(row.disabledReason, undefined, "activities are loaded, so Help's row is enabled");
+  assert.equal(row.accessKey, "h");
+
+  const disabled = getDesktopMenus(shellState({ hasActivities: false })).find((menu) => menu.id === "tools")!;
+  const disabledRow = disabled.items.find((item) => item.id === "tools.check-schedule")!;
+  assert.match(disabledRow.disabledReason?.en ?? "", /Activities window/);
+});
+
+test("the rendered shell carries the Check Schedule sheet and the stored Page Setup", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    {
+      ...shellState({ hasActivities: true }),
+      pageSetup: { size: "Legal", orientation: "portrait", margins: { top: 20, right: 15, bottom: 20, left: 15 } },
+    },
+    { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
+  );
+  assert.match(host.innerHTML, /data-desktop-dialog="check-schedule"/);
+  assert.match(host.innerHTML, /name="checkEnabledOPEN_START"/);
+  assert.match(host.innerHTML, /name="scheduleCheckAction" value="run"/);
+  // The Page Setup dialog is prefilled from the stored contract, not the shipped default.
+  assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="Legal" selected>/);
+  assert.match(host.innerHTML, /name="pageSetupMarginTop" min="0" max="60" step="1" value="20"/);
+});

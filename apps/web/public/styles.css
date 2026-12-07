@@ -3899,6 +3899,18 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog[data-desktop-dialog="bars"] { width: min(780px, calc(100vw - 32px)); }
 .cp-desktop-dialog[data-desktop-dialog="user-preferences"] { width: min(680px, calc(100vw - 32px)); }
 .cp-option-dialog form { display: block; }
+.cp-desktop-dialog[data-desktop-dialog="check-schedule"] { width: min(760px, calc(100vw - 32px)); }
+.cp-dialog-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cp-ui-border); margin-bottom: 10px; }
+.cp-dialog-tab { min-height: 30px; padding: 5px 10px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: transparent; color: #46586d; font: inherit; font-size: 12px; cursor: pointer; }
+.cp-dialog-tab.is-active { border-color: var(--cp-ui-border); border-bottom-color: #fff; background: #fff; color: var(--cubi-engineering-blue, #1769aa); font-weight: 700; }
+.cp-dialog-tabpanel[hidden] { display: none; }
+.cp-schedule-check-rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.cp-schedule-check-target { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #46586d; }
+.cp-dialog-error { margin: 0 0 8px; color: #b02a2a; font-size: 11.5px; }
+.cp-dialog-table td.cp-num, .cp-dialog-table th.cp-num { text-align: end; font-variant-numeric: tabular-nums; }
+.cp-desktop-dialog tr[data-status="fail"] td:last-child { color: #b02a2a; font-weight: 700; }
+.cp-desktop-dialog tr[data-status="pass"] td:last-child { color: #1c6b45; }
+.cp-desktop-dialog tr[data-status="skipped"] { color: #6b7787; }
 .cp-dialog-body { display: grid; gap: 10px; margin-bottom: 16px; }
 .cp-dialog-group {
   margin: 0;

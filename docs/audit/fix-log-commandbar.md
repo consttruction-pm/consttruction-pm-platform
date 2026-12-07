@@ -342,3 +342,87 @@ Preview deployment, database, auth, permission, scheduler module or real project
 `5c69b35e8`, `9fd321013`) lists only `apps/web/src/*.ts` (plus the new `apps/web/src/workspace-page-setup.ts`)
 and this file - no CSS, no ledger, no server, no deployment configuration.
 
+
+## Wave 2 (branch `feat/eng-commandbar-toolbar-wave2`, cut from `9ae6e3e4b`, 2026-12-07)
+
+The 32 GAP rows of the V26 Help toolbar ledger are being closed in Help's own priority order with
+runtime evidence, one unit per PR. Unlike wave 1, every unit here is a real command with a real
+execution probe against `preview-full.mjs` (the guarded WSGI app), not a model-level assertion.
+
+### CB-14 - Tools Toolbar > Check Schedule (Help p.34 dialog, p.73 toolbar row)
+
+**Gap.** The activity audit shipped the analysis (`p6-schedule-check.v1` from
+`src/construction_pm/scheduling/schedule_checks.py`), but the workspace had no command, no
+parameter sheet, no targets and no report - so the Help row could only be satisfied by a dialog
+that changed nothing.
+
+**Shipped.** `workspace-schedule-check.ts` owns Help's six evaluable parameters on Help's three
+tabs (Relationships and Assignments / Dates and Durations / Constraints), a fail-closed per-user
+per-project register (`cubi:workspace-schedule-check:v1:<user>:<project>`), the target arithmetic
+and the CSV report. `workspace-dialogs.ts` renders the sheet; the shell routes
+`dialog.check-schedule` from the Tools menu row, the Tools rail (three owner families) and the
+dialog's own buttons; `main.ts` runs `runAuthoritativeSchedule` (the same shared path the Schedule
+panel uses) and grades the engine's counts. Help parameters the engine does not evaluate are
+listed as "Not offered" instead of rendering inert checkboxes.
+
+**Server contract delta (additive).** The check block now carries `population:
+{activities, relationships}` counted from the same immutable input that produced the findings
+(`schedule_evaluator.py`), so the browser divides by the server's denominator instead of guessing
+one. `build_schedule_check_payload` takes the population, `tests/scheduling/test_schedule_checks.py`
+and `tests/test_authoritative_schedule_query.py` assert it (26 targeted tests, all pass).
+
+**Defects found and fixed on the way.** (1) Page Setup reopened with the shipped defaults because
+`renderLayoutDialogs` was never given `state.pageSetup`; the dialog now mirrors the stored contract
+and its Default resets the paper, not the layout (the generic `[data-dialog-default]` handler used
+to do exactly that). (2) `renderAppPreservingDrafts` captured Check Schedule and Page Setup fields
+as workspace drafts and restored them over the register, so Default re-opened with the old values;
+both dialogs are now excluded from draft capture/restore (proved by probe scenario S6).
+
+**Evidence (local, `preview-full` on `127.0.0.1:4198`, Planner persona, project `preview-rps-01`).**
+`apps/web/e2e/schedule-check-v26.mjs`: 6/6 scenarios pass, 0 exceptions, 0 console errors, 0 API
+5xx. S4 ran the real query - the dialog reported *"4 pass, 1 fail, 1 not checked · 3 findings ·
+14 activities / 15 relationships on revision 7"*, and the query was observed on the wire (2
+request/response pairs, 200). S5 downloaded
+`check-schedule-preview-rps-01-20261207-154550.csv` with the header
+`Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result` and six
+parameter rows. Evidence files are under `docs/workspace/evidence/schedule-check-v26-2026-12-07/`
+(JSON, six PNGs, the CSV).
+
+**Tests.** `npx tsc --noEmit` clean; `npx tsx --test src/workspace-schedule-check.test.ts` 7/7;
+dialogs 51/51; shell 65/65; full `npm test` 1542 + 16 pass / 0 fail; `npm run build` exit 0.
+
+**Preview acceptance.** Owner-designated Preview
+`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` is live (login 200, workbench
+302 to login without a session). No session is reachable from this machine: the owner's Chrome has
+no CDP endpoint, the Default-profile cookie jar is locked by the running browser, `Profile 1` holds
+no session for this host, and `CUBI_E2E_*`/credential variables are unset. Per the owner's
+instruction the unit is not logged in autonomously; Preview acceptance stays withheld until the
+owner supplies a session (see the wave-2 close-out note for the exact hand-off).
+
+**Ledger deltas (read-only ledgers, not edited).** `help-toolbar-parity.tsv` Tools row "Check
+Schedule" can move GAP → MATCH once Preview acceptance is recorded; the register gains
+`tools.check-schedule` (rail, menu id `tools.check-schedule`, command `dialog.check-schedule`,
+hot key `Alt+T, H`).
+
+**Merge reconciliation (2026-12-07, re-run on `ef6770a21`).** `apps/web/public/styles.css` is a
+tracked file even though `apps/web/public` is gitignored; the CB-14 commit updated only the source
+copy, so the byte-for-byte identity gate would have failed on a fresh checkout while passing
+locally. Committed as `846b77a62` (mirror of the 12 Check Schedule rules). `origin/main` had moved
+to `462856311` (+12 commits, Admin Users/Categories/Currencies, the Chapter 8 privilege matrix,
+WBS chart-box template); eight of those files overlap this unit's edits, so main was merged into
+the branch (`ef6770a21`) rather than rebased, to keep the pushed commits referenced and history
+non-rewritten. No conflict; the merged tree was re-verified, not assumed:
+`npx tsc --noEmit` clean · targeted web set 153/153 (`schedule-check`, `dialogs`, `desktop-shell`,
+`presentation-css`, `toolbar-rails`, `schedule-cycle`) · full `npm test` 1594 + 16 pass / 0 fail ·
+`npm run build` exit 0 · probe `schedule-check-v26.mjs` 6/6 against the merged backend, S4
+"4 pass, 1 fail, 1 not checked · 3 findings · 14 activities / 15 relationships on revision 7",
+0 exceptions / 0 console errors / 0 API failures, `gitHead` = `ef6770a21` in the evidence JSON.
+
+**Python suite on this host (not a CB-14 gate).** The Windows-compatible subset ran
+5253 passed / 309 skipped / 6 failed in 22:42. Every failure is environmental and none touches this
+unit's code: 3 are `ModuleNotFoundError: No module named 'resource'` (Unix-only import reached inside
+`tests/scheduling/test_scheduling_job_lifecycle.py` and `test_leveling_cpm_reuse.py` through
+`benchmark_fixtures`), 2 are the recorded P6 v26 corpus caveat (`xpdf 4.06` digest mismatch plus the
+CRLF-touched committed `pages.txt`), 1 is a POSIX path assertion in
+`tests/test_vercel_preview_runtime.py` (`'\tmp\cubi-preview-…'.startswith('/tmp/cubi-preview-')`).
+The targeted python tests for this unit's contract passed (26/26).

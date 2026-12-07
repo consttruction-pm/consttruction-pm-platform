@@ -7,7 +7,17 @@ import {
   readPageSetupForm,
   type PageSetup,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import {
+  defaultScheduleCheckSettings,
+  isScheduleCheckTab,
+  readScheduleCheckAction,
+  readScheduleCheckForm,
+  type ScheduleCheckAction,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckSettings,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -158,6 +168,9 @@ export type DesktopCommand =
   // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
   // paper the printed layout goes on.
   | "dialog.page-setup"
+  // Help p.34 + the Tools toolbar row: Tools > Check Schedule opens the Check
+  // Schedule parameter sheet, whose Check Schedule button runs the analysis.
+  | "dialog.check-schedule"
   | "help.shortcuts"
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
@@ -322,6 +335,12 @@ export type DesktopShellState = {
    * `@page` style the browser print pass reads.
    */
   pageSetup?: PageSetup;
+  /**
+   * Tools > Check Schedule sheet state (Help p.34): the parameters the user
+   * configured, the projects usable as a source, and the last report the host
+   * produced. The shell only renders it; the host owns the analysis.
+   */
+  scheduleCheck?: ScheduleCheckDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -334,6 +353,21 @@ export type DesktopShellHandlers = {
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
   /** Page Setup form applied: the host stores it and re-applies the print rules. */
   onPageSetup?: (setup: PageSetup) => void;
+  /**
+   * Check Schedule submit. `action` is the pressed button's value: "run" runs
+   * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
+   * the source project's sheet and "report" downloads the produced report.
+   */
+  onScheduleCheck?: (
+    action: ScheduleCheckAction,
+    payload: {
+      settings: ScheduleCheckSettings;
+      tab: ScheduleCheckTab;
+      copyFromProjectId: string;
+      reportFileName: string;
+      overwrite: boolean;
+    },
+  ) => void;
   onLocaleChange?: (locale: string) => void;
   onHome?: () => void;
   /** Persisted catalog overrides; the shell never writes browser storage itself. */
@@ -399,6 +433,7 @@ const REASONS = {
   noWbs: { en: "Create a WBS element before adding activities", fa: "پیش از افزودن فعالیت، یک عنصر WBS بسازید" },
   noWbsGroup: { en: "Group the activity table by WBS to use hierarchy commands", fa: "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید" },
   noSelection: { en: "Select an activity in the grid first", fa: "ابتدا یک فعالیت را در جدول انتخاب کنید" },
+  activities: { en: "Check Schedule analyses the Activities window's saved activities; load them first", fa: "بررسی زمان‌بندی فعالیت‌های ذخیره‌شدهٔ پنجرهٔ فعالیت‌ها را تحلیل می‌کند؛ ابتدا آن‌ها را بارگذاری کنید" },
   noActivities: { en: "Load activities in the Activities window first", fa: "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید" },
   noMultiSelection: { en: "Select at least two activities to unlink", fa: "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید" },
   noRelationships: { en: "This project has no persisted relationships to draw", fa: "این پروژه رابطهٔ ذخیره‌شده‌ای برای ترسیم ندارد" },
@@ -561,6 +596,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.period-performance": "o", // Help: Alt+T, O
   "tools.monitor-thresholds": "m", // Help: Alt+T, M
   "tools.issue-navigation": "i", // Help: Alt+T, I
+  "tools.check-schedule": "h", // CUBI: Help's hot-key table lists no Tools letter for Check Schedule; 'c' belongs to Backup, and CUBI's Help row sits on 'k'
   "tools.forms": "f", // CUBI
   "tools.search": "e", // CUBI: Help reserves 's' for Schedule
   "tools.preferences": "r", // CUBI: Help reserves 'u' for Update Progress
@@ -1119,6 +1155,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // runs an existing command or opens an existing canonical window; no
         // second scheduler or progress screen is introduced.
         { id: "tools.schedule", label: { en: "Schedule…", fa: "زمان‌بندی…" }, command: "tools.run-schedule", shortcut: "F9" },
+        // Help p.34 and the Tools toolbar row: Check Schedule opens the parameter
+        // sheet whose Check Schedule button runs the analysis over the saved
+        // activities. Enabled whenever the workspace has activities loaded, which
+        // is the same state that makes the Activities window the active window.
+        { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
@@ -1762,6 +1803,10 @@ export function renderDesktopShell(
     dataDate: state.dataDate ?? null,
     calendarMode: state.calendarMode ?? "gregorian",
     calendarFactors: state.calendarFactors ?? null,
+    // Page Setup reopened after Apply must show the values it stored, not the
+    // shipped defaults; the host owns the register but the shell renders it.
+    pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
+    scheduleCheck: state.scheduleCheck ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -1927,7 +1972,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2165,6 +2210,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
     case "dialog.page-setup": return "page-setup";
+    case "dialog.check-schedule": return "check-schedule";
     default: return null;
   }
 }
@@ -2412,7 +2458,29 @@ function bindHost(host: HTMLElement): void {
     }
     const reset = target.closest<HTMLElement>("[data-dialog-default]");
     if (reset) {
-      reset.closest<HTMLDialogElement>("dialog")?.close();
+      const resetDialog = reset.closest<HTMLDialogElement>("dialog");
+      const resetName = resetDialog?.dataset.desktopDialog;
+      // Help p.34: Default in Check Schedule returns every check to its shipped
+      // value. It must not fall through to the layout defaults.
+      if (resetName === "check-schedule") {
+        resetDialog?.close();
+        runtime.handlers.onScheduleCheck?.("default", {
+          settings: defaultScheduleCheckSettings(),
+          tab: runtime.state.scheduleCheck?.tab ?? "relationships",
+          copyFromProjectId: "",
+          reportFileName: "",
+          overwrite: false,
+        });
+        return;
+      }
+      // Help p.66: Default in Page Setup restores the default paper, not the
+      // layout's default table/gantt presentation.
+      if (resetName === "page-setup") {
+        resetDialog?.close();
+        runtime.handlers.onPageSetup?.({ ...DEFAULT_PAGE_SETUP, margins: { ...DEFAULT_PAGE_SETUP.margins } });
+        return;
+      }
+      resetDialog?.close();
       runtime.handlers.onLayoutOptions?.(defaultLayoutPatch());
       return;
     }
@@ -2420,6 +2488,16 @@ function bindHost(host: HTMLElement): void {
     if (help) {
       help.closest<HTMLDialogElement>("dialog")?.close();
       openDialog(host, "shortcuts");
+      return;
+    }
+
+    // Check Schedule tabs (Help p.34): switching a tab is display only, so the
+    // sheet's values are untouched and the hidden tab field follows the strip.
+    const checkTab = target.closest<HTMLElement>("[data-schedule-check-tab]");
+    if (checkTab) {
+      const checkDialog = checkTab.closest<HTMLDialogElement>('dialog[data-desktop-dialog="check-schedule"]');
+      const tabName = checkTab.dataset.scheduleCheckTab;
+      if (checkDialog && isScheduleCheckTab(tabName)) syncScheduleCheckTab(checkDialog, tabName);
       return;
     }
 
@@ -2600,6 +2678,25 @@ function bindHost(host: HTMLElement): void {
       runtime?.handlers.onPageSetup?.(
         readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
       );
+      return;
+    }
+    // Tools > Check Schedule (Help p.34) owns its own contract as well: the
+    // sheet is a per-project preference and the analysis is the schedule
+    // engine's, so it must not become a layout patch either. Every button keeps
+    // the dialog open so the result table stays readable.
+    if (dialogName === "check-schedule") {
+      const previous = runtime?.state.scheduleCheck ?? null;
+      const tabValue = data.get("scheduleCheckTab");
+      runtime?.handlers.onScheduleCheck?.(readScheduleCheckAction(data.get("scheduleCheckAction")) ?? "run", {
+        settings: readScheduleCheckForm(
+          data,
+          previous?.settings ?? defaultScheduleCheckSettings(),
+        ),
+        tab: isScheduleCheckTab(tabValue) ? tabValue : previous?.tab ?? "relationships",
+        copyFromProjectId: String(data.get("scheduleCheckCopyFrom") ?? ""),
+        reportFileName: String(data.get("scheduleCheckReportName") ?? ""),
+        overwrite: data.get("scheduleCheckOverwrite") === "1",
+      });
       return;
     }
     runtime?.handlers.onLayoutOptions?.(readLayoutPatch(data, runtime.state.presentation ?? DEFAULT_PRESENTATION));
