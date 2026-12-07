@@ -22,6 +22,7 @@ from construction_pm.administration_persistence import (
     AdministrationRevisionConflict,
     DictionaryEntry,
     PostgresAdministrationStore,
+    ONLINE_HELP_DEFAULT_URL,
 )
 
 from construction_pm.p6_time_periods import TimePeriods
@@ -385,8 +386,8 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # choices, step 37 put the General tab fields after it, step 38 put the
     # Options-tab document list after those and step 39 put the Exception Site List
     # after that; the three JSON tabs of §4 (ID Lengths, Data Limits, Time Periods)
-    # ride after the site list, so a re-key carries every stored value and the CAS
-    # revision closes the statement.
+    # ride after the site list and step 41 appends the Online Help pair after them, so
+    # a re-key carries every stored value and the CAS revision closes the statement.
     # The flag is 1 because the project had no preferences row at all, and
     # ch.14 printed p.72 marks the checkbox by default (D-605 row 2).
     assert rekey_params[9] == 1  # password_policy_enabled, the printed default
@@ -430,7 +431,12 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "abbreviation_month": "",
         "abbreviation_year": "",
     }
-    assert rekey_params[21] == 0  # expected_revision
+    # ch. 14 printed p. 108: the URL field "is populated with the version hosted by
+    # Oracle" and the F1 checkbox "is not selected by default". Step 41 puts the pair
+    # after the JSON tabs, which is why the CAS parameter is 23rd here.
+    assert rekey_params[18] == ONLINE_HELP_DEFAULT_URL
+    assert rekey_params[19] == 0  # online_help_f1_enabled
+    assert rekey_params[23] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:
@@ -540,6 +546,6 @@ def test_write_preferences_sends_the_tab_as_one_json_cell() -> None:
     assert blob["hours_per_day"] == 10 and blob["use_assigned_calendar_hours"] is False
     assert blob["abbreviation_month"] == "mo"
     assert "owner_exempt" not in blob  # the tab converts, it does not gate (D-44)
-    assert params[21] == 1  # the CAS still closes the statement
+    assert params[23] == 1  # the CAS still closes the statement, after step 41's pair
     assert stored.time_periods.hours_per_day == 10
     assert stored.time_periods.use_assigned_calendar_hours is False

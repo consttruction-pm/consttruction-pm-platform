@@ -586,6 +586,12 @@ class AdministrationApplicationService:
                 # category rename or the view-currency picker, so the whole stored list
                 # rides along here too (G57535-02 ch. 12 printed p. 4).
                 exception_sites=current.exception_sites,
+                # The Online Help pair rides along for the same reason. A category rename
+                # has no control for it, and dropping the two fields would hand the Help
+                # menu back its printed default URL behind the administrator's back
+                # (G57535-02 ch. 12 printed p. 8, ch. 14 printed p. 108).
+                online_help_url=current.online_help_url,
+                online_help_f1_enabled=current.online_help_f1_enabled,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -767,6 +773,12 @@ class AdministrationApplicationService:
                 default_activity_duration=current.default_activity_duration,
                 invalid_document_types=current.invalid_document_types,
                 exception_sites=current.exception_sites,
+                # Choosing a display currency says nothing about where Help comes from, so
+                # the Online Help pair carries over unchanged: dropping it would reset the
+                # Help menu to the printed Oracle URL behind the administrator's back
+                # (G57535-02 ch. 12 printed p. 8, ch. 14 printed p. 108).
+                online_help_url=current.online_help_url,
+                online_help_f1_enabled=current.online_help_f1_enabled,
             ),
             expected_revision=expected_revision,
             context=context,

@@ -207,6 +207,7 @@ from ..administration_persistence import (
     AdministrationPreferences,
     ConsentNotice,
     DictionaryEntry,
+    ONLINE_HELP_DEFAULT_URL,
     parse_invalid_document_types,
     split_activity_duration,
 )
@@ -6278,6 +6279,26 @@ class ProjectLifecycleHttpRoutes:
                                     ),
                                     time_periods=TimePeriods.merged(
                                         TimePeriods.defaults(), _kept("time_periods", {})
+                                    ),
+                                    # Options tab, Online Help section. ch. 14 printed p. 108
+                                    # gives the URL a shipped value ("populated with the version
+                                    # hosted by Oracle, http://docs.oracle.com/cd/E63417_01_01/
+                                    # client_help/"), so a body from a dialog with no such field
+                                    # keeps the stored one and, before any row exists, the
+                                    # printed default. An empty string is kept as the empty
+                                    # string: ch. 12 printed p. 8 makes removing the URL the way
+                                    # "to disable the Online Help option from the Help menu for
+                                    # all users", so blank is a decision, not a gap.
+                                    online_help_url=str(
+                                        _kept("online_help_url", ONLINE_HELP_DEFAULT_URL)
+                                    ).strip(),
+                                    # "The Always launch Online Help for the F1 shortcut key
+                                    # and context-sensitive help option is not selected by
+                                    # default" (ch. 14 printed p. 108), so the fallback is
+                                    # unmarked. validate() refuses the one combination the
+                                    # dialog cannot show: marked checkbox, blank URL.
+                                    online_help_f1_enabled=bool(
+                                        _kept("online_help_f1_enabled", False)
                                     ),
                                     revision=expected,
                                 )

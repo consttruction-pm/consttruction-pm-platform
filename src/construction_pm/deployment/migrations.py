@@ -728,6 +728,40 @@ def _set_password_policy_default(connection: Any) -> None:
             raise
 
 
+def _initialize_online_help(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's Online Help pair.
+
+    G57535-02 ch. 12 printed p. 8 tells the administrator what the field is for ("In the P6
+    Professional Online Help URL field: Leave the default URL to launch the version of the
+    Help hosted by Oracle… Remove the URL to disable the Online Help option from the Help
+    menu for all users"), and ch. 14 printed p. 108 prints both the default value,
+    http://docs.oracle.com/cd/E63417_01_01/client_help/, and the checkbox's opposite
+    starting state ("not selected by default"). Neither column exists in any recorded step
+    up to 40, and a recorded step is never replayed, so a deployed database would answer
+    ``/administration/preferences`` with a missing-column error. Same shape as steps 37-39:
+    additive, idempotent, no data loss, and the URL column arrives with the printed value so
+    a project that never opened the tab still points at the hosted Help.
+    """
+
+    # Imported here for the same reason step 36 imports the store inside its body: the
+    # registry is loaded by tooling that does not need the administration modules.
+    from ..administration_persistence import ONLINE_HELP_DEFAULT_URL
+
+    for clause in (
+        "online_help_url TEXT NOT NULL DEFAULT"
+        f" '{ONLINE_HELP_DEFAULT_URL}'",
+        "online_help_f1_enabled INTEGER NOT NULL DEFAULT 0",
+    ):
+        try:
+            connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                f" ADD COLUMN IF NOT EXISTS {clause}"
+            )
+        except Exception as error:
+            if "already exists" not in str(error).lower():
+                raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -962,6 +996,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-password-policy-default",
         1,
         _set_password_policy_default,
+    ),
+    MigrationStep(
+        41,
+        "project-administration-online-help",
+        1,
+        _initialize_online_help,
     ),
 )
 

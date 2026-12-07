@@ -45,6 +45,12 @@ from .exception_sites import (
 # guide's default is "Project Phase".
 WBS_CATEGORY_DEFAULT_NAME = "Project Phase"
 
+# ch. 14 printed p. 108 spells the URL the field ships with, verbatim: "By default, the P6
+# Professional Online Help URL field is populated with the version hosted by Oracle,
+# http://docs.oracle.com/cd/E63417_01_01/client_help/." It is kept as one constant so the
+# Python default, both DDLs and the SQLite converge pass cannot drift from the printed page.
+ONLINE_HELP_DEFAULT_URL = "http://docs.oracle.com/cd/E63417_01_01/client_help/"
+
 PREFERENCE_DEFAULTS = {
     "currency": "USD",
     "unit_of_measure": "day",
@@ -72,6 +78,20 @@ PREFERENCE_DEFAULTS = {
     # Oracle recommends an administrator enter, not as a shipped value, so an unset
     # field blocks nothing here and the recommendation is the field's hint.
     "invalid_document_types": "",
+    # Options tab, Online Help section. Unlike every other General/Options control, this
+    # one prints a shipped value: ch. 14 printed p. 108 — "By default, the P6 Professional
+    # Online Help URL field is populated with the version hosted by Oracle,
+    # http://docs.oracle.com/cd/E63417_01_01/client_help/." — and ch. 12 printed p. 8 gives
+    # the cleared state its printed meaning: "Remove the URL to disable the Online Help
+    # option from the Help menu for all users. Users will only be able to access the local
+    # version of the help." So the URL arrives filled in and blanking it is the
+    # administrator's deliberate act (Decision Register D-611).
+    "online_help_url": ONLINE_HELP_DEFAULT_URL,
+    # The checkbox beside it prints the opposite starting state, in the same words on both
+    # pages: "The Always launch Online Help for the F1 shortcut key and context-sensitive
+    # help option is not selected by default. By default, local help will launch when you
+    # use the F1 key and help shortcut icons" (ch. 14 printed p. 108, ch. 12 printed p. 8).
+    "online_help_f1_enabled": False,
 }
 
 # ch.14 printed p.72: "Starting Day of Week: The first day of the week for global,
@@ -160,6 +180,20 @@ def parse_invalid_document_types(value: object) -> frozenset[str] | None:
             return None
         types.add(_DOCUMENT_TYPE_ALIASES.get(candidate, candidate))
     return frozenset(types)
+
+
+def online_help_available(value: object) -> bool:
+    """Whether the stored URL leaves the printed Online Help option on.
+
+    ch. 14 printed p. 108: "If the P6 Professional Online Help URL field is blank, the
+    Online Help option on the Help menu is disabled for all users", and the same page says
+    the F1 option "is disabled and local help will always launch" in that state. Blank
+    means blank - the route trims every typed field, so a value of spaces is the same
+    decision as an empty one. This is the only derivation the page asks for; the field
+    itself is stored exactly as the administrator typed it.
+    """
+
+    return isinstance(value, str) and bool(value.strip())
 
 
 DATE_DISPLAY_VALUES = ("gregorian", "jalali")
@@ -447,6 +481,12 @@ class AdministrationPreferences:
     # conversion factors and the checkbox that lets an assigned calendar override
     # them. One JSON cell again, for the same reason as the two tabs above it.
     time_periods: TimePeriods = field(default_factory=TimePeriods.defaults)
+    # Options tab, Online Help section (ch. 12 printed p. 8, ch. 14 printed p. 108). The
+    # stored value is what the administrator typed; an empty string is a real state, not a
+    # missing one, because a removed URL is how the Help menu's Online Help option is turned
+    # off for every user.
+    online_help_url: str = PREFERENCE_DEFAULTS["online_help_url"]
+    online_help_f1_enabled: bool = PREFERENCE_DEFAULTS["online_help_f1_enabled"]
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -571,6 +611,26 @@ class AdministrationPreferences:
                 raise AdministrationPersistenceError(
                     "INVALID_ADMIN_TIME_PERIOD_ABBREVIATION"
                 )
+        # The URL is typed, not picked, and no printed page gives it a format rule the way
+        # ch. 12 printed p. 4 gives the site templates six protocols - so nothing here
+        # invents one. What the pages do print is the shape of the value: text the route has
+        # trimmed, and a boolean the dialog marks.
+        if not isinstance(self.online_help_url, str) or self.online_help_url != (
+            self.online_help_url.strip()
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_ONLINE_HELP")
+        if not isinstance(self.online_help_f1_enabled, bool):
+            raise AdministrationPersistenceError("INVALID_ADMIN_ONLINE_HELP")
+        # ch. 14 printed p. 108 makes the checkbox unreachable once the URL is blank: "If
+        # the P6 Professional Online Help URL field is blank, this option is disabled and
+        # local help will always launch." A row that both clears the URL and marks the
+        # checkbox describes a dialog that cannot be shown, so it is refused on save the way
+        # a broken site template is refused, rather than quietly unmarked for the
+        # administrator (D-606 precedent).
+        if self.online_help_f1_enabled and not online_help_available(
+            self.online_help_url
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_ONLINE_HELP")
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -597,6 +657,14 @@ class AdministrationPreferences:
             "id_lengths": self.id_lengths.as_dict(),
             "data_limits": self.data_limits.as_dict(),
             "time_periods": self.time_periods.as_dict(),
+            "online_help_url": self.online_help_url,
+            "online_help_f1_enabled": self.online_help_f1_enabled,
+            # Derived, never stored: the printed page decides the Help menu's option from
+            # the URL alone ("If the P6 Professional Online Help URL field is blank, the
+            # Online Help option on the Help menu is disabled for all users", ch. 14 printed
+            # p. 108), so a client that renders the menu reads this instead of re-deriving
+            # the rule from a string.
+            "online_help_enabled": online_help_available(self.online_help_url),
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
@@ -1574,6 +1642,8 @@ class SQLiteAdministrationStore:
                 id_lengths TEXT NOT NULL DEFAULT '{}',
                 data_limits TEXT NOT NULL DEFAULT '{}',
                 time_periods TEXT NOT NULL DEFAULT '{}',
+                online_help_url TEXT NOT NULL DEFAULT 'http://docs.oracle.com/cd/E63417_01_01/client_help/',
+                online_help_f1_enabled INTEGER NOT NULL DEFAULT 0,
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1717,6 +1787,23 @@ class SQLiteAdministrationStore:
                     "ALTER TABLE project_administration_preferences"
                     f" ADD COLUMN {column} TEXT NOT NULL DEFAULT '{{}}'"
                 )
+        # The Online Help pair converges on the printed page rather than on the empty
+        # string: ch. 14 printed p. 108 says the URL field "is populated with the version
+        # hosted by Oracle" by default, so a database that never had the column never had a
+        # chance to remove it - the same reasoning as the password-policy column above. The
+        # F1 checkbox is the reverse case, printed as "not selected by default", so it
+        # arrives unmarked.
+        if "online_help_url" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN online_help_url TEXT NOT NULL DEFAULT"
+                f" '{ONLINE_HELP_DEFAULT_URL}'"
+            )
+        if "online_help_f1_enabled" not in preference_columns:
+            self.connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                " ADD COLUMN online_help_f1_enabled INTEGER NOT NULL DEFAULT 0"
+            )
         dictionary_columns = {
             str(row[1])
             for row in self.connection.execute(
@@ -1744,6 +1831,7 @@ class SQLiteAdministrationStore:
                       password_policy_enabled, code_separator, week_start_day,
                       default_activity_duration, invalid_document_types,
                       exception_sites, id_lengths, data_limits, time_periods,
+                      online_help_url, online_help_f1_enabled,
                       revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
@@ -1772,9 +1860,11 @@ class SQLiteAdministrationStore:
             id_lengths=IdLengths.from_json(row[13]),
             data_limits=DataLimits.from_json(row[14]),
             time_periods=TimePeriods.from_json(row[15]),
-            revision=row[16],
-            updated_at=row[17],
-            updated_by=row[18],
+            online_help_url=row[16],
+            online_help_f1_enabled=bool(row[17]),
+            revision=row[18],
+            updated_at=row[19],
+            updated_by=row[20],
         )
 
     def write_preferences(
@@ -1810,9 +1900,10 @@ class SQLiteAdministrationStore:
                         week_start_day, default_activity_duration,
                         invalid_document_types,
                         exception_sites, id_lengths, data_limits, time_periods,
+                        online_help_url, online_help_f1_enabled,
                         revision, updated_at,
                         updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1830,6 +1921,8 @@ class SQLiteAdministrationStore:
                        id_lengths = excluded.id_lengths,
                        data_limits = excluded.data_limits,
                        time_periods = excluded.time_periods,
+                       online_help_url = excluded.online_help_url,
+                       online_help_f1_enabled = excluded.online_help_f1_enabled,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
                        updated_by = excluded.updated_by""",
@@ -1852,6 +1945,8 @@ class SQLiteAdministrationStore:
                     preferences.id_lengths.to_json(),
                     preferences.data_limits.to_json(),
                     preferences.time_periods.to_json(),
+                    preferences.online_help_url,
+                    1 if preferences.online_help_f1_enabled else 0,
                     revision,
                     stamp,
                     actor,
@@ -1887,6 +1982,8 @@ class SQLiteAdministrationStore:
             id_lengths=preferences.id_lengths,
             data_limits=preferences.data_limits,
             time_periods=preferences.time_periods,
+            online_help_url=preferences.online_help_url,
+            online_help_f1_enabled=preferences.online_help_f1_enabled,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -3011,6 +3108,8 @@ class PostgresAdministrationStore:
                 id_lengths TEXT NOT NULL DEFAULT '{}',
                 data_limits TEXT NOT NULL DEFAULT '{}',
                 time_periods TEXT NOT NULL DEFAULT '{}',
+                online_help_url TEXT NOT NULL DEFAULT 'http://docs.oracle.com/cd/E63417_01_01/client_help/',
+                online_help_f1_enabled INTEGER NOT NULL DEFAULT 0,
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -3122,6 +3221,11 @@ class PostgresAdministrationStore:
             " EXISTS data_limits TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS time_periods TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS online_help_url TEXT NOT NULL DEFAULT"
+            f" '{ONLINE_HELP_DEFAULT_URL}'",
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS online_help_f1_enabled INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -3138,6 +3242,7 @@ class PostgresAdministrationStore:
                       password_policy_enabled, code_separator, week_start_day,
                       default_activity_duration, invalid_document_types,
                       exception_sites, id_lengths, data_limits, time_periods,
+                      online_help_url, online_help_f1_enabled,
                       revision, updated_at, updated_by
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
@@ -3166,9 +3271,11 @@ class PostgresAdministrationStore:
             id_lengths=IdLengths.from_json(row[13]),
             data_limits=DataLimits.from_json(row[14]),
             time_periods=TimePeriods.from_json(row[15]),
-            revision=row[16],
-            updated_at=row[17],
-            updated_by=row[18],
+            online_help_url=row[16],
+            online_help_f1_enabled=bool(row[17]),
+            revision=row[18],
+            updated_at=row[19],
+            updated_by=row[20],
         )
 
     def write_preferences(
@@ -3195,8 +3302,9 @@ class PostgresAdministrationStore:
                     password_policy_enabled, code_separator, week_start_day,
                     default_activity_duration, invalid_document_types,
                     exception_sites, id_lengths, data_limits, time_periods,
+                    online_help_url, online_help_f1_enabled,
                     revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -3214,6 +3322,8 @@ class PostgresAdministrationStore:
                    id_lengths = EXCLUDED.id_lengths,
                    data_limits = EXCLUDED.data_limits,
                    time_periods = EXCLUDED.time_periods,
+                   online_help_url = EXCLUDED.online_help_url,
+                   online_help_f1_enabled = EXCLUDED.online_help_f1_enabled,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
                    updated_by = EXCLUDED.updated_by
@@ -3237,6 +3347,8 @@ class PostgresAdministrationStore:
                 preferences.id_lengths.to_json(),
                 preferences.data_limits.to_json(),
                 preferences.time_periods.to_json(),
+                preferences.online_help_url,
+                1 if preferences.online_help_f1_enabled else 0,
                 revision,
                 stamp,
                 actor,
@@ -3277,6 +3389,8 @@ class PostgresAdministrationStore:
             id_lengths=preferences.id_lengths,
             data_limits=preferences.data_limits,
             time_periods=preferences.time_periods,
+            online_help_url=preferences.online_help_url,
+            online_help_f1_enabled=preferences.online_help_f1_enabled,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
