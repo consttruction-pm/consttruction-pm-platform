@@ -27,11 +27,22 @@ from typing import Callable, Mapping, Sequence
 from urllib.parse import parse_qs, unquote
 from uuid import uuid4
 
+from .application.authorization import PLATFORM_OWNER_ROLE
 from .application.project_lifecycle import ProjectLifecycleError, SessionError
 
-ENTERPRISE_READ_ROLES = frozenset({"enterprise_viewer", "enterprise_user", "enterprise_admin"})
-ENTERPRISE_WRITE_ROLES = frozenset({"enterprise_user", "enterprise_admin"})
-ENTERPRISE_ADMIN_ROLES = frozenset({"enterprise_admin"})
+# The platform owner is the tenant owner: the document gate already admits
+# ``global_admin`` to the Enterprise area and D-44 exempts it from every
+# restriction surface, so the owner must not be locked out of a preview workbench
+# that carries its own role vocabulary (CUBI-ARCH-ROLE-001 section 2). The
+# Enterprise role names stay for now because the migration to the shared
+# Engineering roles has to remove them together with their writers.
+ENTERPRISE_READ_ROLES = frozenset(
+    {"enterprise_viewer", "enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
+)
+ENTERPRISE_WRITE_ROLES = frozenset(
+    {"enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
+)
+ENTERPRISE_ADMIN_ROLES = frozenset({"enterprise_admin", PLATFORM_OWNER_ROLE})
 
 _KINDS = {
     "organizations",
