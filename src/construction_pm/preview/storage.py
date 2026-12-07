@@ -153,6 +153,24 @@ def _project_summary(row: tuple[object, ...]) -> ProjectSummary:
     )
 
 
+def _membership_clause(project_alias: str, *, platform_owner: bool) -> str:
+    """SQL gate that limits a project write to a member of that project.
+
+    The platform owner walks past it, mirroring ``membership_clause`` in
+    :mod:`construction_pm.postgres_project_lifecycle`. Which session is the
+    owner is decided by the lifecycle service from its roles; this store never
+    infers it from ``user_id``, so an unprivileged caller cannot widen itself.
+    """
+
+    if platform_owner:
+        return "TRUE"
+    return (
+        "EXISTS (SELECT 1 FROM preview_project_member m "
+        "WHERE m.tenant_id=" + project_alias + ".tenant_id "
+        "AND m.project_id=" + project_alias + ".project_id AND m.user_id=?)"
+    )
+
+
 def _connect(database: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(
         database,
@@ -838,6 +856,7 @@ class PreviewStore:
         activity_id_suffix: str | None = None,
         activity_id_increment: int | None = None,
         increment_activity_id: bool | None = None,
+        platform_owner: bool = False,
     ) -> bool:
         """Apply a configuration-revision-guarded metadata update.
 
@@ -848,7 +867,8 @@ class PreviewStore:
         Returns ``False`` when the row is missing, the caller is not a member,
         or the stored configuration revision no longer matches
         ``expected_revision``. The caller distinguishes the cases by re-reading
-        the project.
+        the project.  ``platform_owner`` skips the membership test, as it does
+        in the Postgres repository.
         """
         if not tenant_id.strip() or not project_id.strip() or not name.strip():
             raise ValueError("PREVIEW_PROJECT_IDENTITY_REQUIRED")
@@ -875,10 +895,8 @@ class PreviewStore:
             "activity_id_increment=COALESCE(?, activity_id_increment), "
             "increment_activity_id=COALESCE(?, increment_activity_id), "
             "settings_revision=settings_revision+1 "
-            "WHERE tenant_id=? AND project_id=? AND settings_revision=? AND EXISTS ("
-            "SELECT 1 FROM preview_project_member m "
-            "WHERE m.tenant_id=preview_project.tenant_id "
-            "AND m.project_id=preview_project.project_id AND m.user_id=?)",
+            "WHERE tenant_id=? AND project_id=? AND settings_revision=? AND "
+            + _membership_clause("preview_project", platform_owner=platform_owner),
             (
                 name,
                 description,
@@ -900,8 +918,8 @@ class PreviewStore:
                 tenant_id,
                 project_id,
                 expected_revision,
-                user_id,
-            ),
+            )
+            + (() if platform_owner else (user_id,)),
         )
         updated = cursor.rowcount == 1
         if owns_transaction:
@@ -918,13 +936,16 @@ class PreviewStore:
         expected_revision: int,
         actor_user_id: str,
         recorded_at: datetime,
+        platform_owner: bool = False,
     ) -> bool:
         """Apply a status change and append its event in one transaction.
 
         Returns ``False`` when the caller is not a member, the project is gone,
         or the stored configuration revision no longer matches. Setting the
         status a project already has returns ``True`` without a revision bump
-        or a second event, so a retried request is idempotent.
+        or a second event, so a retried request is idempotent.  A
+        ``platform_owner`` call skips the membership test, as it does in the
+        Postgres repository.
         """
         if not tenant_id.strip() or not project_id.strip() or not user_id.strip():
             raise ValueError("PREVIEW_PROJECT_IDENTITY_REQUIRED")
@@ -936,17 +957,16 @@ class PreviewStore:
             raise ValueError("PREVIEW_PROJECT_REVISION_INVALID")
         if recorded_at.tzinfo is None or recorded_at.utcoffset() is None:
             raise ValueError("PREVIEW_PROJECT_CLOCK_MUST_BE_TIMEZONE_AWARE")
+        member_params = () if platform_owner else (user_id,)
         owns_transaction = not self.connection.in_transaction
         if owns_transaction:
             self.connection.execute("BEGIN IMMEDIATE")
         try:
             row = self.connection.execute(
                 "SELECT p.status, p.settings_revision FROM preview_project p "
-                "WHERE p.tenant_id=? AND p.project_id=? AND EXISTS ("
-                "SELECT 1 FROM preview_project_member m "
-                "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id "
-                "AND m.user_id=?)",
-                (tenant_id, project_id, user_id),
+                "WHERE p.tenant_id=? AND p.project_id=? AND "
+                + _membership_clause("p", platform_owner=platform_owner),
+                (tenant_id, project_id) + member_params,
             ).fetchone()
             if row is None:
                 if owns_transaction:
@@ -964,11 +984,9 @@ class PreviewStore:
                 return False
             cursor = self.connection.execute(
                 "UPDATE preview_project SET status=?, settings_revision=settings_revision+1 "
-                "WHERE tenant_id=? AND project_id=? AND settings_revision=? AND EXISTS ("
-                "SELECT 1 FROM preview_project_member m "
-                "WHERE m.tenant_id=preview_project.tenant_id "
-                "AND m.project_id=preview_project.project_id AND m.user_id=?)",
-                (status, tenant_id, project_id, expected_revision, user_id),
+                "WHERE tenant_id=? AND project_id=? AND settings_revision=? AND "
+                + _membership_clause("preview_project", platform_owner=platform_owner),
+                (status, tenant_id, project_id, expected_revision) + member_params,
             )
             if cursor.rowcount != 1:
                 if owns_transaction:
@@ -1017,6 +1035,7 @@ class PreviewStore:
         expected_revision: int,
         actor_user_id: str,
         changed_at: datetime,
+        platform_owner: bool = False,
     ) -> bool:
         """Apply an exclusive checkout lease under the configuration revision.
 
@@ -1051,10 +1070,8 @@ class PreviewStore:
             "UPDATE preview_project SET checkout_state=?, checked_out_by=?, "
             "checked_out_at=?, settings_revision=settings_revision+1 "
             "WHERE tenant_id=? AND project_id=? AND settings_revision=? "
-            "AND " + lease_condition + " AND EXISTS ("
-            "SELECT 1 FROM preview_project_member m "
-            "WHERE m.tenant_id=preview_project.tenant_id "
-            "AND m.project_id=preview_project.project_id AND m.user_id=?)",
+            "AND " + lease_condition + " AND "
+            + _membership_clause("preview_project", platform_owner=platform_owner),
             (
                 next_state,
                 next_owner,
@@ -1063,8 +1080,8 @@ class PreviewStore:
                 project_id,
                 expected_revision,
                 *lease_values,
-                user_id,
-            ),
+            )
+            + (() if platform_owner else (user_id,)),
         )
         updated = cursor.rowcount == 1
         if owns_transaction:
@@ -1072,18 +1089,29 @@ class PreviewStore:
         return updated
 
     def project_status_history(
-        self, tenant_id: str, project_id: str, user_id: str
+        self, tenant_id: str, project_id: str, user_id: str, *, platform_owner: bool = False
     ) -> tuple[ProjectStatusEvent, ...]:
-        rows = self.connection.execute(
-            "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
-            "e.recorded_at, e.settings_revision "
-            "FROM preview_project_status_event e "
-            "JOIN preview_project_member m "
-            "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
-            "WHERE e.tenant_id=? AND e.project_id=? AND m.user_id=? "
-            "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, user_id),
-        ).fetchall()
+        if platform_owner:
+            sql = (
+                "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
+                "e.recorded_at, e.settings_revision "
+                "FROM preview_project_status_event e "
+                "WHERE e.tenant_id=? AND e.project_id=? "
+                "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC"
+            )
+            params: tuple[object, ...] = (tenant_id, project_id)
+        else:
+            sql = (
+                "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
+                "e.recorded_at, e.settings_revision "
+                "FROM preview_project_status_event e "
+                "JOIN preview_project_member m "
+                "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
+                "WHERE e.tenant_id=? AND e.project_id=? AND m.user_id=? "
+                "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC"
+            )
+            params = (tenant_id, project_id, user_id)
+        rows = self.connection.execute(sql, params).fetchall()
         return tuple(
             ProjectStatusEvent(
                 tenant_id=tenant_id,
@@ -1184,19 +1212,31 @@ class PreviewStore:
         )
 
     def project_defaults_history(
-        self, tenant_id: str, project_id: str, user_id: str
+        self, tenant_id: str, project_id: str, user_id: str, *, platform_owner: bool = False
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
-        rows = self.connection.execute(
-            "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
-            "e.applied_percent_complete_type, e.applied_duration_type, "
-            "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
-            "FROM preview_project_defaults_event e "
-            "JOIN preview_project_member m "
-            "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
-            "WHERE e.tenant_id=? AND e.project_id=? AND m.user_id=? "
-            "ORDER BY e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, user_id),
-        ).fetchall()
+        if platform_owner:
+            sql = (
+                "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
+                "e.applied_percent_complete_type, e.applied_duration_type, "
+                "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
+                "FROM preview_project_defaults_event e "
+                "WHERE e.tenant_id=? AND e.project_id=? "
+                "ORDER BY e.recorded_at ASC, e.event_id ASC"
+            )
+            params: tuple[object, ...] = (tenant_id, project_id)
+        else:
+            sql = (
+                "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
+                "e.applied_percent_complete_type, e.applied_duration_type, "
+                "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
+                "FROM preview_project_defaults_event e "
+                "JOIN preview_project_member m "
+                "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
+                "WHERE e.tenant_id=? AND e.project_id=? AND m.user_id=? "
+                "ORDER BY e.recorded_at ASC, e.event_id ASC"
+            )
+            params = (tenant_id, project_id, user_id)
+        rows = self.connection.execute(sql, params).fetchall()
         return tuple(
             ProjectDefaultsApplicationEvent(
                 tenant_id=tenant_id,
@@ -1453,6 +1493,7 @@ class PreviewProjectRepository:
         activity_id_suffix: str | None = None,
         activity_id_increment: int | None = None,
         increment_activity_id: bool | None = None,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         updated = self.store.update_project(
             tenant_id,
@@ -1476,9 +1517,23 @@ class PreviewProjectRepository:
             activity_id_suffix=activity_id_suffix,
             activity_id_increment=activity_id_increment,
             increment_activity_id=increment_activity_id,
+            platform_owner=platform_owner,
         )
         if not updated:
             return None
+        return self._read_back(tenant_id, project_id, user_id, platform_owner)
+
+    def _read_back(
+        self, tenant_id: str, project_id: str, user_id: str, platform_owner: bool
+    ) -> ProjectSummary | None:
+        """Re-read a row this repository just wrote.
+
+        A platform owner is usually not listed in ``preview_project_member``, so
+        the member-filtered read would report a successful write as missing.
+        """
+
+        if platform_owner:
+            return self.store.get_for_tenant(tenant_id, project_id)
         return self.store.get_for_user(tenant_id, project_id, user_id)
 
     def set_status_for_user(
@@ -1491,6 +1546,7 @@ class PreviewProjectRepository:
         expected_revision: int,
         actor_user_id: str,
         recorded_at: datetime,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         updated = self.store.set_project_status(
             tenant_id,
@@ -1500,10 +1556,11 @@ class PreviewProjectRepository:
             expected_revision=expected_revision,
             actor_user_id=actor_user_id,
             recorded_at=recorded_at,
+            platform_owner=platform_owner,
         )
         if not updated:
             return None
-        return self.store.get_for_user(tenant_id, project_id, user_id)
+        return self._read_back(tenant_id, project_id, user_id, platform_owner)
 
     def set_checkout_for_user(
         self,
@@ -1515,6 +1572,7 @@ class PreviewProjectRepository:
         expected_revision: int,
         actor_user_id: str,
         changed_at: datetime,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         updated = self.store.set_project_checkout(
             tenant_id,
@@ -1524,15 +1582,23 @@ class PreviewProjectRepository:
             expected_revision=expected_revision,
             actor_user_id=actor_user_id,
             changed_at=changed_at,
+            platform_owner=platform_owner,
         )
         if not updated:
             return None
-        return self.store.get_for_user(tenant_id, project_id, user_id)
+        return self._read_back(tenant_id, project_id, user_id, platform_owner)
 
     def status_history_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
+        self,
+        tenant_id: str,
+        project_id: str,
+        user_id: str,
+        *,
+        platform_owner: bool = False,
     ) -> tuple[ProjectStatusEvent, ...]:
-        return self.store.project_status_history(tenant_id, project_id, user_id)
+        return self.store.project_status_history(
+            tenant_id, project_id, user_id, platform_owner=platform_owner
+        )
 
     def record_defaults_application_for_user(
         self,
@@ -1562,9 +1628,16 @@ class PreviewProjectRepository:
         )
 
     def defaults_history_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
+        self,
+        tenant_id: str,
+        project_id: str,
+        user_id: str,
+        *,
+        platform_owner: bool = False,
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
-        return self.store.project_defaults_history(tenant_id, project_id, user_id)
+        return self.store.project_defaults_history(
+            tenant_id, project_id, user_id, platform_owner=platform_owner
+        )
 
 
 __all__ = [
