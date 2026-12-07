@@ -178,6 +178,27 @@ class ScenarioRun:
     def computed_hash(self) -> str:
         return payload_digest(self.payload)
 
+    def as_dict(self) -> dict[str, Any]:
+        """Transport view of the run identity, without the payload body.
+
+        The payload is served by :meth:`ScenarioRepository.get_run` instead, so
+        listing runs stays cheap and ``result_hash`` remains what proves the
+        stored payload has not been rewritten.
+        """
+
+        return {
+            "run_id": self.run_id,
+            "tenant_id": self.tenant_id,
+            "scenario_project_id": self.scenario_project_id,
+            "kind": self.kind,
+            "base_project_id": self.base_project_id,
+            "base_revision": self.base_revision,
+            "target_revision": self.target_revision,
+            "created_by": self.created_by,
+            "created_at": self.created_at.isoformat(),
+            "result_hash": self.result_hash or self.computed_hash(),
+        }
+
 
 @dataclass(frozen=True)
 class ScenarioMergeJournal:
@@ -259,6 +280,20 @@ class ScenarioRepository(Protocol):
     def insert_merge(self, merge: ScenarioMergeJournal) -> ScenarioMergeJournal: ...
 
     def list_merges(self, tenant_id: str, scenario_project_id: str) -> tuple[ScenarioMergeJournal, ...]: ...
+
+
+def _same_run(existing: "ScenarioRun", stored: "ScenarioRun") -> bool:
+    """Whether a re-insert describes the run that is already stored.
+
+    A run's payload lives as Python structure in memory and as JSON in the row, so
+    a tuple and the list it round-trips to are the same evidence. Plain dataclass
+    equality would report an idempotent recomputation as an attempt to rewrite
+    immutable results.
+    """
+
+    return replace(existing, payload=None) == replace(stored, payload=None) and (
+        canonical_json(existing.payload) == canonical_json(stored.payload)
+    )
 
 
 class SQLiteScenarioRepository:
@@ -515,7 +550,7 @@ class SQLiteScenarioRepository:
         stored = replace(run, result_hash=digest)
         existing = self.get_run(stored.tenant_id, stored.run_id)
         if existing is not None:
-            if existing == stored:
+            if _same_run(existing, stored):
                 return existing
             # A difference run is immutable evidence; a recomputation must be a
             # new run so an earlier comparison can still be replayed.
@@ -829,7 +864,7 @@ class PostgresScenarioRepository:
         stored = replace(run, result_hash=digest)
         existing = self.get_run(stored.tenant_id, stored.run_id)
         if existing is not None:
-            if existing == stored:
+            if _same_run(existing, stored):
                 return existing
             raise ScenarioPersistenceError("SCENARIO_RUN_IMMUTABLE")
         self.connection.execute(
