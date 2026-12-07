@@ -256,8 +256,14 @@ const MIN_TABLE_SPLIT = 25;
 const MAX_TABLE_SPLIT = 75;
 const MIN_DETAILS_SPLIT = 40;
 const MAX_DETAILS_SPLIT = 80;
-const MIN_COLUMN_WIDTH = 48;
-const MAX_COLUMN_WIDTH = 640;
+// Help G57530-01, Edit Column dialog box, printed page 58: "Change the width by
+// choosing a number from 10 to 1000." The pointer and keyboard resize paths
+// share those bounds so a width chosen in the dialog is not snapped back by
+// the next drag. FallbackWidth is the contract default (120) used only when a
+// header carries no recorded width yet.
+const MIN_COLUMN_WIDTH = 10;
+const MAX_COLUMN_WIDTH = 1000;
+const UNMEASURED_COLUMN_WIDTH = 120;
 
 function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState): string {
   // Presentation-only preference: scoped to tenant, project, workspace window
@@ -587,7 +593,7 @@ function applyActivityColumnWidth(container: HTMLElement, columnId: string, widt
   const cells = activityColumnCells(container, columnId);
   const header = cells.find((element) => element.tagName === "TH");
   if (!header) return 0;
-  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   const next = Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
   const table = header.closest("table");
   if (table) {
@@ -612,7 +618,7 @@ function startColumnResize(container: HTMLElement, handle: HTMLElement, event: P
   event.stopPropagation();
   const rtl = isRtlElement(container);
   const startX = event.clientX;
-  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   let next = startWidth;
   try { handle.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
   const move = (moveEvent: PointerEvent): void => {
@@ -1869,7 +1875,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (!columnId) return;
       event.preventDefault();
       const header = columnHandle.closest<HTMLElement>("th");
-      const current = Number.parseFloat(header?.style.width ?? "") || MIN_COLUMN_WIDTH;
+      const current = Number.parseFloat(header?.style.width ?? "") || UNMEASURED_COLUMN_WIDTH;
       const step = event.shiftKey ? 40 : 10;
       const delta = (event.key === "ArrowRight" ? step : -step) * (isRtlElement(container) ? -1 : 1);
       applyActivityColumnWidth(container, columnId, current + delta, true);

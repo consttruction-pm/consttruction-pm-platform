@@ -1582,3 +1582,162 @@ def test_the_help_and_industry_fields_follow_the_same_edit_gate(tmp_path: Path) 
             assert status == 403, body[:400]
     finally:
         runtime.close()
+def test_the_help_pair_and_industry_choice_survive_a_relogin(tmp_path: Path) -> None:
+    """Signing out and back in restores the Options-tab values unchanged.
+
+    The acceptance point is that the two merged Preferences commits are stored
+    server-side, not in whatever the dialog happens to hold: after the session
+    is revoked and a new one is issued for the same administrator, the printed
+    Online Help pair (ch. 12 printed p. 4, ch. 14 printed p. 106-107) and the
+    Industry choice (printed p. 4) come back byte-for-byte, revision included.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                online_help_url="http://intranet.example/p6help/",
+                online_help_f1_enabled=True,
+                industry_type="engineering_construction",
+            ),
+        )
+        assert status == 200, body[:400]
+        before = json.loads(body)
+        assert before["online_help_enabled"] is True
+        assert before["industry_terminology"] == "budgeted"
+
+        # Sign out. The revoked cookie must stop working, otherwise the
+        # "survives re-login" claim below proves nothing.
+        runtime.sessions.revoke(admin.session_id)
+        status, _ = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=admin.session_id
+        )
+        assert status == 401, (status, _[:200])
+
+        # Sign back in under a different session id and read the row again.
+        again = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        assert again.session_id != admin.session_id
+        status, body = _request(
+            runtime.app, "GET", f"{BASE}/preferences", cookie=again.session_id
+        )
+        assert status == 200, body[:400]
+        after = json.loads(body)
+        for key in (
+            "online_help_url",
+            "online_help_f1_enabled",
+            "online_help_enabled",
+            "industry_type",
+            "industry_terminology",
+            "industry_startup_window",
+            "revision",
+        ):
+            assert after[key] == before[key], key
+        assert after["online_help_url"] == "http://intranet.example/p6help/"
+        assert after["industry_type"] == "engineering_construction"
+        # p. 9 table: engineering/construction derives both columns, and both are
+        # recomputed the same way in the restored session.
+        assert after["industry_startup_window"] == "activities"
+    finally:
+        runtime.close()
+
+
+def test_a_second_project_database_keeps_the_printed_help_default(
+    tmp_path: Path,
+) -> None:
+    """Preferences stay inside their own project after a re-login.
+
+    The row is keyed by tenant and project, so a second preview runtime (a
+    different project database, and a freshly issued admin session there)
+    still shows the Oracle-hosted default of ch. 14 printed p. 108 rather than
+    the URL saved in the first project.
+    """
+
+    first = open_preview_runtime(tmp_path / "one.sqlite3", reset=True)
+    second = open_preview_runtime(tmp_path / "two.sqlite3", reset=True)
+    try:
+        admin = first.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _put(
+            first.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                online_help_url="http://intranet.example/p6help/",
+            ),
+        )
+        assert status == 200, body[:400]
+        other = second.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _request(
+            second.app, "GET", f"{BASE}/preferences", cookie=other.session_id
+        )
+        assert status == 200, body[:400]
+        untouched = json.loads(body)
+        assert untouched["online_help_url"] == ONLINE_HELP_DEFAULT_URL
+        assert untouched["revision"] == 0
+    finally:
+        first.close()
+        second.close()
+
+
+def test_the_password_gate_and_the_merged_options_fields_do_not_erase_each_other(
+    tmp_path: Path,
+) -> None:
+    """Two writes from the same dialog must not hand back each other's defaults.
+
+    The password policy flag is carried on every preferences body, and both
+    merged commits rewrite the whole row. If either rewrite dropped a field it
+    did not come to change, the row would silently regain the printed defaults:
+    the Oracle-hosted URL of ch. 14 printed p. 108, or an unset industry choice
+    (printed p. 9). This is the Password Gate half of the merge witness.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        options = _put(
+            runtime.app,
+            admin.session_id,
+            _body(
+                expected_revision=0,
+                online_help_url="http://intranet.example/p6help/",
+                online_help_f1_enabled=True,
+                industry_type="utilities_oil_gas",
+            ),
+        )
+        assert options[0] == 200, options[1][:400]
+        # An Options-tab body says nothing about the gate, so the row keeps the
+        # shipped starting value instead of inventing one.
+        assert json.loads(options[1])["password_policy_enabled"] is True
+
+        gate = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=1, password_policy_enabled=False),
+        )
+        assert gate[0] == 200, gate[1][:400]
+        saved = json.loads(gate[1])
+        assert saved["password_policy_enabled"] is False
+        # Neither step-41 field nor the step-42 choice moved.
+        assert saved["online_help_url"] == "http://intranet.example/p6help/"
+        assert saved["online_help_f1_enabled"] is True
+        assert saved["industry_type"] == "utilities_oil_gas"
+        assert saved["industry_terminology"] == "budgeted"
+        assert saved["industry_startup_window"] == "projects"
+        assert saved["revision"] == 2
+
+        # And the reverse direction: an Options-tab write leaves the gate set.
+        back = _put(
+            runtime.app,
+            admin.session_id,
+            _body(expected_revision=2, industry_type="engineering_construction"),
+        )
+        assert back[0] == 200, back[1][:400]
+        again = json.loads(back[1])
+        assert again["password_policy_enabled"] is False
+        assert again["online_help_url"] == "http://intranet.example/p6help/"
+        assert _preferences(runtime, admin.session_id)["password_policy_enabled"] is False
+    finally:
+        runtime.close()
