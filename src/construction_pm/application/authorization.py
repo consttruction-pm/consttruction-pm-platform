@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import FrozenSet, Protocol
+from typing import FrozenSet, Iterable, Optional, Protocol
 
 
 class AuthorizationError(PermissionError):
@@ -79,6 +79,45 @@ def effective_project_roles(roles: FrozenSet[str]) -> FrozenSet[str]:
     if is_platform_owner(roles):
         return frozenset(roles) | PLATFORM_OWNER_PROJECT_ROLES
     return frozenset(roles)
+
+
+# --------------------------------------------------------------------------
+# One role authority: Engineering roles decide every environment.
+#
+# CUBI-ARCH-ROLE-001 makes the Engineering model the only role and permission
+# authority. Enterprise is a reporting/view-only consumer, so its surfaces must
+# answer from these sets instead of a parallel vocabulary. The legacy
+# ``enterprise_*`` tokens still exist on preview/demo sessions and in older
+# stored sessions; they are translated here rather than honoured as a second
+# role model, and the translation is the single place that knows them.
+# --------------------------------------------------------------------------
+ENGINEERING_READ_ROLES = frozenset({"viewer", "planner", "project_admin"})
+ENGINEERING_WRITE_ROLES = frozenset({"planner", "project_admin"})
+ENGINEERING_ADMIN_ROLES = frozenset({"project_admin"})
+
+LEGACY_ENTERPRISE_ROLE_TOKENS = {
+    "enterprise_viewer": "viewer",
+    "enterprise_user": "planner",
+    "enterprise_admin": "project_admin",
+}
+
+
+def unified_roles(roles: Optional[Iterable[str]]) -> FrozenSet[str]:
+    """Return the session roles with the legacy Enterprise tokens translated.
+
+    The result is used only for *authorization*; the original token list is what
+    the UI displays. A role outside both vocabularies (for example the
+    organization-access labels) passes through unchanged and therefore grants
+    nothing here.
+    """
+    if not roles:
+        return frozenset()
+    unified = {role for role in roles if isinstance(role, str) and role}
+    for legacy, engineering in LEGACY_ENTERPRISE_ROLE_TOKENS.items():
+        if legacy in unified:
+            unified.add(engineering)
+    return frozenset(unified)
+
 
 
 class RoleBasedAuthorizationPolicy:

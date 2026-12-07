@@ -1783,3 +1783,52 @@ def test_platform_owner_is_not_locked_out_of_enterprise_dashboards():
     # The owner stays tenant-bound: the bypass is authority, not a cross-tenant read.
     other = SimpleNamespace(user_id="other", tenant_id="tenant-b", roles=frozenset({"global_admin"}))
     assert service._can_view(created.dashboard, other) is False
+
+
+def test_engineering_roles_are_the_dashboard_authority():
+    # CUBI-ARCH-ROLE-001: planner/project_admin write reporting presentations, viewer reads.
+    service, repository, lifecycle, _ = make_service()
+    repository.users.update({("tenant-a", "eng-planner"), ("tenant-a", "eng-viewer")})
+    lifecycle.sessions["eng-planner"] = SimpleNamespace(
+        user_id="eng-planner", tenant_id="tenant-a", roles=frozenset({"planner"})
+    )
+    lifecycle.sessions["eng-viewer"] = SimpleNamespace(
+        user_id="eng-viewer", tenant_id="tenant-a", roles=frozenset({"viewer"})
+    )
+
+    created = create_dashboard(service, session_id="eng-planner")
+    assert created.dashboard.owner_user_id == "eng-planner"
+
+    with pytest.raises(EnterpriseDashboardAuthorizationError, match="WRITE_DENIED"):
+        create_dashboard(service, session_id="eng-viewer")
+
+    # The viewer still sees the shared reporting surface it is authorized to read.
+    shared = service.assign_share(
+        "eng-planner",
+        created.dashboard.dashboard_id,
+        target_type="user",
+        target_id="eng-viewer",
+        expected_revision=1,
+    )
+    visible = service.list_dashboards("eng-viewer")
+    assert created.dashboard.dashboard_id in [item.dashboard.dashboard_id for item in visible]
+
+    # A legacy enterprise_* token resolves into the Engineering model instead of
+    # acting as a second authority: the admin synonym manages, the viewer
+    # synonym does not, and neither reads a surface it was not shared on.
+    legacy_admin = SimpleNamespace(
+        user_id="admin", tenant_id="tenant-a", roles=frozenset({"enterprise_admin"})
+    )
+    legacy_viewer = SimpleNamespace(
+        user_id="bob", tenant_id="tenant-a", roles=frozenset({"enterprise_viewer"})
+    )
+    assert service._is_admin(legacy_admin) is True
+    assert service._is_admin(legacy_viewer) is False
+    assert service._can_view(shared.dashboard, legacy_viewer) is False
+    assert (
+        service._can_view(
+            shared.dashboard,
+            SimpleNamespace(user_id="eng-viewer", tenant_id="tenant-a", roles=frozenset({"viewer"})),
+        )
+        is True
+    )
