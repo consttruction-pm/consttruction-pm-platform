@@ -1,18 +1,18 @@
 {
   "contract": "cubi-workspace-canonical-v26.v1",
-  "baseUrl": "http://127.0.0.1:4611",
-  "gitHead": "203ea5cfa0d8037577c32d1bee1d18fd0651f650",
-  "testedCodeSha": "203ea5c+working",
+  "baseUrl": "http://127.0.0.1:4198",
+  "gitHead": "ee8ab97f637121f298b79b2844527edd9dfd58ab",
+  "testedCodeSha": "ee8ab97f637121f298b79b2844527edd9dfd58ab",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-01T16:18:47.103Z",
+  "capturedAt": "2026-12-07T23:07:23.751Z",
   "scenarios": [
     {
-      "tools": 10,
+      "tools": 21,
       "heading": "Project Reports",
       "id": "01",
       "name": "منوی Tools گزارش‌ها، ورود/خروجی و پشتیبان‌گیری را بدون دلیل غیرفعالی باز می‌کند",
       "status": "pass",
-      "at": "2026-12-01T16:18:52.981Z"
+      "at": "2026-12-07T23:07:32.063Z"
     },
     {
       "heading": "Import / Export",
@@ -24,7 +24,7 @@
       "id": "02",
       "name": "Tools / Project CSV Import / Export پنجرهٔ واقعی تبادل را باز می‌کند",
       "status": "pass",
-      "at": "2026-12-01T16:18:53.939Z"
+      "at": "2026-12-07T23:07:33.212Z"
     },
     {
       "heading": "Backup / Recovery",
@@ -36,7 +36,7 @@
       "id": "03",
       "name": "Tools / Project Backup / Recovery پنجرهٔ پشتیبان‌گیری را باز می‌کند",
       "status": "pass",
-      "at": "2026-12-01T16:18:54.978Z"
+      "at": "2026-12-07T23:07:34.220Z"
     },
     {
       "administrationTabs": 6,
@@ -44,7 +44,7 @@
       "id": "04",
       "name": "منوی Administration هر فرمان را به تب واقعی خودش می‌رساند و کلید دسترسی همان ردیف هم کار می‌کند",
       "status": "pass",
-      "at": "2026-12-01T16:18:59.780Z"
+      "at": "2026-12-07T23:07:46.996Z"
     },
     {
       "tabs": [
@@ -58,7 +58,7 @@
       "id": "05",
       "name": "تمام چهار پنجره هم‌زمان در نوار زبانه‌ها می‌مانند و با زبانه جابه‌جا می‌شوند",
       "status": "pass",
-      "at": "2026-12-01T16:19:02.112Z"
+      "at": "2026-12-07T23:07:49.523Z"
     },
     {
       "menus": [
@@ -74,7 +74,7 @@
       "id": "06",
       "name": "بازبین منوی مدیریت را نمی‌بیند اما پنجره‌های پروژه را فقط خواندنی باز می‌کند",
       "status": "pass",
-      "at": "2026-12-01T16:19:07.121Z"
+      "at": "2026-12-07T23:07:54.932Z"
     },
     {
       "direction": "rtl",
@@ -82,7 +82,21 @@
       "id": "07",
       "name": "چیدمان فارسی راست‌به‌چپ در ۱۲۸۰×۷۲۰ از منوی کانونیک بدون نشان تجاری بیرونی",
       "status": "pass",
-      "at": "2026-12-01T16:19:14.401Z"
+      "at": "2026-12-07T23:08:02.601Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: security profile list shows []\n    at assert (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:57:25)\n    at file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:702:7\n    at async reportOnly (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:85:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:691:5)",
+      "id": "08",
+      "name": "تب Security Profiles فهرست پروفایل و شبکهٔ ۵۵ امتیازی pp. 61-67 را نشان می‌دهد",
+      "status": "fail",
+      "at": "2026-12-07T23:08:03.290Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: user directory lists []\n    at assert (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:57:25)\n    at file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:732:7\n    at async reportOnly (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:85:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:721:5)",
+      "id": "09",
+      "name": "تب Users فهرست حساب‌ها، تیک‌های دسترسی ماژول و پنل شمارش را نشان می‌دهد",
+      "status": "fail",
+      "at": "2026-12-07T23:08:03.813Z"
     }
   ],
   "screenshots": [
@@ -92,7 +106,10 @@
     "04-backup-window.png",
     "05-administration-menu.png",
     "06-administration-window.png",
-    "06b-administration-hotkeys.png",
+    "06a-administration-security.png",
+    "06b-administration-users.png",
+    "06c-administration-currencies.png",
+    "06c-administration-hotkeys.png",
     "07-administration-recovery.png",
     "08-four-windows.png",
     "09-viewer-canonical.png",
@@ -102,6 +119,6 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "status": "pass",
-  "scenarioCount": 7
+  "status": "fail",
+  "error": "Error: ASSERTION_FAILED: scenarios did not pass: [[\"08\",\"Error: ASSERTION_FAILED: security profile list shows []\\n    at assert (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonic\"],[\"09\",\"Error: ASSERTION_FAILED: user directory lists []\\n    at assert (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.\"]]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:57:25)\n    at main (file:///C:/Users/SAAM%20FF/Documents/cubi-commandbar-wave2/apps/web/e2e/workspace-canonical-v26.mjs:763:5)"
 }

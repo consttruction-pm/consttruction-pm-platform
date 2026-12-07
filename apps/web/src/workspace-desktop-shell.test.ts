@@ -9,6 +9,7 @@ import {
   contextHelpTopic,
   matchDesktopShortcut,
   normalizeShortcutSearchText,
+  openDesktopDialog,
   renderDesktopShell,
   shortcutConflicts,
   shortcutSearchText,
@@ -591,11 +592,14 @@ test("every menu entry opens a window, runs a command, or states why it is unava
 
 test("the canonical menu bar reaches the reports, administration, exchange and backup windows", () => {
   for (const locale of ["en", "fa"]) {
+    // Help p.16 renders Tools > Reports as a flyout, so the reachable rows are
+    // walked through their parents; the reports window must still be one click
+    // away from the Tools menu either way.
     const byId = new Map(
-      getDesktopMenus(shellState({}, locale)).flatMap((menu) => menu.items.map((item) => [item.id, item])),
+      getDesktopMenus(shellState({}, locale)).flatMap((menu) => flattenMenuItems(menu.items).map((item) => [item.id, item])),
     );
     const expected: Record<string, string> = {
-      "tools.reports": "reports",
+      "tools.reports.window": "reports",
       "tools.import-export": "exchange",
       "tools.backup": "backup",
       "admin.recovery": "backup",
@@ -1698,4 +1702,139 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
   // The Page Setup dialog is prefilled from the stored contract, not the shipped default.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="Legal" selected>/);
   assert.match(host.innerHTML, /name="pageSetupMarginTop" min="0" max="60" step="1" value="20"/);
+});
+
+/**
+ * CB-15 - Tools > Reports flyout and Report Wizard (Help p.16 "Using Hot Keys":
+ * Alt-T, P then P/G/B, Alt-T, W). The flyout shape is what CB-07 was blocked on,
+ * so the rows are asserted against Help letter by letter.
+ */
+test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () => {
+  const menus = getDesktopMenus(shellState({ hasActivities: true }));
+  const tools = menus.find((menu) => menu.id === "tools");
+  const byId = new Map((tools?.items ?? []).map((item) => [item.id, item]));
+
+  const reports = byId.get("tools.reports");
+  assert.equal(reports?.accessKey, "p", "Help: Alt-T, P");
+  assert.equal(reports?.window, undefined, "the flyout row itself is not a window link");
+  assert.deepEqual(
+    reports?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? entry.window ?? "disabled"]),
+    [
+      ["p", "tools.reports.window", "reports"], // Alt-T, P, P
+      ["g", "tools.reports.groups", "disabled"], // Alt-T, P, G
+      ["b", "tools.reports.batch", "disabled"], // Alt-T, P, B
+    ],
+  );
+  // The two organising rows are disabled with the contract that is missing, not a
+  // blanket "not available": the report store exists, a group field does not.
+  const groups = reports?.submenu?.find((entry) => entry.id === "tools.reports.groups");
+  assert.match(groups?.disabledReason?.en ?? "", /no group field|no group route/i);
+  const batch = reports?.submenu?.find((entry) => entry.id === "tools.reports.batch");
+  assert.match(batch?.disabledReason?.en ?? "", /queue/i);
+
+  const wizard = byId.get("tools.generate-report");
+  assert.equal(wizard?.command, "dialog.report-wizard", "Help: Alt-T, W runs the wizard");
+  assert.equal(wizard?.disabledReason, undefined, "the wizard is a live command, not a reason");
+  assert.equal(wizard?.accessKey, "w", "Help: Alt-T, W");
+
+  // Publish is documented with the same Alt-T, P letter as Reports; its rows are
+  // rendered so the menu matches Help, and each states the missing target.
+  const publish = byId.get("tools.publish");
+  assert.deepEqual(
+    publish?.submenu?.map((entry) => [entry.accessKey, entry.id]),
+    [["p", "tools.publish.site"], ["a", "tools.publish.activity-layouts"], ["t", "tools.publish.tracking-layouts"]],
+  );
+  assert.ok(
+    (publish?.submenu ?? []).every((entry) => /publishing endpoint/i.test(entry.disabledReason?.en ?? "")),
+    "publish rows name the endpoint they cannot reach",
+  );
+});
+
+test("the rendered shell carries the Report Wizard dialog and routes its command", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
+  );
+  assert.match(host.innerHTML, /data-desktop-dialog="report-wizard"/);
+  assert.match(host.innerHTML, /data-report-wizard-panel="subject"/);
+  assert.match(host.innerHTML, /name="reportWizardAction" value="finish"/);
+  // Without a loaded catalogue the wizard cannot offer a subject, so Finish and
+  // Run render disabled instead of pretending to work.
+  assert.match(host.innerHTML, /data-report-wizard-finish disabled/);
+  assert.match(host.innerHTML, /data-report-wizard-run-submit disabled/);
+  // The Tools row carries the wizard command, so menu, rail and hot key agree.
+  assert.match(host.innerHTML, /data-desktop-command="dialog\.report-wizard"/);
+});
+
+/**
+ * CB-15 boundary: the Report Wizard reads its catalogue when the host is told the
+ * dialog opened, and the host re-shows the dialog after every action to keep the
+ * rendered draft on screen. If that re-show reported another open, the host would
+ * reload, reopen, reload again and the page would stop responding.
+ */
+test("re-showing the wizard dialog puts it on screen without reporting another open", () => {
+  const opens: string[] = [];
+  let shown = 0;
+  const dialog = {
+    showModal: () => { shown += 1; },
+    setAttribute: () => { shown += 1; },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === '[data-desktop-dialog="report-wizard"]' ? dialog : null),
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      onDialogOpen: (name) => { opens.push(name); },
+    },
+  );
+  openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
+  assert.deepEqual(opens, ["report-wizard"], "the open the user triggered must reach the host once");
+  openDesktopDialog(host as unknown as HTMLElement, "report-wizard", { notify: false });
+  assert.deepEqual(opens, ["report-wizard"], "a re-show must not report a second open");
+  assert.equal(shown, 2, "both calls still show the dialog");
+});
+
+test("an open whose handler re-renders shows the dialog that render produced", () => {
+  const shown: string[] = [];
+  let current: { showModal: () => void } = { showModal: () => { shown.push("before"); } };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === '[data-desktop-dialog="report-wizard"]' ? (current as unknown as HTMLDialogElement) : null),
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      // Standing in for the host's catalogue refresh: renderAppPreservingDrafts
+      // replaces the shell markup, which detaches the dialog this open started from.
+      onDialogOpen: () => {
+        current = { showModal: () => { shown.push("after"); } };
+      },
+    },
+  );
+  openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
+  assert.deepEqual(shown, ["after"], "showing a dialog the render threw away throws InvalidStateError in the browser");
 });

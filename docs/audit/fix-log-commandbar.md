@@ -426,3 +426,95 @@ unit's code: 3 are `ModuleNotFoundError: No module named 'resource'` (Unix-only 
 CRLF-touched committed `pages.txt`), 1 is a POSIX path assertion in
 `tests/test_vercel_preview_runtime.py` (`'\tmp\cubi-preview-…'.startswith('/tmp/cubi-preview-')`).
 The targeted python tests for this unit's contract passed (26/26).
+
+### CB-15 - Tools > Reports flyout, Report Wizard, Tools > Publish (Help p.16 Tools menu, Reports toolbar p.5590)
+
+**Gap.** `reports.wizard` ran `admin.language` while carrying a blanket "report generation is not
+available" reason, even though the Reports window has long served `p6-report-api.v1` (store, run,
+export). Tools > Reports rendered as one flat item instead of Help's flyout, Report Groups and Batch
+Reports had no rows at all, and Tools > Publish collapsed into a single disabled row that blamed a
+"report renderer" publishing does not need. This is also CB-07: the shell had no submenu primitive, so
+no Help flyout could be represented honestly.
+
+**Shipped.** `workspace-report-wizard.ts` is the wizard model: subject list, field list and parameter
+controls all come from `GET /api/projects/<pid>/reports/catalogue`, a draft is folded column by column,
+`validateReportWizardDraft` applies the rules the server applies, `storeReportWizard` writes the
+definition (POST create, PUT with `expected_revision`) and `runReportWizard` runs the stored id.
+`workspace-dialogs.ts` renders the four steps Help names - Subject, Fields, Filter, Finish - plus the
+"modify an existing report" select that lists only what the register holds, and a "Not offered" panel
+that states which Help answers the catalogue does not serve. The shell gained a real flyout
+(`[data-desktop-submenu]` with `[data-desktop-submenu-trigger]` / `[data-desktop-submenu-popup]`, parent
+and children separated so a parent can never look like a command) and now renders Tools > Reports as
+Reports / Report Groups / Batch Reports / Report Wizard and Tools > Publish as Project Web Site /
+Publish Activity Layouts / Publish Tracking Layouts. `main.ts` owns the reads: opening the wizard
+re-reads catalogue and register, every later step is a local edit over that model, and Run refuses a
+definition that was never stored. Report Groups and Batch Reports are rendered but disabled with the
+missing symbol named (no group field or group route; no scheduled-report queue), and the Publish rows
+carry one reason that says what is actually missing (no publishing endpoint) instead of a false claim
+about reports.
+
+**Defects found and fixed on the way.** (1) The wizard row was dead and mis-labelled - it ran
+`admin.language`; that mapping is gone. (2) Opening the wizard hung the page: the shell reported the
+open, the host re-rendered and reopened the dialog through the same notify path, which reported the
+open again - synchronous recursion until the tab stopped responding. `openDialog` now takes
+`{ notify }` and the host's re-show passes `notify: false`; pinned by "re-showing the wizard dialog puts
+it on screen without reporting another open". (3) With the recursion stopped a second defect surfaced:
+`openDialog` resolved the dialog node *before* notifying, so a host that re-renders left it showing a
+detached node - `InvalidStateError: … The element is not in a Document` on every wizard open. The node
+is resolved after the handler runs; pinned by "an open whose handler re-renders shows the dialog that
+render produced".
+
+**Evidence (local `preview-full`, `127.0.0.1:4198`, personas Planner/Viewer, project `preview-rps-01`).**
+`apps/web/e2e/report-wizard-v26.mjs`: 9/9 scenarios, 0 exceptions, 0 console errors, 0 API 5xx. S01
+read the live catalogue (`activities, resources, risks`) and the honest flyout (groups disabled for
+"no group field/route", batch for "queue", window enabled). S02 matched the declared activity fields
+one for one (`activity_id, name, activity_type, status, actual_start, expected_finish, duration,
+percent_complete`) through add / move-down / remove-all. S03 showed Finish with no column sends zero
+requests. S04 stored `E2E-WIZ-<stamp>` at revision 1 with columns `activity_id, name, status`. S05 is
+the functional core: the register run returned 14 activities with statuses Completed 3 / In Progress 1
+/ Not Started 10, the wizard bound `status = Not Started`, Finish stored revision 2, and Run returned
+exactly 10 rows - the same count as the unfiltered tally - from `RUN-E2E-WIZ-…-2`. S06 loaded the
+stored report, renamed it, and the revision moved while the binding stayed. S07 proved Run refuses an
+unstored definition with `REPORT_NOT_STORED` and writes nothing. S08 proved a Viewer cannot store
+(`REPORT_PERMISSION_DENIED`, register unchanged, direct GET 404 `REPORT_NOT_FOUND`). S09 rendered the
+wizard in Persian RTL at 1280x720 ("جادوگر گزارش", 820px, no overflow, no third-party branding). The
+probe deleted its report at the end (`removed: E2E-WIZ-MXDU97AZ`, 200). Evidence under
+`docs/workspace/evidence/report-wizard-v26-2026-12-08/` (JSON + nine PNGs).
+
+**Tests.** `npx tsc --noEmit` clean; `workspace-report-wizard` 19/19, `workspace-dialogs` 56/56,
+`workspace-desktop-shell` 69/69; full `npm test` 1620 + 16 pass / 0 fail; `npm run build` exit 0. Three
+shared probes changed with the flyout (a parent row is no longer a command):
+`workspace-canonical-v26` 7/9 - the two failures are named below, `workspace-window-tabs-v26` 11/11,
+`workspace-visual-acceptance-v26` PASS 6 cells, all at `gitHead ee8ab97f6`.
+
+**Ledger deltas (read-only ledgers, not edited).** `toolbar-verdicts.tsv` row 109 "Report Wizard" can
+move GAP → MATCH now that `reports.wizard` opens a dialog that stores and runs through
+`p6-report-api.v1`; rows 110 "Report Groups" and 111 "Batch Reports" stay GAP but now name a specific
+missing symbol instead of the blanket "no report store" claim; rows 106-108 (Publish Toolbar) stay
+ENTERPRISE_SCOPE with the corrected reason. `help-toolbar-parity.tsv` row 109 (`run:admin.language`)
+and `cubi-command-register.tsv` row 104 (`command:admin.language`) both need the command rewritten to
+`dialog.report-wizard`, and the register gains `tools.reports.groups`, `tools.reports.batch`,
+`tools.publish.activity-layouts` and `tools.publish.tracking-layouts`. The Tools Menu PARTIAL notes at
+`help-coverage-matrix.tsv` row 53 and `help-topic-verdicts.tsv` row 98 list thirteen GAP rows; Check
+Schedule (CB-14) and Report Wizard (this unit) are closed, Report Groups and Batch Reports are named
+rather than silent, and the rest stay open.
+
+**Out-of-scope defects the shared probe now reports instead of masking.** The canonical probe aborts at
+its first failing scenario, so the two Administration content rows were split out (`08`, `09`),
+recorded without aborting, and an aggregate check still fails the run. Both are pre-existing at
+`ee8ab97f6` and neither touches a file this unit edits - Users/Security is outside this line's scope:
+(08) Admin > Security Profiles answers "پروفایل‌های امنیتی در این محیط در دسترس نیست
+(INVALID_SECURITY_PROFILE_LIST)" because `workspace-administration.ts:1391` requires a `groups` array
+in the `/administration/security-profiles` view while `security_profiles.py:841-846` (through
+`administration_api.py:696-709`) returns `contract_version, scope, profiles, privileges, can_edit_*,
+assigned_profile_ids, effective_privileges` and never a `groups` key - the route answers 200 and the
+client rejects the shape. (09) Admin > Users lists nothing: `/administration/users` returns 200 with
+`users: []` on the freshly re-seeded preview database (`cubi-preview-seed.v4`, DB file rebuilt
+2026-12-08 02:12 after this line restarted the local preview to match HEAD), so that row needs a real
+account created through Sign up before it can be witnessed. Both stay red until the owner either lifts
+the Users/Security exclusion or seeds an account.
+
+**Preview session limitation.** No connectable owner Preview session was reachable in this segment (the
+state recorded under CB-14 is unchanged), so the acceptance evidence above is the local `preview-full`
+stack; the online Preview witness stays withheld rather than claimed.
+

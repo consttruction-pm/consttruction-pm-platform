@@ -110,6 +110,23 @@ import {
   type ScheduleCheckSettings,
   type ScheduleCheckTab,
 } from "./workspace-schedule-check.js";
+import {
+  defaultReportWizardDraft,
+  editReportWizardColumns,
+  loadReportWizardModel,
+  reportWizardDefinitionLines,
+  reportWizardDraftFromEntry,
+  reportWizardRunParameters,
+  runReportWizard,
+  setReportWizardSubject,
+  storeReportWizard,
+  validateReportWizardDraft,
+  type ReportWizardAction,
+  type ReportWizardDraft,
+  type ReportWizardPreview,
+  type ReportWizardState,
+  type ReportWizardStep,
+} from "./workspace-report-wizard.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -311,6 +328,28 @@ let scheduleCheckRunning = false;
 let scheduleCheckError: string | null = null;
 function scheduleCheckKey(userId: string, projectId: string): string {
   return `${userId || "anon"}:${projectId || "none"}`;
+}
+/**
+ * Tools > Report Wizard (Help p.16 Alt-T, W): the wizard is stateless on disk -
+ * every draft value lives in `p6-report-api.v1` once Finish runs, and the
+ * catalogue is read from the server rather than remembered here. The session
+ * keeps only the draft being edited, keyed by user and project so switching
+ * either cannot carry a half-built definition across the boundary the server
+ * authorises.
+ */
+let reportWizardState: ReportWizardState | null = null;
+let reportWizardKey = "";
+let reportWizardLoading = false;
+function currentReportWizardState(): ReportWizardState {
+  return reportWizardState ?? {
+    step: "subject",
+    draft: defaultReportWizardDraft(),
+    catalogue: null,
+    reports: [],
+    preview: null,
+    busy: false,
+    error: null,
+  };
 }
 /** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
 function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
@@ -1721,9 +1760,12 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // Page Setup and Check Schedule mirror their own per-user, per-project
     // registers, exactly like the controls above: restoring a captured draft
     // over the register would reopen the dialog with stale values after Apply,
-    // Save or Default.
+    // Save or Default. The Report Wizard mirrors the report contract instead -
+    // subject select, field lists and parameter inputs come from the declared
+    // catalogue plus the current draft - so a captured value from an earlier
+    // render would revive a subject the user has already switched away from.
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
-    if (owningDialog === "page-setup" || owningDialog === "check-schedule") return;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1743,7 +1785,7 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
   ).forEach((field) => {
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
-    if (owningDialog === "page-setup" || owningDialog === "check-schedule") return;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -3283,6 +3325,139 @@ function renderApp(
     window.location.assign(publicHomeHref());
   };
 
+  /**
+   * Report Wizard host half: the dialog markup is pure, so every value the user
+   * edits is folded into the draft here and the two server operations the wizard
+   * owns (store a definition, run a stored report) are the only requests it makes.
+   */
+  const reportWizardScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const reportWizardReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    // notify: false keeps this a display move. Firing the open again would call
+    // openReportWizard, which reopens the dialog through this very function, and
+    // the page would recurse until it stops responding.
+    openDesktopDialog(desktopHost, "report-wizard", { notify: false });
+  };
+  const reportWizardDefinitionPreview = (draft: ReportWizardDraft, wizard: ReportWizardState): ReportWizardPreview | null =>
+    draft.subject && draft.columns.length
+      ? { kind: "definition", lines: reportWizardDefinitionLines(draft, wizard.catalogue, state.locale) }
+      : null;
+  const openReportWizard = async (): Promise<void> => {
+    const key = reportWizardScopeKey();
+    // A different user or project is a different authorisation boundary, so the
+    // half-built draft is dropped rather than re-validated against it.
+    if (reportWizardKey !== key) reportWizardState = null;
+    reportWizardKey = key;
+    if (reportWizardLoading) {
+      reportWizardReopen();
+      return;
+    }
+    // Every user-initiated open re-reads the catalogue and the stored definitions:
+    // the dialog promises "the list is the report catalogue the server declares",
+    // so a report deleted from the register cannot still look available here.
+    reportWizardLoading = true;
+    reportWizardState = { ...currentReportWizardState(), busy: true, error: null };
+    reportWizardReopen();
+    try {
+      const loaded = await loadReportWizardModel(aiTransport, state.context);
+      reportWizardState = loaded.ok
+        ? {
+            step: "subject",
+            draft: defaultReportWizardDraft(state.context.project_id),
+            catalogue: loaded.catalogue,
+            reports: loaded.reports,
+            preview: null,
+            busy: false,
+            error: null,
+          }
+        : { ...currentReportWizardState(), catalogue: null, reports: [], busy: false, error: loaded.error };
+    } finally {
+      reportWizardLoading = false;
+      reportWizardReopen();
+    }
+  };
+  const applyReportWizard = async (
+    action: ReportWizardAction,
+    payload: { draft: ReportWizardDraft; step?: ReportWizardStep; column?: string; targetReportId?: string },
+  ): Promise<void> => {
+    const wizard = currentReportWizardState();
+    const store = (patch: Partial<ReportWizardState>) => {
+      reportWizardState = { ...wizard, busy: false, error: null, ...patch };
+      reportWizardReopen();
+    };
+    if (action === "cancel") {
+      store({ draft: payload.draft });
+      return;
+    }
+    if (action === "column-add" || action === "column-remove" || action === "column-up" || action === "column-down" || action === "column-all" || action === "column-none") {
+      const kind = action.slice("column-".length) as "add" | "remove" | "up" | "down" | "all" | "none";
+      const edited = editReportWizardColumns(payload.draft, wizard.catalogue, kind === "all" || kind === "none" ? { kind } : { kind, key: payload.column ?? "" });
+      store({ draft: edited, preview: reportWizardDefinitionPreview(edited, wizard) });
+      return;
+    }
+    if (action === "step" || action === "subject" || action === "binding") {
+      const step = action === "step" ? payload.step ?? payload.draft.step : payload.draft.step;
+      const draft = { ...payload.draft, step };
+      store({ step, draft, preview: reportWizardDefinitionPreview(draft, wizard) });
+      return;
+    }
+    if (action === "modify") {
+      const target = payload.targetReportId ?? payload.draft.modifyReportId ?? "";
+      const entry = wizard.reports.find((item) => item.reportId === target);
+      if (!entry) {
+        store({ draft: payload.draft, error: target ? `REPORT_NOT_FOUND: ${target}` : "REPORT_NOT_SELECTED" });
+        return;
+      }
+      const draft = { ...reportWizardDraftFromEntry(entry), step: "fields" as ReportWizardStep };
+      store({ step: "fields", draft, preview: reportWizardDefinitionPreview(draft, wizard) });
+      return;
+    }
+    if (action === "run") {
+      const reportId = payload.draft.modifyReportId ?? payload.draft.reportId;
+      if (!wizard.reports.some((item) => item.reportId === reportId)) {
+        // The contract runs a stored definition, never an ad-hoc one, so Run has
+        // to say so instead of sending a definition the server would ignore.
+        store({ draft: payload.draft, error: "REPORT_NOT_STORED: save the report with Finish before running it" });
+        return;
+      }
+      store({ draft: payload.draft, busy: true });
+      const running = await runReportWizard(aiTransport, state.context, reportId, reportWizardRunParameters(payload.draft));
+      if (running.ok) {
+        reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: null, preview: running.preview };
+      } else {
+        reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: running.error };
+      }
+      reportWizardReopen();
+      return;
+    }
+    // Finish: validate against the same rules the server applies, store the
+    // definition, then re-read the list so the Reports window and the wizard's
+    // own Run button see the stored revision rather than a remembered one.
+    const codes = validateReportWizardDraft(payload.draft, wizard.catalogue);
+    if (codes.length) {
+      store({ draft: payload.draft, error: codes.join(", ") });
+      return;
+    }
+    store({ draft: payload.draft, busy: true });
+    const stored = await storeReportWizard(aiTransport, state.context, payload.draft, wizard.catalogue);
+    if (!stored.ok) {
+      reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: stored.error };
+      reportWizardReopen();
+      return;
+    }
+    const loaded = await loadReportWizardModel(aiTransport, state.context);
+    const draft: ReportWizardDraft = {
+      ...payload.draft,
+      reportId: stored.reportId,
+      modifyReportId: stored.reportId,
+      modifyRevision: stored.revision,
+    };
+    reportWizardState = loaded.ok
+      ? { ...currentReportWizardState(), draft, catalogue: loaded.catalogue, reports: loaded.reports, busy: false, error: null, preview: reportWizardDefinitionPreview(draft, { ...wizard, catalogue: loaded.catalogue }) }
+      : { ...currentReportWizardState(), draft, busy: false, error: loaded.error, preview: reportWizardDefinitionPreview(draft, wizard) };
+    reportWizardReopen();
+  };
+
   renderDesktopShell(
     desktopHost,
     {
@@ -3355,6 +3530,9 @@ function renderApp(
           error: scheduleCheckError,
         } satisfies ScheduleCheckDialogState;
       })(),
+      // Tools > Report Wizard: the draft plus whatever the report catalogue and
+      // the stored report list returned when the dialog was opened.
+      reportWizard: currentReportWizardState(),
     },
     {
       onWindowOpen: activateWindow,
@@ -3448,6 +3626,17 @@ function renderApp(
         })();
       },
       onLocaleChange: (locale) => changeLocale(locale),
+      /**
+       * Tools > Report Wizard. The dialog renders nothing it has not been told,
+       * so opening it triggers the two catalogue reads the report contract
+       * serves; every later step is a local edit over that model.
+       */
+      onDialogOpen: (name) => {
+        if (name === "report-wizard") void openReportWizard();
+      },
+      onReportWizard: (action, payload) => {
+        void applyReportWizard(action, payload);
+      },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
       // the key handler and the catalogue use the same effective chords, and
