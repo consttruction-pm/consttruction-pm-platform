@@ -129,6 +129,9 @@ from construction_pm.global_change_persistence import (
     SQLiteGlobalChangeStore,
 )
 from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
+from construction_pm.tracking_layout_api import TrackingLayoutService
+from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
+from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 
 
 def _build_global_change_routes(
@@ -166,6 +169,39 @@ def _build_global_change_routes(
     )
     return GlobalChangeHttpRoutes(
         service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_tracking_layout_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> TrackingLayoutHttpRoutes | None:
+    """Mount the tracking-layout register, or not at all.
+
+    A saved layout is a persisted document, so the family needs the same
+    transactional SQLite connection the activity master uses. A deployment wired
+    with some other activity repository gets ``None`` here: the routes are absent
+    and answer 404 through the lifecycle router, rather than pretending a layout
+    was saved. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteTrackingLayoutStore(connection)
+    store.initialize()
+    return TrackingLayoutHttpRoutes(
+        service=TrackingLayoutService(
+            store=store, clock=clock, audit_recorder=audit_recorder
+        ),
         sessions=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=audit_recorder,
@@ -484,6 +520,13 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    tracking_layout_routes = _build_tracking_layout_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -555,9 +598,13 @@ def build_project_lifecycle_wsgi_app(
     )
     app: object = ProjectLifecycleWsgiApp(
         routes,
-        # Additive mount: the Global Change family answers its own namespace and
-        # every other path still reaches the unchanged lifecycle router.
-        extra_routes=() if global_change_routes is None else (global_change_routes,),
+        # Additive mount: each family answers only its own namespace, so every
+        # other path still reaches the unchanged lifecycle router.
+        extra_routes=tuple(
+            family
+            for family in (global_change_routes, tracking_layout_routes)
+            if family is not None
+        ),
     )
     if knowledge_database:
         # Mounted in front of the lifecycle application: the middleware answers

@@ -73,6 +73,7 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and path.endswith("/p6/code-assignments"))
             or (path.startswith("/api/projects/") and path.endswith("/tracking/read"))
             or (path.startswith("/api/projects/") and "/p6/global-changes" in path)
+            or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)

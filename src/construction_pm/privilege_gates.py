@@ -252,6 +252,9 @@ _V26_PAGES: dict[str, int] = {
     # "Run Global Change option" heads the box on the page below the Project
     # Privilege Definitions heading, read out of the committed text.
     "project.run_global_change": 491,
+    # "Edit Global Tracking Layouts option" (G57530-01 p.63) sits in the global
+    # definitions block, read out of the committed text at p.483.
+    "global.edit_global_tracking_layouts": 483,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -427,6 +430,17 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "project.run_global_change",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-changes[/…]",
+    ),
+    # Admin > Global > Layouts & Filters: "Edit Global Tracking Layouts option …
+    # create, modify, and remove global tracking layouts" (G57530-01 p.63,
+    # G57535-02 p.483). Tracking layouts are not project data in the reference
+    # product, so the register's writes fall in the global box while the route
+    # stays project-scoped -- the resources/roles pattern above.
+    _rule(
+        "tracking-layouts",
+        WRITE_METHODS,
+        "global.edit_global_tracking_layouts",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/tracking-layouts[/…]",
     ),
 )
 
