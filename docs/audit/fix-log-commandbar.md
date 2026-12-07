@@ -403,3 +403,26 @@ owner supplies a session (see the wave-2 close-out note for the exact hand-off).
 Schedule" can move GAP → MATCH once Preview acceptance is recorded; the register gains
 `tools.check-schedule` (rail, menu id `tools.check-schedule`, command `dialog.check-schedule`,
 hot key `Alt+T, H`).
+
+**Merge reconciliation (2026-12-07, re-run on `ef6770a21`).** `apps/web/public/styles.css` is a
+tracked file even though `apps/web/public` is gitignored; the CB-14 commit updated only the source
+copy, so the byte-for-byte identity gate would have failed on a fresh checkout while passing
+locally. Committed as `847747162` (mirror of the 12 Check Schedule rules). `origin/main` had moved
+to `462856311` (+12 commits, Admin Users/Categories/Currencies, the Chapter 8 privilege matrix,
+WBS chart-box template); eight of those files overlap this unit's edits, so main was merged into
+the branch (`ef6770a21`) rather than rebased, to keep the pushed commits referenced and history
+non-rewritten. No conflict; the merged tree was re-verified, not assumed:
+`npx tsc --noEmit` clean · targeted web set 153/153 (`schedule-check`, `dialogs`, `desktop-shell`,
+`presentation-css`, `toolbar-rails`, `schedule-cycle`) · full `npm test` 1594 + 16 pass / 0 fail ·
+`npm run build` exit 0 · probe `schedule-check-v26.mjs` 6/6 against the merged backend, S4
+"4 pass, 1 fail, 1 not checked · 3 findings · 14 activities / 15 relationships on revision 7",
+0 exceptions / 0 console errors / 0 API failures, `gitHead` = `ef6770a21` in the evidence JSON.
+
+**Python suite on this host (not a CB-14 gate).** The Windows-compatible subset ran
+5253 passed / 309 skipped / 6 failed in 22:42. Every failure is environmental and none touches this
+unit's code: 3 are `ModuleNotFoundError: No module named 'resource'` (Unix-only import reached inside
+`tests/scheduling/test_scheduling_job_lifecycle.py` and `test_leveling_cpm_reuse.py` through
+`benchmark_fixtures`), 2 are the recorded P6 v26 corpus caveat (`xpdf 4.06` digest mismatch plus the
+CRLF-touched committed `pages.txt`), 1 is a POSIX path assertion in
+`tests/test_vercel_preview_runtime.py` (`'\tmp\cubi-preview-…'.startswith('/tmp/cubi-preview-')`).
+The targeted python tests for this unit's contract passed (26/26).

@@ -1,16 +1,16 @@
 {
   "contract": "cubi-schedule-check-v26.v1",
   "baseUrl": "http://127.0.0.1:4198",
-  "gitHead": "9ae6e3e4b9eeb7b3d5e3c9add239d4ea3af76357",
-  "testedCodeSha": "9ae6e3e4b9eeb7b3d5e3c9add239d4ea3af76357",
+  "gitHead": "ef6770a212639bd967961d396c0197c4b5e21a4e",
+  "testedCodeSha": "ef6770a212639bd967961d396c0197c4b5e21a4e",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-07T15:45:41.553Z",
+  "capturedAt": "2026-12-07T16:23:21.306Z",
   "scenarios": [
     {
       "id": "S1",
       "name": "Tools > Check Schedule opens Help's parameter sheet from the menu and the rail",
       "status": "pass",
-      "at": "2026-12-07T15:45:47.595Z",
+      "at": "2026-12-07T16:23:27.863Z",
       "targets": {
         "OPEN_START": "10",
         "OPEN_FINISH": "10",
@@ -24,21 +24,21 @@
       "id": "S2",
       "name": "the tab strip switches Help's three tabs without losing the sheet",
       "status": "pass",
-      "at": "2026-12-07T15:45:48.221Z",
+      "at": "2026-12-07T16:23:28.409Z",
       "constraintsHidden": false
     },
     {
       "id": "S3",
       "name": "Save keeps the sheet per user and project, and a reload restores it",
       "status": "pass",
-      "at": "2026-12-07T15:45:51.529Z",
+      "at": "2026-12-07T16:23:32.453Z",
       "openFinishTarget": "3"
     },
     {
       "id": "S4",
       "name": "Check Schedule runs the authoritative query and grades the engine's counts",
       "status": "pass",
-      "at": "2026-12-07T15:45:52.612Z",
+      "at": "2026-12-07T16:23:34.270Z",
       "summary": "4 pass, 1 fail, 1 not checked · 3 findings · 14 activities / 15 relationships on revision 7",
       "statuses": [
         "pass",
@@ -57,15 +57,15 @@
       "id": "S5",
       "name": "Save Report To downloads the same rows as a CSV",
       "status": "pass",
-      "at": "2026-12-07T15:45:53.112Z",
-      "file": "check-schedule-preview-rps-01-20261207-154550.csv",
+      "at": "2026-12-07T16:23:34.806Z",
+      "file": "check-schedule-preview-rps-01-20261207-162331.csv",
       "lines": 7
     },
     {
       "id": "S6",
       "name": "Default returns every check to Help's shipped values",
       "status": "pass",
-      "at": "2026-12-07T15:45:54.013Z",
+      "at": "2026-12-07T16:23:35.974Z",
       "target": "10"
     }
   ],
@@ -84,13 +84,13 @@
       "kind": "request",
       "method": "POST",
       "url": "http://127.0.0.1:4198/api/v1/schedule/query",
-      "at": 1796658351860
+      "at": 1796660613454
     },
     {
       "kind": "response",
       "status": 200,
       "url": "http://127.0.0.1:4198/api/v1/schedule/query",
-      "at": 1796658351884
+      "at": 1796660613546
     }
   ],
   "passed": 6,
