@@ -300,3 +300,28 @@ test("a malformed merge answer is refused, not partially trusted", async () => {
   if (result.ok) return;
   assert.equal(result.error.code, "INVALID_SCENARIO_RESPONSE");
 });
+
+test("the apply answer without the preview-only would_create field parses", async () => {
+  // scenario_merge._capture_baseline omits would_create on the apply path (it
+  // only exists in the preview's prediction), so the strict parser must not
+  // refuse the real apply answer for its absence. Observed over the live
+  // preview runtime on 2026-12-08 (the browser probe's merge step refused the
+  // apply with INVALID_SCENARIO_RESPONSE before this fix).
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    ...mergeResponse,
+    outcome: "applied",
+    dry_run: false,
+    applied: true,
+    baseline: { requested: false, created: false, reason: "the Prior to merging baseline check box was not marked" },
+  }));
+  const client = new ScenarioClient(transport);
+
+  const result = await client.merge(context, "preview-rps-01-R1", { run_id: "run-1" });
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.data.outcome, "applied");
+  assert.equal(result.data.baseline.would_create, false);
+  assert.equal(result.data.baseline.requested, false);
+});

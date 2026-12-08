@@ -326,8 +326,11 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   }
   const baselineRequested = parseBoolean(value.baseline.requested);
   const baselineCreated = parseBoolean(value.baseline.created);
-  const baselineWould = parseBoolean(value.baseline.would_create);
-  if (baselineRequested === null || baselineCreated === null || baselineWould === null) return null;
+  // `would_create` is a preview-only field (scenario_merge._preview_baseline):
+  // the apply answer reports requested/created and omits it entirely, so an
+  // absent field is a faithful "nothing would be created", not a broken answer.
+  const baselineWould = parseBoolean(value.baseline.would_create) ?? false;
+  if (baselineRequested === null || baselineCreated === null) return null;
   if (!Array.isArray(value.scheduling_fields_applied) || !Array.isArray(value.warnings) || !Array.isArray(value.next_actions)) return null;
   return Object.freeze({
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
@@ -344,7 +347,10 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
     grid: Object.freeze(grid as ScenarioMergeGridRow[]),
     counts: Object.freeze(counts),
     scheduling_fields_applied: Object.freeze([...value.scheduling_fields_applied as string[]]),
-    baseline: Object.freeze({ ...value.baseline } as ScenarioBaselineOutcome),
+    baseline: Object.freeze({
+      ...value.baseline,
+      would_create: baselineWould,
+    } as ScenarioBaselineOutcome),
     after_merging: Object.freeze({
       requested: String(value.after_merging.requested ?? ""),
       applied: String(value.after_merging.applied ?? ""),
