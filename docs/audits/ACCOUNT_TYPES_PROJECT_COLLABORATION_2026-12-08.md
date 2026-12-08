@@ -76,7 +76,7 @@ UPDATE identity_users
 ## ۴. فایل‌های تغییریافته (در مقایسه با `origin/main`)
 
 ```
-...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 330 ++++++++
+...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 333 ++++++++
  src/construction_pm/administration_api.py          | 128 +++
  src/construction_pm/application/authorization.py   | 395 ++++++++-
  .../application/project_lifecycle.py               | 436 ++++++++--
@@ -104,7 +104,7 @@ UPDATE identity_users
  tests/test_migrations_consent_notices.py           |   6 +-
  tests/test_migrations_financial_periods.py         |   6 +-
  tests/test_migrations_report_organizations.py      |   7 +-
-28 files changed, 4230 insertions(+), 136 deletions(-)
+28 files changed, 4233 insertions(+), 136 deletions(-)
 ```
 
 این جدول خروجی مستقیم `git diff --stat origin/main...HEAD` است و خودِ این گزارش هم در همان diff می‌آید. سمت Frontend عمداً تغییر نکرد: تصمیم می‌گوید Backend مرجع نهایی اعتبارسنجی است و «امنیت = مخفی‌کردن دکمه/صفحه» نیست؛ یک تغییر ظاهری در UI جای اِعمالِ تصمیم در API را نمی‌گیرد.
@@ -282,7 +282,7 @@ GET /api/projects/acct-locked               -> 403 PROJECT_NOT_FOUND_OR_NOT_AUTH
 | 4 | پنجرۀ *خواندن* Admin > Users همچنان با `PROJECT_READ` (مسیر `administration_api.users_view`) سنجیده می‌شود | باز | سفت‌کردنش به سطح مالک، از مرز این تصمیم بیرون است و در ده‌ها تست موجود موج برمی‌دارد |
 | 5 | مدیریت اعضا توسط مالکِ سامانه (نه سازندۀ پروژه) هنوز به مسیر legacy در `_require_manager` تکیه دارد | باز | رفتار درست است اما رمزِ «فقط مالک پروژه» را از مسیر legacy می‌گیرد؛ نیاز به تست مستقل دارد |
 | 6 | خطای Runtime و اتصال PostgreSQL در Preview | خارج از این کار | طبق بند ۵ تصمیم: مستقل از این کار بررسی شود |
-| 7 | طرف انجام شد: PR #2307 | هر دو گیت سبز: سوئیت کامل محلی 6750 passed / 354 skipped / 0 failed و CI سبز روی `4a0c04417` (شامل postgres). SHA نهایی `main` طرف سطر پس از merge به‌روز می‌شود |
+| 7 | شمارۀ PR و SHA نهایی `main` | انجام شد: PR #2307 | گیت merge روی درخت ترکیبی `45f7fd9eb` گرفته شد: سوئیت کامل محلی ۶۷۵۸ passed / ۳۵۴ skipped / ۰ failed، سوئیت هدفمندِ ناحیۀ تداخل ۲۲۹ passed، سه ماژول live با PostgreSQL واقعی ۵۰ passed و هر ۱۰ چک CI روی `150f8f7ac` سبز. SHA نهایی `main` در همین سطر پس از merge نوشته می‌شود |
 | 8 | `_flush()` در `SqlProjectAccessStore` بیرون مسیر مهاجرت همچنان به‌صورت پیش‌فرض connection را commit می‌کند | باز (عمدی) | همان رفتار، ریشۀ خطای CI بود و در گام ۴۴ با `commit=_keep_transaction_open` بی‌خطر شد. پیش‌فرض را تغییر نمی‌دهم چون مسیرهای runtime (Preview و composition تولید) به commit خودش اتکا دارند و آن‌ها در مرز این تصمیم نیستند |
 | 9 | `ensure_schema()` در هر دو store خطای «از قبل موجود است» را می‌بخشد، و در PostgreSQL یک statement شکست‌خورده کل تراکنش را می‌کشد | باز (نیازمند savepoint) | بعد از اصلاح، دو cold-start هم‌زمان قفل bootstrap را نمی‌شکنند، پس این مسیر دیگر در تست‌ها باز نمی‌شود؛ اگر دو فرآیند بدون قفل هم‌زمان bootstrap کنند باید هر attempt داخل `SAVEPOINT` اجرا شود — شایستۀ یک کار مستقل |
 
