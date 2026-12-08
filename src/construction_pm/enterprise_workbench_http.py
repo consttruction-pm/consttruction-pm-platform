@@ -119,8 +119,6 @@ _ID_PREFIX = {
     "teams": "team",
     "memberships": "mem",
     "invitations": "inv",
-    "roles": "role",
-    "grants": "grant",
     "workflows": "wf",
     "approvals": "apv",
     "feedback": "fb",

@@ -17,7 +17,11 @@ from io import BytesIO
 from pathlib import Path
 
 from construction_pm.preview.runtime import open_preview_runtime
-from construction_pm.preview.storage import DEMO_USERS_BY_ROLE, DemoUser
+from construction_pm.preview.storage import (
+    DEMO_USERS_BY_ROLE,
+    PREVIEW_TENANT_ID,
+    DemoUser,
+)
 
 PROJECT = "preview-rps-01"
 BASE = f"/api/projects/{PROJECT}/administration"
@@ -990,5 +994,208 @@ def test_the_project_access_tab_reads_back_over_http(tmp_path: Path) -> None:
         assert _json(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
         )["users"] == []
+    finally:
+        runtime.connection.close()
+
+
+def test_the_platform_owner_keeps_full_access_with_no_security_profile_row(
+    tmp_path: Path,
+) -> None:
+    """D-44 witnessed rather than assumed: the owner needs no grant of its own.
+
+    Every write path in Administration is named by a security-profile privilege,
+    and Admin Superuser maintenance additionally demands an Admin Superuser
+    *profile* on the actor (G57530-01 p. 60). The preview store opens with no rows
+    in ``user_security_profiles`` for anybody, so this test pins that the platform
+    owner's full access cannot come from such a row: it walks Add, the Admin
+    Superuser global profile, rename, password reset, Module Access, the Project
+    Access tab and Delete, and re-counts the rows the owner itself holds after every phase.
+    The read of the Security Profiles dialog answers ``assigned_profile_ids: []``
+    and ``effective_privileges: []`` for the owner while still reporting
+    ``can_edit_users: true`` - the owner exception, not a hidden grant. The same
+    identity minus ``global_admin``, with the same zero rows, is refused on the
+    superuser path, which is what keeps the owner leg a witness instead of a
+    tautology.
+    """
+
+    def owner_rows() -> int:
+        return runtime.connection.execute(
+            "SELECT count(*) FROM user_security_profiles WHERE user_id = ?",
+            (OWNER.user_id,),
+        ).fetchone()[0]
+
+    def total_rows() -> int:
+        return runtime.connection.execute(
+            "SELECT count(*) FROM user_security_profiles"
+        ).fetchone()[0]
+
+    def rows_for(user_id: str) -> list[tuple[str, str]]:
+        return runtime.connection.execute(
+            "SELECT scope, profile_id FROM user_security_profiles"
+            " WHERE user_id = ? ORDER BY scope, profile_id",
+            (user_id,),
+        ).fetchall()
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        assert owner_rows() == 0
+        assert total_rows() == 0
+
+        # The Security Profiles dialog: no profile applied to the actor, yet the
+        # write privileges are theirs.
+        status, body = _request(runtime.app, "GET", f"{BASE}/security-profiles", cookie=owner)
+        assert status == 200, body[:400]
+        view = _json(body)
+        assert view["assigned_profile_ids"] == []
+        # Invariant 1 of the profile module: the owner holds every privilege of
+        # the scope unconditionally, so with no row of its own the answer is still
+        # the whole catalogue - it cannot come from a grant.
+        assert sorted(view["effective_privileges"]) == sorted(
+            privilege["key"] for privilege in view["privileges"]
+        )
+        assert "global.add_edit_delete_users" in view["effective_privileges"]
+        assert "global.add_edit_delete_security_profiles" in view["effective_privileges"]
+        assert view["can_edit_users"] is True
+        assert view["can_edit_security_profiles"] is True
+
+        # Add a plain account and open the Project Access tab on it (p. 75).
+        status, body = _create(
+            runtime, owner, login_name="g4.member", personal_name="G4 Member"
+        )
+        assert status == 200, body[:400]
+        member_id = _json(body)["user"]["user_id"]
+        status, body = _request(
+            runtime.app,
+            "POST",
+            "/api/projects",
+            body={"project_id": "PRJ-G4-ACCESS", "name": "Owner Without Profile"},
+            cookie=owner,
+        )
+        assert status in (200, 201), body[:400]
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{member_id}/project-access",
+            body={"project_id": "PRJ-G4-ACCESS"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assigned = _json(body)
+        assert assigned["action"] == "assigned"
+        assert member_id in assigned["members"]
+        # No parallel membership truth: the route wrote the very store the
+        # project gate reads, and Remove takes it away again (p. 75 step 4).
+        assert member_id in runtime.store.member_ids(
+            PREVIEW_TENANT_ID, "PRJ-G4-ACCESS"
+        )
+        status, body = _request(
+            runtime.app,
+            "DELETE",
+            f"{BASE}/users/{member_id}/project-access",
+            body={"project_id": "PRJ-G4-ACCESS"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assert member_id not in runtime.store.member_ids(
+            PREVIEW_TENANT_ID, "PRJ-G4-ACCESS"
+        )
+        # The tab itself still reads for an administrator who holds no profile.
+        status, body = _request(
+            runtime.app,
+            "GET",
+            f"{BASE}/users/{member_id}/project-access",
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assert owner_rows() == 0, "the access writes must not grant the actor a profile"
+
+        # Now the path that a normal administrator may only walk from an Admin
+        # Superuser profile: create one, then maintain it.
+        status, body = _create(
+            runtime, owner, login_name="g4.super", personal_name="G4 Super"
+        )
+        assert status == 200, body[:400]
+        super_id = _json(body)["user"]["user_id"]
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{super_id}/profiles",
+            body={"scope": "global", "profile_id": "sp-global-admin-superuser"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assert _json(body)["user"]["global_profile_id"] == "sp-global-admin-superuser"
+        # Every row in the store was written *about* another account: Add applied
+        # the scope's default global profile to the new member (p. 74: "when you
+        # create new users, they are automatically assigned the default global
+        # profile"), and the superuser row is the one just assigned. The owner has
+        # none of its own, which is exactly the state D-44 protects.
+        assert rows_for(super_id) == [("global", "sp-global-admin-superuser")]
+        assert rows_for(member_id) == [("global", "sp-global-read-only")]
+        assert owner_rows() == 0
+        assert total_rows() == 2
+
+        for method, path, payload in [
+            ("PUT", f"{BASE}/users/{super_id}", {"personal_name": "Renamed By Owner"}),
+            ("PUT", f"{BASE}/users/{super_id}/password", {"password": "Owner-Reset-1"}),
+            ("PUT", f"{BASE}/users/{super_id}/modules", {"modules": ["engineering"]}),
+            (
+                "PUT",
+                f"{BASE}/users/{super_id}/project-access",
+                {"project_id": "PRJ-G4-ACCESS"},
+            ),
+        ]:
+            status, body = _request(
+                runtime.app, method, path, body=payload, cookie=owner
+            )
+            assert status == 200, (method, path, body[:300])
+            assert owner_rows() == 0
+
+        # Same identity, same zero rows, no ``global_admin``: the profile-bound rule
+        # bites, so the owner result above came from the owner exception.
+        desk = runtime.sessions.create(DESK).session_id
+        assert (
+            runtime.connection.execute(
+                "SELECT count(*) FROM user_security_profiles WHERE user_id = ?",
+                (DESK.user_id,),
+            ).fetchone()[0]
+            == 0
+        )
+        desk_view = _json(
+            _request(runtime.app, "GET", f"{BASE}/security-profiles", cookie=desk)[1]
+        )
+        # Same identity, still no profile row: without ``global_admin`` the
+        # privileges come from the scope's default profile only (p. 74), which is
+        # strictly less than the owner's unconditional catalogue above.
+        assert desk_view["assigned_profile_ids"] == []
+        assert set(desk_view["effective_privileges"]) < set(view["effective_privileges"])
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{super_id}",
+            body={"personal_name": "Renamed By Desk"},
+            cookie=desk,
+        )
+        assert status == 403, body[:300]
+        refused = _json(body)
+        assert refused["code"] == "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED"
+        assert refused["details"]["actor_user_id"] == DESK.user_id
+
+        # The owner deletes both accounts again, still without a profile row.
+        for account in (member_id, super_id):
+            status, body = _request(
+                runtime.app, "DELETE", f"{BASE}/users/{account}", cookie=owner
+            )
+            assert status == 200, (account, body[:300])
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == []
+        assert owner_rows() == 0
+        # The directory accounts are gone; the profile rows leave with them, so
+        # the store returns to the no-profile state this test started from.
+        assert rows_for(member_id) == []
+        assert rows_for(super_id) == []
+        assert total_rows() == 0
     finally:
         runtime.connection.close()
