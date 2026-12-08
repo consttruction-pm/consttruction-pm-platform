@@ -264,6 +264,15 @@ _V26_PAGES: dict[str, int] = {
     "project.add_edit_delete_risks": 489,
     "project.add_edit_delete_documents": 489,
     "project.add_edit_delete_project_calendars": 488,
+    # "Run Global Change option" heads the box on the page below the Project
+    # Privilege Definitions heading, read out of the committed text.
+    "project.run_global_change": 491,
+    # "Edit Global Tracking Layouts option" (G57530-01 p.63) sits in the global
+    # definitions block, read out of the committed text at p.483.
+    "global.edit_global_tracking_layouts": 483,
+    # "Level Resources option" heads the project box on the page after "Schedule
+    # Projects option", read out of the committed text at p.489.
+    "project.level_resources": 489,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -431,6 +440,41 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "global.add_edit_delete_financial_period_calendars",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/financial-periods[...]",
+    ),
+    # Admin > Project > Global Change (G57530-01 p. 71, G57535-02 p. 491): the
+    # box says "run Global Change to update activity detail information", which
+    # is what both the preview and the apply of p6-global-change-api.v1 do --
+    # the preview is refused by the same box because it evaluates a plan against
+    # the project's activities. A stored run is never mutated or deleted, so the
+    # write methods on /<run_id> are refused by the route itself.
+    _rule(
+        "global-changes",
+        WRITE_METHODS,
+        "project.run_global_change",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-changes[/…]",
+    ),
+    # Admin > Global > Layouts & Filters: "Edit Global Tracking Layouts option …
+    # create, modify, and remove global tracking layouts" (G57530-01 p.63,
+    # G57535-02 p.483). Tracking layouts are not project data in the reference
+    # product, so the register's writes fall in the global box while the route
+    # stays project-scoped -- the resources/roles pattern above.
+    _rule(
+        "tracking-layouts",
+        WRITE_METHODS,
+        "global.edit_global_tracking_layouts",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/tracking-layouts[/…]",
+    ),
+    # "Level Resources option … determines whether the profile will enable users to
+    # level resources" (G57530-01 p.69, committed inside G57535-02 Ch.12 at p.489).
+    # The leveling log has no client-facing write -- rows come from the evaluation seam
+    # -- so the rule's job is to answer an attempt to write leveling history with the
+    # same box that decides whether the user may level resources at all, before the
+    # register's own immutability refusal gets a turn.
+    _rule(
+        "leveling-log",
+        WRITE_METHODS,
+        "project.level_resources",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/leveling-log[/…]",
     ),
 )
 
