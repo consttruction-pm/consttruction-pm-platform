@@ -1,14 +1,14 @@
 {
   "contract": "cubi-scenario-register-mount.v1",
-  "baseUrl": "http://127.0.0.1:64422",
-  "gitHead": "766cba8ee92da62c77cfad6f8808d03ae2e3b633",
-  "capturedAt": "2026-12-08T03:05:58.805Z",
+  "baseUrl": "http://127.0.0.1:58008",
+  "gitHead": "d2384a6d8228185e1c339017716aefe4913ec915",
+  "capturedAt": "2026-12-08T03:23:43.228Z",
   "scenarios": [
     {
       "id": "S1",
       "name": "a normal project row's context menu offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-08T03:06:11.857Z",
+      "at": "2026-12-08T03:23:59.186Z",
       "items": [
         {
           "command": "scenario.create-reflection",
@@ -22,7 +22,7 @@
       "id": "S2",
       "name": "Create Reflection copies the source and the register shows the What-If row",
       "status": "pass",
-      "at": "2026-12-08T03:06:17.012Z",
+      "at": "2026-12-08T03:24:03.209Z",
       "notice": {
         "state": "ok",
         "text": "Reflection created: Riverside Pump Station Upgrade - Reflection 1 (preview-rps-01-R1)."
@@ -34,7 +34,7 @@
       "id": "S2b",
       "name": "the reflection's activity is edited over the real PATCH route so it differs from the source",
       "status": "pass",
-      "at": "2026-12-08T03:06:18.803Z",
+      "at": "2026-12-08T03:24:03.250Z",
       "activityId": "A100",
       "durationBefore": "1",
       "durationAfter": 8
@@ -43,7 +43,7 @@
       "id": "S3",
       "name": "the What-If row's context menu offers Preview Changes to Project",
       "status": "pass",
-      "at": "2026-12-08T03:06:19.520Z",
+      "at": "2026-12-08T03:24:03.713Z",
       "items": [
         {
           "command": "scenario.preview-changes",
@@ -57,7 +57,7 @@
       "id": "S4",
       "name": "Preview Changes opens the merge dialog over the server grid",
       "status": "pass",
-      "at": "2026-12-08T03:06:20.778Z",
+      "at": "2026-12-08T03:24:04.818Z",
       "merge": {
         "disabled": false,
         "text": "Merge Changes"
@@ -72,7 +72,7 @@
       "id": "S5",
       "name": "Merge Changes applies the marked changes to the source project",
       "status": "pass",
-      "at": "2026-12-08T03:06:22.085Z",
+      "at": "2026-12-08T03:24:06.130Z",
       "dialogApplied": true,
       "sourceDuration": "8",
       "appliedMerges": 1
@@ -81,14 +81,14 @@
       "id": "S7",
       "name": "a shared reference row refuses reflection with the read-only reason",
       "status": "skipped",
-      "at": "2026-12-08T03:06:24.064Z",
+      "at": "2026-12-08T03:24:07.298Z",
       "reason": "the preview runtime seeds no shared reference project (cubi_reference_project is never populated), so the branch is covered by the unit test, not by a browser witness"
     },
     {
       "id": "S6",
       "name": "another owned row still offers Create Reflection; the shared refusal is noted honestly",
       "status": "pass",
-      "at": "2026-12-08T03:06:24.064Z",
+      "at": "2026-12-08T03:24:07.298Z",
       "item": {
         "command": "scenario.create-reflection",
         "text": "Create Reflection",
