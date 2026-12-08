@@ -909,11 +909,19 @@ class AdministrationAPI:
                 raise SecurityProfileError("SECURITY_PROFILES_UNAVAILABLE")
             service.ensure_tenant(tenant_id)
             view = service.profiles(tenant_id, scope)
+            catalogue = catalogue_payload()
             actor = self._security_actor(context)
             target = TargetUser(actor.user_id, actor.tenant_id, actor.roles)
             return {
                 **view,
                 "contract_version": ADMIN_API_VERSION,
+                # G57530-01 pp. 67 and 73: "The previous table groups each privilege by
+                # functionality. The privileges are listed in the same order as
+                # displayed in the Security Profiles dialog box." The dialog draws one
+                # section per group, in that order, so the payload carries it instead
+                # of leaving the client to infer it from insertion order -- and the
+                # window refuses a list without it (workspace-administration.ts:2622).
+                "groups": list(catalogue["groups"][scope]),
                 "can_edit_security_profiles": self.security_write_allowed(
                     actor, SECURITY_PROFILE_WRITE_PRIVILEGE
                 ),
