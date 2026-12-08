@@ -870,6 +870,35 @@ class AdministrationAPI:
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
         return service
 
+    def _authorize_admin_write(
+        self,
+        context: AuthorizationContext,
+        tenant_id: str,
+        project_id: str,
+        *,
+        privilege_key: str,
+    ) -> None:
+        """Open an administration write on the authority Chapter 8 gives it.
+
+        ``Permission.PROJECT_ADMIN`` is the coarse Engineering answer, and an
+        account created through the Users window carries no coarse role at all -
+        its access is the security profile it was assigned. So the named privilege
+        is asked first: when the account's profile holds the box, the write is
+        open. Every caller of this method still runs :meth:`_require_security` on
+        the same privilege before it touches a row, which is what refuses a
+        profile that lacks the box; this only stops the coarse answer from
+        subtracting a grant the matrix has already made. An environment with no
+        profile store falls through to the coarse check unchanged, and the
+        platform owner keeps its precedence inside
+        :meth:`security_write_allowed`.
+        """
+
+        if self.security_write_allowed(self._security_actor(context), privilege_key):
+            return
+        self.service.authorize(
+            context, tenant_id, project_id, Permission.PROJECT_ADMIN
+        )
+
     def privilege_catalogue(
         self,
         *,
@@ -963,8 +992,8 @@ class AdministrationAPI:
         is_default: bool = False,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=SECURITY_PROFILE_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
@@ -992,8 +1021,8 @@ class AdministrationAPI:
         is_default: bool | None = None,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=SECURITY_PROFILE_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
@@ -1018,8 +1047,8 @@ class AdministrationAPI:
         profile_id: str,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=SECURITY_PROFILE_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
@@ -1064,7 +1093,8 @@ class AdministrationAPI:
     #
     # G57530-01 Chapter 8, PDF pp. 58-78. The Users window is where a profile is
     # actually put on an account, so the write gate is the privilege the guide
-    # names on p. 63 ("Add/Edit/Delete Users") on top of PROJECT_ADMIN. Reads stay
+    # names on p. 63 ("Add/Edit/Delete Users"), with PROJECT_ADMIN as the coarse
+    # fallback for an account the matrix has never touched. Reads stay
     # inside the administration scope so the window can show a list to anyone who
     # can already see administration.
 
@@ -1144,8 +1174,8 @@ class AdministrationAPI:
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._users(actor)
@@ -1192,8 +1222,8 @@ class AdministrationAPI:
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._users(actor)
@@ -1253,8 +1283,8 @@ class AdministrationAPI:
         user_id: str,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             result = self._users(actor).delete_user(actor, user_id)
@@ -1275,8 +1305,8 @@ class AdministrationAPI:
         password_confirm: str | None = None,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             result = self._users(actor).set_password(
@@ -1305,8 +1335,8 @@ class AdministrationAPI:
         modules: list[str],
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             result = self._users(actor).set_modules(actor, user_id, modules)
@@ -1330,8 +1360,8 @@ class AdministrationAPI:
         remove: bool = False,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._users(actor)
@@ -1379,9 +1409,11 @@ class AdministrationAPI:
 
         Three rules from the brief decide the shape:
 
-        * the write is gated like every other Users edit - ``PROJECT_ADMIN`` on
-          the administration scope plus the Add/Edit/Delete Users privilege of
-          p. 63, so a viewer or a profile without that box is refused (403);
+        * the write is gated like every other Users edit - the Add/Edit/Delete
+          Users privilege of p. 63 decides, with ``PROJECT_ADMIN`` on the
+          administration scope as the coarse fallback for an account no profile
+          has touched, so a viewer or a profile without that box is refused
+          (403);
         * ``global_admin`` is never narrowed, because the platform owner sits
           above the profile matrix everywhere else in this surface;
         * access is granted to the *project*, not through an organizational
@@ -1390,8 +1422,8 @@ class AdministrationAPI:
         """
 
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             # Raises when the directory is missing or the profile lacks
