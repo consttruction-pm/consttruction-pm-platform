@@ -597,3 +597,15 @@ host-portability defects `origin/main` already repairs in `08147144c` (#2293: ha
 `normalize_line_endings`, a non-POSIX xpdf build no longer treated as the reference extractor, and
 `first.as_posix()`), so they are re-run on the merged tree rather than skipped here.
 
+**Gates on the merged tree (head `266d91fc1`, `origin/main` at `08147144c`).** Web: `npx tsc -p
+tsconfig.test.json` clean, `npx tsx --test src/*.test.ts` 1761 pass / 0 fail (the rise from 1717 is
+main's own scenario suites), `node --test preview-server.test.mjs` 16 pass / 0 fail, `npm run build`
+exit 0. Python: the 35 test files that reference `project_lifecycle_routes`, `report_api` or
+`report_organizations` (plus their shared support module) pass as a family - 430 tests in 1:50 - and the
+merged-tree run of `test_report_organizations`, `test_v26_reference_reproduction`,
+`test_vercel_preview_runtime`, `test_preview_runtime`, `test_role_architecture_guards_v26` and
+`test_enterprise_workbench_http` is 99 passed + 17 subtests, 0 failed. The three host failures recorded
+above are gone on the merged tree, with the Windows xpdf build now surfaced as a documented-limitation
+warning instead of a failure. The complete suite is re-running on this merged head; its numbers are
+recorded in the follow-up note rather than asserted here.
+
