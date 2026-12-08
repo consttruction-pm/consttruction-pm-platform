@@ -261,6 +261,69 @@ def _build_leveling_log_routes(
     )
 
 
+def _build_comparisons_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    relationships: RelationshipMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> ComparisonsHttpRoutes | None:
+    """Mount the Comparisons window, or not at all.
+
+    A recorded comparison is a persisted run, so the family needs the scenario store on the
+    same SQLite connection the Activity Master uses, plus the two repositories the engine
+    reads the other side of the diff from. Anything less returns ``None``: the routes are
+    absent and answer 404 through the lifecycle router, rather than a window that shows a
+    difference nobody can reopen later.
+
+    The scenario imports are inside the function, not at module scope, for the same reason
+    :mod:`construction_pm.preview.runtime` takes them lazily: ``scenario_diff`` resolves its
+    clock through ``construction_pm.preview.storage``, whose package ``__init__`` imports
+    that runtime, which imports *this* module. A module-level import here would make the
+    composition unimportable in that order.
+
+    Nothing in the engine is reconfigured beyond its documented constructor: the same
+    repository object, the same lifecycle API, the same central audit recorder.
+    """
+
+    if activities is None or wbs is None or relationships is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    from construction_pm.comparisons_api import ComparisonsService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+    from construction_pm.http.comparisons_routes import ComparisonsHttpRoutes as _Routes
+
+    store = SQLiteScenarioRepository(connection)
+    differences = ScenarioDifferenceService(
+        scenarios=store,
+        lifecycle=lifecycle_api,
+        wbs=wbs,
+        activities=activities,
+        relationships=relationships,
+        **({"clock": clock.now} if clock is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    return _Routes(
+        service=ComparisonsService(
+            differences=differences,
+            runs=store,
+            **({"clock": clock.now} if clock is not None else {}),
+            audit_recorder=audit_recorder,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
@@ -613,6 +676,15 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    comparisons_routes = _build_comparisons_routes(
+        activities=activity_master_repository,
+        wbs=wbs_master_repository,
+        relationships=relationship_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -689,7 +761,12 @@ def build_project_lifecycle_wsgi_app(
         # other path still reaches the unchanged lifecycle router.
         extra_routes=tuple(
             family
-            for family in (global_change_routes, tracking_layout_routes, leveling_log_routes)
+            for family in (
+                global_change_routes,
+                tracking_layout_routes,
+                leveling_log_routes,
+                comparisons_routes,
+            )
             if family is not None
         ),
     )

@@ -2081,7 +2081,10 @@ export type WorkspaceContextTarget = {
 };
 
 /** The Projects register's scenario commands, dispatched to main.ts's ScenarioClient. */
-export type ScenarioContextCommand = "scenario.create-reflection" | "scenario.preview-changes";
+export type ScenarioContextCommand =
+  | "scenario.create-reflection"
+  | "scenario.compare-with-source"
+  | "scenario.preview-changes";
 
 /** Classify the object under the pointer. Each Gantt object owns its menu. */
 function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null {
@@ -2421,6 +2424,7 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
 
 const SCENARIO_CREATE_REFLECTION_LABEL = { en: "Create Reflection", fa: "ساختن بازتاب" };
 const SCENARIO_PREVIEW_CHANGES_LABEL = { en: "Preview Changes to Project", fa: "پیش‌نمایش تغییرات روی پروژه" };
+const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "مقایسه با مبدأ" };
 
 /**
  * The Projects register's right-click (Help v26 p.19-24). A normal project row
@@ -2446,7 +2450,12 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
     })];
   }
   if (summary?.status === "what_if") {
-    return [contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare")];
+    // CUBI-003: the difference is read here (Help v26 G57535-02, printed "Page 2 of 79"),
+    // applying it is line 2's dialog — the window links to it, it does not own it.
+    return [
+      contextItem(state, "scenario.compare-with-source", SCENARIO_COMPARE_WITH_SOURCE_LABEL, "compare"),
+      contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"),
+    ];
   }
   if (shared) {
     return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
@@ -2604,6 +2613,7 @@ function runWorkspaceMenuCommand(
       options.onActivityContextCommand?.(command as ActivityContextCommand, activityId);
       return;
     case "scenario.create-reflection":
+    case "scenario.compare-with-source":
     case "scenario.preview-changes":
       /* Help v26 p.19-24: the Projects register's scenario journey. main.ts owns
          the ScenarioClient and the merge dialog; the view only hands over the
