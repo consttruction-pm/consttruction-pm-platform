@@ -267,6 +267,11 @@ _V26_PAGES: dict[str, int] = {
     # "Run Global Change option" heads the box on the page below the Project
     # Privilege Definitions heading, read out of the committed text.
     "project.run_global_change": 491,
+    # "Edit Global Change Definitions option … create, modify, and remove Global
+    # Change specifications available to all users in P6 Professional" (G57530-01
+    # p.61) heads the box inside the Global Privilege Definitions block, a quarter
+    # of the way down the committed page (footer "Page 28 of 49").
+    "global.edit_global_change_definitions": 482,
     # "Edit Global Tracking Layouts option" (G57530-01 p.63) sits in the global
     # definitions block, read out of the committed text at p.483.
     "global.edit_global_tracking_layouts": 483,
@@ -453,6 +458,21 @@ GATE_RULES: tuple[_Rule, ...] = (
         "project.run_global_change",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-changes[/…]",
     ),
+    # The saved-specification register of the same tool (G57535-02 Ch.11 pp.16-20,
+    # chunks 439-443). One rule, two boxes: the guide gives this tool a run box and a
+    # definitions box, and the difference between a specification that stays yours and
+    # one that becomes everybody's is exactly what the global box is worded for —
+    # "create, modify, and remove Global Change specifications available to all users"
+    # (p.482). Which of the two owns a given write is decided by the document it
+    # carries, in :func:`route_privilege`, the same way an activity-operations body
+    # decides between its own two boxes.
+    _rule(
+        "global-change-definitions",
+        WRITE_METHODS,
+        "project.run_global_change",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-change-definitions[/…]"
+        " (available_to=all-users falls to global.edit_global_change_definitions)",
+    ),
     # Admin > Global > Layouts & Filters: "Edit Global Tracking Layouts option …
     # create, modify, and remove global tracking layouts" (G57530-01 p.63,
     # G57535-02 p.483). Tracking layouts are not project data in the reference
@@ -549,11 +569,50 @@ def route_privilege(
             # operation decides which box applies.
             if _operation_is_delete(body):
                 key = "project.delete_activities"
+        if namespace == "global-change-definitions":
+            # A specification the caller keeps to themselves is exercised by the run
+            # box (p.491) alone; one published to everybody is what the global box is
+            # worded for (p.482: "specifications available to all users"). Only the two
+            # shapes that store an audience are read for it — a create and a document
+            # replace — so a run-plan or copy body that merely mentions the field
+            # cannot borrow a box it is not asking for. The availability path always
+            # costs the definitions box: all it does is change an audience. A DELETE
+            # carries no audience at all, so the register checks the row it is about to
+            # destroy and asks for the same box that way.
+            stores_an_audience = (verb == "POST" and not suffix) or verb in {"PUT", "PATCH"}
+            if "/availability" in suffix or (
+                stores_an_audience and _requests_all_users(body)
+            ):
+                key = "global.edit_global_change_definitions"
         return RoutePrivilege(
             key=key, route=rule.route,
             help_page=PRIVILEGE_BY_KEY[key].page, v26_page=_V26_PAGES[key],
         )
     return None
+
+
+def _requests_all_users(body: bytes) -> bool:
+    """Whether this Global Change specification document publishes itself to everybody.
+
+    Reads the one field that decides which of the tool's two boxes applies, and reads
+    nothing else: an unreadable or unrelated body is simply not a request to widen an
+    audience, so it stays with the run box. The register refuses a malformed body for
+    its own reasons before this answer matters.
+    """
+
+    if not body:
+        return False
+    try:
+        payload = json.loads(body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    return str(payload.get("available_to") or "").strip().lower() in {
+        "all-users",
+        "all users",
+        "allusers",
+    }
 
 
 def _operation_is_delete(body: bytes) -> bool:

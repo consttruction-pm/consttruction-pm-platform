@@ -1130,6 +1130,12 @@ def test_the_family_is_mounted_by_the_production_composition(runtime) -> None:
     # Type-aware: global_change_run_order is created by CREATE INDEX, and
     # run_sequence is a column rather than its own table, so the object list is
     # five tables and one index (DDL in global_change_persistence.py).
+    #
+    # The name-prefix query also sweeps the specifications register, whose DDL
+    # runs on the same connection because the composition mounts both families.
+    # Its three objects are listed rather than filtered out so this assertion
+    # still fails on an object nobody claimed; the register's own shape is
+    # asserted against sqlite_master in test_global_change_definition_persistence.py.
     objects = {
         (str(row[0]), str(row[1]))
         for row in runtime.connection.execute(
@@ -1143,6 +1149,9 @@ def test_the_family_is_mounted_by_the_production_composition(runtime) -> None:
         ("table", "global_change_idempotency"),
         ("table", "global_change_project_token"),
         ("index", "global_change_run_order"),
+        ("table", "global_change_definition"),
+        ("index", "global_change_definition_name_uk"),
+        ("index", "global_change_definition_updated"),
     }, sorted(objects)
 
     unwrapped: object = runtime.app

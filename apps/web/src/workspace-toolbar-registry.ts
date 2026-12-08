@@ -402,6 +402,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("tools.options", { en: "Schedule Options", fa: "تنظیمات زمان‌بندی" }, "settings", ["tools", "schedule"], run("project.schedule-options")),
   cmd("tools.formula", { en: "Formula Editor", fa: "ویرایشگر فرمول" }, "font", ["tools", "schedule"], run("tools.formula")),
   cmd("tools.reference", { en: "Scheduling Reference", fa: "مرجع زمان‌بندی" }, "book", ["tools", "schedule"], run("tools.reference")),
+  // Help v26's Tools toolbar row "Global Change" (the toolbar table names it, Ch.11 opens it
+  // with Tools > Global Change). The v1 engine's catalogue serves one subject — activities —
+  // so the button belongs on the Activities window, where those rows are the ones a
+  // statement can match; on any other window it is absent rather than promising a
+  // resource or expense drive the register would refuse.
+  cmd("tools.global-change", { en: "Global Change", fa: "تغییر سراسری" }, "tools", ["tools", "schedule"], run("tools.global-change"), { windows: scheduleOnly, tooltip: { en: "Open the Global Change specification register", fa: "بازکردن دفترچهٔ مشخصات تغییر سراسری" }, disabledReason: whenWindow(scheduleOnly) }),
 
   // Right rail — Activity.
   cmd("activity.edit", { en: "Edit Activity", fa: "ویرایش فعالیت" }, "edit", ["activity"], run("project.edit-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
