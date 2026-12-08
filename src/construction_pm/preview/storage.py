@@ -18,7 +18,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
-from construction_pm.application.authorization import PLATFORM_OWNER_ROLE
+from construction_pm.application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
+    PLATFORM_OWNER_ROLE,
+)
 from construction_pm.application.project_lifecycle import (
     AuthenticatedSession,
     PROJECT_STATUSES,
@@ -51,6 +55,12 @@ class DemoUser:
     label_fa: str
     role: str
     roles: frozenset[str]
+    # The account type is the identity answer, so a preview persona states it the
+    # same way a production identity row does. Every legacy Engineering role token -
+    # planner, viewer, project_admin, enterprise_* - describes an account *inside* the
+    # product, which is a Pro User; the token then says nothing about what they may do
+    # in a given project, because that is the membership row's job.
+    account_type: str = ACCOUNT_PRO_USER
 
 
 DEMO_USERS: tuple[DemoUser, ...] = (
@@ -95,15 +105,29 @@ DEMO_USERS: tuple[DemoUser, ...] = (
         "newcomer",
         frozenset({"project_admin"}),
     ),
+    # The third account type: an account that exists to complete the forms its
+    # operator selected for it. It carries no role token and joins no project,
+    # because completing a form does not make anyone a team member, and it has no
+    # entry into the Engineering environment.
+    DemoUser(
+        "preview-free",
+        "Free User (selected forms only)",
+        "کاربر آزاد (فقط فرم‌های انتخابی)",
+        "free",
+        frozenset(),
+        ACCOUNT_FREE_USER,
+    ),
 )
 DEMO_USERS_BY_ROLE: Mapping[str, DemoUser] = {
     user.role: user for user in DEMO_USERS
 }
 DEMO_USER_IDS: tuple[str, ...] = tuple(user.user_id for user in DEMO_USERS)
 # Membership of the demo fixtures and of projects created by other demo roles.
-# The newcomer stays outside so its first-run state is genuine.
+# The newcomer stays outside so its first-run state is genuine, and the Free User
+# stays outside because the decision forbids a form account from becoming a team
+# member on its own.
 DEMO_PROJECT_MEMBER_USER_IDS: tuple[str, ...] = tuple(
-    user.user_id for user in DEMO_USERS if user.role != "newcomer"
+    user.user_id for user in DEMO_USERS if user.role not in {"newcomer", "free"}
 )
 
 # CUBI-ARCH-ROLE-001 / D-44: the platform owner role is not a demo persona. It is
@@ -375,6 +399,10 @@ class PreviewSessionRepository:
             tenant_id=PREVIEW_TENANT_ID,
             roles=user.roles,
             expires_at=created_at + ttl,
+            # The demo session states the account type the production session reads
+            # from its identity row, so the entry rules - a Free User reaches its
+            # form and nothing else - are exercised on the same code path here.
+            account_type=user.account_type,
         )
         with self._lock:
             self._sessions[session.session_id] = session

@@ -21,6 +21,9 @@ class SessionResponse:
     tenant_id: str
     roles: frozenset[str]
     expires_at: datetime
+    # The account type is reported so the client can render the right surface; it is
+    # never the control. Every Engineering route re-reads it with the project grant.
+    account_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,7 @@ class ProjectLifecycleAPI:
             tenant_id=session.tenant_id,
             roles=session.roles,
             expires_at=session.expires_at,
+            account_type=session.effective_account_type,
         )
 
     def list_projects(self, session_id: str, *, now: datetime) -> ProjectListResponse:
@@ -247,3 +251,60 @@ class ProjectLifecycleAPI:
         self, session_id: str, project_id: str, *, now: datetime
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
         return self._service.project_defaults_history(session_id, project_id, now=now)
+
+    # --- project collaboration --------------------------------------------
+    # The project owner's own surface: who is on this project, at which level, and
+    # which WBS branches a Limited WBS Read collaborator may see. Answers are
+    # plain dicts because the grant is data, not a domain event, and the HTTP layer
+    # is the only consumer.
+    def list_project_members(
+        self, session_id: str, project_id: str, *, now: datetime
+    ) -> tuple[dict, ...]:
+        return self._service.project_members(session_id, project_id, now=now)
+
+    def invite_project_member(
+        self,
+        session_id: str,
+        project_id: str,
+        *,
+        target_user_id: str,
+        level: str,
+        can_manage_members: bool = False,
+        can_manage_settings: bool = False,
+        wbs_roots: tuple[str, ...] = (),
+        now: datetime,
+    ) -> dict:
+        return self._service.invite_project_member(
+            session_id,
+            project_id,
+            target_user_id=target_user_id,
+            level=level,
+            can_manage_members=can_manage_members,
+            can_manage_settings=can_manage_settings,
+            wbs_roots=wbs_roots,
+            now=now,
+        )
+
+    def revoke_project_member(
+        self, session_id: str, project_id: str, *, target_user_id: str, now: datetime
+    ) -> dict:
+        return self._service.revoke_project_member(
+            session_id, project_id, target_user_id=target_user_id, now=now
+        )
+
+    def set_project_member_wbs_scope(
+        self,
+        session_id: str,
+        project_id: str,
+        *,
+        target_user_id: str,
+        wbs_roots: tuple[str, ...],
+        now: datetime,
+    ) -> dict:
+        return self._service.set_project_member_wbs_scope(
+            session_id,
+            project_id,
+            target_user_id=target_user_id,
+            wbs_roots=wbs_roots,
+            now=now,
+        )

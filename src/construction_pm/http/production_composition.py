@@ -624,6 +624,9 @@ def build_project_lifecycle_wsgi_app(
             authorization_policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            # A Limited WBS Read grant is stated in branch roots; the activity
+            # read needs the WBS tree to know what lies below them.
+            wbs_repository=wbs_master_repository,
         )
     )
     if (

@@ -130,9 +130,10 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # register), 37 (the General tab columns), 38 (the Options-tab document
     # security column), 39 (the Options-tab Exception Site List), 40 (the printed
     # Password Policy default), 41 (the Options-tab Online Help pair), 42 (the
-    # Industry-tab choice) and 43 (the report group and batch registers) are pending
-    # too, and the registry runs the steps in version order, so a boot past step 31
-    # converges on all twelve.
+    # Industry-tab choice), 43 (the report group and batch registers) and 44 (the
+    # account types and the collaboration grant columns) are pending too, and the
+    # registry runs the steps in version order, so a boot past step 31 converges on
+    # all thirteen.
     assert [step["version"] for step in report.applied] == [
         32,
         33,
@@ -146,6 +147,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         41,
         42,
         43,
+        44,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
