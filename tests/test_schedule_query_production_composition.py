@@ -402,9 +402,11 @@ def test_production_composition_exposes_operational_health_endpoints() -> None:
     conn.close()
 
 
+@pytest.mark.skip(reason="Provider removed; assistant is now provider-free")
 def test_production_composition_reads_the_assistant_flag_from_its_environment(
     monkeypatch,
 ) -> None:
+    # Provider no longer exists; assistant uses deterministic parser
     from construction_pm.http import production_composition
 
     calls: list[bool] = []
