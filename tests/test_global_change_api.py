@@ -351,6 +351,33 @@ def test_apply_writes_every_matched_row_and_records_audit(env):
     assert entry["previous_record_revision"] == 1 and entry["new_record_revision"] == 2
 
 
+def test_a_decimal_field_the_store_keeps_as_float_is_written_as_float(env):
+    # Percent Complete is a decimal in the plan contract but a float in Activity Master,
+    # whose validate() refuses a Decimal there. The value therefore has to reach save() in
+    # the field's own domain: a Decimal previewed as a change and then rolled the batch back
+    # as GLOBAL_CHANGE_APPLY_FAILED, which is what the deployed composition witness measured
+    # in tests/test_global_change_definition_production_composition.py.
+    preview = env.service.preview(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        actor_id=ACTOR,
+        plan=plan(
+            filter={"match": "all", "conditions": [{"field": "activity_id", "operator": "equals", "value": "A-007"}]},
+            action={"kind": "assign", "assignments": [{"field": "percent_complete", "operator": "set", "value": "12.5"}]},
+        ),
+    )
+    assert preview["rows"][0]["before"]["percent_complete"] == "0.0"
+    assert preview["rows"][0]["after"]["percent_complete"] == "12.5"
+    run = env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, preview_token=preview["preview_token"]
+    )
+    assert run["affected_count"] == 1, run
+    assert run["entries"][0]["after"]["percent_complete"] == "12.5"
+    stored = env.activities.get(BackendScope(TENANT, PROJECT, REVISION), "A-007")
+    assert isinstance(stored.percent_complete, float) and stored.percent_complete == 12.5
+    assert stored.duration_value == Decimal("4"), "the statement changed one field, not the row"
+
+
 def test_token_is_single_use(env):
     preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
     env.service.apply(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, preview_token=preview["preview_token"])

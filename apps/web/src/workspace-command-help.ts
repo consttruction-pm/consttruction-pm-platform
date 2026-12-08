@@ -205,6 +205,12 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "publish.excel": "CUBI spreadsheet export; no P6 Professional topic",
   "publish.web": "CUBI web publishing; no P6 Professional topic",
   "tools.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
+  // Help v26 Ch.11 writes the Global Change procedure ("Choose Tools, Global Change") and the
+  // hot-key page binds Alt-T, G, but the traceability set carries no command topic row for
+  // either, so the shell cannot cite a page it has no row for. The register's own evidence —
+  // the served endpoints, the catalogue bounds and the drive — is recorded in
+  // docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-register.md.
+  "tools.global-change": "Help Ch.11 names Tools > Global Change but the traceability set records no command topic for it; the register is evidenced in the line 3 global-change witness",
   "workspace.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
 });
 

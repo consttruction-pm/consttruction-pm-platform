@@ -180,6 +180,10 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // Help's Store Period Performance runs on the Progress window's period section,
   // so it carries that window's glyph rather than inventing a new one.
   "tools.period-performance": "progress",
+  // Help's Tools > Global Change is a bulk edit over the activity table. The shell has no
+  // bulk-edit glyph, so the row carries the Tools glyph the tool rails already use instead
+  // of inventing a near-duplicate path.
+  "tools.global-change": "tools",
   "tools.monitor-thresholds": "thresholds",
   "tools.issue-navigation": "issues",
   "tools.forms": "forms",

@@ -1042,10 +1042,15 @@ class ProductionRuntime:
         # are durable rows. The dataset builder reads the same activity,
         # resource and risk repositories the rest of the surface writes, so a
         # report is a stored query over Shared Core facts, not a second engine.
+        #
+        # ``connection`` is the request-scoped proxy, so no store may run DDL
+        # here: composition happens while ``get_runtime()`` builds the WSGI app,
+        # outside any request, where every statement raises
+        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
+        # tables from migration step 43 instead.
         report_store = PostgresReportStore(connection)
         report_schedule_store = PostgresReportScheduleStore(connection)
         report_organization_store = PostgresReportOrganizationStore(connection)
-        report_organization_store.initialize()
         report_api = ReportAPI(
             ReportApplicationService(
                 report_store,

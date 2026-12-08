@@ -159,6 +159,12 @@ export type DesktopCommand =
   // opens that canonical surface and moves focus into its period form instead of
   // standing up a second period dialog.
   | "tools.period-performance"
+  // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
+  // specification register. CUBI's register is the server family mounted at
+  // /p6/global-change-definitions, so this command opens that window rather than a one-shot
+  // preview dialog: the saved specification, its ordered statements and the runs they produced
+  // are the object Help describes.
+  | "tools.global-change"
   // Help's right-rail dictionary button. CUBI reads the activity code dictionary
   // from the project code service and presents it in the Details pane, so this
   // command moves that pane to its Codes tab instead of staying permanently
@@ -701,6 +707,9 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.period-performance": "o", // Help: Alt+T, O
   "tools.monitor-thresholds": "m", // Help: Alt+T, M
   "tools.issue-navigation": "i", // Help: Alt+T, I
+  // Help's hot-key page binds Alt-T, G to Tools > Global Change; the letter sits under the
+  // Tools parent, so it does not clash with the Reports flyout's own 'g' child.
+  "tools.global-change": "g", // Help: Alt+T, G
   "tools.check-schedule": "h", // CUBI: Help's hot-key table lists no Tools letter for Check Schedule; 'c' belongs to Backup, and CUBI's Help row sits on 'k'
   "tools.forms": "f", // CUBI
   "tools.search": "e", // CUBI: Help reserves 's' for Schedule
@@ -1271,6 +1280,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
+        // Help v26 Ch.11: Tools > Global Change. The register's own read of the catalogue
+        // decides which fields, operators and audiences the window offers, and a member
+        // without project.run_global_change sees the writes disabled with that privilege
+        // named, so this row opens for everyone the way chunk 482 describes.
+        { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
         { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
         separator("tools.sep1"),
