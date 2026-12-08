@@ -16,6 +16,7 @@ import json
 from io import BytesIO
 from pathlib import Path
 
+from construction_pm.identity_session import verify_password
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import (
     DEMO_USERS_BY_ROLE,
@@ -385,6 +386,107 @@ def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> No
         assert _json(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
         )["users"] == []
+    finally:
+        runtime.connection.close()
+
+
+def test_the_confirmation_entry_is_enforced_over_http(tmp_path: Path) -> None:
+    """The Add and Password dialogs type the credential twice (G57530-01 pp. 73,
+    75; G57535-02 pp. 493, 495).
+
+    Over the routes the window calls: a differing confirmation is refused with a
+    stable code before the account exists, the refusal carries neither entry, and
+    a matching confirmation writes. A request that names no confirmation is
+    answered exactly as it was before this rule existed.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        baseline = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        before = len(baseline["users"])
+
+        status, body = _create(
+            runtime, owner, login_name="confirm.bad", password_confirm="Temporary-2026x"
+        )
+        assert status == 400, body[:400]
+        refused = _json(body)
+        assert refused["code"] == "USER_PASSWORD_CONFIRM_MISMATCH", refused
+        # The refusal describes the mismatch, it does not repeat the credential.
+        assert b"Temporary-2026" not in body
+        assert len(
+            _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])["users"]
+        ) == before
+
+        # A blank second entry is an unanswered field, not an absent one.
+        status, body = _create(
+            runtime, owner, login_name="confirm.bad", password_confirm=""
+        )
+        assert status == 400, body[:400]
+        assert _json(body)["code"] == "USER_PASSWORD_CONFIRM_MISMATCH"
+
+        status, body = _create(
+            runtime,
+            owner,
+            login_name="confirm.ok",
+            password_confirm="Temporary-2026",
+        )
+        assert status == 200, body[:400]
+        user_id = _json(body)["user"]["user_id"]
+        assert len(
+            _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])["users"]
+        ) == before + 1
+
+        stored = str(
+            runtime.connection.execute(
+                "SELECT password_hash FROM identity_users WHERE user_id = ?", (user_id,)
+            ).fetchone()[0]
+        )
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/password",
+            body={"password": "Rotated-2026", "password_confirm": "Rotated-2026z"},
+            cookie=owner,
+        )
+        assert status == 400, body[:400]
+        assert _json(body)["code"] == "USER_PASSWORD_CONFIRM_MISMATCH"
+        assert (
+            str(
+                runtime.connection.execute(
+                    "SELECT password_hash FROM identity_users WHERE user_id = ?",
+                    (user_id,),
+                ).fetchone()[0]
+            )
+            == stored
+        )
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/password",
+            body={"password": "Rotated-2026", "password_confirm": "Rotated-2026"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assert _json(body)["password_changed"] is True
+        assert verify_password(
+            "Rotated-2026",
+            str(
+                runtime.connection.execute(
+                    "SELECT password_hash FROM identity_users WHERE user_id = ?",
+                    (user_id,),
+                ).fetchone()[0]
+            ),
+        )
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
+        )
+        assert status == 200, body[:400]
+        assert len(
+            _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])["users"]
+        ) == before
     finally:
         runtime.connection.close()
 

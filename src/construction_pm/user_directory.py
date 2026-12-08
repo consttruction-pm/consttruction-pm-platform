@@ -11,6 +11,10 @@ G57530-01 Chapter 8 defines it (PDF pp. 58-78):
   "Enable Password Policy" cleared a password is 1-20 characters, with it
   selected it is at least 8 characters with one alpha and one numeric
   (p. 59, restated on the Password dialog notes on p. 75);
+* the Add dialog and the Password dialog both ask for the credential **twice**
+  ("Enter new password, and Confirm new password", G57535-02 pp. 493 and 495, and
+  the dialogs on G57530-01 pp. 73 and 75): a request that names the confirmation
+  has to name the same value, and the refusal never repeats either entry;
 * **General tab**: login name, personal name, Password button, and the resource
   linked to the personal calendar (p. 59, p. 73);
 * **Contact tab**: email address and office phone (p. 73);
@@ -92,6 +96,9 @@ EMAIL_INVALID = "USER_EMAIL_INVALID"
 EMAIL_TAKEN = "USER_EMAIL_TAKEN"
 STATUS_INVALID = "USER_STATUS_INVALID"
 PASSWORD_REJECTED = "USER_PASSWORD_REJECTED"
+# G57535-02 p. 493 (Add User) and p. 495 (Password dialog), restated by the
+# guide's own dialogs on pp. 73 and 75: the operator types the password twice.
+PASSWORD_CONFIRM_MISMATCH = "USER_PASSWORD_CONFIRM_MISMATCH"
 RESOURCE_NODES_INVALID = "USER_RESOURCE_NODES_INVALID"
 RESOURCE_NODES_LIMIT = "USER_RESOURCE_NODES_LIMIT"
 NO_UPDATES = "USER_NO_UPDATES"
@@ -108,6 +115,7 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
     EMAIL_INVALID: "validation",
     STATUS_INVALID: "validation",
     PASSWORD_REJECTED: "validation",
+    PASSWORD_CONFIRM_MISMATCH: "validation",
     RESOURCE_NODES_INVALID: "validation",
     RESOURCE_NODES_LIMIT: "validation",
     NO_UPDATES: "validation",
@@ -724,6 +732,26 @@ class UserDirectoryService:
         # restated on the Password dialog notes on p. 75).
         return password_policy_error(password, policy_enabled=bool(policy_enabled))
 
+    def _assert_password_confirmed(
+        self, password: str, password_confirm: str | None
+    ) -> None:
+        """The dialog's second entry, checked where the decision is made.
+
+        Both the Add dialog and the Password dialog ask for the credential twice
+        (G57535-02 pp. 493, 495; G57530-01 pp. 73, 75), so a request that carries
+        the confirmation has to carry the same value. A caller that names no
+        confirmation at all keeps working: the guide states the rule for the
+        dialog's two fields, not for an API that never has them, and inventing a
+        required field here would be a contract the Help does not have.
+
+        The refusal repeats nothing of the credential - the detail carries only
+        the fact that the two entries differ.
+        """
+        if password_confirm is None:
+            return
+        if password_confirm != password:
+            raise SecurityProfileError(PASSWORD_CONFIRM_MISMATCH)
+
     # -- reads -----------------------------------------------------------
     def users(
         self,
@@ -761,6 +789,7 @@ class UserDirectoryService:
         login_name: str,
         personal_name: str,
         password: str,
+        password_confirm: str | None = None,
         email: str = "",
         office_phone: str = "",
         calendar_resource_id: str = "",
@@ -791,6 +820,7 @@ class UserDirectoryService:
                 },
             )
         wanted_modules = set(modules)
+        self._assert_password_confirmed(password, password_confirm)
         unknown = sorted(key for key in wanted_modules if key not in MODULE_KEYS)
         if unknown:
             raise SecurityProfileError("MODULE_UNKNOWN", {"module_keys": unknown})
@@ -947,6 +977,7 @@ class UserDirectoryService:
         user_id: str,
         password: str,
         *,
+        password_confirm: str | None = None,
         password_policy_enabled: bool = False,
     ) -> dict[str, Any]:
         target = self._require_target(actor.tenant_id, user_id)
@@ -966,6 +997,7 @@ class UserDirectoryService:
                     "policy_enabled": bool(password_policy_enabled),
                 },
             )
+        self._assert_password_confirmed(password, password_confirm)
         self.store.set_password_hash(
             actor.tenant_id, user_id, hash_password(password), self._clock()
         )
@@ -1115,6 +1147,7 @@ __all__ = [
     "PERSONAL_NAME_MAX_LENGTH",
     "PERSONAL_NAME_REQUIRED",
     "PHONE_MAX_LENGTH",
+    "PASSWORD_CONFIRM_MISMATCH",
     "PASSWORD_REJECTED",
     "REVISION_CONFLICT",
     "RESOURCE_NODE_MAX",
