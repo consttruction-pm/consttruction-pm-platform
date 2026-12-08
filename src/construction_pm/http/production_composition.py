@@ -132,6 +132,9 @@ from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
 from construction_pm.tracking_layout_api import TrackingLayoutService
 from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 
 
 def _build_global_change_routes(
@@ -202,6 +205,49 @@ def _build_tracking_layout_routes(
         service=TrackingLayoutService(
             store=store, clock=clock, audit_recorder=audit_recorder
         ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_leveling_log_service(
+    *,
+    activities: ActivityMasterRepository | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> LevelingLogService | None:
+    """The leveling register's service, or ``None`` when the deployment has no SQLite.
+
+    Like the tracking-layout register, a recorded leveling run is a persisted document,
+    so it joins the same transactional connection the activity master uses. Returning
+    ``None`` is a real answer: the provider then runs with no recorder, the schedule
+    behaves exactly as it did before SCH-005, and the log routes are absent.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteLevelingLogStore(connection)
+    store.initialize()
+    return LevelingLogService(
+        store=store, clock=clock, audit_recorder=audit_recorder
+    )
+
+
+def _build_leveling_log_routes(
+    *,
+    service: LevelingLogService | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> LevelingLogHttpRoutes | None:
+    if service is None:
+        return None
+    return LevelingLogHttpRoutes(
+        service=service,
         sessions=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=audit_recorder,
@@ -350,12 +396,22 @@ def build_project_lifecycle_wsgi_app(
             calendar_exception_repository=resource_calendar_exception_repository,
             calendar_work_hours_repository=resource_calendar_work_hours_repository,
         )
+    # Built before the provider: the leveling log is written by the calculation
+    # itself, so the register has to exist by the time a leveled schedule runs.
+    leveling_log_service = _build_leveling_log_service(
+        activities=activity_master_repository,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=snapshot_repository,
         calendar_registry_factory=calendar_registry_factory,
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        leveling_recorder=(
+            None if leveling_log_service is None else leveling_log_service.sink
+        ),
     )
     schedule_query_api = ScheduleQueryAPI(
         ScheduleQueryApplicationService(
@@ -527,6 +583,13 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    leveling_log_routes = _build_leveling_log_routes(
+        service=leveling_log_service,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -602,7 +665,7 @@ def build_project_lifecycle_wsgi_app(
         # other path still reaches the unchanged lifecycle router.
         extra_routes=tuple(
             family
-            for family in (global_change_routes, tracking_layout_routes)
+            for family in (global_change_routes, tracking_layout_routes, leveling_log_routes)
             if family is not None
         ),
     )

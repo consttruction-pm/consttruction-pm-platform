@@ -255,6 +255,9 @@ _V26_PAGES: dict[str, int] = {
     # "Edit Global Tracking Layouts option" (G57530-01 p.63) sits in the global
     # definitions block, read out of the committed text at p.483.
     "global.edit_global_tracking_layouts": 483,
+    # "Level Resources option" heads the project box on the page after "Schedule
+    # Projects option", read out of the committed text at p.489.
+    "project.level_resources": 489,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -441,6 +444,18 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "global.edit_global_tracking_layouts",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/tracking-layouts[/…]",
+    ),
+    # "Level Resources option … determines whether the profile will enable users to
+    # level resources" (G57530-01 p.69, committed inside G57535-02 Ch.12 at p.489).
+    # The leveling log has no client-facing write -- rows come from the evaluation seam
+    # -- so the rule's job is to answer an attempt to write leveling history with the
+    # same box that decides whether the user may level resources at all, before the
+    # register's own immutability refusal gets a turn.
+    _rule(
+        "leveling-log",
+        WRITE_METHODS,
+        "project.level_resources",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/leveling-log[/…]",
     ),
 )
 
