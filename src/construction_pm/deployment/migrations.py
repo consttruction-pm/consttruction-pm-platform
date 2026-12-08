@@ -441,7 +441,7 @@ def _initialize_scheduling_jobs(connection: Any) -> None:
 
 
 def _initialize_reports(connection: Any) -> None:
-    """Create the report register, its runs, schedules, groups and batches.
+    """Create the report register, its runs and its schedules.
 
     The report HTTP surface is a stored register: a definition, the immutable
     run snapshot it produces and the schedule that re-runs it all live in
@@ -453,11 +453,9 @@ def _initialize_reports(connection: Any) -> None:
 
     from ..report_persistence import PostgresReportStore
     from ..report_schedules import PostgresReportScheduleStore
-    from ..report_organizations import PostgresReportOrganizationStore
 
     PostgresReportStore(connection).initialize()
     PostgresReportScheduleStore(connection).initialize()
-    PostgresReportOrganizationStore(connection).initialize()
     _harden_tables(
         connection,
         (
@@ -466,10 +464,27 @@ def _initialize_reports(connection: Any) -> None:
             "project_report_idempotency",
             "project_report_run",
             "project_report_schedule",
-            "project_report_group",
-            "project_report_batch",
         ),
     )
+
+
+def _initialize_report_organizations(connection: Any) -> None:
+    """Create the report groups and batch reports over the stored register.
+
+    CB-15 first wrote this DDL into step 21, which every deployed database had
+    already recorded: ``apply_migrations`` skips a recorded version, so the two
+    new tables were never created there. A step's checksum hashes its identity
+    rather than its DDL, so the ledger reported nothing; only the structural
+    fingerprint flagged the gap as ``structure`` drift on an idle boot. It rides
+    on its own version instead, so an existing database reaches the same shape as
+    a fresh one without replaying recorded DDL. The same lock step 16 applies to
+    every other table covers the new rows here.
+    """
+
+    from ..report_organizations import PostgresReportOrganizationStore
+
+    PostgresReportOrganizationStore(connection).initialize()
+    _harden_tables(connection, ("project_report_group", "project_report_batch"))
 
 
 def _initialize_project_closeout(connection: Any) -> None:
@@ -1033,6 +1048,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-administration-industry-type",
         1,
         _initialize_industry_type,
+    ),
+    MigrationStep(
+        43,
+        "report-groups-and-batches",
+        1,
+        _initialize_report_organizations,
     ),
 )
 
