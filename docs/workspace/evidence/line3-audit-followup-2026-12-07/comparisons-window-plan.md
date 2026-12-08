@@ -148,3 +148,12 @@ the register batch and 72 in the adjacent suites, `tsc --noEmit` clean. CUBI-003
 `scenario_repository.py`, `http/scenario_routes.py` — and line 2's `scenario-api.ts` /
 `scenario-merge-dialog.ts` — is empty. The matrix row stays NOT_AUDITED until Preview observation
 with image evidence lands.
+
+## Shipped
+
+Committed on this branch as `44a05c79d` (code: 12 files, +5279/-6) and `85cc81a8b` (this evidence: 6
+files, +1145), pushed, opened as PR **#2296** and squash-merged into `main` as **`90033e9bc`**
+(`e2fdb32d3..90033e9bc`, 18 files, +6424/-6) on the local-green policy. The merge proves the
+byte-identity claim from the other side: `git diff e2fdb32d3 origin/main` over the five engine files
+and line 2's two web files is empty, so nothing on this line's path changed the comparator — it only
+gained a reader.

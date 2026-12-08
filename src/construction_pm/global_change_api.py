@@ -770,8 +770,17 @@ def _replace_field(activity: ActivityMaster, field: str, value: Any) -> Activity
             value = enum_type(value)
         except ValueError as exc:
             raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, f"{field}:enum") from exc
-    if isinstance(value, Decimal) and field in {"remaining_duration", "original_duration"}:
-        value = int(value)
+    if isinstance(value, Decimal):
+        # The store is typed per column, not per plan kind: the duration counts the
+        # Activity Master keeps as integers are ``int``, ``percent_complete`` is a
+        # ``float``, and only ``duration_value`` is a ``Decimal``. Handing a Decimal to
+        # either of the first two makes ``validate()`` refuse the row, which rolls the
+        # whole batch back as GLOBAL_CHANGE_APPLY_FAILED after a preview that looked
+        # correct, so the value is written in the field's own domain.
+        if field in {"remaining_duration", "original_duration"}:
+            value = int(value)
+        elif field == "percent_complete":
+            value = float(value)
     return replace(activity, **{field: value})
 
 
