@@ -74,6 +74,9 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and path.endswith("/tracking/read"))
             or (path.startswith("/api/projects/") and "/p6/global-changes" in path)
             or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
+            # The saved Global Change specifications register pages its list and takes
+            # the delete guard as ?revision=, both from the query string.
+            or (path.startswith("/api/projects/") and "/p6/global-change-definitions" in path)
             # The leveling log lists by verdict and page size.
             or (path.startswith("/api/projects/") and "/p6/leveling-log" in path)
             # The comparisons window groups by activity or subject area, and pages its

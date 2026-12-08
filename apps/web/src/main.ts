@@ -164,6 +164,7 @@ import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
+import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
@@ -3267,6 +3268,23 @@ function renderApp(
         // up a second period dialog.
         pendingDesktopFocusSelector = "[data-progress-period-actuals] select, [data-progress-period-actuals] input, [data-progress-period-actuals] button";
         activateWindow("progress");
+        return;
+      }
+      case "tools.global-change": {
+        // Help v26 Ch.11: Tools > Global Change opens the specification register. The
+        // register's own /catalogue response decides which fields and operators the window
+        // offers, so nothing here pre-declares them; `canRecord` only disables the write
+        // controls a reader would be refused anyway, and the server's privilege gate
+        // (project.run_global_change / global.edit_global_change_definitions) stays the
+        // authority. The workspace is re-read when the window closes because a driven
+        // statement writes activity rows the table still shows at their old values.
+        mountWorkspaceGlobalChangesDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
         return;
       }
       case "admin.language": {

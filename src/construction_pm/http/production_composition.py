@@ -135,6 +135,13 @@ from construction_pm.global_change_persistence import (
     SQLiteGlobalChangeStore,
 )
 from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
+from construction_pm.global_change_definition_api import GlobalChangeDefinitionService
+from construction_pm.global_change_definition_persistence import (
+    SQLiteGlobalChangeDefinitionStore,
+)
+from construction_pm.http.global_change_definition_routes import (
+    GlobalChangeDefinitionHttpRoutes,
+)
 from construction_pm.tracking_layout_api import TrackingLayoutService
 from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
@@ -178,6 +185,41 @@ def _build_global_change_routes(
     )
     return GlobalChangeHttpRoutes(
         service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_global_change_definition_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> GlobalChangeDefinitionHttpRoutes | None:
+    """Mount the saved-specification register, or not at all.
+
+    A specification is a persisted document, so it joins the same transactional
+    SQLite connection the activity master and the v1 preview/run tables use -- one
+    connection, so a run-plan and the rows it later touches cannot disagree about
+    which tenant they belong to. A deployment wired with some other activity
+    repository gets ``None`` here: the routes are absent and answer 404 through the
+    lifecycle router, rather than a Tools window that appears to save a specification
+    it then forgets. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteGlobalChangeDefinitionStore(connection)
+    store.initialize()
+    return GlobalChangeDefinitionHttpRoutes(
+        service=GlobalChangeDefinitionService(
+            store=store, clock=clock, audit_recorder=audit_recorder
+        ),
         sessions=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=audit_recorder,
@@ -662,6 +704,13 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    global_change_definition_routes = _build_global_change_definition_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     tracking_layout_routes = _build_tracking_layout_routes(
         activities=activity_master_repository,
         lifecycle_api=lifecycle_api,
@@ -763,6 +812,7 @@ def build_project_lifecycle_wsgi_app(
             family
             for family in (
                 global_change_routes,
+                global_change_definition_routes,
                 tracking_layout_routes,
                 leveling_log_routes,
                 comparisons_routes,
