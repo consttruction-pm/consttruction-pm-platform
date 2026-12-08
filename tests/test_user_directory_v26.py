@@ -41,6 +41,7 @@ from construction_pm.user_directory import (
     EMAIL_TAKEN,
     LOGIN_NAME_REQUIRED,
     LOGIN_NAME_TAKEN,
+    PASSWORD_CONFIRM_MISMATCH,
     PASSWORD_REJECTED,
     PERSONAL_NAME_REQUIRED,
     REVISION_CONFLICT,
@@ -235,6 +236,86 @@ def test_password_policy_on_enforces_eight_characters_alpha_and_numeric() -> Non
         password_policy_enabled=True,
     )
     assert created["user"]["login_name"] == "strong"
+
+
+def test_the_confirmation_entry_is_checked_before_anything_is_written() -> None:
+    """pp. 73 and 75, restated in G57535-02 pp. 493 and 495: both dialogs type the
+    password twice, so the store - not the browser - has the last word.
+
+    A blank confirmation is a different answer from no confirmation field: the
+    first is refused, the second leaves the request exactly as the guides describe
+    for an API that has no such field. Neither answer repeats a credential.
+    """
+
+    connection, _profiles, service = _build()
+    before = len(service.users(TENANT)["users"])
+
+    with pytest.raises(SecurityProfileError) as refused:
+        service.create_user(
+            ADMIN,
+            login_name="typed",
+            personal_name="Typed Twice",
+            password=VALID_PASSWORD,
+            password_confirm=f"{VALID_PASSWORD}x",
+        )
+    assert refused.value.code == PASSWORD_CONFIRM_MISMATCH
+    assert _credential_keys(refused.value.detail) == set()
+    assert VALID_PASSWORD not in json.dumps(refused.value.detail or {}, default=str)
+
+    with pytest.raises(SecurityProfileError) as blank:
+        service.create_user(
+            ADMIN,
+            login_name="typed",
+            personal_name="Typed Twice",
+            password=VALID_PASSWORD,
+            password_confirm="",
+        )
+    assert blank.value.code == PASSWORD_CONFIRM_MISMATCH
+    # Nothing reached the account table: the refusal is earlier than the insert.
+    assert len(service.users(TENANT)["users"]) == before
+
+    created = service.create_user(
+        ADMIN,
+        login_name="typed",
+        personal_name="Typed Twice",
+        password=VALID_PASSWORD,
+        password_confirm=VALID_PASSWORD,
+    )
+    assert created["user"]["login_name"] == "typed"
+    assert len(service.users(TENANT)["users"]) == before + 1
+
+    user_id = created["user"]["user_id"]
+    stored_hash = str(
+        connection.execute(
+            "SELECT password_hash FROM identity_users WHERE user_id = ?", (user_id,)
+        ).fetchone()[0]
+    )
+    with pytest.raises(SecurityProfileError) as rotation:
+        service.set_password(
+            ADMIN, user_id, "Rotate2026x", password_confirm="Rotate2026y"
+        )
+    assert rotation.value.code == PASSWORD_CONFIRM_MISMATCH
+    assert (
+        str(
+            connection.execute(
+                "SELECT password_hash FROM identity_users WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()[0]
+        )
+        == stored_hash
+    )
+
+    rotated = service.set_password(
+        ADMIN, user_id, "Rotate2026x", password_confirm="Rotate2026x"
+    )
+    assert rotated["password_changed"] is True
+    fresh_hash = str(
+        connection.execute(
+            "SELECT password_hash FROM identity_users WHERE user_id = ?", (user_id,)
+        ).fetchone()[0]
+    )
+    assert verify_password("Rotate2026x", fresh_hash)
+    assert not verify_password(VALID_PASSWORD, fresh_hash)
 
 
 def test_password_is_stored_for_the_existing_login_path() -> None:
