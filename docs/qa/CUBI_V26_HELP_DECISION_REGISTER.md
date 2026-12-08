@@ -39,6 +39,71 @@ downgrade, and so the Preview functional evidence rows are graded against a rest
 session (checklist item 4 already requires a management session, never
 `GLOBAL_ADMIN`).
 
+### V-2 (DR-5) — The 76/77 topic counts are void; the audit basis is 974 topic rows and 145 vote rows (owner ruling, 2026-12-08)
+
+Any figure that said the v26 parity audit covers 76 or 77 topics is **void** and must
+not be repeated in a report, a PR body, or a matrix row. The pair came from an early
+draft of this line's status notes, before the corpus was expanded; no committed file
+carries it, so nothing in the repository has to be rewritten to retire it — the number
+is retired here instead.
+
+The basis for every coverage percentage on this line is the two committed artifacts
+themselves, and both counts are reproducible from them:
+
+| Artifact | Count | How to re-check |
+| --- | --- | --- |
+| `tools/v26-help-parity-audit/help-coverage-matrix.tsv` | **974** topic rows (975 lines minus the header) | drop the header, count non-empty rows |
+| `tools/v26-help-parity-audit/help-topic-verdicts.tsv` | **145** vote rows (146 lines minus the header) | same |
+
+Splitting each file on its own line terminator and dropping the header gives the two
+numbers.
+
+The 974 rows decompose as 206 `AUDITED_ROW`, 704 `AREA_REVIEWED` and 64
+`OUT_OF_SCOPE`, over 13 numbered `help_chapter` values and 109 distinct
+`help_section` values, with 957 distinct `help_title` values.
+
+**The third figure in the working brief — 30 chapters — is not reproducible from the
+committed artifacts and is therefore not adopted here as a denominator.** What the
+repository actually carries is 13 chapters and 109 sections in the matrix's own
+columns, and 16 and 11 top-level outline entries for the two binding guides
+(`tools/help_pdf_lookup.py chapters --doc engineering-v26` and `--doc
+administration-v26`). Until a source for 30 is produced, coverage is stated per
+chapter and per section as those columns name them, never as "x of 30 chapters".
+
+Status: standing rule. Consequence for this line: a report that leads with a topic
+count leads with 974 and 145, and a reviewer can recompute both with two `wc`-style
+reads of the committed TSVs.
+
+### V-3 (DR-6) — "Permission Matrix" is CUBI naming; no Help claim attaches to the name (owner ruling, 2026-12-08)
+
+The Administration window's privilege grid is called **Permission Matrix** in CUBI
+(`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:330`
+`cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
+ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
+matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
+`docs/reference/help/engineering-v26/pages.txt`.
+
+What the Help does say, and what the tab is really the implementation of, is privileges
+and security profiles. G57530-01's own table of contents prints the sections **Global
+Privilege Definitions (P6 Professional Only)** and **Project Privilege Definitions (P6
+Professional Only)** (`administration-v26/pages.txt:251` and `:259`, whose TOC page
+column reads 10 and 11), and the body defines the object at
+`administration-v26/pages.txt:2877-2881` — the block closes on the chapter footer
+`Page 1 of 21` at `:2906` — in words that name no matrix: "Security profiles are
+collections of privileges that determine what a user assigned that security profile will
+or will not be allowed to do in P6 Professional. Users you create will not have access to
+any projects or features until you assign them a security profile." (The sentence is
+wrapped across lines in the text layer, so grep one clause, not the whole quote.)
+
+Status: standing rule. Consequence for every row this line writes: no matrix row, test
+docstring, PR body, or UI string may cite a Help page as the source of the phrase
+"Permission Matrix", and none may claim that the Help shows a matrix-shaped grid. A row
+about this tab is graded on the privileges it exposes and enforces — the p. 66
+catalogue, the Admin Superuser notes, and the profile rules — and says so in those
+Help terms. The CUBI label stays, because renaming a shipped control is a product
+change, not an audit finding.
+
 ---
 
 ## Unit 6 — Options: the Admin Preferences General tab

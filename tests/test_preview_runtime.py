@@ -22,7 +22,11 @@ from construction_pm.p6_baseline_repository import (
 )
 from construction_pm.preview.runtime import PreviewRuntimeError, open_preview_runtime
 from construction_pm.preview.server import build_preview_application
-from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from construction_pm.preview.storage import (
+    DEMO_USERS_BY_ROLE,
+    DemoUser,
+    PRIVATE_OWNER_USER,
+)
 
 RPS_PROJECT = "preview-rps-01"
 RPS_REVISION = 7
@@ -755,6 +759,106 @@ def test_cubi_documents_are_gated_and_public_entry_pages_are_anonymous(
         assert b'id="cubi-app"' in body
     finally:
         runtime.close()
+def test_enterprise_documents_answer_a_route_level_303_for_a_non_engineering_session(
+    tmp_path: Path,
+) -> None:
+    """G2: the Enterprise redirect is server behaviour, not just UI behaviour.
+
+    The browser suites show the tab disappearing; this pins the route itself.
+    A preview session whose unified roles carry no Engineering read role is
+    moved off every ``/cubi/enterprise`` document with ``303 -> /workbench/``,
+    ``Cache-Control: no-store`` and an empty body, while the same session stays
+    valid for the Personal Workbench and the API answers its own 403. A legacy
+    ``enterprise_viewer`` token is admitted only because it translates to the
+    Engineering ``viewer`` role (CUBI-ARCH-ROLE-001), never because Enterprise is
+    a role of its own.
+    """
+
+    runtime = open_preview_runtime(
+        tmp_path / "cubi-303.sqlite3",
+        web_root=_web_root(tmp_path),
+        reset=True,
+    )
+    try:
+        app = build_preview_application(runtime)
+
+        # Organization-access labels are not Engineering roles, so this session
+        # has no read entitlement for the Enterprise data area.
+        outsider = runtime.sessions.create(
+            DemoUser(
+                "preview-field-worker",
+                "Field worker",
+                "کارگر",
+                "field",
+                frozenset({"field_worker"}),
+            )
+        )
+
+        for path in (
+            "/cubi/enterprise",
+            "/cubi/enterprise/",
+            "/cubi/enterprise/dashboard",
+            "/cubi/enterprise/organizations",
+        ):
+            status, headers, body = _request(app, "GET", path, cookie=outsider.session_id)
+            assert status == 303, (path, status)
+            assert headers["location"] == "/workbench/", path
+            assert headers["cache-control"] == "no-store", path
+            assert body == b"", path
+            # The redirect must not rotate or clear the caller's session.
+            assert "cp_session=" not in headers.get("set-cookie", ""), path
+
+        # The move is to a surface the session may use, and the session stays
+        # live: the same cookie opens the Personal Workbench.
+        status, _, body = _request(app, "GET", "/workbench/", cookie=outsider.session_id)
+        assert status == 200, status
+        assert b'id="app"' in body
+        assert b'cubi-login-path' in body
+
+        # Route and API agree about the same session.
+        status, _, body = _request(
+            app, "GET", "/api/enterprise/organizations", cookie=outsider.session_id
+        )
+        assert status == 403, status
+        assert json.loads(body)["code"] == "ENTERPRISE_ACCESS_DENIED"
+
+        # And there is no second role/grant register to redirect towards.
+        for method in ("GET", "POST"):
+            for path in ("/api/enterprise/roles", "/api/enterprise/grants"):
+                status, _, body = _request(
+                    app, method, path, cookie=outsider.session_id, body=b"{}"
+                )
+                assert status == 404, (method, path, status)
+                assert json.loads(body)["code"] == "ROUTE_NOT_FOUND", (method, path)
+
+        # One role authority: the legacy Enterprise synonym opens the document
+        # because it unifies to the Engineering ``viewer`` read role.
+        legacy = runtime.sessions.create(
+            DemoUser(
+                "preview-legacy-viewer",
+                "Legacy viewer",
+                "بازبین",
+                "legacy",
+                frozenset({"enterprise_viewer"}),
+            )
+        )
+        status, _, body = _request(
+            app, "GET", "/cubi/enterprise/dashboard", cookie=legacy.session_id
+        )
+        assert status == 200, status
+        assert b'id="cubi-app"' in body
+
+        # The owner exception (D-44) opens it too, without any project role.
+        owner = runtime.sessions.create(PRIVATE_OWNER_USER)
+        status, _, body = _request(
+            app, "GET", "/cubi/enterprise/dashboard", cookie=owner.session_id
+        )
+        assert status == 200, status
+        assert b'id="cubi-app"' in body
+    finally:
+        runtime.close()
+
+
 
 
 def test_preview_server_guards_login_banner_static_files_and_logout(
