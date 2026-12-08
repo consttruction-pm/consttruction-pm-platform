@@ -78,7 +78,7 @@ reads of the committed TSVs.
 
 The Administration window's privilege grid is called **Permission Matrix** in CUBI
 (`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
-"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:330`
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:335`
 `cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
 ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
 matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
