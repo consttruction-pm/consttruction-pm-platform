@@ -2,10 +2,13 @@
 
 The rule these tests protect is short:
 
-* ``global_admin`` is the owner's exclusive role and a deliberate exception. No
-  Enterprise surface may deny it, and nothing may hand it out.
-* Every other role is decided by the Engineering role model. Enterprise is a
-  reporting/view layer and must not grow its own role or grant authority.
+* ``global_admin`` is the owner's exclusive role and a deliberate, **owner-approved
+  exception**: it is precedent over every other role and over every profile, it is
+  decided outside the profile system, and nothing may hand it out (D-59, D-61). No
+  Enterprise surface may deny it.
+* Every other account is decided by the Engineering role model and by the
+  Help-native profile + Module Access model. Enterprise is a reporting/view layer
+  and must not grow its own role or grant authority.
 
 The guards are behavioural *and* source-level. The parallel Enterprise role model
 this branch removes was not introduced in one commit; it grew one "harmless"
@@ -59,6 +62,10 @@ from construction_pm.global_administration import (
     role_catalog_payload,
     tokens_for,
 )
+from construction_pm.security_privileges import GLOBAL_PRIVILEGES, PROJECT_PRIVILEGES
+
+TENANT = "tenant-a"
+PROJECT = "prj-1"
 
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "construction_pm"
 WEB_ROOT = Path(__file__).resolve().parents[1] / "apps" / "web" / "src"
@@ -351,3 +358,182 @@ def test_no_migration_or_schema_ever_created_a_role_or_grant_register() -> None:
     assert PLATFORM_OWNER_ROLE not in labels
     assert not set(labels) & set(LEGACY_ENTERPRISE_ROLE_TOKENS)
 
+# --------------------------------------------------------------------------
+# Principle 1b - the owner's precedence, as the owner ruled it on 2026-12-08
+# (D-61). ``global_admin`` is an *approved exception*: it precedes every role and
+# every profile, it lives outside the profile system, and it is never
+# delegable. The Help-native model (account + Module Access + global profile +
+# OBS-keyed project profile) governs ordinary accounts; it is not the authority
+# the owner's own account is measured against, so this is not a gap to close.
+# --------------------------------------------------------------------------
+
+# The functions that decide authority, and the first stored read each of them
+# would perform if the owner were not answered first.
+OWNER_PRECEDENCE_POINTS = {
+    "privilege_gates.py": ("evaluate_module_gate", "service.stored_module_access("),
+    "security_profiles.py": ("effective_privileges", "profile_ids = list("),
+}
+
+
+def _function_body(source: str, name: str) -> str:
+    """One function, from its ``def`` line to the next line at the same indent.
+
+    The signature is collected across its continuation lines, so a closing
+    ``) -> Return:` at column zero does not end the body before it starts.
+    """
+
+    lines = source.splitlines()
+    start = next(
+        index
+        for index, line in enumerate(lines)
+        if re.match(rf"^\s*def {re.escape(name)}\(", line)
+    )
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    body: list[str] = []
+    depth = 0
+    for line in lines[start:]:
+        body.append(line)
+        depth += sum(line.count(opened) for opened in "([{")
+        depth -= sum(line.count(closed) for closed in ")]}")
+        if depth <= 0 and line.rstrip().endswith(":"):
+            break
+    for line in lines[start + len(body) :]:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        body.append(line)
+    return "\n".join(body)
+
+
+def test_the_owner_is_answered_before_any_stored_row() -> None:
+    """Property 1 - precedence. The owner branch runs before the matrix is read."""
+
+    for file_name, (function, first_stored_read) in OWNER_PRECEDENCE_POINTS.items():
+        source = (SRC_ROOT / file_name).read_text(encoding="utf-8")
+        body = _function_body(source, function)
+        assert "is_platform_owner" in body, f"{file_name}::{function} lost its owner branch"
+        assert first_stored_read in body, f"{function} no longer reads {first_stored_read}"
+        assert body.index("is_platform_owner") < body.index(first_stored_read), (
+            f"{file_name}::{function} consults a stored row before the owner"
+        )
+    # The reason string is part of the contract: the Users window and the denial
+    # detail both surface it, so a rename is a behaviour change, not a refactor.
+    assert '"platform-owner"' in (SRC_ROOT / "privilege_gates.py").read_text(encoding="utf-8")
+    assert '"platform-owner"' in (SRC_ROOT / "security_profiles.py").read_text(encoding="utf-8")
+
+
+def test_nothing_the_profile_surface_stores_can_subtract_the_owner(
+    tmp_path: Path,
+) -> None:
+    """Properties 1-3 together, on a real profile store.
+
+    A hostile world is built first - the narrowest profile that grants anything,
+    and a cleared Module Access row - and then applied to two accounts that differ
+    only in the owner token. The ordinary account is locked out; the owner keeps
+    everything, and is not even writable from this surface.
+    """
+
+    import sqlite3
+
+    from construction_pm.privilege_gates import evaluate_module_gate
+    from construction_pm.security_privileges import (
+        GLOBAL_SCOPE,
+        MODULE_KEYS,
+        PROJECT_SCOPE,
+        catalogue,
+    )
+    from construction_pm.security_profiles import (
+        GLOBAL_ADMIN_PROTECTED,
+        Actor,
+        SecurityProfileError,
+        SecurityProfileService,
+        SecurityProfileStore,
+        TargetUser,
+    )
+
+    connection = sqlite3.connect(tmp_path / "owner-precedence.sqlite3")
+    store = SecurityProfileStore(connection, dialect="sqlite")
+    store.initialize(TENANT)
+    service = SecurityProfileService(store)
+    admin = Actor("usr-admin", TENANT, frozenset({"project_admin"}))
+    owner = TargetUser("usr-platform-owner", TENANT, frozenset({PLATFORM_OWNER_ROLE}))
+    twin = TargetUser("usr-planner-twin", TENANT, frozenset({"planner"}))
+
+    narrow = service.create_profile(
+        admin, scope=GLOBAL_SCOPE, name="Narrow", privileges=["global.view_secure_codes"]
+    )["profile"]["profile_id"]
+    for target in (owner, twin):
+        # Written straight to the store: the service refuses to touch the owner,
+        # which is the point, and a stray row must not decide anything either.
+        store.assign_profile(
+            tenant_id=TENANT,
+            user_id=target.user_id,
+            scope=GLOBAL_SCOPE,
+            project_id="",
+            profile_id=narrow,
+            actor_id=admin.user_id,
+            when="2026-12-08T00:00:00+00:00",
+        )
+        if target is twin:
+            service.set_module_access(admin, twin, module_key="engineering", granted=False)
+
+    assert service.effective_privileges(owner, GLOBAL_SCOPE) == frozenset(
+        definition.key for definition in catalogue(GLOBAL_SCOPE)
+    )
+    assert service.effective_privileges(owner, PROJECT_SCOPE, PROJECT) == frozenset(
+        definition.key for definition in catalogue(PROJECT_SCOPE)
+    )
+    assert service.effective_module_access(owner) == {key: True for key in MODULE_KEYS}
+    assert service.project_access(owner)["access"]["mode"] == "all-projects"
+    assert service.project_access(owner)["access"]["reason"] == "platform-owner"
+    for module_key in MODULE_KEYS:
+        decision = evaluate_module_gate(module_key=module_key, target=owner, service=service)
+        assert (decision.allowed, decision.reason) == (True, "platform-owner"), module_key
+
+    # The same rows on an ordinary account decide the opposite, so the owner's
+    # answer is precedence rather than an empty store.
+    assert service.effective_module_access(twin)["engineering"] is False
+    denied = evaluate_module_gate(module_key="engineering", target=twin, service=service)
+    assert (denied.allowed, denied.reason) == (False, "module-denied")
+
+    # Property 3: no writer on this surface reaches the owner, and the role itself
+    # cannot be handed out.
+    for attempt in (
+        lambda: service.set_module_access(
+            admin, owner, module_key="engineering", granted=False
+        ),
+        lambda: service.assign_global_profile(admin, owner, narrow),
+    ):
+        with pytest.raises(SecurityProfileError) as refused:
+            attempt()
+        assert refused.value.code == GLOBAL_ADMIN_PROTECTED
+    with pytest.raises(GlobalAdministrationError) as not_assignable:
+        tokens_for([GLOBAL_ADMIN_ROLE])
+    assert not_assignable.value.code == "GLOBAL_ADMIN_NOT_ASSIGNABLE"
+    connection.close()
+
+
+def test_the_owner_token_has_no_second_definition_or_grant_path() -> None:
+    """The precedence belongs to one token, decided in one place.
+
+    ``global_admin`` is defined once, in ``application/authorization.py``. A local
+    string copy would let a module grant owner status to some other account, which
+    is exactly what this ruling forbids.
+    """
+
+    authority = (SRC_ROOT / "application" / "authorization.py").read_text(encoding="utf-8")
+    assert re.search(r'^PLATFORM_OWNER_ROLE = "global_admin"$', authority, re.MULTILINE)
+    for relative in (
+        "security_profiles.py",
+        "privilege_gates.py",
+        "user_directory.py",
+        "global_administration.py",
+        "preview/server.py",
+    ):
+        text = (SRC_ROOT / relative).read_text(encoding="utf-8")
+        assert "PLATFORM_OWNER_ROLE = " not in text, f"{relative} redefines the owner token"
+    # No profile privilege is named after the owner token: the strongest profile in
+    # the native model is still a profile, not the owner.
+    assert all(
+        "global_admin" not in definition.key
+        for definition in (*GLOBAL_PRIVILEGES, *PROJECT_PRIVILEGES)
+    )
