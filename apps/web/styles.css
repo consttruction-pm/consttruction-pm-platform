@@ -3899,6 +3899,18 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog[data-desktop-dialog="bars"] { width: min(780px, calc(100vw - 32px)); }
 .cp-desktop-dialog[data-desktop-dialog="user-preferences"] { width: min(680px, calc(100vw - 32px)); }
 .cp-option-dialog form { display: block; }
+.cp-desktop-dialog[data-desktop-dialog="check-schedule"] { width: min(760px, calc(100vw - 32px)); }
+.cp-dialog-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cp-ui-border); margin-bottom: 10px; }
+.cp-dialog-tab { min-height: 30px; padding: 5px 10px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: transparent; color: #46586d; font: inherit; font-size: 12px; cursor: pointer; }
+.cp-dialog-tab.is-active { border-color: var(--cp-ui-border); border-bottom-color: #fff; background: #fff; color: var(--cubi-engineering-blue, #1769aa); font-weight: 700; }
+.cp-dialog-tabpanel[hidden] { display: none; }
+.cp-schedule-check-rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.cp-schedule-check-target { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #46586d; }
+.cp-dialog-error { margin: 0 0 8px; color: #b02a2a; font-size: 11.5px; }
+.cp-dialog-table td.cp-num, .cp-dialog-table th.cp-num { text-align: end; font-variant-numeric: tabular-nums; }
+.cp-desktop-dialog tr[data-status="fail"] td:last-child { color: #b02a2a; font-weight: 700; }
+.cp-desktop-dialog tr[data-status="pass"] td:last-child { color: #1c6b45; }
+.cp-desktop-dialog tr[data-status="skipped"] { color: #6b7787; }
 .cp-dialog-body { display: grid; gap: 10px; margin-bottom: 16px; }
 .cp-dialog-group {
   margin: 0;
@@ -10736,3 +10748,20 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-p6 .cp-financial-snapshot dd{margin:0;font-weight:700;color:#173d68;font-variant-numeric:tabular-nums}
 .cp-p6 .cp-financial-unassigned,
 .cp-p6 .cp-financial-limitations{margin:4px 8px;padding-inline-start:16px;color:#6a7789;font-size:9px;line-height:1.45}
+
+/* CB-15 Report Wizard (Help p.16 Alt-T, W): the four Help prompts share the
+   dialog tab strip, the field editor is a two-list ordered chooser, and the
+   Finish step reads the definition back. Column order comes from the draft, so
+   the numbers are rendered, never inferred from the DOM. */
+.cp-desktop-dialog[data-desktop-dialog="report-wizard"] { width: min(820px, calc(100vw - 32px)); }
+.cp-wizard-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cp-wizard-columns h3 { margin: 0 0 4px; color: #244463; font-size: 10.5px; font-weight: 700; }
+.cp-wizard-list { display: grid; gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; max-height: 260px; overflow: auto; }
+.cp-wizard-field { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fbfcfe; font-size: 11.5px; }
+.cp-wizard-field.is-chosen { grid-template-columns: 1fr auto auto auto auto auto; background: #eef4fb; }
+.cp-wizard-field code { color: #66788c; font-size: 10px; }
+.cp-wizard-order { min-width: 16px; color: #46586d; font-size: 10px; text-align: end; font-variant-numeric: tabular-nums; }
+.cp-wizard-empty { color: #6a7789; font-size: 11px; font-style: italic; }
+.cp-wizard-binding { display: grid; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eef2f7; }
+.cp-wizard-definition { margin: 0; padding-inline-start: 16px; color: #33465e; font-size: 11.5px; line-height: 1.5; }
+@media (max-width: 720px) { .cp-wizard-columns { grid-template-columns: 1fr; } }

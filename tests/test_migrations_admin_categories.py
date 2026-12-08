@@ -125,16 +125,46 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 33 (the Admin > Users directory) and 34 (the Admin Currencies store)
-    # are pending too, and the registry runs the steps in version order, so a boot
-    # past step 31 converges on all three.
-    assert [step["version"] for step in report.applied] == [32, 33, 34]
+    # Steps 33 (the Admin > Users directory), 34 (the Admin Currencies store), 35
+    # (the financial period and calendar registers), 36 (the consent notice
+    # register), 37 (the General tab columns), 38 (the Options-tab document
+    # security column), 39 (the Options-tab Exception Site List), 40 (the printed
+    # Password Policy default), 41 (the Options-tab Online Help pair) and 42 (the
+    # Industry-tab choice) are pending too, and the registry runs the steps in version
+    # order, so a boot past step 31 converges on all eleven.
+    assert [step["version"] for step in report.applied] == [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
     sql = connection.statements()
     for column in _NEW_COLUMNS:
         assert column in sql, column
     assert "CREATE TABLE IF NOT EXISTS project_administration_currency" in sql
+    # Step 40 moves only the column default of the password policy flag (ch.14 printed
+    # p.72 marks the checkbox by default). It rewrites no stored row, because a stored 0
+    # is exactly what an administrator who cleared the box leaves behind.
+    assert "ALTER COLUMN password_policy_enabled SET DEFAULT 1" in sql
+    assert "UPDATE project_administration_preferences" not in sql
+    # Step 41 adds the two Online Help columns of ch. 12 printed p. 8 / ch. 14 printed
+    # p. 108, and the URL column arrives holding the URL the page prints as the default so
+    # a deployed project's Help menu still points at the hosted copy.
+    assert "ADD COLUMN IF NOT EXISTS online_help_url" in sql
+    assert "'http://docs.oracle.com/cd/E63417_01_01/client_help/'" in sql
+    assert "ADD COLUMN IF NOT EXISTS online_help_f1_enabled INTEGER NOT NULL DEFAULT 0" in sql
+    # Step 42 adds the Industry tab's stored choice (ch. 12 printed p. 9, ch. 14 printed
+    # p. 91). Neither page prints a starting industry, so the column converges on ''.
+    assert "ADD COLUMN IF NOT EXISTS industry_type TEXT NOT NULL DEFAULT ''" in sql
 
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:

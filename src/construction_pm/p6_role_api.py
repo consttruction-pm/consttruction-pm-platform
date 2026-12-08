@@ -4,6 +4,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from .application.authorization import AuthorizationContext, AuthorizationError, AuthorizationPolicy, Permission
+from .p6_id_lengths import P6IdLengthPolicy, limits_or_defaults
+from .p6_data_limits import (
+    P6DataLimitPolicy,
+    limits_or_defaults as data_limits_for,
+)
 from .p6_role_repository import P6Role, P6RoleRepository, role_tree_order
 
 P6_ROLE_API_VERSION = "p6-role-api.v1"
@@ -50,8 +55,14 @@ def _dto(role: P6Role) -> dict[str, Any]:
 class P6RoleAPI:
     repository: P6RoleRepository
     authorization_policy: AuthorizationPolicy
+    # G57530-01 §4 p. 39: Role ID maximum characters.
+    id_lengths: P6IdLengthPolicy | None = None
+    # G57530-01 §4 p. 38: Role tree maximum levels (G57535-02 p. 566, 1-25).
+    data_limits: P6DataLimitPolicy | None = None
 
-    def _validate_parent(self, role: P6Role) -> None:
+    def _validate_parent(
+        self, role: P6Role, actor_roles: frozenset = frozenset()
+    ) -> None:
         if role.parent_role_id is None:
             return
         items = self.repository.list(
@@ -62,11 +73,17 @@ class P6RoleAPI:
             raise ValueError("ROLE_PARENT_NOT_FOUND")
         seen = {role.role_id}
         cursor = role.parent_role_id
+        depth = 1
         while cursor is not None:
             if cursor in seen:
                 raise ValueError("ROLE_HIERARCHY_CYCLE")
             seen.add(cursor)
             cursor = by_id[cursor].parent_role_id if cursor in by_id else None
+            depth += 1
+        data_limits_for(
+            self.data_limits, role.tenant_id, role.project_id,
+            actor_roles=actor_roles,
+        ).check_depth("role_levels", depth)
 
     def create(self, role: P6Role, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         _scope(role, auth_context)
@@ -79,7 +96,13 @@ class P6RoleAPI:
             # Create must never silently overwrite a stored role. The editor
             # uses PATCH with the expected revision for every change.
             raise ValueError("ROLE_ALREADY_EXISTS")
-        self._validate_parent(role)
+        self._validate_parent(role, auth_context.roles)
+        limits_or_defaults(
+            self.id_lengths,
+            role.tenant_id,
+            role.project_id,
+            actor_roles=auth_context.roles,
+        ).check("role_id", role.role_id)
         return _dto(self.repository.save(role))
 
     def update(self, role: P6Role, *, expected_revision: int, auth_context: AuthorizationContext) -> dict[str, Any]:
@@ -88,7 +111,13 @@ class P6RoleAPI:
         if expected_revision < 1:
             raise ValueError("ROLE_REVISION_REQUIRED")
         role.validate()
-        self._validate_parent(role)
+        self._validate_parent(role, auth_context.roles)
+        limits_or_defaults(
+            self.id_lengths,
+            role.tenant_id,
+            role.project_id,
+            actor_roles=auth_context.roles,
+        ).check("role_id", role.role_id)
         return _dto(self.repository.save(role, expected_revision=expected_revision))
 
     def delete(

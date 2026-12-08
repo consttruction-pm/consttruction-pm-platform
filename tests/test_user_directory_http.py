@@ -91,9 +91,11 @@ def test_users_window_lists_accounts_modules_and_counts(tmp_path: Path) -> None:
         assert set(data["counts"]) == {"engineering", "enterprise"}
         assert data["can_edit_users"] is True
         assert data["current_user_id"] == "preview-admin"
-        # p. 59: the checkbox is off by default, which means the 1-20 rule.
+        # G57530-01 p. 59 prints the password rule for both states and no starting
+        # state; ch. 14 printed p. 72 is the page that says the checkbox is marked by
+        # default, so an unconfigured project reports the 8+alpha+digit rule (D-605).
         assert data["password_policy"] == {
-            "enabled": False,
+            "enabled": True,
             "login_name_max_length": 255,
             "resource_node_max": 5,
         }
@@ -172,8 +174,23 @@ def test_full_account_cycle_through_the_window(tmp_path: Path) -> None:
         assert status == 409, body[:400]
         assert _json(body)["code"] == "USER_REVISION_CONFLICT"
 
-        # The Password button (p. 75). With the policy checkbox clear the guide
-        # allows 1-20 characters, so a short password is accepted here.
+        # The Password button (p. 75). p. 59 allows 1-20 characters only while the
+        # checkbox is clear, and ch. 14 printed p.72 marks it by default, so the test
+        # clears it rather than assuming the shipped state.
+        preferences = _json(_request(runtime.app, "GET", f"{BASE}/preferences", cookie=owner)[1])
+        assert preferences["password_policy_enabled"] is True
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/preferences",
+            body={
+                **preferences,
+                "expected_revision": preferences["revision"],
+                "password_policy_enabled": False,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
         status, body = _request(
             runtime.app,
             "PUT",
@@ -270,8 +287,10 @@ def test_full_account_cycle_through_the_window(tmp_path: Path) -> None:
 
 
 def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> None:
-    """p. 59: "Enable Password Policy ... Password must contain a minimum of eight
-    characters, including one alphabetic and one numeric character"."""
+    """p. 59 sets the rule (password must contain a minimum of eight characters,
+    including one alphabetic and one numeric character) and ch. 14 printed p. 72 adds
+    the starting state: the Enable password policy checkbox is marked by default, and
+    password limitations are not put into effect until the box is marked."""
 
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
     try:
@@ -279,7 +298,8 @@ def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> No
         current = _json(
             _request(runtime.app, "GET", f"{BASE}/preferences", cookie=owner)[1]
         )
-        assert current["password_policy_enabled"] is False
+        # A project nobody has configured yet shows the printed marked default.
+        assert current["password_policy_enabled"] is True
 
         status, body = _request(
             runtime.app,
@@ -549,6 +569,424 @@ def test_validation_and_unknown_ids_answer_with_the_mapped_codes(tmp_path: Path)
             runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
         )
         assert status == 200, body[:400]
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == []
+    finally:
+        runtime.connection.close()
+
+
+DESK = DEMO_USERS_BY_ROLE["admin"]
+
+
+def test_only_an_admin_superuser_maintains_an_admin_superuser_over_http(
+    tmp_path: Path,
+) -> None:
+    """G57530-01 p. 60 at the HTTP boundary (G57535-02 p. 480).
+
+    "Only an Admin Superuser can add, edit, or delete Admin Superusers or change
+    an Admin Superuser's password." The administrator below is deliberately an
+    account that passes the p. 63 Add/Edit/Delete Users gate through the
+    project_admin bridge, so the 403 can only come from the profile-bound rule on
+    p. 60 and not from a missing privilege. The platform owner then performs the
+    same request and succeeds, which is the owner invariant (D-44) proven rather
+    than assumed. Every account this cycle creates is deleted again.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        status, body = _create(
+            runtime, owner, login_name="super.one", personal_name="Super One"
+        )
+        assert status == 200, body[:400]
+        super_id = _json(body)["user"]["user_id"]
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{super_id}/profiles",
+            body={"scope": "global", "profile_id": "sp-global-admin-superuser"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        before = _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"]
+
+        desk = runtime.sessions.create(DESK).session_id
+        for method, path, payload in [
+            ("PUT", f"{BASE}/users/{super_id}", {"personal_name": "Renamed By Desk"}),
+            ("PUT", f"{BASE}/users/{super_id}/password", {"password": "Desk-Reset-1"}),
+            ("PUT", f"{BASE}/users/{super_id}/modules", {"modules": []}),
+            ("DELETE", f"{BASE}/users/{super_id}", None),
+        ]:
+            status, body = _request(
+                runtime.app, method, path, body=payload, cookie=desk
+            )
+            assert status == 403, (method, path, body[:300])
+            refused = _json(body)
+            assert refused["code"] == "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED", (
+                method,
+                path,
+            )
+            assert refused["details"]["user_id"] == super_id
+            assert refused["details"]["actor_user_id"] == DESK.user_id
+            # The desk persona is the same identity the owner leg signs in with,
+            # minus the owner role, so the 403 can only come from the p. 60 rule.
+            assert DESK.user_id == OWNER.user_id
+        # The four attempts moved nothing: same display name, same active flag,
+        # same stored credential, same module rows, same profile rows.
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == before
+
+        # The owner may, because nothing in Administration restricts the owner.
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{super_id}",
+            body={"personal_name": "Renamed By Owner"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assert _json(body)["user"]["personal_name"] == "Renamed By Owner"
+
+        # Back to the empty list the cycle started from.
+        for user_id in (super_id,):
+            status, body = _request(
+                runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
+            )
+            assert status == 200, (user_id, body[:300])
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == []
+    finally:
+        runtime.connection.close()
+
+
+def test_a_project_profile_keyed_on_an_obs_element_over_http(tmp_path: Path) -> None:
+    """G57530-01 pp. 60, 77 at the HTTP boundary.
+
+    "When you assign a project profile to a user, you also associate the project
+    profile with an OBS element/responsible manager", and the procedure is
+    "Double-click the OBS element/responsible manager whose project information you
+    want to allow the user to access ... Double-click the Security Profile field,
+    then select a profile" (p. 77, steps 4-5). The element itself is created
+    through the route that owns it (:file:`/api/projects/<p>/p6/obs-nodes`), so the
+    assignment is answered against real OBS data rather than a fixture, and an
+    element that does not exist is answered as a missing referent (404) rather than
+    as a malformed request. The node is left behind deliberately: the Administration
+    window has no delete verb for OBS elements, and the database is this test's own
+    temporary file. The account is deleted again, as every account here is.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"/api/projects/{PROJECT}/p6/obs-nodes",
+            body={"obs_id": "obs-http-alpha", "code": "OBS-HTTP-ALPHA",
+                  "name": "HTTP Engineering"},
+            cookie=owner,
+        )
+        assert status == 200, (status, body[:400])
+        assert _json(body)["obs_node"]["obs_id"] == "obs-http-alpha"
+
+        status, body = _create(
+            runtime, owner, login_name="obs.assigned", personal_name="OBS Assigned"
+        )
+        assert status == 200, body[:400]
+        user_id = _json(body)["user"]["user_id"]
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-http-alpha",
+                "profile_id": "sp-project-manager-project",
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        assigned = _json(body)
+        assert assigned["obs_id"] == "obs-http-alpha"
+        assert assigned["obs_element"]["name"] == "HTTP Engineering"
+        assert isinstance(assigned["governs_projects"], list)
+        assert "project.schedule_projects" in assigned["effective_privileges"]
+
+        listed = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        row = next(u for u in listed["users"] if u["user_id"] == user_id)
+        assert row["obs_project_profiles"] == [
+            {"obs_id": "obs-http-alpha", "profile_id": "sp-project-manager-project"}
+        ]
+        # The element row is a second key, not a rename of the project one: the
+        # per-project list stays empty because no project row was written.
+        assert row["project_profiles"] == []
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-never-created",
+                "profile_id": "sp-project-manager-project",
+            },
+            cookie=owner,
+        )
+        assert status == 404, (status, body[:300])
+        refused = _json(body)
+        assert refused["code"] == "OBS_ELEMENT_NOT_FOUND"
+        assert refused["details"]["obs_id"] == "obs-never-created"
+        after = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        assert next(u for u in after["users"] if u["user_id"] == user_id) == row
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-http-alpha",
+                "profile_id": "sp-project-manager-project",
+                "remove": True,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:300]
+        cleared = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
+        assert next(
+            u for u in cleared["users"] if u["user_id"] == user_id
+        )["obs_project_profiles"] == []
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
+        )
+        assert status == 200, body[:300]
+        assert _json(
+            _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
+        )["users"] == []
+    finally:
+        runtime.connection.close()
+
+
+def test_the_project_access_tab_reads_back_over_http(tmp_path: Path) -> None:
+    """G57530-01 pp. 59, 60, 75, 77, 78 at the HTTP boundary.
+
+    "On the Project Access tab, click Assign to assign the user to an OBS element
+    (responsible manager), then select an existing project security profile" (p. 59,
+    step 5), and "To remove the user's current access to project information
+    associated with a specific responsible manager, select the manager, then click
+    Remove" (p. 75, step 4). The tab is read through
+    ``GET {ADMIN}/users/<id>/project-access``, against the same composition the
+    deployed Preview runs, so the row the guide describes - element, responsible
+    manager, profile, and the projects the element governs (p. 60) - is checked as the
+    answer an operator would see, not as a store query. The element is created through
+    the route that owns it, and the project names it at creation time, which is
+    Chapter 10's order (p. 84: "Set up the EPS structure and select the responsible
+    manager (OBS name) ... Assign a project profile to the user"). Every account is
+    deleted again and the list is confirmed empty; the element and the project stay in
+    the file, because the Administration window has no delete verb for either and the
+    database is this test's own temporary file.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+
+        status, body = _create(
+            runtime, owner, login_name="pa.manager", personal_name="Parisa Manager"
+        )
+        assert status == 200, body[:400]
+        manager_id = _json(body)["user"]["user_id"]
+        status, body = _create(
+            runtime, owner, login_name="pa.planner", personal_name="Payam Planner"
+        )
+        assert status == 200, body[:400]
+        user_id = _json(body)["user"]["user_id"]
+
+        # p. 77, step 4: the Assign button double-clicks an element that exists.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"/api/projects/{PROJECT}/p6/obs-nodes",
+            body={
+                "obs_id": "obs-tab-alpha",
+                "code": "OBS-TAB-ALPHA",
+                "name": "Tab Engineering",
+                "manager_user_id": manager_id,
+            },
+            cookie=owner,
+        )
+        assert status == 200, (status, body[:400])
+
+        # p. 60: the projects that name the element are the width of the row.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            "/api/projects",
+            body={
+                "project_id": "PRJ-TAB-ALPHA",
+                "name": "Tab Scope",
+                "obs_id": "obs-tab-alpha",
+            },
+            cookie=owner,
+        )
+        assert status in (200, 201), (status, body[:400])
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-tab-alpha",
+                "profile_id": "sp-project-manager-project",
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+
+        status, body = _request(
+            runtime.app,
+            "GET",
+            f"{BASE}/users/{user_id}/project-access",
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        tab = _json(body)
+        assert tab["contract_version"] == "p6-administration-api.v1"
+        assert tab["user"]["personal_name"] == "Payam Planner"
+        assert [row["obs_id"] for row in tab["rows"]] == ["obs-tab-alpha"]
+        row = tab["rows"][0]
+        assert row["element"]["name"] == "Tab Engineering"
+        assert row["page"] == 75
+        # The manager label on the row is the account record, not a typed string.
+        assert row["responsible_manager"] == {
+            "user_id": manager_id,
+            "personal_name": "Parisa Manager",
+        }
+        assert row["profile"]["profile_id"] == "sp-project-manager-project"
+        assert row["governs_projects"] == [
+            {"project_id": "PRJ-TAB-ALPHA", "name": "Tab Scope"}
+        ]
+        assert tab["access"]["mode"] == "project-profiles"
+        assert tab["access"]["accessible_projects"] == ["PRJ-TAB-ALPHA"]
+        assert "obs-tab-alpha" not in [
+            item["obs_id"] for item in tab["elements_without_a_row"]
+        ]
+
+        # p. 78: "unless a user's global profile is Admin Superuser, a user cannot
+        # access project information without a project profile" - so the profile, once
+        # applied, is reported as reaching every project (p. 61).
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={"scope": "global", "profile_id": "sp-global-admin-superuser"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        widened = _json(
+            _request(
+                runtime.app,
+                "GET",
+                f"{BASE}/users/{user_id}/project-access",
+                cookie=owner,
+            )[1]
+        )
+        assert widened["access"]["mode"] == "all-projects"
+        assert widened["access"]["reason"] == "admin-superuser"
+        assert widened["access"]["all_projects"] is True
+        assert "PRJ-TAB-ALPHA" in widened["access"]["accessible_projects"]
+        # The row is a fact about assignments, so it stays listed under the exception.
+        assert [item["obs_id"] for item in widened["rows"]] == ["obs-tab-alpha"]
+
+        # p. 75, step 4: Remove takes the manager out of the tab again.
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-tab-alpha",
+                "profile_id": "sp-project-manager-project",
+                "remove": True,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:300]
+        cleared = _json(
+            _request(
+                runtime.app,
+                "GET",
+                f"{BASE}/users/{user_id}/project-access",
+                cookie=owner,
+            )[1]
+        )
+        assert cleared["rows"] == []
+        assert "obs-tab-alpha" in [
+            item["obs_id"] for item in cleared["elements_without_a_row"]
+        ]
+        # The element row is gone, but p. 78's exception still stands on its own: an
+        # Admin Superuser with no Project Access row reaches every project.
+        assert cleared["access"]["mode"] == "all-projects"
+        assert "PRJ-TAB-ALPHA" in cleared["access"]["accessible_projects"]
+
+        # Take the global profile away as well and the same tab has to answer with the
+        # other half of p. 78: "a user cannot access project information without a
+        # project profile".
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BASE}/users/{user_id}/profiles",
+            body={
+                "scope": "global",
+                "profile_id": "sp-global-admin-superuser",
+                "remove": True,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:300]
+        bare = _json(
+            _request(
+                runtime.app,
+                "GET",
+                f"{BASE}/users/{user_id}/project-access",
+                cookie=owner,
+            )[1]
+        )
+        assert bare["rows"] == []
+        assert bare["access"] == {
+            "mode": "no-project-profile",
+            "reason": "no-assigned-row",
+            "help_page": 78,
+            "decision": "",
+            "all_projects": False,
+            "accessible_projects": [],
+            "project_count": 0,
+        }
+
+        # An account the window has never heard of is a missing referent, not an empty
+        # tab (p. 73 opens the window on an existing user).
+        status, body = _request(
+            runtime.app,
+            "GET",
+            f"{BASE}/users/usr-never-created/project-access",
+            cookie=owner,
+        )
+        assert status == 404, (status, body[:300])
+        assert _json(body)["code"] == "USER_NOT_FOUND"
+
+        for account in (user_id, manager_id):
+            assert (
+                _request(runtime.app, "DELETE", f"{BASE}/users/{account}", cookie=owner)[0]
+                == 200
+            )
         assert _json(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
         )["users"] == []

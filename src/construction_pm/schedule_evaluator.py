@@ -61,6 +61,11 @@ class ScheduleEvaluationResult:
     resource_dependent_placement: ResourceDependentPlacementResult | None = None
     # Explicit schedule-quality findings derived from this exact input/result.
     schedule_check_findings: tuple[ScheduleCheckFinding, ...] = ()
+    # Denominators the Check Schedule report divides its counts by (Help p.34:
+    # targets are percentages of activities or relationships). Counted from the
+    # same immutable input the findings came from, so the report never has to
+    # invent a population in the browser.
+    schedule_check_population: Mapping[str, int] | None = None
 
     @property
     def diagnostics(self) -> tuple[ScheduleDiagnostic, ...]:
@@ -267,6 +272,10 @@ def _evaluate_materialized(
                 schedule_check_findings=evaluate_schedule_checks(
                     source, date_result=result
                 ),
+                schedule_check_population={
+                    "activities": len(source.activities),
+                    "relationships": len(source.relationships),
+                },
             )
 
         activities = source.activities
@@ -312,6 +321,10 @@ def _evaluate_materialized(
             schedule_check_findings=evaluate_schedule_checks(
                 source, time_result=timed_result
             ),
+            schedule_check_population={
+                "activities": len(source.activities),
+                "relationships": len(source.relationships),
+            },
         )
     except ScheduleEvaluationError:
         raise

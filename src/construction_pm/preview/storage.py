@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
+from construction_pm.application.authorization import PLATFORM_OWNER_ROLE
 from construction_pm.application.project_lifecycle import (
     AuthenticatedSession,
     PROJECT_STATUSES,
@@ -74,8 +75,9 @@ DEMO_USERS: tuple[DemoUser, ...] = (
         "admin",
         frozenset({"project_admin"}),
     ),
-    # Enterprise tier persona. The enterprise_admin role is separate from the
-    # project role, exactly as the production Enterprise contract defines it.
+    # Enterprise reporting persona. CUBI-ARCH-ROLE-001: enterprise_admin is only a
+    # legacy synonym of the Engineering project_admin role, never a second role
+    # model, so the persona carries both tokens while older sessions resolve.
     DemoUser(
         "preview-enterprise",
         "Enterprise administrator",
@@ -102,6 +104,18 @@ DEMO_USER_IDS: tuple[str, ...] = tuple(user.user_id for user in DEMO_USERS)
 # The newcomer stays outside so its first-run state is genuine.
 DEMO_PROJECT_MEMBER_USER_IDS: tuple[str, ...] = tuple(
     user.user_id for user in DEMO_USERS if user.role != "newcomer"
+)
+
+# CUBI-ARCH-ROLE-001 / D-44: the platform owner role is not a demo persona. It is
+# reachable only through the token-gated private staging login, so a public visitor
+# can never select it, and a reviewer can still witness the owner's real authority
+# (all projects, no membership, no grant, no Permission Matrix ceiling).
+PRIVATE_OWNER_USER = DemoUser(
+    "preview-owner",
+    "Platform owner (staging verification)",
+    "مالک پلتفرم ( راستی‌آزمایی استیجینگ )",
+    "owner",
+    frozenset({PLATFORM_OWNER_ROLE}),
 )
 
 
@@ -680,8 +694,16 @@ class PreviewStore:
         user_ids: Iterable[str],
         *,
         commit: bool = True,
-    ) -> None:
+    ) -> int:
+        """Insert the Project Access rows, counting the ones that were new.
+
+        ``INSERT OR IGNORE`` makes a repeat Assign a no-op (G57530-01 printed
+        p. 77 adds one row per element), and the count lets the route tell a real
+        assignment from a click on an account that was already on the project.
+        """
+
         owns_transaction = not self.connection.in_transaction
+        added = 0
         for user_id in sorted(set(user_ids)):
             if not isinstance(user_id, str) or not user_id.strip():
                 continue
@@ -690,8 +712,40 @@ class PreviewStore:
                 "(tenant_id, project_id, user_id) VALUES (?,?,?)",
                 (tenant_id, project_id, user_id),
             )
+            added += max(0, int(self.connection.execute("SELECT changes()").fetchone()[0]))
         if owns_transaction:
             self.connection.commit()
+        return added
+
+    def remove_members(
+        self,
+        tenant_id: str,
+        project_id: str,
+        user_ids: Iterable[str],
+        *,
+        commit: bool = True,
+    ) -> int:
+        """Drop the Project Access rows that hand a project to these accounts.
+
+        Returns how many memberships disappeared, so the route can tell an
+        administrator a real removal from a no-op (G57530-01 printed p. 77,
+        where the tab's Remove button deletes the access row).
+        """
+
+        owns_transaction = not self.connection.in_transaction
+        removed = 0
+        for user_id in sorted(set(user_ids)):
+            if not isinstance(user_id, str) or not user_id.strip():
+                continue
+            cursor = self.connection.execute(
+                "DELETE FROM preview_project_member "
+                "WHERE tenant_id=? AND project_id=? AND user_id=?",
+                (tenant_id, project_id, user_id),
+            )
+            removed += max(0, int(cursor.rowcount or 0))
+        if owns_transaction and commit:
+            self.connection.commit()
+        return removed
 
     def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
         rows = self.connection.execute(
@@ -1646,6 +1700,7 @@ __all__ = [
     "DEMO_USERS_BY_ROLE",
     "DEMO_USER_IDS",
     "DemoUser",
+    "PRIVATE_OWNER_USER",
     "PREVIEW_APPLICATION_ID",
     "PREVIEW_SEED_VERSION",
     "PREVIEW_SESSION_TTL",

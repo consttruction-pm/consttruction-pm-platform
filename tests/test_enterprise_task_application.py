@@ -168,11 +168,27 @@ def test_idempotent_create_retry_returns_original_task(service):
     assert second == first
 
 
-def test_enterprise_access_requires_explicit_session_entitlement(service):
+def test_enterprise_roles_come_from_the_engineering_model(service):
+    # CUBI-ARCH-ROLE-001: project_admin is the Engineering administrator and is
+    # entitled to Enterprise access; no separate enterprise_* grant is required.
+    service._lifecycle.sessions["engineering-admin-session"] = SimpleNamespace(
+        user_id="engineering-admin",
+        tenant_id="tenant-a",
+        roles=frozenset({"project_admin"}),
+    )
+    assert service.list_tasks("engineering-admin-session") == ()
+    stored = service.create_task(
+        "engineering-admin-session",
+        {"title": "Engineering admin task"},
+        idempotency_key="engineering-admin-create",
+    )
+    assert stored.task.title == "Engineering admin task"
+
+    # A role outside the Engineering vocabulary still gets nothing.
     service._lifecycle.sessions["unentitled-session"] = SimpleNamespace(
         user_id="unentitled",
         tenant_id="tenant-a",
-        roles=frozenset({"project_admin"}),
+        roles=frozenset({"project_manager"}),
     )
     with pytest.raises(EnterpriseTaskAuthorizationError, match="ENTERPRISE_ACCESS_DENIED"):
         service.list_tasks("unentitled-session")

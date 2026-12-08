@@ -62,6 +62,9 @@ from construction_pm.p6_cost_account_api import P6CostAccountAPI
 from construction_pm.project_checkout import ProjectCheckoutLease
 from construction_pm.p6_obs_api import P6OBSNodeAPI
 from construction_pm.p6_financial_period_api import P6FinancialPeriodAPI
+from construction_pm.p6_financial_period_calendar_api import (
+    P6FinancialPeriodCalendarAPI,
+)
 from construction_pm.p6_issue_api import P6IssueAPI
 from construction_pm.p6_activity_step_api import P6ActivityStepReadAPI
 from construction_pm.document_api import DocumentAPI
@@ -71,6 +74,9 @@ from construction_pm.risk_api import RiskAPI
 from construction_pm.report_api import ReportAPI
 from construction_pm.project_closeout import ProjectCloseoutAPI
 from construction_pm.administration_api import AdministrationAPI
+from construction_pm.p6_id_lengths import P6IdLengthPolicy
+from construction_pm.p6_data_limits import P6DataLimitPolicy
+from construction_pm.p6_time_periods import P6TimePeriodPolicy
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
 from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
@@ -171,6 +177,7 @@ def build_project_lifecycle_wsgi_app(
     p6_cost_account_api: P6CostAccountAPI | None = None,
     p6_obs_node_api: P6OBSNodeAPI | None = None,
     p6_financial_period_api: P6FinancialPeriodAPI | None = None,
+    p6_financial_period_calendar_api: P6FinancialPeriodCalendarAPI | None = None,
     p6_issue_api: P6IssueAPI | None = None,
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
@@ -184,6 +191,18 @@ def build_project_lifecycle_wsgi_app(
     report_api: ReportAPI | None = None,
     closeout_api: ProjectCloseoutAPI | None = None,
     administration_api: AdministrationAPI | None = None,
+    # G57530-01 §4 p. 39: Admin Preferences, ID Lengths tab. The policy
+    # reads the stored row per write, so a saved maximum applies to the
+    # next added or edited code.
+    id_lengths_policy: P6IdLengthPolicy | None = None,
+    # G57530-01 §4 pp. 38-39: the Data Limits tab ceilings, from the same
+    # preferences row. Optional, because a composition built without it keeps the
+    # tab's widest ceiling rather than refusing to start.
+    data_limits_policy: P6DataLimitPolicy | None = None,
+    # G57530-01 §4 p. 39: the Time Periods tab, which decides whether a
+    # versioned calendar or the tab's own factors convert a non-hourly rate.
+    # Optional, because a composition built without it keeps the calendar.
+    time_periods_policy: P6TimePeriodPolicy | None = None,
     exchange_api: ExchangeAPI | None = None,
     central_audit_api: CentralAuditAPI | None = None,
     central_audit_recorder: CentralAuditRecorder | None = None,
@@ -264,6 +283,7 @@ def build_project_lifecycle_wsgi_app(
             calendar_snapshot_repository=resource_calendar_snapshot_repository,
             calendar_exception_repository=resource_calendar_exception_repository,
             calendar_work_hours_repository=resource_calendar_work_hours_repository,
+            time_periods_policy=time_periods_policy,
         )
     provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=snapshot_repository,
@@ -363,6 +383,7 @@ def build_project_lifecycle_wsgi_app(
             activity_master_repository,
             authorization_policy,
             checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
     )
     if (
@@ -393,6 +414,8 @@ def build_project_lifecycle_wsgi_app(
             wbs_master_repository,
             authorization_policy,
             checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
     )
     relationship_api = (
@@ -468,6 +491,7 @@ def build_project_lifecycle_wsgi_app(
         p6_cost_account_api=p6_cost_account_api,
         p6_obs_node_api=p6_obs_node_api,
         p6_financial_period_api=p6_financial_period_api,
+        p6_financial_period_calendar_api=p6_financial_period_calendar_api,
         p6_issue_api=p6_issue_api,
         p6_activity_step_api=p6_activity_step_api,
         document_api=document_api,

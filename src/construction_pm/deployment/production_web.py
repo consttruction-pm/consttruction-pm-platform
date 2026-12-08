@@ -24,6 +24,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 
+from ..application.authorization import (
+    ENGINEERING_READ_ROLES,
+    PLATFORM_OWNER_ROLE,
+    unified_roles,
+)
 from ..identity_session import (
     CSRF_COOKIE_NAME,
     CSRF_HEADER_NAME,
@@ -59,7 +64,10 @@ CUBI_ENTERPRISE_PREFIX = CUBI_PATH + "/enterprise"
 # Administration document (/admin); every other authenticated account is sent
 # back to the Personal Workbench, where the environment is chosen.
 PLATFORM_OWNER_ROLE = "global_admin"
-ENTERPRISE_ACCESS_ROLES = frozenset(
+# One role authority (CUBI-ARCH-ROLE-001): an Engineering role is the Enterprise
+# entitlement. The legacy enterprise_* names stay accepted for stored sessions
+# and are translated by unified_roles.
+ENTERPRISE_ACCESS_ROLES = ENGINEERING_READ_ROLES | frozenset(
     {"enterprise_admin", "enterprise_user", "enterprise_viewer", PLATFORM_OWNER_ROLE}
 )
 API_PREFIX = "/api/"

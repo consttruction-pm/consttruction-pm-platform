@@ -1,10 +1,10 @@
 {
   "contract": "cubi-window-tabs-v26.v1",
-  "baseUrl": "http://127.0.0.1:41787",
+  "baseUrl": "http://127.0.0.1:51579",
   "project": "preview-rps-01",
-  "gitHead": "0121d9d1f89015455a10d284a3eed47b3a486e5d",
-  "testedCodeSha": "0121d9d1",
-  "capturedAt": "2026-11-13T09:48:46.086Z",
+  "gitHead": "ee8ab97f637121f298b79b2844527edd9dfd58ab",
+  "testedCodeSha": "ee8ab97f637121f298b79b2844527edd9dfd58ab",
+  "capturedAt": "2026-12-07T23:11:48.781Z",
   "scenarios": [
     {
       "order": [
@@ -15,7 +15,7 @@
       "id": "01",
       "name": "the default tab set has one active tab and no duplicates",
       "status": "pass",
-      "at": "2026-11-13T09:48:48.953Z"
+      "at": "2026-12-07T23:11:57.288Z"
     },
     {
       "order": [
@@ -25,7 +25,7 @@
       "id": "02",
       "name": "re-opening the active window does not duplicate its tab",
       "status": "pass",
-      "at": "2026-11-13T09:48:50.236Z"
+      "at": "2026-12-07T23:11:59.513Z"
     },
     {
       "activeMenu": "project",
@@ -36,7 +36,7 @@
       "id": "03",
       "name": "clicking a tab switches the active window without reordering",
       "status": "pass",
-      "at": "2026-11-13T09:48:50.786Z"
+      "at": "2026-12-07T23:12:00.338Z"
     },
     {
       "opened": [
@@ -51,7 +51,7 @@
       "id": "04",
       "name": "opening a third window appends a tab and closing a non-active tab keeps the active one",
       "status": "pass",
-      "at": "2026-11-13T09:48:52.677Z"
+      "at": "2026-12-07T23:12:03.155Z"
     },
     {
       "before": [
@@ -69,7 +69,7 @@
       "id": "05",
       "name": "keyboard reorder moves a tab and survives a full reload",
       "status": "pass",
-      "at": "2026-11-13T09:48:55.178Z"
+      "at": "2026-12-07T23:12:07.029Z"
     },
     {
       "before": [
@@ -83,7 +83,7 @@
       "id": "06",
       "name": "pointer drag reorder moves the first tab onto the second",
       "status": "pass",
-      "at": "2026-11-13T09:48:55.911Z"
+      "at": "2026-12-07T23:12:08.041Z"
     },
     {
       "active": "reports",
@@ -97,7 +97,7 @@
       "id": "07",
       "name": "unsaved edits mark only the active tab and closing it asks before discarding",
       "status": "pass",
-      "at": "2026-11-13T09:48:57.437Z"
+      "at": "2026-12-07T23:12:10.014Z"
     },
     {
       "order": [
@@ -106,7 +106,7 @@
       "id": "08",
       "name": "the last open window has no close control",
       "status": "pass",
-      "at": "2026-11-13T09:48:57.535Z"
+      "at": "2026-12-07T23:12:10.217Z"
     },
     {
       "before": [
@@ -123,7 +123,7 @@
       "id": "09",
       "name": "tab set, order and active window are restored after a full reload",
       "status": "pass",
-      "at": "2026-11-13T09:49:02.045Z"
+      "at": "2026-12-07T23:12:17.105Z"
     },
     {
       "order": [
@@ -139,7 +139,7 @@
       "id": "10",
       "name": "Persian right-to-left tabs fit 1280x720 without overflow",
       "status": "pass",
-      "at": "2026-11-13T09:49:03.681Z"
+      "at": "2026-12-07T23:12:19.109Z"
     },
     {
       "writes": 3,
@@ -147,7 +147,7 @@
       "id": "11",
       "name": "no schedule write is issued while tabs are managed",
       "status": "pass",
-      "at": "2026-11-13T09:49:03.682Z"
+      "at": "2026-12-07T23:12:19.109Z"
     }
   ],
   "screenshots": [
@@ -166,20 +166,20 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-13T09:49:03.682Z",
+  "finishedAt": "2026-12-07T23:12:19.110Z",
   "status": "passed",
   "writes": [
     {
       "method": "POST",
-      "url": "http://127.0.0.1:41787/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:51579/api/projects/preview-rps-01/open"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:41787/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:51579/api/projects/preview-rps-01/open"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:41787/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:51579/api/projects/preview-rps-01/open"
     }
   ]
 }

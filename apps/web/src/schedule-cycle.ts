@@ -116,6 +116,84 @@ function scheduleRunCacheKey(context: ProjectContext): string {
   return context.tenant_id + ":" + context.project_id + ":" + context.revision;
 }
 
+/**
+ * One authoritative schedule calculation, shared by the Schedule run panel and
+ * by Tools > Check Schedule so a check never analyses a different snapshot than
+ * the one the user scheduled. The path is the one the platform already owns:
+ * session → published snapshot → `/api/v1/schedule/query`.
+ */
+export type AuthoritativeScheduleRun = {
+  snapshotId: string;
+  snapshotHash: string;
+  data: Record<string, unknown>;
+  /** Activities the calculation answered for; the population for a percentage. */
+  activityCount: number;
+};
+
+export async function runAuthoritativeSchedule(
+  transport: ApiTransport,
+  context: ProjectContext,
+  locale: string,
+): Promise<AuthoritativeScheduleRun> {
+  const sessionResult = await transport.get<SessionInfo>("/api/session", context);
+  if (!sessionResult.ok || !sessionResult.data.user_id) {
+    throw new Error(sessionResult.ok ? "SESSION_USER_REQUIRED" : sessionResult.error.code);
+  }
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const snapshotResult = await transport.post<Record<string, string>, PublishedSnapshot>(
+    `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/snapshots`,
+    { contract_version: "p6-schedule-snapshot-api.v1", timezone },
+    context,
+    crypto.randomUUID(),
+  );
+  if (!snapshotResult.ok) throw new Error(snapshotResult.error.code);
+  const queryPayload = {
+    contract_version: "schedule-query.v1",
+    query_id: crypto.randomUUID(),
+    scope: { tenant_id: context.tenant_id, project_id: context.project_id, project_revision: context.revision },
+    requested_by: sessionResult.data.user_id,
+    query_text: "Show calculated schedule facts for this saved project snapshot.",
+    kind: "fact",
+    language: locale,
+    constraints: { snapshot_id: snapshotResult.data.snapshot_id },
+  };
+  const queryResult = await transport.post<typeof queryPayload, ScheduleQueryResult>(
+    "/api/v1/schedule/query", queryPayload, context, crypto.randomUUID(),
+  );
+  if (!queryResult.ok) throw new Error(queryResult.error.code);
+  const queryData = queryResult.data;
+  if (queryData.error) throw new Error(queryData.error.code ?? queryData.error.message ?? "SCHEDULE_QUERY_FAILED");
+  const data = queryData.answer?.data ?? queryData.data ?? queryData as unknown as Record<string, unknown>;
+  const record: ScheduleRunCacheRecord = {
+    snapshot_id: snapshotResult.data.snapshot_id,
+    snapshot_hash: snapshotResult.data.snapshot_hash,
+    data,
+  };
+  scheduleRunResults.set(scheduleRunCacheKey(context), record);
+  return {
+    snapshotId: record.snapshot_id,
+    snapshotHash: record.snapshot_hash,
+    data,
+    activityCount: Object.keys(extractAuthoritativeScheduleFacts(data)?.activities ?? {}).length,
+  };
+}
+
+/** The last calculation this project answered with, if any. */
+export function cachedAuthoritativeScheduleRun(context: ProjectContext): AuthoritativeScheduleRun | null {
+  const cached = scheduleRunResults.get(scheduleRunCacheKey(context));
+  if (!cached) return null;
+  return {
+    snapshotId: cached.snapshot_id,
+    snapshotHash: cached.snapshot_hash,
+    data: cached.data,
+    activityCount: Object.keys(extractAuthoritativeScheduleFacts(cached.data)?.activities ?? {}).length,
+  };
+}
+
+export function dropCachedScheduleRun(context: ProjectContext): void {
+  scheduleRunResults.delete(scheduleRunCacheKey(context));
+}
+
 function extractAuthoritativeScheduleFacts(value: unknown): AuthoritativeScheduleFacts | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -183,6 +261,14 @@ export type ScheduleCheck = {
   snapshotHash: string;
   calculationRunIdentity: string;
   scope: { projectId: string; projectRevision: number };
+  /**
+   * Denominators the Check Schedule report divides by (Help p.34: targets are
+   * percentages of activities or relationships). Zero when the server that
+   * answered is older than the population field.
+   */
+  population: { activities: number; relationships: number };
+  /** False when the answering server predates the population field. */
+  populationExposed: boolean;
   total: number;
   counts: { error: number; warning: number; info: number };
   rules: ScheduleCheckRule[];
@@ -271,6 +357,17 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
     calculationRunIdentity:
       typeof block.calculation_run_identity === "string" ? block.calculation_run_identity : "",
     scope: { projectId: scope.project_id, projectRevision },
+    // A server older than the population field answers without one; zero means
+    // "not exposed" rather than "empty project", and the report says so.
+    population: (() => {
+      const raw = block.population;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { activities: 0, relationships: 0 };
+      const entry = raw as Record<string, unknown>;
+      const count = (value: unknown): number =>
+        typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+      return { activities: count(entry.activities), relationships: count(entry.relationships) };
+    })(),
+    populationExposed: Boolean(block.population && typeof block.population === "object" && !Array.isArray(block.population)),
     total: readNonNegativeInteger(counts.total, "INVALID_SCHEDULE_CHECK_COUNTS"),
     counts: {
       error: readNonNegativeInteger(counts.ERROR, "INVALID_SCHEDULE_CHECK_COUNTS"),
@@ -1127,38 +1224,10 @@ function mountRunPanel(
     status.textContent = labels.running;
     resultPanel.innerHTML = "";
     try {
-      const sessionResult = await transport.get<SessionInfo>("/api/session", context);
-      if (!sessionResult.ok || !sessionResult.data.user_id) throw new Error(sessionResult.ok ? "SESSION_USER_REQUIRED" : sessionResult.error.code);
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const snapshotResult = await transport.post<Record<string, string>, PublishedSnapshot>(
-        `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/snapshots`,
-        { contract_version: "p6-schedule-snapshot-api.v1", timezone },
-        context,
-        crypto.randomUUID(),
-      );
-      if (!snapshotResult.ok) throw new Error(snapshotResult.error.code);
-      const queryPayload = {
-        contract_version: "schedule-query.v1",
-        query_id: crypto.randomUUID(),
-        scope: { tenant_id: context.tenant_id, project_id: context.project_id, project_revision: context.revision },
-        requested_by: sessionResult.data.user_id,
-        query_text: "Show calculated schedule facts for this saved project snapshot.",
-        kind: "fact",
-        language: locale,
-        constraints: { snapshot_id: snapshotResult.data.snapshot_id },
-      };
-      const queryResult = await transport.post<typeof queryPayload, ScheduleQueryResult>(
-        "/api/v1/schedule/query", queryPayload, context, crypto.randomUUID(),
-      );
-      if (!queryResult.ok) throw new Error(queryResult.error.code);
-      const queryData = queryResult.data;
-      if (queryData.error) throw new Error(queryData.error.code ?? queryData.error.message ?? "SCHEDULE_QUERY_FAILED");
-      const data = queryData.answer?.data ?? queryData.data ?? queryData as unknown as Record<string, unknown>;
+      const run = await runAuthoritativeSchedule(transport, context, locale);
       status.textContent = "";
-      const cacheRecord = { snapshot_id: snapshotResult.data.snapshot_id, snapshot_hash: snapshotResult.data.snapshot_hash, data };
-      scheduleRunResults.set(scheduleRunCacheKey(context), cacheRecord);
-      renderScheduleRunResult(resultPanel, cacheRecord, labels);
-      const facts = extractAuthoritativeScheduleFacts(data);
+      renderScheduleRunResult(resultPanel, { snapshot_id: run.snapshotId, snapshot_hash: run.snapshotHash, data: run.data }, labels);
+      const facts = extractAuthoritativeScheduleFacts(run.data);
       if (facts) onScheduleFacts?.(facts);
     } catch (error) {
       status.textContent = `${labels.runFailed} (${error instanceof Error ? error.message : "SCHEDULE_RUN_FAILED"})`;

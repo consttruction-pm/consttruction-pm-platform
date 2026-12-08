@@ -471,6 +471,13 @@ export const ADMIN_ROLE_KEYS: readonly AdminRoleKey[] = [
   "test_user",
 ];
 
+// D-59: the owner role is described in the catalogue but never offered as a
+// workflow choice. The server refuses it too; this list only keeps the UI from
+// submitting a request that cannot succeed.
+export const ASSIGNABLE_ADMIN_ROLE_KEYS: readonly AdminRoleKey[] = ADMIN_ROLE_KEYS.filter(
+  (role) => role !== "global_admin",
+);
+
 export function roleLabel(locale: string, role: AdminRoleKey): string {
   const labels = adminLabels(locale);
   return labels.roles[role] ?? labels.roles.guest;
@@ -614,6 +621,7 @@ export function buildCreateUserInput(form: CreateUserForm): Record<string, unkno
   const tenant = form.tenantId.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(tenant)) throw new Error("TENANT_INVALID");
   if (!form.roles.length) throw new Error("ROLES_REQUIRED");
+  if (form.roles.includes("global_admin")) throw new Error("GLOBAL_ADMIN_NOT_ASSIGNABLE");
   if (!/^[a-z]{2}(-[A-Z]{2})?$/.test(form.locale)) throw new Error("LOCALE_INVALID");
   const isTest = form.isTestUser || tenant.startsWith("test-");
   if (isTest && !tenant.startsWith("test-")) throw new Error("TEST_USER_REQUIRES_TEST_TENANT");
@@ -677,7 +685,10 @@ export function renderUserRows(locale: string, users: readonly AdminUser[]): str
       const activeAction = user.active
         ? `<button type="button" data-admin-action="disable" data-user-id="${escapeHtml(user.user_id)}">${escapeHtml(labels.disable)}</button>`
         : `<button type="button" data-admin-action="enable" data-user-id="${escapeHtml(user.user_id)}">${escapeHtml(labels.enable)}</button>`;
-      const roleBoxes = ADMIN_ROLE_KEYS.map(
+      const ownerBox = user.role_keys.includes("global_admin")
+        ? `<label class="cp-admin-role"><input type="checkbox" name="role" value="global_admin" checked disabled /> ${escapeHtml(roleLabel(locale, "global_admin"))}</label>`
+        : "";
+      const roleBoxes = ownerBox + ASSIGNABLE_ADMIN_ROLE_KEYS.map(
         (role) =>
           `<label class="cp-admin-role"><input type="checkbox" name="role" value="${role}"${
             user.role_keys.includes(role) ? " checked" : ""
@@ -711,7 +722,7 @@ export function renderUserRows(locale: string, users: readonly AdminUser[]): str
 
 export function renderCreateUserForm(locale: string): string {
   const labels = adminLabels(locale);
-  const options = ADMIN_ROLE_KEYS.map(
+  const options = ASSIGNABLE_ADMIN_ROLE_KEYS.map(
     (role) => `<option value="${escapeHtml(role)}">${escapeHtml(roleLabel(locale, role))}</option>`,
   ).join("");
   return `<section class="cp-admin-create" aria-label="${escapeHtml(labels.createUser)}">

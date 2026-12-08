@@ -612,6 +612,77 @@ def test_preferences_view_currency_validates_the_code() -> None:
         raise AssertionError(f"accepted {value!r}")
 
 
+def test_preferences_put_without_the_key_keeps_the_view_currency(
+    tmp_path: Path,
+) -> None:
+    """An omitted ``view_currency`` means "no control", not "switch to base".
+
+    The web client drops the key when the caller's dialog has no §6 display
+    choice (``workspace-administration.ts``) and sends ``""`` when the
+    administrator picks the base currency, so the route has to tell those two
+    payloads apart. Treating the absent key as an empty selection silently wipes
+    a display currency the administrator chose in Admin, Currencies.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{BASE}/currencies",
+            body={**_currency(), "idempotency_key": "cur-omitted"},
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:400]
+        _use_view_currency(runtime, admin.session_id, "EUR")
+
+        def read() -> dict:
+            return json.loads(
+                _request(
+                    runtime.app,
+                    "GET",
+                    f"{BASE}/preferences",
+                    cookie=admin.session_id,
+                )[1]
+            )
+
+        def save(payload: dict) -> None:
+            status, body = _request(
+                runtime.app,
+                "PUT",
+                f"{BASE}/preferences",
+                body={
+                    **payload,
+                    "expected_revision": _preferences_revision(
+                        runtime, admin.session_id
+                    ),
+                },
+                cookie=admin.session_id,
+            )
+            assert status == 200, body[:400]
+
+        # A caller with no view-currency control: the key is never in the body.
+        save(
+            {
+                "currency": "USD",
+                "unit_of_measure": "hour",
+                "date_display": "gregorian",
+                "decimal_places": 2,
+                "fiscal_year_start_month": 1,
+                "wbs_category_name": "Project Phase",
+            }
+        )
+        assert read()["unit_of_measure"] == "hour"
+        assert read()["view_currency"] == "EUR"
+
+        # The explicit empty choice still means "display in the base currency".
+        save({**read(), "view_currency": ""})
+        assert read()["view_currency"] == ""
+    finally:
+        runtime.close()
+
+
 def test_conversion_round_trips_the_guide_example() -> None:
     euro = AdminCurrency(
         tenant_id="T",
@@ -689,8 +760,10 @@ def test_sqlite_initialize_converges_an_older_preferences_table(
     assert store.read_preferences("T", "P").view_currency == ""
     # Migration step 33 only reaches Postgres, so a stored SQLite database from
     # before the Admin Users window has no flag column either. Reading it must
-    # converge to the guide's clear default (p. 59) instead of failing.
-    assert store.read_preferences("T", "P").password_policy_enabled is False
+    # converge to the printed default of the checkbox - ch.14 printed p.72: "The
+    # Enable password policy checkbox is marked by default" - instead of failing. A
+    # database that predates the column never had the choice to make.
+    assert store.read_preferences("T", "P").password_policy_enabled is True
     try:
         store.create_currency(
             AdminCurrency(

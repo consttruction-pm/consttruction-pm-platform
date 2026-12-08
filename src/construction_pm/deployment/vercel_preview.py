@@ -196,12 +196,13 @@ class VercelPreviewApplication:
             return start_response(status, resolved)
 
         if path == "/api/admin/dashboard":
-            # The fixture-backed demo runtime has no real global-admin
-            # identity or tenant administration data. Report a definite
-            # denial (not 404/unknown), so non-owner demo personas never see
-            # an unverified Global Administration card.
+            # The fixture-backed demo runtime mounts no administration
+            # service, so it cannot evaluate an authorization decision at all.
+            # A 403 would claim the caller is not the owner — untrue, and it
+            # contradicts the workbench rule that only a real server denial is a
+            # denial. Report the missing capability instead (CUBI-ARCH-ROLE-001).
             return _json_response(
-                capture, 403, {"code": "GLOBAL_ADMIN_REQUIRED"}
+                capture, 503, {"code": "GLOBAL_ADMINISTRATION_NOT_MOUNTED"}
             )
         return self.application(scoped, capture)
 

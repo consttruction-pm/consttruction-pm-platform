@@ -7,7 +7,28 @@ import {
   readPageSetupForm,
   type PageSetup,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import {
+  defaultScheduleCheckSettings,
+  isScheduleCheckTab,
+  readScheduleCheckAction,
+  readScheduleCheckForm,
+  type ScheduleCheckAction,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckSettings,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
+import {
+  REPORT_WIZARD_STEPS,
+  defaultReportWizardDraft,
+  isReportWizardStep,
+  readReportWizardAction,
+  readReportWizardForm,
+  type ReportWizardAction,
+  type ReportWizardDialogState,
+  type ReportWizardDraft,
+  type ReportWizardStep,
+} from "./workspace-report-wizard.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -158,6 +179,12 @@ export type DesktopCommand =
   // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
   // paper the printed layout goes on.
   | "dialog.page-setup"
+  // Help p.34 + the Tools toolbar row: Tools > Check Schedule opens the Check
+  // Schedule parameter sheet, whose Check Schedule button runs the analysis.
+  | "dialog.check-schedule"
+  // Help p.16 Alt-T, W: Tools > Report Wizard walks the report contract's own
+  // catalogue - subject, fields, filter, title - and stores the definition.
+  | "dialog.report-wizard"
   | "help.shortcuts"
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
@@ -322,6 +349,14 @@ export type DesktopShellState = {
    * `@page` style the browser print pass reads.
    */
   pageSetup?: PageSetup;
+  /**
+   * Tools > Check Schedule sheet state (Help p.34): the parameters the user
+   * configured, the projects usable as a source, and the last report the host
+   * produced. The shell only renders it; the host owns the analysis.
+   */
+  scheduleCheck?: ScheduleCheckDialogState | null;
+  /** Report Wizard dialog state; the host owns the catalogue load and the store. */
+  reportWizard?: ReportWizardDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -334,6 +369,34 @@ export type DesktopShellHandlers = {
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
   /** Page Setup form applied: the host stores it and re-applies the print rules. */
   onPageSetup?: (setup: PageSetup) => void;
+  /**
+   * Check Schedule submit. `action` is the pressed button's value: "run" runs
+   * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
+   * the source project's sheet and "report" downloads the produced report.
+   */
+  onScheduleCheck?: (
+    action: ScheduleCheckAction,
+    payload: {
+      settings: ScheduleCheckSettings;
+      tab: ScheduleCheckTab;
+      copyFromProjectId: string;
+      reportFileName: string;
+      overwrite: boolean;
+    },
+  ) => void;
+  /**
+   * Report Wizard submit or in-dialog edit. `action` is the pressed control:
+   * "step" moves between the Help prompts, "column-*" edits the ordered field
+   * list, "modify" loads a stored report, "run" reads real rows back, "finish"
+   * stores the definition. `draft` is always the form read back against the
+   * declared catalogue, so a typed title is never lost by a re-render.
+   */
+  onReportWizard?: (
+    action: ReportWizardAction,
+    payload: { draft: ReportWizardDraft; step?: ReportWizardStep; column?: string; targetReportId?: string },
+  ) => void;
+  /** A dialog is about to be shown; the host uses this to fetch what it renders. */
+  onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
   onHome?: () => void;
   /** Persisted catalog overrides; the shell never writes browser storage itself. */
@@ -399,6 +462,7 @@ const REASONS = {
   noWbs: { en: "Create a WBS element before adding activities", fa: "پیش از افزودن فعالیت، یک عنصر WBS بسازید" },
   noWbsGroup: { en: "Group the activity table by WBS to use hierarchy commands", fa: "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید" },
   noSelection: { en: "Select an activity in the grid first", fa: "ابتدا یک فعالیت را در جدول انتخاب کنید" },
+  activities: { en: "Check Schedule analyses the Activities window's saved activities; load them first", fa: "بررسی زمان‌بندی فعالیت‌های ذخیره‌شدهٔ پنجرهٔ فعالیت‌ها را تحلیل می‌کند؛ ابتدا آن‌ها را بارگذاری کنید" },
   noActivities: { en: "Load activities in the Activities window first", fa: "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید" },
   noMultiSelection: { en: "Select at least two activities to unlink", fa: "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید" },
   noRelationships: { en: "This project has no persisted relationships to draw", fa: "این پروژه رابطهٔ ذخیره‌شده‌ای برای ترسیم ندارد" },
@@ -436,7 +500,26 @@ const REASONS = {
   // progress-entry surface - so their rows open those pages instead of carrying a
   // reason the product contradicts.
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
-  reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
+  // CB-15: the blanket "reports are not available" reason stopped being true the
+  // moment the Report Wizard was wired to `p6-report-api.v1` - definitions are
+  // stored, runs return rows and export writes a file. What is genuinely missing
+  // is the *group* and *batch* half of Help's Tools > Reports flyout: the report
+  // contract has no group field and no group or batch route (grep for "group" and
+  // "batch" across report_api.py, report_persistence.py, report_parameters.py and
+  // the report routes in http/project_lifecycle_routes.py returns nothing), and a
+  // batch needs the scheduler, which this line does not touch.
+  reportGroups: {
+    en: "Report groups have no stored contract: the report API defines no group field and serves no group route",
+    fa: "گروه‌های گزارش قرارداد ذخیره‌ای ندارند: API گزارش هیچ فیلد گروهی ندارد و مسیر گروه ارائه نمی‌شود",
+  },
+  reportBatches: {
+    en: "Batch reports need a report schedule queue, which this deployment does not run",
+    fa: "گزارش‌های دسته‌ای به صف زمان‌بندی گزارش نیاز دارند که در این محیط اجرا نمی‌شود",
+  },
+  publishLayouts: {
+    en: "Publishing writes to an external target; this deployment exposes no publishing endpoint",
+    fa: "انتشار به یک مقصد بیرونی می‌نویسد؛ این محیط هیچ پایانهٔ انتشار ارائه نمی‌دهد",
+  },
   // G57530-01 §6 pp. 52-53 shipped as the currencies tab of this same window, so
   // the Currencies reason left the table the way the Categories and Users rows did.
 } satisfies Record<string, LocalizedLabel>;
@@ -554,6 +637,17 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "project.predecessors": "o", // CUBI
   // Tools (Alt+T)
   "tools.reports": "p", // Help: Reports
+  // Help p.16 gives the Reports flyout its own letters (Alt-T, P then P/G/B) and
+  // reuses Alt-T, P for Publish, whose children are P/A/T. The collision is in
+  // the source, so the second parent keeps its declared letter and the shell's
+  // first-free-label-letter fallback only moves rows that would truly clash.
+  "tools.reports.window": "p", // Help: Alt-T, P, P
+  "tools.reports.groups": "g", // Help: Alt-T, P, G
+  "tools.reports.batch": "b", // Help: Alt-T, P, B
+  "tools.publish": "u", // CUBI: Help gives Publish the same p as Reports
+  "tools.publish.site": "p", // Help: Alt-T, P, P under Publish
+  "tools.publish.activity-layouts": "a", // Help: Alt-T, P, A
+  "tools.publish.tracking-layouts": "t", // Help: Alt-T, P, T
   "tools.generate-report": "w", // Help: Report Wizard
   "tools.schedule": "s", // Help: Alt+T, S runs the scheduler
   "tools.apply-actuals": "a", // Help: Alt+T, A
@@ -561,6 +655,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.period-performance": "o", // Help: Alt+T, O
   "tools.monitor-thresholds": "m", // Help: Alt+T, M
   "tools.issue-navigation": "i", // Help: Alt+T, I
+  "tools.check-schedule": "h", // CUBI: Help's hot-key table lists no Tools letter for Check Schedule; 'c' belongs to Backup, and CUBI's Help row sits on 'k'
   "tools.forms": "f", // CUBI
   "tools.search": "e", // CUBI: Help reserves 's' for Schedule
   "tools.preferences": "r", // CUBI: Help reserves 'u' for Update Progress
@@ -1119,6 +1214,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // runs an existing command or opens an existing canonical window; no
         // second scheduler or progress screen is introduced.
         { id: "tools.schedule", label: { en: "Schedule…", fa: "زمان‌بندی…" }, command: "tools.run-schedule", shortcut: "F9" },
+        // Help p.34 and the Tools toolbar row: Check Schedule opens the parameter
+        // sheet whose Check Schedule button runs the analysis over the saved
+        // activities. Enabled whenever the workspace has activities loaded, which
+        // is the same state that makes the Activities window the active window.
+        { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
@@ -1128,10 +1228,38 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
-        { id: "tools.reports", label: WINDOW_TITLES.reports, window: "reports" },
+        // Help p.16 makes Tools > Reports a flyout with three real rows: Reports
+        // (the stored-definition window), Report Groups and Batch Reports. The
+        // window row is live; the two organising rows stay disabled and say which
+        // contract is missing, because inventing a browser-side group store would
+        // look like the feature while diverging from the server.
+        {
+          id: "tools.reports",
+          label: WINDOW_TITLES.reports,
+          submenu: [
+            { id: "tools.reports.window", label: WINDOW_TITLES.reports, window: "reports" },
+            { id: "tools.reports.groups", label: { en: "Report Groups…", fa: "گروه‌های گزارش…" }, disabledReason: unavailable(REASONS.reportGroups, locale) },
+            { id: "tools.reports.batch", label: { en: "Batch Reports…", fa: "گزارش‌های دسته‌ای…" }, disabledReason: unavailable(REASONS.reportBatches, locale) },
+          ],
+        },
         { id: "tools.import-export", label: { en: "Project CSV Import / Export…", fa: "ورود / خروجی CSV پروژه…" }, window: "exchange" },
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
-        { id: "tools.generate-report", label: { en: "Report wizard…", fa: "جادوگر گزارش…" }, disabledReason: unavailable(REASONS.reports, locale) },
+        { id: "tools.generate-report", label: { en: "Report Wizard…", fa: "جادوگر گزارش…" }, command: "dialog.report-wizard" },
+        // Help p.16 also lists Tools > Publish with Project Web Site, Activity
+        // Layouts and Tracking Layouts. All three write to a target this
+        // deployment does not expose, so the flyout is rendered disabled with the
+        // missing-contract reason rather than dropped: P6 users looking for the
+        // menu find it and read why it cannot run here.
+        {
+          id: "tools.publish",
+          label: { en: "Publish", fa: "انتشار" },
+          disabledReason: unavailable(REASONS.publishLayouts, locale),
+          submenu: [
+            { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, disabledReason: unavailable(REASONS.publishLayouts, locale) },
+            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, disabledReason: unavailable(REASONS.publishLayouts, locale) },
+            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, disabledReason: unavailable(REASONS.publishLayouts, locale) },
+          ],
+        },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
         { id: "tools.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts" },
       ],
@@ -1762,6 +1890,11 @@ export function renderDesktopShell(
     dataDate: state.dataDate ?? null,
     calendarMode: state.calendarMode ?? "gregorian",
     calendarFactors: state.calendarFactors ?? null,
+    // Page Setup reopened after Apply must show the values it stored, not the
+    // shipped defaults; the host owns the register but the shell renders it.
+    pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
+    scheduleCheck: state.scheduleCheck ?? null,
+    reportWizard: state.reportWizard ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -1927,7 +2060,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2122,10 +2255,42 @@ function syncFilterRowActions(dialog: HTMLDialogElement, locale: string): void {
   }
 }
 
-function openDialog(host: HTMLElement, name: DesktopDialogName): void {
+/**
+ * Read the Report Wizard form the clicked control belongs to. The draft comes
+ * from the DOM plus the catalogue the server declared, never from stored state
+ * alone, so an in-place edit that did not re-render still reaches the host.
+ */
+function readWizardFormFrom(from: Element, state: DesktopShellState): ReportWizardDraft {
+  const dialog = from.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-wizard"]');
+  const form = dialog?.querySelector<HTMLFormElement>('form[data-dialog-form="report-wizard"]');
+  const wizard = state.reportWizard ?? null;
+  if (!form) return wizard?.draft ?? defaultReportWizardDraft();
+  return readReportWizardForm(new FormData(form), wizard?.draft ?? defaultReportWizardDraft(), wizard?.catalogue ?? null);
+}
+
+function openDialog(
+  host: HTMLElement,
+  name: DesktopDialogName,
+  options: { notify?: boolean } = {},
+): void {
+  if (!host.querySelector(`[data-desktop-dialog="${name}"]`)) return;
+  closeMenus(host);
+  // The host owns every server read a dialog needs (the Report Wizard cannot
+  // render a subject list it has not fetched), so opening is reported before the
+  // dialog is shown. The shell itself never fetches.
+  //
+  // A re-render that only has to put the same dialog back on screen passes
+  // notify: false. Without that boundary the wizard's own reopen would report an
+  // open, the host would reload the catalogue, and the reload would reopen -
+  // recursing until the page stops responding.
+  if (options.notify !== false) {
+    runtimeByHost.get(host)?.handlers.onDialogOpen?.(name);
+  }
+  // The handler may re-render the shell, and a render replaces every dialog node
+  // it held. Showing the node looked up before the handler ran would throw
+  // "The element is not in a Document", so the dialog is resolved again here.
   const dialog = host.querySelector<HTMLDialogElement>(`[data-desktop-dialog="${name}"]`);
   if (!dialog) return;
-  closeMenus(host);
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");
   // The preferences dialog previews its Examples and Samples live, so it has to
@@ -2134,8 +2299,12 @@ function openDialog(host: HTMLElement, name: DesktopDialogName): void {
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
-export function openDesktopDialog(host: HTMLElement, name: DesktopDialogName): void {
-  openDialog(host, name);
+export function openDesktopDialog(
+  host: HTMLElement,
+  name: DesktopDialogName,
+  options: { notify?: boolean } = {},
+): void {
+  openDialog(host, name, options);
 }
 
 /**
@@ -2165,6 +2334,8 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
     case "dialog.page-setup": return "page-setup";
+    case "dialog.check-schedule": return "check-schedule";
+    case "dialog.report-wizard": return "report-wizard";
     default: return null;
   }
 }
@@ -2412,7 +2583,29 @@ function bindHost(host: HTMLElement): void {
     }
     const reset = target.closest<HTMLElement>("[data-dialog-default]");
     if (reset) {
-      reset.closest<HTMLDialogElement>("dialog")?.close();
+      const resetDialog = reset.closest<HTMLDialogElement>("dialog");
+      const resetName = resetDialog?.dataset.desktopDialog;
+      // Help p.34: Default in Check Schedule returns every check to its shipped
+      // value. It must not fall through to the layout defaults.
+      if (resetName === "check-schedule") {
+        resetDialog?.close();
+        runtime.handlers.onScheduleCheck?.("default", {
+          settings: defaultScheduleCheckSettings(),
+          tab: runtime.state.scheduleCheck?.tab ?? "relationships",
+          copyFromProjectId: "",
+          reportFileName: "",
+          overwrite: false,
+        });
+        return;
+      }
+      // Help p.66: Default in Page Setup restores the default paper, not the
+      // layout's default table/gantt presentation.
+      if (resetName === "page-setup") {
+        resetDialog?.close();
+        runtime.handlers.onPageSetup?.({ ...DEFAULT_PAGE_SETUP, margins: { ...DEFAULT_PAGE_SETUP.margins } });
+        return;
+      }
+      resetDialog?.close();
       runtime.handlers.onLayoutOptions?.(defaultLayoutPatch());
       return;
     }
@@ -2420,6 +2613,58 @@ function bindHost(host: HTMLElement): void {
     if (help) {
       help.closest<HTMLDialogElement>("dialog")?.close();
       openDialog(host, "shortcuts");
+      return;
+    }
+
+    // Check Schedule tabs (Help p.34): switching a tab is display only, so the
+    // sheet's values are untouched and the hidden tab field follows the strip.
+    const checkTab = target.closest<HTMLElement>("[data-schedule-check-tab]");
+    if (checkTab) {
+      const checkDialog = checkTab.closest<HTMLDialogElement>('dialog[data-desktop-dialog="check-schedule"]');
+      const tabName = checkTab.dataset.scheduleCheckTab;
+      if (checkDialog && isScheduleCheckTab(tabName)) syncScheduleCheckTab(checkDialog, tabName);
+      return;
+    }
+
+    // Report Wizard (Help p.16 Alt-T, W): step tabs and Back/Next are display
+    // moves over the same draft, and the field-list buttons edit the ordered
+    // column list. All three read the form first so a typed title or a changed
+    // subject survives the re-render instead of reverting to stored state.
+    const wizardStep = target.closest<HTMLElement>("[data-report-wizard-step]");
+    if (wizardStep) {
+      const name = wizardStep.dataset.reportWizardStep;
+      if (isReportWizardStep(name)) {
+        syncReportWizardStep(wizardStep.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-wizard"]'), name);
+        runtime.handlers.onReportWizard?.("step", { step: name, draft: readWizardFormFrom(wizardStep, runtime.state) });
+      }
+      return;
+    }
+    const wizardGoto = target.closest<HTMLElement>("[data-report-wizard-goto]");
+    if (wizardGoto) {
+      const order = REPORT_WIZARD_STEPS.map((entry) => entry.id);
+      const dialog = wizardGoto.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-wizard"]');
+      const current = dialog?.querySelector<HTMLInputElement>('input[name="reportWizardStep"]')?.value;
+      const index = order.indexOf(isReportWizardStep(current) ? current : "subject");
+      const next = wizardGoto.dataset.reportWizardGoto === "prev" ? index - 1 : index + 1;
+      const step = order[next];
+      if (step) {
+        syncReportWizardStep(dialog, step);
+        runtime.handlers.onReportWizard?.("step", { step, draft: readWizardFormFrom(wizardGoto, runtime.state) });
+      }
+      return;
+    }
+    const wizardEdit = target.closest<HTMLElement>("[data-report-wizard-edit]");
+    if (wizardEdit) {
+      const kind = wizardEdit.dataset.reportWizardEdit;
+      const column = wizardEdit.dataset.reportWizardColumn ?? "";
+      const editAction =
+        kind === "add" || kind === "remove" || kind === "up" || kind === "down" ? `column-${kind}` : kind === "all" || kind === "none" ? `column-${kind}` : null;
+      if (editAction) {
+        runtime.handlers.onReportWizard?.(editAction as ReportWizardAction, {
+          column,
+          draft: readWizardFormFrom(wizardEdit, runtime.state),
+        });
+      }
       return;
     }
 
@@ -2600,6 +2845,45 @@ function bindHost(host: HTMLElement): void {
       runtime?.handlers.onPageSetup?.(
         readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
       );
+      return;
+    }
+    // Tools > Check Schedule (Help p.34) owns its own contract as well: the
+    // sheet is a per-project preference and the analysis is the schedule
+    // engine's, so it must not become a layout patch either. Every button keeps
+    // the dialog open so the result table stays readable.
+    if (dialogName === "check-schedule") {
+      const previous = runtime?.state.scheduleCheck ?? null;
+      const tabValue = data.get("scheduleCheckTab");
+      runtime?.handlers.onScheduleCheck?.(readScheduleCheckAction(data.get("scheduleCheckAction")) ?? "run", {
+        settings: readScheduleCheckForm(
+          data,
+          previous?.settings ?? defaultScheduleCheckSettings(),
+        ),
+        tab: isScheduleCheckTab(tabValue) ? tabValue : previous?.tab ?? "relationships",
+        copyFromProjectId: String(data.get("scheduleCheckCopyFrom") ?? ""),
+        reportFileName: String(data.get("scheduleCheckReportName") ?? ""),
+        overwrite: data.get("scheduleCheckOverwrite") === "1",
+      });
+      return;
+    }
+    // Tools > Report Wizard (Help p.16) owns the report contract, not the layout
+    // patch: Finish stores a definition through POST/PUT, Run reads rows back and
+    // Load prefills from a stored report. The shell never renders a wizard answer
+    // itself; the host re-renders and reopens this dialog in the same task, so the
+    // produced rows or the validation message stay on the surface the user is on.
+    if (dialogName === "report-wizard") {
+      const previous = runtime?.state.reportWizard ?? null;
+      const draft = readReportWizardForm(
+        data,
+        previous?.draft ?? defaultReportWizardDraft(),
+        previous?.catalogue ?? null,
+      );
+      const action = readReportWizardAction(data.get("reportWizardAction")) ?? "finish";
+      runtime?.handlers.onReportWizard?.(action, {
+        draft,
+        step: draft.step,
+        targetReportId: String(data.get("reportWizardTarget") ?? "").trim() || undefined,
+      });
       return;
     }
     runtime?.handlers.onLayoutOptions?.(readLayoutPatch(data, runtime.state.presentation ?? DEFAULT_PRESENTATION));

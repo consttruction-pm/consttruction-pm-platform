@@ -94,6 +94,7 @@ import {
   type ProfileOptions,
 } from "./workspace-profile-options.js";
 import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
+import { activityDurationDefault } from "./workspace-administration.js";
 import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
@@ -255,8 +256,15 @@ const MIN_TABLE_SPLIT = 25;
 const MAX_TABLE_SPLIT = 75;
 const MIN_DETAILS_SPLIT = 40;
 const MAX_DETAILS_SPLIT = 80;
-const MIN_COLUMN_WIDTH = 48;
-const MAX_COLUMN_WIDTH = 640;
+// Help G57530-01, Edit Column dialog box, printed page 58: "Change the width by
+// choosing a number from 10 to 1000." The pointer and keyboard resize paths
+// share those bounds so a width chosen in the dialog is not snapped back by
+// the next drag. FallbackWidth is the contract default (120) used only when a
+// header carries no recorded width yet.
+// Exported so the resize tests assert the printed bound itself, not a copy of it.
+export const MIN_COLUMN_WIDTH = 10;
+export const MAX_COLUMN_WIDTH = 1000;
+const UNMEASURED_COLUMN_WIDTH = 120;
 
 function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState): string {
   // Presentation-only preference: scoped to tenant, project, workspace window
@@ -586,7 +594,7 @@ function applyActivityColumnWidth(container: HTMLElement, columnId: string, widt
   const cells = activityColumnCells(container, columnId);
   const header = cells.find((element) => element.tagName === "TH");
   if (!header) return 0;
-  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   const next = Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
   const table = header.closest("table");
   if (table) {
@@ -611,7 +619,7 @@ function startColumnResize(container: HTMLElement, handle: HTMLElement, event: P
   event.stopPropagation();
   const rtl = isRtlElement(container);
   const startX = event.clientX;
-  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   let next = startWidth;
   try { handle.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
   const move = (moveEvent: PointerEvent): void => {
@@ -1868,7 +1876,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (!columnId) return;
       event.preventDefault();
       const header = columnHandle.closest<HTMLElement>("th");
-      const current = Number.parseFloat(header?.style.width ?? "") || MIN_COLUMN_WIDTH;
+      const current = Number.parseFloat(header?.style.width ?? "") || UNMEASURED_COLUMN_WIDTH;
       const step = event.shiftKey ? 40 : 10;
       const delta = (event.key === "ArrowRight" ? step : -step) * (isRtlElement(container) ? -1 : 1);
       applyActivityColumnWidth(container, columnId, current + delta, true);
@@ -3190,6 +3198,12 @@ export type WorkspaceRendererOptions = {
   presentation?: WorkspacePresentation;
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
+  /**
+   * The Admin Preferences General tab default activity duration, stored as
+   * "<count><unit>" (ch. 12 printed p. 5). "" or an absent read leaves the Add
+   * Activity form on its own starting value.
+   */
+  activityDurationDefault?: string;
   /** Persisted dual-rail toolbar configuration for the signed-in user. */
   toolbarConfig?: ToolbarWorkspaceConfig;
   /** Persists a toolbar customization and repaints the workspace. */
@@ -3269,6 +3283,12 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     percentCompleteType: percentTypeValues.has(storedPercentType.toUpperCase()) ? storedPercentType.toUpperCase() : undefined,
     durationType: durationTypeValues.has(storedDurationType) ? storedDurationType : undefined,
   };
+  // ch. 12 printed p. 5 types "a default activity duration for new activities
+  // added in all projects" on the Admin Preferences General tab, so a new activity
+  // starts from that stored value. Only days and hours are held here; anything the
+  // Time Periods factors would have to convert keeps the form's own 1-day start
+  // (Decision Register D-603).
+  const durationDefault = activityDurationDefault(options.activityDurationDefault ?? "");
   const costAccounts = options.costAccounts ?? [];
   const storedCostAccountId = projectSummary?.default_cost_account_id ?? "";
   let costAccountOptions = [
@@ -3620,8 +3640,8 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
               <h3>${escapeHtml(t.activityCreate)}</h3>
               <label>${escapeHtml(t.activityId)} <input name="activity_id" required maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>
               <label>${escapeHtml(t.activityName)} <input name="name" required maxlength="180" autocomplete="off"></label>
-              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="1" required></label>
-              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day">${escapeHtml(t.workingDay)}</option><option value="working-hour">${escapeHtml(t.workingHour)}</option></select></label>
+              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}" required></label>
+              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>
               <label>${escapeHtml(t.activityWbs)} <select name="wbs_id" required ${state.wbsNodes.length ? "" : "disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>

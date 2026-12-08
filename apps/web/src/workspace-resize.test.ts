@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { renderMainWorkspace } from "./workspace-view.js";
+import {
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  renderMainWorkspace,
+} from "./workspace-view.js";
 import { createWorkspaceState, setP6Presentation } from "./workspace-model.js";
 
 type Listener = (event: Event) => void;
@@ -122,13 +126,16 @@ test("keyboard column resize updates the header and cells, clamps, and persists 
   assert.equal(dom.header.style.width, "110px");
   assert.deepEqual(persisted, [["code", 150], ["code", 110]]);
 
-  dom.header.style.width = "50px";
+  // The nudge stops at the printed floor and ceiling of the Edit Column
+  // dialog (G57530-01 p. 58: "a number from 10 to 1000"), read from the module
+  // that enforces them so the assertion cannot drift from the bound.
+  dom.header.style.width = String(MIN_COLUMN_WIDTH + 2) + "px";
   keydown("ArrowLeft");
-  assert.equal(dom.header.style.width, "48px");
+  assert.equal(dom.header.style.width, MIN_COLUMN_WIDTH + "px");
 
-  dom.header.style.width = "636px";
+  dom.header.style.width = String(MAX_COLUMN_WIDTH - 2) + "px";
   keydown("ArrowRight");
-  assert.equal(dom.header.style.width, "640px");
+  assert.equal(dom.header.style.width, MAX_COLUMN_WIDTH + "px");
 });
 
 test("pointer column resizing applies RTL-aware deltas and persists only on release", () => {
