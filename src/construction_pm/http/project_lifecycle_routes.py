@@ -23,6 +23,7 @@ from ..privilege_gates import (
     denial_detail,
     is_engineering_path,
     module_denial_detail,
+    matrix_role_tokens,
     route_privilege,
     project_access_route,
 )
@@ -31,8 +32,12 @@ from ..change_claim_api import (
     P0_CHANGE_CLAIM_API_VERSION,
 )
 from ..change_claims import ChangeClaimStatus, ChangeClaimType
-from ..application.project_lifecycle import ProjectLifecycleError, SessionError
-from ..application.project_lifecycle_api import ProjectLifecycleAPI
+from ..application.project_lifecycle import (
+    ProjectContext,
+    ProjectLifecycleError,
+    SessionError,
+)
+from ..application.project_lifecycle_api import ProjectLifecycleAPI, SessionResponse
 from ..ai_action_runtime import AIActionRuntime, AIActionRuntimeContext, AIActionRuntimeError
 from ..ai_assistant_orchestration import (
     AIAssistantProviderError,
@@ -726,6 +731,46 @@ class ProjectLifecycleHttpRoutes:
         )
         return self._error(
             403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
+        )
+
+    def _matrix_authorized_context(
+        self,
+        context: ProjectContext,
+        session: SessionResponse,
+        *,
+        method: str,
+        path: str,
+        body: bytes,
+    ) -> AuthorizationContext:
+        """The coarse authorization context, opened on the matrix answer.
+
+        Chapter 8 (G57530-01 pp. 61-73) lets the assigned security profiles
+        decide a command, and :meth:`_check_privilege_gate` refuses a profile that
+        lacks the box. The application service behind a governed route still
+        answers from the coarse Engineering role tokens, and an account created in
+        the Users window carries nothing but ``viewer`` because the guide gives it
+        a profile instead of a role. Without this the matrix grant is subtracted a
+        few lines later: a Project Superuser's baseline capture answers 403 while
+        its own privilege list says the box is held.
+
+        The bridge is as wide as the command it serves and no wider. The token it
+        adds is the coarse family of the granted privilege, it is added only while
+        the matrix grants this route, an account no profile has touched keeps the
+        answer it always had (``legacy-role-bridge``), and a profile that lacks the
+        box is refused by the gate before this context is ever built.
+        """
+
+        auth = context.authorization_context(session.roles)
+        if self._administration_api is None:
+            return auth
+        route = route_privilege(method, path, body, project_id=context.project_id)
+        if route is None:
+            return auth
+        decision = self._administration_api.mutation_gate(auth, route=route)
+        if decision.reason != "profile-granted":
+            return auth
+        return context.authorization_context(
+            frozenset(session.roles) | matrix_role_tokens(route)
         )
 
     def handle(
@@ -10371,7 +10416,9 @@ class ProjectLifecycleHttpRoutes:
                 return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
             raise
         session = self._api.get_session(session_id, now=now)
-        auth = context.authorization_context(session.roles)
+        auth = self._matrix_authorized_context(
+            context, session, method=method, path=path, body=body
+        )
         scope = BackendScope(context.tenant_id, context.project_id, context.revision)
         try:
             payload = json.loads(body.decode("utf-8") or "{}")

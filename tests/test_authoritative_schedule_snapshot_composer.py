@@ -3178,3 +3178,30 @@ def test_copy_preserves_the_lag_override_in_the_next_schedule_composition(tmp_pa
         )
     assert len(after.relationships) == 2
     fixture["connection"].close()
+
+
+def test_a_reader_opens_the_schedule_settings_page_it_is_shown(tmp_path):
+    """Reading the Schedule Settings window is a view; storing one is not.
+
+    G57530-01 p. 74 gives the Read Only profile «فقط مشاهده» across the modules it
+    can reach, while pp. 61-63 mark schedule work in the Permission Matrix. An
+    account that opens the project and reads its WBS and activities (both plain
+    project reads) therefore also reads the settings row the Schedule Settings
+    window describes: while no settings exist the answer is the missing resource,
+    never a refusal. Storing settings stays behind the scheduling permission, so
+    the same account is still denied the write.
+    """
+
+    fixture = _fixture(tmp_path, role="viewer")
+    app = fixture["app"]
+
+    status, body = _request(app, "GET", "/api/projects/p1/p6/schedule/settings")
+    assert status == "404 Not Found", body
+    assert body["code"] == "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND", body
+
+    status, body = _save_settings(app)
+    assert status == "403 Forbidden", body
+    assert body["code"] == "AUTHORIZATION_PERMISSION_DENIED", body
+    assert fixture["settings_repo"].get(fixture["scope"]) is None
+    fixture["connection"].close()
+
