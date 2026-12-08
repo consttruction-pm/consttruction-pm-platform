@@ -1,6 +1,12 @@
 # AI Assistant Provider Configuration
 
-**Status:** Initial server-side natural-language turn path; not certification of complete assistant V1.
+**Status:** SUPERSEDED — 2026-12-08  
+**Superseded by:** `AI_ASSISTANT_SCOPE_RECONCILIATION_2026-12-08.md` and PR #2306 (provider-free orchestrator)  
+**Historical note:** This document described the configuration of an external model provider (`OpenAICompatibleChatProvider`) for the native CUBI assistant. The provider has been removed per Principle 13 (PRODUCT_PRINCIPLES.md:144). The assistant now uses deterministic command parsing with no external model dependency. Environment variables `CUBI_AI_API_KEY`, `CUBI_AI_BASE_URL`, `CUBI_AI_MODEL` are no longer used. `CUBI_AI_ENABLED` now controls the provider-free orchestrator. See the reconciliation document for the full decision record.
+
+---
+
+**Original status (historical):** Initial server-side natural-language turn path; not certification of complete assistant V1.
 
 ## Explicit opt-in
 
