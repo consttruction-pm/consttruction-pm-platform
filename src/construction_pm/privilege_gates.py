@@ -94,6 +94,7 @@ __all__ = [
     "evaluate_project_access_gate",
     "is_engineering_path",
     "route_privilege",
+    "matrix_role_tokens",
 ]
 
 # The contract code a gated endpoint returns when the matrix says no. It is
@@ -669,6 +670,32 @@ def evaluate_gate(
     if not assigned:
         return GateDecision(coarse_allowed, "legacy-role-bridge", route)
     return GateDecision(False, "profile-denied", route)
+
+
+# The coarse Engineering role tokens that stand for a granted command. Chapter 8
+# writes boxes (pp. 61-73), and an application service asks a ``Permission``
+# family when it runs one, so a caller that has just been granted a command needs
+# the family that command belongs to: a project box needs ``PROJECT_WRITE``, which
+# ``planner`` carries, and a global box - the administrator profiles of pp. 63 and
+# 67 - needs the administration family, which ``project_admin`` carries. Both
+# names are tokens ``default_role_permissions()`` already knows; nothing here
+# invents a role, and the answer is only consulted while the matrix itself grants
+# the command.
+MATRIX_WRITE_ROLE = "planner"
+MATRIX_ADMIN_ROLE = "project_admin"
+
+
+def matrix_role_tokens(route: RoutePrivilege) -> frozenset[str]:
+    """The coarse roles that stand for this command the matrix just granted.
+
+    A profile that does not grant the command never reaches this: a caller asks
+    after :func:`evaluate_gate` answered ``profile-granted``, and a route with no
+    pair in ``GATE_RULES`` has no matrix answer to stand on either.
+    """
+
+    if route.scope == GLOBAL_SCOPE:
+        return frozenset({MATRIX_ADMIN_ROLE})
+    return frozenset({MATRIX_WRITE_ROLE})
 
 
 # ----------------------------------------------------- chapter 10: access as read rule

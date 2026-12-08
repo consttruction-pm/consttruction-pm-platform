@@ -58,6 +58,12 @@ from ..p6_persisted_resource_leveling_resolver import (
     build_persisted_resource_leveling_input_resolver,
 )
 from ..form_builder_api import FormBuilderAPI
+from ..free_user_forms import SqlFreeUserFormStore
+from ..project_collaboration import (
+    IdentityAccountDirectory,
+    ProjectAccessService,
+    SqlProjectAccessStore,
+)
 from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
 from ..p6_id_lengths import policy_from_administration_store
@@ -662,6 +668,20 @@ class ProductionRuntime:
         time_periods_policy = time_periods_policy_from_store(
             administration_store
         )
+        # No DDL here: the composition must stay connection-free at boot (PR #2300),
+        # and the grant columns are added by migration step 44. A database that has
+        # not migrated yet simply reports no recorded owner, so every account keeps
+        # the access it had before this change until the migration runs.
+        project_access_store = SqlProjectAccessStore.for_postgres(connection)
+        # The Free User form selection, read by the form surface and written by
+        # Admin > Users. free_user_form_access comes from migration step 44; until it
+        # runs the selection is empty, so a Free User reaches no form rather than
+        # every form in the project.
+        free_form_store = SqlFreeUserFormStore.for_postgres(connection)
+        project_access = ProjectAccessService(
+            project_access_store,
+            directory=IdentityAccountDirectory(PostgresIdentityStore(connection)),
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -669,6 +689,7 @@ class ProductionRuntime:
                 policy,
                 cost_accounts=cost_account_repository,
                 obs_nodes=obs_node_repository,
+                access=project_access,
             )
         )
         checkout_lease = PostgresProjectCheckoutLease(connection)
@@ -957,6 +978,7 @@ class ProductionRuntime:
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            wbs_repository=wbs_repository,
         )
         # Cut/Copy/Paste/Delete is one transactional boundary over the same
         # activity and WBS repositories. The journal tables come from migration
@@ -1091,6 +1113,7 @@ class ProductionRuntime:
             # same table the project list and project-open gate read, so an
             # assignment made in the Users dialog takes effect immediately.
             project_membership=PostgresProjectRepository(connection),
+            free_form_store=free_form_store,
         )
 
         # Central audit: one append-only register for project, activity and
@@ -1248,6 +1271,7 @@ class ProductionRuntime:
             form_repository,
             policy,
             clock=lambda: datetime.now(timezone.utc),
+            free_form_store=free_form_store,
         )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,

@@ -261,12 +261,23 @@ def test_admin_full_flow_login_projects_open_workspace_refresh_logout(runtime):
     )
     assert status == 200, body
     context = json.loads(body)["context"]
+    # The five fields the pre-decision contract carried, plus the standing this
+    # account holds in *this* project. The members window and the WBS scope read
+    # them from the open response instead of asking the collaboration store again.
     assert context == {
         "tenant_id": ids["tenant_a"],
         "project_id": ids["project_a"],
         "revision": 0,
         "user_id": ids["users"]["admin"].user_id,
         "shared_reference": False,
+        "account_type": "pro_user",
+        "project_level": "",
+        "is_project_owner": False,
+        "can_manage_members": False,
+        "can_manage_settings": False,
+        "wbs_scope_limited": False,
+        "wbs_roots": [],
+        "legacy_unclassified": True,
     }
 
     status, _, body = call(

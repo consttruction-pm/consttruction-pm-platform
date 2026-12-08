@@ -861,6 +861,7 @@ class PreviewApplication:
                 "admin": "Planner capabilities plus project creation.",
                 "enterprise": "Enterprise reporting persona. Opens the /cubi Enterprise Workbench; its tier comes from the Engineering project_admin role, not from a separate Enterprise role.",
                 "newcomer": "A new account with no project yet. Use it to create and open the first project.",
+                "free": "A limited account. It has no Engineering entry and no project; it opens only the forms selected for it.",
             }[user.role]
             cards.append(
                 f"""<form method="post" action="{LOGIN_PATH}" class="persona">

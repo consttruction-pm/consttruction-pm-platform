@@ -190,6 +190,12 @@ from construction_pm.security_profiles import (
     SecurityProfileStore,
 )
 from construction_pm.identity_session import SQLiteIdentityStore
+from construction_pm.free_user_forms import SqlFreeUserFormStore
+from construction_pm.project_collaboration import (
+    IdentityAccountDirectory,
+    ProjectAccessService,
+    SqlProjectAccessStore,
+)
 from construction_pm.user_directory import UserDirectoryService, UserDirectoryStore
 from construction_pm.backup_application import BackupService
 from construction_pm.backup_api import BackupAPI
@@ -1402,11 +1408,17 @@ def seed_database(connection: sqlite3.Connection) -> None:
         repositories.wbs,
         repositories.resource_assignments,
     )
+    # The account type says a Free User may only complete forms; this store says
+    # which ones. The preview database owns its schema, so the table is created
+    # additively here and an existing preview keeps every account it holds.
+    free_form_store = SqlFreeUserFormStore.for_preview(connection)
+    free_form_store.ensure_schema()
     form_builder_api = FormBuilderAPI(
         form_repository,
         default_project_policy(),
         binding_provider=form_binding_provider,
         clock=PreviewClock().now,
+        free_form_store=free_form_store,
     )
     seed_organization_library(form_repository, PREVIEW_TENANT_ID, "preview-admin")
     for fixture in DEMO_PROJECTS:
@@ -1821,12 +1833,15 @@ def open_preview_runtime(
         repositories.wbs,
         repositories.resource_assignments,
     )
+    free_form_store = SqlFreeUserFormStore.for_preview(connection)
+    free_form_store.ensure_schema()
     form_builder_api = FormBuilderAPI(
         form_repository,
         default_project_policy(),
         binding_provider=form_binding_provider,
         directory_provider=PreviewFormDirectory(store),
         clock=PreviewClock().now,
+        free_form_store=free_form_store,
     )
     seed_organization_library(form_repository, PREVIEW_TENANT_ID, "preview-admin")
     sessions = PreviewSessionRepository()
@@ -1864,12 +1879,23 @@ def open_preview_runtime(
     # not have access to resources", is enforced on the dictionary here instead of
     # only being remembered as a checkbox value.
     resource_security = resource_security_from_connection(connection)
+    # The project collaboration row: the account type says who the person is, this
+    # store says what that person may do inside one project. The preview database
+    # keeps the same membership table the project list and project-open gate read,
+    # so an assignment made here takes effect on the next request.
+    project_access_store = SqlProjectAccessStore.for_preview(connection)
+    project_access_store.ensure_schema()
+    project_access = ProjectAccessService(
+        project_access_store,
+        directory=IdentityAccountDirectory(SQLiteIdentityStore(connection)),
+    )
     lifecycle_service = ProjectLifecycleService(
         sessions,
         project_repository,
         policy,
         cost_accounts=repositories.cost_accounts,
         obs_nodes=repositories.obs_nodes,
+        access=project_access,
     )
     lifecycle_api = ProjectLifecycleAPI(lifecycle_service)
 
@@ -2112,6 +2138,7 @@ def open_preview_runtime(
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            wbs_repository=repositories.wbs,
         )
         relationship_api = P6RelationshipAPI(
             repositories.relationships,
@@ -2213,6 +2240,9 @@ def open_preview_runtime(
         # rows this store reads back on list and on open, so an assignment made
         # in the dialog is what lets the account reach the project.
         project_membership=store,
+        # The same Users window also selects which forms a Free User account may
+        # complete; the form surface reads the identical table.
+        free_form_store=free_form_store,
     )
     exchange_api = ExchangeAPI(
         ExchangeService(
@@ -2236,6 +2266,7 @@ def open_preview_runtime(
                 policy,
                 checkout_lease=checkout_lease,
                 id_lengths=id_lengths_policy,
+                wbs_repository=repositories.wbs,
             ),
             wbs_api=P6WBSMasterAPI(
                 repositories.wbs,
@@ -2295,6 +2326,7 @@ def open_preview_runtime(
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            wbs_repository=repositories.wbs,
         ),
         relationship_api=P6RelationshipAPI(
             repositories.relationships,
