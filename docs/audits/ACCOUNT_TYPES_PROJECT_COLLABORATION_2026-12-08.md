@@ -76,12 +76,13 @@ UPDATE identity_users
 ## ۴. فایل‌های تغییریافته (در مقایسه با `origin/main`)
 
 ```
+...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 292 +++++++
  src/construction_pm/administration_api.py          | 128 +++
- src/construction_pm/application/authorization.py   | 383 ++++++++-
- .../application/project_lifecycle.py               | 362 ++++++--
+ src/construction_pm/application/authorization.py   | 395 ++++++++-
+ .../application/project_lifecycle.py               | 436 ++++++++--
  .../application/project_lifecycle_api.py           |  61 ++
  src/construction_pm/backend_p0/workspace_read.py   |  66 ++
- src/construction_pm/deployment/migrations.py       |  59 ++
+ src/construction_pm/deployment/migrations.py       |  81 ++
  .../deployment/production_runtime.py               |  24 +
  src/construction_pm/form_builder_api.py            |  82 ++
  src/construction_pm/free_user_forms.py             | 269 ++++++
@@ -96,13 +97,17 @@ UPDATE identity_users
  src/construction_pm/preview/storage.py             |  34 +-
  src/construction_pm/project_collaboration.py       | 909 +++++++++++++++++++++
  src/construction_pm/user_directory.py              |  53 +-
+ .../test_production_login_postgres_live.py         |  11 +
  tests/test_account_types_project_collaboration.py  | 800 ++++++++++++++++++
  tests/test_administration_api.py                   |  12 +-
- 22 files changed, 3773 insertions(+), 117 deletions(-)
- 22 files changed, 3773 insertions(+), 117 deletions(-)
+ tests/test_migrations_admin_categories.py          |   8 +-
+ tests/test_migrations_consent_notices.py           |   6 +-
+ tests/test_migrations_financial_periods.py         |   6 +-
+ tests/test_migrations_report_organizations.py      |   7 +-
+28 files changed, 4192 insertions(+), 136 deletions(-)
 ```
 
-این جدول خروجی مستقیم `git diff --stat origin/main...HEAD` است (فایل گزارش هم به‌عنوان سند اضافه‌شده در همان diff می‌آید). سمت Frontend تغییر نکرد — عمداً.  — عمداً. تصمیم می‌گوید Backend مرجع نهایی اعتبارسنجی است و «امنیت = مخفی‌کردن دکمه» نیست؛ یک تغییر ظاهری در UI جای اِعمالِ تصمیم در API را نمی‌گیرد.
+این جدول خروجی مستقیم `git diff --stat origin/main...HEAD` است و خودِ این گزارش هم در همان diff می‌آید. سمت Frontend عمداً تغییر نکرد: تصمیم می‌گوید Backend مرجع نهایی اعتبارسنجی است و «امنیت = مخفی‌کردن دکمه/صفحه» نیست؛ یک تغییر ظاهری در UI جای اِعمالِ تصمیم در API را نمی‌گیرد.
 
 ---
 
@@ -113,7 +118,13 @@ UPDATE identity_users
 | `tests/test_account_types_project_collaboration.py` | **۱۱ passed** در ۱۱.۰۷s |
 | `tests/test_account_types_project_collaboration.py tests/test_administration_api.py` | **۱۵ passed** در ۳۰.۸۳s |
 | دستهٔ همسایه: `test_administration_api.py test_privilege_gates_v26.py test_database_migration_parity.py test_platform_owner_project_access.py test_preview_platform_owner_writes.py test_form_builder_operational.py` | ۱۲۴ passed / ۱ failed — تک خطا همان شمارۀ توکن‌های Matrix بود (انتظار ۱۹، واقعیت ۲۱) که با ارجاع به تصمیم اصلاح شد؛ پس از اصلاح، اجرای مجدد این دو فایل ۱۵/۱۵ سبز |
-| `python -m pytest -q` (کل سوئیت) | در حال اجرا — عدد نهایی در همین فایل پس از پایان نوشته می‌شود |
+| `python -m pytest -q` — کل سوئیت، **پس از اصلاحات** | **۶۷۵۰ passed / ۳۵۴ skipped / ۰ failed** و ۱۷ subtests در **۴۸:۱۰** (گیت merge) |
+| سوئیت کاملِ پیش از اصلاح (baseline محلی) | در ~۹۶٪ متوقف شد؛ میزبان ۲C/4T بود و دو سوئیت هم‌زمان به‌همراه PostgreSQL اجرا می‌شد. عدد مرجع همان اجرای CI است: 139 failed / 7007 passed / 17 skipped در 686.96s (بخش ۹) |
+| اجرای مجدد فایل‌های قرمزِ CI: `test_scenario_service.py` + `test_account_types_project_collaboration.py` + `test_preview_runtime.py` | **۷۴ passed در ۲۷۸.۹۷s** |
+| `test_scenario_diff.py` + `test_scenario_merge.py` + `test_scenario_merge_concurrency.py` + `test_comparisons_api.py` + `test_comparisons_routes.py` + `test_reference_api.py` | **۱۵۷ passed در ۳۸.۷۳s** |
+| چهار تست شمارش مهاجرت + سوئیت پذیرش این تصمیم | **۲۷ passed در ۲۵.۷۷s** |
+| سه ماژول live روی PostgreSQL واقعی (`pgserver`) | **۵۰ passed در ۱۳۰.۸۰s** — جزئیات و ردپای خطای race در بخش ۹.۲ |
+| تست race (`test_two_cold_starts_apply_every_step_exactly_once`) سه بار متوالی | **pass** در 9.06s / 10.83s / 9.63s |
 
 ---
 
@@ -268,25 +279,39 @@ GET /api/projects/acct-locked               -> 403 PROJECT_NOT_FOUND_OR_NOT_AUTH
 | 4 | پنجرۀ *خواندن* Admin > Users همچنان با `PROJECT_READ` (مسیر `administration_api.users_view`) سنجیده می‌شود | باز | سفت‌کردنش به سطح مالک، از مرز این تصمیم بیرون است و در ده‌ها تست موجود موج برمی‌دارد |
 | 5 | مدیریت اعضا توسط مالکِ سامانه (نه سازندۀ پروژه) هنوز به مسیر legacy در `_require_manager` تکیه دارد | باز | رفتار درست است اما رمزِ «فقط مالک پروژه» را از مسیر legacy می‌گیرد؛ نیاز به تست مستقل دارد |
 | 6 | خطای Runtime و اتصال PostgreSQL در Preview | خارج از این کار | طبق بند ۵ تصمیم: مستقل از این کار بررسی شود |
-| 7 | شمارۀ PR و SHA نهایی `main` | در انتظار پایان سوئیت کامل محلی | تصمیم: «پس از تست به main منتقل شود» — تا سبز شدن محلی merge نمی‌شود |
+| 7 | طرف انجام شد: PR #2307 | هر دو گیت سبز: سوئیت کامل محلی 6750 passed / 354 skipped / 0 failed و CI سبز روی `4a0c04417` (شامل postgres). SHA نهایی `main` طرف سطر پس از merge به‌روز می‌شود |
+| 8 | `_flush()` در `SqlProjectAccessStore` بیرون مسیر مهاجرت همچنان به‌صورت پیش‌فرض connection را commit می‌کند | باز (عمدی) | همان رفتار، ریشۀ خطای CI بود و در گام ۴۴ با `commit=_keep_transaction_open` بی‌خطر شد. پیش‌فرض را تغییر نمی‌دهم چون مسیرهای runtime (Preview و composition تولید) به commit خودش اتکا دارند و آن‌ها در مرز این تصمیم نیستند |
+| 9 | `ensure_schema()` در هر دو store خطای «از قبل موجود است» را می‌بخشد، و در PostgreSQL یک statement شکست‌خورده کل تراکنش را می‌کشد | باز (نیازمند savepoint) | بعد از اصلاح، دو cold-start هم‌زمان قفل bootstrap را نمی‌شکنند، پس این مسیر دیگر در تست‌ها باز نمی‌شود؛ اگر دو فرآیند بدون قفل هم‌زمان bootstrap کنند باید هر attempt داخل `SAVEPOINT` اجرا شود — شایستۀ یک کار مستقل |
 
 ---
 
-## ۹. وضعیت گیت‌ها (baseline)
+## ۹. وضعیت گیت‌ها: خطای CI، ریشهٔ هر سطل، و شاهد محلی
 
-`gh pr checks 2307`:
+### ۹.۱ آنچه CI گزارش کرد (روی `970fb6345`)
 
-| گیت | وضعیت | تفسیر |
-|---|---|---|
-| `test (3.11)` / `test (3.12)` / `test (3.13)` / `postgres` | در انتظار/در حال اجرا | همان سوئتی که محلی در حال اجراست؛ تصمیم مالک «merge پس از سبز شدن محلی» است، نه منتظر CI ماندن |
-| `typecheck (apps/web, desktop, mobile, client-sync)` | روی main سبز است؛ این برنچ هیچ فایل frontend تغییر نداده | بی‌خطر |
-| `Vercel – consttruction-pm-platform-public` و `Vercel – consttruction-pm-platform-web` | fail — «Deployment failed» با صفر ثانیه و بدون URL | **از پیش موجود**: روی #2306، #2305 و #2303 دقیقاً همان دو چک همان‌طور fail‌اند، و روی HEADِ main اصلاً وجود ندارند. نویز زیرساختی Vercel است، نه رگرسیون این کار |
-| `Vercel – cubi-web-preview` | pending | روی PRهای دیگر pass شده |
+`gh pr checks 2307`: `test (3.11)` = **139 failed / 7007 passed / 17 skipped در 686.96s**؛ `test (3.12)`, `test (3.13)` و `postgres` هم fail. این‌ها رگرسیون همین برنچ‌اند، نه نویز زیرساختی: baseline گرفته شد — #2305 روی گیت `postgres` سبز بود و #2303 روی تست‌ها. فقط دو چک Vercel از پیش خراب‌اند (روی #2306/#2305/#2303 دقیقاً همان fail، و روی HEADِ main اصلاً وجود ندارند)؛ طبق بند ۵ تصمیم، خطای Runtime/اتصال PostgreSQL در Preview مستقل از این کار بررسی می‌شود.
 
----
+| # | سطل (از لاگ CI) | تعداد | ریشهٔ تأییدشده | اصلاح |
+|---|---|---|---|---|
+| 1 | `AuthorizationError: authorization denied for permission=project.read` در `test_scenario_*` / `test_comparisons_*` | 124 | هر Pro User بدون row عضویت در همه‌چیز رد می‌شد؛ harnessهای واحد (مانند `tests/test_scenario_service.py`) هیچ access store‌ای به سرویس نمی‌دهند و پروژه‌های seed‌شده row مالکیت ندارند، پس `grant=None` و `account_type=pro_user` مرگ قطعی بود | `_unclassified_project()` + `_standing()` در `application/project_lifecycle.py`: پروژه‌ای که مالکش ثبت نشده بیرون این تصمیم است و اختیارات token های نقش قدیمی را تا اعلام سطحِ مالک نگه می‌دارد |
+| 2 | سه پروژهٔ shared reference در فهرست نبود (`test_every_authenticated_role_sees_the_three_shared_projects`, `test_newcomer_sees_the_three_shared_projects_without_memberships`) | 6 | فیلتر `list_projects` فلگ `shared_reference` را به context نمی‌داد، برخلاف `_context_for_project` | `_shared_reference()` تنها منبع این فلگ شد و هر دو مسیر از آن می‌خوانند |
+| 3 | `assert 201 == 403` (`test_preview_project_creation_initializes_real_workspace_and_persists`, `test_planner_can_write_project_but_not_administer`) | 2 | `can_create_project` ساخت پروژه را به هر حساب pro_user می‌داد؛ پس viewer/planner قدیمی هم مجاز می‌شد — یعنی تصمیم جدید یک دسترسی را **اضافه** می‌کرد | مسیر legacy در `can_create_project`: اگر session توکن نقش دارد، همان `Permission.PROJECT_ADMIN` لازم است (`planner` ندارد → 403؛ `project_admin` دارد → مجاز). حساب خالصِ `pro_user` که از ثبت‌نام جدید می‌آید آزاد است |
+| 4 | شمارش گام‌های مهاجرت در چهار تست | 5 | افزودن ثبت ۴۴ به `PRODUCTION_STEPS`، طول رجیستری و فهرست گام‌های pending را یکتا تغییر داد | چهار تست مکانیکی به‌روز شد (`len(PRODUCTION_STEPS) == 44`، افزودن ۴۴ به فهرست applied) |
+| 5 | `InFailedSqlTransaction` در `test_two_cold_starts_apply_every_step_exactly_once` | 1 | ریشهٔ واقعی با reproduction روی PostgreSQL واقعی گرفته شد: `_flush()` در `SqlProjectAccessStore` به‌صورت پیش‌فرض `connection.commit()` را صدا می‌زند، پس گام ۴۴ **وسط bootstrap تراکنش را commit می‌کرد** و قفل advisory که دو cold start را serialize می‌کند (transaction-scoped) آزاد می‌شد؛ thread دوم هم‌زمان همان DDL را اجرا می‌کرد. ردپا: `migrations.py:504 _harden_tables` و thread دوم با `applied=1, ledger=44` | (الف) در گام ۴۴ هر دو store با `commit=_keep_transaction_open` ساخته می‌شوند تا تراکنش در hand caller بماند؛ (ب) UPDATE طبقه‌بندی به‌جای بلعیدن خطا، شکل جدول را پیش از اجرا از `information_schema` می‌خواند — هیچ statement ای که بتواند تراکنش را بکشد، بی‌محافظ اجرا نمی‌شود |
+| 6 | `AssertionError` روی شکل پاسخ `POST /api/projects/<id>/open` | 1 | قرارداد پاسخ از ۵ کلید به ۱۳ کلید رسید (مجوزهای این حساب در همین پروژه) | تست integration به قرارداد جدید به‌روز شد؛ پنج کلید قدیمی دست‌نخورده‌اند |
+
+### ۹.۲ شاهد محلی روی PostgreSQL واقعی (همین ماشین، `pgserver`)
+
+- **تک‌boot روی schema تازه: ۴۴ گام، بدون خطا** (`BOOT OK applied 44 ledger 44`) — پس خودِ گام ۴۴ روی PostgreSQL سالم است و `identity_users.account_type` و `roles_json` هر دو پیش از آن وجود دارند؛ خطا از race می‌آمد، نه از DDL.
+- **reproduction مسابقه با traceback کامل** (دو thread، schema تازه): thread 1 در `migrations.py:504` داخل `_harden_tables` با `InFailedSqlTransaction` می‌افتد و thread 2 فقط **یک** گام اعمال می‌کند — دقیقاً همان عددی که اگر قفل bootstrap وسط کار آزاد شود انتظار داریم.
+- **پس از اصلاح**: همان تست سه بار متوالی سبز شد (`9.06s`, `10.83s`, `9.63s`).
+- **سه ماژول live** (`test_cubi_database_operationalization_postgres_live.py`, `test_production_login_postgres_live.py`, `test_postgres_reference_projects_live.py`): **۵۰ passed در ۱۳۰.۸۰s** — همان مجموعه‌ای که در CI هشت خطا داشت (race، شکل پاسخ open، planner→403 و پنج تست پروژه‌های shared reference).
+
 
 ## ۱۰. چه چیزی تأیید نشده است
 
-- عدد نهایی سوئیت کامل محلی (در حال اجرا روی همین ماشین؛ میزبان ۲C/4T است و اجرای کامل ساعت‌ها طول می‌کشد).
-- اجرای واقعی روی PostgreSQL در production: فقط هم‌ارزی طرح (parity) و مسیر `for_postgres` تست شده؛ اتصال زنده به همان ردیفی است که در بخش ۸ (آیتم ۶) مستقل بررسی می‌شود.
-- مهاجرت روی دادهٔ تولیدیِ بزرگ: قدم ۴۴ افزاینده است و روی جداول خالی/کوچک تست شده؛ زمان `UPDATE identity_users` روی میلیون رکورد اندازه‌گیری نشده است.
+- **PostgreSQL تولیدی**: سه ماژول live و مهاجرت روی یک PostgreSQL واقعی اما محلی (`pgserver`) اجرا شدند، نه روی سرویس تولیدی و نه روی دادهٔ زندهٔ CUBI. طرح افزاینده است و parity ساختار سنجیده شده، اما boot تولیدی هنوز شاهد خودش را می‌خواهد.
+- **مقیاس داده**: زمان `UPDATE identity_users` در گام ۴۴ روی میلیون رکورد اندازه‌گیری نشده؛ روی جداول خالی/کوچک تست شده و چون فقط رکوردهای بدون `account_type` را لمس می‌کند، در بدترین حالت یک sweep تک‌بار است.
+- **مسیرهای غیر-HTTP** (آیتم ۱ بخش ۸) و **نمایش `account_type` در پاسخ‌های هویت** (آیتم ۲) عمداً تغییر نکردند؛ رفتار Backend در هر دو مسیر درست است ولی قرارداد پاسخ دست‌نخورده مانده.
+- **کلاینت**: هیچ فایل frontend تغییر نکرد، پس تست‌های UI برای این سه نوع حساب و پنجرۀ اعضا نوشته نشده‌اند — تصمیم Backend را لازم می‌دانست، نه بازطراحی UI را.
+- **خطای Runtime/اتصال PostgreSQL در Preview**: طبق بند ۵ تصمیم، بیرون از این کار است و در این PR دست‌نخورده باقی مانده.
