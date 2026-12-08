@@ -94,9 +94,7 @@ from construction_pm.ai_action_runtime import (
     AIActionTransactionManager,
 )
 from construction_pm.ai_assistant_orchestration import (
-    AIChatProvider,
     AIAssistantTurnOrchestrator,
-    OpenAICompatibleChatProvider,
 )
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.http.operational import OperationalMiddleware
@@ -451,7 +449,6 @@ def build_project_lifecycle_wsgi_app(
     ai_action_runtime: AIActionRuntime | None = None,
     ai_action_permission_adapter: AIToolPermissionAdapter | None = None,
     ai_action_transaction_manager: AIActionTransactionManager | None = None,
-    ai_assistant_provider: AIChatProvider | None = None,
     leveling_input_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, CalendarResolverRegistry, AuthorizationContext], SchedulerLevelingInput | None] | None = None,
     cost_inputs_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, AuthorizationContext], LevelingCostInputs | None] | None = None,
     resource_read_api: P6ResourceReadAPI | None = None,
@@ -489,15 +486,13 @@ def build_project_lifecycle_wsgi_app(
     supplies persisted, effective-dated rate facts and assignments when a
     schedule requests post-leveling cost recalculation; the evaluator itself
     never reads a repository.
-    The assistant provider is wired only through an explicit dependency or
-    CUBI_AI_ENABLED=true with server-only CUBI_AI_* environment configuration.
+    The assistant is provider-free and uses deterministic command parsing.
+    It is enabled only when CUBI_AI_ENABLED=true with a valid action runtime.
     """
     resolved_environment = os.environ if environment is None else environment
     assistant_enabled = resolved_environment.get(
         "CUBI_AI_ENABLED", ""
     ).strip().lower() in {"1", "true", "yes"}
-    if ai_assistant_provider is None and assistant_enabled:
-        ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
 
     resource_resolver_dependencies = (
         resource_read_api,
@@ -614,11 +609,10 @@ def build_project_lifecycle_wsgi_app(
         )
 
     ai_assistant_orchestrator = None
-    if ai_assistant_provider is not None:
+    if assistant_enabled:
         if ai_action_runtime is None:
             raise AIActionRuntimeError("AI_ASSISTANT_ACTION_RUNTIME_REQUIRED")
         ai_assistant_orchestrator = AIAssistantTurnOrchestrator(
-            provider=ai_assistant_provider,
             action_runtime=ai_action_runtime,
         )
 

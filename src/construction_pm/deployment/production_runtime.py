@@ -35,7 +35,6 @@ from ..ai_action_activity_tools import (
 )
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
 from ..ai_action_runtime import AIActionRuntime, PostgresAIActionRuntimeStore
-from ..ai_assistant_orchestration import OpenAICompatibleChatProvider
 from ..ai_workbench.http import AIWorkbenchHttpMiddleware
 from ..ai_workbench.studios import Capabilities as WorkbenchCapabilities
 from ..enterprise_task_application import EnterpriseTaskApplicationService
@@ -1020,13 +1019,6 @@ class ProductionRuntime:
                 allow_self_approval=not _env_flag("CUBI_AI_REQUIRE_DISTINCT_APPROVER")
             ),
         )
-        # The proposal/approval surface is deterministic and needs no model.
-        # The conversational endpoint is composed only when an HTTPS chat
-        # provider is explicitly configured in the server environment; it fails
-        # closed (503) otherwise rather than inventing replies.
-        ai_assistant_provider = None
-        if _env_flag("CUBI_AI_ENABLED"):
-            ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
         risk_store = PostgresRiskStore(connection)
         risk_api = RiskAPI(
             RiskApplicationService(risk_store, policy, transaction_manager)
@@ -1415,7 +1407,6 @@ class ProductionRuntime:
             scheduling_execution_mode="inline",
             scheduling_worker_token=self.settings.scheduling_worker_token,
             ai_action_runtime=ai_action_runtime,
-            ai_assistant_provider=ai_assistant_provider,
             environment={},
             operational_endpoints=False,
         )

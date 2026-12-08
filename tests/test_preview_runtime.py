@@ -2648,3 +2648,92 @@ def test_private_staging_can_witness_the_platform_owner(
         assert json.loads(body)["code"] == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
     finally:
         runtime.close()
+
+
+def test_workspace_read_stays_200_after_a_level_resources_run_stores_leveling(tmp_path: Path) -> None:
+    """CB-16: the Level Resources Run must never break the next workspace open.
+
+    The dialog's Run stores the leveling options through the settings CAS and
+    publishes a snapshot that requests resource leveling. The workspace read
+    evaluates the newest snapshot through its own schedule provider, so that
+    provider must resolve persisted leveling inputs the way the production
+    composition's provider does -- a run on screen used to turn the next
+    workspace open into a 400 SCHEDULE_LEVELING_INPUT_REQUIRED.
+    """
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        app = runtime.app
+        session = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+
+        def _read():
+            return _request(
+                app,
+                "GET",
+                "/api/v2/workspace/control-room/read",
+                cookie=session.session_id,
+                headers=_scope_headers(),
+            )
+
+        # Baseline: the seeded project reads before anything is leveled.
+        status, _, body = _read()
+        assert status == 200
+        assert json.loads(body)["contract_version"] == "workspace-control-room-read.v2"
+
+        status, _, body = _request(
+            app,
+            "GET",
+            f"/api/projects/{RPS_PROJECT}/p6/schedule/settings",
+            cookie=session.session_id,
+            headers=_scope_headers(),
+        )
+        assert status == 200
+        stored = json.loads(body)
+
+        # The exact write the dialog's Run makes: leveling off, no resource
+        # list, one stored priority row (the row the engine can apply).
+        options = dict(stored.get("schedule_options") or {})
+        options["level_all_resources"] = False
+        options["resource_list"] = None
+        options["priority_list"] = [
+            {"field_name": "total_float", "sort_order": "DESCENDING"}
+        ]
+        payload = {
+            "contract_version": stored["contract_version"],
+            "expected_record_revision": stored["record_revision"],
+            "mode": stored["mode"],
+            "project_calendar_id": stored["project_calendar"]["calendar_id"],
+            "project_calendar_version": stored["project_calendar"]["calendar_version"],
+            "project_calendar_system": stored["project_calendar"]["system"],
+            "project_start": stored["project_start"],
+            "project_finish": stored["project_finish"],
+            "schedule_options": options,
+            "project_leveling_priority": stored.get("project_leveling_priority") or 10,
+        }
+        status, _, body = _request(
+            app,
+            "POST",
+            f"/api/projects/{RPS_PROJECT}/p6/schedule/settings",
+            body=json.dumps(payload).encode("utf-8"),
+            cookie=session.session_id,
+            headers=_scope_headers(),
+        )
+        assert status == 200, body[:400]
+
+        status, _, body = _request(
+            app,
+            "POST",
+            f"/api/projects/{RPS_PROJECT}/p6/schedule/snapshots",
+            body=json.dumps(
+                {"contract_version": "p6-schedule-snapshot-api.v1", "timezone": "UTC"}
+            ).encode("utf-8"),
+            cookie=session.session_id,
+            headers=_scope_headers(),
+        )
+        assert status == 201, body[:400]
+
+        # The read the failing page made: still a read, never a validation 400.
+        status, _, body = _read()
+        assert status == 200, body[:400]
+        assert json.loads(body)["contract_version"] == "workspace-control-room-read.v2"
+    finally:
+        runtime.close()

@@ -769,11 +769,20 @@ class ProductionWebApp:
             project_values = query.get("project", [])
             project_id = project_values[0].strip() if len(project_values) == 1 else ""
             roles = frozenset(getattr(session, "roles", ()) or ())
-            # The platform owner must be able to open the Engineering
-            # project picker before the first project exists. A selected
-            # project still has to pass the same server-side authorization.
-            if (not project_id and PLATFORM_OWNER_ROLE not in roles) or (
-                project_id and not self._project_is_authorized(environ, project_id)
+            needs_register = bool(project_id) or PLATFORM_OWNER_ROLE not in roles
+            authorized = self._authorized_project_ids(environ) if needs_register else frozenset()
+            # The platform owner must be able to open the Engineering project
+            # picker before the first project exists, so an empty register is
+            # still the owner's page. Every other account is measured against
+            # the register itself: G57530-01 pp. 59 and 78 key project entry to
+            # the Project Access rows rather than to the owner role, and the
+            # rows behind ``GET /api/projects`` are exactly what the shell's own
+            # project list reads. An account that can reach a project through
+            # the API therefore reaches the same workspace document; an account
+            # with no authorized project has nothing to open and stays on the
+            # AI Workbench.
+            if (project_id and project_id not in authorized) or (
+                not project_id and PLATFORM_OWNER_ROLE not in roles and not authorized
             ):
                 return 303, [
                     ("Location", f"{WORKBENCH_PATH}/"),
@@ -799,8 +808,15 @@ class ProductionWebApp:
             ("Cache-Control", "no-store"),
         ], page.read_bytes()
 
-    def _project_is_authorized(self, environ: Mapping[str, Any], project_id: str) -> bool:
-        """Resolve the caller's actual project register before serving Engineering."""
+    def _authorized_project_ids(self, environ: Mapping[str, Any]) -> frozenset[str]:
+        """The projects this session's own API answers with.
+
+        ``GET /api/projects`` is the register the workspace shell lists, and it
+        authorizes through the same membership and Project Access rows as every
+        other project call. Reading it here keeps the document gate and the API
+        gate on one source of truth; a register this session cannot read is an
+        empty one, which is what the caller bounces on.
+        """
         probe = dict(environ)
         probe["REQUEST_METHOD"] = "GET"
         probe["PATH_INFO"] = "/api/projects"
@@ -815,15 +831,18 @@ class ProductionWebApp:
         try:
             body = b"".join(self.api_app(probe, capture_start_response))
             if captured.get("status") != 200:
-                return False
+                return frozenset()
             payload = json.loads(body.decode("utf-8"))
             projects = payload.get("projects", []) if isinstance(payload, dict) else []
-            return isinstance(projects, list) and any(
-                isinstance(project, dict) and project.get("project_id") == project_id
+            if not isinstance(projects, list):
+                return frozenset()
+            return frozenset(
+                str(project.get("project_id"))
                 for project in projects
+                if isinstance(project, dict) and project.get("project_id")
             )
         except (TypeError, ValueError, UnicodeDecodeError):
-            return False
+            return frozenset()
 
     def _workbench(
         self, method: str, environ: Mapping[str, Any]

@@ -29,7 +29,7 @@ from construction_pm.ai_action_activity_tools import (
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
-from construction_pm.ai_assistant_orchestration import OpenAICompatibleChatProvider
+from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import (
     AuthorizationContext,
     RoleBasedAuthorizationPolicy,
@@ -359,6 +359,9 @@ from construction_pm.p6_resource_assignment_repository import (
     SQLiteP6ResourceAssignmentRepository,
 )
 from construction_pm.p6_resource_read_api import P6ResourceReadAPI
+from construction_pm.p6_persisted_resource_leveling_resolver import (
+    build_persisted_resource_leveling_input_resolver,
+)
 from construction_pm.p6_resource_spread_repository import (
     P6ResourceSpreadApplicationService,
     SQLiteP6ResourceSpreadRepository,
@@ -1896,10 +1899,31 @@ def open_preview_runtime(
     )
     lifecycle_api = ProjectLifecycleAPI(lifecycle_service)
 
+    # A snapshot that carries resource-dependent activity facts or stored
+    # leveling options must be evaluated with the persisted assignment/period
+    # demand; otherwise the evaluator fails closed. The workspace read uses the
+    # same persisted resolver Schedule Query's own provider is wired with in the
+    # production composition (production_runtime.py builds it identically), so
+    # a Level Resources run that stored leveling settings can never turn the
+    # next workspace read into a 400.
+    resource_leveling_input_resolver = build_persisted_resource_leveling_input_resolver(
+        resource_read_api=P6ResourceReadAPI(
+            repositories.resource_assignment_service,
+            repositories.resource_period_service,
+            repositories.resource_spread_service,
+            policy,
+        ),
+        calendar_master_repository=repositories.calendars,
+        calendar_snapshot_repository=repositories.calendar_snapshots,
+        calendar_exception_repository=repositories.calendar_exceptions,
+        calendar_work_hours_repository=repositories.calendar_work_hours,
+        time_periods_policy=time_periods_policy,
+    )
     query_provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=repositories.snapshots,
         calendar_registry_factory=lambda: build_calendar_registry(connection),
         calculation_context_repository=repositories.contexts,
+        leveling_input_resolver=resource_leveling_input_resolver,
     )
     facts_provider = PublishedScheduleFactsProvider(repositories.snapshots, query_provider)
     legacy_workspace_provider = PreviewWorkspaceReadProvider(
@@ -2103,13 +2127,8 @@ def open_preview_runtime(
     ai_require_distinct_approver = os.environ.get(
         "CUBI_AI_REQUIRE_DISTINCT_APPROVER", ""
     ).strip().lower() in {"1", "true", "yes"}
-    ai_assistant_provider = None
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
-    if ai_assistant_enabled:
-        # Provider credentials are only read from the server environment. Missing
-        # or invalid configuration fails closed; there is no fake provider.
-        ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2565,7 +2584,6 @@ def open_preview_runtime(
         ),
         clock=PreviewClock(),
         ai_action_runtime=ai_action_runtime,
-        ai_assistant_provider=ai_assistant_provider,
         form_builder_api=form_builder_api,
         knowledge_database=knowledge_database,
         knowledge_plan_port=knowledge_plan_port,

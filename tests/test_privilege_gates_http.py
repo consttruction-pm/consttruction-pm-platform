@@ -26,8 +26,10 @@ import json
 from io import BytesIO
 from pathlib import Path
 
+from construction_pm.p6_baseline_capture_api import P6_BASELINE_CAPTURE_API_VERSION
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import PREVIEW_TENANT_ID, DemoUser
+from construction_pm.security_profiles import SUPERUSER_GLOBAL_PROFILE_ID
 
 PROJECT = "preview-rps-01"
 ADMIN = f"/api/projects/{PROJECT}/administration"
@@ -174,6 +176,21 @@ def _member_session(runtime, user_id: str, *, owner: bool = False) -> str:
     roles = frozenset({"global_admin", "project_admin", "planner"}) if owner else frozenset({"planner"})
     return runtime.sessions.create(
         DemoUser(user_id, "Gate User", "کاربر آزمون", "planner", roles)
+    ).session_id
+
+
+def _profile_only_session(runtime, user_id: str) -> str:
+    """Sign an account in the way the Users window leaves it.
+
+    ``Add`` stores the account with the ``viewer`` token and gives it its access
+    through the assigned profile (G57530-01 pp. 59, 74), so a scenario that asks
+    whether the *profile* decides has to carry nothing else. Project membership
+    still goes through the preview store, as in :func:`_member_session`.
+    """
+
+    runtime.store.add_members(PREVIEW_TENANT_ID, PROJECT, [user_id])
+    return runtime.sessions.create(
+        DemoUser(user_id, "Gate User", "کاربر آزمون", "viewer", frozenset({"viewer"}))
     ).session_id
 
 
@@ -966,6 +983,162 @@ def test_the_activity_code_dictionary_follows_project_access(tmp_path: Path) -> 
         assert status == 200, body[:400]
         _delete_profile(runtime, owner, profile)
         _delete_account(runtime, owner, account)
+        assert _listed_logins(runtime, owner) == baseline_users
+        assert _profile_ids(runtime, owner, "project") == baseline_profiles
+    finally:
+        runtime.connection.close()
+
+
+def test_the_admin_superuser_profile_opens_the_users_window_it_describes(
+    tmp_path: Path,
+) -> None:
+    """p. 63 gives "Add/Edit/Delete Users" to the Global Privileges matrix and p. 67
+    says a superuser profile holds every privilege of its scope. An account created
+    in the Users window has no coarse Engineering role to say that with, so the
+    profile has to be what opens the window.
+
+    The refusal this scenario pins down was the coarse pre-check in front of the
+    write, not the write's own gate: the account's ``GET .../security/effective``
+    reported ``can_edit_users`` while ``POST .../users`` answered
+    ``ADMIN_PERMISSION_DENIED`` on the same session.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_users = _listed_logins(runtime, owner)
+        subject = _create_account(runtime, owner, "gate.super")
+        client = _profile_only_session(runtime, subject)
+        new_user = {
+            "login_name": "gate.created",
+            "personal_name": "Gate Created",
+            "password": PASSWORD,
+            "modules": ["engineering"],
+        }
+
+        # The default global profile is Read Only and holds no box (p. 74), so the
+        # window stays closed. That refusal is the guide's, and it is unchanged.
+        status, payload = _allowed(
+            runtime, "POST", f"{ADMIN}/users", cookie=client, body=new_user
+        )
+        assert status == 403, payload
+        assert payload["code"] == "ADMIN_PERMISSION_DENIED", payload
+
+        _assign(
+            runtime,
+            owner,
+            subject,
+            scope="global",
+            profile_id=SUPERUSER_GLOBAL_PROFILE_ID,
+        )
+        status, payload = _allowed(
+            runtime, "POST", f"{ADMIN}/users", cookie=client, body=new_user
+        )
+        assert status == 200, payload
+        created = payload["user"]
+        assert created["login_name"] == "gate.created", created
+
+        # The box belongs to the profile, not to whatever the new account becomes:
+        # the account it just created holds only the default profile (p. 74).
+        created_client = _profile_only_session(runtime, str(created["user_id"]))
+        status, payload = _allowed(
+            runtime,
+            "POST",
+            f"{ADMIN}/users",
+            cookie=created_client,
+            body={**new_user, "login_name": "gate.deeper"},
+        )
+        assert status == 403, payload
+        assert payload["code"] == "ADMIN_PERMISSION_DENIED", payload
+
+        # Reassigning the default profile takes the box back (p. 74).
+        _assign(
+            runtime, owner, subject, scope="global", profile_id=DEFAULT_GLOBAL_PROFILE
+        )
+        status, payload = _allowed(
+            runtime,
+            "POST",
+            f"{ADMIN}/users",
+            cookie=client,
+            body={**new_user, "login_name": "gate.again"},
+        )
+        assert status == 403, payload
+
+        _delete_account(runtime, owner, str(created["user_id"]))
+        _delete_account(runtime, owner, subject)
+        assert _listed_logins(runtime, owner) == baseline_users
+    finally:
+        runtime.connection.close()
+
+
+def test_a_marked_project_box_opens_the_command_it_marks(tmp_path: Path) -> None:
+    """Chapter 8 pairs every project box with a command (pp. 68-73, committed as
+    "Add/Edit/Delete Project Baselines" on v26 p. 488). Marking only that box on a
+    project profile opens baseline capture for an account that carries no coarse
+    Engineering role, and leaves the boxes it did not mark refused.
+
+    The capture route checks the coarse ``PROJECT_WRITE`` permission inside the
+    application service after the matrix has already granted the command. Without
+    the grant carried through, a Project Superuser's own privilege list says the box
+    is held while the command answers 403 - the asymmetry this scenario closes.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_users = _listed_logins(runtime, owner)
+        baseline_profiles = _profile_ids(runtime, owner, "project")
+        subject = _create_account(runtime, owner, "gate.baseline")
+        client = _profile_only_session(runtime, subject)
+        capture = {
+            "contract_version": P6_BASELINE_CAPTURE_API_VERSION,
+            "expected_revision": 1,
+            "baseline_id": "GATE-BL-1",
+            "name": "Gate baseline",
+            "baseline_type": "PRIMARY",
+        }
+
+        # Only the default global profile so far: p. 68 and p. 77 keep a user out of
+        # project commands without a project profile, and the gate says so by name.
+        details = _denial(
+            runtime, "POST", f"{P6}/baselines/capture", cookie=client, body=capture
+        )
+        assert details["privilege"] == "project.add_edit_delete_project_baselines", details
+
+        profile = _create_profile(
+            runtime,
+            owner,
+            scope="project",
+            name="Gate Baselines Only",
+            privileges=["project.add_edit_delete_project_baselines"],
+        )
+        _assign(runtime, owner, subject, scope="project", profile_id=profile)
+
+        status, payload = _allowed(
+            runtime,
+            "POST",
+            f"{P6}/baselines/capture",
+            cookie=client,
+            body={**capture, "baseline_id": "GATE-BL-2"},
+        )
+        # Whatever the project itself answers - created, replayed, stale revision or
+        # a schedule snapshot the demo project does not hold - it is no longer a
+        # refusal of the account's role.
+        assert status != 403, (status, payload)
+        assert payload.get("code") not in {
+            "AUTHORIZATION_PERMISSION_DENIED",
+            "PRIVILEGE_DENIED",
+        }, payload
+
+        # One box opens one command: the unmarked WBS box stays refused (p. 71).
+        refused = _denial(
+            runtime, "POST", f"{P6}/wbs", cookie=client, body=_wbs_child("GATE-W2", "7")
+        )
+        assert refused["privilege"] == "project.add_edit_delete_wbs_except_costs", refused
+
+        _assign(runtime, owner, subject, scope="project", profile_id=None)
+        _delete_profile(runtime, owner, profile)
+        _delete_account(runtime, owner, subject)
         assert _listed_logins(runtime, owner) == baseline_users
         assert _profile_ids(runtime, owner, "project") == baseline_profiles
     finally:

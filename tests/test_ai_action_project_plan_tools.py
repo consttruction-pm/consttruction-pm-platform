@@ -155,21 +155,10 @@ def test_project_plan_payload_rejects_dependency_cycles_and_unknown_activities()
 def test_real_preview_assistant_proposes_then_approves_creates_and_calculates_project(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    provider = FakePlanProvider(json.loads(json.dumps(PLAN)))
-
-    class ProviderFactory:
-        @staticmethod
-        def from_environment():
-            return provider
-
+    """Test project plan creation via structured command (provider-free)."""
     monkeypatch.setenv("CUBI_AI_ENABLED", "true")
     monkeypatch.delenv("CUBI_PREVIEW_PUBLIC_DEMO", raising=False)
     monkeypatch.delenv("CUBI_PREVIEW_PRIVATE_ACCESS_TOKEN", raising=False)
-    monkeypatch.setattr(
-        preview_runtime_module,
-        "OpenAICompatibleChatProvider",
-        ProviderFactory,
-    )
 
     runtime = open_preview_runtime(
         tmp_path / "preview.sqlite3",
@@ -187,7 +176,24 @@ def test_real_preview_assistant_proposes_then_approves_creates_and_calculates_pr
         assert status == 303
         cookie = _cookie(headers)
 
-        # Asking for a plan proposes it; no project is persisted before approval.
+        # Send structured command to create project plan
+        plan_command = {
+            "project_id": "CUBI-TEST-001",
+            "name": "CUBI Test Project",
+            "project_start": "2026-01-01",
+            "calendar_system": "gregorian",
+            "working_weekdays": [6, 0, 1, 2, 3],  # Saturday to Wednesday (0=Sunday, 6=Saturday)
+            "activities": [
+                {"activity_id": "A001", "name": "Mobilization and site preparation", "wbs": "01 Mobilization", "duration_working_days": 2},
+                {"activity_id": "A002", "name": "Excavation", "wbs": "02 Substructure", "duration_working_days": 5},
+                {"activity_id": "A003", "name": "Foundation", "wbs": "02 Substructure", "duration_working_days": 8}
+            ],
+            "relationships": [
+                {"relationship_id": "R001", "predecessor_id": "A001", "successor_id": "A002", "relationship_type": "FS", "lag_working_days": 0},
+                {"relationship_id": "R002", "predecessor_id": "A002", "successor_id": "A003", "relationship_type": "FS", "lag_working_days": 0}
+            ]
+        }
+        
         status, _, body = _request(
             app,
             "POST",
@@ -195,11 +201,8 @@ def test_real_preview_assistant_proposes_then_approves_creates_and_calculates_pr
             cookie=cookie,
             body=json.dumps({
                 "expected_revision": 7,
-                "message": (
-                    "برای پروژه CUBI-TEST-001 یک برنامه اولیه بساز. مدت‌ها تخمینی باشند، "
-                    "تقویم شنبه تا پنجشنبه باشد و پیش از ذخیره از من تأیید بگیر."
-                ),
-                "language": "fa",
+                "message": f"/project.plan.create {json.dumps(plan_command)}",
+                "language": "en",
             }, ensure_ascii=False).encode("utf-8"),
         )
         assert status == 200, body.decode("utf-8")
@@ -267,7 +270,6 @@ def test_real_preview_assistant_proposes_then_approves_creates_and_calculates_pr
             "SELECT COUNT(*) FROM project_schedule_settings WHERE tenant_id=? AND project_id=?",
             (PREVIEW_TENANT_ID, "CUBI-TEST-001"),
         ).fetchone()[0] == 1
-        assert provider.calls and "project.plan.create" in provider.calls[0]["system_prompt"]
     finally:
         runtime.close()
 
