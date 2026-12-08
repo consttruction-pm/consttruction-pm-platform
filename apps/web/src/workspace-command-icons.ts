@@ -173,6 +173,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // Tools
   "tools.schedule": "clock",
   "tools.check-schedule": "check",
+  // The Level Resources dialog carries the Tools > Schedule calendar glyph.
+  "tools.level-resources": "calendar",
   "tools.apply-actuals": "tracking",
   "tools.update-progress": "progress",
   // Help's Store Period Performance runs on the Progress window's period section,

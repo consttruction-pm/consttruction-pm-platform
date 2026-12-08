@@ -91,6 +91,8 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   // Help p.34's Check Schedule dialog sits inside the "Scheduling Projects"
   // topic (chapter "Checking Schedules"), which is the recorded evidence row.
   "tools.check-schedule": "ENG-WS-SCHEDULE",
+  // Help v26 ch.6's Level Resources dialog is the "Leveling Resources" topic.
+  "tools.level-resources": "ENG-WS-LEVELING",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.

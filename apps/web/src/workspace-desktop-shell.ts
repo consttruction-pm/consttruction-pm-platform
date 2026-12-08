@@ -43,6 +43,12 @@ import {
   type ReportGroupsDraft,
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
+import {
+  readLevelResourcesForm,
+  type LevelResourcesAction,
+  type LevelResourcesActionPayload,
+  type LevelResourcesDialogState,
+} from "./workspace-level-resources.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -203,6 +209,9 @@ export type DesktopCommand =
   // stored group outline and batch registry contracts.
   | "dialog.report-groups"
   | "dialog.report-batches"
+  // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
+  // and runs the authoritative leveled calculation through the settings CAS.
+  | "dialog.level-resources"
   // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
   // this deployment implements no publishing endpoint, so the dialog says so.
   | "dialog.publish-announcement"
@@ -384,6 +393,7 @@ export type DesktopShellState = {
    */
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
+  levelResources?: LevelResourcesDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -436,6 +446,12 @@ export type DesktopShellHandlers = {
    * the batch and the member-* actions edit the ordered draft members.
    */
   onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
+  /**
+   * Level Resources submit or editor action. "reload" re-reads the catalogue,
+   * "run" writes the draft through the settings CAS then executes the leveled
+   * calculation, and the priority-* actions edit the draft's row list.
+   */
+  onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
   /** A dialog is about to be shown; the host uses this to fetch what it renders. */
   onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
@@ -1249,6 +1265,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // activities. Enabled whenever the workspace has activities loaded, which
         // is the same state that makes the Activities window the active window.
         { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
+        // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
+        // dialog over the catalogue contract and runs the leveled calculation.
+        { id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی منابع…" }, command: "dialog.level-resources" },
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
@@ -1926,6 +1945,7 @@ export function renderDesktopShell(
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
     reportBatches: state.reportBatches ?? null,
+    levelResources: state.levelResources ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -2091,7 +2111,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "publish-announcement";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources" | "publish-announcement";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2385,6 +2405,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
     case "dialog.report-batches": return "report-batches";
+    case "dialog.level-resources": return "level-resources";
     case "dialog.publish-announcement": return "publish-announcement";
     default: return null;
   }
@@ -2757,6 +2778,35 @@ function bindHost(host: HTMLElement): void {
       );
       return;
     }
+    // Leveling Priorities editor: add reads the dialog's own vocabulary and
+    // sort-order selects, remove/move carry the row index. Nothing is invented
+    // outside the rendered controls.
+    const lrAdd = target.closest<HTMLElement>("[data-lr-priority-add]");
+    if (lrAdd) {
+      const form = lrAdd.closest("form");
+      const field = form?.querySelector<HTMLSelectElement>("[data-lr-priority-select]");
+      const order = form?.querySelector<HTMLSelectElement>("[data-lr-priority-order]");
+      runtime.handlers.onLevelResources?.("priority-add", {
+        fieldName: field?.value ?? "",
+        sortOrder: order?.value ?? "ASCENDING",
+      });
+      return;
+    }
+    const lrMove = target.closest<HTMLElement>("[data-lr-priority-move]");
+    if (lrMove && typeof lrMove.dataset.lrPriorityMove === "string" && lrMove.dataset.lrPriorityMove !== "") {
+      runtime.handlers.onLevelResources?.("priority-move", {
+        index: Number(lrMove.dataset.lrPriorityMove),
+        direction: lrMove.dataset.direction === "down" ? "down" : "up",
+      });
+      return;
+    }
+    const lrRemove = target.closest<HTMLElement>("[data-lr-priority-remove]");
+    if (lrRemove && typeof lrRemove.dataset.lrPriorityRemove === "string" && lrRemove.dataset.lrPriorityRemove !== "") {
+      runtime.handlers.onLevelResources?.("priority-remove", {
+        index: Number(lrRemove.dataset.lrPriorityRemove),
+      });
+      return;
+    }
     // Batch Reports row and member actions; member add/remove edit the ordered
     // draft list in place, the rest act on a stored batch id.
     const batchEdit = target.closest<HTMLElement>("[data-report-batch-edit]");
@@ -3055,6 +3105,19 @@ function bindHost(host: HTMLElement): void {
     // surface the user is on. Tools > Publish announces the EPPM snapshot
     // writer and closes; it has no form of its own.
     if (dialogName === "publish-announcement") {
+      return;
+    }
+    if (dialogName === "level-resources") {
+      const previous = runtime?.state.levelResources ?? null;
+      const draft = readLevelResourcesForm(
+        data,
+        previous?.draft ?? { levelAllResources: false, levelWithinFloat: false, preserveScheduledEarlyAndLateDates: false, minFloatToPreserve: "", overAllocationPercentage: "", externalProjectPriorityLimit: "0", resourceIds: [], priorityRows: [] },
+      );
+      const action = String(data.get("levelResourcesAction") ?? "reload");
+      runtime?.handlers.onLevelResources?.(
+        action === "run" ? "run" : "reload",
+        { draft },
+      );
       return;
     }
     if (dialogName === "report-groups") {
