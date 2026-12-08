@@ -59,10 +59,18 @@ pytestmark = pytest.mark.skipif(
 
 ORIGIN = "https://cubi.example.test"
 SECRET = "user-directory-session-secret-01234567"
+# The two seeded logins are longer than the policy window accepts because they
+# enter through the identity store, not through the Users window: the policy in
+# security_privileges.py:1092 judges a password an administrator is setting now,
+# and login never calls it. Accounts this file creates over HTTP use the
+# policy-shaped constants below.
 ADMIN_PASSWORD = "admin horse battery staple"
 VIEWER_PASSWORD = "viewer horse battery staple"
 DIRECTORY_PASSWORD = "Directory-2026-Live"
-RESET_PASSWORD = "Directory-2026-Restored"
+# The shipped Admin Preferences policy is on by default (administration_persistence.py:69)
+# and accepts 8-20 characters (security_privileges.py:1076-1077), so this reset
+# password sits inside the window instead of arguing with it.
+RESET_PASSWORD = "Directory-2026-New"
 WEB_ROOT = Path(__file__).resolve().parents[2] / "apps" / "web"
 
 
@@ -278,11 +286,15 @@ def test_directory_writes_reach_the_live_postgres_rows(runtime, session):
     )
     assert row is not None, "the directory wrote nothing to identity_users"
     username, stored_email, display_name, active, roles_json, password_hash = row
-    assert (username, stored_email, display_name, str(active)) == (
+    # The flag is asserted on its meaning, not on the driver's rendering: this
+    # column is BOOLEAN under PostgreSQL (identity_session.py:892) and INTEGER on
+    # the SQLite preview file, so ``str(active)`` differs by dialect while the
+    # stored account state does not.
+    assert (username, stored_email, display_name, bool(active)) == (
         "ud.live",
         email,
         "Ud Live",
-        "1",
+        True,
     )
     assert json.loads(roles_json) == ["viewer"]
     # The hash the window stored is the directory password, in the shared format.
