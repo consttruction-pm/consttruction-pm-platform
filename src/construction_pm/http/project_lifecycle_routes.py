@@ -257,6 +257,7 @@ from ..activity_master_repository import ActivityMaster, ActivityPersistenceErro
 from ..authoritative_schedule_input_composer import (
     ScheduleInputCompositionError,
 )
+from ..level_resources import build_level_resources_catalogue
 from ..p6_schedule_snapshot_publication_api import (
     P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION,
     P6_SCHEDULE_SNAPSHOT_API_VERSION,
@@ -2504,6 +2505,38 @@ class ProjectLifecycleHttpRoutes:
                     }:
                         return self._error(400, code, "error.request.invalid")
                     return self._error(400, "P6_OBS_NODE_REQUEST_INVALID", "error.request.invalid")
+            if (
+                path.startswith("/api/projects/")
+                and "/p6/level-resources" in path
+                and self._p6_schedule_snapshot_api is not None
+                and self._p6_resource_api is not None
+            ):
+                prefix = "/p6/level-resources"
+                project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
+                suffix = path[len("/api/projects/") + len(project_id) + len(prefix):]
+                if not project_id:
+                    return self._error(400, "LEVEL_RESOURCES_REQUEST_INVALID", "error.request.invalid")
+                if suffix.strip("/") or method != "GET":
+                    return self._error(405, "LEVEL_RESOURCES_METHOD_NOT_ALLOWED", "error.request.invalid")
+                try:
+                    project_context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = project_context.authorization_context(session.roles)
+                catalogue = build_level_resources_catalogue(
+                    scope=BackendScope(
+                        project_context.tenant_id,
+                        project_context.project_id,
+                        project_context.revision,
+                    ),
+                    auth_context=auth,
+                    settings_api=self._p6_schedule_snapshot_api,
+                    resource_api=self._p6_resource_api,
+                )
+                return self._json(200, catalogue)
             if path.startswith("/api/projects/") and "/p6/schedule/settings" in path and self._p6_schedule_snapshot_api is not None:
                 prefix = "/p6/schedule/settings"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
