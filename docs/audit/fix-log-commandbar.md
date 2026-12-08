@@ -523,3 +523,184 @@ the Users/Security exclusion or seeds an account.
 state recorded under CB-14 is unchanged), so the acceptance evidence above is the local `preview-full`
 stack; the online Preview witness stays withheld rather than claimed.
 
+### CB-15 close-out (CB-07) - Report Groups and Batch Reports become stored contracts; Publish announces
+
+**Scope and supersession.** This unit supersedes two sentences of the CB-15 "Shipped" paragraph above:
+Report Groups and Batch Reports are no longer "rendered but disabled", and the Publish rows no longer
+share one disabled reason. The Help basis is unchanged (Tools > Reports flyout, p.16; Batch Reports
+dialog). Engineering scope only: Enterprise roles are declared, not implemented.
+
+**Shipped.** `report_organizations.py` adds the two stored contracts next to the report register:
+`project_report_group` (outline with parent, position, CAS revision) and `project_report_batch` (an
+ordered list of stored report ids). `ReportOrganizationService` authorizes every write (cross-scope
+refused, Viewer refused, actor mismatch refused before the project write check), refuses to move a
+group under its own descendant, refuses to delete a parent that still has children
+(`REPORT_GROUP_NOT_EMPTY`), and records an audit row per write. `ReportAPI` exposes list / read /
+create / update / delete for both and `run_batch`, which runs every member through the real report
+engine and stores one immutable run per member; the HTTP surface lives in the report dispatcher
+(`GET|POST /reports/groups`, `GET|PATCH|DELETE /reports/groups/<id>`, the same for `/reports/batches`,
+`POST /reports/batches/<id>/run`). The list handlers are matched before the single-part report-id
+handler, otherwise `GET /reports/groups` would be answered as "report `groups` not found". Both
+runtimes (preview SQLite and production Postgres) create the tables through the existing report
+initialiser. The web side (`workspace-report-organizations.ts`, three dialogs, shell commands
+`dialog.report-groups` / `dialog.report-batches` / `dialog.publish-announcement`) edits only through
+that API. Tools > Publish now opens an announcement dialog that states Help's behaviour (a snapshot
+written to the project web site, published layouts are not interactive) and states that this
+environment has no publishing endpoint; it writes no file.
+
+**Defects found while preparing the operational witness, and fixed.** (1) Creating a group from the
+dialog was impossible: the form read-back took the group id from a hidden state field and ignored the
+id the user had just typed, so Add always answered `REPORT_GROUP_ID_AND_NAME_REQUIRED` and sent no
+request. The read-back now takes the visible id input first. The model test had not seen this because
+it filled the hidden field; it now fills the field the dialog actually renders. (2) An arrow could
+rewrite a group's name: the move sent the editor draft's name and parent with the new position. The
+plan now writes each stored row's own name and parent. (3) An arrow could do nothing: it copied the
+neighbour's position, and once the two positions were equal the order fell to the id tie-break. A move
+is now a real swap of the two positions, with a stated rule for equal positions. The move plan is a
+pure function with its own tests. All three are fixes in this unit's own new code.
+
+**Operational witness: PENDING, scheduled on the Qoder in-app browser.** Owner rule of 2026-12-08: browser
+evidence for CB-15 must come from the Qoder in-app browser on this desktop under the owner's account,
+not from a cloud browser. Debugging runs on a local headless Chrome are not accepted as the witness and
+are recorded here only as history: after fix (1), probe scenarios 01-04 of
+`apps/web/e2e/report-organizations-v26.mjs` passed (flyout rows live, root group created, child under
+parent, rename stored); scenario 05 then failed on its own wrong expectation (a single parent and child
+have no sibling order to change), which led to fixes (2) and (3). Scenarios 05-13 have not been run
+since. No evidence file under `docs/workspace/evidence/` is claimed for this unit yet.
+
+**Ledger deltas (read-only ledgers, not edited).** `toolbar-verdicts.tsv` row 111 "Batch Reports" and row
+110 "Report Groups" can move GAP → MATCH once the witness is recorded: both are stored contracts with
+real runs, not "a missing report store". Row 111's stated reason (a job queue) is out of date: a batch
+runs synchronously and has no schedule. Rows 106-108 (Publish Toolbar) stay ENTERPRISE_SCOPE; their
+reason should now say that the rows open an announcement dialog rather than a disabled row.
+`cubi-command-register.tsv` gains `dialog.report-groups`, `dialog.report-batches` and
+`dialog.publish-announcement` in place of `R.reportGroups` / `R.reportBatches`.
+
+**Tests (local gates, this tree).** `npx tsc -p tsconfig.test.json` clean; `workspace-report-organizations`
+9/9 (two of them the new move plans, one the corrected form read-back contract); full `npm test` 1717 + 16
+pass / 0 fail; `npm run build` exit 0. `tests/test_report_organizations.py` 5/5 against this worktree's
+`src` (verified by module origin, because the editable install otherwise pins `construction_pm` to another
+line). The three debugging screenshots the headless probe wrote before fix (2)/(3) were moved to the
+gitignored artifacts directory rather than committed, since they are not the accepted witness.
+
+**Full Python suite on this tree.** `py -3.11 -m pytest -q -p no:cacheprovider` against this worktree's
+`src`, on code head `f752ea7c27a5eddc8465f5598c5c3c24029043e3`: **3 failed, 6208 passed, 345 skipped,
+17 subtests passed in 3670.00s (1:01:09)**. No failure belongs to this unit, and no test was changed or
+weakened to get the count: `test_v26_reference_reproduction.CommittedHashTests::test_recorded_hashes_match_the_committed_pages_txt`
+differs because the recorded digests are of the LF blob while this working copy is checked out with CRLF;
+`test_v26_reference_reproduction.ReproductionTests::test_pages_txt_is_reproducible_from_the_committed_pdf`
+differs because the mingw64 Windows build of xpdf 4.06 renders the 815-page `engineering-v26` with
+different font-metric spacing than the POSIX build the corpus was made with; and
+`test_vercel_preview_runtime.py::test_deployment_database_is_scoped_to_the_deployment` asserts a literal
+`/tmp/cubi-preview-` prefix against a `Path` that renders Windows separators here. All three are the
+host-portability defects `origin/main` already repairs in `08147144c` (#2293: hash taken over
+`normalize_line_endings`, a non-POSIX xpdf build no longer treated as the reference extractor, and
+`first.as_posix()`), so they are re-run on the merged tree rather than skipped here.
+
+**Gates on the merged tree (head `266d91fc1`, `origin/main` at `08147144c`).** Web: `npx tsc -p
+tsconfig.test.json` clean, `npx tsx --test src/*.test.ts` 1761 pass / 0 fail (the rise from 1717 is
+main's own scenario suites), `node --test preview-server.test.mjs` 16 pass / 0 fail, `npm run build`
+exit 0. Python: the 35 test files that reference `project_lifecycle_routes`, `report_api` or
+`report_organizations` (plus their shared support module) pass as a family - 430 tests in 1:50 - and the
+merged-tree run of `test_report_organizations`, `test_v26_reference_reproduction`,
+`test_vercel_preview_runtime`, `test_preview_runtime`, `test_role_architecture_guards_v26` and
+`test_enterprise_workbench_http` is 99 passed + 17 subtests, 0 failed. The three host failures recorded
+above are gone on the merged tree, with the Windows xpdf build now surfaced as a documented-limitation
+warning instead of a failure.
+
+**Full suite on the merged tree, and verification at the final `main` head.** The complete run on
+`266d91fc1` finished green: **6488 passed, 349 skipped, 12 warnings, 17 subtests passed in 4602.77s
+(1:16:42)** with zero failures, which confirms the three pre-merge host failures were base defects
+repaired by `08147144c` and not this unit's. The branch landed as squash head `c499e8708` (PR #2297),
+which also carries #2295 and #2296, so that head was verified on its own tree rather than assumed: the
+report/lifecycle/comparisons/privilege/runtime files give **238 passed, 1 warning** with
+`construction_pm.report_api` and `construction_pm.comparisons_api` both resolving to that checkout's
+`src`, and its web tree typechecks clean with **1769 pass / 0 fail** - so the textual merge of
+`apps/web/src/main.ts` between this unit's report commands and the Comparisons window is sound. The
+one host limitation that stays open is the corpus reproduction itself: xpdf 4.06 on win32 is reported
+by the gate as a documented limitation, so `engineering-v26` byte reproduction remains a POSIX-CI
+witness, not a local one. The operational browser witness for rows 110/111 is unaffected by the merge
+and is still PENDING on the Qoder in-app browser, as scheduled above.
+
+
+### CB-16 - Tools > Level Resources had no dialog, and the first leveled run killed the next workspace open
+
+Help v26 printed p.73 (toolbar) / p.298-301 (ch. 6) asks for Tools > Level Resources with the eight
+leveling options and the priority list. The shell row was disabled and the engine already leveled inside
+the schedule calculation on persisted capacity and priority, so the missing part was the surface plus an
+honest contract for what it may offer. Four real defects were fixed on the way, not one.
+
+**Web (commit `4b9bd4a58`).** `apps/web/src/workspace-level-resources.ts` is the dialog: it reads the
+catalogue from `GET /p6/level-resources`, renders Help's option controls and the thirteen priority rows,
+and refuses locally the five fields the leveling engine does not accept. Three defects were found while
+wiring it: the shell passed no project state into the dialog host, so the second open lost the edited
+rows (`apps/web/src/main.ts`); `levelingOptionsPatch` sent `null` where the contract wanted the key
+absent, which the settings CAS rejected; and the float-limit fields accepted a blank as zero instead of
+validating the integer minimum. The Tools menu item `tools.level-resources` and the rail entry both route
+to `dialog.level-resources` (`workspace-desktop-shell.ts`, `workspace-toolbar-registry.ts`), gated on the
+schedule window and on the project having activities.
+
+**Backend catalogue and route (commit `45fd4cfd7`).** `src/construction_pm/level_resources.py` builds the
+contract (options, priority fields with the engine-verdict per field, resource list, stored settings) and
+`http/project_lifecycle_routes.py` serves `/p6/level-resources`. The register records RES-002 as
+MAPPED_NOT_PROVEN with Issue #1468 open; the dialog surfaces that verdict instead of hiding it.
+
+**Preview runtime (commit `a612e694a`).** The first Run of the dialog made every later workspace open a
+400. The snapshot taken after leveling settings are stored requests resource leveling
+(`_snapshot_requests_resource_leveling`), and `authoritative_schedule_query.py` fails closed with
+`SCHEDULE_LEVELING_INPUT_REQUIRED` when no resolver is wired - `production_runtime.py` and
+`production_composition.py` both pass `leveling_input_resolver`, the preview composition did not, so the
+control-room read raised a validation error and the page fell back to the client's generic `API_ERROR`
+screen. The preview now builds the same persisted resolver as production, and
+`tests/test_preview_runtime.py::test_workspace_read_stays_200_after_a_level_resources_run_stores_leveling`
+drives the real preview app through the dialog's exact settings body and asserts the next read is 200.
+
+**Operational witness - source and URL.** The witness source is the local full-stack preview only,
+`http://127.0.0.1:4216`, started from this worktree
+(`C:\Users\SAAM FF\Documents\cubi-cb16-level`, `py -3.11 -m construction_pm.preview.server --port 4216`,
+PID 12752) from the merged tree at `2b69e9c0b34bc2ea4a6cece0f83da2a160cdde01`.
+`apps/web/e2e/level-resources-v26.mjs` ran against it with `CUBI_TESTED_CODE_SHA=2b69e9c0b...`: S1 Tools
+menu opens Help's dialog, S2 the Tools rail opens the same dialog, S3 priority rows edit locally and Run
+executes the authoritative leveled calculation, S4 Reload stored settings restores the saved controls -
+4 pass / 0 fail, 0 API failures, 0 console errors. Its own API log carries the whole chain at 200: `GET
+/api/projects/preview-rps-01/p6/level-resources` four times, the dialog's settings CAS write (21 `GET` + 1
+`POST` on `/api/projects/preview-rps-01/p6/schedule/settings`), the authoritative leveled calculation
+`POST /api/v1/schedule/query`, and `GET
+/api/projects/preview-rps-01/p6/leveling-log/by-run/42549f2d...` for the run's own log document, so the
+numbers come from the same run as the assertions.
+Artifacts (s1-dialog, s3-priority-added, s3-run-result, s4-reload plus `level-resources-v26.json`) live
+outside the repository at
+`C:\Users\SAAM FF\AppData\Roaming\com.qoder.app.stable\remote-control\sessions\ab035c3893eaa42ed689ffd7eed8f502\ee9c41d79577471e912998db\cb16-witness-2b69e9c0b`.
+
+**What is NOT a witness.** The in-conversation screenshot witness was not captured, because the Qoder
+in-app Browser gave no visible surface for this session: `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app
+Browser did not provide a visible surface with a positive viewport within 1000ms (operation=screenshot,
+viewport=0x0, visible=false, attached=false, cdpAttached=true, visibilityState=hidden)`, and `activate()`
+answered "The selected Browser tab did not become visible. Open this conversation's Browser and retry
+activation." Structural inspection worked (`select_page`, `take_snapshot` read the login document, 24
+nodes); pointer actions and screenshots did not. This is a platform limit of the panel, recorded per the
+manager decision of 2026-12-08, and it does not stand in for the accepted functional evidence above.
+The GitHub/Vercel deployment of this repository was also checked and rejected as a witness source:
+`https://cubi-web-preview-git-main-...vercel.app` serves `main`, whose `dist/web/src/main.bundle.js`
+contains zero `level-resources` markers while this branch's build contains `tools.level-resources` four
+times - the branch is not merged, so that page cannot show CB-16 at all.
+
+**Gates on the merged tree (head `2b69e9c0b`, `origin/main` at `c828d6acd`).** Web: `npx tsc -p
+tsconfig.test.json` clean, `npx tsx --test src/*.test.ts` 1823 pass / 0 fail (1778 before the merge; the
+rise is main's own scenario suites), `node --test preview-server.test.mjs` 16 pass / 0 fail, `npm run
+build` exit 0. Python targeted: `tests/test_level_resources.py` plus `tests/test_preview_runtime.py` 35
+passed, 0 failed in 6:13. The complete suite was green on the pre-merge branch head `4b9bd4a58`: 6595
+passed, 354 skipped in 1:07:22, and the merged tree is verified by PR #2305's own CI run rather than a
+second local hour-long pass.
+
+**Ledger.** `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv` row for Tools > Level Resources
+moves GAP -> MATCH with `cubi_command=tools.level-resources`, `cubi_target=run:dialog.level-resources` and
+rail gate `gated`; the three AUDITED_ROW entries in `help-coverage-matrix.tsv` (Leveling Resources,
+Leveling resources, Level resources) now read `toolbar:Tools Toolbar:Level Resources=MATCH`.
+`keyboard:ENG-KEY-K086` stays VERIFIED and `keyboard:ENG-KEY-K133` stays BLOCKED: Help's `Shift+F9` is
+still bound to `project.schedule-options` (`workspace-desktop-shell.ts:1685`), so the keyboard half of
+this row is an open sub-gap, not a closed one.
+
+**Known limitation.** The dialog does not prevent re-adding a priority field that is already stored; the
+engine accepts the duplicate and sorts it, so the result is correct but the row list can show the field
+twice. Chosen deliberately over inventing a dedup rule Help does not state; worth a follow-up ticket.

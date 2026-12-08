@@ -29,6 +29,26 @@ import {
   type ReportWizardDraft,
   type ReportWizardStep,
 } from "./workspace-report-wizard.js";
+import {
+  defaultReportBatchesDraft,
+  defaultReportGroupsDraft,
+  readReportBatchesAction,
+  readReportBatchesForm,
+  readReportGroupsAction,
+  readReportGroupsForm,
+  type ReportBatchesAction,
+  type ReportBatchesDraft,
+  type ReportBatchesDialogState,
+  type ReportGroupsAction,
+  type ReportGroupsDraft,
+  type ReportGroupsDialogState,
+} from "./workspace-report-organizations.js";
+import {
+  readLevelResourcesForm,
+  type LevelResourcesAction,
+  type LevelResourcesActionPayload,
+  type LevelResourcesDialogState,
+} from "./workspace-level-resources.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -191,6 +211,16 @@ export type DesktopCommand =
   // Help p.16 Alt-T, W: Tools > Report Wizard walks the report contract's own
   // catalogue - subject, fields, filter, title - and stores the definition.
   | "dialog.report-wizard"
+  // Help p.16 Tools > Reports flyout: the two organising rows now hold the
+  // stored group outline and batch registry contracts.
+  | "dialog.report-groups"
+  | "dialog.report-batches"
+  // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
+  // and runs the authoritative leveled calculation through the settings CAS.
+  | "dialog.level-resources"
+  // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
+  // this deployment implements no publishing endpoint, so the dialog says so.
+  | "dialog.publish-announcement"
   | "help.shortcuts"
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
@@ -363,6 +393,13 @@ export type DesktopShellState = {
   scheduleCheck?: ScheduleCheckDialogState | null;
   /** Report Wizard dialog state; the host owns the catalogue load and the store. */
   reportWizard?: ReportWizardDialogState | null;
+  /**
+   * Report Groups and Batch Reports dialog states over the stored organization
+   * contract; the host owns every fetch and write, the shell only renders.
+   */
+  reportGroups?: ReportGroupsDialogState | null;
+  reportBatches?: ReportBatchesDialogState | null;
+  levelResources?: LevelResourcesDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -401,6 +438,26 @@ export type DesktopShellHandlers = {
     action: ReportWizardAction,
     payload: { draft: ReportWizardDraft; step?: ReportWizardStep; column?: string; targetReportId?: string },
   ) => void;
+  /**
+   * Report Groups submit or row action. `action` is the pressed control:
+   * "reload" re-reads the outline, "create"/"update" write the draft through
+   * the group contract, "delete"/"move-up"/"move-down" act on `groupId` and
+   * "rename"/"cancel-edit" switch the editor on and off. `draft` is always the
+   * form read back, so a typed name survives a re-render.
+   */
+  onReportGroups?: (action: ReportGroupsAction, draft: ReportGroupsDraft, groupId?: string) => void;
+  /**
+   * Batch Reports submit or row action. "create"/"save" write the draft batch,
+   * "run" executes every member through the report engine, "delete" removes
+   * the batch and the member-* actions edit the ordered draft members.
+   */
+  onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
+  /**
+   * Level Resources submit or editor action. "reload" re-reads the catalogue,
+   * "run" writes the draft through the settings CAS then executes the leveled
+   * calculation, and the priority-* actions edit the draft's row list.
+   */
+  onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
   /** A dialog is about to be shown; the host uses this to fetch what it renders. */
   onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
@@ -506,26 +563,15 @@ const REASONS = {
   // progress-entry surface - so their rows open those pages instead of carrying a
   // reason the product contradicts.
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
-  // CB-15: the blanket "reports are not available" reason stopped being true the
-  // moment the Report Wizard was wired to `p6-report-api.v1` - definitions are
-  // stored, runs return rows and export writes a file. What is genuinely missing
-  // is the *group* and *batch* half of Help's Tools > Reports flyout: the report
-  // contract has no group field and no group or batch route (grep for "group" and
-  // "batch" across report_api.py, report_persistence.py, report_parameters.py and
-  // the report routes in http/project_lifecycle_routes.py returns nothing), and a
-  // batch needs the scheduler, which this line does not touch.
-  reportGroups: {
-    en: "Report groups have no stored contract: the report API defines no group field and serves no group route",
-    fa: "گروه‌های گزارش قرارداد ذخیره‌ای ندارند: API گزارش هیچ فیلد گروهی ندارد و مسیر گروه ارائه نمی‌شود",
-  },
-  reportBatches: {
-    en: "Batch reports need a report schedule queue, which this deployment does not run",
-    fa: "گزارش‌های دسته‌ای به صف زمان‌بندی گزارش نیاز دارند که در این محیط اجرا نمی‌شود",
-  },
-  publishLayouts: {
-    en: "Publishing writes to an external target; this deployment exposes no publishing endpoint",
-    fa: "انتشار به یک مقصد بیرونی می‌نویسد؛ این محیط هیچ پایانهٔ انتشار ارائه نمی‌دهد",
-  },
+  // CB-15 and this unit: the report reasons left one by one as the contracts
+  // shipped. The wizard went first (definitions, runs, export through
+  // `p6-report-api.v1`), then Report Groups and Batch Reports - both now hold
+  // stored contracts served by the report API, so their rows open dialogs and
+  // the reasons below are gone. The Publish rows stay, but as a live
+  // announcement dialog rather than a dead row: Help's publishing writes
+  // layout snapshots to an EPPM project web site, which this deployment does
+  // not expose, and the dialog states exactly that instead of disabling the
+  // menu the user is looking for.
   // G57530-01 §6 pp. 52-53 shipped as the currencies tab of this same window, so
   // the Currencies reason left the table the way the Categories and Users rows did.
 } satisfies Record<string, LocalizedLabel>;
@@ -1228,6 +1274,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // activities. Enabled whenever the workspace has activities loaded, which
         // is the same state that makes the Activities window the active window.
         { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
+        // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
+        // dialog over the catalogue contract and runs the leveled calculation.
+        { id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی منابع…" }, command: "dialog.level-resources" },
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
@@ -1243,35 +1292,34 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         // Help p.16 makes Tools > Reports a flyout with three real rows: Reports
-        // (the stored-definition window), Report Groups and Batch Reports. The
-        // window row is live; the two organising rows stay disabled and say which
-        // contract is missing, because inventing a browser-side group store would
-        // look like the feature while diverging from the server.
+        // (the stored-definition window), Report Groups and Batch Reports. All
+        // three are live: the window row opens the register, and the two
+        // organising rows open dialogs over the stored group/batch contracts
+        // (report API routes under /reports/groups and /reports/batches).
         {
           id: "tools.reports",
           label: WINDOW_TITLES.reports,
           submenu: [
             { id: "tools.reports.window", label: WINDOW_TITLES.reports, window: "reports" },
-            { id: "tools.reports.groups", label: { en: "Report Groups…", fa: "گروه‌های گزارش…" }, disabledReason: unavailable(REASONS.reportGroups, locale) },
-            { id: "tools.reports.batch", label: { en: "Batch Reports…", fa: "گزارش‌های دسته‌ای…" }, disabledReason: unavailable(REASONS.reportBatches, locale) },
+            { id: "tools.reports.groups", label: { en: "Report Groups…", fa: "گروه‌های گزارش…" }, command: "dialog.report-groups" },
+            { id: "tools.reports.batch", label: { en: "Batch Reports…", fa: "گزارش‌های دسته‌ای…" }, command: "dialog.report-batches" },
           ],
         },
         { id: "tools.import-export", label: { en: "Project CSV Import / Export…", fa: "ورود / خروجی CSV پروژه…" }, window: "exchange" },
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
         { id: "tools.generate-report", label: { en: "Report Wizard…", fa: "جادوگر گزارش…" }, command: "dialog.report-wizard" },
         // Help p.16 also lists Tools > Publish with Project Web Site, Activity
-        // Layouts and Tracking Layouts. All three write to a target this
-        // deployment does not expose, so the flyout is rendered disabled with the
-        // missing-contract reason rather than dropped: P6 users looking for the
-        // menu find it and read why it cannot run here.
+        // Layouts and Tracking Layouts. All three write layout snapshots to an
+        // EPPM project web site this deployment does not expose, so the rows
+        // open one announcement dialog that names what Help promises and what
+        // is genuinely absent — coarse announcement only, no publish write.
         {
           id: "tools.publish",
           label: { en: "Publish", fa: "انتشار" },
-          disabledReason: unavailable(REASONS.publishLayouts, locale),
           submenu: [
-            { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, disabledReason: unavailable(REASONS.publishLayouts, locale) },
-            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, disabledReason: unavailable(REASONS.publishLayouts, locale) },
-            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, disabledReason: unavailable(REASONS.publishLayouts, locale) },
+            { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-announcement" },
           ],
         },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
@@ -1909,6 +1957,9 @@ export function renderDesktopShell(
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
+    reportGroups: state.reportGroups ?? null,
+    reportBatches: state.reportBatches ?? null,
+    levelResources: state.levelResources ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -2074,7 +2125,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources" | "publish-announcement";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2282,6 +2333,22 @@ function readWizardFormFrom(from: Element, state: DesktopShellState): ReportWiza
   return readReportWizardForm(new FormData(form), wizard?.draft ?? defaultReportWizardDraft(), wizard?.catalogue ?? null);
 }
 
+function readGroupsFormFrom(from: Element, state: DesktopShellState): ReportGroupsDraft {
+  const dialog = from.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-groups"]');
+  const form = dialog?.querySelector<HTMLFormElement>('form[data-dialog-form="report-groups"]');
+  const groups = state.reportGroups ?? null;
+  if (!form) return groups?.draft ?? defaultReportGroupsDraft();
+  return readReportGroupsForm(new FormData(form), groups?.draft ?? defaultReportGroupsDraft());
+}
+
+function readBatchesFormFrom(from: Element, state: DesktopShellState): ReportBatchesDraft {
+  const dialog = from.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-batches"]');
+  const form = dialog?.querySelector<HTMLFormElement>('form[data-dialog-form="report-batches"]');
+  const batches = state.reportBatches ?? null;
+  if (!form) return batches?.draft ?? defaultReportBatchesDraft();
+  return readReportBatchesForm(new FormData(form), batches?.draft ?? defaultReportBatchesDraft());
+}
+
 function openDialog(
   host: HTMLElement,
   name: DesktopDialogName,
@@ -2350,6 +2417,10 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.page-setup": return "page-setup";
     case "dialog.check-schedule": return "check-schedule";
     case "dialog.report-wizard": return "report-wizard";
+    case "dialog.report-groups": return "report-groups";
+    case "dialog.report-batches": return "report-batches";
+    case "dialog.level-resources": return "level-resources";
+    case "dialog.publish-announcement": return "publish-announcement";
     default: return null;
   }
 }
@@ -2681,6 +2752,146 @@ function bindHost(host: HTMLElement): void {
       }
       return;
     }
+    // Report Groups row actions: rename prefills the editor from the stored
+    // record; move and delete carry the group id through to the host.
+    const groupRename = target.closest<HTMLElement>("[data-report-group-edit]");
+    if (groupRename?.dataset.reportGroupEdit) {
+      const groupId = groupRename.dataset.reportGroupEdit;
+      const stored = runtime.state.reportGroups?.groups.find((item) => item.groupId === groupId);
+      runtime.handlers.onReportGroups?.("rename", {
+        groupId,
+        name: stored?.name ?? "",
+        parentId: stored?.parentId ?? "",
+        position: stored?.position ?? 0,
+        editing: groupId,
+      });
+      return;
+    }
+    const groupCancel = target.closest<HTMLElement>("[data-report-group-cancel-edit]");
+    if (groupCancel) {
+      const draft = readGroupsFormFrom(groupCancel, runtime.state);
+      runtime.handlers.onReportGroups?.("cancel-edit", { ...draft, editing: "" });
+      return;
+    }
+    const groupMove = target.closest<HTMLElement>("[data-report-group-move]");
+    if (groupMove?.dataset.reportGroupMove) {
+      const direction: ReportGroupsAction = groupMove.dataset.direction === "down" ? "move-down" : "move-up";
+      runtime.handlers.onReportGroups?.(
+        direction,
+        readGroupsFormFrom(groupMove, runtime.state),
+        groupMove.dataset.reportGroupMove,
+      );
+      return;
+    }
+    const groupDelete = target.closest<HTMLElement>("[data-report-group-delete]");
+    if (groupDelete?.dataset.reportGroupDelete) {
+      runtime.handlers.onReportGroups?.(
+        "delete",
+        readGroupsFormFrom(groupDelete, runtime.state),
+        groupDelete.dataset.reportGroupDelete,
+      );
+      return;
+    }
+    // Leveling Priorities editor: add reads the dialog's own vocabulary and
+    // sort-order selects, remove/move carry the row index. Nothing is invented
+    // outside the rendered controls.
+    const lrAdd = target.closest<HTMLElement>("[data-lr-priority-add]");
+    if (lrAdd) {
+      const form = lrAdd.closest("form");
+      const field = form?.querySelector<HTMLSelectElement>("[data-lr-priority-select]");
+      const order = form?.querySelector<HTMLSelectElement>("[data-lr-priority-order]");
+      runtime.handlers.onLevelResources?.("priority-add", {
+        fieldName: field?.value ?? "",
+        sortOrder: order?.value ?? "ASCENDING",
+      });
+      return;
+    }
+    const lrMove = target.closest<HTMLElement>("[data-lr-priority-move]");
+    if (lrMove && typeof lrMove.dataset.lrPriorityMove === "string" && lrMove.dataset.lrPriorityMove !== "") {
+      runtime.handlers.onLevelResources?.("priority-move", {
+        index: Number(lrMove.dataset.lrPriorityMove),
+        direction: lrMove.dataset.direction === "down" ? "down" : "up",
+      });
+      return;
+    }
+    const lrRemove = target.closest<HTMLElement>("[data-lr-priority-remove]");
+    if (lrRemove && typeof lrRemove.dataset.lrPriorityRemove === "string" && lrRemove.dataset.lrPriorityRemove !== "") {
+      runtime.handlers.onLevelResources?.("priority-remove", {
+        index: Number(lrRemove.dataset.lrPriorityRemove),
+      });
+      return;
+    }
+    // Batch Reports row and member actions; member add/remove edit the ordered
+    // draft list in place, the rest act on a stored batch id.
+    const batchEdit = target.closest<HTMLElement>("[data-report-batch-edit]");
+    if (batchEdit?.dataset.reportBatchEdit) {
+      const batchId = batchEdit.dataset.reportBatchEdit;
+      const stored = runtime.state.reportBatches?.batches.find((item) => item.batchId === batchId);
+      runtime.handlers.onReportBatches?.("rename", {
+        batchId,
+        name: stored?.name ?? "",
+        reportIds: stored?.reportIds ?? [],
+        editing: batchId,
+      });
+      return;
+    }
+    const batchRun = target.closest<HTMLElement>("[data-report-batch-run]");
+    if (batchRun?.dataset.reportBatchRun) {
+      runtime.handlers.onReportBatches?.(
+        "run",
+        readBatchesFormFrom(batchRun, runtime.state),
+        batchRun.dataset.reportBatchRun,
+      );
+      return;
+    }
+    const batchDelete = target.closest<HTMLElement>("[data-report-batch-delete]");
+    if (batchDelete?.dataset.reportBatchDelete) {
+      runtime.handlers.onReportBatches?.(
+        "delete",
+        readBatchesFormFrom(batchDelete, runtime.state),
+        batchDelete.dataset.reportBatchDelete,
+      );
+      return;
+    }
+    const batchCancel = target.closest<HTMLElement>("[data-report-batch-cancel-edit]");
+    if (batchCancel) {
+      const draft = readBatchesFormFrom(batchCancel, runtime.state);
+      runtime.handlers.onReportBatches?.("cancel-edit", { ...draft, editing: "" });
+      return;
+    }
+    const memberAdd = target.closest<HTMLElement>("[data-report-batch-member-add]");
+    if (memberAdd?.dataset.reportBatchMemberAdd) {
+      const draft = readBatchesFormFrom(memberAdd, runtime.state);
+      runtime.handlers.onReportBatches?.("member-add", {
+        ...draft,
+        reportIds: draft.reportIds.includes(memberAdd.dataset.reportBatchMemberAdd)
+          ? draft.reportIds
+          : [...draft.reportIds, memberAdd.dataset.reportBatchMemberAdd],
+      });
+      return;
+    }
+    const memberRemove = target.closest<HTMLElement>("[data-report-batch-member-remove]");
+    if (memberRemove?.dataset.reportBatchMemberRemove) {
+      const draft = readBatchesFormFrom(memberRemove, runtime.state);
+      runtime.handlers.onReportBatches?.("member-remove", {
+        ...draft,
+        reportIds: draft.reportIds.filter((id) => id !== memberRemove.dataset.reportBatchMemberRemove),
+      });
+      return;
+    }
+    const memberMove = target.closest<HTMLElement>("[data-report-batch-member-move]");
+    if (memberMove?.dataset.reportBatchMemberMove) {
+      const direction: ReportBatchesAction = memberMove.dataset.direction === "down" ? "member-down" : "member-up";
+      const draft = readBatchesFormFrom(memberMove, runtime.state);
+      const index = draft.reportIds.indexOf(memberMove.dataset.reportBatchMemberMove);
+      const swapWith = direction === "member-up" ? index - 1 : index + 1;
+      if (index >= 0 && swapWith >= 0 && swapWith < draft.reportIds.length) {
+        const reportIds = [...draft.reportIds];
+        [reportIds[index], reportIds[swapWith]] = [reportIds[swapWith], reportIds[index]];
+        runtime.handlers.onReportBatches?.(direction, { ...draft, reportIds });
+      }
+      return;
+    }
 
     const closeWindow = target.closest<HTMLElement>("[data-window-close]");
     if (closeWindow?.dataset.windowClose) {
@@ -2898,6 +3109,43 @@ function bindHost(host: HTMLElement): void {
         step: draft.step,
         targetReportId: String(data.get("reportWizardTarget") ?? "").trim() || undefined,
       });
+      return;
+    }
+    // Tools > Report Groups / Batch Reports own the stored organization
+    // contract, not the layout patch: every button writes or reads through the
+    // report API's group/batch routes. The shell never renders a contract
+    // answer itself; the host re-renders and reopens this dialog in the same
+    // task, so the stored outline or the validation message stays on the
+    // surface the user is on. Tools > Publish announces the EPPM snapshot
+    // writer and closes; it has no form of its own.
+    if (dialogName === "publish-announcement") {
+      return;
+    }
+    if (dialogName === "level-resources") {
+      const previous = runtime?.state.levelResources ?? null;
+      const draft = readLevelResourcesForm(
+        data,
+        previous?.draft ?? { levelAllResources: false, levelWithinFloat: false, preserveScheduledEarlyAndLateDates: false, minFloatToPreserve: "", overAllocationPercentage: "", externalProjectPriorityLimit: "0", resourceIds: [], priorityRows: [] },
+      );
+      const action = String(data.get("levelResourcesAction") ?? "reload");
+      runtime?.handlers.onLevelResources?.(
+        action === "run" ? "run" : "reload",
+        { draft },
+      );
+      return;
+    }
+    if (dialogName === "report-groups") {
+      const previous = runtime?.state.reportGroups ?? null;
+      const draft = readReportGroupsForm(data, previous?.draft ?? defaultReportGroupsDraft());
+      const action = readReportGroupsAction(data.get("reportGroupsAction")) ?? "reload";
+      runtime?.handlers.onReportGroups?.(action, draft);
+      return;
+    }
+    if (dialogName === "report-batches") {
+      const previous = runtime?.state.reportBatches ?? null;
+      const draft = readReportBatchesForm(data, previous?.draft ?? defaultReportBatchesDraft());
+      const action = readReportBatchesAction(data.get("reportBatchesAction")) ?? "reload";
+      runtime?.handlers.onReportBatches?.(action, draft);
       return;
     }
     runtime?.handlers.onLayoutOptions?.(readLayoutPatch(data, runtime.state.presentation ?? DEFAULT_PRESENTATION));

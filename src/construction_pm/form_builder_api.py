@@ -26,11 +26,14 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 
 from .application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
     AuthorizationContext,
     AuthorizationPolicy,
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .free_user_forms import FreeUserFormStore
 from .form_builder import (
     FORM_BUILDER_API_VERSION,
     FORM_ENGINE_VERSION,
@@ -168,11 +171,16 @@ class FormBuilderAPI:
         binding_provider: FormBindingProvider | None = None,
         directory_provider: FormDirectoryProvider | None = None,
         clock: Callable[[], datetime] | None = None,
+        # Reads the per-account form selection of a Free User. Optional so every
+        # existing composition keeps working; without it the selection is empty
+        # and a Free User reaches no form at all instead of reaching every one.
+        free_form_store: FreeUserFormStore | None = None,
     ) -> None:
         self.repository = repository
         self.authorization_policy = authorization_policy
         self.binding_provider = binding_provider or EmptyBindingProvider()
         self.directory_provider = directory_provider or EmptyDirectoryProvider()
+        self.free_form_store = free_form_store
         self._clock = clock or _utc_now
 
     # ------------------------------------------------------------------
@@ -182,6 +190,46 @@ class FormBuilderAPI:
         auth.validate()
         if not self.authorization_policy.is_allowed(auth, permission):
             raise FormBuilderError("FORM_AUTHORIZATION_DENIED", "error.authorization.denied", status=403)
+
+    def _is_free_account(self, auth: AuthorizationContext) -> bool:
+        """Whether this caller only completes the forms selected for its account.
+
+        The account type comes from the authenticated identity, never from the
+        request body, so a Pro User cannot reach this narrower surface by asking
+        for it and a Free User cannot leave it by guessing a project id.
+        """
+
+        return getattr(auth, "account_type", ACCOUNT_PRO_USER) == ACCOUNT_FREE_USER
+
+    def _free_form_selection(
+        self, auth: AuthorizationContext, tenant_id: str, project_id: str
+    ) -> frozenset[str]:
+        if self.free_form_store is None:
+            return frozenset()
+        try:
+            return frozenset(
+                self.free_form_store.template_ids(tenant_id, auth.user_id, project_id)
+            )
+        except Exception:
+            # A database that predates the selection table holds no grants, which
+            # is the same answer as an empty selection. Falling open here would
+            # show every form in the project to every Free User.
+            return frozenset()
+
+    def _require_free_form(
+        self, auth: AuthorizationContext, tenant_id: str, project_id: str, template_id: str
+    ) -> None:
+        if not self._is_free_account(auth):
+            return
+        if str(template_id or "") not in self._free_form_selection(auth, tenant_id, project_id):
+            # The form is not retrievable by this account. A distinct code keeps
+            # the reason audit-visible without confirming that the template
+            # exists for anyone else.
+            raise FormBuilderError(
+                "FORM_NOT_AUTHORIZED_FOR_ACCOUNT",
+                "error.form.not_authorized",
+                status=403,
+            )
 
     def _scope(
         self, auth: AuthorizationContext, library: str, project_id: str
@@ -450,6 +498,16 @@ class FormBuilderAPI:
             status=status,
             category=category,
         )
+        if self._is_free_account(auth):
+            # Narrowed in the backend, not hidden in the browser: an unselected
+            # form is absent from the response, so the caller cannot rebuild the
+            # project's form library from ids, titles or categories.
+            selected = self._free_form_selection(auth, tenant_id, scoped_project)
+            heads = [
+                head
+                for head in heads
+                if str(head.get("template_id") or "") in selected
+            ]
         return {
             "contract_version": FORM_API_VERSION,
             "kind": "form_template_list",
@@ -468,6 +526,7 @@ class FormBuilderAPI:
     ) -> dict[str, Any]:
         self._require(auth, Permission.FORM_READ)
         tenant_id, scoped_project = self._scope(auth, library, project_id)
+        self._require_free_form(auth, tenant_id, scoped_project, template_id)
         head = self._get_head(tenant_id, scoped_project, template_id)
         published = (
             self.repository.get_template_version(
@@ -746,6 +805,7 @@ class FormBuilderAPI:
     ) -> dict[str, Any]:
         self._require(auth, Permission.FORM_READ)
         tenant_id, scoped_project = self._scope(auth, library, project_id)
+        self._require_free_form(auth, tenant_id, scoped_project, template_id)
         record = self.repository.get_template_version(tenant_id, scoped_project, template_id, version)
         if record is None:
             raise FormBuilderError("FORM_TEMPLATE_VERSION_NOT_FOUND", "error.form.version_not_found", status=404)
@@ -774,6 +834,7 @@ class FormBuilderAPI:
     ) -> dict[str, Any]:
         self._require(auth, Permission.FORM_READ)
         tenant_id, scoped_project = self._scope(auth, library, project_id)
+        self._require_free_form(auth, tenant_id, scoped_project, template_id)
         before = self.repository.get_template_version(tenant_id, scoped_project, template_id, from_version)
         after = self.repository.get_template_version(tenant_id, scoped_project, template_id, to_version)
         if before is None or after is None:
@@ -935,6 +996,7 @@ class FormBuilderAPI:
         """
         self._require(auth, Permission.FORM_READ)
         tenant_id, scoped_project = self._scope(auth, library, project_id)
+        self._require_free_form(auth, tenant_id, scoped_project, template_id)
         head = self._get_head(tenant_id, scoped_project, template_id)
         payload = copy.deepcopy(_dict(head.get("payload")))
         formula_key = formula_id.strip()
@@ -1540,6 +1602,7 @@ class FormBuilderAPI:
         self._require(auth, Permission.FORM_FILL)
         tenant_id, scoped_project = self._project_scope(auth, project_id)
         template_id = _text(body.get("template_id"))
+        self._require_free_form(auth, tenant_id, scoped_project, template_id)
         template_version = body.get("template_version")
         library = _text(body.get("library")) or None
         resolved_library, version, template = self._find_published_template(
@@ -1666,6 +1729,16 @@ class FormBuilderAPI:
         submissions = self.repository.list_submissions(
             tenant_id, scoped_project, template_id=template_id, status=status, limit=limit
         )
+        if self._is_free_account(auth):
+            selected = self._free_form_selection(auth, tenant_id, scoped_project)
+            submissions = [
+                item
+                for item in submissions
+                if str(item.get("template_id") or "") in selected
+                # A Free User reads the reports it owns, never the project's
+                # collection: the form selection is not a project audience.
+                and self._fill_owner(auth, item)
+            ]
         return {
             "contract_version": FORM_API_VERSION,
             "kind": "form_submission_list",
@@ -1718,6 +1791,9 @@ class FormBuilderAPI:
         self._require(auth, Permission.FORM_READ)
         tenant_id, scoped_project = self._project_scope(auth, project_id)
         submission = self._load_submission(tenant_id, scoped_project, submission_id)
+        self._require_free_form(
+            auth, tenant_id, scoped_project, str(submission.get("template_id") or "")
+        )
         template = self._pinned_template(tenant_id, scoped_project, submission)
         return self._submission_dto(
             submission,
@@ -1738,6 +1814,9 @@ class FormBuilderAPI:
         self._require(auth, Permission.FORM_FILL)
         tenant_id, scoped_project = self._project_scope(auth, project_id)
         submission = self._load_submission(tenant_id, scoped_project, submission_id)
+        self._require_free_form(
+            auth, tenant_id, scoped_project, str(submission.get("template_id") or "")
+        )
         if not self._fill_owner(auth, submission):
             raise FormBuilderError("FORM_AUTHOR_REQUIRED", "error.authorization.denied", status=403)
         if submission.get("status") not in {SUBMISSION_DRAFT, SUBMISSION_RETURNED}:
@@ -1817,6 +1896,9 @@ class FormBuilderAPI:
         self._require(auth, Permission.FORM_READ)
         tenant_id, scoped_project = self._project_scope(auth, project_id)
         submission = self._load_submission(tenant_id, scoped_project, submission_id)
+        self._require_free_form(
+            auth, tenant_id, scoped_project, str(submission.get("template_id") or "")
+        )
         template = self._pinned_template(tenant_id, scoped_project, submission)
         values, value_issues = validate_and_normalize_values(
             template, _dict(body.get("values", submission.get("values"))), require_required=False

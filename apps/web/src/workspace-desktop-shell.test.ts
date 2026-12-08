@@ -1721,32 +1721,38 @@ test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () =>
     reports?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? entry.window ?? "disabled"]),
     [
       ["p", "tools.reports.window", "reports"], // Alt-T, P, P
-      ["g", "tools.reports.groups", "disabled"], // Alt-T, P, G
-      ["b", "tools.reports.batch", "disabled"], // Alt-T, P, B
+      ["g", "tools.reports.groups", "dialog.report-groups"], // Alt-T, P, G
+      ["b", "tools.reports.batch", "dialog.report-batches"], // Alt-T, P, B
     ],
   );
-  // The two organising rows are disabled with the contract that is missing, not a
-  // blanket "not available": the report store exists, a group field does not.
+  // The two organising rows are live commands over the stored group/batch
+  // contracts, not reasons: the report API serves /reports/groups and
+  // /reports/batches, so the dialog rows write and read those.
   const groups = reports?.submenu?.find((entry) => entry.id === "tools.reports.groups");
-  assert.match(groups?.disabledReason?.en ?? "", /no group field|no group route/i);
+  assert.equal(groups?.command, "dialog.report-groups");
+  assert.equal(groups?.disabledReason, undefined, "the group outline has a stored contract now");
   const batch = reports?.submenu?.find((entry) => entry.id === "tools.reports.batch");
-  assert.match(batch?.disabledReason?.en ?? "", /queue/i);
+  assert.equal(batch?.command, "dialog.report-batches");
+  assert.equal(batch?.disabledReason, undefined, "the batch registry has a stored contract now");
 
   const wizard = byId.get("tools.generate-report");
   assert.equal(wizard?.command, "dialog.report-wizard", "Help: Alt-T, W runs the wizard");
   assert.equal(wizard?.disabledReason, undefined, "the wizard is a live command, not a reason");
   assert.equal(wizard?.accessKey, "w", "Help: Alt-T, W");
 
-  // Publish is documented with the same Alt-T, P letter as Reports; its rows are
-  // rendered so the menu matches Help, and each states the missing target.
+  // Publish is documented with the same Alt-T, P letter as Reports; its rows
+  // open one announcement dialog that names what Help promises (layout
+  // snapshots to an EPPM project web site) and that this deployment implements
+  // no publishing endpoint - coarse announcement only, no publish write.
   const publish = byId.get("tools.publish");
+  assert.equal(publish?.disabledReason, undefined, "the Publish flyout itself is reachable");
   assert.deepEqual(
     publish?.submenu?.map((entry) => [entry.accessKey, entry.id]),
     [["p", "tools.publish.site"], ["a", "tools.publish.activity-layouts"], ["t", "tools.publish.tracking-layouts"]],
   );
   assert.ok(
-    (publish?.submenu ?? []).every((entry) => /publishing endpoint/i.test(entry.disabledReason?.en ?? "")),
-    "publish rows name the endpoint they cannot reach",
+    (publish?.submenu ?? []).every((entry) => entry.command === "dialog.publish-announcement" && !entry.disabledReason),
+    "publish rows run the announcement dialog instead of staying dead",
   );
 });
 
@@ -1772,6 +1778,39 @@ test("the rendered shell carries the Report Wizard dialog and routes its command
   assert.match(host.innerHTML, /data-report-wizard-run-submit disabled/);
   // The Tools row carries the wizard command, so menu, rail and hot key agree.
   assert.match(host.innerHTML, /data-desktop-command="dialog\.report-wizard"/);
+});
+
+/**
+ * The organization dialogs render on every shell, even before the host has
+ * loaded anything: empty outline with the Add editor, empty batch list with
+ * the member editor, and the Publish announcement that states the EPPM target
+ * is absent instead of rendering a form that would pretend to publish.
+ */
+test("the rendered shell carries the report group, batch and publish dialogs", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
+  );
+  assert.match(host.innerHTML, /data-desktop-dialog="report-groups"/);
+  assert.match(host.innerHTML, /data-report-group-empty/);
+  assert.match(host.innerHTML, /name="reportGroupIdDraft"/);
+  assert.match(host.innerHTML, /name="reportGroupsAction" value="create"/);
+  assert.match(host.innerHTML, /data-desktop-dialog="report-batches"/);
+  assert.match(host.innerHTML, /data-report-batch-empty/);
+  assert.match(host.innerHTML, /name="reportBatchesAction" value="create"/);
+  assert.match(host.innerHTML, /data-desktop-dialog="publish-announcement"/);
+  assert.match(host.innerHTML, /data-publish-missing/);
+  // The group editor's Add is disabled before an id and name exist, and the
+  // batch Add is disabled before members are assigned - no invented rows.
+  assert.match(host.innerHTML, /value="create" disabled/);
 });
 
 /**

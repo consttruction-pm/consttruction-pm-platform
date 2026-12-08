@@ -11,6 +11,10 @@ G57530-01 Chapter 8 defines it (PDF pp. 58-78):
   "Enable Password Policy" cleared a password is 1-20 characters, with it
   selected it is at least 8 characters with one alpha and one numeric
   (p. 59, restated on the Password dialog notes on p. 75);
+* the Add dialog and the Password dialog both ask for the credential **twice**
+  ("Enter new password, and Confirm new password", G57535-02 pp. 493 and 495, and
+  the dialogs on G57530-01 pp. 73 and 75): a request that names the confirmation
+  has to name the same value, and the refusal never repeats either entry;
 * **General tab**: login name, personal name, Password button, and the resource
   linked to the personal calendar (p. 59, p. 73);
 * **Contact tab**: email address and office phone (p. 73);
@@ -53,7 +57,14 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from .application.authorization import PLATFORM_OWNER_ROLE
+from .application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_GLOBAL_ADMIN,
+    ACCOUNT_PRO_USER,
+    ACCOUNT_TYPES,
+    PLATFORM_OWNER_ROLE,
+    account_type_for_roles,
+)
 from .identity_session import hash_password, normalize_email
 from .security_privileges import (
     GLOBAL_SCOPE,
@@ -92,6 +103,9 @@ EMAIL_INVALID = "USER_EMAIL_INVALID"
 EMAIL_TAKEN = "USER_EMAIL_TAKEN"
 STATUS_INVALID = "USER_STATUS_INVALID"
 PASSWORD_REJECTED = "USER_PASSWORD_REJECTED"
+# G57535-02 p. 493 (Add User) and p. 495 (Password dialog), restated by the
+# guide's own dialogs on pp. 73 and 75: the operator types the password twice.
+PASSWORD_CONFIRM_MISMATCH = "USER_PASSWORD_CONFIRM_MISMATCH"
 RESOURCE_NODES_INVALID = "USER_RESOURCE_NODES_INVALID"
 RESOURCE_NODES_LIMIT = "USER_RESOURCE_NODES_LIMIT"
 NO_UPDATES = "USER_NO_UPDATES"
@@ -108,6 +122,7 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
     EMAIL_INVALID: "validation",
     STATUS_INVALID: "validation",
     PASSWORD_REJECTED: "validation",
+    PASSWORD_CONFIRM_MISMATCH: "validation",
     RESOURCE_NODES_INVALID: "validation",
     RESOURCE_NODES_LIMIT: "validation",
     NO_UPDATES: "validation",
@@ -237,10 +252,24 @@ class DirectoryUser:
     created_at: str = ""
     last_login_at: str = ""
     revision: int = 1
+    # One of the three account types of the decision. Empty means the row
+    # predates the column, in which case the roles still describe the account.
+    account_type: str = ""
 
     @property
     def is_platform_owner(self) -> bool:
         return PLATFORM_OWNER_ROLE in self.roles
+
+    @property
+    def effective_account_type(self) -> str:
+        """What the account is, as the authorization policy sees it.
+
+        The stored column wins; only an unclassified row falls back to its role
+        tokens. This is the same derivation a session uses, so the Users window
+        cannot show one account type while the backend enforces another.
+        """
+
+        return self.account_type or account_type_for_roles(self.roles)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -251,6 +280,7 @@ class DirectoryUser:
             "email": self.email,
             "status": self.status,
             "roles": sorted(self.roles),
+            "account_type": self.effective_account_type,
             "office_phone": self.office_phone,
             "calendar_resource_id": self.calendar_resource_id,
             "resource_all_access": self.resource_all_access,
@@ -364,7 +394,7 @@ class UserDirectoryStore:
             "SELECT u.user_id, u.tenant_id, u.username, u.display_name, u.email,",
             "       u.roles_json, u.active, u.last_login_at, u.created_at,",
             "       x.office_phone, x.calendar_resource_id, x.resource_all_access,",
-            "       x.resource_nodes, x.revision",
+            "       x.resource_nodes, x.revision, u.account_type",
             "FROM identity_users u",
             "LEFT JOIN user_directory_extras x",
             "  ON x.tenant_id = u.tenant_id AND x.user_id = u.user_id",
@@ -435,6 +465,7 @@ class UserDirectoryStore:
             resource_all_access=bool(row[11]),
             resource_nodes=nodes,
             revision=int(row[13] or 1) if row[13] is not None else 1,
+            account_type=_text(row[14], 40) if len(row) > 14 else "",
         )
 
     def get_user(self, tenant_id: str, user_id: str) -> DirectoryUser | None:
@@ -540,23 +571,35 @@ class UserDirectoryStore:
         email: str,
         password_hash: str,
         when: datetime | None,
+        account_type: str = ACCOUNT_PRO_USER,
     ) -> None:
         stamp = self._timestamp(when)
+        # The account type is written on the row that creates it, so the identity
+        # answer never has to be guessed again from a role token. The legacy
+        # ``viewer`` token stays on an ordinary account because existing sessions,
+        # stores and tests read it; a Free User gets no role token at all, since the
+        # decision says completing a form does not make anyone a team member.
+        roles_json = (
+            "[]"
+            if account_type == ACCOUNT_FREE_USER
+            else json.dumps(["viewer"], separators=(",", ":"))
+        )
         self._execute(
             "INSERT INTO identity_users (user_id, tenant_id, email, display_name,"
             " roles_json, password_hash, username, active, created_at,"
-            " password_changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " password_changed_at, account_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 user_id,
                 tenant_id,
                 email,
                 personal_name,
-                json.dumps(["viewer"], separators=(",", ":")),
+                roles_json,
                 password_hash,
                 login_name,
                 self._flag(True),
                 stamp,
                 stamp,
+                account_type,
             ),
         )
 
@@ -724,6 +767,26 @@ class UserDirectoryService:
         # restated on the Password dialog notes on p. 75).
         return password_policy_error(password, policy_enabled=bool(policy_enabled))
 
+    def _assert_password_confirmed(
+        self, password: str, password_confirm: str | None
+    ) -> None:
+        """The dialog's second entry, checked where the decision is made.
+
+        Both the Add dialog and the Password dialog ask for the credential twice
+        (G57535-02 pp. 493, 495; G57530-01 pp. 73, 75), so a request that carries
+        the confirmation has to carry the same value. A caller that names no
+        confirmation at all keeps working: the guide states the rule for the
+        dialog's two fields, not for an API that never has them, and inventing a
+        required field here would be a contract the Help does not have.
+
+        The refusal repeats nothing of the credential - the detail carries only
+        the fact that the two entries differ.
+        """
+        if password_confirm is None:
+            return
+        if password_confirm != password:
+            raise SecurityProfileError(PASSWORD_CONFIRM_MISMATCH)
+
     # -- reads -----------------------------------------------------------
     def users(
         self,
@@ -761,6 +824,7 @@ class UserDirectoryService:
         login_name: str,
         personal_name: str,
         password: str,
+        password_confirm: str | None = None,
         email: str = "",
         office_phone: str = "",
         calendar_resource_id: str = "",
@@ -768,7 +832,16 @@ class UserDirectoryService:
         modules: Iterable[str] = (),
         resource_all_access: bool = False,
         password_policy_enabled: bool = False,
+        account_type: str = ACCOUNT_PRO_USER,
     ) -> dict[str, Any]:
+        # The account type is the identity question, so the Users window answers it
+        # when the account is created. Only two of the three can be created here:
+        # Global Admin is the product owner's own account and no dialog grants it
+        # (the role catalogue refuses the token too), and a Pro User is the default.
+        if account_type not in ACCOUNT_TYPES:
+            raise SecurityProfileError("ACCOUNT_TYPE_INVALID")
+        if account_type == ACCOUNT_GLOBAL_ADMIN:
+            raise SecurityProfileError("ACCOUNT_TYPE_NOT_ASSIGNABLE")
         login = _text(login_name, LOGIN_NAME_MAX_LENGTH)
         code = login_name_error(login)
         if code:
@@ -791,6 +864,7 @@ class UserDirectoryService:
                 },
             )
         wanted_modules = set(modules)
+        self._assert_password_confirmed(password, password_confirm)
         unknown = sorted(key for key in wanted_modules if key not in MODULE_KEYS)
         if unknown:
             raise SecurityProfileError("MODULE_UNKNOWN", {"module_keys": unknown})
@@ -808,6 +882,7 @@ class UserDirectoryService:
                 email=email_or_synthetic,
                 password_hash=hash_password(password),
                 when=self._clock(),
+                account_type=account_type,
             )
         except Exception as error:
             self.store.rollback()
@@ -947,6 +1022,7 @@ class UserDirectoryService:
         user_id: str,
         password: str,
         *,
+        password_confirm: str | None = None,
         password_policy_enabled: bool = False,
     ) -> dict[str, Any]:
         target = self._require_target(actor.tenant_id, user_id)
@@ -966,6 +1042,7 @@ class UserDirectoryService:
                     "policy_enabled": bool(password_policy_enabled),
                 },
             )
+        self._assert_password_confirmed(password, password_confirm)
         self.store.set_password_hash(
             actor.tenant_id, user_id, hash_password(password), self._clock()
         )
@@ -1115,6 +1192,7 @@ __all__ = [
     "PERSONAL_NAME_MAX_LENGTH",
     "PERSONAL_NAME_REQUIRED",
     "PHONE_MAX_LENGTH",
+    "PASSWORD_CONFIRM_MISMATCH",
     "PASSWORD_REJECTED",
     "REVISION_CONFLICT",
     "RESOURCE_NODE_MAX",

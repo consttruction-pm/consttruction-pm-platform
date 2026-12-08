@@ -18,6 +18,8 @@ from .project_checkout import (
     ProjectCheckoutLease,
     require_project_write_ownership,
 )
+from .project_collaboration import visible_wbs_ids
+from .wbs_master_repository import WBSMasterRepository
 from .scheduling.activity import (
     ActivityDurationType,
     ActivityLevelingPriority,
@@ -91,6 +93,32 @@ class P6ActivityMasterAPI:
     checkout_lease: ProjectCheckoutLease | None = None
     # G57530-01 §4 p. 39: Admin Preferences, ID Lengths tab.
     id_lengths: P6IdLengthPolicy | None = None
+    # Only needed to expand a Limited WBS Read grant into the branches below the
+    # selected nodes. It stays optional so every existing composition keeps
+    # working; without it the grant narrows to exactly the selected nodes rather
+    # than falling open.
+    wbs_repository: WBSMasterRepository | None = None
+
+    def _visible_wbs_ids(
+        self,
+        scope: BackendScope,
+        auth_context: AuthorizationContext,
+    ) -> frozenset[str] | None:
+        """In-scope WBS ids for this caller, or ``None`` when nothing narrows.
+
+        An activity carries the ``wbs_id`` of the branch it hangs off, so the
+        same tree rule that hides nodes from the WBS read hides the work
+        recorded inside them.
+        """
+
+        if not auth_context.wbs_scope_limited:
+            return None
+        if self.wbs_repository is None:
+            return visible_wbs_ids(auth_context.wbs_roots, ())
+        return visible_wbs_ids(
+            auth_context.wbs_roots,
+            ((node.wbs_id, node.parent_wbs_id) for node in self.wbs_repository.list(scope)),
+        )
 
     def create(
         self,
@@ -148,7 +176,14 @@ class P6ActivityMasterAPI:
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_READ):
             raise AuthorizationError("authorization denied for permission=project.read")
         item = self.repository.get(scope, activity_id)
-        return None if item is None else _dto(item)
+        if item is None:
+            return None
+        visible = self._visible_wbs_ids(scope, auth_context)
+        if visible is not None and item.wbs_id is not None and item.wbs_id not in visible:
+            # Indistinguishable from "no such activity", so the read cannot be
+            # used to probe a hidden branch.
+            return None
+        return _dto(item)
 
     def list(
         self,
@@ -159,7 +194,14 @@ class P6ActivityMasterAPI:
         _require_scope(scope, auth_context)
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_READ):
             raise AuthorizationError("authorization denied for permission=project.read")
-        return tuple(_dto(item) for item in self.repository.list(scope))
+        visible = self._visible_wbs_ids(scope, auth_context)
+        return tuple(
+            _dto(item)
+            for item in self.repository.list(scope)
+            # An activity with no WBS assignment belongs to no branch, so a
+            # scoped grant neither reveals nor hides it.
+            if visible is None or item.wbs_id is None or item.wbs_id in visible
+        )
 
 
 __all__ = ["P6_ACTIVITY_MASTER_API_VERSION", "P6ActivityMasterAPI"]

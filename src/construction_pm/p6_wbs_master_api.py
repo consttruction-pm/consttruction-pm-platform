@@ -20,6 +20,7 @@ from .project_checkout import (
     ProjectCheckoutLease,
     require_project_write_ownership,
 )
+from .project_collaboration import visible_wbs_ids
 from .wbs_master_repository import (
     PercentCompleteTechnique,
     WBSMaster,
@@ -100,6 +101,27 @@ class P6WBSMasterAPI:
     id_lengths: P6IdLengthPolicy | None = None
     # G57530-01 §4 p. 38: EPS/WBS tree maximum levels (G57535-02 p. 565, 1-50).
     data_limits: P6DataLimitPolicy | None = None
+
+    def _visible_wbs_ids(
+        self,
+        scope: BackendScope,
+        auth_context: AuthorizationContext,
+    ) -> frozenset[str] | None:
+        """In-scope WBS ids for this caller, or ``None`` when nothing narrows.
+
+        Only Limited WBS Read narrows the structure, and it is narrowed here in
+        the application boundary rather than in the browser: the brief is that
+        an out-of-scope branch must not be *retrievable*, so the read itself has
+        to drop it. An owner, a Write member and the platform owner all keep
+        ``wbs_scope_limited`` false and see the whole tree unchanged.
+        """
+
+        if not auth_context.wbs_scope_limited:
+            return None
+        return visible_wbs_ids(
+            auth_context.wbs_roots,
+            ((node.wbs_id, node.parent_wbs_id) for node in self.repository.list(scope)),
+        )
 
     def _check_depth(self, item: WBSMaster, actor_roles: frozenset) -> None:
         """Refuse a WBS element the tab's ceiling would not allow.
@@ -279,6 +301,11 @@ class P6WBSMasterAPI:
         item = self.repository.get(scope, wbs_id)
         if item is None:
             return None
+        visible = self._visible_wbs_ids(scope, auth_context)
+        if visible is not None and item.wbs_id not in visible:
+            # The same answer as "there is no such node". Reporting a distinct
+            # error would confirm that the hidden branch exists.
+            return None
         return _dto(item, self.repository.list_milestones(scope, wbs_id))
 
     def list(
@@ -290,9 +317,11 @@ class P6WBSMasterAPI:
         _require_scope(scope, auth_context)
         if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_READ):
             raise AuthorizationError("authorization denied for permission=project.read")
+        visible = self._visible_wbs_ids(scope, auth_context)
         return tuple(
             _dto(item, self.repository.list_milestones(scope, item.wbs_id))
             for item in self.repository.list(scope)
+            if visible is None or item.wbs_id in visible
         )
 
     def replace_milestones(

@@ -29,7 +29,7 @@ from construction_pm.ai_action_activity_tools import (
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
-from construction_pm.ai_assistant_orchestration import OpenAICompatibleChatProvider
+from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import (
     AuthorizationContext,
     RoleBasedAuthorizationPolicy,
@@ -190,6 +190,12 @@ from construction_pm.security_profiles import (
     SecurityProfileStore,
 )
 from construction_pm.identity_session import SQLiteIdentityStore
+from construction_pm.free_user_forms import SqlFreeUserFormStore
+from construction_pm.project_collaboration import (
+    IdentityAccountDirectory,
+    ProjectAccessService,
+    SqlProjectAccessStore,
+)
 from construction_pm.user_directory import UserDirectoryService, UserDirectoryStore
 from construction_pm.backup_application import BackupService
 from construction_pm.backup_api import BackupAPI
@@ -221,6 +227,10 @@ from construction_pm.report_persistence import SQLiteReportStore
 from construction_pm.report_schedules import (
     SQLiteReportScheduleStore,
     ReportScheduleService,
+)
+from construction_pm.report_organizations import (
+    SQLiteReportOrganizationStore,
+    ReportOrganizationService,
 )
 from construction_pm.threshold_api import ThresholdAPI
 from construction_pm.threshold_application import ThresholdApplicationService
@@ -349,6 +359,9 @@ from construction_pm.p6_resource_assignment_repository import (
     SQLiteP6ResourceAssignmentRepository,
 )
 from construction_pm.p6_resource_read_api import P6ResourceReadAPI
+from construction_pm.p6_persisted_resource_leveling_resolver import (
+    build_persisted_resource_leveling_input_resolver,
+)
 from construction_pm.p6_resource_spread_repository import (
     P6ResourceSpreadApplicationService,
     SQLiteP6ResourceSpreadRepository,
@@ -544,6 +557,7 @@ class PreviewRepositories:
     risks: SQLiteRiskStore
     reports: SQLiteReportStore
     report_schedules: SQLiteReportScheduleStore
+    report_organizations: SQLiteReportOrganizationStore
     administration: SQLiteAdministrationStore
     security_profiles: SecurityProfileStore
     user_directory: "UserDirectoryStore"
@@ -693,6 +707,8 @@ class PreviewRepositories:
         reports.initialize()
         report_schedules = SQLiteReportScheduleStore(connection)
         report_schedules.initialize()
+        report_organizations = SQLiteReportOrganizationStore(connection)
+        report_organizations.initialize()
         administration = SQLiteAdministrationStore(connection)
         administration.initialize()
         # Security profiles are tenant-wide (G57530-01 p. 58), so the preview
@@ -780,6 +796,7 @@ class PreviewRepositories:
             risks=risks,
             reports=reports,
             report_schedules=report_schedules,
+            report_organizations=report_organizations,
             administration=administration,
             security_profiles=security_profiles,
             user_directory=user_directory,
@@ -1391,11 +1408,17 @@ def seed_database(connection: sqlite3.Connection) -> None:
         repositories.wbs,
         repositories.resource_assignments,
     )
+    # The account type says a Free User may only complete forms; this store says
+    # which ones. The preview database owns its schema, so the table is created
+    # additively here and an existing preview keeps every account it holds.
+    free_form_store = SqlFreeUserFormStore.for_preview(connection)
+    free_form_store.ensure_schema()
     form_builder_api = FormBuilderAPI(
         form_repository,
         default_project_policy(),
         binding_provider=form_binding_provider,
         clock=PreviewClock().now,
+        free_form_store=free_form_store,
     )
     seed_organization_library(form_repository, PREVIEW_TENANT_ID, "preview-admin")
     for fixture in DEMO_PROJECTS:
@@ -1810,12 +1833,15 @@ def open_preview_runtime(
         repositories.wbs,
         repositories.resource_assignments,
     )
+    free_form_store = SqlFreeUserFormStore.for_preview(connection)
+    free_form_store.ensure_schema()
     form_builder_api = FormBuilderAPI(
         form_repository,
         default_project_policy(),
         binding_provider=form_binding_provider,
         directory_provider=PreviewFormDirectory(store),
         clock=PreviewClock().now,
+        free_form_store=free_form_store,
     )
     seed_organization_library(form_repository, PREVIEW_TENANT_ID, "preview-admin")
     sessions = PreviewSessionRepository()
@@ -1853,19 +1879,51 @@ def open_preview_runtime(
     # not have access to resources", is enforced on the dictionary here instead of
     # only being remembered as a checkbox value.
     resource_security = resource_security_from_connection(connection)
+    # The project collaboration row: the account type says who the person is, this
+    # store says what that person may do inside one project. The preview database
+    # keeps the same membership table the project list and project-open gate read,
+    # so an assignment made here takes effect on the next request.
+    project_access_store = SqlProjectAccessStore.for_preview(connection)
+    project_access_store.ensure_schema()
+    project_access = ProjectAccessService(
+        project_access_store,
+        directory=IdentityAccountDirectory(SQLiteIdentityStore(connection)),
+    )
     lifecycle_service = ProjectLifecycleService(
         sessions,
         project_repository,
         policy,
         cost_accounts=repositories.cost_accounts,
         obs_nodes=repositories.obs_nodes,
+        access=project_access,
     )
     lifecycle_api = ProjectLifecycleAPI(lifecycle_service)
 
+    # A snapshot that carries resource-dependent activity facts or stored
+    # leveling options must be evaluated with the persisted assignment/period
+    # demand; otherwise the evaluator fails closed. The workspace read uses the
+    # same persisted resolver Schedule Query's own provider is wired with in the
+    # production composition (production_runtime.py builds it identically), so
+    # a Level Resources run that stored leveling settings can never turn the
+    # next workspace read into a 400.
+    resource_leveling_input_resolver = build_persisted_resource_leveling_input_resolver(
+        resource_read_api=P6ResourceReadAPI(
+            repositories.resource_assignment_service,
+            repositories.resource_period_service,
+            repositories.resource_spread_service,
+            policy,
+        ),
+        calendar_master_repository=repositories.calendars,
+        calendar_snapshot_repository=repositories.calendar_snapshots,
+        calendar_exception_repository=repositories.calendar_exceptions,
+        calendar_work_hours_repository=repositories.calendar_work_hours,
+        time_periods_policy=time_periods_policy,
+    )
     query_provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=repositories.snapshots,
         calendar_registry_factory=lambda: build_calendar_registry(connection),
         calculation_context_repository=repositories.contexts,
+        leveling_input_resolver=resource_leveling_input_resolver,
     )
     facts_provider = PublishedScheduleFactsProvider(repositories.snapshots, query_provider)
     legacy_workspace_provider = PreviewWorkspaceReadProvider(
@@ -2069,13 +2127,8 @@ def open_preview_runtime(
     ai_require_distinct_approver = os.environ.get(
         "CUBI_AI_REQUIRE_DISTINCT_APPROVER", ""
     ).strip().lower() in {"1", "true", "yes"}
-    ai_assistant_provider = None
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
-    if ai_assistant_enabled:
-        # Provider credentials are only read from the server environment. Missing
-        # or invalid configuration fails closed; there is no fake provider.
-        ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2085,6 +2138,7 @@ def open_preview_runtime(
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            wbs_repository=repositories.wbs,
         )
         relationship_api = P6RelationshipAPI(
             repositories.relationships,
@@ -2163,6 +2217,12 @@ def open_preview_runtime(
             policy,
             repositories.transaction_manager,
         ),
+        organizations=ReportOrganizationService(
+            repositories.report_organizations,
+            repositories.reports,
+            policy,
+            repositories.transaction_manager,
+        ),
     )
     preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(
@@ -2180,6 +2240,9 @@ def open_preview_runtime(
         # rows this store reads back on list and on open, so an assignment made
         # in the dialog is what lets the account reach the project.
         project_membership=store,
+        # The same Users window also selects which forms a Free User account may
+        # complete; the form surface reads the identical table.
+        free_form_store=free_form_store,
     )
     exchange_api = ExchangeAPI(
         ExchangeService(
@@ -2203,6 +2266,7 @@ def open_preview_runtime(
                 policy,
                 checkout_lease=checkout_lease,
                 id_lengths=id_lengths_policy,
+                wbs_repository=repositories.wbs,
             ),
             wbs_api=P6WBSMasterAPI(
                 repositories.wbs,
@@ -2262,6 +2326,7 @@ def open_preview_runtime(
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            wbs_repository=repositories.wbs,
         ),
         relationship_api=P6RelationshipAPI(
             repositories.relationships,
@@ -2519,7 +2584,6 @@ def open_preview_runtime(
         ),
         clock=PreviewClock(),
         ai_action_runtime=ai_action_runtime,
-        ai_assistant_provider=ai_assistant_provider,
         form_builder_api=form_builder_api,
         knowledge_database=knowledge_database,
         knowledge_plan_port=knowledge_plan_port,

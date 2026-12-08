@@ -129,9 +129,11 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # (the financial period and calendar registers), 36 (the consent notice
     # register), 37 (the General tab columns), 38 (the Options-tab document
     # security column), 39 (the Options-tab Exception Site List), 40 (the printed
-    # Password Policy default), 41 (the Options-tab Online Help pair) and 42 (the
-    # Industry-tab choice) are pending too, and the registry runs the steps in version
-    # order, so a boot past step 31 converges on all eleven.
+    # Password Policy default), 41 (the Options-tab Online Help pair), 42 (the
+    # Industry-tab choice), 43 (the report group and batch registers) and 44 (the
+    # account types and the collaboration grant columns) are pending too, and the
+    # registry runs the steps in version order, so a boot past step 31 converges on
+    # all thirteen.
     assert [step["version"] for step in report.applied] == [
         32,
         33,
@@ -144,6 +146,8 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         40,
         41,
         42,
+        43,
+        44,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
@@ -165,6 +169,11 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # Step 42 adds the Industry tab's stored choice (ch. 12 printed p. 9, ch. 14 printed
     # p. 91). Neither page prints a starting industry, so the column converges on ''.
     assert "ADD COLUMN IF NOT EXISTS industry_type TEXT NOT NULL DEFAULT ''" in sql
+    # Step 43 carries the report group and batch registers. CB-15 first wrote their
+    # DDL into step 21, which this database had already recorded, so the tables were
+    # never created here; the new version is what converges an old database.
+    assert "CREATE TABLE IF NOT EXISTS project_report_group" in sql
+    assert "CREATE TABLE IF NOT EXISTS project_report_batch" in sql
 
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:
@@ -181,3 +190,4 @@ def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> No
     assert report.ledger_version == len(PRODUCTION_STEPS)
     # Nothing is re-run, so an idle boot cannot rewrite the dictionary tables.
     assert "ALTER TABLE project_administration_dictionary" not in connection.statements()
+    assert "project_report_group" not in connection.statements()

@@ -19,10 +19,14 @@ from .administration_persistence import (
     DictionaryEntry,
 )
 from .application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
     AuthorizationContext,
     Permission,
     default_role_permissions,
+    normalize_account_type,
 )
+from .free_user_forms import FreeUserFormStore
 from .privilege_gates import (
     BRIDGE_PERMISSION,
     ENGINEERING_MODULE,
@@ -103,6 +107,8 @@ def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
 
 
 MEMBERSHIP_UNAVAILABLE = "PROJECT_MEMBERSHIP_STORE_UNAVAILABLE"
+FREE_FORM_STORE_UNAVAILABLE = "FREE_FORM_STORE_UNAVAILABLE"
+ACCOUNT_TYPE_NOT_FREE_USER = "ACCOUNT_TYPE_NOT_FREE_USER"
 PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND"
 
 # Project Access rows are a project-store concern, not a security-profile one:
@@ -122,6 +128,21 @@ class ProjectMembershipStore(Protocol):
     def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]: ...
 
 
+def password_confirm_field(payload: Mapping[str, Any]) -> str | None:
+    """The Users dialogs' second credential entry, read the same way everywhere.
+
+    Add User and Password both type the password twice (G57535-02 pp. 493, 495;
+    G57530-01 pp. 73, 75). An absent field and an empty string are not the same
+    answer - the first says the caller has no confirmation field, the second says
+    the operator left it blank - so only an absent or null value means "nothing to
+    check here". The service compares it against the password and refuses a
+    difference without repeating either value.
+    """
+
+    value = payload.get("password_confirm")
+    return None if value is None else str(value)
+
+
 @dataclass(frozen=True)
 class AdministrationAPI:
     """Thin DTO boundary over the administration application service."""
@@ -135,6 +156,11 @@ class AdministrationAPI:
     # production the ``project_lifecycle_memberships`` repository, so granting
     # access works the same in both.
     project_membership: "ProjectMembershipStore | None" = None
+    # The per-account form selection of a Free User (Admin > Users). It is a store
+    # rather than a role because the decision says completing a form grants no
+    # membership and no permission beyond that form, so it must not widen the
+    # role matrix. Absent means no account can be a Free User yet.
+    free_form_store: FreeUserFormStore | None = None
 
     def permission_matrix(self) -> dict[str, Any]:
         grants = default_role_permissions()
@@ -855,6 +881,35 @@ class AdministrationAPI:
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
         return service
 
+    def _authorize_admin_write(
+        self,
+        context: AuthorizationContext,
+        tenant_id: str,
+        project_id: str,
+        *,
+        privilege_key: str,
+    ) -> None:
+        """Open an administration write on the authority Chapter 8 gives it.
+
+        ``Permission.PROJECT_ADMIN`` is the coarse Engineering answer, and an
+        account created through the Users window carries no coarse role at all -
+        its access is the security profile it was assigned. So the named privilege
+        is asked first: when the account's profile holds the box, the write is
+        open. Every caller of this method still runs :meth:`_require_security` on
+        the same privilege before it touches a row, which is what refuses a
+        profile that lacks the box; this only stops the coarse answer from
+        subtracting a grant the matrix has already made. An environment with no
+        profile store falls through to the coarse check unchanged, and the
+        platform owner keeps its precedence inside
+        :meth:`security_write_allowed`.
+        """
+
+        if self.security_write_allowed(self._security_actor(context), privilege_key):
+            return
+        self.service.authorize(
+            context, tenant_id, project_id, Permission.PROJECT_ADMIN
+        )
+
     def privilege_catalogue(
         self,
         *,
@@ -948,8 +1003,8 @@ class AdministrationAPI:
         is_default: bool = False,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=SECURITY_PROFILE_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
@@ -977,8 +1032,8 @@ class AdministrationAPI:
         is_default: bool | None = None,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=SECURITY_PROFILE_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
@@ -1003,8 +1058,8 @@ class AdministrationAPI:
         profile_id: str,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=SECURITY_PROFILE_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._require_security(actor, SECURITY_PROFILE_WRITE_PRIVILEGE)
@@ -1049,7 +1104,8 @@ class AdministrationAPI:
     #
     # G57530-01 Chapter 8, PDF pp. 58-78. The Users window is where a profile is
     # actually put on an account, so the write gate is the privilege the guide
-    # names on p. 63 ("Add/Edit/Delete Users") on top of PROJECT_ADMIN. Reads stay
+    # names on p. 63 ("Add/Edit/Delete Users"), with PROJECT_ADMIN as the coarse
+    # fallback for an account the matrix has never touched. Reads stay
     # inside the administration scope so the window can show a list to anyone who
     # can already see administration.
 
@@ -1129,8 +1185,8 @@ class AdministrationAPI:
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._users(actor)
@@ -1144,6 +1200,9 @@ class AdministrationAPI:
                 login_name=str(payload.get("login_name", "")),
                 personal_name=str(payload.get("personal_name", "")),
                 password=str(payload.get("password", "")),
+                # The Add dialog's second entry: forwarded so the store, not the
+                # browser, has the last word (G57535-02 p. 493).
+                password_confirm=password_confirm_field(payload),
                 email=str(payload.get("email", "")),
                 office_phone=str(payload.get("office_phone", "")),
                 calendar_resource_id=str(payload.get("calendar_resource_id", "")),
@@ -1156,6 +1215,13 @@ class AdministrationAPI:
                 resource_all_access=bool(payload.get("resource_all_access", False)),
                 password_policy_enabled=self._password_policy_enabled(
                     tenant_id=tenant_id, project_id=project_id, context=context
+                ),
+                # Empty means the default Pro User; anything outside the three
+                # account types is refused rather than coerced into a role token.
+                account_type=(
+                    normalize_account_type(str(payload.get("account_type") or ""))
+                    if str(payload.get("account_type") or "").strip()
+                    else ACCOUNT_PRO_USER
                 ),
             )
             return {"contract_version": ADMIN_API_VERSION, **{
@@ -1174,8 +1240,8 @@ class AdministrationAPI:
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._users(actor)
@@ -1235,8 +1301,8 @@ class AdministrationAPI:
         user_id: str,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             result = self._users(actor).delete_user(actor, user_id)
@@ -1254,16 +1320,19 @@ class AdministrationAPI:
         context: AuthorizationContext,
         user_id: str,
         password: str,
+        password_confirm: str | None = None,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             result = self._users(actor).set_password(
                 actor,
                 user_id,
                 password,
+                # The Password dialog's second entry (G57535-02 p. 495).
+                password_confirm=password_confirm,
                 password_policy_enabled=self._password_policy_enabled(
                     tenant_id=tenant_id, project_id=project_id, context=context
                 ),
@@ -1284,8 +1353,8 @@ class AdministrationAPI:
         modules: list[str],
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             result = self._users(actor).set_modules(actor, user_id, modules)
@@ -1309,8 +1378,8 @@ class AdministrationAPI:
         remove: bool = False,
     ) -> dict[str, Any]:
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             service = self._users(actor)
@@ -1358,9 +1427,11 @@ class AdministrationAPI:
 
         Three rules from the brief decide the shape:
 
-        * the write is gated like every other Users edit - ``PROJECT_ADMIN`` on
-          the administration scope plus the Add/Edit/Delete Users privilege of
-          p. 63, so a viewer or a profile without that box is refused (403);
+        * the write is gated like every other Users edit - the Add/Edit/Delete
+          Users privilege of p. 63 decides, with ``PROJECT_ADMIN`` on the
+          administration scope as the coarse fallback for an account no profile
+          has touched, so a viewer or a profile without that box is refused
+          (403);
         * ``global_admin`` is never narrowed, because the platform owner sits
           above the profile matrix everywhere else in this surface;
         * access is granted to the *project*, not through an organizational
@@ -1369,8 +1440,8 @@ class AdministrationAPI:
         """
 
         try:
-            self.service.authorize(
-                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            self._authorize_admin_write(
+                context, tenant_id, project_id, privilege_key=USER_WRITE_PRIVILEGE
             )
             actor = self._security_actor(context)
             # Raises when the directory is missing or the profile lacks
@@ -1404,6 +1475,116 @@ class AdministrationAPI:
         except Exception as exc:
             return self._security_error(exc)
 
+
+    def user_free_forms(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+    ) -> dict[str, Any]:
+        """The forms selected for one account, grouped by the project that owns them.
+
+        The read uses the same Users-window gate as the write, so this is not a
+        public list of a project's forms: an administrator sees which forms *this
+        account* may complete.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            directory = self._users(actor)
+            store = self.free_form_store
+            if store is None:
+                raise SecurityProfileError(FREE_FORM_STORE_UNAVAILABLE)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            grouped: dict[str, list[str]] = {}
+            for owner_project, template_id in store.keys_for_user(
+                tenant_id, account.user_id
+            ):
+                grouped.setdefault(owner_project, []).append(template_id)
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tenant_id": tenant_id,
+                "user_id": account.user_id,
+                "account_type": account.effective_account_type,
+                "forms": sorted(
+                    f"{owner_project}/{template_id}"
+                    for owner_project, forms in grouped.items()
+                    for template_id in forms
+                ),
+                "forms_by_project": {
+                    owner_project: sorted(forms)
+                    for owner_project, forms in sorted(grouped.items())
+                },
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def set_user_free_forms(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        template_ids: list[str],
+        target_project_id: str = "",
+    ) -> dict[str, Any]:
+        """Replace which forms of one project this Free User account may complete.
+
+        The account type decides *that* a Free User is limited to forms; this row
+        set decides *which*. Writing it never adds a project membership, a role or a
+        permission, which is why the account still cannot open the project, the
+        Workbench or another form. Replacing rather than merging matches the dialog:
+        the selection shown is the whole selection.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            directory = self._users(actor)
+            store = self.free_form_store
+            if store is None:
+                raise SecurityProfileError(FREE_FORM_STORE_UNAVAILABLE)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            if account.effective_account_type != ACCOUNT_FREE_USER:
+                # A selection for another account type would be a grant nobody reads,
+                # so it is refused instead of stored: the form list belongs to the
+                # Free User account and to nothing else.
+                raise SecurityProfileError(
+                    ACCOUNT_TYPE_NOT_FREE_USER,
+                    {"account_type": account.effective_account_type},
+                )
+            target = (target_project_id or project_id).strip()
+            if not target:
+                raise SecurityProfileError(PROJECT_NOT_FOUND)
+            selected = store.set_forms(
+                tenant_id,
+                account.user_id,
+                target,
+                template_ids,
+                granted_by=actor.user_id,
+            )
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tenant_id": tenant_id,
+                "project_id": target,
+                "user_id": account.user_id,
+                "account_type": account.effective_account_type,
+                "forms": list(selected),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
 
     def _require_category_write(self, context: AuthorizationContext) -> None:
         """Enforce G57530-01 §5 pp.43-51 through the privilege it names at p.61.

@@ -35,7 +35,6 @@ from ..ai_action_activity_tools import (
 )
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
 from ..ai_action_runtime import AIActionRuntime, PostgresAIActionRuntimeStore
-from ..ai_assistant_orchestration import OpenAICompatibleChatProvider
 from ..ai_workbench.http import AIWorkbenchHttpMiddleware
 from ..ai_workbench.studios import Capabilities as WorkbenchCapabilities
 from ..enterprise_task_application import EnterpriseTaskApplicationService
@@ -59,6 +58,12 @@ from ..p6_persisted_resource_leveling_resolver import (
     build_persisted_resource_leveling_input_resolver,
 )
 from ..form_builder_api import FormBuilderAPI
+from ..free_user_forms import SqlFreeUserFormStore
+from ..project_collaboration import (
+    IdentityAccountDirectory,
+    ProjectAccessService,
+    SqlProjectAccessStore,
+)
 from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
 from ..p6_id_lengths import policy_from_administration_store
@@ -218,6 +223,10 @@ from ..report_persistence import PostgresReportStore
 from ..report_schedules import (
     PostgresReportScheduleStore,
     ReportScheduleService,
+)
+from ..report_organizations import (
+    PostgresReportOrganizationStore,
+    ReportOrganizationService,
 )
 from ..p6_field_registry_api import P6FieldRegistryAPI
 from ..p6_workspace_presentation import ensure_project_presentation
@@ -659,6 +668,20 @@ class ProductionRuntime:
         time_periods_policy = time_periods_policy_from_store(
             administration_store
         )
+        # No DDL here: the composition must stay connection-free at boot (PR #2300),
+        # and the grant columns are added by migration step 44. A database that has
+        # not migrated yet simply reports no recorded owner, so every account keeps
+        # the access it had before this change until the migration runs.
+        project_access_store = SqlProjectAccessStore.for_postgres(connection)
+        # The Free User form selection, read by the form surface and written by
+        # Admin > Users. free_user_form_access comes from migration step 44; until it
+        # runs the selection is empty, so a Free User reaches no form rather than
+        # every form in the project.
+        free_form_store = SqlFreeUserFormStore.for_postgres(connection)
+        project_access = ProjectAccessService(
+            project_access_store,
+            directory=IdentityAccountDirectory(PostgresIdentityStore(connection)),
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -666,6 +689,7 @@ class ProductionRuntime:
                 policy,
                 cost_accounts=cost_account_repository,
                 obs_nodes=obs_node_repository,
+                access=project_access,
             )
         )
         checkout_lease = PostgresProjectCheckoutLease(connection)
@@ -954,6 +978,7 @@ class ProductionRuntime:
             policy,
             checkout_lease=checkout_lease,
             id_lengths=id_lengths_policy,
+            wbs_repository=wbs_repository,
         )
         # Cut/Copy/Paste/Delete is one transactional boundary over the same
         # activity and WBS repositories. The journal tables come from migration
@@ -994,13 +1019,6 @@ class ProductionRuntime:
                 allow_self_approval=not _env_flag("CUBI_AI_REQUIRE_DISTINCT_APPROVER")
             ),
         )
-        # The proposal/approval surface is deterministic and needs no model.
-        # The conversational endpoint is composed only when an HTTPS chat
-        # provider is explicitly configured in the server environment; it fails
-        # closed (503) otherwise rather than inventing replies.
-        ai_assistant_provider = None
-        if _env_flag("CUBI_AI_ENABLED"):
-            ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
         risk_store = PostgresRiskStore(connection)
         risk_api = RiskAPI(
             RiskApplicationService(risk_store, policy, transaction_manager)
@@ -1038,8 +1056,15 @@ class ProductionRuntime:
         # are durable rows. The dataset builder reads the same activity,
         # resource and risk repositories the rest of the surface writes, so a
         # report is a stored query over Shared Core facts, not a second engine.
+        #
+        # ``connection`` is the request-scoped proxy, so no store may run DDL
+        # here: composition happens while ``get_runtime()`` builds the WSGI app,
+        # outside any request, where every statement raises
+        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
+        # tables from migration step 43 instead.
         report_store = PostgresReportStore(connection)
         report_schedule_store = PostgresReportScheduleStore(connection)
+        report_organization_store = PostgresReportOrganizationStore(connection)
         report_api = ReportAPI(
             ReportApplicationService(
                 report_store,
@@ -1051,6 +1076,12 @@ class ProductionRuntime:
             ),
             schedules=ReportScheduleService(
                 report_schedule_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+            organizations=ReportOrganizationService(
+                report_organization_store,
                 report_store,
                 policy,
                 transaction_manager,
@@ -1082,6 +1113,7 @@ class ProductionRuntime:
             # same table the project list and project-open gate read, so an
             # assignment made in the Users dialog takes effect immediately.
             project_membership=PostgresProjectRepository(connection),
+            free_form_store=free_form_store,
         )
 
         # Central audit: one append-only register for project, activity and
@@ -1239,6 +1271,7 @@ class ProductionRuntime:
             form_repository,
             policy,
             clock=lambda: datetime.now(timezone.utc),
+            free_form_store=free_form_store,
         )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
@@ -1374,7 +1407,6 @@ class ProductionRuntime:
             scheduling_execution_mode="inline",
             scheduling_worker_token=self.settings.scheduling_worker_token,
             ai_action_runtime=ai_action_runtime,
-            ai_assistant_provider=ai_assistant_provider,
             environment={},
             operational_endpoints=False,
         )
