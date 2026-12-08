@@ -2,8 +2,8 @@
 
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
-**Current branch:** `feat/stage1-ai-security-permissions`  
-**Last verified SHA:** `52d944b79`  
+**Current branch:** `main`  
+**Last verified SHA:** `f3ebfa037`  
 **Date:** 2026-12-09
 
 ---
@@ -22,9 +22,12 @@
 - Stage 0 (Provider-Free Architecture): **COMPLETE** — ۴۱ تست passing، ۰ skip، ۰ failure
 - PR #2306: **MERGED** — Provider-free orchestrator on main
 - Stage 1 (Security/Permissions): **COMPLETE** — ۱۲ security tests، idempotency، replay protection، audit
-- PR #2309: **OPEN** — Stage 1 security hardening
+- PR #2309: **MERGED** — Stage 1 security hardening on main
+- Gate 2 (Universal AI Gateway): **MERGED** — PR #2202 merged, audit pending
+- Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
+- PR #2310 (Line 3 Help Parity): **OPEN** — CI running
 - Stage 1.5 (Product Capabilities): **NOT STARTED**
-- Gate 2-6: **NOT AUDITED**
+- Gate 2-6 Audit: **IN PROGRESS**
 
 ---
 
@@ -38,11 +41,13 @@
 - Status: All 41 AI-related tests passing
 
 **PRهای بررسی شده:**
-- PR #2306 — Provider-Free Orchestrator (OPEN, ready for merge)
+- PR #2306 — Provider-Free Orchestrator (MERGED)
+- PR #2309 — Stage 1 Security & Permissions (MERGED)
+- PR #2202 — Internal Universal AI Gateway Core (MERGED)
+- PR #2198 — Qoder Plugin Blueprint (MERGED)
+- PR #2310 — Line 3 Help Parity (OPEN, CI running)
 - PR #2304 — AI Principle Reconciliation (OPEN)
-- PR #2202 — Internal Universal AI Gateway Core (OPEN)
-- PR #2199 — Qoder Plugin Package (OPEN)
-- PR #2198 — Qoder Plugin Foundation (OPEN)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
 
 **Issueهای بررسی شده:**
 - Issue #2197 — Qoder Plugin (OPEN)
@@ -192,10 +197,12 @@
 
 ---
 
-## Gate 2 — Universal AI Gateway (NOT AUDITED)
+## Gate 2 — Universal AI Gateway (MERGED, AUDIT IN PROGRESS)
 
-**وضعیت:** NOT AUDITED  
-**وابستگی:** Gate 1 (Native Assistant)
+**وضعیت:** MERGED — PR #2202  
+**SHA:** `522f4ab34`  
+**وابستگی:** Gate 1 (Native Assistant)  
+**Audit:** IN PROGRESS — بررسی تطابق با الزامات
 
 ### معماری Gateway
 
