@@ -15,18 +15,22 @@ provisionally, the product behaviour is not claimed to match a Help rule;
 **BLOCKED** = cannot be implemented in this repository as it stands.
 
 Nothing in this register is VERIFIED unless the linked test file was actually run.
-Test evidence at the time of writing: `tests/test_scenario_service.py` (34 passed),
-`tests/test_scenario_diff.py` (34 passed), `tests/test_scenario_postgres_runs.py`
-(4 passed), `tests/test_preview_platform_owner_writes.py` (5 passed), run serially on
-2026-12-07. P3 added `tests/test_scenario_merge.py` (33 passed) and the regression set
-for the transaction fix in `relationship_master_repository.py`
-(`tests/test_relationship_master_repository.py`, `tests/test_p6_relationship_api.py`,
-`tests/test_project_checkout.py`, plus the two scenario suites: 96 passed; and
-`tests/test_activity_progress_history.py`,
-`tests/test_authoritative_schedule_snapshot_composer.py`,
-`tests/test_progress_production_composition.py`, `tests/test_p6_activity_operations.py`:
-74 passed), also run serially on 2026-12-07. The full suite was deliberately not run
-while Line 3 works on WS-010.
+Test evidence at the time of writing (serial local runs, 2026-12-08):
+`tests/test_scenario_http_routes.py` (11 passed) and the family
+`tests/test_scenario_merge.py` + `tests/test_scenario_service.py` +
+`tests/test_scenario_postgres_runs.py` together with it (84 passed total). The
+earlier serial runs of 2026-12-07 that pinned DEC-001..009 remain on record:
+`tests/test_scenario_service.py` (34), `tests/test_scenario_diff.py` (34),
+`tests/test_scenario_postgres_runs.py` (4), `tests/test_preview_platform_owner_writes.py`
+(5), the P3 merge set (33) and the transaction-fix regression set (96 + 74).
+The PostgreSQL parity set that needs a live server is proven in CI, not locally: the
+P4 handoff for this line ran the full matrix green on real PostgreSQL
+(PR #2287, squash commit `9c947991a`, CI run 47933563030, Python 3.11/3.12/3.13).
+The client half (`apps/web/src/scenario-api.ts`,
+`apps/web/src/scenario-merge-dialog.ts` and their tests: 17 tests) passes inside the
+web suite run of 2026-12-08 (1601 + 16 tests, `tsc` clean). The full backend suite
+was deliberately not run while Line 3 works on WS-010; the scoped families above are
+the evidence cited here.
 
 ---
 
@@ -98,32 +102,57 @@ edits.
 
 ## DEC-003 — deleting a reflection after a merge
 
-**Question.** Help's merge dialog offers "Delete reflection (x)" and
-"Replace reflection (x)" (printed p.113-114 of 187).
+**Question.** Help's merge dialog offers "Delete the current reflection project" and
+"Replace the current reflection project with the source project" as two radio answers
+of the *After merging* group (dialog reference, printed p.113-114 of 187; the same
+three answers — Keep / Delete / Replace — appear in the chapter's procedure, printed
+p.21-22 of 61).
 
-**Decision (BLOCKED).** There is no project-delete path anywhere in
-`src/construction_pm`: no repository method removes a project row and its schedule
-rows together. A reflection that must not be deleted can still be *kept*, and the
-merged state is recorded on the link (`SCENARIO_MERGED`, guarded by
-`expected_status`), but "Delete reflection" cannot be offered until the project store
-gains a delete. This is disclosed rather than faked by leaving the project row
-orphaned.
+**Decision (BLOCKED, re-checked 2026-12-08).** There is still no project-delete path
+anywhere in `src/construction_pm`: a fresh search for `delete_project`,
+`remove_project` and a `DELETE FROM` against the project store returns nothing
+(re-verified against the current worktree). A reflection that must not be deleted can
+still be *kept*, and the merged state is recorded on the link (`SCENARIO_MERGED`,
+guarded by `expected_status`), but "Delete reflection" cannot be offered until the
+project store gains a delete. This is disclosed rather than faked by leaving the
+project row orphaned.
+
+Where the decision becomes visible: the merge service answers `after_merging` with
+`requested` plus `applied = keep` and names `delete`/`replace`
+"unavailable (DEC-003)" (`scenario_merge.py`, `_response`), and the web dialog renders
+the Delete/Replace radios disabled with that reason
+(`apps/web/src/scenario-merge-dialog.ts`, whose state function refuses a non-keep
+answer instead of remembering one the service would refuse). Over HTTP an explicit
+refusal exists only for the merge options; the radio itself is a dialog-side
+representation, so no extra status code is invented for it.
 
 ---
 
 ## DEC-004 — ".xer backup of the source project" before merging
 
 **Question.** Help p.113 lets the user create a rollback baseline copy and/or an .xer
-backup inside the merge dialog.
+backup inside the merge dialog ("Prior to merging: Create a copy of source project (x)
+as a baseline" with the `-Bx` name, and "Create a backup file (.xer)" with a desktop
+location chooser).
 
-**Decision (PARTIALLY CLOSED / OPEN).** The baseline half is available: the baseline
-surface (`p6_baseline`, `p6_baseline_activity`, `p6_baseline_role_assignment`) is
-already wired into reflection creation and a pre-merge baseline copy is a normal
-capture. The .xer half is **not** one-call: `P6InterchangeAPI.export_document` takes
-caller-supplied rows rather than reading a project from the store, so the service
-cannot produce a backup file from a project id alone. The merge package must either
-assemble those rows explicitly or refuse the option with a clear error; it must not
-mark the option as satisfied.
+**Decision (PARTIALLY CLOSED / OPEN; re-checked 2026-12-08).** The baseline half is
+available: the baseline surface (`p6_baseline`, `p6_baseline_activity`,
+`p6_baseline_role_assignment`) is already wired into reflection creation and a
+pre-merge baseline copy is a normal capture, reached from the dialog through the
+`baseline_copy` merge option (preview reports `requested`/`would_create`/`name`, the
+apply reports `created`; pinned by `tests/test_scenario_http_routes.py`). The .xer
+half is **not** one-call, re-verified against the current worktree:
+`P6InterchangeAPI.export_document` still takes caller-supplied `values` (and optional
+`extensions`) rather than reading a project from the store, so the service cannot
+produce a backup file from a project id alone. The merge package must either assemble
+those rows explicitly or refuse the option with a clear error; it must not mark the
+option as satisfied. The current answer is the refusal by name: the merge option
+`xer_backup` raises `SCENARIO_OPTION_UNSUPPORTED` with a reason (pinned over HTTP by
+`tests/test_scenario_http_routes.py::test_an_unsupported_dialog_option_is_refused_with_its_reason`),
+and the web dialog renders the box disabled with the same disclosure
+(`apps/web/src/scenario-merge-dialog.ts::xerBackupReason`) instead of hiding it. The
+location chooser is desktop-side state this repository cannot represent, which is part
+of why the box stays a refusal rather than a stub.
 
 ---
 
@@ -267,3 +296,102 @@ update, because the id is the match key. Help p.21 answers it directly — the s
 holds "two activities, A1000 and A1005, which are identical except for the Activity ID" —
 so the merge creates the reflection's id and leaves the old source record for manual
 deletion. Pinned by `...::test_a_renamed_activity_id_becomes_a_new_source_record`.
+
+---
+
+## DEC-010 — what transport carries the scenario surfaces
+
+**Question.** Help G57535-02 describes Reflection as a desktop command set (Projects
+view context menus, p.19-24 of 61; the *Preview Changes to Project* dialog,
+p.112-114 of 187). It never names a transport. What carries the journey in this
+repository — and is that a documented rule or a local choice?
+
+**Help evidence.** The word "HTTP" has **zero matches** across the whole v26
+engineering corpus (`docs/reference/help/engineering-v26/pages.txt`, re-grepped
+2026-12-08); the Reflection chapter speaks only of commands and dialogs. **Help v26
+therefore states no transport rule; the choice below is a repository decision, not a
+Help reading.**
+
+**Decision (CLOSED for this repository).** The scenario surfaces ride the product's
+existing authenticated HTTP layer, exactly like the rest of the workspace: one
+middleware (`src/construction_pm/http/scenario_routes.py`) serves
+`/api/projects/{id}/scenario` (the stored link, p.24's visibility rule),
+`.../scenario/reflections` (the source-scoped Create/List of p.19-20, POST answered
+201) and `.../scenario/merge[/preview|/history]` (the dialog of p.21-22/p.112-114).
+The middleware is mounted inside the *deployed* preview composition
+(`preview/runtime.py`, ahead of the app it wraps) and every session goes through the
+same lifecycle identity path as the rest of the product; the stable error codes are
+mapped to HTTP statuses in one table so a client never guesses from message text
+(`_STATUS_BY_CODE`, with the product's no-existence-leak 403 for
+`PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`, matching `project_lifecycle_routes.py`).
+Evidence: `tests/test_scenario_http_routes.py` drives every route through
+`open_preview_runtime`'s real composition (11 passed, 2026-12-08), including 401 for
+no/invalid cookie, 403 for the planner, and the 201/409/400 create paths.
+
+---
+
+## DEC-011 — how much of the dialog's UI is wired, and what remains
+
+**Question.** Help gives the dialog a concrete contract (pp.112-114): group changes by
+Activity (default) or Subject Area; the four grid columns plus the Merge check box on
+activity rows only; Select All / Clear All; the Prior-to-merging baseline copy and
+.xer box; the After-merging Keep/Delete/Replace radio group; Merge Changes; the
+Display: Reflection Differences menu. How far is this line's wiring, and where is the
+boundary drawn honestly?
+
+**Decision (PARTIALLY CLOSED — server and dialog contract CLOSED; page mounting
+OPEN).**
+
+- **Server half (CLOSED).** The routes above answer the whole contract: the grid rows
+  carry Help's own columns and statuses (`_grid` in `scenario_merge.py`, cited to
+  printed p.112-113), the selection default marks every mergeable activity (p.21),
+  and the refusals are by name (DEC-003/DEC-004).
+- **Dialog contract (CLOSED).** `apps/web/src/scenario-api.ts` shape-checks every
+  response before a caller sees it; `apps/web/src/scenario-merge-dialog.ts` implements
+  the state machine with pure functions — group-by switch, per-activity marking,
+  Select/Clear All, the baseline answer, the `[A-Z]{3}` currency override (DEC-012),
+  Merge Changes disabled while nothing is marked (mirroring the server's
+  `SCENARIO_SELECTION_EMPTY`), and the disabled .xer box and Delete/Replace radios
+  carrying their real DEC-003/DEC-004 reasons in both UI languages. Evidence: the two
+  colocated test files (17 tests) inside the web suite run of 2026-12-08 (1601 + 16
+  passed, `tsc` clean).
+- **Page mounting (OPEN).** No workspace page or register view constructs
+  `ScenarioClient`/`mountScenarioMergeDialog` yet — the mounting point belongs to the
+  web lane's page work, and this line does not claim an integration it has not
+  demonstrated end-to-end in the browser. The mounting surface is the Projects view's
+  Create Reflection command and the reflection's *Preview Changes to Project* entry
+  (p.19-24). What would settle it: a workspace page that opens the dialog through the
+  client, with a browser-level acceptance run as evidence.
+
+---
+
+## DEC-012 — the baseline's currency
+
+**Question.** Help p.113's *Prior to merging* baseline copy says nothing about money:
+no currency field, no currency rule. Yet the baseline surface stores amounts that need
+one (`p6_baseline_role_assignment.currency`). Where does the currency come from, and
+may the user override it?
+
+**Help evidence.** The Reflection chapter (printed p.19-24 of 61) has **zero matches**
+for "currency" (re-grepped 2026-12-08); the dialog reference's baseline block
+(printed p.113 of 187) names only the copy and the .xer file. **Help v26 states no
+currency rule; what follows is a repository decision.**
+
+**Decision (OPEN, provisional).** The capture takes the currency from the source
+project's own cost rows and refuses `BASELINE_CAPTURE_CURRENCY_REQUIRED` when they
+carry none — the capture boundary's documented rule — rather than guessing a default.
+The dialog may pass an explicit `baseline_currency` override, validated as a
+three-letter uppercase ISO-4217-style code (`_CURRENCY_CODE` in `scenario_merge.py`;
+anything else is `SCENARIO_OPTION_INVALID` with the expectation named). The merge
+never invents a currency: no source cost rows and no override is a 409 refusal the
+user can act on, not a silent default. Evidence over HTTP:
+`tests/test_scenario_http_routes.py::test_the_dialogs_currency_option_reaches_the_preview_and_a_refused_capture_is_409`
+(echo on preview, lowercase rejected 400, missing-rows apply refused 409 with no
+baseline, no journal entry and no source write), and on the client:
+`apps/web/src/scenario-merge-dialog.test.ts` (the override accepts only the
+three-letter form; DEC-012 in the test name).
+
+**What would settle it.** A product or canonical-database statement about the
+baseline's currency — either that it inherits the source project's cost currency
+(the current provisional reading) or that a currency choice belongs in the dialog.
+Until then the refusal-with-reason is the honest form.

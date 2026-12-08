@@ -8,11 +8,11 @@ by the *deployed* preview composition (:func:`open_preview_runtime`), so a pass 
 the routes exist in the application the product actually runs, not only in a hand-built
 stack.
 
-What travels over HTTP in every case: the session cookie, the preview/apply/history
-call, and the refusal. The two fixture steps that have no route in this package are
-reflection creation and the reflection edit — creation goes through the mounted
-:class:`~construction_pm.scenario_api.ScenarioService` object and the edit through the
-canonical activity repository, which are the same calls the dialog's page makes.
+What travels over HTTP in every case: the session cookie, the create/list reflection
+routes (printed p.19-20 of 61 — the Create Reflection command and the source's
+reflection list), the preview/apply/history call, and the refusal. The one fixture step
+with no route in this package is the reflection edit — it goes through the canonical
+activity repository, which is the same call the dialog's page makes on the reflection.
 
 Invariant 1 is asserted here rather than assumed: the same merge request that a planner
 is refused (403 ``SCENARIO_SUPERUSER_REQUIRED``) is granted to the platform owner
@@ -146,7 +146,12 @@ def _reflection(
     """
 
     activity_id = _edit_activity(runtime, session_id, SOURCE, duration=source)
-    created = runtime.scenario_service.create_reflection(session_id, SOURCE)  # type: ignore[union-attr]
+    # Creation travels over the real route (p.19-20), so every merge test below also
+    # exercises the create route's 201 on the deployed composition.
+    status, created = _request(
+        runtime.app, "POST", _scenario_path(SOURCE, "reflections"), body={}, cookie=session_id
+    )
+    assert status == 201, created
     reflection_id = created["scenario"]["project_id"]
     _edit_activity(runtime, session_id, reflection_id, duration=edited)
     return reflection_id, activity_id
@@ -219,6 +224,112 @@ def test_the_scenario_read_route_names_the_source_link(runtime) -> None:
     status, body = _request(runtime.app, "GET", _scenario_path(SOURCE), cookie=owner)
     assert status == 404, body
     assert body["code"] == "SCENARIO_NOT_A_REFLECTION", body
+
+
+def test_the_create_route_copies_the_source_and_the_list_route_names_it(runtime) -> None:
+    """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+
+    The FAQ allows several reflections per source (p.24), so the list names every
+    reflection the source still has, and the create answer reports what the copy moved.
+    """
+
+    owner = _session(runtime, OWNER)
+    status, created = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"name": "What-if North", "options": {"copy_baselines": True}},
+        cookie=owner,
+    )
+    assert status == 201, created
+    assert created["kind"] == "scenario_reflection", created
+    assert created["scenario"]["source_project_id"] == SOURCE, created
+    assert created["scenario"]["status"] == "open", created
+    assert created["reflection"]["name"] == "What-if North", created
+    # The copy report is the dialog's evidence that the schedule really moved.
+    assert created["copy"]["activities"] >= 1, created["copy"]
+
+    status, listed = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "reflections"), cookie=owner
+    )
+    assert status == 200, listed
+    assert listed["kind"] == "scenario_reflection_list", listed
+    assert listed["source"]["project_id"] == SOURCE, listed
+    assert all(record["status"] == "open" for record in listed["reflections"]), listed
+    assert created["scenario"]["project_id"] in [
+        record["project_id"] for record in listed["reflections"]
+    ], listed
+
+
+def test_the_create_route_refuses_a_taken_id_a_bad_field_and_a_missing_project(runtime) -> None:
+    """The create dialog's failure paths: a taken id, a malformed field, a foreign project."""
+
+    owner = _session(runtime, OWNER)
+    status, created = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": "preview-rps-01-R-taken"},
+        cookie=owner,
+    )
+    assert status == 201, created
+    taken = created["scenario"]["project_id"]
+
+    # The same explicit id cannot be taken twice: the second create collides with the
+    # project the first one made.
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": taken},
+        cookie=owner,
+    )
+    assert status == 409, body
+    assert body["code"] == "SCENARIO_REFLECTION_ALREADY_EXISTS", body
+
+    # The source itself can never become its own reflection (p.19: it is a copy).
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": SOURCE},
+        cookie=owner,
+    )
+    assert status == 409, body
+    assert body["code"] == "SCENARIO_SELF_REFERENCE", body
+
+    # A malformed dialog field is a request problem, not a silent rename.
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"name": 7},
+        cookie=owner,
+    )
+    assert status == 400, body
+    assert body["code"] == "REQUEST_BODY_FIELD_INVALID", body
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"observer": True},
+        cookie=owner,
+    )
+    assert status == 400, body
+    assert body["code"] == "REQUEST_BODY_FIELD_UNKNOWN", body
+
+    # An unknown project keeps the product's no-existence-leak answer (403), the same
+    # code and status project_lifecycle_routes answers the lifecycle refusal with.
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path("no-such-project", "reflections"),
+        body={},
+        cookie=owner,
+    )
+    assert status == 403, body
+    assert body["code"] == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED", body
 
 
 def test_the_preview_route_returns_the_grid_and_writes_nothing(runtime) -> None:

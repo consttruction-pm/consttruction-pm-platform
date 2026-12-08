@@ -731,3 +731,54 @@ test("a project switch refreshes the session list before opening", async () => {
   assert.equal(next?.status, "ready");
   assert.equal(setup.bootstrap.openableProjects()[0]?.name, "Renamed elsewhere");
 });
+
+test("refreshProjects re-reads the session register without touching tabs or context", async () => {
+  const reflection: ProjectSummary = {
+    project_id: "p1-R", tenant_id: "t1", name: "Project 1 (What-if)", revision: 0, status: "what_if",
+  };
+  let listCalls = 0;
+  const opened: string[] = [];
+  const setup = deps({
+    // The open context echoes the requested id (the register's own project),
+    // so the opened project is authorized and its tab is recorded.
+    openProject: async (projectId) => {
+      opened.push(projectId);
+      return ok({ context: { tenant_id: "t1", project_id: projectId, revision: 1, user_id: "u1" } });
+    },
+    listProjects: async () => {
+      listCalls += 1;
+      return ok({ projects: listCalls === 1 ? [projects[0]] : [projects[0], projects[1], reflection] });
+    },
+  });
+  const bootstrap = new ProjectBootstrap(setup.dependencies);
+  const first = await bootstrap.start();
+  assert.equal(first?.status, "ready");
+  assert.deepEqual(bootstrap.openableProjects().map((project) => project.project_id), ["p1"]);
+
+  const refreshed = await bootstrap.refreshProjects();
+  assert.deepEqual(refreshed.map((project) => project.project_id), ["p1", "p2", "p1-R"]);
+  assert.deepEqual(bootstrap.openableProjects().map((project) => project.project_id), ["p1", "p2", "p1-R"]);
+  // The register refresh is a re-read, not a navigation: tabs, the open
+  // context and the lifecycle calls stay untouched.
+  assert.deepEqual(bootstrap.projectTabs(), { open: ["p1"], active: "p1" });
+  assert.deepEqual(opened, ["p1"]);
+  assert.equal(setup.runtimeContexts.length, 1);
+});
+
+test("a failed register refresh keeps the previous list instead of emptying it", async () => {
+  let listCalls = 0;
+  const setup = deps({
+    listProjects: async () => {
+      listCalls += 1;
+      return listCalls === 1 ? ok({ projects: [projects[0]] }) : error("SESSION_LIST_FAILED");
+    },
+  });
+  const bootstrap = new ProjectBootstrap(setup.dependencies);
+  const first = await bootstrap.start();
+  assert.equal(first?.status, "ready");
+
+  const refreshed = await bootstrap.refreshProjects();
+  assert.equal(listCalls, 2);
+  assert.deepEqual(refreshed.map((project) => project.project_id), ["p1"]);
+  assert.deepEqual(bootstrap.openableProjects().map((project) => project.project_id), ["p1"]);
+});
