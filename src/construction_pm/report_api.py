@@ -28,6 +28,13 @@ from .report_schedules import (
     ReportScheduleError,
     ReportScheduleService,
 )
+from .report_organizations import (
+    ReportBatch,
+    ReportBatchRunResult,
+    ReportGroup,
+    ReportOrganizationError,
+    ReportOrganizationService,
+)
 
 REPORT_API_VERSION = "p6-report-api.v1"
 
@@ -38,6 +45,7 @@ class ReportAPI:
 
     service: ReportApplicationService
     schedules: ReportScheduleService | None = None
+    organizations: ReportOrganizationService | None = None
 
     def catalogue(self) -> dict[str, Any]:
         return {
@@ -439,6 +447,257 @@ class ReportAPI:
             raise ReportScheduleError("REPORT_SCHEDULES_UNAVAILABLE")
         return self.schedules
 
+    # -- report groups -----------------------------------------------------
+    def list_groups(
+        self, *, tenant_id: str, project_id: str, context: AuthorizationContext
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": REPORT_API_VERSION,
+                "groups": [
+                    _group(item)
+                    for item in self._organizations().list_groups(
+                        tenant_id=tenant_id, project_id=project_id, context=context
+                    )
+                ],
+            }
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def read_group(
+        self, *, tenant_id: str, project_id: str, group_id: str, context: AuthorizationContext
+    ) -> dict[str, Any]:
+        try:
+            return _group(
+                self._organizations().get_group(
+                    tenant_id=tenant_id, project_id=project_id, group_id=group_id, context=context
+                )
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def create_group(
+        self,
+        group: ReportGroup,
+        *,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _group(
+                self._organizations().create_group(
+                    group, context=context, actor_id=actor_id, occurred_at=occurred_at
+                )
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def update_group(
+        self,
+        group: ReportGroup,
+        *,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _group(
+                self._organizations().update_group(
+                    group,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def delete_group(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        group_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._organizations().delete_group(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                group_id=group_id,
+                expected_revision=expected_revision,
+                context=context,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+            return {"contract_version": REPORT_API_VERSION, "deleted": True}
+        except Exception as exc:
+            return _organization_error(exc)
+
+    # -- report batches ----------------------------------------------------
+    def list_batches(
+        self, *, tenant_id: str, project_id: str, context: AuthorizationContext
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": REPORT_API_VERSION,
+                "batches": [
+                    _batch(item)
+                    for item in self._organizations().list_batches(
+                        tenant_id=tenant_id, project_id=project_id, context=context
+                    )
+                ],
+            }
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def read_batch(
+        self, *, tenant_id: str, project_id: str, batch_id: str, context: AuthorizationContext
+    ) -> dict[str, Any]:
+        try:
+            return _batch(
+                self._organizations().get_batch(
+                    tenant_id=tenant_id, project_id=project_id, batch_id=batch_id, context=context
+                )
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def create_batch(
+        self,
+        batch: ReportBatch,
+        *,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _batch(
+                self._organizations().create_batch(
+                    batch, context=context, actor_id=actor_id, occurred_at=occurred_at
+                )
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def update_batch(
+        self,
+        batch: ReportBatch,
+        *,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _batch(
+                self._organizations().update_batch(
+                    batch,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def delete_batch(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        batch_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self._organizations().delete_batch(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                batch_id=batch_id,
+                expected_revision=expected_revision,
+                context=context,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+            return {"contract_version": REPORT_API_VERSION, "deleted": True}
+        except Exception as exc:
+            return _organization_error(exc)
+
+    def run_batch(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        project_revision: int,
+        batch_id: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        """Run every member of a batch through the single-report path.
+
+        Each member produces the same immutable ``ReportRun`` a direct run
+        produces; a member that cannot run answers a per-member error code and
+        the batch result stays addressable. A batch with a member that no
+        longer exists is not rewritten here - the register owns that fact.
+        """
+        try:
+            batch = self._organizations().get_batch(
+                tenant_id=tenant_id, project_id=project_id, batch_id=batch_id, context=context
+            )
+        except Exception as exc:
+            return _organization_error(exc)
+        results: list[dict[str, Any]] = []
+        for report_id in batch.report_ids:
+            try:
+                run = self.service.run_report(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    project_revision=project_revision,
+                    report_id=report_id,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+                results.append(
+                    ReportBatchRunResult(
+                        report_id=report_id,
+                        status="stored",
+                        run_id=run.run_id,
+                        row_count=len(run.rows),
+                    ).as_dict()
+                )
+            except Exception as exc:
+                error = self.service.error_dto(exc)
+                results.append(
+                    ReportBatchRunResult(
+                        report_id=report_id,
+                        status="error",
+                        error_code=error.code,
+                    ).as_dict()
+                )
+        return {
+            "contract_version": REPORT_API_VERSION,
+            "batch_id": batch.batch_id,
+            "batch_revision": batch.revision,
+            "results": results,
+        }
+
+    def _organizations(self) -> ReportOrganizationService:
+        if self.organizations is None:
+            raise ReportOrganizationError("REPORT_ORGANIZATIONS_UNAVAILABLE")
+        return self.organizations
+
 
 def _definition(stored: StoredReportDefinition) -> dict[str, Any]:
     return {"contract_version": REPORT_API_VERSION, **stored.as_dict()}
@@ -471,6 +730,26 @@ def _event(event: ReportAuditEvent) -> dict[str, Any]:
 
 def _schedule(schedule: ReportSchedule) -> dict[str, Any]:
     return {"contract_version": REPORT_API_VERSION, **schedule.as_dict()}
+
+
+def _group(group) -> dict[str, Any]:
+    return {"contract_version": REPORT_API_VERSION, **group.as_dict()}
+
+
+def _batch(batch) -> dict[str, Any]:
+    return {"contract_version": REPORT_API_VERSION, **batch.as_dict()}
+
+
+def _organization_error(exc: Exception) -> dict[str, Any]:
+    error = ReportOrganizationService.error_dto(exc)
+    error.validate()
+    return {
+        "contract_version": REPORT_API_VERSION,
+        "category": error.category.value,
+        "code": error.code,
+        "message": error.message,
+        "retryable": error.retryable,
+    }
 
 
 def _error(error: APIError) -> dict[str, Any]:

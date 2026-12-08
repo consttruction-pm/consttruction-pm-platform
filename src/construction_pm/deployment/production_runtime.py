@@ -219,6 +219,10 @@ from ..report_schedules import (
     PostgresReportScheduleStore,
     ReportScheduleService,
 )
+from ..report_organizations import (
+    PostgresReportOrganizationStore,
+    ReportOrganizationService,
+)
 from ..p6_field_registry_api import P6FieldRegistryAPI
 from ..p6_workspace_presentation import ensure_project_presentation
 from ..p6_field_registry_repository import (
@@ -1040,6 +1044,8 @@ class ProductionRuntime:
         # report is a stored query over Shared Core facts, not a second engine.
         report_store = PostgresReportStore(connection)
         report_schedule_store = PostgresReportScheduleStore(connection)
+        report_organization_store = PostgresReportOrganizationStore(connection)
+        report_organization_store.initialize()
         report_api = ReportAPI(
             ReportApplicationService(
                 report_store,
@@ -1051,6 +1057,12 @@ class ProductionRuntime:
             ),
             schedules=ReportScheduleService(
                 report_schedule_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+            organizations=ReportOrganizationService(
+                report_organization_store,
                 report_store,
                 policy,
                 transaction_manager,
