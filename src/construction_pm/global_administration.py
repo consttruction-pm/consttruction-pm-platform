@@ -57,12 +57,15 @@ class RoleDefinition:
     token: str
     scope: str
     description: str
+    # ``global_admin`` is the owner's exclusive role: it stays in the catalogue
+    # so every role has one description, but it is never a workflow choice.
+    assignable: bool = True
 
 
 # Eleven roles from the brief. Seven share four existing tokens on purpose:
 # creating new permission semantics would be a parallel model.
 ROLE_CATALOG: tuple[RoleDefinition, ...] = (
-    RoleDefinition("global_admin", "Global Admin", "مدیر کل سامانه", GLOBAL_ADMIN_ROLE, "system", "Product owner; user, role and test management across tenants."),
+    RoleDefinition("global_admin", "Global Admin", "مدیر کل سامانه", GLOBAL_ADMIN_ROLE, "system", "Product owner; user, role and test management across tenants.", False),
     RoleDefinition("organization_admin", "Organization Admin", "مدیر سازمان", "project_admin", "organization", "Tenant administration through the existing project_admin grants."),
     RoleDefinition("enterprise_admin", "Enterprise Admin", "مدیر سازمانی", "project_admin", "enterprise", "Enterprise environment administration."),
     RoleDefinition("enterprise_user", "Enterprise User", "کاربر سازمانی", "planner", "enterprise", "Enterprise planning and task work."),
@@ -88,19 +91,26 @@ def role_catalog_payload() -> list[dict[str, str]]:
             "token": role.token,
             "scope": role.scope,
             "description": role.description,
+            "assignable": role.assignable,
         }
         for role in ROLE_CATALOG
     ]
 
 
 def tokens_for(role_keys: Any) -> frozenset[str]:
-    """Translate catalogue keys to the persisted role tokens."""
+    """Translate catalogue keys to the persisted role tokens.
+
+    ``global_admin`` is refused here, not only hidden in the UI: the owner role
+    is not a grant any workflow can add or remove (D-59).
+    """
     if not isinstance(role_keys, (list, tuple, set, frozenset)) or not role_keys:
         raise GlobalAdministrationError("ROLES_REQUIRED")
     tokens: set[str] = set()
     for key in role_keys:
         if not isinstance(key, str) or key not in ROLE_BY_KEY:
             raise GlobalAdministrationError("ROLE_NOT_IN_CATALOG")
+        if key == GLOBAL_ADMIN_ROLE:
+            raise GlobalAdministrationError("GLOBAL_ADMIN_NOT_ASSIGNABLE")
         tokens.add(ROLE_BY_KEY[key].token)
         if key == "test_user":
             tokens.add("test_user")
@@ -542,8 +552,8 @@ class GlobalAdministrationService:
             raise GlobalAdministrationError("TEST_USER_REQUIRES_TEST_TENANT")
         if is_test and expires is None:
             raise GlobalAdministrationError("TEST_USER_REQUIRES_EXPIRY")
-        if GLOBAL_ADMIN_ROLE in tokens and not actor.is_global_admin:
-            raise GlobalAdministrationError("GLOBAL_ADMIN_REQUIRED")
+        # ``tokens_for`` has already refused the owner role for every caller;
+        # no create path can mint a second global administrator (D-59).
         password = self._temporary_password()
         user_id = f"usr-{secrets.token_hex(8)}"
         self._store.create(
@@ -595,16 +605,24 @@ class GlobalAdministrationService:
         if "expires_at" in payload:
             fields["expires_at"] = _parse(payload.get("expires_at")) if payload.get("expires_at") else None
         if "roles" in payload:
-            tokens = tokens_for(payload.get("roles"))
-            if GLOBAL_ADMIN_ROLE in tokens and GLOBAL_ADMIN_ROLE not in target.roles:
-                self._reauth(actor, str(payload.get("confirm_password") or ""))
-            if GLOBAL_ADMIN_ROLE in target.roles and GLOBAL_ADMIN_ROLE not in tokens:
-                if target.user_id == actor.user_id:
-                    raise GlobalAdministrationError("CANNOT_DEMOTE_SELF")
-                self._reauth(actor, str(payload.get("confirm_password") or ""))
+            requested = payload.get("roles")
+            keys = [str(key) for key in requested] if isinstance(requested, (list, tuple, set, frozenset)) else []
+            owner_held = GLOBAL_ADMIN_ROLE in target.roles
+            if owner_held:
+                # D-59: the owner role is immutable. An editor may carry it back
+                # unchanged (the UI shows it as a locked box), but dropping it is
+                # a demotion no workflow can perform; adding it is refused below
+                # by tokens_for, which never returns the owner token.
+                if GLOBAL_ADMIN_ROLE not in keys:
+                    raise GlobalAdministrationError("GLOBAL_ADMIN_IMMUTABLE")
+                tokens = tokens_for([key for key in keys if key != GLOBAL_ADMIN_ROLE]) | {
+                    GLOBAL_ADMIN_ROLE
+                }
+            else:
+                tokens = tokens_for(keys)
             fields["roles_json"] = json.dumps(sorted(tokens), separators=(",", ":"))
             fields["role_keys_json"] = json.dumps(
-                sorted({str(key) for key in payload.get("roles")}), separators=(",", ":")
+                sorted(set(keys)), separators=(",", ":")
             )
         if not fields:
             raise GlobalAdministrationError("NO_UPDATES")

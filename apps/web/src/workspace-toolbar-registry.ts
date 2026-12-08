@@ -139,8 +139,13 @@ const R = {
   currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
   resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
-  reports: reason("Report generation is not available in this workspace yet", "ساخت گزارش هنوز در این محیط کار در دسترس نیست"),
-  publish: reason("Publishing requires the report renderer, which is not connected", "انتشار به موتور گزارش نیاز دارد که متصل نیست"),
+  // CB-15: report generation itself is served (`p6-report-api.v1` stores
+  // definitions, runs them and exports the result), so the blanket "reports are
+  // not available" reason would contradict the product. What is missing is the
+  // organising half of Help's Reports toolbar.
+  reportGroups: reason("Report groups have no stored contract: the report API declares no group field and serves no group route", "گروه‌های گزارش قرارداد ذخیره‌ای ندارند: API گزارش فیلد گروهی اعلام نکرده و مسیر گروه ارائه نمی‌شود"),
+  reportBatches: reason("Batch reports need a scheduled-report queue, which this deployment does not run", "گزارش‌های دسته‌ای به صف زمان‌بندی گزارش نیاز دارند که در این محیط اجرا نمی‌شود"),
+  publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
   findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
@@ -376,10 +381,24 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Right rail — Standard Reports.
   cmd("reports.open", { en: "Reports", fa: "گزارش‌ها" }, "reports", ["standard-reports"], win("reports")),
   cmd("reports.tracking", { en: "Tracking", fa: "رهگیری" }, "tracking", ["standard-reports"], win("tracking")),
-  cmd("reports.wizard", { en: "Report Wizard", fa: "جادوگر گزارش" }, "file", ["standard-reports", "information"], run("admin.language"), { disabledReason: always(R.reports) }),
+  // CB-15: the wizard row used to run `admin.language` while carrying a
+  // "not available" reason, which was both dead and misleading. It now opens the
+  // Report Wizard dialog, whose subject, field and parameter lists come from the
+  // report catalogue the server declares.
+  cmd("reports.wizard", { en: "Report Wizard", fa: "جادوگر گزارش" }, "file", ["standard-reports", "information"], run("dialog.report-wizard")),
+  // Help's Reports toolbar also lists Report Groups and Batch Reports. They are
+  // rendered so the rail matches Help, but the report contract stores no group and
+  // no batch, so each row states the missing symbol instead of pretending.
+  cmd("reports.groups", { en: "Report Groups", fa: "گروه‌های گزارش" }, "group", ["standard-reports"], win("reports"), { disabledReason: always(R.reportGroups) }),
+  cmd("reports.batch", { en: "Batch Reports", fa: "گزارش‌های دسته‌ای" }, "reports", ["standard-reports"], win("reports"), { disabledReason: always(R.reportBatches) }),
 
   // Right rail — Tools.
   cmd("tools.schedule", { en: "Schedule", fa: "زمان‌بندی" }, "calendar", ["tools", "critical-check", "schedule", "planning"], run("tools.run-schedule"), { tooltip: { en: "Run the schedule (F9)", fa: "اجرای زمان‌بندی (F9)" } }),
+  // Help's Tools toolbar row: Check Schedule analyses the saved activities and
+  // reports the ones failing Help's quality checks. Enabled on the Activities
+  // window, exactly as Help states ("enabled when you display an Activity table
+  // or Gantt Chart in the active window").
+  cmd("tools.check-schedule", { en: "Check Schedule", fa: "بررسی زمان‌بندی" }, "check", ["tools", "schedule", "planning"], run("dialog.check-schedule"), { windows: scheduleOnly, tooltip: { en: "Run Help's schedule-quality checks against this project's saved activities", fa: "اجرای بررسی‌های کیفیت زمان‌بندی Help روی فعالیت‌های ذخیره‌شدهٔ این پروژه" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
   cmd("tools.options", { en: "Schedule Options", fa: "تنظیمات زمان‌بندی" }, "settings", ["tools", "schedule"], run("project.schedule-options")),
   cmd("tools.formula", { en: "Formula Editor", fa: "ویرایشگر فرمول" }, "font", ["tools", "schedule"], run("tools.formula")),
   cmd("tools.reference", { en: "Scheduling Reference", fa: "مرجع زمان‌بندی" }, "book", ["tools", "schedule"], run("tools.reference")),

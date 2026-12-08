@@ -9,6 +9,8 @@ from construction_pm.security_privileges import (
     GLOBAL_PRIVILEGES,
     GLOBAL_SCOPE,
     MODULE_KEYS,
+    POLICY_OFF_PASSWORD_MAX_LENGTH,
+    POLICY_ON_PASSWORD_MAX_LENGTH,
     PRIVILEGE_BY_KEY,
     PROJECT_PRIVILEGES,
     PROJECT_SCOPE,
@@ -55,7 +57,7 @@ def service(tmp_path: Path) -> SecurityProfileService:
 
 # ---------------------------------------------------------------- catalogue
 def test_catalogue_matches_the_guide_counts_and_order() -> None:
-    # G57530-01 pp. 61-67 document 55 distinct global options; pp. 68-73
+    # G57530-01 pp. 61-67 document 55 distinct global options; pp. 68-72
     # document 44 distinct project options. The guide repeats five project rows
     # and one global row across its functional groups; the dialogue shows each
     # once, so the catalogue holds the distinct set.
@@ -139,6 +141,14 @@ def test_password_and_login_rules_follow_admin_preferences_policy() -> None:
     assert password_policy_error("12345678", policy_enabled=True) == "PASSWORD_POLICY_NEEDS_ALPHA"
     assert password_policy_error("abcdefgh", policy_enabled=True) == "PASSWORD_POLICY_NEEDS_DIGIT"
     assert password_policy_error("abcdefgh1", policy_enabled=True) is None
+    # ch.14 printed p.72 states the same rules from the Admin Preferences side:
+    # "a minimum of 8 characters long, including one alpha and one numeric
+    # character", "password limitations are not put into effect until this
+    # checkbox is marked", and "If this checkbox is not marked, passwords can be
+    # up to 20 characters in length". Twenty is the printed original policy, so
+    # the ceiling holds on both sides of the flag (D-605).
+    assert password_policy_error("a" * 21, policy_enabled=True) == "PASSWORD_POLICY_TOO_LONG"
+    assert POLICY_ON_PASSWORD_MAX_LENGTH == POLICY_OFF_PASSWORD_MAX_LENGTH == 20
     assert login_name_error("") == "LOGIN_NAME_REQUIRED"
     assert login_name_error("a" * 256) == "LOGIN_NAME_LENGTH_INVALID"
     assert login_name_error("user.one") is None
@@ -315,14 +325,18 @@ def test_granting_a_privilege_with_an_unmet_prerequisite_is_refused(
 
 
 # ------------------------------------------------------- applied to a user
-def test_assigning_a_superuser_profile_is_an_owner_only_act(
+def test_assigning_a_superuser_profile_is_an_admin_superuser_act(
     service: SecurityProfileService,
 ) -> None:
     target = TargetUser("usr-plain", TENANT, frozenset({"planner"}))
     with pytest.raises(SecurityProfileError) as exc:
         service.assign_global_profile(ADMIN, target, SUPERUSER_GLOBAL_PROFILE_ID)
     assert exc.value.code == SUPERUSER_PROFILE_REQUIRES_OWNER
-    # p. 78: the same guard covers Project Superuser.
+    # The Project Superuser half is the assign-procedure Tip on p. 78 and
+    # G57535-02 p. 497; p. 60 states the P6-Professional-database variant of the
+    # same pair ("Any user with the Add/Edit/Delete Users privilege can apply the
+    # Project Superuser profile"), which G57535-02 p. 488 shows is the other
+    # database mode. CUBI is the EPPM-shaped case, so p. 78 governs (D-48).
     with pytest.raises(SecurityProfileError) as second:
         service.assign_project_profile(ADMIN, target, SUPERUSER_PROJECT_PROFILE_ID, project_id=PROJECT)
     assert second.value.code == SUPERUSER_PROFILE_REQUIRES_OWNER

@@ -5,8 +5,19 @@ from datetime import datetime, timezone
 from typing import Protocol, Sequence
 from uuid import uuid4
 
+from .application.authorization import (
+    ENGINEERING_ADMIN_ROLES,
+    PLATFORM_OWNER_ROLE,
+    is_platform_owner,
+    unified_roles,
+)
 from .application.project_lifecycle import ProjectLifecycleError, SessionError
 
+# Team membership labels. These are organization *data* - who sits on a team -
+# and they no longer decide platform authorization: creating a team, or adding
+# and removing its members, is an Engineering ``project_admin`` act (or the
+# platform owner). CUBI-ARCH-ROLE-001 section 3 forbids reading them as a
+# second permission system.
 TEAM_ROLES = frozenset({"owner", "admin", "project_manager", "approver", "field_worker", "member", "viewer"})
 TEAM_STATUSES = frozenset({"active", "suspended", "archived"})
 MEMBERSHIP_STATUSES = frozenset({"active", "suspended", "removed"})
@@ -89,13 +100,18 @@ class EnterpriseOrganizationAccessService:
 
     def create_team(self, session_id: str, name: str) -> EnterpriseTeam:
         session = self._session(session_id)
-        roles = frozenset(getattr(session, "roles", ()))
-        # Team is a Pro entitlement, not a standalone subscription. Until billing
-        # provisions this server-side claim, creation fails closed.
-        if "pro_monthly_active" not in roles:
-            raise OrganizationAccessDenied("ACTIVE_PRO_ENTITLEMENT_REQUIRED")
-        if "enterprise_admin" not in roles:
-            raise OrganizationAccessDenied("ENTERPRISE_ADMIN_REQUIRED")
+        roles = unified_roles(getattr(session, "roles", ()))
+        # D-44: the platform owner creates teams without an Enterprise grant or
+        # a subscription entitlement of its own.
+        if not is_platform_owner(roles):
+            # Team is a Pro entitlement, not a standalone subscription. Until
+            # billing provisions this server-side claim, creation fails closed.
+            if "pro_monthly_active" not in roles:
+                raise OrganizationAccessDenied("ACTIVE_PRO_ENTITLEMENT_REQUIRED")
+            # One role authority: team administration is an Engineering
+            # project_admin act, not a separate enterprise_admin grant.
+            if not roles & ENGINEERING_ADMIN_ROLES:
+                raise OrganizationAccessDenied("ENTERPRISE_ADMIN_REQUIRED")
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
             raise OrganizationAccessError("TEAM_NAME_INVALID")
         now = self._now()
@@ -168,11 +184,16 @@ class EnterpriseOrganizationAccessService:
             raise OrganizationAccessDenied("TEAM_NOT_FOUND_OR_INACTIVE")
         return team
 
-    def _require_manager(self, session: object, team: EnterpriseTeam) -> EnterpriseTeamMembership:
-        membership = self._repository.get_membership(team.tenant_id, team.team_id, session.user_id)
-        if membership is None or membership.status != "active" or membership.role not in {"owner", "admin"}:
-            raise OrganizationAccessDenied("TEAM_ADMIN_PERMISSION_REQUIRED")
-        return membership
+    def _require_manager(self, session: object, team: EnterpriseTeam) -> EnterpriseTeamMembership | None:
+        # One role authority: team administration is an Engineering project_admin
+        # act. Membership labels are data (see TEAM_ROLES above) and are not
+        # consulted here; the platform owner is exempt (D-44).
+        roles = unified_roles(getattr(session, "roles", ()))
+        if is_platform_owner(roles) or roles & ENGINEERING_ADMIN_ROLES:
+            return self._repository.get_membership(
+                team.tenant_id, team.team_id, session.user_id
+            )
+        raise OrganizationAccessDenied("TEAM_ADMIN_PERMISSION_REQUIRED")
 
     def _session(self, session_id: str):
         if not isinstance(session_id, str) or not session_id:

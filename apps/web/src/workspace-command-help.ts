@@ -88,6 +88,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "tools.schedule": "ENG-WS-SCHEDULE",
   "tools.run-schedule": "ENG-WS-SCHEDULE",
   "project.schedule-options": "ENG-WS-SCHEDULE",
+  // Help p.34's Check Schedule dialog sits inside the "Scheduling Projects"
+  // topic (chapter "Checking Schedules"), which is the recorded evidence row.
+  "tools.check-schedule": "ENG-WS-SCHEDULE",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.
@@ -121,6 +124,11 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "reports.open": "ENG-WS-REPORTS",
   "reports.tracking": "ENG-WS-REPORTS",
   "reports.wizard": "ENG-WS-REPORTS",
+  // CB-15: the wizard dialog itself, the Reports flyout rows and the two rail rows
+  // whose contract is missing all point at the same traceability row.
+  "dialog.report-wizard": "ENG-WS-REPORTS",
+  "reports.groups": "ENG-WS-REPORTS",
+  "reports.batch": "ENG-WS-REPORTS",
   "print.page-setup": "ENG-WS-REPORTS",
   // Help p.66 binds File > Page Setup to the same dialog the rail button opens.
   "dialog.page-setup": "ENG-WS-REPORTS",

@@ -336,3 +336,68 @@ def test_shared_reference_project_check_is_tenant_scoped():
     c.next_rows = [(1,)]
     assert PostgresProjectRepository(c).is_shared_reference_project("t1", "p1") is True
     assert c.calls[0][1] == ("t1", "p1")
+
+
+class CountedResult(Result):
+    """A driver result that reports how many rows the statement touched."""
+
+    def __init__(self, rows, rowcount):
+        super().__init__(rows)
+        self.rowcount = rowcount
+
+
+class CountingConnection(FakeConnection):
+    def __init__(self, rowcount):
+        super().__init__()
+        self.rowcount = rowcount
+
+    def execute(self, sql, params=()):
+        self.calls.append((sql, params))
+        return CountedResult(self.next_rows, self.rowcount)
+
+
+def test_membership_writers_target_the_table_the_access_gate_reads():
+    """Admin > Users > Project Access over the production dialect.
+
+    The preview route writes preview_project_member; production reads and
+    writes project_lifecycle_memberships (postgres_project_lifecycle.py:110),
+    which is the table list_for_user/get_for_user gate on. A repeat Assign must
+    stay idempotent, exactly like the printed p. 77 row.
+    """
+
+    c = CountingConnection(1)
+    added = PostgresProjectRepository(c).add_members("t1", "p1", ("u1", "u1", " "))
+    assert added == 1
+    sql, params = c.calls[0]
+    assert "INSERT INTO project_lifecycle_memberships" in sql
+    assert "ON CONFLICT DO NOTHING" in sql
+    assert params == ("t1", "p1", "u1")
+    # Blank and duplicate ids never reach the database.
+    assert len(c.calls) == 1
+
+    c = CountingConnection(1)
+    removed = PostgresProjectRepository(c).remove_members("t1", "p1", ("u1",))
+    assert removed == 1
+    sql, params = c.calls[0]
+    assert "DELETE FROM project_lifecycle_memberships" in sql
+    assert params == ("t1", "p1", "u1")
+
+
+def test_membership_reads_answer_from_the_same_table():
+    """The store half of the "route and gate share one truth" witness."""
+
+    c = FakeConnection()
+    c.next_rows = [("u1",), ("u2",)]
+    members = PostgresProjectRepository(c).member_ids("t1", "p1")
+    assert members == ("u1", "u2")
+    sql, params = c.calls[0]
+    assert "SELECT user_id FROM project_lifecycle_memberships" in sql
+    assert params == ("t1", "p1")
+
+    c = FakeConnection()
+    c.next_rows = [(1,)]
+    assert PostgresProjectRepository(c).project_exists("t1", "p1") is True
+    assert "FROM project_lifecycle_projects" in c.calls[0][0]
+    c = FakeConnection()
+    c.next_rows = []
+    assert PostgresProjectRepository(c).project_exists("t1", "gone") is False

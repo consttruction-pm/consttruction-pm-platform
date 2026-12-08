@@ -33,6 +33,9 @@ def test_catalogue_has_the_eleven_required_roles() -> None:
     assert keys[0] == "global_admin"
     payload = role_catalog_payload()
     assert all(item["label_en"] and item["label_fa"] for item in payload)
+    # D-59: the owner role is described but never offered as a workflow choice.
+    assert [item["assignable"] for item in payload if item["key"] == "global_admin"] == [False]
+    assert all(item["assignable"] for item in payload if item["key"] != "global_admin")
 
 
 def test_catalogue_reuses_existing_role_tokens() -> None:
@@ -45,7 +48,10 @@ def test_tokens_for_maps_labels_onto_policy_tokens() -> None:
     assert tokens_for(["engineering_planner"]) == frozenset({"planner"})
     assert tokens_for(["organization_admin"]) == frozenset({"project_admin"})
     assert tokens_for(["test_user"]) == frozenset({"viewer", "test_user"})
-    assert tokens_for(["global_admin"]) == frozenset({"global_admin"})
+    # D-59: only the owner account holds this role; no assignment path mints it.
+    with pytest.raises(GlobalAdministrationError) as exc:
+        tokens_for(["global_admin"])
+    assert exc.value.code == "GLOBAL_ADMIN_NOT_ASSIGNABLE"
 
 
 def test_tokens_for_rejects_unknown_and_empty() -> None:
@@ -55,6 +61,76 @@ def test_tokens_for_rejects_unknown_and_empty() -> None:
     with pytest.raises(GlobalAdministrationError) as exc:
         tokens_for([])
     assert exc.value.code == "ROLES_REQUIRED"
+
+
+class _OwnerStore:
+    """Minimal store: the owner row exists and records the last update."""
+
+    def __init__(self) -> None:
+        from construction_pm.global_administration import ManagedUser
+
+        self.user = ManagedUser(
+            user_id="owner-1",
+            tenant_id="platform-owner",
+            email="owner@example.test",
+            display_name="Owner",
+            roles=frozenset({"global_admin"}),
+            active=True,
+            locked_at=None,
+            expires_at=None,
+            must_change_password=False,
+            is_test_user=False,
+            locale="en",
+            created_at=None,
+            last_login_at=None,
+            role_keys=("global_admin",),
+        )
+        self.fields: dict | None = None
+
+    def get(self, user_id: str):
+        return self.user if user_id == self.user.user_id else None
+
+    def update(self, user_id: str, fields: dict) -> None:
+        self.fields = fields
+
+    def audit(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+        return None
+
+
+class _OwnerIdentity:
+    def resolve(self, token: str):  # noqa: ANN001 - test double
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            user_id="owner-1", tenant_id="platform-owner", roles=frozenset({"global_admin"})
+        )
+
+
+def test_global_admin_is_never_granted_or_demoted_through_the_workflow() -> None:
+    store = _OwnerStore()
+    service = GlobalAdministrationService(store=store, identity=_OwnerIdentity())  # type: ignore[arg-type]
+
+    # Adding the role to a row that does not hold it is refused by tokens_for.
+    with pytest.raises(GlobalAdministrationError) as exc:
+        tokens_for(["global_admin", "engineering_viewer"])
+    assert exc.value.code == "GLOBAL_ADMIN_NOT_ASSIGNABLE"
+
+    # Dropping it from the owner row is a demotion no workflow can perform.
+    with pytest.raises(GlobalAdministrationError) as exc:
+        service.update_user(
+            "token", store.user.user_id, {"roles": ["engineering_admin"]}
+        )
+    assert exc.value.code == "GLOBAL_ADMIN_IMMUTABLE"
+
+    # Carrying it back unchanged is allowed, so other fields stay editable.
+    service.update_user(
+        "token",
+        store.user.user_id,
+        {"roles": ["global_admin", "engineering_admin"], "display_name": "Owner 2"},
+    )
+    assert store.fields is not None
+    assert '"global_admin"' in store.fields["roles_json"]
+    assert '"project_admin"' in store.fields["roles_json"]
 
 
 class _NoSessionIdentity:

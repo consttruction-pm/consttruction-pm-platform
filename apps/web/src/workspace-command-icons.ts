@@ -172,6 +172,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "project.risks-window": WORKSPACE_WINDOW_ICONS.risks,
   // Tools
   "tools.schedule": "clock",
+  "tools.check-schedule": "check",
   "tools.apply-actuals": "tracking",
   "tools.update-progress": "progress",
   // Help's Store Period Performance runs on the Progress window's period section,
@@ -183,6 +184,15 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "tools.search": "find",
   "tools.preferences": "settings",
   "tools.reports": "reports",
+  // CB-15: Help p.16 turns Tools > Reports into a flyout and lists Tools > Publish
+  // with three children; each row gets the icon of the surface it stands for.
+  "tools.reports.window": "reports",
+  "tools.reports.groups": "group",
+  "tools.reports.batch": "reports",
+  "tools.publish": "export",
+  "tools.publish.site": "workspace",
+  "tools.publish.activity-layouts": "columns",
+  "tools.publish.tracking-layouts": "tracking",
   "tools.import-export": "exchange",
   "tools.backup": "backup",
   "tools.generate-report": "reports",

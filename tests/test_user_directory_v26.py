@@ -194,11 +194,19 @@ def test_add_requires_a_personal_name_and_a_valid_email() -> None:
 
 # ------------------------------------------------------------------ password
 def test_password_policy_off_allows_a_short_password() -> None:
-    """p. 59: with the checkbox cleared, passwords are 1-20 characters."""
+    """p. 59: with the checkbox cleared, passwords are 1-20 characters.
+
+    The clearing is stated here rather than inherited: ch. 14 printed p. 72 gives the
+    checkbox a marked default, so an un-cleared project enforces the 8-character rule.
+    """
 
     _connection, _profiles, service = _build()
     created = service.create_user(
-        ADMIN, login_name="short", personal_name="Short Pass", password="abc123"
+        ADMIN,
+        login_name="short",
+        personal_name="Short Pass",
+        password="abc123",
+        password_policy_enabled=False,
     )
     assert created["user"]["login_name"] == "short"
 

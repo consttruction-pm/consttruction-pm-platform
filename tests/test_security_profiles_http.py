@@ -93,7 +93,7 @@ def test_privilege_catalogue_is_served_for_both_scopes(tmp_path: Path) -> None:
             runtime.app, "GET", f"{BASE}/privileges?scope=project", cookie=owner
         )
         assert status == 200, body[:400]
-        # pp. 68-73 list 44 distinct project options.
+        # pp. 68-72 list 44 distinct project options.
         assert len(_json(status, body)["privileges"]) == 44
 
         status, body = _request(

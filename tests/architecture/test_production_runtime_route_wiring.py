@@ -32,6 +32,14 @@ ROUTES = ROOT / "src" / "construction_pm" / "http" / "project_lifecycle_routes.p
 REQUIRED_COMPOSITION_KEYWORDS = {
     "administration_api": "project Administration (matrix, preferences, dictionary, audit)",
     "p6_financial_period_api": "financial-period register (Administration Periods tab)",
+    # Printed p.21 of G57535-02 gives the Financial Period Calendars register its
+    # own dialog box and Ch.14 assigns one to a project. Both were composed only
+    # in the preview runtime, so the deployed app answered ROUTE_NOT_FOUND for
+    # every /p6/financial-period-calendar* route while the Administration window
+    # showed the tab.
+    "p6_financial_period_calendar_api": (
+        "financial period calendar register (Administration Calendars tab)"
+    ),
     "p6_formula_authority_api": "Formula editor validation authority",
     "p6_formula_column_api": "persisted formula columns",
     # Project exchange is a persisted product surface: its catalogue, CSV/xlsx
@@ -118,6 +126,25 @@ def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
 
 def _composition_keywords() -> set[str]:
     return set(_called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app"))
+
+
+def _assigned_call(path: Path, name: str, constructor: str) -> ast.Call:
+    """Return the ``name = constructor(...)`` assignment inside ``path``."""
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        targets = [
+            target.id for target in node.targets if isinstance(target, ast.Name)
+        ]
+        if name not in targets or not isinstance(node.value, ast.Call):
+            continue
+        func = node.value.func
+        called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+        if called == constructor:
+            return node.value
+    raise AssertionError(f"{path.name} never builds {constructor} into {name}")
 
 
 def _composition_parameters() -> set[str]:
@@ -218,6 +245,33 @@ def test_administration_routes_are_wired_in_production() -> None:
 def test_financial_period_routes_are_wired_in_production() -> None:
     keywords = _composition_keywords()
     assert "p6_financial_period_api" in keywords
+
+
+def test_financial_period_calendar_routes_are_wired_with_the_named_privilege() -> None:
+    """The deployed Calendars tab reads the Postgres register and gates writes by p.24.
+
+    Two halves, both of which a keyword check alone cannot see: the API must be
+    built over the Postgres repository (a SQLite register in the deployed app would
+    answer an empty table), and the third positional argument must be the security-
+    profile question printed p.24 names, not ``None``. With ``privilege_check``
+    omitted any project writer could delete the organization's calendar register.
+    """
+
+    keywords = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    value = keywords["p6_financial_period_calendar_api"]
+    assert isinstance(value, ast.Name), "the calendar API is not a built object"
+    built = _assigned_call(RUNTIME, value.id, "P6FinancialPeriodCalendarAPI")
+    assert len(built.args) == 3, (
+        "the calendar API is composed without the p.24 privilege check: "
+        f"{ast.dump(built)}"
+    )
+    source = ast.dump(built.args[2])
+    assert "security_write_allowed" in source, source
+    assert "Actor" in source, source
+    repository = ast.dump(built)
+    assert "PostgresP6FinancialPeriodCalendarRepository" in repository, (
+        "the deployed calendar register must be the Postgres one, not the preview's"
+    )
 
 
 def test_exchange_routes_are_wired_in_production() -> None:

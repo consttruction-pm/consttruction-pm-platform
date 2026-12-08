@@ -1,0 +1,269 @@
+# Scenario Service Decision Register (Line 2)
+
+Owner: Line 2 (`feat/line2-scenario-2026-12-07`). Purpose: record the decisions the
+Scenario Service had to make where **official Help G57535-02 (v26) is silent**, so
+that no behaviour in `scenario_api.py`, `scenario_diff.py`, `scenario_merge.py` or the
+transaction fix in `relationship_master_repository.py` is mistaken for a documented
+product rule.
+
+Authority: `docs/reference/help/engineering-v26/` (printed page numbers decided by
+the `Page N of M` footer, per the corpus rule). The single-author audit matrix is not
+edited here and is not affected by this file.
+
+Status vocabulary: **CLOSED** = decided and implemented; **OPEN** = decided
+provisionally, the product behaviour is not claimed to match a Help rule;
+**BLOCKED** = cannot be implemented in this repository as it stands.
+
+Nothing in this register is VERIFIED unless the linked test file was actually run.
+Test evidence at the time of writing: `tests/test_scenario_service.py` (34 passed),
+`tests/test_scenario_diff.py` (34 passed), `tests/test_scenario_postgres_runs.py`
+(4 passed), `tests/test_preview_platform_owner_writes.py` (5 passed), run serially on
+2026-12-07. P3 added `tests/test_scenario_merge.py` (33 passed) and the regression set
+for the transaction fix in `relationship_master_repository.py`
+(`tests/test_relationship_master_repository.py`, `tests/test_p6_relationship_api.py`,
+`tests/test_project_checkout.py`, plus the two scenario suites: 96 passed; and
+`tests/test_activity_progress_history.py`,
+`tests/test_authoritative_schedule_snapshot_composer.py`,
+`tests/test_progress_production_composition.py`, `tests/test_p6_activity_operations.py`:
+74 passed), also run serially on 2026-12-07. The full suite was deliberately not run
+while Line 3 works on WS-010.
+
+---
+
+## DEC-001 — does a schedule write raise `project_revision`?
+
+**Question.** `scenario_diff.py` binds a difference run to a `(project, revision)`
+pair on each side, per CMP-01 §4. To say *why* a source-only row exists (Help p.113
+of 187 gives two causes: "deleted from the reflection" or "added to the source
+project after the reflection was created"), the engine would have to know whether the
+source moved after the copy.
+
+**Help evidence.** The Reflection chapter (printed p.19-24 of 61, corpus lines
+15347-15700) does not use the word "revision" at all — zero matches. Across the whole
+v26 engineering corpus "revision" appears seven times only, and none of them is a
+system-maintained project counter: a project-template form field ("Revision: The
+revision of the project", printed p.119 of 187), document/work-product "revision
+date" columns, and the word "revision" inside an example activity-step list (printed
+p.65 of 68). **Help v26 therefore has no explicit rule about an auto-incrementing
+project revision, and none is implemented here.**
+
+**Repository evidence.** `src/construction_pm/preview/storage.py` increments only
+`settings_revision`, at three sites: metadata update (line 897), status change
+(line 986), checkout/in (line 1071). No schedule repository touches
+`preview_project.revision`. Confirmed by execution: creating a reflection and then
+editing its activities leaves both projects at the revision the copy started from
+(`tests/test_scenario_service.py::test_reflection_edit_never_touches_the_source`, and
+`tests/test_scenario_diff.py::test_a_record_added_to_the_source_afterwards_is_not_in_reflection`,
+which pins `provenance.source_moved_after_reflection is False` after a real source
+write).
+
+**Decision (OPEN, provisional).** Do not invent a counter. The pinned
+`source_revision` in `scenario_reflection` stays what it provably is — the snapshot
+the copy was taken from — and is reported as such. Because drift cannot be observed,
+a *Not in Reflection* row states **both** documented causes and cites p.113 instead of
+choosing one, and `provenance.source_moved_after_reflection` is emitted as the narrow
+signal it really is (set only by metadata/status writes). Making schedule writes bump
+`project_revision` would be a cross-cutting change to every project store for a rule
+the Help does not state, and is out of Line 2 scope.
+
+**What would settle it.** A canonical-database or product statement that a project
+revision increments on data change, or an explicit decision to introduce a
+change-counter column owned by the project store. Until then the merged wording is the
+non-misleading form, and CMP-01 §29's "say what you did not compare" is satisfied by
+`coverage.not_compared` plus the row note.
+
+---
+
+## DEC-002 — the reflection's own name and default cost account
+
+**Question.** Help p.112 says project changes appear in their own banding. Two
+columns always differ on a freshly created reflection for reasons that are not user
+edits.
+
+**Decision (CLOSED).**
+- `name` is excluded from the Project band: the service derives
+  `<source> - Reflection N` at creation, so reporting it would make every clean
+  reflection look edited, and a merge that honoured it would rename the source
+  project. Pinned by
+  `tests/test_scenario_diff.py::test_the_derived_reflection_name_is_not_reported_as_a_change`.
+- `default_cost_account_id` is excluded and the reflection is created with an empty
+  one (`scenario_api.py`, comment at the create call): cost accounts belong to the
+  source project's hierarchy and the lifecycle service rejects a reference the new
+  project does not own. Every other Project Summary column **is** copied at creation,
+  so a Project-band difference is a real edit.
+- `status` (source `active` vs reflection `what_if`) and the checkout columns are
+  excluded as identity, not content.
+
+---
+
+## DEC-003 — deleting a reflection after a merge
+
+**Question.** Help's merge dialog offers "Delete reflection (x)" and
+"Replace reflection (x)" (printed p.113-114 of 187).
+
+**Decision (BLOCKED).** There is no project-delete path anywhere in
+`src/construction_pm`: no repository method removes a project row and its schedule
+rows together. A reflection that must not be deleted can still be *kept*, and the
+merged state is recorded on the link (`SCENARIO_MERGED`, guarded by
+`expected_status`), but "Delete reflection" cannot be offered until the project store
+gains a delete. This is disclosed rather than faked by leaving the project row
+orphaned.
+
+---
+
+## DEC-004 — ".xer backup of the source project" before merging
+
+**Question.** Help p.113 lets the user create a rollback baseline copy and/or an .xer
+backup inside the merge dialog.
+
+**Decision (PARTIALLY CLOSED / OPEN).** The baseline half is available: the baseline
+surface (`p6_baseline`, `p6_baseline_activity`, `p6_baseline_role_assignment`) is
+already wired into reflection creation and a pre-merge baseline copy is a normal
+capture. The .xer half is **not** one-call: `P6InterchangeAPI.export_document` takes
+caller-supplied rows rather than reading a project from the store, so the service
+cannot produce a backup file from a project id alone. The merge package must either
+assemble those rows explicitly or refuse the option with a clear error; it must not
+mark the option as satisfied.
+
+---
+
+## DEC-005 — duplicate records and merge selectability
+
+**Question.** Help p.113 lists "Duplicate Record" as a status, and p.24 states that
+duplicates are not resolved automatically by a merge (and that resources will not be
+updated for a duplicate activity id).
+
+**Decision (CLOSED).** The engine never picks a winner: `_unique_by` keeps one
+deterministic row per identity for value comparison and an additional
+*Duplicate Record* row is emitted for the collision. CMP-01 §5's richer vocabulary
+rides on the row as `classification` (`added`/`removed`/`changed`/`moved`/`renamed`/
+`ambiguous`), so the grid keeps exactly Help's four statuses. A duplicate row, and any
+row without an activity (Project band), has `merge_selectable = false`; the activity
+selection default is every changed activity, per Help p.20 ("all check boxes are
+selected by default").
+
+---
+
+## DEC-006 — "project superuser" and "opened in Exclusive mode" in the unified model
+
+**Question.** The merge procedure says "You will also need superuser access to the
+source project" (printed p.21 of 61) and the FAQ disables *Merge Reflection Changes*
+when "You do not have super user privileges to both the source project and the
+reflection", plus two state conditions: "The source project has been checked out" and
+"The reflection project has been opened in Exclusive mode by another user" (printed
+p.24 of 61).
+
+**Decision (CLOSED for the permission half, OPEN for the mode half).**
+
+- A project superuser is expressed as `Permission.PROJECT_ADMIN` granted on **both**
+  scopes through the unified Engineering model (`RoleBasedAuthorizationPolicy`), because
+  `project_admin` is the role that carries every project permission in
+  `security_privileges.py` and no separate "superuser" privilege exists in this
+  repository. `global_admin` expands to `{"planner", "project_admin"}` through
+  `effective_project_roles()`, so the platform owner is never narrowed (Invariant 1) —
+  pinned by `tests/test_scenario_merge.py::test_the_platform_owner_may_merge_a_reflection_they_do_not_author`
+  and the refusal path by `...::test_a_planner_without_project_superuser_is_refused`
+  (which also asserts the `scenario.merge.refused` audit event, not just the error).
+- The checkout gate keeps Help's asymmetry: **any** lease on the source blocks the merge,
+  including the actor's own (p.24 states the condition without a qualifier), while the
+  reflection blocks only when the holder is another user (p.24 says "by another user").
+  Pinned by `...::test_a_checked_out_source_blocks_the_merge_even_for_its_holder` and
+  `...::test_a_reflection_held_by_another_user_blocks_and_the_actors_own_does_not`.
+- **Disclosed gap:** this repository models an open project only as
+  `ProjectCheckoutLease` (checkout in/put). There is no state that corresponds to
+  "opened in Read mode" versus "opened in Exclusive mode" by another user, so the lease
+  is the closest observable proxy and nothing finer is claimed. Refusing on a lease the
+  actor holds on the reflection is therefore *not* the documented Exclusive-mode rule;
+  it is the nearest thing this stack can see.
+
+**What would settle it.** A product or canonical-database statement mapping the P6
+Professional open modes (Read / Exclusive / Shared) onto a stored state, so the gate can
+name the mode instead of the lease.
+
+---
+
+## DEC-007 — a merge removes logic links but never the listed record kinds
+
+**Question.** Help p.113 (printed p.113 of 187) lists what a merge does not remove from
+the source project when the item is missing from the reflection: activities, WBS
+elements, milestones and the other named elements — "you will have to manually delete
+them from the source project". Logic links are not in that list, and the Help never says
+what happens to a relationship the reflection removed.
+
+**Decision (OPEN, provisional).** A *Not in Reflection* row in a protected domain is
+reported in `manual_deletion_required` with the p.113 sentence as its reason and is
+**not** applied; a *Not in Reflection* relationship row **is** applied as a delete,
+because the what-if's logic is the point of the reflection and the Help's protected list
+does not name it. Every such removal carries a warning that names DEC-001 — the engine
+cannot distinguish "deleted from the reflection" from "added to the source after the
+copy" — and points at the Prior-to-merging baseline as the reversible path.
+
+Pinned by `tests/test_scenario_merge.py::test_an_activity_deleted_in_the_reflection_survives_in_the_source`,
+`...::test_a_relationship_removed_in_the_reflection_is_removed_from_the_source`, and
+`...::test_a_marked_band_holding_only_a_protected_deletion_is_refused` (a merge that can
+only report manual deletions is refused with `SCENARIO_NOTHING_TO_APPLY` rather than
+reported as a success).
+
+**What would settle it.** A statement that source-side relationships added after the
+reflection was created survive a merge. Until then the removal is disclosed instead of
+silently applied, and a merge with the baseline option marked is the documented
+mitigation.
+
+---
+
+## DEC-008 — one atomic apply, a journal row for both outcomes, no second merge
+
+**Question.** What happens when a merge write fails part-way through, and what happens
+when the user merges the same reflection again?
+
+**Help evidence.** p.24 answers a failed merge with "the merge process failed" and tells
+the user to review the merge log; nowhere does the corpus describe a partially merged
+source project. Nothing in the Reflection chapter describes merging the same reflection
+twice.
+
+**Decision (CLOSED for this repository).** Every record write of one merge, plus the
+link-status change, runs inside a single `TransactionManager.transaction()`
+(`SQLiteTransactionManager`: `BEGIN IMMEDIATE` outer, `SAVEPOINT` nested). On failure the
+transaction is rolled back and an append-only `scenario_merge` journal row with
+`outcome = "failed"` is written **outside** it — that row is the merge log — before the
+error surfaces as `SCENARIO_MERGE_APPLY_FAILED` with `source_changed: false`. A merge of
+a link already `SCENARIO_MERGED` is refused (`SCENARIO_ALREADY_MERGED`) rather than
+re-derived, so the journal stays the record of what was applied instead of being
+overwritten by a second interpretation. All-or-nothing is the closest implementable
+reading of the Help wording, not a documented rule.
+
+**Repository defect found while pinning this (fixed here, in line with the activity
+repository).** `SQLiteRelationshipMasterRepository.save`/`delete` called
+`self.connection.commit()` unconditionally, which ended the *caller's* transaction: a
+merge that wrote an activity and then a relationship committed the activity mid-way, so a
+later failure left the source half-changed — and the next savepoint release died with
+`sqlite3.OperationalError: no such savepoint`. Both methods now capture
+`was_in_transaction` on entry and only commit or roll back when the caller did not open
+the transaction, exactly as `SQLiteActivityMasterRepository` already does. A single-write
+caller sees identical behaviour (it still commits); `tests/test_relationship_master_repository.py`,
+`tests/test_p6_relationship_api.py` and `tests/test_project_checkout.py` (96 passed with
+the scenario suites) pin that no existing caller depended on the old commit. The atomic
+outcome itself is pinned by
+`tests/test_scenario_merge.py::test_a_failed_write_leaves_no_partial_change_and_journals_the_attempt`.
+
+---
+
+## DEC-009 — hidden scheduling date fields are applied and named
+
+**Question.** p.24 states "Scheduling related date fields are not shown in the preview
+but may be updated upon merging changes". "May" is not "must", and the user cannot see
+the values being merged.
+
+**Decision (CLOSED, with a transparency addition).** The merge applies them: the value in
+the reflection is the value the user edited, and refusing to write it would silently
+discard a real edit from the only surface that can carry it. Because the grid hides the
+change, the merge does not — each applied field is listed in `scheduling_fields_applied`
+(e.g. `A100.planned_finish`), repeated in the journal detail, and called out in
+`warnings` with the p.24 sentence. Pinned by
+`tests/test_scenario_merge.py::test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded`.
+
+Identity is the other half of the same question: a changed **Activity ID** cannot be an
+update, because the id is the match key. Help p.21 answers it directly — the source then
+holds "two activities, A1000 and A1005, which are identical except for the Activity ID" —
+so the merge creates the reflection's id and leaves the old source record for manual
+deletion. Pinned by `...::test_a_renamed_activity_id_becomes_a_new_source_record`.
