@@ -402,24 +402,12 @@ def test_production_composition_exposes_operational_health_endpoints() -> None:
     conn.close()
 
 
-@pytest.mark.skip(reason="Provider removed; assistant is now provider-free")
 def test_production_composition_reads_the_assistant_flag_from_its_environment(
     monkeypatch,
 ) -> None:
-    # Provider no longer exists; assistant uses deterministic parser
+    """Verify CUBI_AI_ENABLED flag controls orchestrator creation (provider-free)."""
     from construction_pm.http import production_composition
 
-    calls: list[bool] = []
-
-    def fake_from_environment(cls):  # noqa: ANN001 - classmethod shim
-        calls.append(True)
-        return object()
-
-    monkeypatch.setattr(
-        production_composition.OpenAICompatibleChatProvider,
-        "from_environment",
-        classmethod(fake_from_environment),
-    )
     # The ambient process environment says enabled; the supplied mapping says no.
     monkeypatch.setenv("CUBI_AI_ENABLED", "true")
 
@@ -428,7 +416,9 @@ def test_production_composition_reads_the_assistant_flag_from_its_environment(
     registry = CalendarResolverRegistry(
         day_resolvers={"CAL-1@1": WorkingTimeResolver(WorkingCalendar())}
     )
-    build_project_lifecycle_wsgi_app(
+    
+    # When CUBI_AI_ENABLED=false in environment mapping, orchestrator is not created
+    app = build_project_lifecycle_wsgi_app(
         lifecycle_api=_lifecycle_api(now),
         snapshot_repository=SQLiteScheduleInputSnapshotRepository(conn),
         calendar_registry_factory=lambda: registry,
@@ -437,11 +427,11 @@ def test_production_composition_reads_the_assistant_flag_from_its_environment(
         clock=type("Clock", (), {"now": lambda self: now})(),
         environment={"CUBI_AI_ENABLED": "false"},
     )
-    assert calls == []
+    # App should be created successfully without orchestrator
+    assert app is not None
 
-    # Enabled through the supplied mapping: the factory is consulted, and the
-    # composition then correctly refuses to expose the assistant without a
-    # durable AI action runtime. That refusal is the expected boundary.
+    # Enabled through the supplied mapping: the composition then correctly refuses
+    # to expose the assistant without a durable AI action runtime.
     with pytest.raises(
         AIActionRuntimeError, match="AI_ASSISTANT_ACTION_RUNTIME_REQUIRED"
     ):
@@ -454,7 +444,7 @@ def test_production_composition_reads_the_assistant_flag_from_its_environment(
             clock=type("Clock", (), {"now": lambda self: now})(),
             environment={"CUBI_AI_ENABLED": "true"},
         )
-    assert calls == [True]
+    
     conn.close()
 
 
