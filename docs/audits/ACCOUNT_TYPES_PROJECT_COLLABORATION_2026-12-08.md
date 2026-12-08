@@ -5,6 +5,8 @@
 **پایه:** `origin/main` شامل `d6f193b88` (PR #2302) و `0b3884ff8` (PR #2300)
 **کامیت‌های این کار:** `1e45ac5ea` (لایهٔ هویت/تصویب) + `c7e2135e7` (merge از main) + `8c5267082` (اجرای Free User، grantهای انحصاری مالک، دامنهٔ WBS)
 **ریپازیتوری:** `https://github.com/consttruction-pm/consttruction-pm-platform.git`
+**PR:** #2307 (برنچ پاش‌شده: `feat/account-types-project-collaboration`)
+**کامیت گزارش:** `8c5267082` کار + این سند
 **مرجع تصمیم:** متن تصمیم مالک (سه نوع حساب + مجوزهای همکاری پروژه + قواعد + دامنهٔ ممیزی + فهرست پذیرش + سقف‌های اجرا). هیچ بندی از متن حذف یا ساده نشده است.
 
 ---
@@ -21,7 +23,7 @@
 
 سطح دسترسی پروژه از نوع حساب جدا شد و روی رکورد عضویت می‌نشیند: `read` / `write` / `limited_wbs_read` + دو پرچم مستقل `can_manage_members` و `can_manage_settings`. Permission Matrix پیچیده‌تر نشد؛ تنها دو توکن جدید و پروژه‌ای به کاتالوگ اضافه شد (`project.members.manage`، `project.settings.manage`) که در نقش‌های سازمانی قدیمی (`viewer`/`planner`) وارد نشدند.
 
-نکتهٔ کلیدی امنیتی: همهٔ این‌ها در Backend اِعمال می‌شوند. فیلد `account_type` روی session و `AuthorizationContext` می‌آید و `RoleBasedAuthorizationPolicy.is_allowed` تنها نقطهٔ تصمیم است؛ مسیرهای HTTP فقط مصرف‌کنندهٔ همان تصمیم‌اند.
+نکتهٔ کلیدی امنیتی: همهٔ این‌ها در Backend اِعمال می‌شوند. فیلد `account_type` روی session و `AuthorizationContext` می‌آید و `RoleBasedAuthorizationPolicy.is_allowed` ترازوی مرکزی بررسی permission است (گیت ماژول، سرویس همکاری و API فرم همه بر همان context تصمیم می‌گیرند)؛ مسیرهای HTTP فقط مصرف‌کنندهٔ همان تصمیم‌اند.
 
 ---
 
@@ -262,7 +264,7 @@ GET /api/projects/acct-locked               -> 403 PROJECT_NOT_FOUND_OR_NOT_AUTH
 |---|---|---|---|
 | 1 | `ai_action_activity_tools.py:184` و `scenario_merge.py:295` بدون `wbs_repository` به `P6ActivityMasterAPI` می‌روند | باز | این دو مصرف‌کنندۀ آفلاین/داخلی‌اند، نه مسیر HTTP؛ فقط narrow روی ریشهٔ دقیق انجام می‌شود. سیم‌کشی نیاز به repository در آن دو composition دارد و رفتار غیر-HTTP را تغییر می‌دهد |
 | 2 | پاسخ‌های هویت هنوز `account_type` را در body برنمی‌گردانند: `deployment/production_web.py` (مسیرهای `POST /api/session` و `POST /api/signup`) هیچ ارجاعی به `account_type` ندارد و `GET /api/session` در `http/project_lifecycle_routes.py:855` فقط `user_id/tenant_id/roles/expires_at` را می‌دهد | باز | سمت client است و روی تصمیم اثر ندارد، چون Backend نوع حساب را از session خودش می‌خواند نه از بدنهٔ درخواست. افزودنش یعنی تغییر قرارداد پاسخ؛ روی ده‌ها تست client می‌افتد و شایستهٔ یک PR مستقل است |
-| 3 | `ROLE_CATALOG` هنوز ۱۱ نقش workflow را فهرست می‌کند | باز (عمدی) | این‌ها نقش‌اند نه نوع حساب؛ تصمیم می‌گوید «باید بررسی و به permission پروژه‌ای تبدیل شوند» — ترجمه در `LEGACY_ACCOUNT_ROLE_TOKENS` انجام شد، حذف کاتالوگ با «حذف بدون بررسی» در تضاد است |
+| 3 | `ROLE_CATALOG` (در `global_administration.py:67`) هنوز ۱۱ نقش را فهرست می‌کند و هر ۱۱ به همان سه توکن قدیم (`project_admin`/`planner`/`viewer`) نقشه می‌شوند | باز (عمدی) | این‌ها نقش‌اند نه نوع حساب؛ تصمیم می‌گوید «باید بررسی و به permission پروژه‌ای تبدیل شوند» — ترجمه در `LEGACY_ACCOUNT_ROLE_TOKENS` انجام شد، حذف کاتالوگ با «حذف بدون بررسی» در تضاد است |
 | 4 | پنجرۀ *خواندن* Admin > Users همچنان با `PROJECT_READ` (مسیر `administration_api.users_view`) سنجیده می‌شود | باز | سفت‌کردنش به سطح مالک، از مرز این تصمیم بیرون است و در ده‌ها تست موجود موج برمی‌دارد |
 | 5 | مدیریت اعضا توسط مالکِ سامانه (نه سازندۀ پروژه) هنوز به مسیر legacy در `_require_manager` تکیه دارد | باز | رفتار درست است اما رمزِ «فقط مالک پروژه» را از مسیر legacy می‌گیرد؛ نیاز به تست مستقل دارد |
 | 6 | خطای Runtime و اتصال PostgreSQL در Preview | خارج از این کار | طبق بند ۵ تصمیم: مستقل از این کار بررسی شود |
@@ -270,7 +272,20 @@ GET /api/projects/acct-locked               -> 403 PROJECT_NOT_FOUND_OR_NOT_AUTH
 
 ---
 
-## ۹. چه چیزی تأیید نشده است
+## ۹. وضعیت گیت‌ها (baseline)
+
+`gh pr checks 2307`:
+
+| گیت | وضعیت | تفسیر |
+|---|---|---|
+| `test (3.11)` / `test (3.12)` / `test (3.13)` / `postgres` | در انتظار/در حال اجرا | همان سوئتی که محلی در حال اجراست؛ تصمیم مالک «merge پس از سبز شدن محلی» است، نه منتظر CI ماندن |
+| `typecheck (apps/web, desktop, mobile, client-sync)` | روی main سبز است؛ این برنچ هیچ فایل frontend تغییر نداده | بی‌خطر |
+| `Vercel – consttruction-pm-platform-public` و `Vercel – consttruction-pm-platform-web` | fail — «Deployment failed» با صفر ثانیه و بدون URL | **از پیش موجود**: روی #2306، #2305 و #2303 دقیقاً همان دو چک همان‌طور fail‌اند، و روی HEADِ main اصلاً وجود ندارند. نویز زیرساختی Vercel است، نه رگرسیون این کار |
+| `Vercel – cubi-web-preview` | pending | روی PRهای دیگر pass شده |
+
+---
+
+## ۱۰. چه چیزی تأیید نشده است
 
 - عدد نهایی سوئیت کامل محلی (در حال اجرا روی همین ماشین؛ میزبان ۲C/4T است و اجرای کامل ساعت‌ها طول می‌کشد).
 - اجرای واقعی روی PostgreSQL در production: فقط هم‌ارزی طرح (parity) و مسیر `for_postgres` تست شده؛ اتصال زنده به همان ردیفی است که در بخش ۸ (آیتم ۶) مستقل بررسی می‌شود.
