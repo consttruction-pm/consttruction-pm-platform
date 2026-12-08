@@ -1,0 +1,302 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  SCENARIO_MERGE_CONTRACT_VERSION,
+  SCENARIO_SERVICE_CONTRACT_VERSION,
+  ScenarioClient,
+} from "./scenario-api.js";
+
+class FakeTransport implements ApiTransport {
+  calls: Array<{ method: string; path: string; request?: unknown }> = [];
+  responses: ApiResult<unknown>[] = [];
+  async get<T>(path: string, context: ProjectContext): Promise<ApiResult<T>> {
+    this.calls.push({ method: "GET", path });
+    return this.next<T>();
+  }
+  async post<I, O>(path: string, request: I, context: ProjectContext): Promise<ApiResult<O>> {
+    this.calls.push({ method: "POST", path, request });
+    return this.next<O>();
+  }
+  private next<T>(): ApiResult<T> {
+    const item = this.responses.shift();
+    if (!item) throw new Error("TEST_RESPONSE_MISSING");
+    return item as ApiResult<T>;
+  }
+}
+
+const context: ProjectContext = { tenant_id: "tenant-1", project_id: "project-1", revision: 7 };
+
+const record = {
+  tenant_id: "tenant-1",
+  project_id: "preview-rps-01-R1",
+  source_tenant_id: "tenant-1",
+  source_project_id: "preview-rps-01",
+  source_revision: 7,
+  created_by: "scenario-owner",
+  created_at: "2026-12-08T00:00:00+00:00",
+  status: "open",
+};
+
+const project = {
+  tenant_id: "tenant-1",
+  project_id: "preview-rps-01",
+  name: "Seeded Schedule",
+  revision: 7,
+  settings_revision: 1,
+  status: "open",
+};
+
+const created = {
+  contract_version: SCENARIO_SERVICE_CONTRACT_VERSION,
+  kind: "scenario_reflection",
+  scenario: record,
+  source: project,
+  reflection: {
+    ...project,
+    project_id: "preview-rps-01-R1",
+    name: "What-if North",
+  },
+  copy: {
+    wbs_elements: 3,
+    milestones: 1,
+    activities: 12,
+    relationships: 9,
+    source_root_mapped: true,
+    baselines: 0,
+    baseline_activities: 0,
+  },
+};
+
+const mergeResponse = {
+  contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+  kind: "scenario_merge",
+  merge_id: "M-1",
+  outcome: "preview",
+  dry_run: true,
+  applied: false,
+  run_id: "run-1",
+  applied_run_id: "",
+  scenario: record,
+  source: { project_id: "preview-rps-01", revision: 7, status: "open" },
+  reflection: { project_id: "preview-rps-01-R1", revision: 8, status: "open" },
+  grid: [
+    {
+      domain: "activities",
+      subject_area: "Activity",
+      band: "Excavation",
+      activity_id: "A-1",
+      entity_id: "A-1",
+      status: "Updated",
+      classification: "schedule",
+      field: "duration_value",
+      label: "Duration",
+      value_before_merging: "21",
+      value_after_merging: "8",
+      merge_selectable: true,
+      marked: true,
+      will_apply: true,
+      operation: "activity.update",
+      not_applied_reason: "",
+    },
+  ],
+  counts: { operations: 1 },
+  scheduling_fields_applied: [],
+  baseline: {
+    requested: true,
+    created: false,
+    would_create: true,
+    baseline_id: "B1",
+    name: "Seeded Schedule - B1",
+    reason: "preview only",
+    currency: "USD",
+  },
+  after_merging: { requested: "keep", applied: "keep" },
+  warnings: [],
+  next_actions: ["Open and schedule the source project after merging changes."],
+};
+
+function ok(data: unknown): ApiResult<unknown> {
+  return { ok: true, data };
+}
+
+function refused(code: string): ApiResult<unknown> {
+  return {
+    ok: false,
+    error: {
+      code,
+      retryable: false,
+      message_key: `error.${code.toLowerCase()}`,
+      available_actions: [],
+      details: {},
+    },
+  };
+}
+
+test("the create reflection call posts to the source's reflections route", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok(created));
+  const client = new ScenarioClient(transport);
+
+  const result = await client.createReflection(context, "preview-rps-01", {
+    name: "What-if North",
+    options: { copy_baselines: true },
+  });
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.data.scenario.source_project_id, "preview-rps-01");
+  assert.equal(result.data.reflection.name, "What-if North");
+  assert.equal(result.data.copy?.activities, 12);
+  assert.deepEqual(transport.calls, [
+    {
+      method: "POST",
+      path: "/api/projects/preview-rps-01/scenario/reflections",
+      request: { name: "What-if North", options: { copy_baselines: true } },
+    },
+  ]);
+});
+
+test("the list reflections call reads the source's reflections route", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    contract_version: SCENARIO_SERVICE_CONTRACT_VERSION,
+    kind: "scenario_reflection_list",
+    source: project,
+    reflections: [record],
+  }));
+  const client = new ScenarioClient(transport);
+
+  const result = await client.listReflections(context, "preview-rps-01");
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.data.source.project_id, "preview-rps-01");
+  assert.equal(result.data.reflections.length, 1);
+  assert.equal(result.data.reflections[0]?.status, "open");
+  assert.deepEqual(transport.calls, [
+    { method: "GET", path: "/api/projects/preview-rps-01/scenario/reflections" },
+  ]);
+});
+
+test("the reflection read and merge calls use the reflection's own path", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    contract_version: SCENARIO_SERVICE_CONTRACT_VERSION,
+    kind: "scenario_reflection",
+    scenario: record,
+    source: project,
+    reflection: { ...project, project_id: "preview-rps-01-R1" },
+  }));
+  transport.responses.push(ok(mergeResponse));
+  transport.responses.push(ok(mergeResponse));
+  transport.responses.push(ok({
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    kind: "scenario_merge_history",
+    merges: [{
+      merge_id: "M-1",
+      tenant_id: "tenant-1",
+      scenario_project_id: "preview-rps-01-R1",
+      source_project_id: "preview-rps-01",
+      source_revision_before: 7,
+      source_revision_after: 8,
+      reflection_revision: 8,
+      actor_user_id: "scenario-owner",
+      recorded_at: "2026-12-08T00:00:00+00:00",
+      outcome: "applied",
+      run_id: "run-1",
+      detail: { atomic: true },
+    }],
+  }));
+  const client = new ScenarioClient(transport);
+  const mergeContext = { ...context, project_id: "preview-rps-01-R1" };
+
+  const read = await client.getReflection(mergeContext, "preview-rps-01-R1");
+  const preview = await client.previewMerge(mergeContext, "preview-rps-01-R1", {
+    options: { baseline_copy: true },
+  });
+  const apply = await client.merge(mergeContext, "preview-rps-01-R1", {
+    selection: { activity_ids: ["A-1"] },
+    options: { baseline_copy: true },
+    run_id: "run-1",
+  });
+  const history = await client.mergeHistory(mergeContext, "preview-rps-01-R1");
+
+  assert.equal(read.ok, true);
+  assert.equal(preview.ok, true);
+  assert.equal(apply.ok, true);
+  assert.equal(history.ok, true);
+  if (preview.ok && preview.data.outcome !== "preview") throw new Error("OUTCOME");
+  if (history.ok) assert.equal(history.data.merges[0]?.detail.atomic, true);
+  assert.deepEqual(
+    transport.calls.map((call) => `${call.method} ${call.path}`),
+    [
+      "GET /api/projects/preview-rps-01-R1/scenario",
+      "POST /api/projects/preview-rps-01-R1/scenario/merge/preview",
+      "POST /api/projects/preview-rps-01-R1/scenario/merge",
+      "GET /api/projects/preview-rps-01-R1/scenario/merge/history",
+    ],
+  );
+  assert.deepEqual(transport.calls[2]?.request, {
+    selection: { activity_ids: ["A-1"] },
+    options: { baseline_copy: true },
+    run_id: "run-1",
+  });
+});
+
+test("a server refusal passes through with its stable code", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(refused("SCENARIO_REFLECTION_ALREADY_EXISTS"));
+  const client = new ScenarioClient(transport);
+
+  const result = await client.createReflection(context, "preview-rps-01", {
+    reflection_project_id: "preview-rps-01-R1",
+  });
+
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.error.code, "SCENARIO_REFLECTION_ALREADY_EXISTS");
+  assert.deepEqual(transport.calls, [
+    {
+      method: "POST",
+      path: "/api/projects/preview-rps-01/scenario/reflections",
+      request: { reflection_project_id: "preview-rps-01-R1" },
+    },
+  ]);
+});
+
+test("a malformed reflection answer is refused, not partially trusted", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    contract_version: SCENARIO_SERVICE_CONTRACT_VERSION,
+    kind: "scenario_reflection",
+    scenario: { ...record, project_id: "" },
+    source: project,
+    reflection: project,
+  }));
+  const client = new ScenarioClient(transport);
+
+  const result = await client.createReflection(context, "preview-rps-01");
+
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
+test("a malformed merge answer is refused, not partially trusted", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    dry_run: false,
+  }));
+  const client = new ScenarioClient(transport);
+
+  const result = await client.previewMerge(context, "preview-rps-01-R1");
+
+  // dry_run false with outcome "preview" contradicts itself; that is not a grid
+  // the dialog may show.
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.error.code, "INVALID_SCENARIO_RESPONSE");
+});
