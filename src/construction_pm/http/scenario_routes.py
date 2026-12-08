@@ -1,21 +1,22 @@
-"""WSGI boundary for the Scenario Merge dialog.
+"""WSGI boundary for the reflection dialogs.
 
-Help G57535-02 puts merge behind one entry point — *Merge Reflection into Source
-Project* in the Projects view context menu, which opens the *Preview Changes to
-Project* dialog (printed p.21-22 of 61 and p.112-114 of 187). The dialog needs
-three things from the server: the difference grid with the Merge column, the apply
-itself, and the log of what a previous merge did. This module serves exactly those,
-under ``/api/projects/{reflection}/scenario*``.
+Help G57535-02 gives the reflection its two dialogs one journey: *Create Reflection*
+in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+dialog when the source holds baselines) and *Merge Reflection into Source Project*,
+which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+the create/list routes for the source project, and the grid, the apply and the merge
+log for the reflection.
 
 Like :mod:`construction_pm.knowledge.http_routes`, it is a middleware in front of
 the lifecycle application rather than an edit to the shared route table: it answers
 only its own paths and delegates everything else untouched. The transport holds no
 authorisation logic and no product rules of its own — the session is resolved from
-the same ``cp_session`` cookie the rest of the product uses, and
-:class:`~construction_pm.scenario_merge.ScenarioMergeService` applies the documented
-superuser, checkout, selection and option gates to that same session. Every refusal
-therefore reaches an HTTP caller with the same code the library raises, so a dialog
-can never be more permissive than the service (DEC-010).
+the same ``cp_session`` cookie the rest of the product uses, and the scenario
+services apply the documented privilege, checkout, selection and option gates to
+that same session. Every refusal therefore reaches an HTTP caller with the same
+code the library raises, so a dialog can never be more permissive than the service
+(DEC-010).
 """
 
 from __future__ import annotations
@@ -35,6 +36,10 @@ _SESSION_COOKIE = "cp_session"
 # the dialog inputs, which the service validates.
 _MERGE_BODY_FIELDS = frozenset({"selection", "options", "run_id"})
 
+# Help p.19-20: the Copy Baselines dialog answers before the copy is made. The
+# transport shape-checks the inputs; the service owns what they mean.
+_CREATE_BODY_FIELDS = frozenset({"name", "reflection_project_id", "options"})
+
 
 class UtcClock:
     def now(self) -> datetime:
@@ -46,16 +51,39 @@ class UtcClock:
 _STATUS_BY_CODE = {
     "SCENARIO_NOT_A_REFLECTION": 404,
     "SCENARIO_RUN_NOT_FOUND": 404,
+    "SCENARIO_BASELINE_NOT_FOUND": 404,
     "SCENARIO_ALREADY_MERGED": 409,
     "SCENARIO_CROSS_TENANT_LINK": 409,
     "SCENARIO_SOURCE_CHECKED_OUT": 409,
     "SCENARIO_NOTHING_TO_MERGE": 409,
     "SCENARIO_NOTHING_TO_APPLY": 409,
     "SCENARIO_RUN_STALE": 409,
+    "SCENARIO_REFLECTION_ALREADY_EXISTS": 409,
+    # The create dialog's identity conflicts: the offered id is the source itself, or
+    # the auto-naming could not find a free reflection id.
+    "SCENARIO_SELF_REFERENCE": 409,
+    "SCENARIO_REFLECTION_ID_EXHAUSTED": 409,
+    # The lifecycle refuses an unknown or unauthorized project with one code so the
+    # project's existence is not leaked; the rest of the product answers it with 403
+    # (project_lifecycle_routes), and this surface keeps that convention.
+    "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": 403,
     "SCENARIO_SUPERUSER_REQUIRED": 403,
     "SCENARIO_MERGE_WRITE_DENIED": 403,
     "SCENARIO_BASELINE_SURFACE_UNAVAILABLE": 503,
+    "SCENARIO_LIFECYCLE_BOUNDARY_UNAVAILABLE": 503,
     "SCENARIO_BASELINE_COPY_REFUSED": 409,
+    # Write and boundary failures the client cannot fix by editing the request.
+    "SCENARIO_COPY_FAILED": 500,
+    "SCENARIO_LINK_WRITE_FAILED": 500,
+    "SCENARIO_STATUS_WRITE_FAILED": 500,
+    "SCENARIO_REFLECTION_ROOT_MISSING": 500,
+    "SCENARIO_WBS_HIERARCHY_UNRESOLVED": 500,
+    "SCENARIO_MERGE_ACTIVITY_WRITE_REJECTED": 500,
+    "SCENARIO_MERGE_RELATIONSHIP_WRITE_REJECTED": 500,
+    "SCENARIO_MERGE_JOURNAL_WRITE_FAILED": 500,
+    "SCENARIO_MERGE_TRANSACTION_UNAVAILABLE": 500,
+    "SCENARIO_MERGE_WBS_REFERENCE_MISSING": 500,
+    "SCENARIO_MERGE_ENDPOINT_MISSING": 500,
     "SCENARIO_BASELINE_COPY_FAILED": 500,
     "SCENARIO_MERGE_APPLY_FAILED": 500,
     "SCENARIO_CLOCK_MUST_BE_TIMEZONE_AWARE": 500,
@@ -148,6 +176,28 @@ class ScenarioHttpMiddleware:
                 return _scenario_error(ScenarioError("SCENARIO_NOT_A_REFLECTION", project_id))
             return _json(200, reflection)
 
+        if tail == ["reflections"]:
+            # p.19-20: the source-scoped half of the journey. The list feeds the
+            # Projects view's Source Project column and the dialog's "reflection (x)"
+            # label (the FAQ allows several reflections per source); the create is
+            # the Create Reflection context menu, including its Copy Baselines answer.
+            if method == "GET":
+                return _json(
+                    200,
+                    self._scenarios.list_for_source(session_id, project_id),  # type: ignore[attr-defined]
+                )
+            if method == "POST":
+                return _json(
+                    201,
+                    self._scenarios.create_reflection(  # type: ignore[attr-defined]
+                        session_id,
+                        project_id,
+                        now=self._clock.now(),
+                        **self._create_arguments(environ),
+                    ),
+                )
+            return _error(405, "METHOD_NOT_ALLOWED")
+
         if tail == ["merge", "preview"]:
             if method != "POST":
                 return _error(405, "METHOD_NOT_ALLOWED")
@@ -203,6 +253,32 @@ class ScenarioHttpMiddleware:
         }
         if run_id is not None:
             arguments["run_id"] = run_id.strip()
+        return arguments
+
+    def _create_arguments(self, environ: Mapping[str, object]) -> dict[str, Any]:
+        """Shape-check the Create Reflection dialog's inputs (p.19-20)."""
+
+        body = _body(environ)
+        unknown = sorted(set(body) - _CREATE_BODY_FIELDS)
+        if unknown:
+            raise ScenarioError("REQUEST_BODY_FIELD_UNKNOWN").with_detail(fields=unknown)
+        arguments: dict[str, Any] = {}
+        for field in ("name", "reflection_project_id"):
+            value = body.get(field)
+            if value is None:
+                continue
+            if not isinstance(value, str) or not value.strip():
+                raise ScenarioError("REQUEST_BODY_FIELD_INVALID").with_detail(
+                    field=field, received=type(value).__name__
+                )
+            arguments[field] = value.strip()
+        options = body.get("options")
+        if options is not None and not isinstance(options, Mapping):
+            raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                option="options", received=type(options).__name__
+            )
+        if options:
+            arguments["options"] = dict(options)
         return arguments
 
     @staticmethod
