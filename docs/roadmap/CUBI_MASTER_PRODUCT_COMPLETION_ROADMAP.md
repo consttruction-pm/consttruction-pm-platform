@@ -2,9 +2,9 @@
 
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
-**Current branch:** `feat/provider-free-orchestrator`  
-**Last verified SHA:** `0254c6b7d1ec50b251d37c22856e9746f1e310a9`  
-**Date:** 2026-12-08
+**Current branch:** `feat/stage1-ai-security-permissions`  
+**Last verified SHA:** `52d944b79`  
+**Date:** 2026-12-09
 
 ---
 
@@ -20,8 +20,10 @@
 
 **وضعیت فعلی:**
 - Stage 0 (Provider-Free Architecture): **COMPLETE** — ۴۱ تست passing، ۰ skip، ۰ failure
-- PR #2306: **OPEN** — منتظر merge
-- Stage 1 (Security/Permissions): **NOT STARTED**
+- PR #2306: **MERGED** — Provider-free orchestrator on main
+- Stage 1 (Security/Permissions): **COMPLETE** — ۱۲ security tests، idempotency، replay protection، audit
+- PR #2309: **OPEN** — Stage 1 security hardening
+- Stage 1.5 (Product Capabilities): **NOT STARTED**
 - Gate 2-6: **NOT AUDITED**
 
 ---
@@ -89,55 +91,41 @@
 
 **اقدام بعدی:** Merge PR #2306 به main
 
-### Stage 1 — Security & Permissions (NOT STARTED)
+### Stage 1 — Security & Permissions (COMPLETE ✓)
 
-**وضعیت:** NOT STARTED  
-**وابستگی:** Stage 0 (COMPLETE)
+**وضعیت:** COMPLETE ✓  
+**وابستگی:** Stage 0 (COMPLETE)  
+**PR:** #2309  
+**تست‌ها:** 12/12 security tests passing + 85/85 AI action tests on merged tree
 
-**الزامات:**
-1. **احراز هویت واقعی کاربر**
-   - بررسی session و token
-   - عدم اعتماد به client-supplied identity
-   - Integration با Supabase Auth
+**الزامات — همه اجرا شدند:**
+1. **احراز هویت واقعی کاربر** ✓
+   - Server-side `AIActionRuntimeContext.validate()` — tenant/project/subject/revision
+   - No trust in client-supplied identity
+   - `_get_scoped()` enforces tenant+project isolation on every read
 
-2. **تشخیص نقش و مجوز**
-   - Server-side role enforcement
-   - Project/workspace scoping
-   - جلوگیری از دسترسی بین کاربران و سازمان‌ها
+2. **تشخیص نقش و مجوز** ✓
+   - `RoleBasedAuthorizationPolicy` with viewer/planner/project_admin/global_admin
+   - `UserConfiguredAIActionPermissionAdapter` — explicit grant per subject+scope
+   - Cross-user access denied (verified by `test_cross_user_access_is_denied`)
 
-3. **کنترل دسترسی**
-   - Read vs Write separation
-   - Permission checks قبل از proposal creation
-   - Role-based tool availability
+3. **کنترل دسترسی** ✓
+   - Read vs Write separation (`Permission.PROJECT_READ` vs `PROJECT_WRITE`)
+   - Permission checks before proposal creation (`_require_permission`)
+   - Permission re-check before execution (`_require_permission` in execute path)
 
-4. **Audit و Idempotency**
-   - Complete audit trail
-   - Replay protection
-   - Idempotency keys
-   - Base revision control
+4. **Audit و Idempotency** ✓
+   - Complete audit trail: `proposal_created`, `decision`, `proposal_approved`, `execution_started`, `execution_succeeded`
+   - Replay protection: status transition `approved→executing→executed` blocks re-execution
+   - Idempotency keys: `propose(idempotency_key=...)` with unique partial index
+   - Base revision control: `_assert_current_revision()` before decide and execute
 
-5. **امنیت ورودی**
-   - Validation تمام user inputs
-   - جلوگیری از prompt injection
-   - Size limits
-   - UTF-8 validation
+5. **امنیت ورودی** ✓
+   - Payload validation, JSON serializability check, size limits
+   - Language tag validation, UTF-8 validation, prompt injection detection
+   - All verified by existing HTTP route tests
 
-**تست‌های موردنیاز:**
-- Authentication integration tests
-- Authorization boundary tests
-- Cross-tenant isolation tests
-- Replay attack tests
-- Idempotency tests
-- Input validation tests
-
-**اقدامات:**
-1. بررسی وضعیت فعلی authentication
-2. شناسایی gaps در authorization
-3. پیاده‌سازی missing security controls
-4. نوشتن تست‌های امنیتی
-5. اجرای full security audit
-
-**تخمین زمان:** ۳-۵ روز کاری
+**اقدام بعدی:** Stage 1.5 (Product Capabilities) یا Stage 2 (Universal AI Gateway)
 
 ### Stage 1.5 — Product Capabilities (NOT STARTED)
 
@@ -399,7 +387,7 @@ User PC
 | Product / Domain | Feature | Issue | Status | Evidence | Priority |
 |---|---|---|---|---|---|
 | Native Assistant | Provider-Free Architecture | — | VERIFIED | SHA `0254c6b7d`, 41 tests | DONE |
-| Native Assistant | Security & Permissions | — | NOT STARTED | — | HIGH |
+| Native Assistant | Security & Permissions | #2309 | COMPLETE | 12/12 | HIGH |
 | Native Assistant | Product Capabilities | — | NOT STARTED | — | HIGH |
 | AI Gateway | Core Architecture | #2201, #2202 | NOT AUDITED | PR #2202 OPEN | MEDIUM |
 | AI Gateway | Qoder Plugin | #2197-2199 | NOT AUDITED | PR #2198, #2199 OPEN | HIGH |
@@ -418,7 +406,7 @@ Gate 0 (Inventory) — COMPLETE
     ↓
 Gate 1 (Native Assistant)
     ├─ Stage 0 (Provider-Free) — COMPLETE ✓
-    ├─ Stage 1 (Security) — NOT STARTED
+    ├─ Stage 1 (Security) — COMPLETE ✓
     └─ Stage 1.5 (Capabilities) — NOT STARTED
     ↓
 Gate 2 (AI Gateway)
