@@ -80,7 +80,7 @@ def build_runtime():
             },
         },
     )
-    permission_adapter = UserConfiguredAIActionPermissionAdapter([grant])
+    permission_adapter = UserConfiguredAIActionPermissionAdapter(lambda: [grant])
     runtime = AIActionRuntime(
         store=store,
         permission_adapter=permission_adapter,
