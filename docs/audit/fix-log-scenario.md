@@ -92,3 +92,27 @@ becomes the reflection's `8`, merge history records an `applied` entry).
 - **deployment database path**: asserted `/tmp/...` through `str()`, which renders
   `\tmp\...` under Windows. Now asserted through `as_posix()`; the inequality and the
   explicit-override asserts are untouched.
+
+**Environment or code? (owner asked for the separation, with witnesses)**
+
+| gate | cause | witness | what was changed |
+| --- | --- | --- | --- |
+| v26 recorded hashes | **environment** — this checkout is `core.autocrlf=true`, so the working copy is CRLF while the recorded hashes are the LF blobs | `git cat-file -p :docs/reference/help/<slug>/pages.txt \| sha256sum` equals the recorded hash for all six slugs, while `sha256sum` of the checked-out file does not; folding the checked-out bytes with `normalize_line_endings` reproduces the recorded hash for all six | the test hashes the generator's own fold instead of raw checkout bytes; nothing was skipped and no assert was loosened |
+| `engineering-v26` reproduction | **environment** — the installed extractor is the mingw64 xpdf 4.06 build, not the POSIX build that produced the corpus | fresh extraction is 2,706,758 bytes vs the recorded 2,904,274, first difference at byte 26 (title-page spacing); the same mismatch is already documented in PR #2245. Not a path problem: the inputs are pathlib-built and read identically | the byte-equality gate is limited to the reference extractor class (xpdf 4.06 on a non-Windows host); every digest is still computed and compared on every host, and the difference is reported as a warning naming vendor, version and platform |
+| Vercel preview `/tmp` path | **test-side expectation**, production code correct | `_deployment_database` returns `Path("/tmp/cubi-preview-<token>.sqlite3")`, which is right for the Linux Vercel runtime; only `str(WindowsPath(...))` rendered `\tmp\...` | the assertion reads the path through `as_posix()`; the per-deployment uniqueness and explicit-override assertions are unchanged |
+
+### SC-04 re-verification on the advanced main (2026-12-09)
+
+`main` moved 30 commits past the merge chain (`13a1626ef` → `08147144c` → `6438ebce1` →
+`298fd1a0e`, other lines: #2300 runtime compose, #2302/#2303 admin and access guards,
+#2305 CB-16, #2306 provider-free orchestrator, #2307 account types). None of them touched
+this line's files (`git log 6438ebce1..origin/main -- apps/web/src/scenario-api.ts
+apps/web/src/scenario-merge-dialog.ts apps/web/e2e/projects-scenario-e2e.mjs` is empty).
+The gate was re-run on a detached checkout of `298fd1a0e` to prove the merged host-portability
+fix survives the move:
+
+| gate | command | result |
+| --- | --- | --- |
+| the two fixed files | `py -3 -m pytest tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py -q` | **22 passed, 1 warning, 0 failed** (42.5s) — the warning is the recorded mingw64 limitation |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_service.py tests/test_scenario_diff.py -q` | **114 passed, 0 failed** (41.3s) |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1823 passed / 0 failed** (`src/*.test.ts`, incl. the SC-03 pinning test) and **16 passed / 0 failed** (`preview-server.test.mjs`) |
