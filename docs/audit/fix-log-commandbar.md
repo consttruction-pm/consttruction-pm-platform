@@ -583,3 +583,17 @@ pass / 0 fail; `npm run build` exit 0. `tests/test_report_organizations.py` 5/5 
 line). The three debugging screenshots the headless probe wrote before fix (2)/(3) were moved to the
 gitignored artifacts directory rather than committed, since they are not the accepted witness.
 
+**Full Python suite on this tree.** `py -3.11 -m pytest -q -p no:cacheprovider` against this worktree's
+`src`, on code head `f752ea7c27a5eddc8465f5598c5c3c24029043e3`: **3 failed, 6208 passed, 345 skipped,
+17 subtests passed in 3670.00s (1:01:09)**. No failure belongs to this unit, and no test was changed or
+weakened to get the count: `test_v26_reference_reproduction.CommittedHashTests::test_recorded_hashes_match_the_committed_pages_txt`
+differs because the recorded digests are of the LF blob while this working copy is checked out with CRLF;
+`test_v26_reference_reproduction.ReproductionTests::test_pages_txt_is_reproducible_from_the_committed_pdf`
+differs because the mingw64 Windows build of xpdf 4.06 renders the 815-page `engineering-v26` with
+different font-metric spacing than the POSIX build the corpus was made with; and
+`test_vercel_preview_runtime.py::test_deployment_database_is_scoped_to_the_deployment` asserts a literal
+`/tmp/cubi-preview-` prefix against a `Path` that renders Windows separators here. All three are the
+host-portability defects `origin/main` already repairs in `08147144c` (#2293: hash taken over
+`normalize_line_endings`, a non-POSIX xpdf build no longer treated as the reference extractor, and
+`first.as_posix()`), so they are re-run on the merged tree rather than skipped here.
+
