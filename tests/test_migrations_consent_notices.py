@@ -73,8 +73,9 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
     # Steps 37 (the General tab columns), 38 (the Options-tab document security
     # column), 39 (the Options-tab Exception Site List), 40 (the printed Password
     # Policy default), 41 (the Options-tab Online Help pair), 42 (the Industry-tab
-    # choice) and 43 (the report group and batch registers) follow the consent
-    # register, so a database recorded through step 35 now applies all eight of them.
+    # choice), 43 (the report group and batch registers) and 44 (the account types
+    # and the collaboration grant columns) follow the consent register, so a
+    # database recorded through step 35 now applies all nine of them.
     assert [step["version"] for step in report.applied] == [
         36,
         37,
@@ -84,6 +85,7 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         41,
         42,
         43,
+        44,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))

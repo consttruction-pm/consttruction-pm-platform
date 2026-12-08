@@ -499,10 +499,37 @@ def _apply_account_types_and_collaboration(connection: Any) -> None:
     from ..free_user_forms import FREE_USER_FORM_TABLE, SqlFreeUserFormStore
     from ..project_collaboration import SqlProjectAccessStore
 
-    SqlProjectAccessStore.for_postgres(connection).ensure_schema()
-    SqlFreeUserFormStore.for_postgres(connection).ensure_schema()
+    # The caller owns the surrounding transaction: ``initialize_production_schema``
+    # says so, and its advisory lock is transaction-scoped. A store's own flush
+    # commits the connection it was handed, which would end the bootstrap in the
+    # middle of this step and release that lock - the second cold start would then
+    # run the same DDL at the same time, and PostgreSQL reports the collision later
+    # as ``InFailedSqlTransaction`` from whatever statement happens next. So both
+    # stores are handed a no-op flush here.
+    def _keep_transaction_open() -> None:
+        return None
+
+    SqlProjectAccessStore.for_postgres(
+        connection, commit=_keep_transaction_open
+    ).ensure_schema()
+    SqlFreeUserFormStore.for_postgres(
+        connection, commit=_keep_transaction_open
+    ).ensure_schema()
     _harden_tables(connection, (FREE_USER_FORM_TABLE,))
-    try:
+    # The classification belongs to the identity table, so it runs only when that
+    # table really carries the column. Step 1 creates it, but a database restored
+    # from an older dump does not have it yet, and a failed statement here would
+    # abort the whole migration transaction for the reason described above. Such a
+    # database is classified by the identity store that adds the column, and its
+    # accounts keep the role-token authority the policy already honours.
+    columns = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'identity_users'"
+        ).fetchall()
+    }
+    if {"account_type", "roles_json"} <= columns:
         connection.execute(
             """
             UPDATE identity_users
@@ -514,11 +541,6 @@ def _apply_account_types_and_collaboration(connection: Any) -> None:
              WHERE account_type IS NULL OR account_type = ''
             """
         )
-    except Exception as error:
-        # A database whose identity table predates the column is classified by the
-        # identity step that adds it; this step must not fail because of ordering.
-        if "identity_users" not in str(error):
-            raise
 
 
 def _initialize_report_organizations(connection: Any) -> None:

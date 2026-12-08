@@ -500,13 +500,25 @@ class RoleBasedAuthorizationPolicy:
         Creation is an account-type rule, not a project grant: the project and
         its owner row do not exist yet, so there is nothing to be a member of.
         A Pro User owns the projects they create; a Free User creates none.
+
+        A session that still carries a legacy role token is judged the way it was
+        judged before the decision, so this rule never hands project creation to an
+        account that could not create a project yesterday: ``viewer`` and
+        ``planner`` stay out, ``project_admin`` stays in. An account whose whole
+        authority is the stored ``pro_user`` column is a Pro User by the decision
+        and creates its own project.
         """
 
         context.validate()
-        return context.effective_account_type in (
-            ACCOUNT_PRO_USER,
-            ACCOUNT_GLOBAL_ADMIN,
-        )
+        account_type = context.effective_account_type
+        if account_type == ACCOUNT_FREE_USER:
+            return False
+        if account_type == ACCOUNT_GLOBAL_ADMIN or is_platform_owner(context.roles):
+            return True
+        legacy = self._legacy_role_permissions(context)
+        if legacy:
+            return Permission.PROJECT_ADMIN in legacy
+        return account_type == ACCOUNT_PRO_USER
 
 
 def default_role_permissions() -> dict[str, FrozenSet[Permission]]:

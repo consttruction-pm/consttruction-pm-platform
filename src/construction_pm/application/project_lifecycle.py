@@ -6,6 +6,7 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 from .authorization import (
+    ACCOUNT_FREE_USER,
     ACCOUNT_GLOBAL_ADMIN,
     ACCOUNT_PRO_USER,
     ACCOUNT_TYPES,
@@ -698,6 +699,55 @@ class ProjectLifecycleService:
             return None
         return self._access.grant_for(session.tenant_id, project_id, session.user_id)
 
+    def _shared_reference(self, project: ProjectSummary) -> bool:
+        """Whether this project is one of the shared reference projects.
+
+        The list gate and the open gate have to agree on the flag: the decision
+        lets every authenticated account read a shared reference project, so a
+        list gate that leaves it out hides those projects from a Pro User.
+        """
+
+        shared_check = getattr(self._projects, "is_shared_reference_project", None)
+        return bool(
+            callable(shared_check)
+            and shared_check(project.tenant_id, project.project_id)
+        )
+
+    def _unclassified_project(self, session: AuthenticatedSession, project_id: str) -> bool:
+        """Whether this project stands outside the account-type decision.
+
+        A project is *classified* once the collaboration store recorded who owns
+        it. Everything else predates the decision: the unit harnesses that never
+        wire a store, and the projects an earlier deployment seeded or an importer
+        created, which have membership rows but no owner. There the account keeps
+        the authority its role tokens carried before, because stating a level the
+        owner never chose is exactly how a live collaborator gets dropped without
+        a migration plan - which this decision forbids.
+        """
+
+        if self._access is None or not project_id:
+            return True
+        owner = getattr(self._access, "owner", None)
+        if not callable(owner):
+            return True
+        try:
+            return not str(owner(session.tenant_id, project_id) or "")
+        except Exception:  # a database whose schema predates step 44
+            return True
+
+    def _standing(
+        self,
+        context: AuthorizationContext | ProjectContext,
+        session: AuthenticatedSession,
+        project_id: str,
+        grant: object | None,
+    ) -> AuthorizationContext | ProjectContext:
+        """The context, marked so an old project keeps its legacy reach."""
+
+        if grant is not None or not self._unclassified_project(session, project_id):
+            return context
+        return replace(context, legacy_unclassified=True)
+
     def session(self, session_id: str, *, now: datetime) -> AuthenticatedSession:
         session = self._sessions.get(session_id)
         if session is None:
@@ -731,20 +781,23 @@ class ProjectLifecycleService:
         # migrated is judged on its membership rows, while a session from before
         # the migration keeps its legacy role authority until it is rewritten.
         account_type = session.account_type
-        return tuple(
-            project
-            for project in listed
+        visible: list[ProjectSummary] = []
+        for project in listed:
+            grant = self._grant_for(session, project.project_id)
+            context = AuthorizationContext(
+                tenant_id=project.tenant_id,
+                project_id=project.project_id,
+                user_id=session.user_id,
+                roles=session.roles,
+                shared_reference=self._shared_reference(project),
+                account_type=account_type,
+            ).with_grant(grant)
             if self._policy.is_allowed(
-                AuthorizationContext(
-                    tenant_id=project.tenant_id,
-                    project_id=project.project_id,
-                    user_id=session.user_id,
-                    roles=session.roles,
-                    account_type=account_type,
-                ).with_grant(self._grant_for(session, project.project_id)),
+                self._standing(context, session, project.project_id, grant),
                 Permission.PROJECT_READ,
-            )
-        )
+            ):
+                visible.append(project)
+        return tuple(visible)
 
     def _project_for_session(
         self, session: AuthenticatedSession, project_id: str
@@ -780,18 +833,16 @@ class ProjectLifecycleService:
         decides from the same grant instead of re-deriving it.
         """
 
-        shared_check = getattr(self._projects, "is_shared_reference_project", None)
-        return ProjectContext(
+        grant = self._grant_for(session, project.project_id)
+        context = ProjectContext(
             tenant_id=project.tenant_id,
             project_id=project.project_id,
             revision=project.revision,
             user_id=session.user_id,
-            shared_reference=bool(
-                callable(shared_check)
-                and shared_check(project.tenant_id, project.project_id)
-            ),
+            shared_reference=self._shared_reference(project),
             account_type=session.account_type,
-        ).with_grant(self._grant_for(session, project.project_id))
+        ).with_grant(grant)
+        return self._standing(context, session, project.project_id, grant)
 
     def _open_project_for_session(
         self, session: AuthenticatedSession, project_id: str
@@ -867,13 +918,16 @@ class ProjectLifecycleService:
             roles=session.roles,
             account_type=session.account_type,
         )
-        if session.account_type:
-            if not self._policy.can_create_project(creation_context):
+        if not self._policy.can_create_project(creation_context):
+            # Two different refusals reach this point. A Free User is refused by the
+            # decision itself; any other account is refused by the "Add Projects"
+            # privilege its role tokens do not carry, which is what the contract
+            # reported before the decision and what the scenario tests assert.
+            if creation_context.effective_account_type == ACCOUNT_FREE_USER:
                 raise AuthorizationError(
                     "authorization denied for account_type="
-                    f"{session.account_type}: PROJECT_CREATE_FORBIDDEN"
+                    f"{ACCOUNT_FREE_USER}: PROJECT_CREATE_FORBIDDEN"
                 )
-        elif not self._policy.is_allowed(creation_context, Permission.PROJECT_ADMIN):
             raise AuthorizationError("authorization denied for permission=project.admin")
         normalized_description = normalize_project_description(description)
         normalized_start_date = normalize_project_start_date(start_date)
