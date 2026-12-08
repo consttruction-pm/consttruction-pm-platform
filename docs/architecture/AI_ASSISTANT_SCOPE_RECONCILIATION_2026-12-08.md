@@ -51,23 +51,39 @@ This aligns with Principle 13 and treats the provider code as legacy.
 
 ### 2.2 Production Code
 
-**File:** `src/construction_pm/deployment/production_runtime.py`
+**Provider code** — single file `src/construction_pm/ai_assistant_orchestration.py` (396 lines):
 
-- Line 38: `from ..ai_assistant_orchestration import OpenAICompatibleChatProvider`
-- Line 1007: `ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()`
+- Line 49: `class AIChatProvider(Protocol)` — the protocol definition
+- Line 91: `class OpenAICompatibleChatProvider` — concrete HTTPS-only provider
+- Line 144: `from_environment()` classmethod
+- Line 247: `AIAssistantTurnOrchestrator.__init__` accepts `provider: AIChatProvider`
 
-The production runtime actively mounts an OpenAI-compatible provider. This violates Principle 13 and the Internal Command Assistant Principle.
+**Where provider is imported:**
+
+| File | Line | Usage |
+|------|------|-------|
+| `src/construction_pm/http/production_composition.py` | 80, 82 | Imports `AIChatProvider` + `OpenAICompatibleChatProvider` |
+| `src/construction_pm/http/production_composition.py` | 221 | `OpenAICompatibleChatProvider.from_environment()` |
+| `src/construction_pm/preview/runtime.py` | 32 | Imports `OpenAICompatibleChatProvider` |
+| `src/construction_pm/preview/runtime.py` | 1740 | `OpenAICompatibleChatProvider.from_environment()` |
+
+**Critical finding:** The `ProductionRuntime._build()` method (`production_runtime.py:336-363`) does NOT pass AI dependencies to `build_project_lifecycle_wsgi_app()`. It passes `environment={}` (empty dict), so `CUBI_AI_ENABLED` is not set. **The AI assistant is NOT active in production.** It is only active in the preview runtime when `CUBI_AI_ENABLED=true`.
+
+The provider code exists in the composition layer and is reachable, but the production runtime does not activate it. This means:
+- The code violates Principle 13 by existing in the codebase
+- But it is not actually running in production
+- The preview runtime does activate it when enabled
 
 ### 2.3 CI Guard Scope
 
-**File:** `tests/knowledge/test_architecture.py`, lines 21-37
+**File:** `tests/knowledge/test_architecture.py`, line 29
 
-```python
-PACKAGE = Path(__file__).resolve().parents[2] / "src" / "construction_pm" / "knowledge"
-FORBIDDEN_PROVIDER_TOKENS = ["openai", "ollama", "api_key", ...]
-```
+The guard checks for the string `"ollama"` but only scans `knowledge/*.py` (the `PACKAGE` path is set to `src/construction_pm/knowledge`). It cannot detect:
+- `OpenAICompatibleChatProvider` in `ai_assistant_orchestration.py`
+- Provider imports in `production_composition.py` or `preview/runtime.py`
+- Any provider code outside the `knowledge/` subpackage
 
-The guard scans only `knowledge/*.py`. It cannot detect the provider import in `deployment/production_runtime.py` or `ai_assistant_orchestration/`. The guard is incomplete.
+The guard is incomplete and gives false assurance.
 
 ### 2.4 Local AI History
 
@@ -211,46 +227,59 @@ The Qoder plugin architecture (`.qoder-plugin/plugin.json`, `.mcp.json`) is desi
 
 During this audit, the following security gaps were identified (independent of the provider contradiction):
 
-### 6.1 Module Access Gate Bypass
-
-**Routes that bypass Module Access gate:**
-- `/api/knowledge/*` — uses `Permission.KNOWLEDGE_READ/CONTRIBUTE` only
-- `/workbench/*` — uses separate middleware with `_owns()` check
-
-**Routes covered by Module Access gate:**
-- `/api/projects/**/ai/**` — covered via dispatch order in `project_lifecycle_routes.py:674-682`
-
-**Risk:** Users without Engineering module access can still access knowledge and workbench routes.
-
-**Fix:** Add Module Access gate to knowledge and workbench routes.
-
-### 6.2 Missing Per-Command Privilege Rules
+### 6.1 AI Action Permission Coverage
 
 **Current state:**
-- AI routes are covered by Module Access gate (Engineering module checkbox)
-- No per-command privilege rules for specific AI commands (e.g., `ai.analyze`, `ai.suggest`)
+- `ai_action_boundary.py:99-126` implements `UserConfiguredAIActionPermissionAdapter`
+- Default-deny; exact-match on `subject_id + tenant_id + project_id + project_revision_id + resource_domain + operation + tool_name`
+- This covers the AI tools that exist (`activity.create`, `project.plan.create`)
 
-**Risk:** All AI commands have the same privilege level, even if some should be restricted to specific roles.
+**Gap:** No verification that ALL AI routes go through this permission check. If new AI endpoints are added, they may bypass this adapter.
 
-**Fix:** Add `GATE_RULES` for `ai` command family with per-command privilege rules.
+**Fix:** Add integration test that verifies every AI endpoint checks permission before execution.
 
-### 6.3 Audit Log Immutability
-
-**Current state:**
-- Audit log entries can be modified after creation
-
-**Risk:** Audit trail can be tampered with.
-
-**Fix:** Add immutability trigger (prevent UPDATE/DELETE on audit log table).
-
-### 6.4 Activity Create Domain Read-Back
+### 6.2 Audit Log Immutability
 
 **Current state:**
-- `activity.create` does not verify the domain exists before creating the activity
+- `ai_action_runtime.py:224-237` defines `ai_action_audit_events` table
+- Code only ever calls INSERT (lines 402-431)
+- No SQL-level `PREVENT UPDATE/DELETE` trigger
 
-**Risk:** Orphaned activities can be created for non-existent domains.
+**Risk:** Immutability is enforced by convention, not by database constraint. A bug or direct DB access could modify audit records.
 
-**Fix:** Add domain read-back (verify domain exists before creating activity).
+**Fix:** Add PostgreSQL trigger that rejects UPDATE/DELETE on audit tables.
+
+### 6.3 Production Runtime Does Not Mount AI
+
+**Current state:**
+- `ProductionRuntime._build()` (`production_runtime.py:336-363`) passes `environment={}`
+- AI assistant is NOT active in production
+- Only active in preview runtime when `CUBI_AI_ENABLED=true`
+
+**Risk:** If the owner intends the AI assistant to be active in production, this is a gap. If the owner intends it to be disabled, this is correct behavior but should be documented.
+
+**Decision required:** Should the AI assistant be active in production? If yes, `ProductionRuntime` must pass AI dependencies. If no, document this as intentional.
+
+### 6.4 Knowledge Assistant Is Already Provider-Free
+
+**Current state:**
+- `src/construction_pm/knowledge/` (20 files) is fully provider-free
+- `__init__.py` states: "Nothing here depends on an external language model, embedding service, API key or third-party assistant provider."
+- Uses rule-based BM25 search, no embeddings
+- Multilingual support (Persian, Arabic, Russian, Chinese, Japanese, Korean)
+
+**Status:** This is GOOD — the knowledge assistant already complies with Principle 13. No action needed.
+
+### 6.5 Workbench Does Not Exist
+
+**Current state:**
+- `src/construction_pm/ai_workbench/` does not exist in source code
+- References only appear in git branch names and documentation
+- Issue #2090 mentions "AI Workbench" but no implementation exists
+
+**Risk:** Documentation references a non-existent feature. This may confuse future developers.
+
+**Fix:** Either implement the workbench or remove references from docs/issues.
 
 ---
 
