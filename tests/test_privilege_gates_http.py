@@ -51,9 +51,28 @@ ROOT_WBS = "WBS-RPS-ROOT"
 PASSWORD = "Gate-2026-Test!"  # a throwaway test password, never the owner's
 RESOURCE = {"resource_id": "GATE-R1", "name": "Gate Crew"}
 ROLE = {"role_id": "GATE-ROLE", "name": "Gate Role"}
+RISK = {
+    "risk_id": "GATE-RK1",
+    "title": "Gate Risk",
+    "description": "Gate probe",
+    "category": "schedule",
+    "owner": "Gate Owner",
+    "response_strategy": "mitigate",
+    "probability": 3,
+    "impact": 3,
+    "date_identified": "2026-12-05",
+}
 
 
-def _request(app, method: str, path: str, *, body: dict | None = None, cookie: str | None = None):
+def _request(
+    app,
+    method: str,
+    path: str,
+    *,
+    body: dict | None = None,
+    cookie: str | None = None,
+    headers: dict | None = None,
+):
     raw = b"" if body is None else json.dumps(body).encode()
     route, marker, query = path.partition("?")
     environ: dict[str, object] = {
@@ -71,6 +90,8 @@ def _request(app, method: str, path: str, *, body: dict | None = None, cookie: s
         environ["CONTENT_TYPE"] = "application/json"
     if cookie is not None:
         environ["HTTP_COOKIE"] = f"cp_session={cookie}"
+    for key, value in (headers or {}).items():
+        environ[f"HTTP_{key.upper().replace('-', '_')}"] = value
     captured: dict[str, object] = {}
 
     def start_response(status, response_headers, exc_info=None) -> None:
@@ -102,8 +123,15 @@ def _owner_session(runtime) -> str:
     return runtime.sessions.create(OWNER).session_id
 
 
-def _create_account(runtime, owner: str, login_name: str) -> str:
-    """POST Admin > Users > Add (p. 76). Returns the directory user_id."""
+def _create_account(
+    runtime, owner: str, login_name: str, *, modules: tuple[str, ...] = ("engineering",)
+) -> str:
+    """POST Admin > Users > Add (p. 76). Returns the directory user_id.
+
+    The Module Access checkbox is ticked here (p. 60, committed p. 480) because
+    the privilege matrix speaks about commands *inside* the application; entry
+    itself is the subject of its own scenario below.
+    """
 
     status, body = _request(
         runtime.app,
@@ -113,13 +141,29 @@ def _create_account(runtime, owner: str, login_name: str) -> str:
             "login_name": login_name,
             "personal_name": f"Gate {login_name}",
             "password": PASSWORD,
+            "modules": list(modules),
         },
         cookie=owner,
     )
     assert status == 200, body[:400]
     created = _json(body)["user"]
     assert created["global_profile_id"] == DEFAULT_GLOBAL_PROFILE, created
+    assert created["module_access"]["engineering"] is ("engineering" in modules), created
     return str(created["user_id"])
+
+
+def _set_modules(runtime, owner: str, user_id: str, modules: list[str]) -> dict:
+    """PUT Admin > Users > Module Access (p. 60, p. 495)."""
+
+    status, body = _request(
+        runtime.app,
+        "PUT",
+        f"{ADMIN}/users/{user_id}/modules",
+        body={"modules": modules},
+        cookie=owner,
+    )
+    assert status == 200, body[:400]
+    return _json(body)
 
 
 def _member_session(runtime, user_id: str, *, owner: bool = False) -> str:
@@ -206,17 +250,20 @@ def _denial(runtime, method: str, path: str, *, cookie: str, body: dict | None =
     return details
 
 
-def _allowed(runtime, method: str, path: str, *, cookie: str, body: dict | None = None) -> tuple[int, dict]:
-    status, raw = _request(runtime.app, method, path, body=body, cookie=cookie)
+def _allowed(runtime, method: str, path: str, *, cookie: str, body: dict | None = None,
+             headers: dict | None = None) -> tuple[int, dict]:
+    status, raw = _request(
+        runtime.app, method, path, body=body, cookie=cookie, headers=headers
+    )
     payload = _json(raw) if raw else {}
     assert payload.get("code") != "PRIVILEGE_DENIED", (method, path, payload)
     return status, payload
 
 
-def _audit_actions(runtime, owner: str) -> list[dict]:
+def _audit_actions(runtime, owner: str, action: str = "privilege.denied") -> list[dict]:
     status, body = _request(runtime.app, "GET", AUDIT, cookie=owner)
     assert status == 200, body[:400]
-    return [event for event in _json(body)["events"] if event["action"] == "privilege.denied"]
+    return [event for event in _json(body)["events"] if event["action"] == action]
 
 
 # -- the scenarios ------------------------------------------------------------
@@ -249,8 +296,11 @@ def test_a_new_account_holds_only_the_default_profile_and_can_write_nothing(
         assert roles["help_page"] == 63, roles
         assert roles["v26_page"] == 483, roles
 
-        # Reads are not privileges of this kind: the window still opens (p. 59).
+        # A read is no box of Chapter 8's catalogue, so the window still opens
+        # (p. 59). The one read the guide does govern - chapter 10's activity-code
+        # dictionary, p. 84 - is the subject of its own scenario below.
         status, _ = _allowed(runtime, "GET", f"{P6}/resources", cookie=client)
+        status, _ = _allowed(runtime, "GET", f"{P6}/roles", cookie=client)
         assert status == 200, status
 
         denied = _audit_actions(runtime, owner)
@@ -277,7 +327,14 @@ def test_a_new_account_holds_only_the_default_profile_and_can_write_nothing(
 def test_a_profile_grants_exactly_the_box_it_marks(tmp_path: Path) -> None:
     """The matrix is per-row. Giving "Add Resources" (p. 62) opens the resource
     command and leaves "Add/Edit/Delete Roles" (p. 63) refused, on the same account
-    and in the same session."""
+    and in the same session.
+
+    The resource half also carries the chapter 9 precondition: the command needs
+    the privilege *and* a resource grant (p. 79 with p. 58), so the scenario marks
+    the All Resource Access checkbox on the way to the grant and asserts the
+    distinct refusal code on the way there. The roles half is unaffected, which is
+    the point of the row-by-row claim.
+    """
 
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
     try:
@@ -293,6 +350,30 @@ def test_a_profile_grants_exactly_the_box_it_marks(tmp_path: Path) -> None:
             privileges=["global.add_resources"],
         )
         _assign(runtime, owner, user_id, scope="global", profile_id=profile_id)
+
+        # Chapter 9 says the box is not the whole answer: p. 79, "If a user has no
+        # resources access, all global resource-related privileges are ignored",
+        # read with p. 58, "By default, new users do not have access to resources".
+        # The account was created through Add, which stores the checkbox clear and
+        # no resource node, so the command is now refused by resource security - a
+        # different code from the matrix denial above, and not a privilege row.
+        held = _request(
+            runtime.app, "POST", f"{P6}/resources", body=RESOURCE, cookie=client
+        )
+        assert held[0] == 403, held[1][:400]
+        assert _json(held[1])["code"] == "RESOURCE_SECURITY_NO_ACCESS", held[1][:400]
+
+        # The fix is the Users window's own control, Global Access step 4 (p. 59):
+        # "To enable access to all resources, mark the All Resource Access checkbox."
+        opened = _request(
+            runtime.app,
+            "PUT",
+            f"{ADMIN}/users/{user_id}",
+            body={"resource_all_access": True},
+            cookie=owner,
+        )
+        assert opened[0] == 200, opened[1][:400]
+        assert _json(opened[1])["user"]["resource_all_access"] is True, opened[1][:400]
 
         status, created = _allowed(
             runtime, "POST", f"{P6}/resources", cookie=client, body=RESOURCE
@@ -535,6 +616,84 @@ def test_the_platform_owner_outranks_every_profile(tmp_path: Path) -> None:
         runtime.connection.close()
 
 
+def test_risk_document_threshold_and_financial_boxes_are_enforced(
+    tmp_path: Path,
+) -> None:
+    """The four families beside the activity grid, each behind its own box.
+
+    p. 68 defines "Add/Edit/Delete Risks" and folds thresholds into "…Issues and
+    Issue Thresholds"; p. 69 defines "Add/Edit/Delete Work Products and
+    Documents"; p. 67 defines the financial-period register (a global box reached
+    from a project window, like resources and roles). A new account's default
+    profile holds none of them, and the granted profile opens only what it marks.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_project_profiles = _profile_ids(runtime, owner, "project")
+        user_id = _create_account(runtime, owner, "gate.families")
+        client = _member_session(runtime, user_id)
+
+        risk = _denial(runtime, "POST", f"/api/projects/{PROJECT}/risks",
+                       cookie=client, body=RISK)
+        assert risk["privilege"] == "project.add_edit_delete_risks", risk
+        assert risk["help_page"] == 68, risk
+        assert risk["v26_page"] == 489, risk
+
+        documents = _denial(runtime, "POST", f"/api/projects/{PROJECT}/documents",
+                            cookie=client, body={})
+        assert documents["privilege"] == "project.add_edit_delete_documents", documents
+        assert documents["help_page"] == 69, documents
+        assert documents["v26_page"] == 489, documents
+
+        thresholds = _denial(runtime, "POST", f"/api/projects/{PROJECT}/thresholds",
+                             cookie=client, body={})
+        assert thresholds["privilege"] == "project.add_edit_delete_issues", thresholds
+        assert thresholds["help_page"] == 68, thresholds
+        assert thresholds["v26_page"] == 488, thresholds
+
+        periods = _denial(runtime, "POST", f"{P6}/financial-periods",
+                          cookie=client, body={})
+        assert periods["privilege"] == (
+            "global.add_edit_delete_financial_period_calendars"
+        ), periods
+        assert periods["help_page"] == 67, periods
+        assert periods["v26_page"] == 487, periods
+
+        # Opening the risk box does not open the document box beside it.
+        profile_id = _create_profile(
+            runtime, owner, scope="project", name="Gate Risk Editor",
+            privileges=["project.add_edit_delete_risks"],
+        )
+        _assign(runtime, owner, user_id, scope="project", profile_id=profile_id)
+        status, created = _allowed(
+            runtime, "POST", f"/api/projects/{PROJECT}/risks",
+            cookie=client, body=RISK, headers={"Idempotency-Key": "gate-risk-1"},
+        )
+        assert status == 200, (status, created)
+        assert created["risk_id"] == "GATE-RK1", created
+
+        still_locked = _denial(runtime, "POST", f"/api/projects/{PROJECT}/documents",
+                               cookie=client, body={})
+        assert still_locked["privilege"] == "project.add_edit_delete_documents", still_locked
+
+        # The same box that created the risk removes it again.
+        status, removed = _allowed(
+            runtime, "DELETE", f"/api/projects/{PROJECT}/risks/GATE-RK1",
+            cookie=client, body={"expected_revision": int(created["revision"])},
+        )
+        assert status == 200, (status, removed)
+
+        _assign(runtime, owner, user_id, scope="project", profile_id=None)
+        _delete_profile(runtime, owner, profile_id)
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == []
+        assert _profile_ids(runtime, owner, "project") == baseline_project_profiles
+    finally:
+        runtime.connection.close()
+
+
 def test_an_unnamed_command_keeps_the_coarse_role_answer(tmp_path: Path) -> None:
     """The gate is bounded by what Chapter 8 names. Resource assignment has no box
     of its own among the 55 global and 44 project privileges, so a profile that
@@ -571,5 +730,243 @@ def test_an_unnamed_command_keeps_the_coarse_role_answer(tmp_path: Path) -> None
         _delete_profile(runtime, owner, profile_id)
         _delete_account(runtime, owner, user_id)
         assert _listed_logins(runtime, owner) == []
+    finally:
+        runtime.connection.close()
+
+
+def test_the_module_access_checkbox_decides_entry(tmp_path: Path) -> None:
+    """p. 60, committed p. 480: "mark the checkbox … enables the user to access
+    the application".
+
+    The matrix gates commands; this gates the environment, so it speaks before
+    any command does — reads included — and it says something different from
+    ``PRIVILEGE_DENIED``. Ticking the box has to be enough to get back in
+    without a new session, and clearing it again has to lock the door again.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline_users = _listed_logins(runtime, owner)
+        user_id = _create_account(runtime, owner, "gate.entry", modules=())
+        client = _member_session(runtime, user_id)
+
+        def module_denial(method: str, path: str) -> dict:
+            status, raw = _request(runtime.app, method, path, body={}, cookie=client)
+            assert status == 403, raw[:400]
+            payload = _json(raw)
+            assert payload["code"] == "MODULE_ACCESS_DENIED", payload
+            assert payload["message_key"] == "error.module.denied", payload
+            details = payload["details"]
+            assert details["reason"] == "module-denied", details
+            assert details["module"] == "engineering", details
+            assert details["help_document"] == "G57530-01", details
+            assert details["help_page"] == 60, details
+            assert details["v26_help_document"] == "G57535-02", details
+            assert details["v26_page"] == 480, details
+            return details
+
+        # A read and a write are refused for the same reason: the account may not
+        # enter, which is a different claim from lacking a command.
+        module_denial("GET", f"{P6}/wbs")
+        module_denial("POST", f"{P6}/wbs")
+
+        # Sign-in state stays reachable, or the refusal would strand the account.
+        status, who = _allowed(runtime, "GET", "/api/session", cookie=client)
+        assert status == 200, who
+        assert who["user_id"] == user_id, who
+
+        events = _audit_actions(runtime, owner, "module.denied")
+        assert [event["entity_id"] for event in events][:1] == ["engineering"], events
+        assert all(event["actor_user_id"] == user_id for event in events), events
+
+        # The owner is unaffected by another account's refusal, and can tick the box.
+        status, listing = _allowed(runtime, "GET", f"{P6}/wbs", cookie=owner)
+        assert status == 200, listing
+        _set_modules(runtime, owner, user_id, ["engineering"])
+
+        # Same cookie, same session: entry is decided per request, not at sign-in.
+        status, granted = _allowed(runtime, "GET", f"{P6}/wbs", cookie=client)
+        assert status == 200, granted
+        # And now the matrix is the one answering, not the module gate.
+        details = _denial(runtime, "POST", f"{P6}/wbs", cookie=client,
+                          body=_wbs_child("GATE-W9", "99"))
+        assert details["privilege"] == "project.add_edit_delete_wbs_except_costs", details
+
+        _set_modules(runtime, owner, user_id, [])
+        module_denial("GET", f"{P6}/wbs")
+        assert "GATE-W9" not in [
+            node["wbs"]["wbs_id"]
+            for node in _json(_request(runtime.app, "GET", f"{P6}/wbs", cookie=owner)[1])["wbs_nodes"]
+        ]
+
+        _delete_account(runtime, owner, user_id)
+        assert _listed_logins(runtime, owner) == baseline_users
+    finally:
+        runtime.connection.close()
+
+
+def test_the_activity_code_dictionary_follows_project_access(tmp_path: Path) -> None:
+    """G57530-01 p. 84, chapter 10, over the composition the Preview runs.
+
+    "The EPS-level activity codes that a user has access to is based on their project
+    access", and step 3 of the same page: "Assign a project profile to the user. The
+    project profile determines the privileges for all aspects of a project." The
+    committed engineering help states the same paragraph at p. 503 and describes the
+    dictionary as a read of the accessible levels at p. 523. So the code dictionary is
+    project information, and p. 78's Note decides what a missing project profile means
+    for it - while an account the Administration window has never assigned a profile to
+    keeps the answer it had before this rule existed.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    owner = _owner_session(runtime)
+    baseline_users = _listed_logins(runtime, owner)
+    baseline_profiles = _profile_ids(runtime, owner, "project")
+
+    def refused(method: str, path: str, *, cookie: str) -> dict:
+        """A refusal of this kind: the matrix, but the project-access rule (p. 84)."""
+
+        status, raw = _request(runtime.app, method, path, cookie=cookie)
+        payload = _json(raw)
+        assert status == 403, (status, payload)
+        assert payload["code"] == "PRIVILEGE_DENIED", payload
+        assert payload["retryable"] is False, payload
+        details = payload["details"]
+        assert details["reason"] == "no-assigned-row", details
+        assert details["help_document"] == "G57530-01", details
+        assert details["v26_help_document"] == "G57535-02", details
+        return details
+
+    try:
+        account = _create_account(runtime, owner, "gate.codes")
+        cookie = _member_session(runtime, account)
+
+        # Created through Admin > Users, so a global profile row exists (p. 74) and the
+        # matrix has spoken - but no project profile, which is exactly p. 78's case.
+        details = refused("GET", f"{P6}/codes", cookie=cookie)
+        assert details["privilege"] == "project.access"
+        assert details["privilege_label"] == "Project access (project profile)"
+        assert details["help_page"] == 84
+        assert details["v26_page"] == 503
+        assert details["route"] == (
+            "GET /api/projects/<id>/p6/codes[/<code_id>] and /p6/code-assignments"
+        )
+        # The same rule owns the value assignments read, and a refusal is recorded.
+        refused("GET", f"{P6}/code-assignments", cookie=cookie)
+        denied = _audit_actions(runtime, owner, "project.access.denied")
+        assert [event["project_id"] for event in denied] == [PROJECT, PROJECT], denied
+        assert denied[0]["detail"]["privilege"] == "project.access", denied
+
+        # A profile of its own for this project opens the dictionary: the row, not the
+        # boxes inside it, is what chapter 10 asks about.
+        profile = _create_profile(
+            runtime,
+            owner,
+            scope="project",
+            name="Gate Code Reader",
+            privileges=["project.add_project_activity_codes"],
+        )
+        _assign(runtime, owner, account, scope="project", profile_id=profile)
+        status, payload = _allowed(runtime, "GET", f"{P6}/codes", cookie=cookie)
+        assert status == 200, payload
+        assert payload["contract_version"]
+
+        # The width comes from the element the project names (p. 60). Move the row onto
+        # an element that governs nothing here and the dictionary closes again; give the
+        # account an element that owns a project of its own and only that one opens.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{P6}/obs-nodes",
+            body={"obs_id": "obs-gate-codes", "code": "GC", "name": "Gate Codes"},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        _assign(runtime, owner, account, scope="project")  # remove the project row
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{ADMIN}/users/{account}/profiles",
+            body={
+                "scope": "project",
+                "obs_id": "obs-gate-codes",
+                "profile_id": profile,
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        refused("GET", f"{P6}/codes", cookie=cookie)
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            "/api/projects",
+            body={
+                "project_id": "GATE-CODES-B",
+                "name": "Gate Code Scope",
+                "obs_id": "obs-gate-codes",
+            },
+            cookie=owner,
+        )
+        # Creating a project answers 201 here, the same as any other project child.
+        assert status == 201, body[:400]
+        # Membership has no Administration route yet (see the note on
+        # ``_member_session``); the row is written through the preview store so the
+        # request can reach the project at all. The project itself lives only in this
+        # test's temporary database.
+        runtime.store.add_members(PREVIEW_TENANT_ID, "GATE-CODES-B", [account])
+        status, payload = _allowed(
+            runtime,
+            "GET",
+            "/api/projects/GATE-CODES-B/p6/codes",
+            cookie=cookie,
+        )
+        assert status == 200, payload
+        assert payload["contract_version"]
+        # The element row does not reach back to the project that names no element.
+        refused("GET", f"{P6}/codes", cookie=cookie)
+
+        # Admin Superuser needs no project profile at all (p. 78, p. 61).
+        _assign(
+            runtime,
+            owner,
+            account,
+            scope="global",
+            profile_id="sp-global-admin-superuser",
+        )
+        status, payload = _allowed(runtime, "GET", f"{P6}/codes", cookie=cookie)
+        assert status == 200, payload
+
+        # The owner is never restricted by a missing row (D-44).
+        status, payload = _allowed(
+            runtime, "GET", f"{P6}/codes", cookie=_owner_session(runtime)
+        )
+        assert status == 200, payload
+
+        # And an account the window never assigned anything to keeps the answer this
+        # route gave before chapter 10 was enforced: no matrix refusal, no new label.
+        runtime.store.add_members(PREVIEW_TENANT_ID, PROJECT, ["gate.legacy"])
+        legacy = runtime.sessions.create(
+            DemoUser(
+                "gate.legacy", "Legacy", "کاربر پیشین", "planner", frozenset({"planner"})
+            )
+        ).session_id
+        status, payload = _allowed(runtime, "GET", f"{P6}/codes", cookie=legacy)
+        assert status == 200, payload
+
+        _assign(runtime, owner, account, scope="global")
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{ADMIN}/users/{account}/profiles",
+            body={"scope": "project", "obs_id": "obs-gate-codes", "remove": True},
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        _delete_profile(runtime, owner, profile)
+        _delete_account(runtime, owner, account)
+        assert _listed_logins(runtime, owner) == baseline_users
+        assert _profile_ids(runtime, owner, "project") == baseline_profiles
     finally:
         runtime.connection.close()

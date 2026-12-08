@@ -342,3 +342,283 @@ Preview deployment, database, auth, permission, scheduler module or real project
 `5c69b35e8`, `9fd321013`) lists only `apps/web/src/*.ts` (plus the new `apps/web/src/workspace-page-setup.ts`)
 and this file - no CSS, no ledger, no server, no deployment configuration.
 
+
+## Wave 2 (branch `feat/eng-commandbar-toolbar-wave2`, cut from `9ae6e3e4b`, 2026-12-07)
+
+The 32 GAP rows of the V26 Help toolbar ledger are being closed in Help's own priority order with
+runtime evidence, one unit per PR. Unlike wave 1, every unit here is a real command with a real
+execution probe against `preview-full.mjs` (the guarded WSGI app), not a model-level assertion.
+
+### CB-14 - Tools Toolbar > Check Schedule (Help p.34 dialog, p.73 toolbar row)
+
+**Gap.** The activity audit shipped the analysis (`p6-schedule-check.v1` from
+`src/construction_pm/scheduling/schedule_checks.py`), but the workspace had no command, no
+parameter sheet, no targets and no report - so the Help row could only be satisfied by a dialog
+that changed nothing.
+
+**Shipped.** `workspace-schedule-check.ts` owns Help's six evaluable parameters on Help's three
+tabs (Relationships and Assignments / Dates and Durations / Constraints), a fail-closed per-user
+per-project register (`cubi:workspace-schedule-check:v1:<user>:<project>`), the target arithmetic
+and the CSV report. `workspace-dialogs.ts` renders the sheet; the shell routes
+`dialog.check-schedule` from the Tools menu row, the Tools rail (three owner families) and the
+dialog's own buttons; `main.ts` runs `runAuthoritativeSchedule` (the same shared path the Schedule
+panel uses) and grades the engine's counts. Help parameters the engine does not evaluate are
+listed as "Not offered" instead of rendering inert checkboxes.
+
+**Server contract delta (additive).** The check block now carries `population:
+{activities, relationships}` counted from the same immutable input that produced the findings
+(`schedule_evaluator.py`), so the browser divides by the server's denominator instead of guessing
+one. `build_schedule_check_payload` takes the population, `tests/scheduling/test_schedule_checks.py`
+and `tests/test_authoritative_schedule_query.py` assert it (26 targeted tests, all pass).
+
+**Defects found and fixed on the way.** (1) Page Setup reopened with the shipped defaults because
+`renderLayoutDialogs` was never given `state.pageSetup`; the dialog now mirrors the stored contract
+and its Default resets the paper, not the layout (the generic `[data-dialog-default]` handler used
+to do exactly that). (2) `renderAppPreservingDrafts` captured Check Schedule and Page Setup fields
+as workspace drafts and restored them over the register, so Default re-opened with the old values;
+both dialogs are now excluded from draft capture/restore (proved by probe scenario S6).
+
+**Evidence (local, `preview-full` on `127.0.0.1:4198`, Planner persona, project `preview-rps-01`).**
+`apps/web/e2e/schedule-check-v26.mjs`: 6/6 scenarios pass, 0 exceptions, 0 console errors, 0 API
+5xx. S4 ran the real query - the dialog reported *"4 pass, 1 fail, 1 not checked · 3 findings ·
+14 activities / 15 relationships on revision 7"*, and the query was observed on the wire (2
+request/response pairs, 200). S5 downloaded
+`check-schedule-preview-rps-01-20261207-154550.csv` with the header
+`Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result` and six
+parameter rows. Evidence files are under `docs/workspace/evidence/schedule-check-v26-2026-12-07/`
+(JSON, six PNGs, the CSV).
+
+**Tests.** `npx tsc --noEmit` clean; `npx tsx --test src/workspace-schedule-check.test.ts` 7/7;
+dialogs 51/51; shell 65/65; full `npm test` 1542 + 16 pass / 0 fail; `npm run build` exit 0.
+
+**Preview acceptance.** Owner-designated Preview
+`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` is live (login 200, workbench
+302 to login without a session). No session is reachable from this machine: the owner's Chrome has
+no CDP endpoint, the Default-profile cookie jar is locked by the running browser, `Profile 1` holds
+no session for this host, and `CUBI_E2E_*`/credential variables are unset. Per the owner's
+instruction the unit is not logged in autonomously; Preview acceptance stays withheld until the
+owner supplies a session (see the wave-2 close-out note for the exact hand-off).
+
+**Ledger deltas (read-only ledgers, not edited).** `help-toolbar-parity.tsv` Tools row "Check
+Schedule" can move GAP → MATCH once Preview acceptance is recorded; the register gains
+`tools.check-schedule` (rail, menu id `tools.check-schedule`, command `dialog.check-schedule`,
+hot key `Alt+T, H`).
+
+**Merge reconciliation (2026-12-07, re-run on `ef6770a21`).** `apps/web/public/styles.css` is a
+tracked file even though `apps/web/public` is gitignored; the CB-14 commit updated only the source
+copy, so the byte-for-byte identity gate would have failed on a fresh checkout while passing
+locally. Committed as `846b77a62` (mirror of the 12 Check Schedule rules). `origin/main` had moved
+to `462856311` (+12 commits, Admin Users/Categories/Currencies, the Chapter 8 privilege matrix,
+WBS chart-box template); eight of those files overlap this unit's edits, so main was merged into
+the branch (`ef6770a21`) rather than rebased, to keep the pushed commits referenced and history
+non-rewritten. No conflict; the merged tree was re-verified, not assumed:
+`npx tsc --noEmit` clean · targeted web set 153/153 (`schedule-check`, `dialogs`, `desktop-shell`,
+`presentation-css`, `toolbar-rails`, `schedule-cycle`) · full `npm test` 1594 + 16 pass / 0 fail ·
+`npm run build` exit 0 · probe `schedule-check-v26.mjs` 6/6 against the merged backend, S4
+"4 pass, 1 fail, 1 not checked · 3 findings · 14 activities / 15 relationships on revision 7",
+0 exceptions / 0 console errors / 0 API failures, `gitHead` = `ef6770a21` in the evidence JSON.
+
+**Python suite on this host (not a CB-14 gate).** The Windows-compatible subset ran
+5253 passed / 309 skipped / 6 failed in 22:42. Every failure is environmental and none touches this
+unit's code: 3 are `ModuleNotFoundError: No module named 'resource'` (Unix-only import reached inside
+`tests/scheduling/test_scheduling_job_lifecycle.py` and `test_leveling_cpm_reuse.py` through
+`benchmark_fixtures`), 2 are the recorded P6 v26 corpus caveat (`xpdf 4.06` digest mismatch plus the
+CRLF-touched committed `pages.txt`), 1 is a POSIX path assertion in
+`tests/test_vercel_preview_runtime.py` (`'\tmp\cubi-preview-…'.startswith('/tmp/cubi-preview-')`).
+The targeted python tests for this unit's contract passed (26/26).
+
+### CB-15 - Tools > Reports flyout, Report Wizard, Tools > Publish (Help p.16 Tools menu, Reports toolbar p.5590)
+
+**Gap.** `reports.wizard` ran `admin.language` while carrying a blanket "report generation is not
+available" reason, even though the Reports window has long served `p6-report-api.v1` (store, run,
+export). Tools > Reports rendered as one flat item instead of Help's flyout, Report Groups and Batch
+Reports had no rows at all, and Tools > Publish collapsed into a single disabled row that blamed a
+"report renderer" publishing does not need. This is also CB-07: the shell had no submenu primitive, so
+no Help flyout could be represented honestly.
+
+**Shipped.** `workspace-report-wizard.ts` is the wizard model: subject list, field list and parameter
+controls all come from `GET /api/projects/<pid>/reports/catalogue`, a draft is folded column by column,
+`validateReportWizardDraft` applies the rules the server applies, `storeReportWizard` writes the
+definition (POST create, PUT with `expected_revision`) and `runReportWizard` runs the stored id.
+`workspace-dialogs.ts` renders the four steps Help names - Subject, Fields, Filter, Finish - plus the
+"modify an existing report" select that lists only what the register holds, and a "Not offered" panel
+that states which Help answers the catalogue does not serve. The shell gained a real flyout
+(`[data-desktop-submenu]` with `[data-desktop-submenu-trigger]` / `[data-desktop-submenu-popup]`, parent
+and children separated so a parent can never look like a command) and now renders Tools > Reports as
+Reports / Report Groups / Batch Reports / Report Wizard and Tools > Publish as Project Web Site /
+Publish Activity Layouts / Publish Tracking Layouts. `main.ts` owns the reads: opening the wizard
+re-reads catalogue and register, every later step is a local edit over that model, and Run refuses a
+definition that was never stored. Report Groups and Batch Reports are rendered but disabled with the
+missing symbol named (no group field or group route; no scheduled-report queue), and the Publish rows
+carry one reason that says what is actually missing (no publishing endpoint) instead of a false claim
+about reports.
+
+**Defects found and fixed on the way.** (1) The wizard row was dead and mis-labelled - it ran
+`admin.language`; that mapping is gone. (2) Opening the wizard hung the page: the shell reported the
+open, the host re-rendered and reopened the dialog through the same notify path, which reported the
+open again - synchronous recursion until the tab stopped responding. `openDialog` now takes
+`{ notify }` and the host's re-show passes `notify: false`; pinned by "re-showing the wizard dialog puts
+it on screen without reporting another open". (3) With the recursion stopped a second defect surfaced:
+`openDialog` resolved the dialog node *before* notifying, so a host that re-renders left it showing a
+detached node - `InvalidStateError: … The element is not in a Document` on every wizard open. The node
+is resolved after the handler runs; pinned by "an open whose handler re-renders shows the dialog that
+render produced".
+
+**Evidence (local `preview-full`, `127.0.0.1:4198`, personas Planner/Viewer, project `preview-rps-01`).**
+`apps/web/e2e/report-wizard-v26.mjs`: 9/9 scenarios, 0 exceptions, 0 console errors, 0 API 5xx. S01
+read the live catalogue (`activities, resources, risks`) and the honest flyout (groups disabled for
+"no group field/route", batch for "queue", window enabled). S02 matched the declared activity fields
+one for one (`activity_id, name, activity_type, status, actual_start, expected_finish, duration,
+percent_complete`) through add / move-down / remove-all. S03 showed Finish with no column sends zero
+requests. S04 stored `E2E-WIZ-<stamp>` at revision 1 with columns `activity_id, name, status`. S05 is
+the functional core: the register run returned 14 activities with statuses Completed 3 / In Progress 1
+/ Not Started 10, the wizard bound `status = Not Started`, Finish stored revision 2, and Run returned
+exactly 10 rows - the same count as the unfiltered tally - from `RUN-E2E-WIZ-…-2`. S06 loaded the
+stored report, renamed it, and the revision moved while the binding stayed. S07 proved Run refuses an
+unstored definition with `REPORT_NOT_STORED` and writes nothing. S08 proved a Viewer cannot store
+(`REPORT_PERMISSION_DENIED`, register unchanged, direct GET 404 `REPORT_NOT_FOUND`). S09 rendered the
+wizard in Persian RTL at 1280x720 ("جادوگر گزارش", 820px, no overflow, no third-party branding). The
+probe deleted its report at the end (`removed: E2E-WIZ-MXDU97AZ`, 200). Evidence under
+`docs/workspace/evidence/report-wizard-v26-2026-12-08/` (JSON + nine PNGs).
+
+**Tests.** `npx tsc --noEmit` clean; `workspace-report-wizard` 19/19, `workspace-dialogs` 56/56,
+`workspace-desktop-shell` 69/69; full `npm test` 1707 + 16 pass / 0 fail; `npm run build` exit 0 - all
+of these on the tree after `origin/main` was merged in (`e56be851c`), which touched only `main.ts` for
+this unit and produced no conflict. Three shared probes changed with the flyout (a parent row is no
+longer a command): `workspace-canonical-v26` scenarios 01-07 pass - the two failures are named below,
+`workspace-window-tabs-v26` 11/11, `workspace-visual-acceptance-v26` PASS 6 cells. Both functional
+probes were re-run against the merged build and a preview restarted to match it, which is the SHA the
+committed evidence JSONs now carry (`gitHead`/`testedCodeSha` `e56be851c`); the earlier figures above
+are the same runs at `ee8ab97f6`.
+
+**Ledger deltas (read-only ledgers, not edited).** `toolbar-verdicts.tsv` row 109 "Report Wizard" can
+move GAP → MATCH now that `reports.wizard` opens a dialog that stores and runs through
+`p6-report-api.v1`; rows 110 "Report Groups" and 111 "Batch Reports" stay GAP but now name a specific
+missing symbol instead of the blanket "no report store" claim; rows 106-108 (Publish Toolbar) stay
+ENTERPRISE_SCOPE with the corrected reason. `help-toolbar-parity.tsv` row 109 (`run:admin.language`)
+and `cubi-command-register.tsv` row 104 (`command:admin.language`) both need the command rewritten to
+`dialog.report-wizard`, and the register gains `tools.reports.groups`, `tools.reports.batch`,
+`tools.publish.activity-layouts` and `tools.publish.tracking-layouts`. The Tools Menu PARTIAL notes at
+`help-coverage-matrix.tsv` row 53 and `help-topic-verdicts.tsv` row 98 list thirteen GAP rows; Check
+Schedule (CB-14) and Report Wizard (this unit) are closed, Report Groups and Batch Reports are named
+rather than silent, and the rest stay open.
+
+**Out-of-scope defects the shared probe now reports instead of masking.** The canonical probe aborts at
+its first failing scenario, so the two Administration content rows were split out (`08`, `09`),
+recorded without aborting, and an aggregate check still fails the run. Both are pre-existing and neither
+touches a file this unit edits - Users/Security is outside this line's scope, and both reproduced
+unchanged on the merged tree (`e56be851c`):
+(08) Admin > Security Profiles answers "پروفایل‌های امنیتی در این محیط در دسترس نیست
+(INVALID_SECURITY_PROFILE_LIST)" because `workspace-administration.ts:2622` requires a `groups` array
+in the `/administration/security-profiles` view while `security_profiles.py:841-846` (through
+`administration_api.py:696-709`) returns `contract_version, scope, profiles, privileges, can_edit_*,
+assigned_profile_ids, effective_privileges` and never a `groups` key - the route answers 200 and the
+client rejects the shape. (09) Admin > Users lists nothing: `/administration/users` returns 200 with
+`users: []` on the freshly re-seeded preview database (`cubi-preview-seed.v4`, DB file rebuilt
+2026-12-08 02:12 after this line restarted the local preview to match HEAD), so that row needs a real
+account created through Sign up before it can be witnessed. Both stay red until the owner either lifts
+the Users/Security exclusion or seeds an account.
+
+**Preview session limitation.** No connectable owner Preview session was reachable in this segment (the
+state recorded under CB-14 is unchanged), so the acceptance evidence above is the local `preview-full`
+stack; the online Preview witness stays withheld rather than claimed.
+
+### CB-15 close-out (CB-07) - Report Groups and Batch Reports become stored contracts; Publish announces
+
+**Scope and supersession.** This unit supersedes two sentences of the CB-15 "Shipped" paragraph above:
+Report Groups and Batch Reports are no longer "rendered but disabled", and the Publish rows no longer
+share one disabled reason. The Help basis is unchanged (Tools > Reports flyout, p.16; Batch Reports
+dialog). Engineering scope only: Enterprise roles are declared, not implemented.
+
+**Shipped.** `report_organizations.py` adds the two stored contracts next to the report register:
+`project_report_group` (outline with parent, position, CAS revision) and `project_report_batch` (an
+ordered list of stored report ids). `ReportOrganizationService` authorizes every write (cross-scope
+refused, Viewer refused, actor mismatch refused before the project write check), refuses to move a
+group under its own descendant, refuses to delete a parent that still has children
+(`REPORT_GROUP_NOT_EMPTY`), and records an audit row per write. `ReportAPI` exposes list / read /
+create / update / delete for both and `run_batch`, which runs every member through the real report
+engine and stores one immutable run per member; the HTTP surface lives in the report dispatcher
+(`GET|POST /reports/groups`, `GET|PATCH|DELETE /reports/groups/<id>`, the same for `/reports/batches`,
+`POST /reports/batches/<id>/run`). The list handlers are matched before the single-part report-id
+handler, otherwise `GET /reports/groups` would be answered as "report `groups` not found". Both
+runtimes (preview SQLite and production Postgres) create the tables through the existing report
+initialiser. The web side (`workspace-report-organizations.ts`, three dialogs, shell commands
+`dialog.report-groups` / `dialog.report-batches` / `dialog.publish-announcement`) edits only through
+that API. Tools > Publish now opens an announcement dialog that states Help's behaviour (a snapshot
+written to the project web site, published layouts are not interactive) and states that this
+environment has no publishing endpoint; it writes no file.
+
+**Defects found while preparing the operational witness, and fixed.** (1) Creating a group from the
+dialog was impossible: the form read-back took the group id from a hidden state field and ignored the
+id the user had just typed, so Add always answered `REPORT_GROUP_ID_AND_NAME_REQUIRED` and sent no
+request. The read-back now takes the visible id input first. The model test had not seen this because
+it filled the hidden field; it now fills the field the dialog actually renders. (2) An arrow could
+rewrite a group's name: the move sent the editor draft's name and parent with the new position. The
+plan now writes each stored row's own name and parent. (3) An arrow could do nothing: it copied the
+neighbour's position, and once the two positions were equal the order fell to the id tie-break. A move
+is now a real swap of the two positions, with a stated rule for equal positions. The move plan is a
+pure function with its own tests. All three are fixes in this unit's own new code.
+
+**Operational witness: PENDING, scheduled on the Qoder in-app browser.** Owner rule of 2026-12-08: browser
+evidence for CB-15 must come from the Qoder in-app browser on this desktop under the owner's account,
+not from a cloud browser. Debugging runs on a local headless Chrome are not accepted as the witness and
+are recorded here only as history: after fix (1), probe scenarios 01-04 of
+`apps/web/e2e/report-organizations-v26.mjs` passed (flyout rows live, root group created, child under
+parent, rename stored); scenario 05 then failed on its own wrong expectation (a single parent and child
+have no sibling order to change), which led to fixes (2) and (3). Scenarios 05-13 have not been run
+since. No evidence file under `docs/workspace/evidence/` is claimed for this unit yet.
+
+**Ledger deltas (read-only ledgers, not edited).** `toolbar-verdicts.tsv` row 111 "Batch Reports" and row
+110 "Report Groups" can move GAP → MATCH once the witness is recorded: both are stored contracts with
+real runs, not "a missing report store". Row 111's stated reason (a job queue) is out of date: a batch
+runs synchronously and has no schedule. Rows 106-108 (Publish Toolbar) stay ENTERPRISE_SCOPE; their
+reason should now say that the rows open an announcement dialog rather than a disabled row.
+`cubi-command-register.tsv` gains `dialog.report-groups`, `dialog.report-batches` and
+`dialog.publish-announcement` in place of `R.reportGroups` / `R.reportBatches`.
+
+**Tests (local gates, this tree).** `npx tsc -p tsconfig.test.json` clean; `workspace-report-organizations`
+9/9 (two of them the new move plans, one the corrected form read-back contract); full `npm test` 1717 + 16
+pass / 0 fail; `npm run build` exit 0. `tests/test_report_organizations.py` 5/5 against this worktree's
+`src` (verified by module origin, because the editable install otherwise pins `construction_pm` to another
+line). The three debugging screenshots the headless probe wrote before fix (2)/(3) were moved to the
+gitignored artifacts directory rather than committed, since they are not the accepted witness.
+
+**Full Python suite on this tree.** `py -3.11 -m pytest -q -p no:cacheprovider` against this worktree's
+`src`, on code head `f752ea7c27a5eddc8465f5598c5c3c24029043e3`: **3 failed, 6208 passed, 345 skipped,
+17 subtests passed in 3670.00s (1:01:09)**. No failure belongs to this unit, and no test was changed or
+weakened to get the count: `test_v26_reference_reproduction.CommittedHashTests::test_recorded_hashes_match_the_committed_pages_txt`
+differs because the recorded digests are of the LF blob while this working copy is checked out with CRLF;
+`test_v26_reference_reproduction.ReproductionTests::test_pages_txt_is_reproducible_from_the_committed_pdf`
+differs because the mingw64 Windows build of xpdf 4.06 renders the 815-page `engineering-v26` with
+different font-metric spacing than the POSIX build the corpus was made with; and
+`test_vercel_preview_runtime.py::test_deployment_database_is_scoped_to_the_deployment` asserts a literal
+`/tmp/cubi-preview-` prefix against a `Path` that renders Windows separators here. All three are the
+host-portability defects `origin/main` already repairs in `08147144c` (#2293: hash taken over
+`normalize_line_endings`, a non-POSIX xpdf build no longer treated as the reference extractor, and
+`first.as_posix()`), so they are re-run on the merged tree rather than skipped here.
+
+**Gates on the merged tree (head `266d91fc1`, `origin/main` at `08147144c`).** Web: `npx tsc -p
+tsconfig.test.json` clean, `npx tsx --test src/*.test.ts` 1761 pass / 0 fail (the rise from 1717 is
+main's own scenario suites), `node --test preview-server.test.mjs` 16 pass / 0 fail, `npm run build`
+exit 0. Python: the 35 test files that reference `project_lifecycle_routes`, `report_api` or
+`report_organizations` (plus their shared support module) pass as a family - 430 tests in 1:50 - and the
+merged-tree run of `test_report_organizations`, `test_v26_reference_reproduction`,
+`test_vercel_preview_runtime`, `test_preview_runtime`, `test_role_architecture_guards_v26` and
+`test_enterprise_workbench_http` is 99 passed + 17 subtests, 0 failed. The three host failures recorded
+above are gone on the merged tree, with the Windows xpdf build now surfaced as a documented-limitation
+warning instead of a failure.
+
+**Full suite on the merged tree, and verification at the final `main` head.** The complete run on
+`266d91fc1` finished green: **6488 passed, 349 skipped, 12 warnings, 17 subtests passed in 4602.77s
+(1:16:42)** with zero failures, which confirms the three pre-merge host failures were base defects
+repaired by `08147144c` and not this unit's. The branch landed as squash head `c499e8708` (PR #2297),
+which also carries #2295 and #2296, so that head was verified on its own tree rather than assumed: the
+report/lifecycle/comparisons/privilege/runtime files give **238 passed, 1 warning** with
+`construction_pm.report_api` and `construction_pm.comparisons_api` both resolving to that checkout's
+`src`, and its web tree typechecks clean with **1769 pass / 0 fail** - so the textual merge of
+`apps/web/src/main.ts` between this unit's report commands and the Comparisons window is sound. The
+one host limitation that stays open is the corpus reproduction itself: xpdf 4.06 on win32 is reported
+by the gate as a documented limitation, so `engineering-v26` byte reproduction remains a POSIX-CI
+witness, not a local one. The operational browser witness for rows 110/111 is unaffected by the merge
+and is still PENDING on the Qoder in-app browser, as scheduled above.
+

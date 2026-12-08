@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import shutil
+import sys
 import tempfile
 import unittest
 import warnings
@@ -56,7 +57,16 @@ class CommittedHashTests(unittest.TestCase):
         for slug, expected in EXPECTED_PAGES_SHA256.items():
             committed = HELP / slug / "pages.txt"
             self.assertTrue(committed.exists(), f"{slug}: pages.txt is missing")
-            digest = hashlib.sha256(committed.read_bytes()).hexdigest()
+            # The recorded hashes are the LF git blobs: the generator folds CRLF
+            # and lone CR to LF before writing (the same fold
+            # normalize_line_endings applies). A working copy checked out under
+            # core.autocrlf=true carries CRLF in the file, so the hash is taken
+            # over the normalized content the generator contract guarantees; on
+            # a POSIX checkout the fold is a no-op (PR #2245 diagnosed the
+            # Windows mismatch).
+            digest = hashlib.sha256(
+                indexer.normalize_line_endings(committed.read_bytes())
+            ).hexdigest()
             self.assertEqual(digest, expected, f"{slug}: committed pages.txt changed")
 
     def test_every_document_is_covered(self):
@@ -84,7 +94,17 @@ class ReproductionTests(unittest.TestCase):
         if shutil.which("pdftotext") is None:
             self.skipTest("pdftotext is not installed")
         toolchain = indexer.pdftotext_toolchain()
-        reference = indexer.is_reference_extractor(toolchain)
+        # The committed corpus was produced by the POSIX xpdf 4.06 build (PR
+        # #2245): the mingw64 Windows build of the same version renders the
+        # 815-page engineering-v26 with different font-metric spacing (whole
+        # blank-line runs and title indentation shift), so the byte gate is
+        # only demanded from the platform class that produced the corpus.
+        # Every digest is still compared on every platform; a non-reference
+        # build records its differences as the documented environment
+        # limitation below instead of a false reference failure.
+        reference = (
+            indexer.is_reference_extractor(toolchain) and sys.platform != "win32"
+        )
         limitations: list[str] = []
         with tempfile.TemporaryDirectory() as tmp:
             for slug, document in indexer.DOCUMENTS.items():
@@ -106,8 +126,8 @@ class ReproductionTests(unittest.TestCase):
         if limitations:
             warnings.warn(
                 "pages.txt reproduction is limited to xpdf "
-                f"{indexer.REFERENCE_PDFTOTEXT['version']}; installed build is "
-                f"{toolchain['vendor']} {toolchain['version']}. "
+                f"{indexer.REFERENCE_PDFTOTEXT['version']} on POSIX; installed build is "
+                f"{toolchain['vendor']} {toolchain['version']} on {sys.platform}. "
                 f"Different bytes: {', '.join(limitations)}",
                 stacklevel=2,
             )

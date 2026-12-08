@@ -67,3 +67,26 @@ test("a lost server-side session is classified as a sign-in recovery case", () =
     message_key: "error.authorization.denied",
   }), false);
 });
+
+test("Chapter 8 refusals read as permission copy, not as a generic failure", () => {
+  // The security-profile matrix and the Module Access checkbox both answer 403;
+  // the dialog has to say "you may not" rather than "something went wrong".
+  for (const refusal of [
+    { code: "PRIVILEGE_DENIED", message_key: "error.privilege.denied" },
+    { code: "MODULE_ACCESS_DENIED", message_key: "error.module.denied" },
+  ]) {
+    assert.equal(
+      getBootstrapErrorCopy("en", refusal).message,
+      getBootstrapLabels("en").errorForbidden,
+      refusal.code,
+    );
+    assert.equal(
+      getBootstrapErrorCopy("fa", refusal).message,
+      getBootstrapLabels("fa").errorForbidden,
+      refusal.code,
+    );
+    // Neither refusal may be mistaken for a lost session, or the shell would
+    // sign the user out for lacking a privilege.
+    assert.equal(isSessionBootstrapError(refusal), false, refusal.code);
+  }
+});

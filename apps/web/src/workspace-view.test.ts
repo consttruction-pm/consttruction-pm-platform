@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { beginWorkspaceRepaint, isWorkspaceRepaint, isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
+import {
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  beginWorkspaceRepaint,
+  isWorkspaceRepaint,
+  isWorkspaceTopLayoutAvailable,
+  isWorkspaceTraceLogicAvailable,
+  readWorkspaceBottomLayout,
+  renderMainWorkspace,
+  workspaceMenuItems,
+} from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
@@ -15,7 +25,11 @@ type RenderContainer = {
   querySelectorAll: () => HTMLElement[];
 };
 
-function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
+function render(
+  locale: "en" | "fa",
+  activeMenu: WorkspaceMenuKey,
+  extra?: Parameters<typeof renderMainWorkspace>[2],
+): string {
   const state = {
     ...createWorkspaceState(
       { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
@@ -27,9 +41,30 @@ function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
     innerHTML: "",
     querySelectorAll: () => [],
   };
-  renderMainWorkspace(container as unknown as HTMLElement, state);
+  renderMainWorkspace(container as unknown as HTMLElement, state, extra);
   return container.innerHTML;
 }
+
+test("the General tab default duration pre-fills the add-activity form", () => {
+  // ch. 12 printed p. 5: the default "applies only to activities added after the
+  // change", so it belongs on the create form and not on any stored activity.
+  const unitSelect = (html: string) =>
+    html.match(/<select name="duration_unit">[\s\S]*?<\/select>/)?.[0] ?? "";
+
+  const days = render("en", "schedule", { activityDurationDefault: "5d" });
+  assert.match(days, /name="duration_value"[^>]*value="5"/);
+  assert.match(unitSelect(days), /<option value="working-day" selected>/);
+  const hours = render("en", "schedule", { activityDurationDefault: "6h" });
+  assert.match(hours, /name="duration_value"[^>]*value="6"/);
+  assert.match(unitSelect(hours), /<option value="working-hour" selected>/);
+  // An unset default, or a unit the activity contract cannot hold, leaves the
+  // plain starting value alone rather than inventing a conversion (D-603).
+  for (const stored of ["", "2w", "1mo", "1y", "45m", "nonsense"]) {
+    const html = render("en", "schedule", { activityDurationDefault: stored });
+    assert.match(html, /name="duration_value"[^>]*value="1"/);
+    assert.ok(!unitSelect(html).includes("selected"), stored);
+  }
+});
 
 test("workspace shell uses the canonical CUBI logo and focused module layout contracts", () => {
   for (const menu of ["project", "wbs", "schedule", "progress", "resources", "assignments", "roles", "calendars", "cost", "expenses", "documents", "reports", "tracking", "issues", "risks", "thresholds", "control", "settings", "administration", "exchange", "backup"] as const) {
@@ -2384,7 +2419,14 @@ test("desktop workbench exposes real keyboard-operable resize separators and res
   const html = render("en", "schedule");
   assert.match(html, /data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0"[^>]*aria-valuemin="25"[^>]*aria-valuemax="75"[^>]*aria-valuenow="50"/);
   assert.match(html, /data-details-splitter[^>]*role="separator" aria-orientation="horizontal" tabindex="0"[^>]*aria-valuemin="40"[^>]*aria-valuemax="80"[^>]*aria-valuenow="70"/);
-  assert.match(html, /data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="48"[^>]*aria-valuemax="640"[^>]*aria-valuenow="\d+"/);
+  // Keyboard-operable separators advertise the printed Edit Column range,
+  // not the old private 48-640 clamp (G57530-01 p. 58).
+  assert.match(
+    html,
+    new RegExp(
+      `data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="${MIN_COLUMN_WIDTH}"[^>]*aria-valuemax="${MAX_COLUMN_WIDTH}"[^>]*aria-valuenow="\\d+"`,
+    ),
+  );
   assert.match(html, /data-layout-options-open/);
   assert.match(html, /data-reset-table-split/);
   assert.match(html, /data-reset-details-split/);
@@ -3722,5 +3764,63 @@ test("a relationship row command deletes once and only after confirmation", () =
   assert.deepEqual(deletes, [["rel-1", 4]], "a declined confirmation must not unlink anything");
   fire({ relationshipDelete: "rel-3", relationshipRevision: "0" });
   assert.deepEqual(deletes, [["rel-1", 4]], "a link without a usable revision is never deleted blindly");
+});
+
+test("the Projects register row menu offers Create Reflection on a normal project and Preview Changes on a what-if row", () => {
+  const state = wbsActivityState();
+  const registerRows: ProjectSummary[] = [
+    { project_id: "p-src", tenant_id: "tenant-1", name: "North Tower", revision: 4 },
+    { project_id: "p-ref", tenant_id: "tenant-1", name: "North Tower (What-if)", revision: 0, status: "what_if" },
+  ];
+  const record = { state, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
+  const sourceItems = workspaceMenuItems(
+    record,
+    { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(sourceItems.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(sourceItems[0]?.disabled, undefined);
+  assert.equal(sourceItems[0]?.label, "Create Reflection");
+  const reflectionItems = workspaceMenuItems(
+    record,
+    { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(reflectionItems.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+  ]);
+  assert.equal(reflectionItems[0]?.disabled, undefined);
+  assert.equal(reflectionItems[0]?.label, "Compare with Source");
+  assert.equal(reflectionItems[1]?.label, "Preview Changes to Project");
+  // The Persian register names the same journey for fa sessions.
+  const faRecord = { state: { ...state, locale: "fa" }, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
+  const faSource = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement });
+  assert.equal(faSource[0]?.label, "ساختن بازتاب");
+  const faReflection = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement });
+  assert.equal(faReflection[0]?.label, "مقایسه با مبدأ");
+  assert.equal(faReflection[1]?.label, "پیش‌نمایش تغییرات روی پروژه");
+});
+
+test("a shared reference project row refuses reflection with an honest reason", () => {
+  const state = wbsActivityState();
+  const shared: ProjectSummary[] = [
+    { project_id: "p-shared", tenant_id: "tenant-1", name: "Reference Library", revision: 2 },
+  ];
+  const items = workspaceMenuItems(
+    { state, options: { sharedProjects: shared, onScenarioContextCommand: () => {} } },
+    { kind: "project-row", projectId: "p-shared", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /read-only/);
+});
+
+test("without scenario wiring the register row menu is honest instead of dead", () => {
+  const state = wbsActivityState();
+  const items = workspaceMenuItems(
+    { state, options: { projects: [{ project_id: "p-1", tenant_id: "tenant-1", name: "Metro Line", revision: 3 }] } },
+    { kind: "project-row", projectId: "p-1", anchor: {} as HTMLElement },
+  );
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /scenario service/i);
 });
 

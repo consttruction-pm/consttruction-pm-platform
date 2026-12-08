@@ -17,10 +17,13 @@
   --cubi-neutral-divider: #E6E9EE;
   --cubi-neutral-subtle: #F7FAFD;
 
-  /* Status/KPI colors are semantic and must not be confused with brand accents. */
-  --cp-success: #2E8B57;
-  --cp-warning: #D99A00;
-  --cp-error: #D64545;
+  /* Status/KPI colors are semantic and must not be confused with brand accents.
+     The three values carry text and 3px status stripes, so they are set to clear
+     WCAG 2.1 AA against the light skins and stay separated from the amber bar
+     tone the Bars dialog offers. workspace-contrast.test.ts measures this. */
+  --cp-success: #1B6E45;
+  --cp-warning: #A87100;
+  --cp-error: #A93226;
   --cp-info: var(--cubi-engineering-blue);
 
   /* Shared UI tokens */
@@ -29,6 +32,7 @@
   --cp-blue: var(--cubi-engineering-blue);
   --cp-copper: var(--cubi-copper-orange);
   --cp-titanium: var(--cubi-brushed-titanium);
+  --cp-titanium-dark: var(--cubi-titanium-dark);
   --cp-bg: #F5F7FA;
   --cp-surface: #FFFFFF;
   --cp-border: #D9E0E7;
@@ -164,7 +168,9 @@ button:focus-visible, input:focus-visible, tr[tabindex]:focus-visible, [role="bu
   outline:2px solid var(--cp-blue);
   outline-offset:2px;
 }
-tr.is-selected { outline:2px solid var(--cp-blue); outline-offset:-2px; }
+/* Selection boundary: the brand blue on the light skins, the skin accent where a
+   blue ring disappears into the selected-row tint (WS-010 contrast tests). */
+tr.is-selected { outline:2px solid var(--skin-selection-outline, var(--cp-blue)); outline-offset:-2px; }
 .cp-gantt-board { overflow:auto; }
 .cp-gantt-row {
   display:grid;
@@ -3899,6 +3905,18 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog[data-desktop-dialog="bars"] { width: min(780px, calc(100vw - 32px)); }
 .cp-desktop-dialog[data-desktop-dialog="user-preferences"] { width: min(680px, calc(100vw - 32px)); }
 .cp-option-dialog form { display: block; }
+.cp-desktop-dialog[data-desktop-dialog="check-schedule"] { width: min(760px, calc(100vw - 32px)); }
+.cp-dialog-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cp-ui-border); margin-bottom: 10px; }
+.cp-dialog-tab { min-height: 30px; padding: 5px 10px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: transparent; color: #46586d; font: inherit; font-size: 12px; cursor: pointer; }
+.cp-dialog-tab.is-active { border-color: var(--cp-ui-border); border-bottom-color: #fff; background: #fff; color: var(--cubi-engineering-blue, #1769aa); font-weight: 700; }
+.cp-dialog-tabpanel[hidden] { display: none; }
+.cp-schedule-check-rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.cp-schedule-check-target { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #46586d; }
+.cp-dialog-error { margin: 0 0 8px; color: #b02a2a; font-size: 11.5px; }
+.cp-dialog-table td.cp-num, .cp-dialog-table th.cp-num { text-align: end; font-variant-numeric: tabular-nums; }
+.cp-desktop-dialog tr[data-status="fail"] td:last-child { color: #b02a2a; font-weight: 700; }
+.cp-desktop-dialog tr[data-status="pass"] td:last-child { color: #1c6b45; }
+.cp-desktop-dialog tr[data-status="skipped"] { color: #6b7787; }
 .cp-dialog-body { display: grid; gap: 10px; margin-bottom: 16px; }
 .cp-dialog-group {
   margin: 0;
@@ -6116,9 +6134,14 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 #cp-activity-grid tbody tr.is-selected td { background: #cfe3f7; color: #0e2a46; }
 .cp-p6 #cp-activity-grid tbody tr:focus-visible { outline: 1px solid #1c66ad; outline-offset: -1px; }
 /* Filters applied in highlight mode keep every row on screen and tint the
-   matching activities in both panes; selection still takes precedence. */
-.cp-p6 #cp-activity-grid tbody tr.is-filter-match td { background: #fff3c4; }
-.cp-p6 #cp-activity-grid tbody tr.is-filter-match.is-selected td { background: #ffe58f; }
+   matching activities in both panes; selection still takes precedence.
+   The `:not(.cp-p6-tree-band)` anchor is load-bearing: the P6-fidelity stripe rule
+   further down (`tr:nth-child(even) td`, one class weaker) otherwise wins on document
+   order, and the live engine scan measured the classic filter band painted as the plain
+   stripe #fafafa on every even row. Each band also carries its own ink: leaving it out
+   let the classic selection's white ink through, which measured 1.25:1 on the amber. */
+.cp-p6 #cp-activity-grid tbody tr.is-filter-match:not(.cp-p6-tree-band) td { background: #fff3c4; color: #0e2a46; }
+.cp-p6 #cp-activity-grid tbody tr.is-filter-match.is-selected:not(.cp-p6-tree-band) td { background: #ffe58f; color: #0e2a46; }
 .cp-p6 .cp-gantt-row.is-filter-match { background: rgba(255, 214, 82, .32); box-shadow: inset 0 0 0 1px #e0b400; }
 .cp-p6 #cp-activity-grid .cp-p6-column.is-pinned,
 .cp-p6 #cp-activity-grid .cp-p6-column.is-frozen {
@@ -8562,9 +8585,17 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 #cp-activity-grid tbody td { border-inline-end: 0; }
 .cp-p6 #cp-activity-grid thead th { border-bottom: 1px solid #000; }
 .cp-p6 #cp-activity-grid tbody td { border-bottom: 1px solid #c0c0c0; }
-.cp-p6 #cp-activity-grid tbody tr:not(.cp-p6-tree-band):not(.is-selected):not([data-activity-kind="summary"]) td { background: #fff; }
+/* P6 keeps activity rows white and the user's Table Style colour wins. The
+   fallback is the *skin's* surface, not a literal #fff: this rule out-specifies
+   the layered override below (the :not() chain adds classes), so a literal here
+   painted white cells under the near-white ink of graphite and midnight.
+   The exclusion list is the same one the semantic bands use, and `.is-filter-match`
+   has to be in it: measured live on graphite, leaving it out let this paper rule
+   out-specify the layered filter band and the highlight disappeared (band painted
+   the plain paper instead of the amber tone). */
+.cp-p6 #cp-activity-grid tbody tr:not(.cp-p6-tree-band):not(.is-selected):not(.is-filter-match):not([data-activity-kind="summary"]) td { background: var(--cp-p6-bg-color, var(--skin-surface, #fff)); }
 .cp-p6 #cp-activity-grid tbody td.cp-logic-column,
-.cp-p6 #cp-activity-grid tbody td.cp-actions-column { background: #fff; }
+.cp-p6 #cp-activity-grid tbody td.cp-actions-column { background: var(--cp-p6-bg-color, var(--skin-surface, #fff)); }
 /* The reference Activity Table ends at Total Float: the predecessor helper
    column and the per-row action button live on in the DOM for the details and
    context-menu workflows, but they do not occupy a visible column. */
@@ -8600,6 +8631,7 @@ html[data-cubi-theme="classic"] {
   --skin-accent: #1e5fa8;
   --skin-accent-strong: #0e3f74;
   --skin-selection: #dbe9f8;
+  --skin-selection-outline: var(--cp-blue);
   --skin-hover: #eef5ff;
   --skin-focus: #b97400;
   --skin-titlebar: linear-gradient(180deg, #1c4f8f, #14365f);
@@ -8623,11 +8655,12 @@ html[data-cubi-theme="modern"] {
   --skin-muted: #5c677c;
   --skin-border: rgba(15, 39, 71, .16);
   --skin-divider: rgba(15, 39, 71, .10);
-  --skin-accent: #1976d2;
+  --skin-accent: #1565c0;
   --skin-accent-strong: #0f4c92;
   --skin-selection: #e3f0ff;
+  --skin-selection-outline: #1565c0;
   --skin-hover: #edf5ff;
-  --skin-focus: #1976d2;
+  --skin-focus: #1565c0;
   --skin-titlebar: linear-gradient(180deg, #1b4473, #0f2747);
   --skin-grid-head: linear-gradient(180deg, #f8fbfe, #edf3fa);
   --skin-radius-card: 10px;
@@ -8644,7 +8677,7 @@ html[data-cubi-theme="modern"] {
   --skin-body-background: radial-gradient(1100px 520px at 12% -12%, #e4effb 0%, transparent 58%), radial-gradient(900px 460px at 105% 0%, #f3ecff 0%, transparent 52%), var(--skin-bg);
   --skin-titlebar-accent: #f28c28; --skin-grid-text: #24354f; --skin-row-divider: rgba(15,39,71,.08);
   --skin-row-stripe:#f7f9fd; --skin-row-hover:#eaf3fd; --skin-row-selected:#dcecff; --skin-selected-text:#10243f;
-  --skin-filter-match:#fff4c9; --skin-filter-selected:#ffe58f; --skin-network-stroke:#8fb4da; --skin-splitter:#a9b7c8;
+  --skin-filter-match:#fff4c9; --skin-filter-selected:#e8ab1f; --skin-network-stroke:#8fb4da; --skin-splitter:#a9b7c8;
   --skin-nav-bg:linear-gradient(180deg,#f5f8fc,#eaf0f8); --skin-rail-selected-shadow:inset 0 0 0 1px rgba(25,118,210,.22),var(--skin-shadow-raised);
   --skin-details-bg:linear-gradient(180deg,#fbfdff,var(--skin-surface) 22%); --skin-backdrop:rgba(15,39,71,.42);
   --skin-status-hover-border:rgba(25,118,210,.5); --skin-status-active-border:rgba(25,118,210,.45); --skin-status-muted-bg:#f1f4f9;
@@ -8670,37 +8703,45 @@ html[data-cubi-theme="graphite"] {
   --skin-shadow-card:0 2px 5px rgba(0,0,0,.2),0 16px 36px rgba(0,0,0,.24); --skin-shadow-menu:0 20px 48px rgba(0,0,0,.48),0 3px 8px rgba(0,0,0,.2); --skin-shadow-raised:0 2px 4px rgba(0,0,0,.2),0 6px 16px rgba(0,0,0,.2);
   --skin-statusbar:rgba(25,39,54,.96); --skin-menu-bg:rgba(26,39,54,.98); --skin-body-background:radial-gradient(900px 520px at 12% -10%,rgba(76,200,216,.14),transparent 62%),radial-gradient(800px 500px at 100% 0%,rgba(82,106,168,.16),transparent 58%),var(--skin-bg);
   --skin-titlebar-accent:#4cc8d8; --skin-grid-text:#edf4fb; --skin-row-divider:rgba(174,201,224,.12); --skin-row-stripe:rgba(255,255,255,.025); --skin-row-hover:rgba(76,200,216,.12); --skin-row-selected:rgba(76,200,216,.22); --skin-selected-text:#f8fdff;
-  --skin-filter-match:#57431f; --skin-filter-selected:#76571d; --skin-network-stroke:#72d2dc; --skin-splitter:#7895a8; --skin-nav-bg:linear-gradient(180deg,#1d3043,#172637);
+  --skin-filter-match:#57431f; --skin-filter-selected:#8a6a24; --skin-network-stroke:#72d2dc; --skin-splitter:#7895a8; --skin-nav-bg:linear-gradient(180deg,#1d3043,#172637);
   --skin-rail-selected-shadow:inset 0 0 0 1px rgba(76,200,216,.34),var(--skin-shadow-raised); --skin-details-bg:linear-gradient(180deg,#223448,var(--skin-surface) 26%); --skin-backdrop:rgba(2,8,15,.72);
   --skin-status-hover-border:rgba(76,200,216,.65); --skin-status-active-border:rgba(76,200,216,.55); --skin-status-muted-bg:#233548; --skin-toolbar-active-border:rgba(76,200,216,.42); --skin-chip-hover-border:rgba(76,200,216,.55); --skin-gantt-selected:rgba(76,200,216,.16);
+  /* The shared status palette is tuned for white chrome; on a graphite surface
+     the critical path, the bars, the milestone diamond and the primary action all
+     fall below 3:1. These lift each signal back onto the dark skin. */
+  --cp-ui-critical:#e8734f; --cp-ui-bar:#6ba7e8; --cp-ui-milestone:#cfe0ee; --cp-ui-status:#c9d6e2;
+  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#8fb9ea; --cp-success:#4fd69a; --cp-error:#ff8a80;
+  --skin-selection-outline:#4cc8d8;
 }
 
 html[data-cubi-theme="arctic"] {
   --skin-bg:#eaf2f6; --skin-surface:#fff; --skin-sunken:#f4f9fb; --skin-chrome:#e6f0f3; --skin-header:#dcebef;
-  --skin-text:#173443; --skin-muted:#5c7886; --skin-border:rgba(24,75,91,.18); --skin-divider:rgba(24,75,91,.12);
-  --skin-accent:#0e8993; --skin-accent-strong:#08636b; --skin-selection:#d7eff0; --skin-hover:#ebf8f8; --skin-focus:#087f88;
+  --skin-text:#173443; --skin-muted:#4a6572; --skin-border:rgba(24,75,91,.18); --skin-divider:rgba(24,75,91,.12);
+  --skin-accent:#086b76; --skin-accent-strong:#08636b; --skin-selection:#d7eff0; --skin-hover:#ebf8f8; --skin-focus:#087f88;
   --skin-titlebar:linear-gradient(180deg,#1b6c77,#124650); --skin-grid-head:linear-gradient(180deg,#fbfeff,#e5f1f4);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 4px rgba(21,73,88,.06),0 14px 32px rgba(21,73,88,.09); --skin-shadow-menu:0 18px 42px rgba(21,73,88,.2),0 3px 8px rgba(21,73,88,.08); --skin-shadow-raised:0 2px 4px rgba(21,73,88,.08),0 6px 16px rgba(21,73,88,.08);
   --skin-statusbar:rgba(246,251,252,.96); --skin-menu-bg:rgba(255,255,255,.98); --skin-body-background:radial-gradient(980px 520px at 8% -12%,#d9eff4 0%,transparent 60%),radial-gradient(860px 480px at 100% 0%,#e7f5ef 0%,transparent 58%),var(--skin-bg);
   --skin-titlebar-accent:#58c7bd; --skin-grid-text:#1a3b4a; --skin-row-divider:rgba(24,75,91,.09); --skin-row-stripe:#f6fafc; --skin-row-hover:#e8f7f7; --skin-row-selected:#d5eeee; --skin-selected-text:#12313d;
-  --skin-filter-match:#fff3cf; --skin-filter-selected:#ffe39a; --skin-network-stroke:#55a6ad; --skin-splitter:#91b1b7; --skin-nav-bg:linear-gradient(180deg,#f2f9fa,#e4f0f2);
+  --skin-filter-match:#fff3cf; --skin-filter-selected:#e8a52f; --skin-network-stroke:#55a6ad; --skin-splitter:#91b1b7; --skin-nav-bg:linear-gradient(180deg,#f2f9fa,#e4f0f2);
   --skin-rail-selected-shadow:inset 0 0 0 1px rgba(14,137,147,.2),var(--skin-shadow-raised); --skin-details-bg:linear-gradient(180deg,#fbffff,var(--skin-surface) 26%); --skin-backdrop:rgba(11,43,52,.36);
   --skin-status-hover-border:rgba(14,137,147,.48); --skin-status-active-border:rgba(14,137,147,.42); --skin-status-muted-bg:#edf4f6; --skin-toolbar-active-border:rgba(14,137,147,.35); --skin-chip-hover-border:rgba(14,137,147,.5); --skin-gantt-selected:rgba(14,137,147,.12);
+  --skin-selection-outline:#086b76;
 }
 
 html[data-cubi-theme="copper"] {
   --skin-bg:#f2e9df; --skin-surface:#fffdfa; --skin-sunken:#f8f1e9; --skin-chrome:#efe2d4; --skin-header:#ead9c7;
-  --skin-text:#392a20; --skin-muted:#806957; --skin-border:rgba(91,57,37,.2); --skin-divider:rgba(91,57,37,.13);
-  --skin-accent:#b85f38; --skin-accent-strong:#7d3d25; --skin-selection:#f4ddcf; --skin-hover:#fbefe7; --skin-focus:#bd653e;
+  --skin-text:#392a20; --skin-muted:#6b5342; --skin-border:rgba(91,57,37,.2); --skin-divider:rgba(91,57,37,.13);
+  --skin-accent:#964526; --skin-accent-strong:#7d3d25; --skin-selection:#f4ddcf; --skin-hover:#fbefe7; --skin-focus:#bd653e;
   --skin-titlebar:linear-gradient(180deg,#75452f,#3e2a20); --skin-grid-head:linear-gradient(180deg,#fffaf4,#efdfce);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 4px rgba(74,45,28,.07),0 14px 30px rgba(74,45,28,.11); --skin-shadow-menu:0 18px 42px rgba(58,35,22,.24),0 3px 8px rgba(58,35,22,.1); --skin-shadow-raised:0 2px 4px rgba(74,45,28,.08),0 6px 16px rgba(74,45,28,.1);
   --skin-statusbar:rgba(250,245,239,.96); --skin-menu-bg:rgba(255,252,247,.98); --skin-body-background:radial-gradient(980px 520px at 10% -12%,#f8e5d2 0%,transparent 60%),radial-gradient(820px 480px at 100% 0%,#efe4d6 0%,transparent 56%),var(--skin-bg);
   --skin-titlebar-accent:#e49a61; --skin-grid-text:#453126; --skin-row-divider:rgba(91,57,37,.1); --skin-row-stripe:#fbf6ef; --skin-row-hover:#faeee5; --skin-row-selected:#f1d9c8; --skin-selected-text:#38261b;
-  --skin-filter-match:#fff1c8; --skin-filter-selected:#f5dc9c; --skin-network-stroke:#c58a69; --skin-splitter:#b89a84; --skin-nav-bg:linear-gradient(180deg,#f8f1e9,#eee1d3);
+  --skin-filter-match:#fff1c8; --skin-filter-selected:#cb8b42; --skin-network-stroke:#c58a69; --skin-splitter:#b89a84; --skin-nav-bg:linear-gradient(180deg,#f8f1e9,#eee1d3);
   --skin-rail-selected-shadow:inset 0 0 0 1px rgba(184,95,56,.2),var(--skin-shadow-raised); --skin-details-bg:linear-gradient(180deg,#fffdf9,var(--skin-surface) 26%); --skin-backdrop:rgba(47,29,20,.4);
   --skin-status-hover-border:rgba(184,95,56,.48); --skin-status-active-border:rgba(184,95,56,.42); --skin-status-muted-bg:#f2e8df; --skin-toolbar-active-border:rgba(184,95,56,.34); --skin-chip-hover-border:rgba(184,95,56,.5); --skin-gantt-selected:rgba(184,95,56,.13);
+  --skin-selection-outline:#964526;
 }
 
 html[data-cubi-theme="midnight"] {
@@ -8712,9 +8753,14 @@ html[data-cubi-theme="midnight"] {
   --skin-shadow-card:0 2px 5px rgba(0,0,0,.2),0 16px 38px rgba(0,0,0,.26); --skin-shadow-menu:0 22px 50px rgba(0,0,0,.52),0 3px 8px rgba(0,0,0,.24); --skin-shadow-raised:0 2px 4px rgba(0,0,0,.22),0 6px 16px rgba(0,0,0,.2);
   --skin-statusbar:rgba(13,34,55,.96); --skin-menu-bg:rgba(16,36,58,.98); --skin-body-background:radial-gradient(1000px 540px at 12% -12%,rgba(47,123,184,.24),transparent 62%),radial-gradient(800px 480px at 100% 0%,rgba(88,81,165,.18),transparent 58%),var(--skin-bg);
   --skin-titlebar-accent:#68baff; --skin-grid-text:#eaf4ff; --skin-row-divider:rgba(127,177,218,.12); --skin-row-stripe:rgba(255,255,255,.025); --skin-row-hover:rgba(70,151,224,.13); --skin-row-selected:rgba(70,151,224,.22); --skin-selected-text:#f8fcff;
-  --skin-filter-match:#55431f; --skin-filter-selected:#75571c; --skin-network-stroke:#77bce9; --skin-splitter:#7596b2; --skin-nav-bg:linear-gradient(180deg,#152f49,#10263d);
+  --skin-filter-match:#55431f; --skin-filter-selected:#8d6c26; --skin-network-stroke:#77bce9; --skin-splitter:#7596b2; --skin-nav-bg:linear-gradient(180deg,#152f49,#10263d);
   --skin-rail-selected-shadow:inset 0 0 0 1px rgba(104,186,255,.3),var(--skin-shadow-raised); --skin-details-bg:linear-gradient(180deg,#193751,var(--skin-surface) 28%); --skin-backdrop:rgba(2,9,18,.76);
   --skin-status-hover-border:rgba(104,186,255,.65); --skin-status-active-border:rgba(104,186,255,.55); --skin-status-muted-bg:#1a344e; --skin-toolbar-active-border:rgba(104,186,255,.4); --skin-chip-hover-border:rgba(104,186,255,.55); --skin-gantt-selected:rgba(104,186,255,.16);
+  /* Same reason as graphite: the shared status palette is tuned for white chrome,
+     so each signal is lifted here instead of dimming the whole dark skin. */
+  --cp-ui-critical:#ff7a6e; --cp-ui-bar:#7fb2f0; --cp-ui-milestone:#cfe6ff; --cp-ui-status:#cfe0f0;
+  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#93c0ee; --cp-success:#56e0a4; --cp-error:#ff9d94;
+  --skin-selection-outline:#68baff;
 }
 
 html[data-cubi-theme-surface="layered"] { color-scheme: light; }
@@ -8892,9 +8938,14 @@ html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid thead th {
   color: var(--skin-grid-text);
   font-weight: 700;
 }
+/* The Activity Table paints itself from the Table Style dialog: the app sets
+   --cp-p6-bg-color and --cp-p6-text-color as a *pair* (measured on graphite in
+   the live preview: white cells, near-white skin ink, 1.11:1). Inside the grid the
+   paired ink therefore wins, and the skin colour only covers users who never set
+   a table presentation. */
 html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody td {
   border-bottom: 1px solid var(--skin-row-divider);
-  color: var(--skin-text);
+  color: var(--cp-p6-text-color, var(--skin-text));
 }
 html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr:nth-child(even) td {
   background: var(--skin-row-stripe);
@@ -8904,14 +8955,28 @@ html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr:hover 
 }
 html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-selected td {
   background: var(--skin-row-selected);
-  color: var(--skin-selected-text);
+  /* Same pairing as above: a skin tint over a user-chosen white table is a pale
+     band, so the table's own ink stays readable; --skin-selected-text only lands
+     where no table presentation exists. */
+  color: var(--cp-p6-text-color, var(--skin-selected-text));
 }
 html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr:focus-visible {
   outline: 2px solid var(--skin-focus);
   outline-offset: -2px;
 }
-html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-filter-match td { background: var(--skin-filter-match); }
-html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-filter-match.is-selected td { background: var(--skin-filter-selected); }
+/* The filter ladder paints its own paper, so it has to paint its own ink too. The
+   Table Style pair belongs to the plain rows; its black ink measured 2.9:1 live on the
+   graphite amber band, and mixing the band toward the paper instead (the first attempt)
+   washed the ladder's two steps together on the light skins. Keeping tone and ink in the
+   skin is what makes both steps readable and still distinguishable. */
+html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-filter-match td {
+  background: var(--skin-filter-match);
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-filter-match.is-selected td {
+  background: var(--skin-filter-selected);
+  color: var(--skin-selected-text);
+}
 html[data-cubi-theme-surface="layered"] .cp-p6 .cp-gantt-row.is-selected { background: var(--skin-gantt-selected); }
 html[data-cubi-theme-surface="layered"] .cp-p6 .cp-network-node-surface {
   fill: var(--skin-surface);
@@ -9450,7 +9515,10 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-budget-status[data-budget-change-status="pending"] { background: #fdf6e3; border-color: #e2c98a; }
 .cp-p6 .cp-budget-status[data-budget-change-status="approved"] { background: #eefaf0; border-color: #9fcfae; }
 .cp-p6 .cp-budget-status[data-budget-change-status="rejected"] { background: #fdecec; border-color: #dda3a3; color: #8d2020; }
-.cp-p6 tr.is-selected { background: #eef4fb; }
+/* Skin-driven selection band. A literal #eef4fb painted a light row under the
+   near-white ink of the dark skins; classic keeps the old band through the
+   fallback because it declares no --skin-row-selected of its own. */
+.cp-p6 tr.is-selected { background: var(--skin-row-selected, #eef4fb); }
 .cp-p6 .cp-risks-window .cp-register-filters { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; padding: 4px 8px; border: 1px solid #dbe3ec; background: #f8fafc; }
 .cp-p6 .cp-risks-window .cp-register-filters label { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: #52657a; font-size: 9px; }
 .cp-p6 .cp-risks-window .cp-register-filters input,.cp-p6 .cp-risks-window .cp-register-filters select { min-height: 26px; min-width: 118px; padding: 3px 6px; border: 1px solid #cbd5e1; background: #fff; color: #31465e; font: inherit; font-size: 9px; }
@@ -10736,3 +10804,20 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-p6 .cp-financial-snapshot dd{margin:0;font-weight:700;color:#173d68;font-variant-numeric:tabular-nums}
 .cp-p6 .cp-financial-unassigned,
 .cp-p6 .cp-financial-limitations{margin:4px 8px;padding-inline-start:16px;color:#6a7789;font-size:9px;line-height:1.45}
+
+/* CB-15 Report Wizard (Help p.16 Alt-T, W): the four Help prompts share the
+   dialog tab strip, the field editor is a two-list ordered chooser, and the
+   Finish step reads the definition back. Column order comes from the draft, so
+   the numbers are rendered, never inferred from the DOM. */
+.cp-desktop-dialog[data-desktop-dialog="report-wizard"] { width: min(820px, calc(100vw - 32px)); }
+.cp-wizard-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cp-wizard-columns h3 { margin: 0 0 4px; color: #244463; font-size: 10.5px; font-weight: 700; }
+.cp-wizard-list { display: grid; gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; max-height: 260px; overflow: auto; }
+.cp-wizard-field { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fbfcfe; font-size: 11.5px; }
+.cp-wizard-field.is-chosen { grid-template-columns: 1fr auto auto auto auto auto; background: #eef4fb; }
+.cp-wizard-field code { color: #66788c; font-size: 10px; }
+.cp-wizard-order { min-width: 16px; color: #46586d; font-size: 10px; text-align: end; font-variant-numeric: tabular-nums; }
+.cp-wizard-empty { color: #6a7789; font-size: 11px; font-style: italic; }
+.cp-wizard-binding { display: grid; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eef2f7; }
+.cp-wizard-definition { margin: 0; padding-inline-start: 16px; color: #33465e; font-size: 11.5px; line-height: 1.5; }
+@media (max-width: 720px) { .cp-wizard-columns { grid-template-columns: 1fr; } }

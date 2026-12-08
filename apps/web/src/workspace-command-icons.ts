@@ -172,17 +172,31 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "project.risks-window": WORKSPACE_WINDOW_ICONS.risks,
   // Tools
   "tools.schedule": "clock",
+  "tools.check-schedule": "check",
   "tools.apply-actuals": "tracking",
   "tools.update-progress": "progress",
   // Help's Store Period Performance runs on the Progress window's period section,
   // so it carries that window's glyph rather than inventing a new one.
   "tools.period-performance": "progress",
+  // Help's Tools > Global Change is a bulk edit over the activity table. The shell has no
+  // bulk-edit glyph, so the row carries the Tools glyph the tool rails already use instead
+  // of inventing a near-duplicate path.
+  "tools.global-change": "tools",
   "tools.monitor-thresholds": "thresholds",
   "tools.issue-navigation": "issues",
   "tools.forms": "forms",
   "tools.search": "find",
   "tools.preferences": "settings",
   "tools.reports": "reports",
+  // CB-15: Help p.16 turns Tools > Reports into a flyout and lists Tools > Publish
+  // with three children; each row gets the icon of the surface it stands for.
+  "tools.reports.window": "reports",
+  "tools.reports.groups": "group",
+  "tools.reports.batch": "reports",
+  "tools.publish": "export",
+  "tools.publish.site": "workspace",
+  "tools.publish.activity-layouts": "columns",
+  "tools.publish.tracking-layouts": "tracking",
   "tools.import-export": "exchange",
   "tools.backup": "backup",
   "tools.generate-report": "reports",

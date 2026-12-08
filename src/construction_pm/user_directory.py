@@ -64,12 +64,14 @@ from .security_privileges import (
     password_policy_error,
 )
 from .security_profiles import (
+    ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED,
     Actor,
     GLOBAL_ADMIN_PROTECTED,
     SecurityProfileError,
     SecurityProfileService,
     TargetUser,
     USER_NOT_FOUND,
+    admin_superuser_maintenance_allowed,
     register_error_categories,
 )
 
@@ -118,6 +120,7 @@ ERROR_CATEGORY_BY_CODE: dict[str, str] = {
 # unavailable window are both request problems (400), while a missing account is a
 # 404. Without this the default ``conflict`` category would call them clashes.
 ERROR_CATEGORY_BY_CODE[DIRECTORY_UNAVAILABLE] = "validation"
+ERROR_CATEGORY_BY_CODE[ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED] = "authorization"
 ERROR_CATEGORY_BY_CODE["USER_DIRECTORY_INVALID_MODULES"] = "validation"
 ERROR_CATEGORY_BY_CODE[USER_NOT_FOUND] = "not_found"
 register_error_categories(ERROR_CATEGORY_BY_CODE)
@@ -183,7 +186,11 @@ def module_labels() -> list[dict[str, Any]]:
 
 
 def login_name_error(login_name: Any) -> str | None:
-    """p. 59: "Login names for users must be between 1 and 255 characters long"."""
+    """p. 58: "Login names for users must be between 1 and 255 characters long".
+
+    The sentence sits in the guide's Rules for Usernames and Passwords list on
+    p. 58; p. 75 repeats the same rule for the Add dialog.
+    """
 
     value = _text(login_name, LOGIN_NAME_MAX_LENGTH + 1)
     if not value or len(value) > LOGIN_NAME_MAX_LENGTH:
@@ -224,6 +231,9 @@ class DirectoryUser:
     module_access: Mapping[str, bool] = field(default_factory=dict)
     global_profile_id: str | None = None
     project_profiles: tuple[tuple[str, str], ...] = ()
+    # (obs_id, profile_id) rows of the same tab: the Help keys a project
+    # profile to an OBS element, not to a project (G57530-01 pp. 60, 77).
+    obs_project_profiles: tuple[tuple[str, str], ...] = ()
     created_at: str = ""
     last_login_at: str = ""
     revision: int = 1
@@ -247,6 +257,10 @@ class DirectoryUser:
             "resource_nodes": list(self.resource_nodes),
             "module_access": dict(self.module_access),
             "global_profile_id": self.global_profile_id,
+            "obs_project_profiles": [
+                {"obs_id": obs_id, "profile_id": profile_id}
+                for obs_id, profile_id in self.obs_project_profiles
+            ],
             "project_profiles": [
                 {"project_id": project_id, "profile_id": profile_id}
                 for project_id, profile_id in self.project_profiles
@@ -273,6 +287,19 @@ class UserDirectoryStore:
             raise ValueError(f"UNSUPPORTED_DIALECT:{dialect}")
         self.connection = connection
         self.dialect = dialect
+
+    def _flag(self, value: Any) -> Any:
+        """Render a boolean for the ``identity_users.active`` column of this dialect.
+
+        ``active`` is BOOLEAN on PostgreSQL (identity_session.py) and INTEGER on
+        the SQLite preview file, so a bare 1 binds happily on one and is refused
+        by the other. Booleans bind as integers in SQLite, so this changes only
+        what PostgreSQL receives.
+        """
+
+        if self.dialect == "postgres":
+            return bool(value)
+        return 1 if value else 0
 
     def _sql(self, statement: str) -> str:
         if self.dialect == "sqlite":
@@ -350,7 +377,7 @@ class UserDirectoryStore:
             params += [needle, needle]
         if status in STATUSES:
             sql.append("  AND u.active = ?")
-            params.append(1 if status == "active" else 0)
+            params.append(self._flag(status == "active"))
         if module_key in MODULE_KEYS:
             # A user with no stored row holds nothing, so the join has to be
             # explicit rather than trusting the effective view.
@@ -372,6 +399,9 @@ class UserDirectoryStore:
                     user.tenant_id, user.user_id, GLOBAL_SCOPE
                 ),
                 project_profiles=self.project_assignments(user.tenant_id, user.user_id),
+                obs_project_profiles=self.obs_project_assignments(
+                    user.tenant_id, user.user_id
+                ),
             )
         return users
 
@@ -427,7 +457,8 @@ class UserDirectoryStore:
     ) -> str | None:
         row = self._fetchone(
             "SELECT profile_id FROM user_security_profiles"
-            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND project_id = ?",
+            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND project_id = ?"
+            " AND obs_id = ''",
             (tenant_id, user_id, scope, project_id),
         )
         return str(row[0]) if row else None
@@ -435,9 +466,25 @@ class UserDirectoryStore:
     def project_assignments(
         self, tenant_id: str, user_id: str
     ) -> tuple[tuple[str, str], ...]:
+        """Rows named per project; the element rows are :meth:`obs_project_assignments`."""
+
         rows = self._fetchall(
             "SELECT project_id, profile_id FROM user_security_profiles"
-            " WHERE tenant_id = ? AND user_id = ? AND scope = ? ORDER BY project_id",
+            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND obs_id = ''"
+            " ORDER BY project_id",
+            (tenant_id, user_id, PROJECT_SCOPE),
+        )
+        return tuple((str(row[0]), str(row[1])) for row in rows)
+
+    def obs_project_assignments(
+        self, tenant_id: str, user_id: str
+    ) -> tuple[tuple[str, str], ...]:
+        """The Project Access rows keyed on an OBS element (p. 60, p. 77)."""
+
+        rows = self._fetchall(
+            "SELECT obs_id, profile_id FROM user_security_profiles"
+            " WHERE tenant_id = ? AND user_id = ? AND scope = ? AND obs_id <> ''"
+            " ORDER BY obs_id",
             (tenant_id, user_id, PROJECT_SCOPE),
         )
         return tuple((str(row[0]), str(row[1])) for row in rows)
@@ -473,7 +520,7 @@ class UserDirectoryStore:
             "SELECT m.module_key, u.username FROM user_module_access m"
             " JOIN identity_users u ON u.tenant_id = m.tenant_id AND u.user_id = m.user_id"
             " WHERE m.tenant_id = ? AND m.granted = 1 AND u.active = ?",
-            (tenant_id, 1),
+            (tenant_id, self._flag(True)),
         )
         for module_key, login_name in rows:
             if str(module_key) in out:
@@ -507,7 +554,7 @@ class UserDirectoryStore:
                 json.dumps(["viewer"], separators=(",", ":")),
                 password_hash,
                 login_name,
-                1,
+                self._flag(True),
                 stamp,
                 stamp,
             ),
@@ -521,10 +568,15 @@ class UserDirectoryStore:
     ) -> None:
         if not fields:
             return
-        columns = ", ".join(f"{name} = ?" for name in fields)
+        values = dict(fields)
+        if "active" in values:
+            # The service speaks in 1/0 because that is what the preview file
+            # stores; PostgreSQL needs the boolean itself.
+            values["active"] = self._flag(values["active"])
+        columns = ", ".join(f"{name} = ?" for name in values)
         self._execute(
             f"UPDATE identity_users SET {columns} WHERE tenant_id = ? AND user_id = ?",
-            (*fields.values(), tenant_id, user_id),
+            (*values.values(), tenant_id, user_id),
         )
 
     def set_password_hash(
@@ -632,12 +684,38 @@ class UserDirectoryService:
         owner's row is out of reach from this surface entirely: its login name,
         email, status, modules, profile, password and existence cannot be changed
         here by anybody, so no path in Administration can lock the owner out.
+
+        The p. 60 sentence adds the other half of that symmetry: "Only an Admin
+        Superuser can add, edit, or delete Admin Superusers or change an Admin
+        Superuser's password" (G57530-01 §8 p. 60, G57535-02 p. 480). CUBI shipped
+        the owner-account case and not this one, so an administrator who was not an
+        Admin Superuser could rename, deactivate, re-module or delete an account
+        holding the Admin Superuser profile. The predicate is the shared one in
+        security_profiles.py, which is what keeps this window and the profile
+        service answering the same way for the same pair of rows.
         """
 
         if target.is_platform_owner:
             raise SecurityProfileError(
                 GLOBAL_ADMIN_PROTECTED,
                 {"user_id": target.user_id, "actor_user_id": actor.user_id},
+            )
+        if not admin_superuser_maintenance_allowed(
+            (target.global_profile_id,),
+            (
+                self.store.profile_assignment(
+                    actor.tenant_id, actor.user_id, GLOBAL_SCOPE
+                ),
+            ),
+            actor_is_platform_owner=actor.is_platform_owner,
+        ):
+            raise SecurityProfileError(
+                ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED,
+                {
+                    "user_id": target.user_id,
+                    "actor_user_id": actor.user_id,
+                    "profile_id": target.global_profile_id or "",
+                },
             )
 
     def _password_code(self, password: Any, *, policy_enabled: bool) -> str | None:
@@ -956,6 +1034,7 @@ class UserDirectoryService:
         scope: str,
         profile_id: str,
         project_id: str = "",
+        obs_id: str = "",
     ) -> dict[str, Any]:
         target = self._require_target(actor.tenant_id, user_id)
         service = self._profiles()
@@ -964,7 +1043,11 @@ class UserDirectoryService:
             result = service.assign_global_profile(actor, subject, profile_id)
         elif scope == PROJECT_SCOPE:
             result = service.assign_project_profile(
-                actor, subject, profile_id, project_id=project_id
+                actor,
+                subject,
+                profile_id,
+                project_id=project_id,
+                obs_id=obs_id,
             )
         else:
             raise SecurityProfileError(
@@ -975,6 +1058,9 @@ class UserDirectoryService:
             "contract_version": CONTRACT_VERSION,
             "user": self._require_target(actor.tenant_id, user_id).as_dict(),
             "profile": result.get("profile"),
+            "obs_id": result.get("obs_id", ""),
+            "obs_element": result.get("obs_element"),
+            "governs_projects": result.get("governs_projects", []),
             "effective_privileges": result.get("effective_privileges", []),
         }
 
@@ -985,13 +1071,14 @@ class UserDirectoryService:
         *,
         scope: str,
         project_id: str = "",
+        obs_id: str = "",
     ) -> dict[str, Any]:
         target = self._require_target(actor.tenant_id, user_id)
         service = self._profiles()
         subject = self._target(target)
         if scope == PROJECT_SCOPE:
             result = service.unassign_project_profile(
-                actor, subject, project_id=project_id
+                actor, subject, project_id=project_id, obs_id=obs_id
             )
         elif scope == GLOBAL_SCOPE:
             # A user must keep a global profile (p. 61), so clearing the field

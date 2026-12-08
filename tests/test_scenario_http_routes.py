@@ -1,0 +1,677 @@
+"""HTTP surface for the *Preview Changes to Project* dialog (Line 2, P4).
+
+Help G57535-02 gives the merge one entry point: the Projects view command *Merge
+Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+p.112-114 of 187). Those are the routes under test here, served by
+:class:`~construction_pm.http.scenario_routes.ScenarioHttpMiddleware` as it is mounted
+by the *deployed* preview composition (:func:`open_preview_runtime`), so a pass means
+the routes exist in the application the product actually runs, not only in a hand-built
+stack.
+
+What travels over HTTP in every case: the session cookie, the create/list reflection
+routes (printed p.19-20 of 61 — the Create Reflection command and the source's
+reflection list), the preview/apply/history call, and the refusal. The one fixture step
+with no route in this package is the reflection edit — it goes through the canonical
+activity repository, which is the same call the dialog's page makes on the reflection.
+
+Invariant 1 is asserted here rather than assumed: the same merge request that a planner
+is refused (403 ``SCENARIO_SUPERUSER_REQUIRED``) is granted to the platform owner
+(``global_admin``) on the same reflection.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import datetime, timezone
+from decimal import Decimal
+from io import BytesIO
+
+import pytest
+
+from construction_pm.activity_master_repository import SQLiteActivityMasterRepository
+from construction_pm.backend_p0.models import BackendScope
+from construction_pm.p6_resource_assignment_repository import (
+    P6ResourceAssignment,
+    SQLiteP6ResourceAssignmentRepository,
+)
+from construction_pm.preview.runtime import open_preview_runtime
+from construction_pm.preview.storage import (
+    DEMO_USERS,
+    PREVIEW_TENANT_ID,
+    DemoUser,
+)
+
+SOURCE = "preview-rps-01"
+
+# The preview has no global_admin persona; the platform owner is composed here the way
+# the other owner-level tests do it, because Invariant 1 is about that account.
+OWNER = DemoUser(
+    "scenario-owner",
+    "Owner",
+    "مالک",
+    "owner",
+    frozenset({"global_admin", "project_admin"}),
+)
+
+PLANNER = next(user for user in DEMO_USERS if user.user_id == "preview-planner")
+
+
+def _request(
+    app,
+    method: str,
+    path: str,
+    *,
+    body: dict | None = None,
+    cookie: str | None = None,
+):
+    raw = b"" if body is None else json.dumps(body).encode()
+    route, marker, query = path.partition("?")
+    environ: dict[str, object] = {
+        "REQUEST_METHOD": method,
+        "PATH_INFO": route,
+        "QUERY_STRING": query if marker else "",
+        "CONTENT_LENGTH": str(len(raw)),
+        "wsgi.input": BytesIO(raw),
+        "SERVER_NAME": "preview",
+        "SERVER_PORT": "80",
+        "HTTP_HOST": "preview",
+        "wsgi.url_scheme": "http",
+    }
+    if raw:
+        environ["CONTENT_TYPE"] = "application/json"
+    if cookie is not None:
+        environ["HTTP_COOKIE"] = f"cp_session={cookie}"
+    captured: dict[str, object] = {}
+
+    def start_response(status, response_headers, exc_info=None) -> None:
+        captured["status"] = status
+
+    chunks = b"".join(app(environ, start_response))
+    return int(str(captured["status"]).split(" ", 1)[0]), json.loads(chunks or b"{}")
+
+
+@pytest.fixture(scope="module")
+def runtime(tmp_path_factory: pytest.TempPathFactory):
+    stack = open_preview_runtime(
+        tmp_path_factory.mktemp("scenario-http") / "preview.sqlite3", reset=True
+    )
+    try:
+        yield stack
+    finally:
+        stack.connection.close()
+
+
+def _session(runtime, user: DemoUser) -> str:
+    return runtime.sessions.create(user).session_id
+
+
+def _scenario_path(reflection_id: str, tail: str = "") -> str:
+    path = f"/api/projects/{reflection_id}/scenario"
+    return f"{path}/{tail}" if tail else path
+
+
+def _edit_activity(runtime, session_id: str, project_id: str, *, duration: str = "8") -> str:
+    """One real schedule edit through the canonical activity repository.
+
+    The scope revision comes from the project record rather than a constant: the
+    preview seeds ``preview-rps-01`` at revision 7, while a reflection is written at
+    whatever revision its creation produced, and the repository keys rows by it.
+    """
+
+    summary = runtime.lifecycle_api.get_project(
+        session_id, project_id, now=datetime.now(timezone.utc)
+    )
+    activities = SQLiteActivityMasterRepository(runtime.connection)
+    scope = BackendScope(PREVIEW_TENANT_ID, project_id, summary.revision)
+    record = sorted(activities.list(scope), key=lambda item: item.activity_id)[0]
+    activities.save(
+        replace(record, duration_value=Decimal(duration)),
+        expected_revision=record.record_revision,
+    )
+    return record.activity_id
+
+
+def _reflection(
+    runtime, session_id: str, *, source: str = "21", edited: str = "8"
+) -> tuple[str, str]:
+    """A reflection whose first activity really differs from the source.
+
+    The source is normalised before the copy is taken, so every test sees the same
+    difference whatever an earlier test merged: without this, one apply would leave the
+    source at the reflection's value and the next preview would honestly report
+    ``SCENARIO_NOTHING_TO_MERGE`` for reasons that have nothing to do with the route.
+
+    Returns ``(reflection_id, activity_id)``.
+    """
+
+    activity_id = _edit_activity(runtime, session_id, SOURCE, duration=source)
+    # Creation travels over the real route (p.19-20), so every merge test below also
+    # exercises the create route's 201 on the deployed composition.
+    status, created = _request(
+        runtime.app, "POST", _scenario_path(SOURCE, "reflections"), body={}, cookie=session_id
+    )
+    assert status == 201, created
+    reflection_id = created["scenario"]["project_id"]
+    _edit_activity(runtime, session_id, reflection_id, duration=edited)
+    return reflection_id, activity_id
+
+
+def _seed_cost_currency(runtime, session_id: str, project_id: str) -> None:
+    """Give the source one cost row so the baseline capture can detect a currency.
+
+    The capture boundary takes its currency from the project's own cost rows and refuses
+    ``BASELINE_CAPTURE_CURRENCY_REQUIRED`` when there are none (that module's documented
+    rule), and the preview's seeded project carries no assignments. Seeding one through
+    :class:`~construction_pm.p6_resource_assignment_repository.SQLiteP6ResourceAssignmentRepository`
+    is what the product's Costs page would have written, so the *Prior to merging* copy is
+    proven against the real capture service instead of a stand-in.
+    """
+
+    summary = runtime.lifecycle_api.get_project(
+        session_id, project_id, now=datetime.now(timezone.utc)
+    )
+    scope = BackendScope(PREVIEW_TENANT_ID, project_id, summary.revision)
+    activity_id = sorted(
+        SQLiteActivityMasterRepository(runtime.connection).list(scope),
+        key=lambda item: item.activity_id,
+    )[0].activity_id
+    SQLiteP6ResourceAssignmentRepository(runtime.connection).upsert(
+        P6ResourceAssignment(
+            scope=scope,
+            assignment_id="SCO-MERGE-COST",
+            activity_id=activity_id,
+            resource_id="RPS-CIVIL-CREW",
+            planned_cost=Decimal("1200.00"),
+            currency="USD",
+            unit="crew-day",
+        )
+    )
+
+
+def _duration(runtime, project_id: str, activity_id: str) -> Decimal:
+    row = runtime.connection.execute(
+        "SELECT duration_value FROM activity_master WHERE tenant_id=? AND project_id=?"
+        " AND activity_id=?",
+        (PREVIEW_TENANT_ID, project_id, activity_id),
+    ).fetchone()
+    return Decimal(str(row[0]))
+
+
+def _baseline_names(runtime, project_id: str) -> list[str]:
+    return [
+        str(row[0])
+        for row in runtime.connection.execute(
+            "SELECT name FROM p6_baseline WHERE tenant_id=? AND project_id=?",
+            (PREVIEW_TENANT_ID, project_id),
+        ).fetchall()
+    ]
+
+
+def test_the_scenario_read_route_names_the_source_link(runtime) -> None:
+    """The dialog labels two projects; p.24 hides the command unless the link exists."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    status, body = _request(
+        runtime.app, "GET", _scenario_path(reflection_id), cookie=owner
+    )
+    assert status == 200, body
+    assert body["kind"] == "scenario_reflection", body
+    assert body["scenario"]["source_project_id"] == SOURCE, body
+    assert body["scenario"]["status"] == "open", body
+
+    status, body = _request(runtime.app, "GET", _scenario_path(SOURCE), cookie=owner)
+    assert status == 404, body
+    assert body["code"] == "SCENARIO_NOT_A_REFLECTION", body
+
+
+def test_the_create_route_copies_the_source_and_the_list_route_names_it(runtime) -> None:
+    """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+
+    The FAQ allows several reflections per source (p.24), so the list names every
+    reflection the source still has, and the create answer reports what the copy moved.
+    """
+
+    owner = _session(runtime, OWNER)
+    status, created = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"name": "What-if North", "options": {"copy_baselines": True}},
+        cookie=owner,
+    )
+    assert status == 201, created
+    assert created["kind"] == "scenario_reflection", created
+    assert created["scenario"]["source_project_id"] == SOURCE, created
+    assert created["scenario"]["status"] == "open", created
+    assert created["reflection"]["name"] == "What-if North", created
+    # The copy report is the dialog's evidence that the schedule really moved.
+    assert created["copy"]["activities"] >= 1, created["copy"]
+
+    status, listed = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "reflections"), cookie=owner
+    )
+    assert status == 200, listed
+    assert listed["kind"] == "scenario_reflection_list", listed
+    assert listed["source"]["project_id"] == SOURCE, listed
+    assert all(record["status"] == "open" for record in listed["reflections"]), listed
+    assert created["scenario"]["project_id"] in [
+        record["project_id"] for record in listed["reflections"]
+    ], listed
+
+
+def test_the_create_route_refuses_a_taken_id_a_bad_field_and_a_missing_project(runtime) -> None:
+    """The create dialog's failure paths: a taken id, a malformed field, a foreign project."""
+
+    owner = _session(runtime, OWNER)
+    status, created = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": "preview-rps-01-R-taken"},
+        cookie=owner,
+    )
+    assert status == 201, created
+    taken = created["scenario"]["project_id"]
+
+    # The same explicit id cannot be taken twice: the second create collides with the
+    # project the first one made.
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": taken},
+        cookie=owner,
+    )
+    assert status == 409, body
+    assert body["code"] == "SCENARIO_REFLECTION_ALREADY_EXISTS", body
+
+    # The source itself can never become its own reflection (p.19: it is a copy).
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": SOURCE},
+        cookie=owner,
+    )
+    assert status == 409, body
+    assert body["code"] == "SCENARIO_SELF_REFERENCE", body
+
+    # A malformed dialog field is a request problem, not a silent rename.
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"name": 7},
+        cookie=owner,
+    )
+    assert status == 400, body
+    assert body["code"] == "REQUEST_BODY_FIELD_INVALID", body
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"observer": True},
+        cookie=owner,
+    )
+    assert status == 400, body
+    assert body["code"] == "REQUEST_BODY_FIELD_UNKNOWN", body
+
+    # An unknown project keeps the product's no-existence-leak answer (403), the same
+    # code and status project_lifecycle_routes answers the lifecycle refusal with.
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path("no-such-project", "reflections"),
+        body={},
+        cookie=owner,
+    )
+    assert status == 403, body
+    assert body["code"] == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED", body
+
+
+def test_the_preview_route_returns_the_grid_and_writes_nothing(runtime) -> None:
+    """p.21 previews before it merges: the grid, the plan, and no source change."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, activity_id = _reflection(runtime, owner)
+    assert _duration(runtime, SOURCE, activity_id) == Decimal("21"), activity_id
+    assert _duration(runtime, reflection_id, activity_id) == Decimal("8")
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={"options": {"baseline_copy": True}},
+        cookie=owner,
+    )
+    assert status == 200, body
+    assert body["outcome"] == "preview", body
+    assert body["dry_run"] is True and body["applied"] is False, body
+    assert body["writes"] == 0 and body["records"] == [], body
+    assert body["counts"]["operations"] == 0, body
+    assert body["selection"]["selection_mode"] == "default", body
+    # The baseline is named, not captured (DEC-010).
+    assert body["baseline"]["requested"] is True, body["baseline"]
+    assert body["baseline"]["created"] is False, body["baseline"]
+    assert body["baseline"]["would_create"] is True, body["baseline"]
+    assert body["baseline"]["baseline_id"] == "B1", body["baseline"]
+    assert body["baseline"]["name"].endswith(" - B1"), body["baseline"]
+    assert "preview only" in body["baseline"]["reason"], body["baseline"]
+    assert _baseline_names(runtime, SOURCE) == [], _baseline_names(runtime, SOURCE)
+
+    lines = body["grid"]
+    assert lines, body
+    edited = [item for item in lines if item["field"] == "duration_value"]
+    assert edited, [item["field"] for item in lines]
+    line = edited[0]
+    # Help's four dialog columns, named as the reference names them (p.112-113).
+    assert {"status", "field", "value_before_merging", "value_after_merging"} <= set(line)
+    assert line["status"] in {"Added", "Updated", "Not in Reflection", "Duplicate Record"}, line
+    assert line["marked"] is True and line["will_apply"] is True, line
+    assert line["value_after_merging"] == "8", line
+    assert line["value_before_merging"] == "21", line
+    assert all(
+        item["marked"] is False for item in lines if not item["merge_selectable"]
+    ), lines
+    # p.24: scheduling date fields stay out of the grid; the apply lists them by name.
+    applied_dates = {item.split(".", 1)[1] for item in body["scheduling_fields_applied"]}
+    assert not ({item["field"] for item in lines} & applied_dates), lines
+
+    # Nothing moved in the source: the preview is read-only (CMP-01 §217).
+    assert _duration(runtime, SOURCE, activity_id) == Decimal("21"), activity_id
+    status, history = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "merge/history"), cookie=owner
+    )
+    assert status == 200, history
+    assert history["merges"] == [], history
+
+
+def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
+    """Apply writes through the P6 boundaries; the journal is the merge log (p.24)."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    _seed_cost_currency(runtime, owner, SOURCE)
+
+    status, preview = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={"options": {"baseline_copy": True}},
+        cookie=owner,
+    )
+    assert status == 200, preview
+    activity_id = preview["grid"][0]["activity_id"]
+
+    status, applied = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge"),
+        body={"run_id": preview["run_id"], "options": {"baseline_copy": True}},
+        cookie=owner,
+    )
+    assert status == 200, applied
+    assert applied["outcome"] == "applied" and applied["dry_run"] is False, applied
+    assert applied["atomic"] is True, applied
+    assert applied["writes"] == len(applied["records"]), applied
+    assert applied["run_id"] == preview["run_id"], applied
+    assert applied["merge_id"], applied
+    assert applied["baseline"]["created"] is True, applied["baseline"]
+    assert applied["baseline"]["name"] in _baseline_names(runtime, SOURCE), (
+        _baseline_names(runtime, SOURCE)
+    )
+    assert _duration(runtime, SOURCE, activity_id) == Decimal("8"), (
+        activity_id,
+        _duration(runtime, SOURCE, activity_id),
+    )
+
+    status, history = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "merge/history"), cookie=owner
+    )
+    assert status == 200, history
+    assert [item["outcome"] for item in history["merges"]] == ["applied"], history
+    logged = history["merges"][0]
+    assert logged["run_id"] == preview["run_id"], logged
+    assert logged["detail"]["atomic"] is True, logged
+    assert logged["detail"]["records"], logged
+    assert logged["source_project_id"] == SOURCE, logged
+
+    # A second merge of the same reflection is refused, not re-derived (DEC-008).
+    status, body = _request(
+        runtime.app, "POST", _scenario_path(reflection_id, "merge"), body={}, cookie=owner
+    )
+    assert status == 409, body
+    assert body["code"] == "SCENARIO_ALREADY_MERGED", body
+    status, history = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "merge/history"), cookie=owner
+    )
+    assert [item["outcome"] for item in history["merges"]] == ["applied"], history
+
+
+def test_a_planner_is_refused_and_the_platform_owner_is_not(runtime) -> None:
+    """p.21/p.24 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    planner_id = f"scenario-planner-{reflection_id}"
+    planner_user = DemoUser(
+        planner_id, PLANNER.label_en, PLANNER.label_fa, "planner", PLANNER.roles
+    )
+    runtime.store.add_members(PREVIEW_TENANT_ID, SOURCE, [planner_id])
+    runtime.store.add_members(PREVIEW_TENANT_ID, reflection_id, [planner_id])
+    planner = _session(runtime, planner_user)
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={},
+        cookie=planner,
+    )
+    assert status == 403, body
+    assert body["code"] == "SCENARIO_SUPERUSER_REQUIRED", body
+    assert "superuser" in body["message"], body
+
+    # Reading the link is not the gated step, so the same session still sees the row.
+    status, read = _request(
+        runtime.app, "GET", _scenario_path(reflection_id), cookie=planner
+    )
+    assert status == 200, read
+
+    # And the owner — who holds no project grant beyond what the model already expands
+    # for global_admin — gets the grid (Invariant 1).
+    status, preview = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={},
+        cookie=owner,
+    )
+    assert status == 200, preview
+    assert preview["grid"], preview
+
+
+def test_a_stale_run_id_is_refused_and_the_recomputed_one_accepted(runtime) -> None:
+    """The dialog sends the run it showed; a moved grid must not be applied blind."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    status, preview = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={},
+        cookie=owner,
+    )
+    assert status == 200, preview
+
+    # The reflection moves again after the grid was shown.
+    _edit_activity(runtime, owner, reflection_id, duration="13")
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge"),
+        body={"run_id": preview["run_id"]},
+        cookie=owner,
+    )
+    assert status == 409, body
+    assert body["code"] == "SCENARIO_RUN_STALE", body
+    assert body["detail"]["run_id"] == preview["run_id"], body
+    recomputed = body["detail"]["recomputed_run_id"]
+    assert recomputed, body
+
+    status, applied = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge"),
+        body={"run_id": recomputed},
+        cookie=owner,
+    )
+    assert status == 200, applied
+    assert applied["outcome"] == "applied", applied
+
+
+def test_an_unauthenticated_call_never_reaches_the_merge_service(runtime) -> None:
+    """No cookie is 401, an unknown cookie is 401; neither can plan a write."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    status, body = _request(
+        runtime.app, "POST", _scenario_path(reflection_id, "merge"), body={}
+    )
+    assert status == 401, body
+    assert body["code"] == "SESSION_REQUIRED", body
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={},
+        cookie="not-a-session",
+    )
+    assert status == 401, body
+    assert body["code"] == "SESSION_INVALID", body
+
+    status, body = _request(runtime.app, "GET", _scenario_path(reflection_id))
+    assert status == 401, body
+
+
+def test_an_unsupported_dialog_option_is_refused_with_its_reason(runtime) -> None:
+    """DEC-003/DEC-004: the .xer and delete/replace boxes are refused, not faked."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    for option in ("xer_backup", "delete_reflection", "replace_reflection"):
+        status, body = _request(
+            runtime.app,
+            "POST",
+            _scenario_path(reflection_id, "merge/preview"),
+            body={"options": {option: True}},
+            cookie=owner,
+        )
+        assert status == 400, (option, body)
+        assert body["code"] == "SCENARIO_OPTION_UNSUPPORTED", (option, body)
+        assert body["detail"]["reason"], body
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge"),
+        body={"options": {"nonsense": True}},
+        cookie=owner,
+    )
+    assert status == 400, body
+    assert body["code"] == "SCENARIO_OPTION_UNKNOWN", body
+
+
+def test_the_dialogs_currency_option_reaches_the_preview_and_a_refused_capture_is_409(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """DEC-012 over HTTP, on a runtime of its own so the shared state cannot leak.
+
+    The preview echoes the offered currency; the apply on a source whose cost rows hold
+    none is refused with the capture boundary's own code at 409 — a precondition the user
+    can act on — and leaves no baseline, no journal entry and no source write behind.
+    """
+
+    stack = open_preview_runtime(
+        tmp_path_factory.mktemp("scenario-currency") / "preview.sqlite3", reset=True
+    )
+    try:
+        owner = _session(stack, OWNER)
+        reflection_id, _ = _reflection(stack, owner)
+
+        status, body = _request(
+            stack.app,
+            "POST",
+            _scenario_path(reflection_id, "merge/preview"),
+            body={"options": {"baseline_copy": True, "baseline_currency": "USD"}},
+            cookie=owner,
+        )
+        assert status == 200, body
+        assert body["baseline"]["currency"] == "USD", body["baseline"]
+
+        status, body = _request(
+            stack.app,
+            "POST",
+            _scenario_path(reflection_id, "merge/preview"),
+            body={"options": {"baseline_copy": True, "baseline_currency": "usd"}},
+            cookie=owner,
+        )
+        assert status == 400, body
+        assert body["code"] == "SCENARIO_OPTION_INVALID", body
+        assert body["detail"]["option"] == "baseline_currency", body
+
+        status, body = _request(
+            stack.app,
+            "POST",
+            _scenario_path(reflection_id, "merge"),
+            body={"options": {"baseline_copy": True}},
+            cookie=owner,
+        )
+        assert status == 409, body
+        assert body["code"] == "SCENARIO_BASELINE_COPY_REFUSED", body
+        assert body["detail"]["capture_code"] == "BASELINE_CAPTURE_CURRENCY_REQUIRED", body
+        assert _baseline_names(stack, SOURCE) == [], _baseline_names(stack, SOURCE)
+        status, history = _request(
+            stack.app, "GET", _scenario_path(reflection_id, "merge/history"), cookie=owner
+        )
+        assert status == 200, history
+        assert history["merges"] == [], history
+    finally:
+        stack.connection.close()
+
+
+def test_the_middleware_leaves_every_other_route_untouched(runtime) -> None:
+    """Mounting in front must not disturb the lifecycle or knowledge surfaces."""
+
+    owner = _session(runtime, OWNER)
+
+    status, body = _request(runtime.app, "GET", f"/api/projects/{SOURCE}", cookie=owner)
+    assert status == 200, body
+    assert body["project"]["project_id"] == SOURCE, body
+
+    status, body = _request(
+        runtime.app, "GET", f"/api/projects/{SOURCE}/knowledge", cookie=owner
+    )
+    assert status == 200, body
+
+    reflection_id, _ = _reflection(runtime, owner)
+    status, body = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "merge"), cookie=owner
+    )
+    assert status == 405, body
+    assert body["code"] == "METHOD_NOT_ALLOWED", body
+
+    status, body = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "merge/history/extra"),
+        cookie=owner,
+    )
+    assert status == 404, body
+    assert body["code"] == "ROUTE_NOT_FOUND", body

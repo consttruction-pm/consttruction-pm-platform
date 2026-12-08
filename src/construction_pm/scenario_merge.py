@@ -1,0 +1,1918 @@
+"""Scenario Merge: applying the selected reflection changes to the source project.
+
+Authority: Help G57535-02 (v26) — *Merging a Reflection with the Source project*
+(printed p.21-22 of 61, corpus lines 15456-15572), the *Preview Changes to Project
+dialog box* reference (printed p.112-114 of 187, corpus lines 33836-33902) and the
+reflection FAQ (printed p.24 of 61, corpus lines 15671-15703). Where the Help is
+silent the behaviour is provisional and is recorded in
+``docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md`` (DEC-003..DEC-011), not
+invented here.
+
+What the documented dialog demands of this service:
+
+* **Preview first** (p.21: "ready to either preview and/or merge selected changes").
+  ``merge(..., dry_run=True)`` runs every gate, the comparison and the plan, and stops
+  at the first write: it returns the dialog grid, the planned operations and the
+  baseline the apply *would* name. Refusals are identical, because a preview that
+  accepted an option the merge rejects would mislead (DEC-010).
+
+* **Selection** (p.21, p.113). Check boxes exist "for activity rows", the default is
+  that every changed activity is marked, and ``Select All``/``Clear All`` move the
+  whole set. Selection is therefore a set of activity ids; a row that is not
+  activity-banded (the Project band, a WBS element, a milestone) has nothing to mark
+  and is reported under ``not_applied`` with the reason instead of being merged
+  silently (DEC-005).
+* **Refusals** (p.21 note, p.24 FAQ). The merge needs project-superuser access to
+  *both* the reflection and the source, and it is disabled when the source is checked
+  out — by anyone — or when either project is opened in Exclusive mode by another
+  user. :mod:`construction_pm.project_checkout` models only the checkout lease, so the
+  exclusive-open half cannot be observed here; that gap is disclosed rather than
+  guessed around (DEC-006).
+* **Atomicity.** A merge is one operation on many records, so every write runs inside
+  one ``TransactionManager`` transaction and a failure rolls the source back and
+  journals the attempt as ``failed`` — the Help's own failure answer is "the merge
+  process failed" plus a log (p.24), not a half-applied project (DEC-008).
+* **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
+  baseline`` creates a baseline *in the source project* named after the project with
+  ``- Bx`` appended, ``x`` incremented, through the real
+  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The
+  ``.xer`` half is refused, not faked (DEC-004).
+* **After merging** (p.22, p.113-114). ``Keep reflection`` is the supported outcome.
+  ``Delete reflection`` and ``Replace reflection`` both need a project delete that
+  ``src/construction_pm`` does not have, so they are refused (DEC-003).
+* **What a merge does not do** (p.113, p.22, p.24). Activities, WBS elements and the
+  other listed elements are *not* deleted from the source when they are missing from
+  the reflection — "you will have to manually delete them from the source project" —
+  Risks are not merged, and a Duplicate Record is not resolved automatically. Those
+  rows come back in ``manual_deletion_required`` / ``not_applied``.
+* **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+  source rather than an update. That falls out of the difference contract for free:
+  :mod:`scenario_diff` matches copied ids, so a renamed id is one Added row plus one
+  Not in Reflection row, and the merge creates the id the reflection holds while the
+  old source id stays — "two activities, A1000 and A1005, which are identical except
+  for the Activity ID".
+
+Writes go through the same application boundaries the product routes use
+(:class:`~construction_pm.p6_activity_master_api.P6ActivityMasterAPI`,
+:class:`~construction_pm.p6_relationship_api.P6RelationshipAPI`), each with the
+record's own ``record_revision`` as the optimistic-lock guard, so coarse permissions,
+checkout ownership and the relationship cycle check apply to a merge exactly as they
+apply to a hand edit. This module never writes a row directly.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field, fields, replace
+from datetime import datetime
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+from .activity_master_repository import ActivityMaster, ActivityMasterRepository
+from .application.authorization import (
+    AuthorizationContext,
+    AuthorizationPolicy,
+    Permission,
+)
+from .application.project_lifecycle import ProjectLifecycleService, ProjectSummary
+from .backend_p0.models import BackendScope
+from .p6_activity_master_api import P6ActivityMasterAPI
+from .p6_baseline_capture_api import P6BaselineCaptureAPI
+from .p6_relationship_api import P6RelationshipAPI
+from .preview.storage import utc_now
+from .project_checkout import ProjectCheckoutLease
+from .relationship_master_repository import RelationshipMaster
+from .scenario_api import ScenarioError, session_of
+from .scenario_diff import (
+    DOMAIN_ACTIVITIES,
+    DOMAIN_MILESTONES,
+    DOMAIN_PROJECT,
+    DOMAIN_RELATIONSHIPS,
+    DOMAIN_WBS,
+    GROUP_BY_ACTIVITY,
+    STATUS_ADDED,
+    STATUS_DUPLICATE_RECORD,
+    STATUS_NOT_IN_REFLECTION,
+    STATUS_UPDATED,
+    ScenarioDifferenceService,
+    _project_root,
+)
+from .scenario_repository import (
+    RUN_DIFFERENCE,
+    SCENARIO_OPEN,
+    ScenarioMergeJournal,
+    ScenarioRecord,
+    ScenarioRepository,
+    payload_digest,
+)
+from .wbs_master_repository import WBSMasterRepository
+
+
+MERGE_SERVICE_VERSION = "scenario-merge.v1"
+
+# The "After merging" radio group (p.22, p.113-114).
+AFTER_KEEP = "keep"
+AFTER_DELETE = "delete"
+AFTER_REPLACE = "replace"
+AFTER_MERGING_VALUES = (AFTER_KEEP, AFTER_DELETE, AFTER_REPLACE)
+
+SUPPORTED_MERGE_OPTIONS = (
+    "baseline_copy",
+    "baseline_name",
+    "baseline_currency",
+    "after_merging",
+)
+
+# The capture boundary's own currency rule (``P6Baseline*`` models reject anything
+# else), stated here so a bad option is refused as an option rather than as a
+# baseline failure.
+_CURRENCY_CODE = re.compile(r"[A-Z]{3}")
+
+# Shared by the two "After merging" outcomes this release cannot honour.
+PROJECT_DELETE_REASON = (
+    "DEC-003: no repository in src/construction_pm deletes a project together with its "
+    "schedule rows, so a reflection cannot be removed from the EPS"
+)
+
+# The capture boundary's documented preconditions (``p6_baseline_capture``): each names a
+# project state the caller can change, so the merge reports it as a refusal rather than
+# pretending a write was attempted. Anything outside this set is an unexpected failure.
+_CAPTURE_PRECONDITIONS = frozenset(
+    {
+        "BASELINE_CAPTURE_CURRENCY_REQUIRED",
+        "BASELINE_CAPTURE_CURRENCY_AMBIGUOUS",
+        "BASELINE_CAPTURE_CURRENCY_MISMATCH",
+        "BASELINE_CAPTURE_STALE_REVISION",
+        "BASELINE_CAPTURE_TARGET_EXISTS",
+        "BASELINE_CAPTURE_SCHEDULE_EMPTY",
+        "BASELINE_CAPTURE_SCHEDULE_SNAPSHOT_MISSING",
+        "BASELINE_CAPTURE_NO_MEASURABLE_ACTIVITIES",
+    }
+)
+
+# Dialog controls this release cannot honour. Each reason names the missing surface
+# (and the register entry) instead of quietly doing nothing, which is what would make
+# a user believe a rollback path exists when it does not.
+UNSUPPORTED_MERGE_OPTIONS: dict[str, str] = {
+    "xer_backup": "DEC-004: the interchange API exports caller-supplied rows, so no "
+    "one-call .xer backup of a stored project exists",
+    "delete_reflection": PROJECT_DELETE_REASON,
+    "replace_reflection": "DEC-003: replacing a reflection starts by removing it, "
+    "which the project store cannot do",
+}
+
+# Help p.113 names the element kinds a merge never deletes from the source. They are
+# reported for manual deletion instead. Relationships are deliberately absent from the
+# Help's list, which is why their removal *is* applied (DEC-007).
+NON_DELETABLE_DOMAINS = (DOMAIN_ACTIVITIES, DOMAIN_WBS, DOMAIN_MILESTONES, DOMAIN_PROJECT)
+
+MANUAL_DELETION_REASON = (
+    "merging will not necessarily remove items from the source project that were "
+    "deleted from the reflection; Activities, WBS elements and the other listed "
+    "elements have to be deleted from the source by hand (G57535-02 p.113)"
+)
+BAND_WITHOUT_CHECKBOX_REASON = (
+    "the Merge column marks activity rows only, so a project, WBS or milestone "
+    "change is displayed but not merged (G57535-02 p.21, p.112)"
+)
+DUPLICATE_REASON = (
+    "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)"
+)
+
+# Fields a merge may copy. ``scope`` is the destination project's identity and
+# ``record_revision``/the entity id are the optimistic lock and the identity; none of
+# them is data the reflection "changed".
+_ACTIVITY_FIELDS = frozenset(
+    meta.name for meta in fields(ActivityMaster)
+) - {"scope", "record_revision", "activity_id"}
+_RELATIONSHIP_FIELDS = frozenset(
+    meta.name for meta in fields(RelationshipMaster)
+) - {"scope", "record_revision", "relationship_id"}
+
+# Apply order: the records other rows reference first, then logic, then removals.
+_OP_ORDER = {
+    "activity.create": 0,
+    "activity.update": 1,
+    "relationship.update": 2,
+    "relationship.create": 3,
+    "relationship.delete": 4,
+}
+
+
+@dataclass(frozen=True)
+class MergeOperation:
+    """One record write the merge will perform, already validated.
+
+    ``payload`` is the full record to store (built from the destination row plus the
+    merged fields), so the P6 boundary receives the same shape a hand edit sends.
+    """
+
+    kind: str
+    domain: str
+    entity_id: str
+    activity_id: str
+    fields: tuple[str, ...]
+    payload: Any
+    expected_revision: int | None
+    # Every write targets the source project; a delete has no payload to carry it.
+    scope: BackendScope
+
+    def as_dict(self, *, before: int | None, after: int | None) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "domain": self.domain,
+            "entity_id": self.entity_id,
+            "activity_id": self.activity_id,
+            "fields": list(self.fields),
+            "record_revision_before": before,
+            "record_revision_after": after,
+        }
+
+
+@dataclass
+class MergePlan:
+    """Everything one merge decision produced, applied or not."""
+
+    mode: str = "default"
+    marked: tuple[str, ...] = ()
+    operations: list[MergeOperation] = field(default_factory=list)
+    not_applied: list[dict[str, Any]] = field(default_factory=list)
+    manual_deletions: list[dict[str, Any]] = field(default_factory=list)
+    scheduling_fields: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "selection_mode": self.mode,
+            "marked_activity_ids": list(self.marked),
+            "operations": [item.kind for item in self.operations],
+            "not_applied": list(self.not_applied),
+            "manual_deletion_required": list(self.manual_deletions),
+        }
+
+
+class ScenarioMergeService:
+    """Merge selected reflection changes into the source project, atomically.
+
+    The service owns no data: the difference comes from
+    :class:`~construction_pm.scenario_diff.ScenarioDifferenceService` (its contract is
+    unchanged — merge is a consumer), the writes go through the P6 application
+    boundaries, and the outcome lands in the append-only ``scenario_merge`` journal.
+    """
+
+    def __init__(
+        self,
+        *,
+        lifecycle: ProjectLifecycleService,
+        scenarios: ScenarioRepository,
+        differences: ScenarioDifferenceService,
+        activities: ActivityMasterRepository,
+        relationships: Any,
+        wbs: WBSMasterRepository,
+        baselines: Any,
+        transactions: Any,
+        policy: AuthorizationPolicy,
+        checkout_lease: ProjectCheckoutLease | None = None,
+        baseline_capture: P6BaselineCaptureAPI | None = None,
+        activity_api: P6ActivityMasterAPI | None = None,
+        relationship_api: P6RelationshipAPI | None = None,
+        clock: Callable[[], datetime] = utc_now,
+        audit: Any | None = None,
+    ) -> None:
+        self._lifecycle = lifecycle
+        self._scenarios = scenarios
+        self._differences = differences
+        self._activities = activities
+        self._relationships = relationships
+        self._wbs = wbs
+        self._baselines = baselines
+        # Required: a merge without one transaction boundary could leave the source
+        # half-changed, which the Help never offers as an outcome.
+        self._transactions = transactions
+        self._policy = policy
+        self._lease = checkout_lease
+        self._baseline_capture = baseline_capture
+        # The real P6 boundaries, constructed over the same repositories when the
+        # composition does not hand them in.
+        self._activity_api = activity_api or P6ActivityMasterAPI(
+            repository=activities, authorization_policy=policy, checkout_lease=checkout_lease
+        )
+        self._relationship_api = relationship_api or P6RelationshipAPI(
+            repository=relationships,
+            authorization_policy=policy,
+            activity_repository=activities,
+            checkout_lease=checkout_lease,
+        )
+        self._clock = clock
+        self._audit = audit
+
+    # ------------------------------------------------------------------- public
+
+    def merge(
+        self,
+        session_id: str,
+        reflection_project_id: str,
+        *,
+        selection: Mapping[str, Any] | Sequence[str] | None = None,
+        options: Mapping[str, Any] | None = None,
+        run_id: str | None = None,
+        now: datetime | None = None,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Apply the marked reflection changes to the source project.
+
+        ``selection`` is the state of the Merge column: ``None`` takes the documented
+        default (every changed activity marked), ``{"mode": "all"|"none"}`` is
+        Select All/Clear All, and ``{"activity_ids": [...]}`` (or a plain list) marks
+        exactly those activities. ``options`` carries the dialog's *Prior to merging*
+        and *After merging* groups.
+
+        ``dry_run`` is the dialog's Preview step: the same gates, the same grid and the
+        same plan are produced, and nothing is written (Help p.21 splits the step into
+        "preview and/or merge selected changes", and CMP-01 §217 keeps a comparison
+        read-only). The returned ``run_id`` is the one the apply call has to send back,
+        so a preview is what makes the stale-run guard reachable from the UI.
+        """
+
+        moment = self._now(now)
+        options = dict(options or {})
+        self._reject_unsupported_options(options)
+        after_merging = self._after_merging(options)
+
+        reflection = self._readable(session_id, reflection_project_id, now=moment)
+        record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
+        if record is None:
+            # p.24: the menu is hidden unless the project carries a source link and a
+            # what-if status. The link is the observable half of that test.
+            raise ScenarioError("SCENARIO_NOT_A_REFLECTION", reflection.project_id)
+        if record.status != SCENARIO_OPEN:
+            # A second merge is refused rather than silently re-run: the caller has to
+            # look at the journal to see what was already applied (DEC-008).
+            raise self._already_merged(record)
+        source = self._readable(session_id, record.source_project_id, now=moment)
+        if source.tenant_id != record.source_tenant_id:
+            raise ScenarioError("SCENARIO_CROSS_TENANT_LINK").with_detail(
+                source_tenant_id=record.source_tenant_id,
+                reflection_tenant_id=reflection.tenant_id,
+            )
+
+        session = session_of(self._lifecycle, session_id, now=moment)
+        actor = session.user_id
+        source_scope = BackendScope(source.tenant_id, source.project_id, source.revision)
+        reflection_scope = BackendScope(
+            reflection.tenant_id, reflection.project_id, reflection.revision
+        )
+        source_auth = self._auth_context(source_scope, session.user_id, session.roles)
+        reflection_auth = self._auth_context(reflection_scope, session.user_id, session.roles)
+
+        # "You will also need superuser access to the source project" (p.21) — and the
+        # FAQ disables the menu when "You do not have super user privileges to both the
+        # source project and the reflection" (p.24). The unified Engineering model
+        # expresses a project superuser as the project-admin grant, and the platform
+        # owner already holds it in every project (DEC-006).
+        self._require_superuser_on_both(
+            source_auth=source_auth, reflection_auth=reflection_auth, actor=actor,
+            source=source, reflection=reflection, tenant_id=record.tenant_id,
+        )
+        # The source may not be checked out at all (p.21 "nor can it be checked out",
+        # p.24 "The source project has been checked out"), which is stricter than the
+        # write-ownership rule the P6 boundaries apply.
+        self._require_free_of_checkout(
+            actor=actor, source_scope=source_scope, reflection_scope=reflection_scope,
+            record=record, tenant_id=record.tenant_id,
+        )
+
+        # Recompute at the current revisions: the merge applies what the data says now,
+        # and a caller that marked an earlier grid gets the stale-run refusal below.
+        difference = self._differences.compare(
+            session_id,
+            reflection_project_id,
+            group_by=GROUP_BY_ACTIVITY,
+            persist=True,
+            now=moment,
+        )
+        rows = list(difference["result"]["differences"])
+        if not rows:
+            # p.21: "If there are any changes to merge, the system responds by
+            # displaying the Preview Changes to Project dialog box."
+            raise ScenarioError(
+                "SCENARIO_NOTHING_TO_MERGE",
+                "the reflection holds no change against the source project",
+            ).with_detail(
+                run_id=difference["run"]["run_id"],
+                source_revision=source.revision,
+                reflection_revision=reflection.revision,
+            )
+        marked_run_id, applied_run_id = self._guard_stale_run(
+            requested_run_id=run_id,
+            stored_run=self._scenarios.get_run(record.tenant_id, run_id) if run_id else None,
+            fresh=difference,
+            record=record,
+        )
+
+        plan = self._plan(
+            rows=rows,
+            selection=selection,
+            source_scope=source_scope,
+            reflection_scope=reflection_scope,
+        )
+        self._validate_plan(plan, source_scope=source_scope)
+
+        if dry_run:
+            # The Preview step has to predict the apply, refusals included, so it runs
+            # every gate above and stops at the first write. The baseline block says
+            # what *would* be created instead of creating it (DEC-010).
+            baseline = self._preview_baseline(
+                options=options, source=source, source_scope=source_scope,
+                reflection=reflection,
+            )
+            return self._response(
+                record=record, source=source, reflection=reflection, plan=plan,
+                operations=[], baseline=baseline, after_merging=after_merging,
+                warnings=self._warnings(plan, baseline=baseline, dry_run=True),
+                difference=difference, applied_run_id=applied_run_id,
+                marked_run_id=marked_run_id, rows=rows, dry_run=True,
+            )
+
+        baseline = self._capture_baseline(
+            options=options, source=source, source_scope=source_scope,
+            source_auth=source_auth, reflection=reflection,
+        )
+
+        warnings = self._warnings(plan, baseline=baseline)
+        records = self._apply(
+            plan,
+            session_id=session_id,
+            source_auth=source_auth,
+            record=record,
+            source=source,
+            reflection=reflection,
+            applied_run_id=applied_run_id,
+            marked_run_id=marked_run_id,
+            difference=difference,
+            baseline=baseline,
+            after_merging=after_merging,
+            warnings=warnings,
+            moment=moment,
+        )
+        return self._response(
+            record=record, source=source, reflection=reflection, plan=plan,
+            operations=records, baseline=baseline, after_merging=after_merging,
+            warnings=warnings, difference=difference, applied_run_id=applied_run_id,
+            marked_run_id=marked_run_id, rows=rows,
+        )
+
+    def merge_history(
+        self, session_id: str, reflection_project_id: str, *, now: datetime | None = None
+    ) -> dict[str, Any]:
+        """Every merge attempt recorded for one reflection, oldest first.
+
+        Reading the journal is the equivalent of the Help's "review the merge log":
+        it shows what a merge applied and what it left for the user to do by hand.
+        """
+
+        moment = self._now(now)
+        reflection = self._readable(session_id, reflection_project_id, now=moment)
+        record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
+        if record is None:
+            raise ScenarioError("SCENARIO_NOT_A_REFLECTION", reflection.project_id)
+        journals = self._scenarios.list_merges(record.tenant_id, record.project_id)
+        return {
+            "contract_version": MERGE_SERVICE_VERSION,
+            "kind": "scenario_merge_history",
+            "scenario": record.as_dict(),
+            "merges": tuple(self._journal_dict(item) for item in journals),
+        }
+
+    # -------------------------------------------------------------- authorisation
+
+    def _auth_context(
+        self, scope: BackendScope, user_id: str, roles: frozenset[str]
+    ) -> AuthorizationContext:
+        return AuthorizationContext(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            user_id=user_id,
+            roles=roles,
+        )
+
+    def _require_superuser_on_both(
+        self,
+        *,
+        source_auth: AuthorizationContext,
+        reflection_auth: AuthorizationContext,
+        actor: str,
+        source: ProjectSummary,
+        reflection: ProjectSummary,
+        tenant_id: str,
+    ) -> None:
+        missing = [
+            role_name
+            for role_name, context in (("source", source_auth), ("reflection", reflection_auth))
+            if not self._policy.is_allowed(context, Permission.PROJECT_ADMIN)
+        ]
+        if not missing:
+            return
+        self._record_audit(
+            tenant_id=tenant_id,
+            project_id=reflection.project_id,
+            actor_user_id=actor,
+            action="scenario.merge.refused",
+            detail={
+                "reason": "SCENARIO_SUPERUSER_REQUIRED",
+                "source_project_id": source.project_id,
+                "missing_on": tuple(missing),
+            },
+        )
+        raise ScenarioError(
+            "SCENARIO_SUPERUSER_REQUIRED",
+            "project superuser access is required for both the reflection and the "
+            "source project (G57535-02 p.21, p.24)",
+        ).with_detail(missing_on=tuple(missing), source_project_id=source.project_id)
+
+    def _require_free_of_checkout(
+        self,
+        *,
+        actor: str,
+        source_scope: BackendScope,
+        reflection_scope: BackendScope,
+        record: ScenarioRecord,
+        tenant_id: str,
+    ) -> None:
+        holders: dict[str, str] = {}
+        if self._lease is not None:
+            source_holder = self._lease.checked_out_by(source_scope)
+            if source_holder is not None:
+                # Any holder blocks a merge, including the actor's own session (p.24).
+                holders["source"] = source_holder
+            reflection_holder = self._lease.checked_out_by(reflection_scope)
+            if reflection_holder is not None and reflection_holder != actor:
+                # The Help's reflection condition is "opened in Exclusive mode by
+                # another user"; the lease is the closest observable state here.
+                holders["reflection"] = reflection_holder
+        if not holders:
+            return
+        self._record_audit(
+            tenant_id=tenant_id,
+            project_id=record.project_id,
+            actor_user_id=actor,
+            action="scenario.merge.refused",
+            detail={"reason": "SCENARIO_SOURCE_CHECKED_OUT", "holders": dict(holders)},
+        )
+        raise ScenarioError(
+            "SCENARIO_SOURCE_CHECKED_OUT",
+            "the source project must not be checked out, and neither project may be "
+            "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.24)",
+        ).with_detail(holders=dict(holders))
+
+    # ------------------------------------------------------------------ selection
+
+    def _plan(
+        self,
+        *,
+        rows: list[dict[str, Any]],
+        selection: Mapping[str, Any] | Sequence[str] | None,
+        source_scope: BackendScope,
+        reflection_scope: BackendScope,
+    ) -> MergePlan:
+        """Turn the Merge column into record writes, refusing to guess the rest."""
+
+        marked, mode, ignored = self._resolve_selection(selection, rows)
+        plan = MergePlan(mode=mode, marked=marked, not_applied=list(ignored))
+        alias = self._root_alias(source_scope, reflection_scope)
+        source_activities = {
+            item.activity_id: item for item in self._activities.list(source_scope)
+        }
+        reflection_activities = {
+            item.activity_id: item for item in self._activities.list(reflection_scope)
+        }
+        source_relationships = {
+            item.relationship_id: item for item in self._relationships.list(source_scope)
+        }
+        reflection_relationships = {
+            item.relationship_id: item for item in self._relationships.list(reflection_scope)
+        }
+
+        for row in sorted(rows, key=lambda item: (item["domain"], item["entity_id"])):
+            status = row["status"]
+            activity_id = row.get("activity_id") or ""
+            if status == STATUS_DUPLICATE_RECORD:
+                plan.not_applied.append(self._skip(row, DUPLICATE_REASON))
+                continue
+            if not row["merge_selectable"]:
+                plan.not_applied.append(self._skip(row, BAND_WITHOUT_CHECKBOX_REASON))
+                continue
+            if activity_id not in marked:
+                # An unmarked band is the user's decision, not an omission.
+                plan.not_applied.append(
+                    self._skip(row, "the activity check box is cleared for this band")
+                )
+                continue
+            if status == STATUS_NOT_IN_REFLECTION:
+                if row["domain"] in NON_DELETABLE_DOMAINS:
+                    plan.manual_deletions.append(self._skip(row, MANUAL_DELETION_REASON))
+                    continue
+                relationship = source_relationships.get(row["entity_id"])
+                if relationship is None:
+                    plan.not_applied.append(
+                        self._skip(row, "the source relationship is no longer present")
+                    )
+                    continue
+                plan.operations.append(
+                    MergeOperation(
+                        kind="relationship.delete",
+                        domain=row["domain"],
+                        entity_id=row["entity_id"],
+                        activity_id=activity_id,
+                        # Nothing is copied: the record leaves the source project.
+                        fields=(),
+                        payload=None,
+                        expected_revision=relationship.record_revision,
+                        scope=source_scope,
+                    )
+                )
+                continue
+            if row["domain"] == DOMAIN_ACTIVITIES:
+                self._plan_activity(
+                    plan,
+                    row=row,
+                    status=status,
+                    source_scope=source_scope,
+                    alias=alias,
+                    source_activities=source_activities,
+                    reflection_activities=reflection_activities,
+                )
+            elif row["domain"] == DOMAIN_RELATIONSHIPS:
+                self._plan_relationship(
+                    plan,
+                    row=row,
+                    status=status,
+                    source_scope=source_scope,
+                    source_relationships=source_relationships,
+                    reflection_relationships=reflection_relationships,
+                )
+            else:
+                plan.not_applied.append(
+                    self._skip(row, f"{row['domain']} changes are not merged by id")
+                )
+
+        plan.operations.sort(
+            key=lambda op: (_OP_ORDER.get(op.kind, 9), op.domain, op.entity_id)
+        )
+        return plan
+
+    def _plan_activity(
+        self,
+        plan: MergePlan,
+        *,
+        row: dict[str, Any],
+        status: str,
+        source_scope: BackendScope,
+        alias: Mapping[str, str],
+        source_activities: Mapping[str, ActivityMaster],
+        reflection_activities: Mapping[str, ActivityMaster],
+    ) -> None:
+        activity_id = row["entity_id"]
+        reflection = reflection_activities.get(activity_id)
+        if reflection is None:
+            plan.not_applied.append(
+                self._skip(row, "the activity is no longer present in the reflection")
+            )
+            return
+        if status == STATUS_ADDED:
+            plan.operations.append(
+                MergeOperation(
+                    kind="activity.create",
+                    domain=DOMAIN_ACTIVITIES,
+                    entity_id=activity_id,
+                    activity_id=activity_id,
+                    fields=tuple(sorted(_ACTIVITY_FIELDS)),
+                    payload=replace(
+                        reflection,
+                        scope=source_scope,
+                        wbs_id=self._alias_wbs(reflection.wbs_id, alias),
+                        record_revision=0,
+                    ),
+                    expected_revision=None,
+                    scope=source_scope,
+                )
+            )
+            return
+        source = source_activities.get(activity_id)
+        if source is None:
+            plan.not_applied.append(
+                self._skip(row, "the activity is no longer present in the source project")
+            )
+            return
+        names = self._mergeable_fields(row, _ACTIVITY_FIELDS)
+        if not names:
+            plan.not_applied.append(
+                self._skip(row, "no mergeable field difference remains for this activity")
+            )
+            return
+        values: dict[str, Any] = {name: getattr(reflection, name) for name in names}
+        if "wbs_id" in values:
+            # ``scenario_diff`` reports a move with the WBS *code* as its display
+            # value; the stored row needs the element id, taken from the reflection
+            # record and folded back through the root alias.
+            values["wbs_id"] = self._alias_wbs(reflection.wbs_id, alias)
+        plan.operations.append(
+            MergeOperation(
+                kind="activity.update",
+                domain=DOMAIN_ACTIVITIES,
+                entity_id=activity_id,
+                activity_id=activity_id,
+                fields=names,
+                payload=replace(source, scope=source_scope, **values),
+                expected_revision=source.record_revision,
+                scope=source_scope,
+            )
+        )
+        hidden = [
+            detail["field"]
+            for detail in row["fields"]
+            if not detail.get("shown", True) and detail["field"] in names
+        ]
+        if hidden:
+            # p.24: "Scheduling related date fields are not shown in the preview but
+            # may be updated upon merging changes." They are applied because the value
+            # they hold in the reflection is the value the user edited, and the journal
+            # lists them so the grid's silence is not the merge's silence.
+            plan.scheduling_fields.extend(f"{activity_id}.{name}" for name in hidden)
+
+    def _plan_relationship(
+        self,
+        plan: MergePlan,
+        *,
+        row: dict[str, Any],
+        status: str,
+        source_scope: BackendScope,
+        source_relationships: Mapping[str, RelationshipMaster],
+        reflection_relationships: Mapping[str, RelationshipMaster],
+    ) -> None:
+        relationship_id = row["entity_id"]
+        reflection = reflection_relationships.get(relationship_id)
+        if reflection is None:
+            plan.not_applied.append(
+                self._skip(row, "the relationship is no longer present in the reflection")
+            )
+            return
+        if status == STATUS_ADDED:
+            plan.operations.append(
+                MergeOperation(
+                    kind="relationship.create",
+                    domain=DOMAIN_RELATIONSHIPS,
+                    entity_id=relationship_id,
+                    activity_id=row.get("activity_id") or "",
+                    fields=tuple(sorted(_RELATIONSHIP_FIELDS)),
+                    payload=replace(reflection, scope=source_scope, record_revision=0),
+                    expected_revision=None,
+                    scope=source_scope,
+                )
+            )
+            return
+        source = source_relationships.get(relationship_id)
+        if source is None:
+            plan.not_applied.append(
+                self._skip(row, "the relationship is no longer present in the source project")
+            )
+            return
+        names = self._mergeable_fields(row, _RELATIONSHIP_FIELDS)
+        if not names:
+            plan.not_applied.append(
+                self._skip(row, "no mergeable field difference remains for this relationship")
+            )
+            return
+        plan.operations.append(
+            MergeOperation(
+                kind="relationship.update",
+                domain=DOMAIN_RELATIONSHIPS,
+                entity_id=relationship_id,
+                activity_id=row.get("activity_id") or "",
+                fields=names,
+                payload=replace(
+                    source,
+                    scope=source_scope,
+                    **{name: getattr(reflection, name) for name in names},
+                ),
+                expected_revision=source.record_revision,
+                scope=source_scope,
+            )
+        )
+
+    def _resolve_selection(
+        self,
+        selection: Mapping[str, Any] | Sequence[str] | None,
+        rows: list[dict[str, Any]],
+    ) -> tuple[tuple[str, ...], str, list[dict[str, Any]]]:
+        """The Merge column as the dialog leaves it.
+
+        The valid universe is the activity-banded, merge-selectable rows: a cleared
+        band is honoured, an unknown id is refused, and nothing is applied to a band the
+        grid cannot mark.
+        """
+
+        mergeable = tuple(
+            sorted(
+                {
+                    row["activity_id"]
+                    for row in rows
+                    if row["merge_selectable"] and row.get("activity_id")
+                }
+            )
+        )
+        if selection is None:
+            # p.21: "By default, if there are any activities with changes, all activity
+            # check boxes will be marked."
+            if not mergeable:
+                raise ScenarioError("SCENARIO_SELECTION_EMPTY").with_detail(
+                    reason="no change in this difference set is merge-selectable",
+                    rows=len(rows),
+                )
+            return mergeable, "default", []
+        if isinstance(selection, Mapping):
+            unknown = sorted(set(selection) - {"mode", "activity_ids", "activities"})
+            if unknown:
+                raise ScenarioError("SCENARIO_SELECTION_UNKNOWN_FIELD").with_detail(
+                    field=tuple(unknown)
+                )
+            mode = selection.get("mode")
+            ids = selection.get("activity_ids", selection.get("activities"))
+            if mode is not None and ids is not None:
+                raise ScenarioError("SCENARIO_SELECTION_AMBIGUOUS").with_detail(
+                    reason="mode and activity_ids cannot both be given"
+                )
+            if mode is not None:
+                if mode not in ("all", "none"):
+                    raise ScenarioError("SCENARIO_SELECTION_MODE_UNKNOWN").with_detail(
+                        mode=mode, expected=("all", "none")
+                    )
+                if mode == "none":
+                    # Clear All followed by Merge Changes has nothing to apply; the
+                    # dialog's answer to that is Cancel, which leaves the source alone.
+                    raise ScenarioError("SCENARIO_SELECTION_EMPTY").with_detail(
+                        mode="none", mergeable=mergeable
+                    )
+                if not mergeable:
+                    raise ScenarioError("SCENARIO_SELECTION_EMPTY").with_detail(
+                        mode="all", reason="no merge-selectable row was found"
+                    )
+                return mergeable, "all", []
+            requested = self._id_tuple(ids)
+        else:
+            requested = self._id_tuple(selection)
+        if not requested:
+            raise ScenarioError("SCENARIO_SELECTION_EMPTY").with_detail(
+                mergeable=mergeable
+            )
+        invalid = [item for item in requested if item not in mergeable]
+        if invalid:
+            raise ScenarioError(
+                "SCENARIO_SELECTION_UNKNOWN_ACTIVITY",
+                "an activity id cannot be marked in the Merge column",
+            ).with_detail(requested=tuple(invalid), mergeable=mergeable)
+        return tuple(sorted(set(requested))), "explicit", []
+
+    @staticmethod
+    def _id_tuple(value: Any) -> tuple[str, ...]:
+        if value is None or isinstance(value, str):
+            raise ScenarioError("SCENARIO_SELECTION_INVALID").with_detail(
+                received=type(value).__name__
+            )
+        if not isinstance(value, (list, tuple, set, frozenset)):
+            raise ScenarioError("SCENARIO_SELECTION_INVALID").with_detail(
+                received=type(value).__name__
+            )
+        for item in value:
+            if not isinstance(item, str) or not item.strip():
+                raise ScenarioError("SCENARIO_SELECTION_INVALID").with_detail(
+                    received=repr(item)
+                )
+        return tuple(str(item).strip() for item in value)
+
+    @staticmethod
+    def _mergeable_fields(
+        row: dict[str, Any], allowed: frozenset[str]
+    ) -> tuple[str, ...]:
+        names = {
+            detail["field"]
+            for detail in row["fields"]
+            if detail["field"] in allowed
+        }
+        return tuple(sorted(names))
+
+    @staticmethod
+    def _skip(row: dict[str, Any], reason: str) -> dict[str, Any]:
+        return {
+            "domain": row["domain"],
+            "entity_id": row["entity_id"],
+            "activity_id": row.get("activity_id") or "",
+            "status": row["status"],
+            "help_status": row.get("help_status", ""),
+            "title": row.get("title", ""),
+            "reason": reason,
+        }
+
+    # ---------------------------------------------------------------- validation
+
+    def _validate_plan(self, plan: MergePlan, *, source_scope: BackendScope) -> None:
+        """Refuse a plan the source cannot hold, before a single row is written.
+
+        A merge writes activities and logic together, so a reflection-only WBS element
+        or an unmarked endpoint would otherwise fail half-way through the transaction
+        with a repository error that says nothing about the checkbox the user missed.
+        """
+
+        if not plan.operations:
+            raise ScenarioError(
+                "SCENARIO_NOTHING_TO_APPLY",
+                "the marked bands carry no change this merge can apply",
+            ).with_detail(
+                marked=list(plan.marked),
+                not_applied=list(plan.not_applied),
+                manual_deletion_required=list(plan.manual_deletions),
+            )
+        wbs_ids = {node.wbs_id for node in self._wbs.list(source_scope)}
+        activity_ids = {item.activity_id for item in self._activities.list(source_scope)}
+        for op in plan.operations:
+            if op.kind in ("activity.create", "activity.update"):
+                wbs_id = op.payload.wbs_id
+                if wbs_id is not None and wbs_id not in wbs_ids:
+                    raise ScenarioError(
+                        "SCENARIO_MERGE_WBS_REFERENCE_MISSING",
+                        "the reflection activity sits on a WBS element the source "
+                        "project does not have, and WBS changes carry no Merge check box",
+                    ).with_detail(
+                        activity_id=op.entity_id,
+                        wbs_id=wbs_id,
+                        reason=BAND_WITHOUT_CHECKBOX_REASON,
+                    )
+                activity_ids.add(op.entity_id)
+            else:
+                endpoints = sorted(
+                    {op.payload.predecessor_id, op.payload.successor_id}
+                    if op.payload is not None
+                    else set()
+                )
+                if not endpoints:
+                    continue
+                missing = [item for item in endpoints if item not in activity_ids]
+                if missing:
+                    raise ScenarioError(
+                        "SCENARIO_MERGE_ENDPOINT_MISSING",
+                        "a merged relationship would point at an activity the source "
+                        "project does not have",
+                    ).with_detail(
+                        relationship_id=op.entity_id,
+                        missing_activity_ids=tuple(missing),
+                        reason="mark the band of the added activity, or clear this "
+                        "relationship's activity band",
+                    )
+
+    # ------------------------------------------------------------------- baseline
+
+    def _baseline_request(
+        self, options: Mapping[str, Any]
+    ) -> tuple[bool, str | None, str | None]:
+        """The dialog's *Prior to merging* box, validated the same way in both passes.
+
+        Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
+        and the derived name but no currency field, while the platform's capture boundary
+        takes its currency from the project's own cost rows; the override exists so the
+        caller can state what that boundary's own Baselines page lets it state (DEC-012),
+        never so a merge could guess a currency the project does not hold.
+        """
+
+        requested = bool(options.get("baseline_copy"))
+        if not requested:
+            return False, None, None
+        name = options.get("baseline_name")
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                option="baseline_name", received=repr(name)
+            )
+        currency = options.get("baseline_currency")
+        if currency is not None:
+            if not isinstance(currency, str) or not _CURRENCY_CODE.fullmatch(currency):
+                raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                    option="baseline_currency",
+                    received=repr(currency),
+                    expected="a three-letter uppercase currency code",
+                )
+        return True, ((name or "").strip() or None), currency
+
+    def _preview_baseline(
+        self,
+        *,
+        options: Mapping[str, Any],
+        source: ProjectSummary,
+        source_scope: BackendScope,
+        reflection: ProjectSummary,
+    ) -> dict[str, Any]:
+        """Name the baseline an apply *would* capture, without capturing it.
+
+        The preview refuses exactly what the apply refuses — an unwired capture surface
+        or an invalid name — because a preview that quietly accepted an option the merge
+        would reject is worse than no preview (DEC-010).
+        """
+
+        requested, override, currency = self._baseline_request(options)
+        if not requested:
+            return {
+                "requested": False,
+                "created": False,
+                "would_create": False,
+                "reason": "the Prior to merging baseline check box was not marked "
+                "(G57535-02 p.22); the merge cannot be rolled back through this service",
+            }
+        if self._baseline_capture is None or self._baselines is None:
+            raise ScenarioError(
+                "SCENARIO_BASELINE_SURFACE_UNAVAILABLE",
+                "the baseline copy was requested but this composition has no baseline "
+                "capture surface",
+            ).with_detail(option="baseline_copy")
+        baseline_id, baseline_name = self._next_baseline(
+            source_scope, source, override=override
+        )
+        return {
+            "requested": True,
+            "created": False,
+            "would_create": True,
+            "baseline_id": baseline_id,
+            "name": baseline_name,
+            "currency": currency,
+            "reason": f"preview only: applying the merge captures this baseline in "
+            f"{source.project_id} prior to merging reflection {reflection.project_id} "
+            "(G57535-02 p.22)",
+        }
+
+    def _capture_baseline(
+        self,
+        *,
+        options: Mapping[str, Any],
+        source: ProjectSummary,
+        source_scope: BackendScope,
+        source_auth: AuthorizationContext,
+        reflection: ProjectSummary,
+    ) -> dict[str, Any]:
+        """The dialog's "Create a copy of source project (x) as a baseline".
+
+        Help words it as a baseline *in the source project* named after the project
+        with ``- Bx`` appended, x incremented (p.22), so the name is derived from the
+        source's own baselines and the capture goes through the same P6 boundary the
+        Baselines page uses. When the caller asks for it and the surface is not wired,
+        the merge is refused: proceeding would take an irreversible step while claiming
+        a rollback existed.
+        """
+
+        requested, override, currency = self._baseline_request(options)
+        if not requested:
+            return {
+                "requested": False,
+                "created": False,
+                "reason": "the Prior to merging baseline check box was not marked "
+                "(G57535-02 p.22); the merge cannot be rolled back through this service",
+            }
+        if self._baseline_capture is None or self._baselines is None:
+            raise ScenarioError(
+                "SCENARIO_BASELINE_SURFACE_UNAVAILABLE",
+                "the baseline copy was requested but this composition has no baseline "
+                "capture surface",
+            ).with_detail(option="baseline_copy")
+        baseline_id, baseline_name = self._next_baseline(
+            source_scope, source, override=override
+        )
+        try:
+            result = self._baseline_capture.capture(
+                source_scope,
+                baseline_id=baseline_id,
+                name=baseline_name,
+                expected_revision=source_scope.project_revision,
+                auth_context=source_auth,
+                baseline_type="USER_SELECTED",
+                currency=currency,
+                notes=(
+                    f"Prior to merging reflection {reflection.project_id} into "
+                    f"{source.project_id} (G57535-02 p.22)"
+                ),
+            )
+        except ScenarioError:
+            raise
+        except Exception as exc:
+            # A refusal the capture boundary documents (no cost currency to detect, a
+            # mixed set, a stale revision) is a precondition the caller can act on, not a
+            # server fault; only an unexpected error is reported as a failed write.
+            code = str(exc).split(":", 1)[0].strip()
+            known = code in _CAPTURE_PRECONDITIONS
+            raise ScenarioError(
+                "SCENARIO_BASELINE_COPY_REFUSED" if known
+                else "SCENARIO_BASELINE_COPY_FAILED",
+                "the prior-to-merge baseline could not be captured, so the merge was "
+                "not attempted",
+            ).with_detail(
+                baseline_name=baseline_name,
+                reason=str(exc),
+                **({"capture_code": code} if known else {}),
+            ) from exc
+        counts = result.get("counts") or {}
+        return {
+            "requested": True,
+            "created": True,
+            "baseline_id": baseline_id,
+            "name": baseline_name,
+            "currency": str(result.get("currency") or currency or ""),
+            "activities": counts.get("activities", 0),
+            "replayed": bool(result.get("replayed")),
+            "excluded_activity_ids": list(result.get("excluded_activity_ids") or ()),
+        }
+
+    def _next_baseline(
+        self,
+        scope: BackendScope,
+        source: ProjectSummary,
+        *,
+        override: str | None,
+    ) -> tuple[str, str]:
+        """``<project name> - Bx``, x incremented over what the source already holds."""
+
+        existing = list(self._baselines.list(scope))
+        highest = 0
+        for baseline in existing:
+            name = str(baseline.name or "")
+            if not name.startswith(f"{source.name} - B"):
+                continue
+            suffix = name[len(source.name) + 4 :]
+            if suffix.isdigit():
+                highest = max(highest, int(suffix))
+        index = highest + 1
+        name = override or f"{source.name} - B{index}"
+        used = {str(baseline.baseline_id) for baseline in existing}
+        candidate = f"B{index}"
+        offset = 0
+        while candidate in used:
+            offset += 1
+            candidate = f"B{index}.{offset}"
+        return candidate, name
+
+    # --------------------------------------------------------------------- writes
+
+    def _apply(
+        self,
+        plan: MergePlan,
+        *,
+        session_id: str,
+        source_auth: AuthorizationContext,
+        record: ScenarioRecord,
+        source: ProjectSummary,
+        reflection: ProjectSummary,
+        applied_run_id: str,
+        marked_run_id: str,
+        difference: dict[str, Any],
+        baseline: dict[str, Any],
+        after_merging: str,
+        warnings: list[str],
+        moment: datetime,
+    ) -> list[dict[str, Any]]:
+        """One transaction for every write, including the link status."""
+
+        if self._transactions is None:
+            raise ScenarioError(
+                "SCENARIO_MERGE_TRANSACTION_UNAVAILABLE",
+                "this composition cannot open one transaction over the source project",
+            )
+        results: list[dict[str, Any]] = []
+        try:
+            with self._transactions.transaction():
+                for op in plan.operations:
+                    results.append(self._write(op, source_auth=source_auth))
+                # Guarded by the status the link had when this merge started, so two
+                # concurrent merges cannot both claim the reflection.
+                self._scenarios.mark_merged(
+                    tenant_id=record.tenant_id,
+                    project_id=record.project_id,
+                    actor_user_id=source_auth.user_id,
+                    merged_at=moment,
+                    expected_status=SCENARIO_OPEN,
+                )
+        except ScenarioError as exc:
+            detail = self._failure_detail(
+                plan, exc.code, exc.detail, baseline=baseline, after_merging=after_merging,
+                applied_run_id=applied_run_id, marked_run_id=marked_run_id,
+                difference=difference,
+            )
+            self._record_failure(
+                record=record, source=source, reflection=reflection,
+                actor=source_auth.user_id, run_id=marked_run_id, detail=detail,
+                moment=moment,
+            )
+            raise
+        except Exception as exc:
+            detail = self._failure_detail(
+                plan, self._translate(exc), {"reason": str(exc)}, baseline=baseline,
+                after_merging=after_merging, applied_run_id=applied_run_id,
+                marked_run_id=marked_run_id, difference=difference,
+            )
+            self._record_failure(
+                record=record, source=source, reflection=reflection,
+                actor=source_auth.user_id, run_id=marked_run_id, detail=detail,
+                moment=moment,
+            )
+            raise ScenarioError(
+                "SCENARIO_MERGE_APPLY_FAILED",
+                "the merge failed and no change was kept in the source project",
+            ).with_detail(**detail) from exc
+        self._record_audit(
+            tenant_id=record.tenant_id,
+            project_id=record.project_id,
+            actor_user_id=source_auth.user_id,
+            action="scenario.merge.apply",
+            detail={
+                "source_project_id": source.project_id,
+                "run_id": applied_run_id,
+                "marked_activity_ids": list(plan.marked),
+                "operations": len(results),
+                "manual_deletions": len(plan.manual_deletions),
+                "baseline_created": bool(baseline.get("created")),
+                "after_merging": after_merging,
+            },
+        )
+        merge_id = self._merge_id(record, marked_run_id, results, outcome="applied")
+        journal = ScenarioMergeJournal(
+            merge_id=merge_id,
+            tenant_id=record.tenant_id,
+            scenario_project_id=record.project_id,
+            source_project_id=source.project_id,
+            source_revision_before=source.revision,
+            source_revision_after=self._source_revision_after(
+                session_id, source, moment=moment
+            ),
+            reflection_revision=reflection.revision,
+            actor_user_id=source_auth.user_id,
+            recorded_at=moment,
+            outcome="applied",
+            run_id=marked_run_id,
+            detail=_jsonable(
+                self._applied_detail(
+                    plan, results, baseline=baseline, after_merging=after_merging,
+                    applied_run_id=applied_run_id, marked_run_id=marked_run_id,
+                    difference=difference, warnings=warnings,
+                )
+            ),
+        )
+        try:
+            self._scenarios.insert_merge(journal)
+        except ScenarioError:
+            raise
+        except Exception as exc:
+            # The writes are committed; hiding that behind a refusal would be worse
+            # than reporting that the journal could not be written.
+            raise ScenarioError(
+                "SCENARIO_MERGE_JOURNAL_WRITE_FAILED",
+                "the merge was applied but its journal entry could not be stored",
+            ).with_detail(merge_id=merge_id, reason=str(exc)) from exc
+        for item in results:
+            item["merge_id"] = merge_id
+        return results
+
+    def _write(self, op: MergeOperation, *, source_auth: AuthorizationContext) -> dict[str, Any]:
+        """Apply one operation through the boundary that owns that table."""
+
+        if op.kind == "activity.create":
+            stored = self._activity_api.create(op.payload, auth_context=source_auth)
+        elif op.kind == "activity.update":
+            stored = self._activity_api.update(
+                op.payload, expected_revision=op.expected_revision, auth_context=source_auth
+            )
+        elif op.kind == "relationship.create":
+            stored = self._relationship_api.create(op.payload, auth_context=source_auth)
+        elif op.kind == "relationship.update":
+            stored = self._relationship_api.update(
+                op.payload, expected_revision=op.expected_revision, auth_context=source_auth
+            )
+        elif op.kind == "relationship.delete":
+            stored = self._relationship_api.delete(
+                op.scope,
+                op.entity_id,
+                expected_revision=op.expected_revision or 0,
+                auth_context=source_auth,
+            )
+        else:  # pragma: no cover - a plan bug, refused rather than half-applied
+            raise ScenarioError("SCENARIO_MERGE_OPERATION_UNKNOWN").with_detail(kind=op.kind)
+        activity = stored.get("activity") or stored.get("relationship") or {}
+        before = op.expected_revision if op.expected_revision is not None else 0
+        after = activity.get("record_revision")
+        if after is None:
+            after = before + 1 if op.kind != "relationship.delete" else None
+        return {
+            "kind": op.kind,
+            "domain": op.domain,
+            "entity_id": op.entity_id,
+            "activity_id": op.activity_id,
+            "fields": list(op.fields),
+            "record_revision_before": before,
+            "record_revision_after": after,
+        }
+
+    def _source_revision_after(
+        self, session_id: str, source: ProjectSummary, *, moment: datetime
+    ) -> int | None:
+        """Re-read the source's revision after the commit, instead of asserting it.
+
+        Schedule writes do not move ``project_revision`` in this repository (DEC-001),
+        so the honest journal value is whatever the store says afterwards — usually the
+        same number, and recording the read is what turns that into evidence.
+        """
+
+        try:
+            summary = self._lifecycle.get_project(session_id, source.project_id, now=moment)
+        except Exception:
+            return None
+        return summary.revision
+
+    # -------------------------------------------------------------------- journal
+
+    def _applied_detail(
+        self,
+        plan: MergePlan,
+        results: list[dict[str, Any]],
+        *,
+        baseline: dict[str, Any],
+        after_merging: str,
+        applied_run_id: str,
+        marked_run_id: str,
+        difference: dict[str, Any],
+        warnings: list[str],
+    ) -> dict[str, Any]:
+        return {
+            "contract_version": MERGE_SERVICE_VERSION,
+            "run_id": marked_run_id,
+            "applied_run_id": applied_run_id,
+            "difference_hash": difference["run"]["result_hash"],
+            "selection": plan.as_dict(),
+            "counts": {
+                "operations": len(results),
+                "activities_created": sum(1 for item in results if item["kind"] == "activity.create"),
+                "activities_updated": sum(1 for item in results if item["kind"] == "activity.update"),
+                "relationships_created": sum(
+                    1 for item in results if item["kind"] == "relationship.create"
+                ),
+                "relationships_updated": sum(
+                    1 for item in results if item["kind"] == "relationship.update"
+                ),
+                "relationships_deleted": sum(
+                    1 for item in results if item["kind"] == "relationship.delete"
+                ),
+                "not_applied": len(plan.not_applied),
+                "manual_deletion_required": len(plan.manual_deletions),
+            },
+            "records": results,
+            "scheduling_fields_applied": list(plan.scheduling_fields),
+            "not_applied": list(plan.not_applied),
+            "manual_deletion_required": list(plan.manual_deletions),
+            "baseline": dict(baseline),
+            "after_merging": {
+                "requested": after_merging,
+                "applied": AFTER_KEEP,
+                "note": "the reflection stays in the database and keeps its source link; "
+                "delete and replace need a project delete this repository does not have "
+                "(G57535-02 p.22, DEC-003)",
+            },
+            "coverage": dict(difference["result"].get("coverage") or {}),
+            "warnings": list(warnings),
+            "next_actions": self._next_actions(plan),
+            "atomic": True,
+        }
+
+    def _failure_detail(
+        self,
+        plan: MergePlan,
+        code: str,
+        detail: Mapping[str, Any],
+        *,
+        baseline: dict[str, Any],
+        after_merging: str,
+        applied_run_id: str,
+        marked_run_id: str,
+        difference: dict[str, Any],
+    ) -> dict[str, Any]:
+        return {
+            "contract_version": MERGE_SERVICE_VERSION,
+            "run_id": marked_run_id,
+            "applied_run_id": applied_run_id,
+            "difference_hash": difference["run"]["result_hash"],
+            "selection": plan.as_dict(),
+            "planned_operations": [item.kind for item in plan.operations],
+            "baseline": dict(baseline),
+            "after_merging": {"requested": after_merging, "applied": "none"},
+            "failure": {"code": code, "detail": _jsonable(dict(detail))},
+            "source_changed": False,
+            "atomic": True,
+        }
+
+    def _record_failure(
+        self,
+        *,
+        record: ScenarioRecord,
+        source: ProjectSummary,
+        reflection: ProjectSummary,
+        actor: str,
+        run_id: str,
+        detail: Mapping[str, Any],
+        moment: datetime,
+    ) -> None:
+        """Journal a rolled-back attempt, then let the caller see the failure.
+
+        Written outside the failed transaction so it survives the rollback; the source
+        itself keeps no partial change.
+        """
+
+        merge_id = self._merge_id(record, run_id, list(detail["planned_operations"]), outcome="failed")
+        try:
+            self._scenarios.insert_merge(
+                ScenarioMergeJournal(
+                    merge_id=merge_id,
+                    tenant_id=record.tenant_id,
+                    scenario_project_id=record.project_id,
+                    source_project_id=source.project_id,
+                    source_revision_before=source.revision,
+                    source_revision_after=source.revision,
+                    reflection_revision=reflection.revision,
+                    actor_user_id=actor,
+                    recorded_at=moment,
+                    outcome="failed",
+                    run_id=run_id,
+                    detail=detail,
+                )
+            )
+            detail_journal_id = merge_id
+        except Exception:
+            # A journal that cannot be written must not replace the failure the user
+            # needs to see; the audit event below still records it.
+            detail_journal_id = ""
+        self._record_audit(
+            tenant_id=record.tenant_id,
+            project_id=record.project_id,
+            actor_user_id=actor,
+            action="scenario.merge.failed",
+            detail={
+                "merge_id": detail_journal_id,
+                "source_project_id": source.project_id,
+                "run_id": run_id,
+                "reason": detail.get("failure", {}),
+            },
+        )
+
+    @staticmethod
+    def _merge_id(
+        record: ScenarioRecord, run_id: str, evidence: Iterable[Any], *, outcome: str
+    ) -> str:
+        digest = payload_digest(
+            {
+                "scenario": record.project_id,
+                "run_id": run_id,
+                "evidence": [str(item) for item in evidence],
+                "outcome": outcome,
+            }
+        )
+        return f"merge-{record.tenant_id}-{record.project_id}-{digest[:16]}"
+
+    # -------------------------------------------------------------------- helpers
+
+    def _root_alias(self, source_scope: BackendScope, reflection_scope: BackendScope) -> dict[str, str]:
+        """Fold the reflection's project-root element onto the source's.
+
+        The copy gives the root its own id (p.19), so the same activity slot has two
+        ids. ``scenario_diff`` hides that from the grid with the same rule; the merge
+        must undo it before storing a ``wbs_id``, or it would write an id the source
+        does not own.
+        """
+
+        source_root = _project_root(self._wbs.list(source_scope))
+        reflection_root = _project_root(self._wbs.list(reflection_scope))
+        if source_root is None or reflection_root is None:
+            return {}
+        if source_root.wbs_id == reflection_root.wbs_id:
+            return {}
+        return {reflection_root.wbs_id: source_root.wbs_id}
+
+    @staticmethod
+    def _alias_wbs(wbs_id: str | None, alias: Mapping[str, str]) -> str | None:
+        if wbs_id is None:
+            return None
+        return alias.get(wbs_id, wbs_id)
+
+    def _guard_stale_run(
+        self,
+        *,
+        requested_run_id: str | None,
+        stored_run: Any,
+        fresh: dict[str, Any],
+        record: ScenarioRecord,
+    ) -> tuple[str, str]:
+        """Refuse to apply a grid the source and reflection no longer agree to.
+
+        CMP-01 §167 forbids silently re-running a saved run; here the saved run is what
+        the user marked, so it stays the journal's reference while the freshly computed
+        run — which must render the same grid — is recorded as what was applied.
+        """
+
+        fresh_run = fresh["run"]
+        applied = str(fresh_run["run_id"])
+        if requested_run_id is None:
+            return applied, applied
+        if stored_run is None:
+            raise ScenarioError("SCENARIO_RUN_NOT_FOUND", requested_run_id).with_detail(
+                tenant_id=record.tenant_id, scenario_project_id=record.project_id
+            )
+        if stored_run.kind != RUN_DIFFERENCE:
+            raise ScenarioError("SCENARIO_RUN_KIND_INVALID", requested_run_id).with_detail(
+                kind=stored_run.kind
+            )
+        current = {
+            "base": fresh["result"]["sources"]["reference"]["revision"],
+            "target": fresh["result"]["sources"]["compared"]["revision"],
+        }
+        stale: list[str] = []
+        if stored_run.base_revision != current["base"]:
+            stale.append(
+                f"source revision {stored_run.base_revision} is now {current['base']}"
+            )
+        if stored_run.target_revision != current["target"]:
+            stale.append(
+                f"reflection revision {stored_run.target_revision} is now "
+                f"{current['target']}"
+            )
+        stored_rows = (stored_run.payload or {}).get("differences") or []
+        if _grid_fingerprint(stored_rows) != _grid_fingerprint(
+            fresh["result"]["differences"]
+        ):
+            stale.append("the difference grid itself is no longer the stored one")
+        if stale:
+            raise ScenarioError(
+                "SCENARIO_RUN_STALE",
+                "the stored difference run no longer describes the two projects",
+            ).with_detail(
+                run_id=requested_run_id,
+                reasons=tuple(stale),
+                recomputed_run_id=applied,
+            )
+        return str(requested_run_id), applied
+
+    def _reject_unsupported_options(self, options: Mapping[str, Any]) -> None:
+        for key, value in options.items():
+            if not value:
+                continue
+            if key in UNSUPPORTED_MERGE_OPTIONS:
+                raise ScenarioError(
+                    "SCENARIO_OPTION_UNSUPPORTED",
+                    f"{key} cannot be honoured by this merge",
+                ).with_detail(option=key, reason=UNSUPPORTED_MERGE_OPTIONS[key])
+            if key in SUPPORTED_MERGE_OPTIONS:
+                continue
+            raise ScenarioError("SCENARIO_OPTION_UNKNOWN").with_detail(option=key)
+
+    @staticmethod
+    def _after_merging(options: Mapping[str, Any]) -> str:
+        value = options.get("after_merging", AFTER_KEEP)
+        if not isinstance(value, str) or value not in AFTER_MERGING_VALUES:
+            raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                option="after_merging", received=repr(value), expected=AFTER_MERGING_VALUES
+            )
+        if value in (AFTER_DELETE, AFTER_REPLACE):
+            # Reached when the caller named the outcome in the radio-group field rather
+            # than through the ``delete_reflection``/``replace_reflection`` flags.
+            raise ScenarioError(
+                "SCENARIO_OPTION_UNSUPPORTED",
+                f"{value} after merging needs a reflection delete this repository does "
+                "not have",
+            ).with_detail(option="after_merging", outcome=value, reason=PROJECT_DELETE_REASON)
+        return AFTER_KEEP
+
+    def _already_merged(self, record: ScenarioRecord) -> ScenarioError:
+        return ScenarioError(
+            "SCENARIO_ALREADY_MERGED",
+            "this reflection has already been merged into its source project",
+        ).with_detail(
+            status=record.status,
+            merged_at=None if record.merged_at is None else record.merged_at.isoformat(),
+            merged_by=record.merged_by,
+        )
+
+    def _translate(self, exc: Exception) -> str:
+        """Name the boundary that refused, so the journal is not just a stack string."""
+
+        from .activity_master_repository import ActivityPersistenceError
+        from .relationship_master_repository import RelationshipPersistenceError
+
+        if isinstance(exc, ActivityPersistenceError):
+            return "SCENARIO_MERGE_ACTIVITY_WRITE_REJECTED"
+        if isinstance(exc, RelationshipPersistenceError):
+            return "SCENARIO_MERGE_RELATIONSHIP_WRITE_REJECTED"
+        if exc.__class__.__name__ == "ProjectCheckoutConflict":
+            return "SCENARIO_SOURCE_CHECKED_OUT"
+        if exc.__class__.__name__ == "AuthorizationError":
+            return "SCENARIO_MERGE_WRITE_DENIED"
+        return "SCENARIO_MERGE_APPLY_FAILED"
+
+    def _warnings(
+        self,
+        plan: MergePlan,
+        *,
+        baseline: Mapping[str, Any],
+        dry_run: bool = False,
+    ) -> list[str]:
+        notes: list[str] = []
+        # A preview that names the baseline it would capture already carries the
+        # rollback the warning asks for; only an unmarked box is a real gap.
+        covered = bool(baseline.get("created") or baseline.get("would_create"))
+        removed = "would be" if dry_run else "were"
+        deleted = [op for op in plan.operations if op.kind == "relationship.delete"]
+        if deleted and not covered:
+            # DEC-001: the engine cannot tell "deleted from the reflection" from "added
+            # to the source afterwards", and a relationship removal is not on Help p.113's
+            # protected list, so the removal is applied — the baseline is what makes it
+            # reversible, and saying so is the least this service can do.
+            notes.append(
+                f"{len(deleted)} source relationship(s) {removed} removed by this merge. "
+                "The engine cannot distinguish a reflection deletion from a source "
+                "addition made after the reflection was created (DEC-001); mark the Prior "
+                "to merging baseline to make the removal reversible."
+            )
+        if plan.manual_deletions:
+            notes.append(
+                "Records listed under manual_deletion_required still exist in the source "
+                "project: a merge does not delete them (G57535-02 p.113)."
+            )
+        if not covered:
+            notes.append(
+                "No prior-to-merge baseline is marked, so this merge would have no "
+                "rollback copy in the source project (G57535-02 p.22)."
+                if dry_run
+                else "No prior-to-merge baseline was created, so this merge has no "
+                "rollback copy in the source project (G57535-02 p.22)."
+            )
+        if plan.scheduling_fields:
+            notes.append(
+                "Scheduling related date fields are not shown in the preview but "
+                + ("would be" if dry_run else "were")
+                + " updated by the merge (G57535-02 p.24): "
+                + ", ".join(plan.scheduling_fields)
+            )
+        return notes
+
+    @staticmethod
+    def _next_actions(plan: MergePlan) -> list[str]:
+        actions = [
+            "Open and schedule the source project after merging changes "
+            "(G57535-02 p.22)."
+        ]
+        if plan.manual_deletions:
+            actions.append(
+                "Delete the listed records from the source project manually; a merge "
+                "leaves them in place (G57535-02 p.113)."
+            )
+        return actions
+
+    def _response(
+        self,
+        *,
+        record: ScenarioRecord,
+        source: ProjectSummary,
+        reflection: ProjectSummary,
+        plan: MergePlan,
+        operations: list[dict[str, Any]],
+        baseline: dict[str, Any],
+        after_merging: str,
+        warnings: list[str],
+        difference: dict[str, Any],
+        applied_run_id: str,
+        marked_run_id: str,
+        rows: Sequence[Mapping[str, Any]] = (),
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        stored = self._scenarios.get(record.tenant_id, record.project_id)
+        merge_id = operations[0]["merge_id"] if operations else ""
+        return {
+            "contract_version": MERGE_SERVICE_VERSION,
+            "kind": "scenario_merge",
+            "merge_id": merge_id,
+            "outcome": "preview" if dry_run else "applied",
+            "dry_run": dry_run,
+            "applied": not dry_run,
+            "run_id": marked_run_id,
+            "applied_run_id": applied_run_id,
+            "scenario": (stored or record).as_dict(),
+            "source": {
+                "project_id": source.project_id,
+                "revision": source.revision,
+                "status": source.status,
+            },
+            "reflection": {
+                "project_id": reflection.project_id,
+                "revision": reflection.revision,
+                "status": reflection.status,
+            },
+            "grid": self._grid(rows, plan),
+            "selection": plan.as_dict(),
+            "counts": {
+                "operations": len(operations),
+                # The plan's own operations, so a preview reports the same numbers the
+                # apply writes (one record per planned operation, or nothing at all).
+                "activities_created": sum(1 for op in plan.operations if op.kind == "activity.create"),
+                "activities_updated": sum(1 for op in plan.operations if op.kind == "activity.update"),
+                "relationships_created": sum(
+                    1 for op in plan.operations if op.kind == "relationship.create"
+                ),
+                "relationships_updated": sum(
+                    1 for op in plan.operations if op.kind == "relationship.update"
+                ),
+                "relationships_deleted": sum(
+                    1 for op in plan.operations if op.kind == "relationship.delete"
+                ),
+                "not_applied": len(plan.not_applied),
+                "manual_deletion_required": len(plan.manual_deletions),
+            },
+            "records": operations,
+            "planned_operations": [
+                op.as_dict(before=None, after=None) for op in plan.operations
+            ],
+            "scheduling_fields_applied": list(plan.scheduling_fields),
+            "not_applied": list(plan.not_applied),
+            "manual_deletion_required": list(plan.manual_deletions),
+            "baseline": baseline,
+            "after_merging": {
+                "requested": after_merging,
+                "applied": AFTER_KEEP,
+                "delete": "unavailable (DEC-003)",
+                "replace": "unavailable (DEC-003)",
+            },
+            "coverage": dict(difference["result"].get("coverage") or {}),
+            "warnings": warnings,
+            "next_actions": self._next_actions(plan),
+            # "atomic" describes the apply this response reports: a preview states what
+            # one transaction would do, an applied response states what it did.
+            "atomic": True,
+            "writes": 0 if dry_run else len(operations),
+        }
+
+    @staticmethod
+    def _grid(
+        rows: Sequence[Mapping[str, Any]], plan: MergePlan
+    ) -> list[dict[str, Any]]:
+        """The dialog's own lines: Status / Field / before / after / Merge.
+
+        One line per changed field, tagged with the band it belongs to and whether this
+        plan applies it, so the grid never shows a tick that has no write behind it
+        (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+        """
+
+        reasons: dict[tuple[str, str], str] = {}
+        for item in list(plan.not_applied) + list(plan.manual_deletions):
+            reasons[(str(item["domain"]), str(item["entity_id"]))] = str(item["reason"])
+        applied: dict[tuple[str, str], str] = {
+            (op.domain, op.entity_id): op.kind for op in plan.operations
+        }
+        marked = set(plan.marked)
+        grid: list[dict[str, Any]] = []
+        for row in rows:
+            key = (str(row["domain"]), str(row["entity_id"]))
+            activity_id = str(row.get("activity_id") or "")
+            selectable = bool(row["merge_selectable"])
+            will_apply = key in applied
+            reason = reasons.get(key)
+            for detail in row["fields"]:
+                if not detail.get("shown", True):
+                    # p.24: "Scheduling related date fields are not shown in the preview
+                    # but may be updated upon merging changes" — the grid stays silent and
+                    # the apply lists them in ``scheduling_fields_applied`` (DEC-009).
+                    continue
+                grid.append(
+                    {
+                        "domain": row["domain"],
+                        "subject_area": row.get("subject_area", ""),
+                        "band": row.get("title", ""),
+                        "activity_id": activity_id,
+                        "entity_id": row["entity_id"],
+                        "status": row.get("help_status") or row["status"],
+                        "classification": row.get("classification", ""),
+                        "field": detail["field"],
+                        "label": detail.get("label", detail["field"]),
+                        "value_before_merging": detail["value_before_merging"],
+                        "value_after_merging": detail["value_after_merging"],
+                        "merge_selectable": selectable,
+                        "marked": selectable and activity_id in marked,
+                        "will_apply": will_apply,
+                        "operation": applied.get(key, ""),
+                        "not_applied_reason": reason or "",
+                    }
+                )
+        return grid
+
+    def _journal_dict(self, journal: ScenarioMergeJournal) -> dict[str, Any]:
+        return {
+            "merge_id": journal.merge_id,
+            "tenant_id": journal.tenant_id,
+            "scenario_project_id": journal.scenario_project_id,
+            "source_project_id": journal.source_project_id,
+            "source_revision_before": journal.source_revision_before,
+            "source_revision_after": journal.source_revision_after,
+            "reflection_revision": journal.reflection_revision,
+            "actor_user_id": journal.actor_user_id,
+            "recorded_at": journal.recorded_at.isoformat(),
+            "outcome": journal.outcome,
+            "run_id": journal.run_id,
+            "detail": dict(journal.detail),
+        }
+
+    def _now(self, now: datetime | None) -> datetime:
+        moment = self._clock() if now is None else now
+        if not isinstance(moment, datetime) or moment.tzinfo is None or moment.utcoffset() is None:
+            raise ScenarioError("SCENARIO_CLOCK_MUST_BE_TIMEZONE_AWARE")
+        return moment
+
+    def _readable(self, session_id: str, project_id: str, *, now: datetime) -> ProjectSummary:
+        try:
+            return self._lifecycle.get_project(session_id, project_id, now=now)
+        except ScenarioError:
+            raise
+        except Exception as exc:
+            raise ScenarioError(str(exc)) from exc
+
+    def _record_audit(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        actor_user_id: str,
+        action: str,
+        detail: Mapping[str, Any],
+    ) -> None:
+        if self._audit is None:
+            return
+        try:
+            self._audit.record(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                actor_user_id=actor_user_id,
+                action=action,
+                entity_kind="scenario_merge",
+                entity_id=project_id,
+                detail=dict(detail),
+            )
+        except Exception:
+            return
+
+
+def _grid_fingerprint(rows: Sequence[Mapping[str, Any]]) -> tuple[tuple[Any, ...], ...]:
+    """The grid as the user saw it: statuses and displayed values, nothing else.
+
+    ``scenario_diff`` stamps ``captured_at`` into every payload, so two runs of the
+    same data never share a digest. Comparing the rendered grid is what actually
+    answers "is this the difference set that was marked".
+    """
+
+    return tuple(
+        sorted(
+            (
+                str(row.get("domain", "")),
+                str(row.get("entity_id", "")),
+                str(row.get("status", "")),
+                tuple(
+                    sorted(
+                        (
+                            str(detail.get("field", "")),
+                            str(detail.get("value_before_merging", "")),
+                            str(detail.get("value_after_merging", "")),
+                            bool(detail.get("shown", True)),
+                        )
+                        for detail in (row.get("fields") or ())
+                    )
+                ),
+            )
+            for row in rows
+        )
+    )
+
+
+def _jsonable(value: Any) -> Any:
+    """Keep a journal detail storable by ``canonical_json`` without losing text."""
+
+    if isinstance(value, Mapping):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_jsonable(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
+__all__ = [
+    "AFTER_DELETE",
+    "AFTER_KEEP",
+    "AFTER_MERGING_VALUES",
+    "AFTER_REPLACE",
+    "MANUAL_DELETION_REASON",
+    "MERGE_SERVICE_VERSION",
+    "NON_DELETABLE_DOMAINS",
+    "MergeOperation",
+    "MergePlan",
+    "ScenarioMergeService",
+]

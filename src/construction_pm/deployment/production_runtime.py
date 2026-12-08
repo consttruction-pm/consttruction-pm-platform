@@ -61,9 +61,16 @@ from ..p6_persisted_resource_leveling_resolver import (
 from ..form_builder_api import FormBuilderAPI
 from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
+from ..p6_id_lengths import policy_from_administration_store
+from ..p6_data_limits import (
+    policy_from_administration_store as data_limits_policy_from_store,
+)
+from ..p6_time_periods import (
+    policy_from_administration_store as time_periods_policy_from_store,
+)
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
-from ..security_profiles import SecurityProfileService, SecurityProfileStore
+from ..security_profiles import Actor, SecurityProfileService, SecurityProfileStore
 from ..user_directory import UserDirectoryService, UserDirectoryStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
@@ -136,6 +143,7 @@ from ..p6_resource_capacity_repository import (
 )
 from ..p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from ..p6_resource_master_api import P6ResourceAPI
+from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
 from ..p6_resource_rate_repository import (
@@ -176,6 +184,11 @@ from ..p6_activity_period_actual_repository import (
     PostgresP6ActivityPeriodActualRepository,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI
+from ..p6_financial_period_calendar_api import P6FinancialPeriodCalendarAPI
+from ..p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendarApplicationService,
+    PostgresP6FinancialPeriodCalendarRepository,
+)
 from ..p6_financial_period_repository import (
     P6FinancialPeriodApplicationService,
     PostgresP6FinancialPeriodRepository,
@@ -205,6 +218,10 @@ from ..report_persistence import PostgresReportStore
 from ..report_schedules import (
     PostgresReportScheduleStore,
     ReportScheduleService,
+)
+from ..report_organizations import (
+    PostgresReportOrganizationStore,
+    ReportOrganizationService,
 )
 from ..p6_field_registry_api import P6FieldRegistryAPI
 from ..p6_workspace_presentation import ensure_project_presentation
@@ -629,6 +646,23 @@ class ProductionRuntime:
         calendar_exception_repository = PostgresCalendarExceptionRepository(connection)
         obs_node_repository = PostgresP6OBSRepository(connection)
         obs_node_service = P6OBSApplicationService(obs_node_repository)
+        # G57530-01 §4 p. 39: the Admin Preferences ID Lengths tab, read
+        # live over the same store the Administration window writes.
+        administration_store = PostgresAdministrationStore(connection)
+        id_lengths_policy = policy_from_administration_store(
+            administration_store
+        )
+        # G57530-01 §4 pp. 38-39: the Data Limits tab, read live over the same
+        # preferences row the Administration window writes.
+        data_limits_policy = data_limits_policy_from_store(
+            administration_store
+        )
+        # G57530-01 §4 p. 39: the Time Periods tab, read live over the same row,
+        # so a saved conversion factor reaches the next composed schedule and the
+        # next resource-leveling replay.
+        time_periods_policy = time_periods_policy_from_store(
+            administration_store
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -749,7 +783,15 @@ class ProductionRuntime:
             resource_rate_repository, transaction_manager
         )
         resource_api = P6ResourceAPI(
-            resource_repository, policy, calendar_master_repository
+            resource_repository,
+            policy,
+            calendar_master_repository,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+            # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
+            resource_security=resource_security_from_connection(
+                connection, dialect="postgres"
+            ),
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
@@ -808,6 +850,7 @@ class ProductionRuntime:
             calendar_snapshot_repository=calendar_snapshot_repository,
             calendar_exception_repository=calendar_exception_repository,
             calendar_work_hours_repository=calendar_work_hours_repository,
+            time_periods_policy=time_periods_policy,
         )
         schedule_query_provider = AuthoritativeScheduleQueryProvider(
             snapshot_repository=snapshot_repository,
@@ -861,6 +904,7 @@ class ProductionRuntime:
         p6_baseline_api = P6BaselineAPI(
             P6BaselineApplicationService(baseline_repository, transaction_manager),
             policy,
+            data_limits=data_limits_policy,
         )
         p6_baseline_activity_api = P6BaselineActivityAPI(
             baseline_activity_repository, baseline_repository, policy
@@ -893,6 +937,7 @@ class ProductionRuntime:
                 resource_assignment_repository=resource_assignment_repository,
                 resource_period_repository=resource_period_repository,
                 project_schedule_settings_repository=schedule_settings_repository,
+                time_periods_policy=time_periods_policy,
                 wbs_repository=wbs_repository,
             ),
             snapshot_repository=snapshot_repository,
@@ -909,7 +954,10 @@ class ProductionRuntime:
             checkout_lease=checkout_lease,
         )
         activity_api = P6ActivityMasterAPI(
-            activity_repository, policy, checkout_lease=checkout_lease
+            activity_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
         )
         # Cut/Copy/Paste/Delete is one transactional boundary over the same
         # activity and WBS repositories. The journal tables come from migration
@@ -968,7 +1016,11 @@ class ProductionRuntime:
         # through the identical application services. Without this API the
         # router answers ROUTE_NOT_FOUND for every /exchange route.
         wbs_api = P6WBSMasterAPI(
-            wbs_repository, policy, checkout_lease=checkout_lease
+            wbs_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
         exchange_api = ExchangeAPI(
             ExchangeService(
@@ -992,6 +1044,8 @@ class ProductionRuntime:
         # report is a stored query over Shared Core facts, not a second engine.
         report_store = PostgresReportStore(connection)
         report_schedule_store = PostgresReportScheduleStore(connection)
+        report_organization_store = PostgresReportOrganizationStore(connection)
+        report_organization_store.initialize()
         report_api = ReportAPI(
             ReportApplicationService(
                 report_store,
@@ -1003,6 +1057,12 @@ class ProductionRuntime:
             ),
             schedules=ReportScheduleService(
                 report_schedule_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+            organizations=ReportOrganizationService(
+                report_organization_store,
                 report_store,
                 policy,
                 transaction_manager,
@@ -1021,7 +1081,7 @@ class ProductionRuntime:
         )
         administration_api = AdministrationAPI(
             AdministrationApplicationService(
-                PostgresAdministrationStore(connection), policy, transaction_manager
+                administration_store, policy, transaction_manager
             ),
             security_profiles=administration_security,
             # Admin > Users edits the same ``identity_users`` rows the login path
@@ -1030,6 +1090,10 @@ class ProductionRuntime:
                 UserDirectoryStore(connection, dialect="postgres"),
                 administration_security,
             ),
+            # Project Access rows live in ``project_lifecycle_memberships``, the
+            # same table the project list and project-open gate read, so an
+            # assignment made in the Users dialog takes effect immediately.
+            project_membership=PostgresProjectRepository(connection),
         )
 
         # Central audit: one append-only register for project, activity and
@@ -1099,6 +1163,23 @@ class ProductionRuntime:
                 financial_period_repository, transaction_manager
             ),
             policy,
+        )
+        # Admin, Financial Period Calendars (Help printed p.21) and the Ch.14
+        # Assign Financial Period Calendars dialog. Without this kwarg every
+        # /p6/financial-period-calendar* route answers ROUTE_NOT_FOUND in the
+        # deployed app even though the Administration window shows the tab, and
+        # printed p.24 gates the register by a named global privilege, so the
+        # security-profile service the Admin > Users window writes through has to
+        # answer that question here rather than the coarse role alone.
+        p6_financial_period_calendar_api = P6FinancialPeriodCalendarAPI(
+            P6FinancialPeriodCalendarApplicationService(
+                PostgresP6FinancialPeriodCalendarRepository(connection),
+                transaction_manager,
+            ),
+            policy,
+            lambda context, key: administration_api.security_write_allowed(
+                Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+            ),
         )
         earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
             P6EarnedValuePeriodSeriesService(
@@ -1206,8 +1287,12 @@ class ProductionRuntime:
                 ),
                 policy,
                 checkout_lease=checkout_lease,
+                id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
-            p6_obs_node_api=P6OBSNodeAPI(obs_node_service, policy),
+            p6_obs_node_api=P6OBSNodeAPI(
+                obs_node_service, policy, data_limits=data_limits_policy
+            ),
             p6_calendar_api=calendar_api,
             p6_calendar_read_api=calendar_read_api,
             p6_calendar_day_facts_api=calendar_day_facts_api,
@@ -1240,6 +1325,10 @@ class ProductionRuntime:
             resource_calendar_snapshot_repository=calendar_snapshot_repository,
             resource_calendar_exception_repository=calendar_exception_repository,
             resource_calendar_work_hours_repository=calendar_work_hours_repository,
+            # The Time Periods tab reaches the resolver this composition
+            # builds itself, so Schedule Query replays under the stored mode
+            # (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
@@ -1277,6 +1366,9 @@ class ProductionRuntime:
             # Value series share the persistent period register; the same
             # repository backs both APIs above.
             p6_financial_period_api=p6_financial_period_api,
+            # The calendar register of the same dialog box, including the project
+            # assignment Ch.14 writes.
+            p6_financial_period_calendar_api=p6_financial_period_calendar_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.

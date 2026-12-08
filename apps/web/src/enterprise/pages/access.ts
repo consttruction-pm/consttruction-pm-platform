@@ -6,23 +6,21 @@ import {
   capabilityChip,
   connectionList,
   detailList,
-  labelled,
   note,
   section,
   sectionBody,
-  selectControl,
   sourceState,
   testId,
-  textInput,
 } from "./shared.js";
 
 /**
  * Page 9 — Organization and access center.
  *
- * Access is server-authoritative. This page reads the organization routes and
- * shows their real state, and its administration forms submit only the fields
- * the server accepts. Roles, tenant and audit decisions always come from the
- * server session; the browser cannot grant itself anything.
+ * Access is server-authoritative. CUBI-ARCH-ROLE-001 makes the Engineering
+ * role/permission model the only authority, so this page reports the session's
+ * Engineering roles and the organization registers; it does not define, grant
+ * or administer roles, grants or invitations. Enterprise is reporting/view-only
+ * and its registers are shown read-only.
  */
 
 const ENTITIES: { key: string; title: string; endpoint: string; description: string }[] = [
@@ -31,15 +29,13 @@ const ENTITIES: { key: string; title: string; endpoint: string; description: str
   { key: "teams", title: "Teams", endpoint: "/api/enterprise/teams", description: "Delivery and functional teams." },
   { key: "memberships", title: "Memberships", endpoint: "/api/enterprise/memberships", description: "User-to-team and user-to-organization membership." },
   { key: "invitations", title: "Invitations", endpoint: "/api/enterprise/invitations", description: "Pending invitations with expiry and inviter." },
-  { key: "roles", title: "Roles", endpoint: "/api/enterprise/roles", description: "Enterprise role catalogue, separate from project roles." },
-  { key: "grants", title: "Grants", endpoint: "/api/enterprise/grants", description: "Project and portfolio grants, including their source revision." },
   { key: "audit", title: "Audit", endpoint: "/api/enterprise/audit", description: "Access events with actor, target, decision and timestamp." },
 ];
 
 const POLICY: { role: string; scope: string; permissions: string }[] = [
-  { role: "enterprise_viewer", scope: "Tenant read", permissions: "Read dashboards, portfolio, projects, resources, reports" },
-  { role: "enterprise_user", scope: "Tenant contribute", permissions: "Viewer plus tasks, feedback, workflow participation, knowledge contribution" },
-  { role: "enterprise_admin", scope: "Tenant administer", permissions: "User plus organization, access, invitations, grants, audit and dashboard administration" },
+  { role: "project_admin", scope: "Engineering administrator", permissions: "Read and configure Enterprise reports; administer reporting presentations" },
+  { role: "planner", scope: "Engineering contributor", permissions: "Read Enterprise reports and contribute to reporting surfaces the server allows" },
+  { role: "viewer", scope: "Engineering reader", permissions: "Read Enterprise dashboards, portfolio and reports" },
 ];
 
 export function renderAccess(ctx: PageContext, host: HTMLElement): void {
@@ -65,7 +61,7 @@ export function renderAccess(ctx: PageContext, host: HTMLElement): void {
   testId(connections, "access-connections");
   host.append(connections);
 
-  const policy = section("Enterprise role policy (reference)", "This is the product policy definition, not a statement that the current session holds the role.");
+  const policy = section("Engineering role reference", "Enterprise creates no role of its own: these are the Engineering roles the server evaluates. The current session's own roles are above.");
   const policyTable = el("div", { class: "cubi-table-wrap" });
   const node = el("table", { class: "cubi-table" });
   node.append(el("thead", {}, el("tr", {}, el("th", { text: "Role" }), el("th", { text: "Scope" }), el("th", { text: "Server permissions" }), el("th", { text: "This session" }))));
@@ -91,8 +87,6 @@ export function renderAccess(ctx: PageContext, host: HTMLElement): void {
   testId(entities, "access-registers");
   host.append(entities);
 
-  host.append(adminSection(ctx));
-
   const isolation = section("Tenant isolation and IDOR verification", "The server must enforce these checks on every request, independent of this UI.");
   const checks = el("div", { class: "cubi-table-wrap" });
   const checkTable = el("table", { class: "cubi-table" });
@@ -100,8 +94,8 @@ export function renderAccess(ctx: PageContext, host: HTMLElement): void {
   const checkBody = el("tbody");
   const rows = [
     { check: "Cross-tenant read", request: "GET /api/enterprise/teams?tenant_id=other", expected: "Tenant-scoped empty set; query tenant ignored", state: "enforced" },
-    { check: "IDOR on grant", request: "PATCH /api/enterprise/grants/{unknown}", expected: "404, never 200", state: "enforced" },
-    { check: "Role escalation", request: "PATCH /api/enterprise/users/{self} {role: enterprise_admin}", expected: "403 unless authorized administrator", state: "enforced" },
+    { check: "Role authority", request: "GET /api/enterprise/roles", expected: "404; Enterprise defines no role register", state: "enforced" },
+    { check: "Grant authority", request: "GET /api/enterprise/grants", expected: "404; Enterprise grants no access", state: "enforced" },
     { check: "Invitation replay", request: "POST /api/enterprise/invitations/{id}/accept twice", expected: "409 on second use", state: "not implemented" },
     { check: "Audit tamper", request: "DELETE /api/enterprise/audit/{id}", expected: "405; audit is append-only", state: "enforced" },
     { check: "Cookie-only authority", request: "Request with forged header role", expected: "Header ignored; session roles used", state: "enforced" },
@@ -141,7 +135,7 @@ async function loadEntities(ctx: PageContext, connHost: HTMLElement, entityHost:
 
   const cards = el("div", { class: "cubi-grid cubi-grid-2" });
   for (const { entity, probe: state, items } of results) {
-    cards.append(entityCard(ctx, entity, state, items, () => loadEntities(ctx, connHost, entityHost)));
+    cards.append(entityCard(ctx, entity, state, items));
   }
   entityHost.replaceChildren(cards);
 }
@@ -151,7 +145,6 @@ function entityCard(
   entity: { key: string; title: string; endpoint: string; description: string },
   state: CapabilityProbe,
   items: EnterpriseRecord[],
-  reload: () => void,
 ): HTMLElement {
   const card = section(entity.title, entity.description);
   const body = el("div", {});
@@ -168,26 +161,14 @@ function entityCard(
         el("th", { text: "Record" }),
         el("th", { text: "Status" }),
         el("th", { text: "Revision" }),
-        el("th", { text: "" }),
       )));
       const rows = el("tbody");
       for (const item of items.slice(0, 8)) {
         const label = String(item.name ?? item.title ?? item.display_name ?? item.email ?? item.record_id);
-        const deletable = ["teams", "invitations", "grants", "memberships"].includes(entity.key) && !item.demo;
-        const remove = el("button", { class: "cubi-btn cubi-btn-ghost", text: "Delete", attrs: { type: "button" } });
-        remove.disabled = !deletable;
-        if (deletable) {
-          remove.addEventListener("click", () => {
-            void api.enterpriseDelete(entity.key, item.record_id, item.revision)
-              .then(() => { ctx.toast(`${entity.title} record deleted.`, "info"); reload(); })
-              .catch((error: unknown) => ctx.toast(String(error), "error"));
-          });
-        }
         rows.append(el("tr", {},
           el("td", {}, el("strong", { text: label }), el("div", { class: "cubi-field-hint", text: item.record_id }), item.demo ? badge("preview fixture", "neutral") : null),
           el("td", {}, badge(String(item.status ?? "—"), item.status === "active" ? "success" : "neutral")),
           el("td", { text: String(item.revision) }),
-          el("td", {}, remove),
         ));
       }
       table.append(rows);
@@ -200,74 +181,4 @@ function entityCard(
   sectionBody(card, body);
   testId(card, `access-${entity.key}`);
   return card;
-}
-
-function adminSection(ctx: PageContext): HTMLElement {
-  const card = section("Access administration", "Writes are accepted only from an enterprise administrator session. Each write is revision-checked and audited.");
-  const grid = el("div", { class: "cubi-form-grid" });
-
-  const teamName = testId(textInput({ placeholder: "Team name" }), "access-team-name");
-  const createTeam = el("button", { class: "cubi-btn cubi-btn-primary", text: "Create team", attrs: { type: "button" } });
-  createTeam.addEventListener("click", () => {
-    const name = teamName.value.trim();
-    if (!name) return;
-    createTeam.disabled = true;
-    void api.enterpriseCreate("teams", { name }, newKey())
-      .then(() => { ctx.toast("Team created on the server.", "info"); teamName.value = ""; })
-      .catch((error: unknown) => ctx.toast(String(error), "error"))
-      .finally(() => { createTeam.disabled = false; });
-  });
-
-  const email = testId(textInput({ type: "email", placeholder: "person@example.com" }), "access-invite-email");
-  const role = testId(selectControl([
-    { value: "member", label: "Member" },
-    { value: "viewer", label: "Viewer" },
-    { value: "approver", label: "Approver" },
-    { value: "admin", label: "Admin" },
-  ], "member", () => {}), "access-invite-role");
-  const invite = el("button", { class: "cubi-btn cubi-btn-primary", text: "Invite", attrs: { type: "button" } });
-  invite.addEventListener("click", () => {
-    const value = email.value.trim();
-    if (!value) return;
-    invite.disabled = true;
-    void api.enterpriseCreate("invitations", { email: value, role: role.value, status: "pending" }, newKey())
-      .then(() => { ctx.toast("Invitation recorded on the server.", "info"); email.value = ""; })
-      .catch((error: unknown) => ctx.toast(String(error), "error"))
-      .finally(() => { invite.disabled = false; });
-  });
-
-  const subject = testId(textInput({ placeholder: "user or team id" }), "access-grant-subject");
-  const resource = testId(textInput({ placeholder: "project id" }), "access-grant-resource");
-  const grantRole = testId(selectControl([
-    { value: "viewer", label: "Viewer" },
-    { value: "planner", label: "Planner" },
-    { value: "project_manager", label: "Project manager" },
-  ], "viewer", () => {}), "access-grant-role");
-  const grant = el("button", { class: "cubi-btn cubi-btn-primary", text: "Grant access", attrs: { type: "button" } });
-  grant.addEventListener("click", () => {
-    if (!subject.value.trim() || !resource.value.trim()) return;
-    grant.disabled = true;
-    void api.enterpriseCreate("grants", {
-      subject_id: subject.value.trim(),
-      resource_id: resource.value.trim(),
-      role: grantRole.value,
-      resource_type: "project",
-    }, newKey())
-      .then(() => { ctx.toast("Grant recorded on the server.", "info"); })
-      .catch((error: unknown) => ctx.toast(String(error), "error"))
-      .finally(() => { grant.disabled = false; });
-  });
-
-  grid.append(
-    labelled("Team", teamName), labelled("", createTeam),
-    labelled("Invitation email", email), labelled("Invitation role", role), labelled("", invite),
-    labelled("Grant subject", subject), labelled("Grant resource", resource), labelled("Grant role", grantRole), labelled("", grant),
-  );
-  sectionBody(card, grid, note("Deleting a record is a soft delete with a revision check; the audit register keeps the event. Demo fixture rows cannot be deleted.", "warning"));
-  testId(card, "access-admin");
-  return card;
-}
-
-function newKey(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `access-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

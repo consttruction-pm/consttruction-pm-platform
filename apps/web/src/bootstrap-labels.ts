@@ -410,6 +410,12 @@ const FORBIDDEN_CODES = new Set([
   "PROJECT_READ_DENIED",
   "PROJECT_WRITE_DENIED",
   "INSUFFICIENT_PERMISSION",
+  // Administration Guide Chapter 8 refusals: PRIVILEGE_DENIED means the account's
+  // security profile lacks the box that owns this command, MODULE_ACCESS_DENIED
+  // means the Module Access checkbox never enabled the environment. Both are
+  // permission answers, and a generic error would hide where to fix them.
+  "PRIVILEGE_DENIED",
+  "MODULE_ACCESS_DENIED",
 ]);
 const PROJECT_CODES = new Set([
   "PROJECT_NOT_AVAILABLE",

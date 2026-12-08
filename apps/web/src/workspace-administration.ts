@@ -1,4 +1,8 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  loadResourceDictionary,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
 
 /**
  * Project administration client.
@@ -41,10 +45,104 @@ export type AdminTab =
   | "users"
   | "security"
   | "matrix"
+  | "calendars"
   | "periods"
+  | "consent"
+  | "consent-status"
   | "audit";
 
 export const WBS_CATEGORY_DEFAULT_NAME = "Project Phase";
+
+/**
+ * ch.14 printed p.71 ("You can select a new weekday") and ch.12 printed p.5
+ * ("select the day on which you want the workweek to begin") give the seven
+ * days; the stored form is the lowercase key the server validates.
+ */
+export const WEEK_START_DAYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+] as const;
+
+/**
+ * ch.12 printed p.5 types the default duration "in minutes, hours, days, weeks,
+ * months, or years". The stored form is a whole count and the unit letter the
+ * product's duration format uses, so the list carries both.
+ */
+export const ACTIVITY_DURATION_UNITS = [
+  { value: "m", en: "Minute", fa: "دقیقه" },
+  { value: "h", en: "Hour", fa: "ساعت" },
+  { value: "d", en: "Day", fa: "روز" },
+  { value: "w", en: "Week", fa: "هفته" },
+  { value: "mo", en: "Month", fa: "ماه" },
+  { value: "y", en: "Year", fa: "سال" },
+] as const;
+
+/**
+ * ch. 12 printed p. 3: "Oracle recommends that at least the default values of .exe,
+ * .com, .bat, .cmd, .vbs, .js, and .msi should be entered in this field". The list is
+ * a recommendation the administrator accepts or edits, not a shipped default, so the
+ * stored value starts empty exactly like the three General-tab fields (D-601, D-606).
+ */
+export const RECOMMENDED_INVALID_DOCUMENT_TYPES = [
+  ".exe",
+  ".com",
+  ".bat",
+  ".cmd",
+  ".vbs",
+  ".js",
+  ".msi",
+] as const;
+
+/** Splits the comma-separated field into the entries the server would store. */
+export function splitInvalidDocumentTypes(value: string): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+const WEEK_DAY_LABELS: Record<string, { en: string; fa: string }> = {
+  sunday: { en: "Sunday", fa: "یکشنبه" },
+  monday: { en: "Monday", fa: "دوشنبه" },
+  tuesday: { en: "Tuesday", fa: "سه‌شنبه" },
+  wednesday: { en: "Wednesday", fa: "چهارشنبه" },
+  thursday: { en: "Thursday", fa: "پنجشنبه" },
+  friday: { en: "Friday", fa: "جمعه" },
+  saturday: { en: "Saturday", fa: "شنبه" },
+};
+
+/** Splits a stored "5d" into the count and the unit the two controls show. */
+export function splitActivityDuration(
+  value: string,
+): { count: string; unit: string } {
+  const digits = /^\d+/.exec(value)?.[0] ?? "";
+  const unit = digits && value.length > digits.length ? value.slice(digits.length) : "d";
+  return { count: digits, unit };
+}
+
+/**
+ * Maps the stored General-tab default onto the duration units an activity can
+ * hold. ch. 12 printed p. 5 types the default in six units ("minutes, hours,
+ * days, weeks, months, or years") while the activity contract stores working days
+ * or working hours; a week, month, year or minute default would have to be
+ * converted through the Hours per Time Period factors that the Time Periods tab
+ * owns, so it returns null and the caller keeps its own starting value instead of
+ * an invented factor (Decision Register D-603).
+ */
+export function activityDurationDefault(
+  value: string,
+): { count: string; unit: "working-day" | "working-hour" } | null {
+  const parts = splitActivityDuration((value ?? "").trim().toLowerCase());
+  if (!parts.count) return null;
+  const unit =
+    parts.unit === "d" ? "working-day" : parts.unit === "h" ? "working-hour" : null;
+  return unit ? { count: parts.count, unit } : null;
+}
 
 export type AdminPreferences = {
   currency: string;
@@ -58,6 +156,12 @@ export type AdminPreferences = {
   viewCurrency: string;
   /** p. 59: the Admin Preferences checkbox the Users password rules follow. */
   passwordPolicyEnabled: boolean;
+  /** ch.12 p.5 / ch.14 p.71: the three General-tab defaults, unset by default. */
+  codeSeparator: string;
+  weekStartDay: string;
+  defaultActivityDuration: string;
+  /** ch.12 p.3 / ch.14 p.108: the Options-tab document-type list, empty by default. */
+  invalidDocumentTypes: string;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -73,6 +177,11 @@ export type AdminPreferencesInput = {
   /** §6 p.52: an omitted or empty choice leaves amounts in the base currency */
   viewCurrency?: string;
   passwordPolicyEnabled: boolean;
+  /** Omitted means "unchanged"; an empty string clears the stored value. */
+  codeSeparator?: string;
+  weekStartDay?: string;
+  defaultActivityDuration?: string;
+  invalidDocumentTypes?: string;
 };
 
 export type PermissionRole = {
@@ -126,6 +235,69 @@ export type FinancialPeriodDraft = {
   status: "OPEN" | "CLOSED";
 };
 
+/**
+ * The Batch Create Financial Periods section of the Financial Periods dialog box
+ * (Help G57535-02 printed p.23): a batch window, a duration of every n weeks,
+ * every n months or every year, and the weekday or month each period ends on.
+ */
+export type FinancialPeriodBatchUnit = "WEEK" | "MONTH" | "YEAR";
+
+export type FinancialPeriodBatchDraft = {
+  startDate: string;
+  endDate: string;
+  unit: FinancialPeriodBatchUnit;
+  interval: string;
+  endsOn: string;
+};
+
+export const PERIOD_BATCH_WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+export const PERIOD_BATCH_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/** The Period Ends On list is a weekday or a month, so it needs its own labels. */
+export const PERIOD_BATCH_ENDS_ON_FA: Record<string, string> = {
+  Monday: "دوشنبه",
+  Tuesday: "سه‌شنبه",
+  Wednesday: "چهارشنبه",
+  Thursday: "پنجشنبه",
+  Friday: "جمعه",
+  Saturday: "شنبه",
+  Sunday: "یکشنبه",
+  January: "ژانویه",
+  February: "فوریه",
+  March: "مارس",
+  April: "آوریل",
+  May: "مه",
+  June: "ژوئن",
+  July: "ژوئیه",
+  August: "اوت",
+  September: "سپتامبر",
+  October: "اکتبر",
+  November: "نوامبر",
+  December: "دسامبر",
+};
+
 /** One immutable row of the central audit register. */
 export type CentralAuditEvent = {
   auditId: number;
@@ -145,6 +317,13 @@ export type AdministrationPageOptions = {
   canAdmin: boolean;
   /** Tab requested by an Organization menu command; defaults to Preferences. */
   initialTab?: AdminTab;
+  /**
+   * Notifies the shell that a saved row may have changed what the rest of the
+   * product reads from these preferences — today the General tab's starting day of
+   * week and default activity duration (ch. 12 printed p. 5). Without it the shell
+   * keeps the values it read when the project opened.
+   */
+  onPreferencesSaved?: (preferences: AdminPreferences) => void;
 };
 
 function text(locale: string, en: string, fa: string): string {
@@ -251,6 +430,26 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // default for the checkbox is clear (p. 59), so absence means false rather
     // than making the whole preferences panel unreadable.
     passwordPolicyEnabled: value.password_policy_enabled === true,
+    // A runtime without migration step 37 has no General columns to read, and
+    // ch.12 printed p.5 gives no starting value for any of the three, so absence
+    // means unset rather than an unreadable preferences panel.
+    codeSeparator:
+      typeof value.code_separator === "string" ? value.code_separator : "",
+    weekStartDay:
+      typeof value.week_start_day === "string"
+        ? value.week_start_day.trim().toLowerCase()
+        : "",
+    defaultActivityDuration:
+      typeof value.default_activity_duration === "string"
+        ? value.default_activity_duration.trim().toLowerCase()
+        : "",
+    // A runtime without migration step 38 has no document-security column, and the
+    // printed field carries no starting value either, so absence means an empty list
+    // - which is exactly the state that blocks no upload (p. 3).
+    invalidDocumentTypes:
+      typeof value.invalid_document_types === "string"
+        ? value.invalid_document_types
+        : "",
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -397,6 +596,21 @@ export async function savePreferences(
         ? {}
         : { view_currency: input.viewCurrency }),
       password_policy_enabled: input.passwordPolicyEnabled,
+      // ch.12 printed p.5: the General tab is part of the same dialog, so the
+      // preferences body carries it. A caller with no General controls leaves the
+      // keys out, which the route reads as "unchanged".
+      ...(input.codeSeparator === undefined
+        ? {}
+        : { code_separator: input.codeSeparator }),
+      ...(input.weekStartDay === undefined
+        ? {}
+        : { week_start_day: input.weekStartDay }),
+      ...(input.defaultActivityDuration === undefined
+        ? {}
+        : { default_activity_duration: input.defaultActivityDuration }),
+      ...(input.invalidDocumentTypes === undefined
+        ? {}
+        : { invalid_document_types: input.invalidDocumentTypes }),
       expected_revision: expectedRevision,
     },
     context,
@@ -1190,6 +1404,447 @@ export async function saveUdfDefinition(
   }
 }
 
+// ------------------------------------------------------------- consent notices
+// G57535-02 ch.12 printed p.2 (Configuring Consent Notices) and printed p.3
+// (Auditing Consent Notices) are the two procedures these calls implement, and
+// ch.14 printed p.38 (Consent Notice tab - Admin Preferences dialog box) plus
+// printed p.168 (Status of User Acceptance tab) name the controls on them.
+
+/**
+ * The Consent Type list of ch.14 printed p.38, in the order the dialog prints it.
+ *
+ * The guide names exactly five types and the action each one gates, so the tab
+ * offers these and nothing else; an entry the server answers that is not one of
+ * them is a contract break rather than a sixth row.
+ */
+export const CONSENT_TYPES = [
+  "add_resources",
+  "add_users",
+  "download_data",
+  "login_page",
+  "visualizer_login",
+] as const;
+
+export type ConsentType = (typeof CONSENT_TYPES)[number];
+
+/** ch.14 printed p.168: "Sets the acceptance status for all users to Not Responded". */
+export const CONSENT_STATUS_NOT_RESPONDED = "not_responded";
+
+export const CONSENT_STATUSES = ["accepted", "rejected", CONSENT_STATUS_NOT_RESPONDED] as const;
+
+/**
+ * The names of the Consent Type list, exactly as ch.14 printed p.38 prints them.
+ * The server returns the same words; the map exists so the tab can label an
+ * unconfigured type before any row was ever saved.
+ */
+export const CONSENT_TYPE_LABELS: Record<ConsentType, string> = {
+  add_resources: "Add resources",
+  add_users: "Add users",
+  download_data: "Download data",
+  login_page: "Login page",
+  visualizer_login: "Visualizer login",
+};
+
+/** The three states the Status of User Acceptance tab reports (ch.14 printed p.168). */
+export function consentStatusText(
+  say: (en: string, fa: string) => string,
+  status: string,
+): string {
+  switch (status) {
+    case "accepted":
+      return say("Accepted", "پذیرفته‌شده");
+    case "rejected":
+      return say("Rejected", "ردشده");
+    default:
+      return say("Not Responded", "پاسخ نداده");
+  }
+}
+
+export type ConsentNoticeRow = {
+  consentType: string;
+  label: string;
+  message: string;
+  textHash: string;
+  isEnabled: boolean;
+  revision: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type ConsentNoticeDraft = {
+  consentType: string;
+  message: string;
+  isEnabled: boolean;
+};
+
+export type ConsentAcceptanceRow = {
+  userId: string;
+  personalName: string;
+  status: string;
+  respondedAt: string;
+  email: string;
+  officePhone: string;
+};
+
+export type ConsentAcceptanceView = {
+  consentType: string;
+  rows: ConsentAcceptanceRow[];
+  counts: Record<string, number>;
+  directoryAvailable: boolean;
+};
+
+/** The gate a gated action reads before it lets the user through (p.38). */
+export type ConsentGate = {
+  consentType: string;
+  label: string;
+  required: boolean;
+  status: string;
+  accepted: boolean;
+  message: string;
+  revision: number;
+  textHash: string;
+};
+
+function consentTypeOf(value: unknown, code: string): string {
+  if (typeof value !== "string" || !CONSENT_TYPES.includes(value as ConsentType)) {
+    throw new Error(code);
+  }
+  return value;
+}
+
+export function parseConsentNotice(value: unknown): ConsentNoticeRow {
+  // The contract version belongs to the envelope, which every caller checks; a row
+  // is what ConsentNotice.as_dict() returns, and it carries none of its own.
+  if (!isRecord(value)) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  const message = typeof value.message === "string" ? value.message : null;
+  if (
+    message === null
+    || typeof value.label !== "string"
+    || typeof value.text_hash !== "string"
+    || typeof value.is_enabled !== "boolean"
+  ) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  return {
+    consentType: consentTypeOf(value.consent_type, "INVALID_ADMIN_CONSENT_LIST"),
+    label: value.label,
+    message,
+    textHash: value.text_hash,
+    isEnabled: value.is_enabled,
+    revision: integer(value.revision, "INVALID_ADMIN_CONSENT_LIST"),
+    updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
+    updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
+  };
+}
+
+/**
+ * Read the Consent Type list.
+ *
+ * The dialog shows all five types whether or not anybody configured them, so a
+ * reply that omits one is rejected here instead of quietly shrinking the list.
+ */
+export function parseConsentNoticeList(value: unknown): ConsentNoticeRow[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION || !Array.isArray(value.notices)) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  const rows = value.notices.map(parseConsentNotice);
+  if (new Set(rows.map((row) => row.consentType)).size !== rows.length) {
+    throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  }
+  const missing = CONSENT_TYPES.filter(
+    (type) => !rows.some((row) => row.consentType === type),
+  );
+  if (missing.length) throw new Error("INVALID_ADMIN_CONSENT_LIST");
+  return CONSENT_TYPES.map(
+    (type) => rows.find((row) => row.consentType === type) as ConsentNoticeRow,
+  );
+}
+
+function parseConsentAcceptanceRow(value: unknown): ConsentAcceptanceRow {
+  if (!isRecord(value)) throw new Error("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  const optional = (key: string): string =>
+    typeof value[key] === "string" ? (value[key] as string) : "";
+  const status = optional("status");
+  if (!CONSENT_STATUSES.includes(status as (typeof CONSENT_STATUSES)[number])) {
+    // An unknown state would be counted under no column of the tab, so the row is
+    // refused rather than shown with a status the guide does not print.
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  }
+  return {
+    userId: optional("user_id"),
+    personalName: optional("personal_name"),
+    status,
+    respondedAt: optional("responded_at"),
+    email: optional("email"),
+    officePhone: optional("office_phone"),
+  };
+}
+
+export function parseConsentAcceptanceView(value: unknown): ConsentAcceptanceView {
+  if (
+    !isRecord(value)
+    || value.contract_version !== ADMIN_API_VERSION
+    || !Array.isArray(value.rows)
+  ) {
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  }
+  const rows = value.rows.map(parseConsentAcceptanceRow);
+  const counts = isRecord(value.counts) ? value.counts : {};
+  return {
+    consentType: consentTypeOf(value.consent_type, "INVALID_ADMIN_CONSENT_STATUS_LIST"),
+    rows,
+    counts: Object.fromEntries(
+      CONSENT_STATUSES.map((status) => [
+        status,
+        typeof counts[status] === "number" ? counts[status] : 0,
+      ]),
+    ),
+    directoryAvailable: value.directory_available === true,
+  };
+}
+
+export function parseConsentGate(value: unknown): ConsentGate {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  const status = typeof value.status === "string" ? value.status : "";
+  if (
+    !CONSENT_STATUSES.includes(status as (typeof CONSENT_STATUSES)[number])
+    || typeof value.required !== "boolean"
+    || typeof value.accepted !== "boolean"
+    || typeof value.message !== "string"
+  ) {
+    throw new Error("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  return {
+    consentType: consentTypeOf(value.consent_type, "INVALID_ADMIN_CONSENT_STATUS"),
+    label: typeof value.label === "string" ? value.label : "",
+    required: value.required,
+    status,
+    accepted: value.accepted,
+    message: value.message,
+    revision: integer(value.revision, "INVALID_ADMIN_CONSENT_STATUS"),
+    textHash: typeof value.text_hash === "string" ? value.text_hash : "",
+  };
+}
+
+export async function loadConsentNotices(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<ConsentNoticeRow[]>> {
+  const result = await transport.get<unknown>(
+    adminPath(context, "/consent/notices"),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentNoticeList(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_LIST");
+  }
+}
+
+/**
+ * Write the Consent Message area and the Enable Consent Notice box of one type.
+ *
+ * ch.12 printed p.2 steps 4a and 4b are one save: both controls belong to the
+ * type selected at step 4, and the dialog applies them together.
+ */
+export async function saveConsentNotice(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: ConsentNoticeDraft,
+  options: { expectedRevision: number },
+): Promise<ApiResult<ConsentNoticeRow>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, `/consent/${encodeURIComponent(draft.consentType)}`),
+    {
+      message: draft.message,
+      is_enabled: draft.isEnabled,
+      expected_revision: options.expectedRevision,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentNotice(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_LIST");
+  }
+}
+
+export async function loadConsentAcceptance(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+): Promise<ApiResult<ConsentAcceptanceView>> {
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/consent/acceptance")}?consent_type=${encodeURIComponent(consentType)}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentAcceptanceView(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_STATUS_LIST");
+  }
+}
+
+/** Forget All User Acceptance: one consent notice type, all of its users (p.168). */
+export async function forgetAllConsentAcceptance(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+  idempotencyKey?: string,
+): Promise<ApiResult<{ consentType: string; resetUsers: number }>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/forget-all"),
+    { consent_type: consentType },
+    context,
+    idempotencyKey,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  return {
+    ok: true,
+    data: {
+      consentType: String(result.data.consent_type ?? consentType),
+      resetUsers:
+        typeof result.data.reset_users === "number" ? result.data.reset_users : 0,
+    },
+  };
+}
+
+export async function loadConsentStatus(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+): Promise<ApiResult<ConsentGate>> {
+  const result = await transport.get<unknown>(
+    `${adminPath(context, "/consent/status")}?consent_type=${encodeURIComponent(consentType)}`,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseConsentGate(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+}
+
+/** The user's own answer to the notice that was just shown to them (p.38). */
+export async function recordConsentAnswer(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+  decision: "accepted" | "rejected",
+  idempotencyKey?: string,
+): Promise<ApiResult<{ decision: string; acceptedTextHash: string; respondedAt: string }>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/answer"),
+    { consent_type: consentType, decision },
+    context,
+    idempotencyKey,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  const answer: Record<string, unknown> = result.data;
+  const text = (key: string): string =>
+    typeof answer[key] === "string" ? (answer[key] as string) : "";
+  return {
+    ok: true,
+    data: {
+      decision: text("decision"),
+      acceptedTextHash: text("accepted_text_hash"),
+      respondedAt: text("responded_at"),
+    },
+  };
+}
+
+/**
+ * Forget User Acceptance on the Personal Information tab (ch.14 printed p.112).
+ *
+ * The button withdraws "your previous agreements to consent notices" in the plural,
+ * so calling it without a type withdraws every type the user answered.
+ */
+export async function forgetConsentAnswer(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType?: string,
+): Promise<ApiResult<{ withdrawn: boolean; consentTypes: string[]; scope: string }>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/forget"),
+    consentType ? { consent_type: consentType } : {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_STATUS");
+  }
+  const types = Array.isArray(result.data.consent_types)
+    ? result.data.consent_types.filter((item): item is string => typeof item === "string")
+    : [];
+  return {
+    ok: true,
+    data: {
+      withdrawn: result.data.withdrawn === true,
+      consentTypes: types,
+      scope: typeof result.data.scope === "string" ? result.data.scope : "",
+    },
+  };
+}
+
+/**
+ * What the consent windows say when the server refuses. Each message repeats the
+ * printed rule so the operator can find it in the help.
+ */
+export function consentFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "ADMIN_CONSENT_MESSAGE_REQUIRED":
+      return say(
+        "Enable Consent Notice needs a Consent Message: the notice has to say what the user is agreeing to (p. 2).",
+        "برای فعال‌سازی اعلام رضایت باید متن آن نوشته شده باشد؛ پیام باید بگوید کاربر با چه چیزی موافقت می‌کند (ص ۲).",
+      );
+    case "ADMIN_CONSENT_NOTICE_DISABLED":
+      return say(
+        "Users will not see the consent notices of a type that is not enabled, so there is no answer to record for it (p. 38).",
+        "کاربران پیام رضایت نوعی که فعال نشده را نمی‌بینند، پس پاسخی برای ثبت آن وجود ندارد (ص ۳۸).",
+      );
+    case "INVALID_ADMIN_CONSENT_TYPE":
+      return say(
+        "Consent Notice offers Add resources, Add users, Download data, Login page and Visualizer login (p. 38).",
+        "تب اعلام رضایت تنها این پنج نوع را دارد: افزودن منابع، افزودن کاربران، بارگیری داده، صفحهٔ ورود، و ورود Visualizer (ص ۳۸).",
+      );
+    case "INVALID_ADMIN_CONSENT_DECISION":
+      return say(
+        "A consent notice is answered by accepting or rejecting it (p. 38).",
+        "به پیام رضایت با پذیرش یا رد پاسخ داده می‌شود (ص ۳۸).",
+      );
+    case "INVALID_ADMIN_REVISION":
+      return say(
+        "The notice was changed in another window; refresh before saving it again.",
+        "این پیام در پنجرهٔ دیگری تغییر کرده است؛ پیش از ذخیرهٔ دوباره آن را به‌روزرسانی کنید.",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Configuring a consent notice and forgetting user acceptance are administrator actions (pp. 2-3).",
+        "تنظیم پیام رضایت و «فراموش کردن پذیرش همهٔ کاربران» کار مدیر پروژه است (ص ۲–۳).",
+      );
+    default:
+      return `(${code})`;
+  }
+}
+
 export async function loadFinancialPeriods(
   transport: ApiTransport,
   context: ProjectContext,
@@ -1261,6 +1916,582 @@ export async function createFinancialPeriod(
     return { ok: true, data: parsed[0] };
   } catch {
     return localError("INVALID_FINANCIAL_PERIOD");
+  }
+}
+
+// Help G57535-02 printed p.24 gives the Financial Periods window a Delete command
+// and one refusal: a period that still holds past period actual data stays. The
+// server owns that check, so the window asks for the delete and repeats the rule
+// when the answer is no.
+export type FinancialPeriodDeletion = {
+  deleted: boolean;
+  periodId: string;
+};
+
+/**
+ * The same command on a selection: "If you attempt to delete multiple financial
+ * periods at the same time, none of the financial periods will be deleted if any
+ * period contains past period actual data" (p. 24). The server names the periods it
+ * removed, so the window reports a delete it can prove and nothing else.
+ */
+export type FinancialPeriodDeletionBatch = {
+  deleted: boolean;
+  periodIds: string[];
+};
+
+export async function deleteFinancialPeriods(
+  transport: ApiTransport,
+  context: ProjectContext,
+  periodIds: readonly string[],
+): Promise<ApiResult<FinancialPeriodDeletionBatch>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  if (!periodIds.length) return localError("FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    periodPath(context),
+    { period_ids: [...periodIds] },
+    context,
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (
+    !isRecord(payload) ||
+    payload.contract_version !== PERIOD_API_VERSION ||
+    payload.kind !== "p6_financial_period_delete_batch" ||
+    payload.deleted !== true ||
+    !Array.isArray(payload.period_ids)
+  ) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+  }
+  const deleted: string[] = [];
+  for (const item of payload.period_ids) {
+    if (typeof item !== "string" || !item) {
+      return localError("INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+    }
+    deleted.push(item);
+  }
+  // An answer that drops, adds or reorders a period is not the delete that was asked
+  // for; the window fails closed instead of reporting a register it cannot trust.
+  const same =
+    deleted.length === periodIds.length && deleted.every((id, index) => id === periodIds[index]);
+  if (!same || new Set(deleted).size !== deleted.length) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+  }
+  return { ok: true, data: { deleted: true, periodIds: deleted } };
+}
+
+export async function deleteFinancialPeriod(
+  transport: ApiTransport,
+  context: ProjectContext,
+  periodId: string,
+): Promise<ApiResult<FinancialPeriodDeletion>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${periodPath(context)}/${encodeURIComponent(periodId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  if (
+    !isRecord(result.data) ||
+    result.data.contract_version !== PERIOD_API_VERSION ||
+    result.data.kind !== "p6_financial_period_delete" ||
+    result.data.deleted !== true
+  ) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  return {
+    ok: true,
+    data: {
+      deleted: true,
+      periodId: requiredText(result.data.period_id, "INVALID_FINANCIAL_PERIOD_DELETE"),
+    },
+  };
+}
+
+/**
+ * Admin, Financial Period Calendars (Help G57535-02 printed p.21). The register is the
+ * organization's, not the project's: Add, type a Financial Period Calendar Name, and
+ * "mar the Default option" for "the default financial period calendar to be assigned to
+ * new projects and projects imported without a financial period calendar". Chapter 14's
+ * Assign Financial Period Calendars dialog box is the link between one of those rows and
+ * a project, so this window reads the register and the calendar in force for the project
+ * it is open on.
+ */
+export const PERIOD_CALENDAR_API_VERSION = "p6-financial-period-calendar-api.v1";
+
+export type FinancialPeriodCalendar = {
+  calendarId: string;
+  name: string;
+  isDefault: boolean;
+};
+
+export type FinancialPeriodCalendarRegister = {
+  calendars: FinancialPeriodCalendar[];
+  defaultCalendarId: string | null;
+  /** The calendar this project's periods are cut along: assigned, else default. */
+  inForceCalendarId: string | null;
+  assigned: boolean;
+};
+
+export type FinancialPeriodCalendarAssignment = {
+  assigned: boolean;
+  calendarId: string | null;
+};
+
+function calendarRegisterPath(context: ProjectContext): string {
+  return `/api/projects/${encodeURIComponent(context.project_id)}/p6/financial-period-calendars`;
+}
+
+function calendarInForcePath(context: ProjectContext): string {
+  return `/api/projects/${encodeURIComponent(context.project_id)}/p6/financial-period-calendar`;
+}
+
+function parseCalendarRow(value: unknown, code: string): FinancialPeriodCalendar {
+  if (
+    !isRecord(value) ||
+    value.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    value.kind !== "p6_financial_period_calendar"
+  ) {
+    throw new Error(code);
+  }
+  const row = value.financial_period_calendar;
+  if (!isRecord(row) || typeof row.is_default !== "boolean") throw new Error(code);
+  return {
+    calendarId: requiredText(row.calendar_id, code),
+    name: requiredText(row.name, code),
+    isDefault: row.is_default,
+  };
+}
+
+export function parseFinancialPeriodCalendar(value: unknown): FinancialPeriodCalendar {
+  return parseCalendarRow(value, "INVALID_FINANCIAL_PERIOD_CALENDAR");
+}
+
+function parseAssignmentAnswer(
+  value: unknown,
+  code: string,
+): ApiResult<FinancialPeriodCalendarAssignment> {
+  if (
+    !isRecord(value) ||
+    value.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    value.kind !== "p6_financial_period_calendar_assignment" ||
+    typeof value.assigned !== "boolean"
+  ) {
+    return localError(code);
+  }
+  const calendarId = value.calendar_id;
+  if (calendarId !== null && typeof calendarId !== "string") return localError(code);
+  // An answer that says a project is assigned without naming the calendar is not one
+  // the window can show, so it fails closed like every other read here.
+  if (value.assigned && typeof calendarId !== "string") return localError(code);
+  return { ok: true, data: { assigned: value.assigned, calendarId: calendarId ?? null } };
+}
+
+export async function loadFinancialPeriodCalendars(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<FinancialPeriodCalendarRegister>> {
+  const code = "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST";
+  const listed = await transport.get<unknown>(calendarRegisterPath(context), context);
+  if (!listed.ok) return listed;
+  const payload = listed.data;
+  if (
+    !isRecord(payload) ||
+    payload.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    payload.kind !== "p6_financial_period_calendar_list" ||
+    !Array.isArray(payload.financial_period_calendars)
+  ) {
+    return localError(code);
+  }
+  let calendars: FinancialPeriodCalendar[];
+  try {
+    calendars = payload.financial_period_calendars.map((entry) => parseCalendarRow(entry, code));
+  } catch {
+    return localError(code);
+  }
+  if (new Set(calendars.map((item) => item.calendarId)).size !== calendars.length) {
+    return localError(code);
+  }
+  const flagged = calendars
+    .filter((item) => item.isDefault)
+    .map((item) => item.calendarId);
+  // p.21 step 4 names one default, so two of them mean the register the server reads is
+  // not the one the window would show; the answer is refused rather than guessed at.
+  if (flagged.length > 1) return localError(code);
+  const stated = payload.default_calendar_id;
+  if (stated !== null && typeof stated !== "string") return localError(code);
+  if ((flagged[0] ?? null) !== stated) return localError(code);
+
+  const inForce = await transport.get<unknown>(calendarInForcePath(context), context);
+  if (!inForce.ok) return inForce;
+  const forced = inForce.data;
+  const effectiveCode = "INVALID_FINANCIAL_PERIOD_CALENDAR_EFFECTIVE";
+  if (
+    !isRecord(forced) ||
+    forced.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    forced.kind !== "p6_financial_period_calendar_effective" ||
+    typeof forced.assigned !== "boolean"
+  ) {
+    return localError(effectiveCode);
+  }
+  const effective = forced.calendar_id;
+  if (effective !== null && typeof effective !== "string") return localError(effectiveCode);
+  return {
+    ok: true,
+    data: {
+      calendars,
+      defaultCalendarId: flagged[0] ?? null,
+      inForceCalendarId: effective,
+      assigned: forced.assigned,
+    },
+  };
+}
+
+export async function saveFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: { calendarId: string; name: string; isDefault: boolean; stored: boolean },
+): Promise<ApiResult<FinancialPeriodCalendar>> {
+  const calendarId = input.calendarId.trim();
+  const body = { calendar_id: calendarId, name: input.name, is_default: input.isDefault };
+  // p.21 step 2 adds a row; p.22 step 2 modifies the selected one, which the route
+  // addresses by its ID.
+  const result = input.stored
+    ? await transport.put?.<unknown, unknown>(
+        `${calendarRegisterPath(context)}/${encodeURIComponent(calendarId)}`,
+        body,
+        context,
+      )
+    : await transport.post<unknown, unknown>(calendarRegisterPath(context), body, context);
+  if (!result) return localError("TRANSPORT_UNAVAILABLE");
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseFinancialPeriodCalendar(result.data) };
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_CALENDAR");
+  }
+}
+
+export async function deleteFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendarId: string,
+): Promise<ApiResult<{ deleted: boolean; calendarId: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${calendarRegisterPath(context)}/${encodeURIComponent(calendarId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  const code = "INVALID_FINANCIAL_PERIOD_CALENDAR_DELETE";
+  if (
+    !isRecord(result.data) ||
+    result.data.contract_version !== PERIOD_CALENDAR_API_VERSION ||
+    result.data.kind !== "p6_financial_period_calendar_delete" ||
+    result.data.deleted !== true
+  ) {
+    return localError(code);
+  }
+  try {
+    return { ok: true, data: { deleted: true, calendarId: requiredText(result.data.calendar_id, code) } };
+  } catch {
+    return localError(code);
+  }
+}
+
+/** Ch.14, Assign Financial Period Calendars: selecting a row and clicking OK. */
+export async function assignFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+  calendarId: string,
+): Promise<ApiResult<FinancialPeriodCalendarAssignment>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<unknown, unknown>(
+    calendarInForcePath(context),
+    { calendar_id: calendarId },
+    context,
+  );
+  if (!result.ok) return result;
+  return parseAssignmentAnswer(result.data, "INVALID_FINANCIAL_PERIOD_CALENDAR_ASSIGN");
+}
+
+/**
+ * The same dialog without a selection: the project falls back to the default calendar,
+ * which p.21 step 4 defines as the one "assigned to new projects and projects imported
+ * without a financial period calendar".
+ */
+export async function unassignFinancialPeriodCalendar(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<FinancialPeriodCalendarAssignment>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    calendarInForcePath(context),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  return parseAssignmentAnswer(result.data, "INVALID_FINANCIAL_PERIOD_CALENDAR_UNASSIGN");
+}
+
+/**
+ * "Last Period End Date: Displays the latest period end date contained in the
+ * calendar. This field is read-only" (the Financial Periods dialog reference,
+ * Ch.14). The register the server returned is that calendar, so the display is
+ * read out of it instead of kept as a second copy the window could drift from.
+ */
+export function lastPeriodEndDate(periods: readonly FinancialPeriod[]): string | null {
+  let latest: string | null = null;
+  for (const period of periods) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(period.endDate)) continue;
+    if (latest === null || period.endDate > latest) latest = period.endDate;
+  }
+  return latest;
+}
+
+function addIsoDays(iso: string, days: number): string | null {
+  const start = Date.parse(`${iso}T00:00:00Z`);
+  if (Number.isNaN(start)) return null;
+  return new Date(start + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The defaults the dialog's Add button opens the timescale form with: "the default
+ * start date is the day after the previous period's end date; the default end date
+ * is seven days later", and "When you create a new financial period, the name
+ * defaults to the start date for the period" — YYYY-MM-DD (printed p. 22). Seven
+ * days later is read as a seven-day period, the shortest one the same dialog's
+ * batch rule allows (p. 23), so the end is the start plus six days inclusive. An
+ * empty calendar has no previous period, so the dates stay the planner's choice.
+ */
+export function nextPeriodDraft(periods: readonly FinancialPeriod[]): FinancialPeriodDraft {
+  const lastEnd = lastPeriodEndDate(periods);
+  const startDate = lastEnd === null ? "" : addIsoDays(lastEnd, 1) ?? "";
+  const endDate = startDate === "" ? "" : addIsoDays(startDate, 6) ?? "";
+  return {
+    periodId: startDate,
+    name: startDate,
+    startDate,
+    endDate,
+    status: "OPEN",
+  };
+}
+
+export type FinancialPeriodBatchResult = {
+  created: number;
+  periods: FinancialPeriod[];
+};
+
+/**
+ * The p.23 fields the window can honestly check before it asks the server: the
+ * batch needs both dates, at least a week of room, a positive count for the
+ * weeks/months option, and a Period Ends On choice only where the dialog offers
+ * one ("If you selected Every n Months, this field is disabled").
+ */
+export function periodBatchProblem(
+  say: (en: string, fa: string) => string,
+  draft: FinancialPeriodBatchDraft,
+): string | null {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(draft.startDate) || !iso.test(draft.endDate)) {
+    return say(
+      "Enter both the Batch Start Date and the Batch End Date (p. 23).",
+      "هم تاریخ شروع و هم تاریخ پایان دسته را وارد کنید (ص ۲۳).",
+    );
+  }
+  if (draft.endDate < draft.startDate) {
+    return say(
+      "The Batch End Date cannot precede the Batch Start Date.",
+      "تاریخ پایان دسته نمی‌تواند پیش از تاریخ شروع آن باشد.",
+    );
+  }
+  const days =
+    (Date.parse(`${draft.endDate}T00:00:00Z`) - Date.parse(`${draft.startDate}T00:00:00Z`)) /
+      86_400_000 +
+    1;
+  if (days < 7) {
+    return say(
+      "Financial periods created in a batch must be at least one week in duration (p. 23).",
+      "دوره‌های مالی ساخته‌شده به‌صورت دسته‌ای باید دست‌کم یک هفته باشند (ص ۲۳).",
+    );
+  }
+  const interval = Number.parseInt(draft.interval, 10);
+  if (!Number.isInteger(interval) || interval < 1 || String(interval) !== draft.interval.trim()) {
+    return say(
+      "Enter how many weeks or months each financial period in the batch covers.",
+      "بشکنید هر دورهٔ مالی چند هفته یا چند ماه باشد.",
+    );
+  }
+  if (draft.unit === "YEAR" && interval !== 1) {
+    return say(
+      "Every Year makes each financial period in the batch one year long (p. 23).",
+      "گزینهٔ «هر سال» هر دوره را یک ساله می‌کند (ص ۲۳).",
+    );
+  }
+  if (draft.unit === "MONTH") {
+    if (draft.endsOn) {
+      return say(
+        "Each monthly financial period ends on the last day of the month, so Period Ends On stays empty.",
+        "هر دورهٔ ماهانه در روز آخر ماه تمام می‌شود، پس «پایان دوره در» خالی می‌ماند.",
+      );
+    }
+    return null;
+  }
+  const allowed: readonly string[] =
+    draft.unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : PERIOD_BATCH_MONTHS;
+  if (!allowed.includes(draft.endsOn)) {
+    return draft.unit === "WEEK"
+      ? say(
+          "Choose the weekday you want each financial period to end on (p. 23).",
+          "روز هفتهٔ پایان هر دورهٔ مالی را انتخاب کنید (ص ۲۳).",
+        )
+      : say(
+          "Choose the month you want the financial period batch to end on (p. 23).",
+          "ماه پایان دستهٔ دوره‌های مالی را انتخاب کنید (ص ۲۳).",
+        );
+  }
+  return null;
+}
+
+export async function createFinancialPeriodBatch(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: FinancialPeriodBatchDraft,
+): Promise<ApiResult<FinancialPeriodBatchResult>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    `${periodPath(context)}/batch`,
+    {
+      start_date: input.startDate,
+      end_date: input.endDate,
+      unit: input.unit,
+      interval: Number.parseInt(input.interval, 10),
+      period_ends_on: input.unit === "MONTH" ? null : input.endsOn || null,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    if (
+      !isRecord(result.data) ||
+      result.data.kind !== "p6_financial_period_batch" ||
+      typeof result.data.created !== "number"
+    ) {
+      throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+    }
+    const periods = parseFinancialPeriodList(result.data);
+    if (periods.length !== result.data.created || periods.length === 0) {
+      throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+    }
+    return { ok: true, data: { created: result.data.created, periods } };
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+}
+
+/**
+ * What the window says when the server refuses a period write. Each message
+ * repeats the printed rule so the operator can find it in the help.
+ */
+export function periodFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+      return say(
+        "A financial period that contains past period actual data cannot be deleted (p. 24). When several periods are selected, none of them are deleted.",
+        "دورهٔ مالی که دادهٔ واقعی دوره‌های گذشته دارد قابل حذف نیست (ص ۲۴). وقتی چند دوره انتخاب شده باشد، هیچ‌کدام حذف نمی‌شوند.",
+      );
+    case "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY":
+      return say(
+        "Select the financial periods you want to delete (p. 24).",
+        "دوره‌های مالی مورد نظر برای حذف را انتخاب کنید (ص ۲۴).",
+      );
+    case "INVALID_FINANCIAL_PERIOD_DELETE_BATCH":
+      return say(
+        "The answer did not name every selected period, so nothing is reported as deleted until the register is read back (p. 24).",
+        "پاسخ همهٔ دوره‌های انتخابی را نام نبرده است، پس تا بازخوانی ثبت، چیزی حذف‌شده گزارش نمی‌شود (ص ۲۴).",
+      );
+    case "P6_FINANCIAL_PERIOD_NOT_FOUND":
+      return say(
+        "No period with that ID is stored in this project revision.",
+        "دوره‌ای با این شناسه در این نسخهٔ پروژه ذخیره نشده است.",
+      );
+    case "REVISION_CONFLICT":
+      return say(
+        "The period belongs to another project revision; refresh the window.",
+        "دوره به نسخهٔ دیگری از پروژه تعلق دارد؛ پنجره را به‌روزرسانی کنید.",
+      );
+    case "P6_FINANCIAL_PERIOD_REQUEST_INVALID":
+      return say(
+        "Period dates cannot overlap an existing period, and the start and end dates cannot change after the period is created (pp. 22-23).",
+        "تاریخ دوره‌ها نمی‌تواند با دورهٔ موجود هم‌پوشانی داشته باشد و پس از ساخت دوره، تاریخ شروع و پایان تغییر نمی‌کند (ص ۲۲–۲۳).",
+      );
+    case "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID":
+      return say(
+        "A batch needs both dates, periods at least one week long, and a Period Ends On choice the selected duration allows (p. 23).",
+        "دسته‌سازی به هر دو تاریخ، دوره‌های دست‌کم یک‌هفته‌ای و انتخاب «پایان دوره در» متناسب با طول دوره نیاز دارد (ص ۲۳).",
+      );
+    case "OVERLAPPING_FINANCIAL_PERIOD":
+      return say(
+        "The start and end dates of a financial period cannot overlap existing financial period dates, so none of the batch was created (pp. 22-23).",
+        "تاریخ شروع و پایان دوره‌ها نمی‌تواند با دوره‌های موجود هم‌پوشانی داشته باشد؛ به همین دلیل هیچ بخشی از دسته ساخته نشد (ص ۲۲–۲۳).",
+      );
+    case "AUTHORIZATION_PERMISSION_DENIED":
+      return say(
+        "Deleting a financial period needs the project write privilege.",
+        "حذف دورهٔ مالی به دسترسی نوشتن روی پروژه نیاز دارد.",
+      );
+    default:
+      return `(${code})`;
+  }
+}
+
+/** Why a financial period calendar command was refused, in the guide's own terms. */
+export function calendarFailure(
+  say: (en: string, fa: string) => string,
+  code: string,
+): string {
+  switch (code) {
+    case "AUTHORIZATION_PERMISSION_DENIED":
+      return say(
+        "You must have the Add/Edit/Delete Financial Period Calendars global privilege to add or edit data in the Financial Periods dialog box (p. 24).",
+        "برای افزودن یا ویرایش داده در پنجرهٔ دوره‌های مالی به دسترسی سراسری «افزودن/ویرایش/حذف تقویم‌های دورهٔ مالی» نیاز دارید (ص ۲۴).",
+      );
+    case "FINANCIAL_PERIOD_CALENDAR_IN_USE":
+      return say(
+        "This project uses that calendar, so removing it would leave its periods without one. Assign another calendar first (Ch. 14).",
+        "این پروژه از آن تقویم استفاده می‌کند، پس حذف آن دوره‌ها را بی‌تقویم می‌گذارد. نخست تقویم دیگری انتساب دهید (باب ۱۴).",
+      );
+    case "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS":
+      return say(
+        "The period register still holds financial periods, and p. 24 cuts them along this calendar, so the calendar cannot be removed yet.",
+        "ثبت دوره‌ها هنوز دورهٔ مالی دارد و ص ۲۴ آن‌ها را در همین تقویم می‌بُرد، پس تقویم هنوز قابل حذف نیست.",
+      );
+    case "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND":
+      return say(
+        "No calendar with that ID is in the organization's register.",
+        "تقویمی با این شناسه در ثبت سازمان نیست.",
+      );
+    case "INVALID_CALENDAR_ID":
+    case "INVALID_NAME":
+    case "INVALID_DEFAULT_FLAG":
+      return say(
+        "A financial period calendar needs an ID, a Financial Period Calendar Name, and a Default choice that is yes or no (p. 21).",
+        "هر تقویم دورهٔ مالی به شناسه، نام تقویم و انتخاب بله/خیرِ «پیش‌فرض» نیاز دارد (ص ۲۱).",
+      );
+    case "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST":
+    case "INVALID_FINANCIAL_PERIOD_CALENDAR_EFFECTIVE":
+      return say(
+        "The register was answered with more than one default calendar, so nothing is shown as default until it is read back (p. 21).",
+        "ثبت سازمان بیش از یک تقویمِ پیش‌فرض نشان داده است، تا بازخوانی هیچ تقویمی پیش‌فرض نمایش داده نمی‌شود (ص ۲۱).",
+      );
+    case "TRANSPORT_UNAVAILABLE":
+      return say(
+        "This deployment cannot write the calendar register from the browser.",
+        "این استقرار نمی‌تواند ثبت تقویم را از مرورگر بنویسد.",
+      );
+    default:
+      return `(${code})`;
   }
 }
 
@@ -1715,6 +2946,13 @@ export type UserDraft = {
   modules: string[];
   resourceAllAccess: boolean;
   resourceNodes: string[];
+  /**
+   * p. 79's three modes as the tab holds them. Two columns store the state, so
+   * "Resource nodes" with nothing ticked yet is a screen the operator can be on
+   * while the stored pair still reads as No Resources; the picker would otherwise
+   * refuse to open at all.
+   */
+  resourceMode: "all" | "none" | "selected";
   globalProfileId: string;
   revision: number | null;
 };
@@ -1813,6 +3051,264 @@ export function parseUsersView(value: unknown): UsersView {
     canEditUsers: value.can_edit_users === true,
     currentUserId: typeof value.current_user_id === "string" ? value.current_user_id : "",
   };
+}
+
+
+/**
+ * The Project Access tab of the Users window (G57530-01 pp. 59, 75, 77, 78).
+ *
+ * p. 75, step 4 gives the tab its shape: "To remove the user's current access to
+ * project information associated with a specific responsible manager, select the
+ * manager, then click Remove. To grant the user access to project information
+ * associated with a specific responsible manager, click Assign. Double-click the OBS
+ * element to which you want to grant access, then click Close. To change the user's
+ * security profile for a project, double-click the security profile you want to
+ * change, then select a new project profile." So one row is (OBS element, project
+ * profile) labelled by that element's manager, and the two commands are Assign and
+ * Remove - which is what the server's `rows` of
+ * `construction_pm.security_profiles.py:project_access` return, row keyed on the
+ * element under D-49's exact-element boundary.
+ *
+ * p. 78's Note is the sentence the summary line prints, p. 61 the Admin Superuser
+ * case, and the owner exemption (D-44) carries a decision id instead of a page
+ * because no page of the guide states it.
+ */
+export type UserProjectAccessRow = {
+  obsId: string;
+  elementName: string;
+  elementCode: string;
+  elementMissing: boolean;
+  managerId: string;
+  managerName: string;
+  profileId: string;
+  profileName: string;
+  isProjectSuperuser: boolean;
+  projects: Array<{ projectId: string; name: string }>;
+  page: number;
+};
+
+export type UserProjectAccess = {
+  userId: string;
+  rows: UserProjectAccessRow[];
+  projectRows: Array<{ projectId: string; name: string; profileId: string }>;
+  access: {
+    mode: string;
+    reason: string;
+    helpPage: number;
+    decision: string;
+    allProjects: boolean;
+    accessibleProjects: string[];
+    projectCount: number;
+  };
+  elementsWithoutRow: Array<{ obsId: string; name: string }>;
+};
+
+export function projectAccessPath(context: ProjectContext, userId: string): string {
+  return usersPath(context, `/${encodeURIComponent(userId)}/project-access`);
+}
+
+export function parseUserProjectAccess(value: unknown): UserProjectAccess {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_PROJECT_ACCESS");
+  }
+  if (!Array.isArray(value.rows) || !Array.isArray(value.project_rows)) {
+    throw new Error("INVALID_PROJECT_ACCESS");
+  }
+  const rows = value.rows.map((item) => {
+    if (!isRecord(item)) throw new Error("INVALID_PROJECT_ACCESS");
+    const element = isRecord(item.element) ? item.element : {};
+    const manager = isRecord(item.responsible_manager) ? item.responsible_manager : {};
+    const profile = isRecord(item.profile) ? item.profile : {};
+    return {
+      obsId: requiredText(item.obs_id, "INVALID_PROJECT_ACCESS"),
+      elementName: typeof element.name === "string" ? element.name : "",
+      elementCode: typeof element.code === "string" ? element.code : "",
+      // The guide is silent about a row whose element was deleted; the server
+      // flags it rather than hiding it, and the tab has to show the difference.
+      elementMissing: item.element_missing === true,
+      managerId: typeof manager.user_id === "string" ? manager.user_id : "",
+      managerName: typeof manager.personal_name === "string" ? manager.personal_name : "",
+      profileId: typeof profile.profile_id === "string" ? profile.profile_id : "",
+      profileName: typeof profile.name === "string" ? profile.name : "",
+      isProjectSuperuser: profile.is_project_superuser === true,
+      projects: Array.isArray(item.governs_projects)
+        ? item.governs_projects.flatMap((project) =>
+            isRecord(project) && typeof project.project_id === "string"
+              ? [
+                  {
+                    projectId: project.project_id,
+                    name: typeof project.name === "string" ? project.name : project.project_id,
+                  },
+                ]
+              : [],
+          )
+        : [],
+      page: integer(item.page, "INVALID_PROJECT_ACCESS"),
+    };
+  });
+  const projectRows = Array.isArray(value.project_rows)
+    ? value.project_rows.flatMap((item) =>
+        isRecord(item) && typeof item.project_id === "string"
+          ? [
+              {
+                projectId: item.project_id,
+                name: typeof item.name === "string" ? item.name : item.project_id,
+                profileId: typeof item.profile_id === "string" ? item.profile_id : "",
+              },
+            ]
+          : [],
+      )
+    : [];
+  const access = isRecord(value.access) ? value.access : {};
+  const withoutRow = Array.isArray(value.elements_without_a_row)
+    ? value.elements_without_a_row.flatMap((item) =>
+        isRecord(item) && typeof item.obs_id === "string"
+          ? [{ obsId: item.obs_id, name: typeof item.name === "string" ? item.name : item.obs_id }]
+          : [],
+      )
+    : [];
+  return {
+    userId: typeof value.user_id === "string" ? value.user_id : "",
+    rows,
+    projectRows,
+    access: {
+      mode: typeof access.mode === "string" ? access.mode : "no-project-profile",
+      reason: typeof access.reason === "string" ? access.reason : "",
+      helpPage: typeof access.help_page === "number" ? access.help_page : 0,
+      decision: typeof access.decision === "string" ? access.decision : "",
+      allProjects: access.all_projects === true,
+      accessibleProjects: Array.isArray(access.accessible_projects)
+        ? access.accessible_projects.map((id) => String(id))
+        : [],
+      projectCount: typeof access.project_count === "number" ? access.project_count : 0,
+    },
+    elementsWithoutRow: withoutRow,
+  };
+}
+
+export async function loadUserProjectAccess(
+  transport: ApiTransport,
+  context: ProjectContext,
+  userId: string,
+): Promise<ApiResult<UserProjectAccess>> {
+  const result = await transport.get<unknown>(projectAccessPath(context, userId), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseUserProjectAccess(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_PROJECT_ACCESS");
+  }
+}
+
+/**
+ * p. 59, step 4: "To restrict resource access to specific resource nodes, select up
+ * to five resource nodes." The cap is the stored one (`resource_node_max`), and a
+ * sixth selection is refused here rather than sent and bounced, so the panel never
+ * shows a state the server cannot hold.
+ */
+export function toggleResourceNode(
+  current: readonly string[],
+  resourceId: string,
+  max: number,
+): { nodes: string[]; refused: boolean } {
+  if (current.includes(resourceId)) {
+    return { nodes: current.filter((id) => id !== resourceId), refused: false };
+  }
+  if (max > 0 && current.length >= max) {
+    return { nodes: [...current], refused: true };
+  }
+  return { nodes: [...current, resourceId].sort(), refused: false };
+}
+
+/**
+ * The hierarchy the guide draws. p. 79: "the administrator assigns each user to one
+ * or more resource nodes in the resource hierarchy. These are the user's root nodes"
+ * and "the user has access to the root node and all of its children", so the picker
+ * lists a node with the children it carries under it, and says how many.
+ */
+export function resourceNodeTree(
+  entries: readonly ResourceDictionaryEntry[],
+): Array<{ entry: ResourceDictionaryEntry; depth: number; descendants: number }> {
+  const byParent = new Map<string, ResourceDictionaryEntry[]>();
+  const ids = new Set(entries.map((entry) => entry.resourceId));
+  for (const entry of entries) {
+    // A parent that is not in the list is treated as a root, so a partial
+    // dictionary never hides a node the operator has to be able to grant.
+    const key = entry.parentResourceId && ids.has(entry.parentResourceId)
+      ? entry.parentResourceId
+      : "";
+    const bucket = byParent.get(key);
+    if (bucket) bucket.push(entry);
+    else byParent.set(key, [entry]);
+  }
+  const countBelow = (entry: ResourceDictionaryEntry): number =>
+    (byParent.get(entry.resourceId) ?? []).reduce(
+      (total, child) => total + 1 + countBelow(child),
+      0,
+    );
+  const out: Array<{ entry: ResourceDictionaryEntry; depth: number; descendants: number }> = [];
+  const walk = (parent: ResourceDictionaryEntry, depth: number): void => {
+    out.push({ entry: parent, depth, descendants: countBelow(parent) });
+    for (const child of byParent.get(parent.resourceId) ?? []) walk(child, depth + 1);
+  };
+  for (const root of byParent.get("") ?? []) walk(root, 0);
+  return out;
+}
+
+/**
+ * What the tab says about the account's project access, in the guide's own words.
+ *
+ * p. 78's Note decides the negative case - "unless a user's global profile is Admin
+ * Superuser, a user cannot access project information without a project profile" -
+ * p. 61 the Admin Superuser case - "complete access to all global information and all
+ * projects" - and p. 60 the positive one, where the profile "applies only to those
+ * elements of the EPS that are assigned to the OBS element/responsible manager you
+ * selected". The owner's answer carries the decision id instead of a page because no
+ * page of the guide states it (D-44).
+ */
+export function projectAccessSummary(access: UserProjectAccess["access"]): {
+  en: string;
+  fa: string;
+  citation: string;
+} {
+  if (access.reason === "platform-owner") {
+    return {
+      en: "The platform owner is not restricted by a project profile, a resource filter or a menu limit.",
+      fa: "مالک پلتفرم با هیچ پروفایل پروژه، فیلتر منبع یا محدودیت منو محدود نمی‌شود.",
+      citation: "(D-44)",
+    };
+  }
+  const citation = access.helpPage ? `(p. ${access.helpPage})` : "";
+  if (access.mode === "all-projects") {
+    return {
+      en: "The Admin Superuser profile reaches all global information and all projects.",
+      fa: "پروفایل Admin Superuser به همهٔ اطلاعات جهانی و همهٔ پروژه‌ها دسترسی دارد.",
+      citation,
+    };
+  }
+  if (access.mode === "project-profiles") {
+    return {
+      en: `Project access follows the profiles listed below (${access.projectCount} project${
+        access.projectCount === 1 ? "" : "s"
+      }).`,
+      fa: `دسترسی پروژه از پروفایل‌های زیر پیروی می‌کند (${access.projectCount} پروژه).`,
+      citation,
+    };
+  }
+  return {
+    en: "Without a project profile this account cannot access project information.",
+    fa: "بدون پروفایل پروژه، این حساب به اطلاعات پروژه دسترسی ندارد.",
+    citation,
+  };
+}
+
+/** The three modes p. 79 lists, read back out of the two stored columns. */
+export function resourceModeOf(
+  allAccess: boolean,
+  nodes: readonly string[],
+): "all" | "none" | "selected" {
+  if (allAccess) return "all";
+  return nodes.length ? "selected" : "none";
 }
 
 /**
@@ -1997,6 +3493,8 @@ export async function assignUserProfile(
     scope: SecurityScope;
     profileId: string;
     projectId?: string;
+    /** p. 59, step 5: a Project Access row is keyed on the OBS element. */
+    obsId?: string;
     remove?: boolean;
   },
 ): Promise<ApiResult<{ user: DirectoryUser; effective: string[] }>> {
@@ -2007,6 +3505,9 @@ export async function assignUserProfile(
       scope: args.scope,
       profile_id: args.profileId,
       project_id: args.projectId ?? "",
+      // `assign_user_profile` accepts exactly one of project_id and obs_id, so an
+      // element-keyed row (pp. 60, 77) travels in its own field.
+      obs_id: args.obsId ?? "",
       remove: args.remove === true,
     },
     context,
@@ -2099,6 +3600,11 @@ export function usersFailure(say: (en: string, fa: string) => string, code: stri
       );
     case "USER_RESOURCE_NODES_INVALID":
       return say("Resource nodes are entered as a list of identifiers.", "گره‌های منبع فهرست شناسه‌اند.");
+    case "OBS_ELEMENT_NOT_FOUND":
+      return say(
+        "That OBS element no longer exists (p. 60).",
+        "آن عنصر OBS دیگر وجود ندارد (ص ۶۰).",
+      );
     case "USER_NOT_FOUND":
       return say(
         "That account is not in the user list any more.",
@@ -2174,6 +3680,26 @@ type PageState = {
   udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  /** p.22: a stored period is open in the form for its name to be edited. */
+  periodEditingId: string | null;
+  /** p.23: the Batch Create Financial Periods section keeps its own draft. */
+  periodBatch: FinancialPeriodBatchDraft;
+  /** p.24: the list selects periods, and one Delete command answers the selection. */
+  periodSelected: string[];
+  /**
+   * p.21: Admin, Financial Period Calendars is the organization's register, with one
+   * row marred Default and the Ch.14 assignment showing which one this project uses.
+   */
+  calendars: FinancialPeriodCalendar[];
+  calendarDefaultId: string | null;
+  calendarInForceId: string | null;
+  calendarAssigned: boolean;
+  calendarError: string | null;
+  calendarMode: "browse" | "create" | "edit";
+  calendarEditingId: string | null;
+  calendarDraft: { calendarId: string; name: string; isDefault: boolean };
+  /** Ch.14: the row the Assign dialog has selected before OK is pressed. */
+  calendarPickedId: string | null;
   /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
   currencies: AdminCurrency[];
   currencyError: string | null;
@@ -2184,6 +3710,29 @@ type PageState = {
   /** The guide's own check: base USD, view EUR, so $10 displays as 7.5. */
   currencyPreviewAmount: string;
   currencyConversion: CurrencyConversion | null;
+  /**
+   * ch.12 printed p.2: the Consent Notice tab selects a type, then writes its
+   * message and its Enable Consent Notice box. p.3 adds the audit tab above it.
+   */
+  consentNotices: ConsentNoticeRow[];
+  consentError: string | null;
+  /** The type selected in the Consent Type list (p.2 step 3). */
+  consentSelected: string;
+  /** The Consent Message area and the checkbox, as edited but not yet saved. */
+  consentDraft: ConsentNoticeDraft;
+  consentNoticeMode: "browse" | "edit";
+  /**
+   * The logged-in user's own answer for the selected type. ch.14 printed p.112 puts
+   * Accept, Decline and Forget User Acceptance on User Preferences > Personal
+   * Information, and the same page prints the withdrawal as clearing "your previous
+   * agreements to consent notices" — the user's own answers, not an audit row.
+   */
+  consentMine: ConsentGate | null;
+  consentMineError: string | null;
+  /** ch.12 printed p.3: the Status of User Acceptance tab of the selected type. */
+  consentAcceptance: ConsentAcceptanceView | null;
+  consentAcceptanceType: string;
+  consentAcceptanceError: string | null;
   security: SecurityProfilesView | null;
   securityError: string | null;
   securityScope: SecurityScope;
@@ -2198,6 +3747,16 @@ type PageState = {
   userDraft: UserDraft;
   userMode: "browse" | "create";
   userSelected: string | null;
+  /** The Project Access tab of the selected account (pp. 59, 75, 77, 78). */
+  projectAccess: UserProjectAccess | null;
+  projectAccessError: string | null;
+  assignOpen: boolean;
+  assignProfileId: string;
+  /** Project-scope profiles, the list p. 77 step 4 offers in the Assign dialog. */
+  userProjectProfiles: SecurityProfile[];
+  /** The resource hierarchy behind the node picker (pp. 59, 79). */
+  resourceChoices: ResourceDictionaryEntry[] | null;
+  resourceChoicesError: string | null;
   userPassword: string;
   userPasswordConfirm: string;
   audit: CentralAuditEvent[];
@@ -2226,6 +3785,19 @@ function emptyCategoryDraft(): {
 
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+function defaultPeriodBatch(): FinancialPeriodBatchDraft {
+  return { startDate: "", endDate: "", unit: "WEEK", interval: "1", endsOn: "Friday" };
+}
+
+/**
+ * The Add form of Admin, Financial Period Calendars (p.21 step 2) starts empty apart
+ * from the Default box: the guide lets one calendar of the register be the default, so
+ * the first row an organization creates is the natural one to mark.
+ */
+function defaultCalendarDraft(): { calendarId: string; name: string; isDefault: boolean } {
+  return { calendarId: "", name: "", isDefault: false };
 }
 
 /**
@@ -2292,6 +3864,7 @@ function defaultUserDraft(): UserDraft {
     modules: [],
     resourceAllAccess: false,
     resourceNodes: [],
+    resourceMode: "none",
     globalProfileId: "",
     revision: null,
   };
@@ -2311,6 +3884,7 @@ function userDraftOf(user: DirectoryUser, modules: string[]): UserDraft {
     modules: modules.filter((key) => user.moduleAccess[key]),
     resourceAllAccess: user.resourceAllAccess,
     resourceNodes: [...user.resourceNodes],
+    resourceMode: resourceModeOf(user.resourceAllAccess, user.resourceNodes),
     globalProfileId: user.globalProfileId ?? "",
     revision: user.revision,
   };
@@ -2339,6 +3913,12 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     wbsCategoryName: preferences.wbsCategoryName,
     viewCurrency: preferences.viewCurrency,
     passwordPolicyEnabled: preferences.passwordPolicyEnabled,
+    // Every caller that rewrites the row sends the General tab back as it was
+    // read, so a currency or WBS change cannot clear it.
+    codeSeparator: preferences.codeSeparator,
+    weekStartDay: preferences.weekStartDay,
+    defaultActivityDuration: preferences.defaultActivityDuration,
+    invalidDocumentTypes: preferences.invalidDocumentTypes,
   };
 }
 
@@ -2348,7 +3928,7 @@ export function mountWorkspaceAdministrationPage(
 ): void {
   if (host.dataset.administrationMounted === "true") return;
   host.dataset.administrationMounted = "true";
-  const { transport, context, locale, canAdmin } = options;
+  const { transport, context, locale, canAdmin, onPreferencesSaved } = options;
   const say = (en: string, fa: string): string => text(locale, en, fa);
   const state: PageState = {
     tab: options.initialTab ?? "preferences",
@@ -2379,6 +3959,18 @@ export function mountWorkspaceAdministrationPage(
     udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
+    periodEditingId: null,
+    periodBatch: defaultPeriodBatch(),
+    periodSelected: [],
+    calendars: [],
+    calendarDefaultId: null,
+    calendarInForceId: null,
+    calendarAssigned: false,
+    calendarError: null,
+    calendarMode: "browse",
+    calendarEditingId: null,
+    calendarDraft: defaultCalendarDraft(),
+    calendarPickedId: null,
     currencies: [],
     currencyError: null,
     currencyMode: "browse",
@@ -2387,6 +3979,16 @@ export function mountWorkspaceAdministrationPage(
     currencyDraft: defaultCurrencyDraft(),
     currencyPreviewAmount: "10",
     currencyConversion: null,
+    consentNotices: [],
+    consentError: null,
+    consentSelected: CONSENT_TYPES[0],
+    consentDraft: { consentType: CONSENT_TYPES[0], message: "", isEnabled: false },
+    consentNoticeMode: "browse",
+    consentMine: null,
+    consentMineError: null,
+    consentAcceptance: null,
+    consentAcceptanceType: CONSENT_TYPES[0],
+    consentAcceptanceError: null,
     security: null,
     securityError: null,
     securityScope: "global",
@@ -2400,6 +4002,13 @@ export function mountWorkspaceAdministrationPage(
     userDraft: defaultUserDraft(),
     userMode: "browse",
     userSelected: null,
+    projectAccess: null,
+    projectAccessError: null,
+    assignOpen: false,
+    assignProfileId: "",
+    userProjectProfiles: [],
+    resourceChoices: null,
+    resourceChoicesError: null,
     userPassword: "",
     userPasswordConfirm: "",
     audit: [],
@@ -2416,6 +4025,10 @@ export function mountWorkspaceAdministrationPage(
     wbsCategoryName: WBS_CATEGORY_DEFAULT_NAME,
     viewCurrency: "",
     passwordPolicyEnabled: false,
+    codeSeparator: "",
+    weekStartDay: "",
+    defaultActivityDuration: "",
+    invalidDocumentTypes: "",
   };
 
   function notice(kind: "ok" | "error", message: string): void {
@@ -2436,6 +4049,8 @@ export function mountWorkspaceAdministrationPage(
       currencies,
       users,
       userProfiles,
+      calendars,
+      consentNotices,
     ] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
@@ -2447,6 +4062,8 @@ export function mountWorkspaceAdministrationPage(
       loadCurrencies(transport, context),
       loadUsers(transport, context, state.userFilters),
       loadSecurityProfiles(transport, context, "global"),
+      loadFinancialPeriodCalendars(transport, context),
+      loadConsentNotices(transport, context),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -2457,7 +4074,11 @@ export function mountWorkspaceAdministrationPage(
       state.entries = dictionaries.data.entries;
       state.codes = dictionaries.data.codes;
     }
-    if (periods.ok) state.periods = periods.data;
+    if (periods.ok) {
+      state.periods = periods.data;
+      primePeriodDraft();
+    }
+    applyCalendarRegister(calendars);
     // The currency table is optional for the same reason as the audit trail: a
     // database that has not run migration step 34 must still open Preferences.
     if (currencies.ok) {
@@ -2510,6 +4131,16 @@ export function mountWorkspaceAdministrationPage(
         (profile) => profile.scope === "global",
       );
     }
+    // Consent notices are optional for the same reason: a database that has not
+    // run migration step 36 has no register, and Administration must still open.
+    if (consentNotices.ok) {
+      state.consentNotices = consentNotices.data;
+      state.consentError = null;
+      primeConsentDraft();
+    } else {
+      state.consentNotices = [];
+      state.consentError = consentNotices.error.code;
+    }
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
       state.status = "error";
@@ -2522,7 +4153,69 @@ export function mountWorkspaceAdministrationPage(
     // tab is read here as well as when it is clicked.
     if (state.tab === "categories") await loadCategories();
     if (state.tab === "currencies") await refreshConversion();
+    if (state.tab === "consent-status") await showConsentAcceptance(state.consentAcceptanceType);
+    // The same tab shows the administrator their own answer, because p.112 keeps it
+    // on the user's Personal Information tab; a register that could not be read has
+    // no gate to read either.
+    if (state.tab === "consent" && !state.consentError) await showMyConsent(state.consentSelected);
     render();
+  }
+
+  /**
+   * Put the selected notice's stored text and checkbox into the form.
+   *
+   * The revision travels with it because ch.12 printed p.2 edits one type at a
+   * time, and the store refuses a save that was built on a superseded row.
+   */
+  function primeConsentDraft(): void {
+    const selected =
+      state.consentNotices.find((row) => row.consentType === state.consentSelected)
+      ?? state.consentNotices[0];
+    if (!selected) return;
+    state.consentSelected = selected.consentType;
+    state.consentDraft = {
+      consentType: selected.consentType,
+      message: selected.message,
+      isEnabled: selected.isEnabled,
+    };
+  }
+
+  /** Read the Consent Type list back after a write, so the tab shows stored rows. */
+  async function reloadConsentNotices(): Promise<void> {
+    const result = await loadConsentNotices(transport, context);
+    if (result.ok) {
+      state.consentNotices = result.data;
+      state.consentError = null;
+      primeConsentDraft();
+    } else {
+      state.consentError = result.error.code;
+    }
+    render();
+  }
+
+  /** Read the Status of User Acceptance grid of one consent notice type (p.3). */
+  async function showConsentAcceptance(consentType: string): Promise<void> {
+    state.consentAcceptanceType = consentType;
+    const result = await loadConsentAcceptance(transport, context, consentType);
+    if (result.ok) {
+      state.consentAcceptance = result.data;
+      state.consentAcceptanceError = null;
+    } else {
+      state.consentAcceptance = null;
+      state.consentAcceptanceError = result.error.code;
+    }
+  }
+
+  /** Read the user's own answer for one type, the way p.112 shows it. */
+  async function showMyConsent(consentType: string): Promise<void> {
+    const result = await loadConsentStatus(transport, context, consentType);
+    if (result.ok) {
+      state.consentMine = result.data;
+      state.consentMineError = null;
+    } else {
+      state.consentMine = null;
+      state.consentMineError = result.error.code;
+    }
   }
 
   async function reloadDictionaries(): Promise<void> {
@@ -2732,17 +4425,126 @@ export function mountWorkspaceAdministrationPage(
     render();
   }
 
+  /**
+   * Ch.14: the Add button opens on the day after the calendar's last period end.
+   * The create form is re-primed whenever the register is (re)read, but a draft
+   * someone is already typing into, or a stored period open for its name, is left
+   * alone.
+   */
+  function primePeriodDraft(): void {
+    if (state.periodEditingId !== null) return;
+    const draft = state.periodDraft;
+    if (draft.periodId || draft.name || draft.startDate || draft.endDate) return;
+    state.periodDraft = nextPeriodDraft(state.periods);
+  }
+
   async function reloadPeriods(): Promise<void> {
     const result = await loadFinancialPeriods(transport, context);
     if (result.ok) {
       state.periods = result.data;
+      // A period that is no longer in the register cannot stay selected for the next
+      // Delete command, which the server would refuse as P6_FINANCIAL_PERIOD_NOT_FOUND.
+      const stored = new Set(result.data.map((period) => period.periodId));
+      state.periodSelected = state.periodSelected.filter((id) => stored.has(id));
+      primePeriodDraft();
     } else {
       notice("error", `${say("Financial periods were not read", "دوره‌های مالی خوانده نشد")} (${result.error.code})`);
     }
     render();
   }
 
+  /**
+   * One server answer, two things the window shows: the organization's calendar
+   * register and the calendar this project actually uses (its Ch.14 assignment, or the
+   * p.21 default when it has none). A row that is no longer stored cannot stay open in
+   * the form or selected in the Assign dialog.
+   */
+  function applyCalendarRegister(
+    result: ApiResult<FinancialPeriodCalendarRegister>,
+  ): void {
+    if (!result.ok) {
+      state.calendars = [];
+      state.calendarDefaultId = null;
+      state.calendarInForceId = null;
+      state.calendarAssigned = false;
+      state.calendarError = result.error.code;
+      return;
+    }
+    state.calendars = result.data.calendars;
+    state.calendarDefaultId = result.data.defaultCalendarId;
+    state.calendarInForceId = result.data.inForceCalendarId;
+    state.calendarAssigned = result.data.assigned;
+    state.calendarError = null;
+    const stored = new Set(result.data.calendars.map((item) => item.calendarId));
+    if (state.calendarEditingId !== null && !stored.has(state.calendarEditingId)) {
+      state.calendarEditingId = null;
+      state.calendarMode = "browse";
+      state.calendarDraft = defaultCalendarDraft();
+    }
+    if (state.calendarPickedId !== null && !stored.has(state.calendarPickedId)) {
+      state.calendarPickedId = null;
+    }
+  }
+
+  async function reloadCalendars(): Promise<void> {
+    applyCalendarRegister(await loadFinancialPeriodCalendars(transport, context));
+    render();
+  }
+
   /** p. 74: the account list the window shows is always the server's answer. */
+  /**
+   * Read the Project Access tab for one account (pp. 59, 75).
+   *
+   * Optional for the same reason the rest of the window is: a runtime without the
+   * route must keep showing the users list and say why the tab is empty.
+   */
+  async function loadProjectAccess(userId: string | null): Promise<void> {
+    if (!userId) {
+      state.projectAccess = null;
+      state.projectAccessError = null;
+      return;
+    }
+    const result = await loadUserProjectAccess(transport, context, userId);
+    if (result.ok) {
+      state.projectAccess = result.data;
+      state.projectAccessError = null;
+      if (!state.assignProfileId) {
+        state.assignProfileId =
+          state.userProjectProfiles.find((profile) => profile.isDefault)?.profileId ??
+          state.userProjectProfiles[0]?.profileId ??
+          "";
+      }
+    } else {
+      state.projectAccess = null;
+      state.projectAccessError = result.error.code;
+    }
+    render();
+  }
+
+  /** p. 77, step 4: the Assign dialog offers "an existing project security profile". */
+  async function ensureProjectProfiles(): Promise<void> {
+    if (state.userProjectProfiles.length) return;
+    const result = await loadSecurityProfiles(transport, context, "project");
+    if (result.ok) {
+      state.userProjectProfiles = result.data.profiles.filter(
+        (profile) => profile.scope === "project",
+      );
+    }
+  }
+
+  /** The hierarchy behind the picker (pp. 59, 79). Read once per open window. */
+  async function ensureResourceChoices(): Promise<void> {
+    if (state.resourceChoices) return;
+    const result = await loadResourceDictionary(transport, context);
+    if (result.ok) {
+      state.resourceChoices = [...result.data];
+      state.resourceChoicesError = null;
+    } else {
+      state.resourceChoices = [];
+      state.resourceChoicesError = result.error.code;
+    }
+  }
+
   function selectUserFromList(): void {
     const listed =
       state.users?.users.find((user) => user.userId === state.userSelected) ??
@@ -2780,6 +4582,9 @@ export function mountWorkspaceAdministrationPage(
         `${say("Users were not read", "کاربران خوانده نشد")} (${result.error.code})`,
       );
     }
+    // The tab belongs to the selected account, so every list reload re-reads it: a
+    // save, an Assign/Remove and a delete all move that selection.
+    void loadProjectAccess(state.userSelected);
     render();
   }
 
@@ -2817,7 +4622,10 @@ export function mountWorkspaceAdministrationPage(
       ["users", "Users", "کاربران"],
       ["security", "Security Profiles", "پروفایل‌های امنیتی"],
       ["matrix", "Permission Matrix", "ماتریس دسترسی"],
+      ["calendars", "Financial Period Calendars", "تقویم‌های دورهٔ مالی"],
       ["periods", "Financial Periods", "دوره‌های مالی"],
+      ["consent", "Consent Notice", "اعلام رضایت"],
+      ["consent-status", "Status of User Acceptance", "وضعیت پذیرش کاربران"],
       ["audit", "Audit History", "تاریخچهٔ ممیزی"],
     ];
     return `<div class="cp-register-tabs" role="tablist">${tabs
@@ -2828,6 +4636,26 @@ export function mountWorkspaceAdministrationPage(
       .join("")}</div>`;
   }
 
+  /**
+   * The Options-tab note under the field. It states the effect the route really has
+   * (an upload of a listed type is refused with INVALID_DOCUMENT_TYPE) and carries the
+   * printed limit from the same page: "This is not intended to replace robust virus
+   * checking software and procedures." (ch. 12 printed p. 3, ch. 14 printed p. 108;
+   * Decision Register D-606.)
+   */
+  function documentTypesNotice(listedTypes: string[]): string {
+    const recommended = RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
+    return listedTypes.length
+      ? say(
+          `Document security: uploads of ${listedTypes.join(", ")} are refused (p. 3, p. 108). Oracle recommends at least ${recommended}. The list blocks the upload only; it is not a replacement for virus checking (p. 3).`,
+          `امنیت سند: بارگذاری ${listedTypes.join("، ")} رد می‌شود (ص ۳، ۱۰۸). اوراکل حداقل ${recommended} را پیشنهاد می‌کند. این فهرست فقط بارگذاری را می‌بندد و جای بررسی ضدویروس را نمی‌گیرد (ص ۳).`,
+        )
+      : say(
+          `Document security: no file type is listed, so the Options tab blocks no upload. Oracle recommends at least ${recommended} (p. 3). The list blocks the upload only; it is not a replacement for virus checking (p. 3).`,
+          `امنیت سند: هیچ نوع فایلی فهرست نشده، پس تب Options بارگذاری را نمی‌بندد. اوراکل حداقل ${recommended} را پیشنهاد می‌کند (ص ۳). این فهرست فقط بارگذاری را می‌بندد و جای بررسی ضدویروس را نمی‌گیرد (ص ۳).`,
+        );
+  }
+
   function renderPreferences(): string {
     const prefs = state.preferences;
     if (!prefs) {
@@ -2835,16 +4663,43 @@ export function mountWorkspaceAdministrationPage(
     }
     const disabled = canAdmin ? "" : "disabled";
     const months = Array.from({ length: 12 }, (_, index) => index + 1);
+    // The General tab of ch.12 printed p.5: one separator character, one weekday,
+    // one default duration.
+    const storedWeekDay = preferenceDraft.weekStartDay ?? "";
+    const weekDays = WEEK_START_DAYS.includes(storedWeekDay as (typeof WEEK_START_DAYS)[number])
+      ? WEEK_START_DAYS
+      : ([...WEEK_START_DAYS, storedWeekDay].filter(Boolean) as string[]);
+    const duration = splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "");
+    // ch. 12 printed p. 3 puts a second field on the same dialog: the Options tab's
+    // "Invalid document types", a comma-separated list whose uploads P6 "should not
+    // accept". The list is loaded from the server like the General fields.
+    const listedTypes = splitInvalidDocumentTypes(
+      preferenceDraft.invalidDocumentTypes ?? "",
+    );
+    const recommendedTypes = RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
     return `<form data-admin-preferences-form class="cp-expense-fields">
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="admin-currency" maxlength="3" value="${escapeHtml(preferenceDraft.currency)}" ${disabled}></label>
       <label>${escapeHtml(say("Unit of measure", "واحد اندازه‌گیری"))}<input name="admin-unit" maxlength="20" value="${escapeHtml(preferenceDraft.unitOfMeasure)}" ${disabled}></label>
       <label>${escapeHtml(say("Date display", "نمایش تاریخ"))}<select name="admin-date-display" ${disabled}><option value="gregorian" ${preferenceDraft.dateDisplay === "gregorian" ? "selected" : ""}>${escapeHtml(say("Gregorian", "میلادی"))}</option><option value="jalali" ${preferenceDraft.dateDisplay === "jalali" ? "selected" : ""}>${escapeHtml(say("Jalali", "شمسی"))}</option></select></label>
       <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${preferenceDraft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Fiscal year starts", "آغاز سال مالی"))}<select name="admin-fiscal-month" ${disabled}>${months.map((value) => `<option value="${value}" ${preferenceDraft.fiscalYearStartMonth === value ? "selected" : ""}>${escapeHtml(say(`Month ${value}`, `ماه ${value}`))}</option>`).join("")}</select></label>
+      <label>${escapeHtml(say("Code separator", "جداکنندهٔ کد"))}<input name="admin-code-separator" maxlength="1" size="3" value="${escapeHtml(preferenceDraft.codeSeparator ?? "")}" ${disabled}></label>
+      <label>${escapeHtml(say("Starting day of week", "روز آغاز هفته"))}<select name="admin-week-start" ${disabled}><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${weekDays.map((day) => `<option value="${escapeHtml(day)}" ${storedWeekDay === day ? "selected" : ""}>${escapeHtml(say(WEEK_DAY_LABELS[day]?.en ?? day, WEEK_DAY_LABELS[day]?.fa ?? day))}</option>`).join("")}</select></label>
+      <label class="cp-report-field"><span>${escapeHtml(say("Activity duration", "مدت پیش‌فرض فعالیت"))}</span><input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="${escapeHtml(duration.count)}" ${disabled}> <select name="admin-activity-duration-unit" ${disabled}>${ACTIVITY_DURATION_UNITS.map((unit) => `<option value="${unit.value}" ${duration.unit === unit.value ? "selected" : ""}>${escapeHtml(say(unit.en, unit.fa))}</option>`).join("")}</select></label>
       <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
+      <label class="cp-report-field"><span>${escapeHtml(say("Invalid document types", "انواع فایل نامعتبر"))}</span><input name="admin-invalid-document-types" size="28" placeholder="${escapeHtml(recommendedTypes)}" value="${escapeHtml(preferenceDraft.invalidDocumentTypes ?? "")}" ${disabled}> ${canAdmin ? `<button type="button" data-admin-action="use-recommended-types" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Use recommended list", "فهرست پیشنهادی"))}</button>` : ""}</label>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
+    <p class="cp-register-notice" data-admin-general-hint>${escapeHtml(
+      say(
+        "General: the code separator splits cost account and activity codes into hierarchy levels (p. 71); the starting day of week applies to all global, project, and resource calendars (p. 5); the activity duration is the default only for activities added after the change (p. 5).",
+        "عمومی: جداکنندهٔ کد، سطوح سلسله‌مراتب را در کدهای حساب هزینه و فعالیت جدا می‌کند (ص ۷۱); روز آغاز هفته بر همهٔ تقویم‌های سراسری، پروژه و منبع اثر می‌گذارد (ص ۵); مدت فعالیت فقط پیش‌فرض فعالیت‌های افزوده‌شده پس از تغییر است (ص ۵).",
+      ),
+    )}</p>
+    <p class="cp-register-notice" data-admin-document-types-hint>${escapeHtml(
+      documentTypesNotice(listedTypes),
+    )}</p>
     <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
       preferenceDraft.passwordPolicyEnabled
         ? say(
@@ -3330,6 +5185,138 @@ export function mountWorkspaceAdministrationPage(
             ? say("At least 8 characters, with one letter and one digit (p. 59).", "حداقل ۸ نویسه شامل یک حرف و یک رقم (ص ۵۹).")
             : say("1-20 characters, case-sensitive (p. 59).", "۱ تا ۲۰ نویسه، حساس به حروف (ص ۵۹)."),
         )}</p>`;
+    // p. 79 names the three modes, and the Admin Superuser sentence on the same page
+    // ("For Admin superusers, resource security access settings are ignored; they are
+    // always granted All Resources access") is shown from the project-access answer
+    // rather than from a second read, because that answer is where the server decides
+    // the profile. The owner account is exempt from every one of these controls (D-44),
+    // so the tab shows the exemption instead of controls that would be ignored.
+    const ownerControlled = selected?.isProtected === true;
+    const accessView = state.projectAccess;
+    const access = accessView?.access ?? null;
+    const summary = access ? projectAccessSummary(access) : null;
+    const adminSuperuser = access?.mode === "all-projects";
+    // The tab follows the draft, not the stored pair: p. 79's third mode is a screen
+    // the operator is on before any node is ticked.
+    const resourceMode = draft.resourceMode;
+    const nodeMax = view.passwordPolicy.resourceNodeMax;
+    const modeRows = (
+      [
+        ["all", "All Resources", "همه منابع", say("p. 79: access to all resources with no restriction; this option disables resource security", "ص ۷۹: دسترسی به همه منابع بدون محدودیت؛ این گزینه امنویت منبع را غیرفعال می‌کند")],
+        ["none", "No Resources", "هیچ منبعی", say("p. 79: the user has no access to resources; this is the default resource access to new users", "ص ۷۹: کاربر هیچ دسترسی به منابع ندارد؛ این حالت پیش‌فرض کاربران جدید است")],
+        ["selected", "Resource nodes (Selected Resources)", "گره‌های منبع (منابع انتخابی)", say("pp. 59, 79: access to the assigned nodes and their children; select up to five resource nodes", "ص ۵۹ و ۷۹: دسترسی به گره‌های انتخابی و فرزندان آن‌ها؛ تا پنج گره انتخاب کنید")],
+      ] as Array<[string, string, string, string]>
+    )
+      .map(
+        ([key, en, fa, help]) =>
+          `<label class="cp-check" title="${escapeHtml(help)}"><input type="radio" name="admin-user-resource-mode" value="${key}" ${resourceMode === key ? "checked" : ""} ${locked ? "disabled" : ""}><span>${escapeHtml(say(en, fa))}</span></label>`,
+      )
+      .join("");
+    const nodeRows = (() => {
+      if (state.resourceChoices === null) {
+        return `<li class="cp-calendar-empty">${escapeHtml(say("Reading the resource hierarchy…", "در حال خواندن سلسله‌مراتب منابع…"))}</li>`;
+      }
+      const choices = state.resourceChoices;
+      if (!choices.length) {
+        return `<li class="cp-calendar-empty">${escapeHtml(
+          state.resourceChoicesError
+            ? `${say("The resource dictionary is not available in this workspace", "فهرست منابع در این محیط در دسترس نیست")} (${state.resourceChoicesError})`
+            : say("The resource dictionary has no nodes (p. 79).", "فهرست منابع گره‌ای ندارد (ص ۷۹)."),
+        )}</li>`;
+      }
+      // p. 79: "the administrator assigns each user to one or more resource nodes in the
+      // resource hierarchy. These are the user's root nodes… the user has access to the
+      // root node and all of its children." So the list is the hierarchy, and each node
+      // says how many children a tick on it carries.
+      const listed = resourceNodeTree(choices)
+        .map(
+          ({ entry, depth, descendants }) =>
+            `<li><label class="cp-check cp-resource-node" style="padding-inline-start:${depth * 14}px"><input type="checkbox" data-admin-user-node="${escapeHtml(entry.resourceId)}" ${draft.resourceNodes.includes(entry.resourceId) ? "checked" : ""} ${locked ? "disabled" : ""}><span>${escapeHtml(entry.name || entry.resourceId)}</span><code>${escapeHtml(entry.resourceId)}</code>${descendants ? `<em data-admin-resource-children>${descendants} ${escapeHtml(say("children (p. 79)", "زیرمجموعه (ص ۷۹)"))}</em>` : ""}</label></li>`,
+        )
+        .join("");
+      // A stored node the dictionary no longer lists stays visible and ticked so a save
+      // cannot silently drop it; p. 79 says a deleted resource means "no access", which is
+      // the server's answer, not something the panel should pretend away.
+      const stale = draft.resourceNodes
+        .filter((id) => !choices.some((entry) => entry.resourceId === id))
+        .map(
+          (id) =>
+            `<li><label class="cp-check cp-resource-node"><input type="checkbox" data-admin-user-node="${escapeHtml(id)}" checked ${locked ? "disabled" : ""}><span>${escapeHtml(id)}</span><em>${escapeHtml(say("not in the resource dictionary (p. 79)", "در فهرست منابع نیست (ص ۷۹)"))}</em></label></li>`,
+        )
+        .join("");
+      return listed + stale;
+    })();
+    const resourcePanel = `<h4>${escapeHtml(say("Resource Access", "دسترسی به منبع"))}</h4>
+        <div class="cp-privilege-grid cp-resource-modes" data-admin-resource-modes>${modeRows}</div>
+        ${adminSuperuser ? `<p class="cp-register-notice" role="status" data-admin-resource-superuser>${escapeHtml(say("An Admin Superuser is always granted All Resources; these settings are ignored (p. 79).", "پروفایل Admin Superuser همیشه به همهٔ منابع دسترسی دارد؛ این تنظیمات نادیده گرفته می‌شود (ص ۷۹)."))}</p>` : ""}
+        ${ownerControlled ? `<p class="cp-register-notice" data-admin-resource-owner>${escapeHtml(say("No resource filter applies to the platform owner (D-44).", "هیچ فیلتر منبعی روی مالک پلتفرم اعمال نمی‌شود (D-44)."))}</p>` : ""}
+        ${
+          resourceMode === "selected"
+            ? `<p class="cp-register-notice" data-admin-resource-count>${draft.resourceNodes.length} / ${nodeMax} ${escapeHtml(say("nodes (p. 59: select up to five resource nodes).", "گره (ص ۵۹: تا پنج گرهٔ منبع انتخاب کنید)."))}</p>
+        <ul class="cp-resource-tree" data-admin-resource-tree>${nodeRows}</ul>
+        <label>${escapeHtml(say("Resource Nodes", "گره‌های منبع"))}<input name="admin-user-nodes" value="${escapeHtml(draft.resourceNodes.join(", "))}" ${locked ? "disabled" : ""}></label>`
+            : ""
+        }`;
+    const accessRows = accessView
+      ? accessView.rows
+          .map(
+            (row) =>
+              `<tr data-admin-access-row="${escapeHtml(row.obsId)}"><td>${escapeHtml(row.elementName || row.obsId)}${row.elementCode ? ` <code>${escapeHtml(row.elementCode)}</code>` : ""}${row.elementMissing ? `<em> ${escapeHtml(say("element missing (p. 60)", "عنصر موجود نیست (ص ۶۰)"))}</em>` : ""}</td><td>${escapeHtml(row.managerName || row.managerId || "—")}</td><td>${escapeHtml(row.profileName || row.profileId || "—")}${row.isProjectSuperuser ? ` <span>${escapeHtml(say("Project Superuser", "ارشد پروژه"))}</span>` : ""}</td><td>${row.projects.length ? `${row.projects.length} — ${escapeHtml(row.projects.slice(0, 3).map((project) => project.name).join(", "))}` : "—"}</td><td><code>p. ${row.page}</code></td><td>${ownerControlled ? "" : `<button type="button" data-admin-access-remove="${escapeHtml(row.obsId)}" ${editable ? "" : "disabled"}>${escapeHtml(say("Remove", "حذف"))}</button>`}</td></tr>`,
+          )
+          .join("")
+      : "";
+    const assignPanel =
+      state.assignOpen && accessView
+        ? `<div class="cp-privilege-grid cp-access-assign" data-admin-access-assign-panel>
+            <label>${escapeHtml(say("Project security profile", "پروفایل امنیتی پروژه"))}<select name="admin-project-access-profile" ${editable ? "" : "disabled"}>${
+              state.userProjectProfiles.length
+                ? state.userProjectProfiles
+                    .map(
+                      (profile) =>
+                        `<option value="${escapeHtml(profile.profileId)}" ${state.assignProfileId === profile.profileId ? "selected" : ""}>${escapeHtml(profile.name)}</option>`,
+                    )
+                    .join("")
+                : `<option value="">${escapeHtml(say("No project profile", "پروفایل پروژه‌ای نیست"))}</option>`
+            }</select></label>
+            ${
+              accessView.elementsWithoutRow.length
+                ? accessView.elementsWithoutRow
+                    .map(
+                      (element) =>
+                        `<button type="button" data-admin-access-element="${escapeHtml(element.obsId)}" ${editable && state.assignProfileId ? "" : "disabled"} title="${escapeHtml(say("Assign this OBS element with the selected profile (p. 59, step 5).", "این عنصر OBS را با پروفایل انتخابی اختصاص دهید (ص ۵۹، گام ۵)."))}">+ ${escapeHtml(element.name)}</button>`,
+                    )
+                    .join("")
+                : `<p class="cp-register-notice">${escapeHtml(say("Every OBS element already holds a row (p. 78).", "همهٔ عناصر OBS ردیف دارند (ص ۷۸)."))}</p>`
+            }
+            <button type="button" data-admin-access-cancel>${escapeHtml(say("Cancel", "لغو"))}</button>
+          </div>`
+        : "";
+    const projectPanel = `<h4>${escapeHtml(say("Project Access", "دسترسی به پروژه"))}</h4>
+        <p class="cp-register-notice" role="status" data-admin-access-summary>${
+          summary
+            ? `${escapeHtml(say(summary.en, summary.fa))} ${summary.citation}`
+            : state.projectAccessError
+              ? `${escapeHtml(say("Project access is not available in this workspace", "دسترسی پروژه در این محیط در دسترس نیست"))} (${escapeHtml(state.projectAccessError)})`
+              : escapeHtml(say("Reading project access…", "در حال خواندن دسترسی پروژه…"))
+        }</p>
+        ${
+          ownerControlled
+            ? `<p class="cp-register-notice" data-admin-access-owner>${escapeHtml(say("The platform owner is exempt from project profiles, resource filters and menu limits (D-44), so this tab holds no row for the account.", "مالک پلتفرم از پروفایل‌های پروژه، فیلتر منابع و محدودیت منو مستثنی است (D-44)؛ بنابراین این تب ردیفی برای این حساب ندارد."))}</p>`
+            : `<table class="cp-user-access-table" data-admin-access-table>
+            <thead><tr><th>${escapeHtml(say("OBS Element", "عنصر OBS"))}</th><th>${escapeHtml(say("Responsible Manager", "مدیر مسئول"))}</th><th>${escapeHtml(say("Project Profile", "پروفایل پروژه"))}</th><th>${escapeHtml(say("Projects", "پروژه‌ها"))}</th><th>${escapeHtml(say("Help", "راهنما"))}</th><th></th></tr></thead>
+            <tbody>${accessRows || `<tr><td colspan="6">${escapeHtml(say("No project access row is assigned (p. 78).", "ردیف دسترسی پروژه‌ای اختصاص نیافته است (ص ۷۸)."))}</td></tr>`}</tbody>
+          </table>
+          ${
+            accessView && accessView.projectRows.length
+              ? `<p class="cp-register-notice" data-admin-access-project-rows>${escapeHtml(say("Stored project-keyed rows", "ردیف‌های ذخیره‌شده بر پایهٔ پروژه"))}: ${accessView.projectRows.length} — ${escapeHtml(accessView.projectRows.slice(0, 3).map((row) => row.name || row.projectId).join(", "))}</p>`
+              : ""
+          }
+          <div class="cp-calendar-panel-actions">
+            <button type="button" data-admin-access-assign ${editable && !state.assignOpen ? "" : "disabled"}>${escapeHtml(say("Assign", "اختصاص"))}</button>
+            <span data-admin-access-hint>${escapeHtml(say("Assign puts an OBS element (responsible manager) on the account with a project profile (p. 59, step 5).", "اختصاص، عنصر OBS (مدیر مسئول) را با پروفایل پروژه روی حساب می‌گذارد (ص ۵۹، گام ۵)."))}</span>
+          </div>
+          ${assignPanel}`
+        }`;
     const saveLabel = creating ? say("Add user", "افزودن کاربر") : say("Save user", "ذخیره کاربر");
     return `<div class="cp-security-layout cp-users-layout">
       <div class="cp-security-list">
@@ -3361,9 +5348,8 @@ export function mountWorkspaceAdministrationPage(
         <h4>${escapeHtml(say("Global Access", "دسترسی جهانی"))}</h4>
         <label>${escapeHtml(say("Global Profile", "پروفایل جهانی"))}<select name="admin-user-profile" ${locked ? "disabled" : ""}>${profileOptions || `<option value="">${escapeHtml(say("No profile", "پروفایلی نیست"))}</option>`}</select></label>
         <p class="cp-register-notice">${escapeHtml(say("Effective privileges are applied as soon as the profile is saved.", "دسترسی‌های مؤثر بلافاصله پس از ذخیرهٔ پروفایل اعمال می‌شوند."))} ${selected ? `— ${escapeHtml(nameOfProfile(selected.globalProfileId))}` : ""}</p>
-        <h4>${escapeHtml(say("Resource Access", "دسترسی به منبع"))}</h4>
-        <label class="cp-check"><input type="checkbox" name="admin-user-all-resources" ${draft.resourceAllAccess ? "checked" : ""} ${locked ? "disabled" : ""}> ${escapeHtml(say("All Resource Access", "دسترسی به همهٔ منابع"))}</label>
-        <label>${escapeHtml(say("Resource Nodes", "گره‌های منبع"))}<input name="admin-user-nodes" value="${escapeHtml(draft.resourceNodes.join(", "))}" ${locked ? "disabled" : ""}></label>
+        ${resourcePanel}
+        ${projectPanel}
         ${passwordFields}
         <div class="cp-calendar-panel-actions">
           <button type="submit" ${locked || state.busy ? "disabled" : ""}>${escapeHtml(saveLabel)}</button>
@@ -3395,26 +5381,264 @@ export function mountWorkspaceAdministrationPage(
       <div class="cp-table-scroll"><table class="cp-register-table" data-admin-matrix><thead><tr><th>${escapeHtml(say("Permission", "دسترسی"))}</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
+  function renderCalendars(): string {
+    // p.21 opens Admin, Financial Period Calendars on a table whose columns the guide
+    // names in Ch.14: a Financial Period Calendar Name and one Default per row, so the
+    // register is shown as rows and the Add/Modify form below them carries those fields.
+    const disabled = canAdmin ? "" : "disabled";
+    const editing = state.calendarEditingId !== null;
+    const adding = state.calendarMode === "create";
+    const inForce = state.calendars.find(
+      (calendar) => calendar.calendarId === state.calendarInForceId,
+    );
+    const status = state.calendarError
+      ? `<p class="cp-register-notice" role="alert" data-admin-calendar-error>${escapeHtml(
+          `${say("The financial period calendar register could not be read", "ثبت تقویم‌های دورهٔ مالی خوانده نشد")} — ${calendarFailure(say, state.calendarError)}`,
+        )}</p>`
+      : `<p class="cp-register-notice" data-admin-calendar-in-force>${escapeHtml(
+          state.calendarInForceId
+            ? say(
+                `The financial periods of this project are cut along ${inForce?.name ?? state.calendarInForceId}${state.calendarAssigned ? ", the calendar assigned to it in the Assign Financial Period Calendars dialog" : ", the default calendar, because this project has none assigned"} (Ch. 14, p. 21).`,
+                `دوره‌های مالی این پروژه بر پایهٔ ${inForce?.name ?? state.calendarInForceId}${state.calendarAssigned ? "، تقویمی که در پنجرهٔ انتساب به این پروژه داده شده" : "، تقویم پیش‌فرض، زیرا این پروژه تقویمی انتساب ندارد"} بریده می‌شوند (باب ۱۴، ص ۲۱).`,
+              )
+            : say(
+                "This project has no financial period calendar in force, because the organization has none yet (p. 21).",
+                "این پروژه تقویم دورهٔ مالی جاری ندارد، زیرا سازمان هنوز هیچ‌کدام ندارد (ص ۲۱).",
+              ),
+        )}</p>`;
+    const rows = state.calendars
+      .map(
+        (calendar) =>
+          `<tr data-admin-calendar-row data-calendar-id="${escapeHtml(calendar.calendarId)}" data-selected="${state.calendarPickedId === calendar.calendarId ? "1" : ""}"><td><input type="radio" name="admin-calendar-pick" data-admin-calendar-pick="${escapeHtml(calendar.calendarId)}" ${state.calendarPickedId === calendar.calendarId ? "checked" : ""} ${canAdmin && !state.busy ? "" : "disabled"}></td><td><button type="button" data-admin-calendar-edit="${escapeHtml(calendar.calendarId)}" ${canAdmin ? "" : "disabled"}><strong>${escapeHtml(calendar.name)}</strong><br><span>${escapeHtml(calendar.calendarId)}</span></button></td><td><input type="radio" name="admin-calendar-default" data-admin-calendar-default="${escapeHtml(calendar.calendarId)}" ${calendar.isDefault ? "checked" : ""} ${canAdmin && !state.busy ? "" : "disabled"}></td><td>${canAdmin ? `<button type="button" data-admin-calendar-delete="${escapeHtml(calendar.calendarId)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
+      )
+      .join("");
+    const body = state.calendars.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Assign", "انتساب"))}</th><th>${escapeHtml(say("Financial Period Calendar Name", "نام تقویم دورهٔ مالی"))}</th><th>${escapeHtml(say("Default", "پیش‌فرض"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-calendar-empty>${escapeHtml(
+          say(
+            "No financial period calendars are defined for this organization. Click Add, give the calendar a name, and mar one Default (p. 21).",
+            "هیچ تقویم دورهٔ مالی برای این سازمان تعریف نشده است. بیافزایید، نام بدهید و یکی را پیش‌فرض علامت بزنید (ص ۲۱).",
+          ),
+        )}</div>`;
+    // Ch.14, Assign Financial Period Calendars: a selection plus OK. Cancel is the
+    // same window leaving the project on whatever it already used.
+    const assign = canAdmin
+      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-calendar-assign ${state.calendarPickedId && !state.busy ? "" : "disabled"}>${escapeHtml(say("Assign the selected calendar to this project", "انتساب تقویم انتخابی به این پروژه"))}</button><button type="button" data-admin-calendar-unassign ${state.calendarAssigned && !state.busy ? "" : "disabled"}>${escapeHtml(say("Return this project to the default calendar", "بازگرداندن این پروژه به تقویم پیش‌فرض"))}</button></div>`
+      : "";
+    // p.21 steps 2-4 add a calendar with a name and the Default option; p.22 step 2
+    // modifies the selected one, which is why the ID stays put once the row exists.
+    const form = `<form data-admin-calendar-form class="cp-expense-fields">
+      <label>${escapeHtml(say("Calendar ID", "شناسه تقویم"))}<input name="admin-calendar-id" value="${escapeHtml(state.calendarDraft.calendarId)}" ${editing ? "disabled" : disabled}></label>
+      <label>${escapeHtml(say("Financial Period Calendar Name", "نام تقویم دورهٔ مالی"))}<input name="admin-calendar-name" value="${escapeHtml(state.calendarDraft.name)}" ${disabled}></label>
+      <label>${escapeHtml(say("Default", "پیش‌فرض"))}<input name="admin-calendar-is-default" type="checkbox" ${state.calendarDraft.isDefault ? "checked" : ""} ${disabled}></label>
+      ${editing ? `<p class="cp-register-notice">${escapeHtml(say("Modify renames the selected calendar and keeps its identity (p. 22); marking another row Default moves the flag, because p. 21 speaks of one default calendar for the organization.", "تغییر، نام همان تقویم انتخابی را عوض می‌کند و شناسهٔ آن می‌ماند (ص ۲۲)؛ علامت‌زدن ردیفِ دیگری به‌عنوان پیش‌فرض علامت را منتقل می‌کند، زیرا ص ۲۱ تنها یک تقویم پیش‌فرض برای سازمان می‌شناسد."))}</p>` : ""}
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save calendar", "ذخیره تقویم") : say("Add calendar", "افزودن تقویم"))}</button>${adding || editing ? `<button type="button" data-admin-action="cancel-calendar">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>` : ""}
+    </form>`;
+    return `${status}${assign}${form}${body}`;
+  }
+
+  /**
+   * Admin, Admin Preferences, Consent Notice tab (ch.12 printed p.2, ch.14 p.38).
+   *
+   * Step 3 selects a consent type from the list, step 4a enters the text in the
+   * Consent Message area and step 4b ticks Enable Consent Notice. Modify, Print,
+   * Copy and Preview of that text are the desktop editor's own commands, so the
+   * tab writes only the message and the flag (Decision Register D-507).
+   */
+  function renderConsent(): string {
+    if (state.consentError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-consent-error>${escapeHtml(
+        `${say("The consent notice register could not be read", "ثبت پیام‌های اعلام رضایت خوانده نشد")} — ${consentFailure(say, state.consentError)}`,
+      )}</p>`;
+    }
+    const disabled = canAdmin ? "" : "disabled";
+    const selected =
+      state.consentNotices.find((row) => row.consentType === state.consentSelected)
+      ?? state.consentNotices[0];
+    if (!selected) {
+      return `<div class="cp-calendar-empty" data-admin-consent-empty>${escapeHtml(
+        say(
+          "The five consent notice types could not be read from this project.",
+          "پنج نوع اعلام رضایت از این پروژه خوانده نشد.",
+        ),
+      )}</div>`;
+    }
+    // p.2 step 3 is a list the administrator selects from; the five printed types
+    // are always offered, which is why the register reads back as five rows.
+    const list = state.consentNotices
+      .map(
+        (row) =>
+          `<li><label><input type="radio" name="admin-consent-type" data-admin-consent-type="${escapeHtml(row.consentType)}" ${row.consentType === selected.consentType ? "checked" : ""} ${disabled}> <strong>${escapeHtml(row.label)}</strong>${row.isEnabled ? "" : ` <span>${escapeHtml(say("not enabled", "فعال نیست"))}</span>`}</label></li>`,
+      )
+      .join("");
+    const editing = state.consentNoticeMode === "edit";
+    const saving = editing ? state.consentDraft : { consentType: selected.consentType, message: selected.message, isEnabled: selected.isEnabled };
+    const form = `<form data-admin-consent-form class="cp-expense-fields">
+      <label>${escapeHtml(say("Consent Message", "متن اعلام رضایت"))}<textarea name="admin-consent-message" rows="6" data-admin-consent-message ${editing ? disabled : `${disabled} readonly`}>${escapeHtml(saving.message)}</textarea></label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-consent-enabled" data-admin-consent-enabled ${saving.isEnabled ? "checked" : ""} ${editing ? disabled : `${disabled} disabled`}> ${escapeHtml(say("Enable Consent Notice", "فعال‌سازی اعلام رضایت"))}</label>
+      <div class="cp-calendar-panel-actions">${canAdmin ? (editing ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save notice", "ذخیره پیام"))}</button><button type="button" data-admin-action="cancel-consent">${escapeHtml(say("Cancel", "لغو"))}</button>` : `<button type="button" data-admin-action="modify-consent" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Modify", "تغییر"))}</button>`) : ""}<span data-admin-consent-meta>${escapeHtml(say("Revision", "نسخه"))} ${selected.revision}${selected.updatedBy ? ` · ${escapeHtml(selected.updatedBy)}` : ""}</span></div>
+    </form>`;
+    // ch.14 printed p.112: the same notice is answered by the user on their own
+    // Personal Information tab, and Preview (D-507) means the user sees exactly the
+    // stored text, so the panel repeats that text instead of summarising it.
+    const mine = state.consentMine;
+    const minePanel = state.consentMineError
+      ? `<p class="cp-register-notice" role="alert" data-admin-consent-mine-error>${escapeHtml(
+        `${say("Your own consent status could not be read", "وضعیت رضایت شما خوانده نشد")} — ${consentFailure(say, state.consentMineError)}`,
+      )}</p>`
+      : mine && mine.consentType === selected.consentType
+        ? `<div class="cp-security-detail" data-admin-consent-mine>
+          <p class="cp-register-notice" data-admin-consent-preview>${escapeHtml(
+            mine.message
+            || say(
+              "No consent message is stored for this type yet.",
+              "هنوز برای این نوع متنی ذخیره نشده است.",
+            ),
+          )}</p>
+          <p data-admin-consent-mine-status>${escapeHtml(say("Your status", "وضعیت شما"))}: ${escapeHtml(consentStatusText(say, mine.status))}${mine.required ? "" : ` · ${escapeHtml(say("you are not asked for this type", "این نوع از شما پرسیده نمی‌شود"))}`}</p>
+          <div class="cp-calendar-panel-actions">${mine.required ? `<button type="button" data-admin-consent-answer="${escapeHtml(mine.consentType)}" data-admin-consent-decision="accepted" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Accept", "پذیرش"))}</button><button type="button" data-admin-consent-answer="${escapeHtml(mine.consentType)}" data-admin-consent-decision="rejected" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Decline", "رد"))}</button>` : ""}<button type="button" data-admin-action="forget-my-consent" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Forget User Acceptance", "فراموش کردن پذیرش کاربر"))}</button></div>
+          <p class="cp-register-notice">${escapeHtml(
+            say(
+              "Forget User Acceptance withdraws your previous agreements to consent notices (Ch. 14, p. 112), and refusing the login notice denies access to P6 Professional (Getting Started, p. 1).",
+              "«فراموش کردن پذیرش کاربر» توافق‌های قبلی شما را برمی‌دارد (باب ۱۴، ص ۱۱۲)، و رد کردن اعلام رضایت صفحهٔ ورود دسترسی به P6 Professional را می‌بندد (شروع، ص ۱).",
+            ),
+          )}</p>
+        </div>`
+        : "";
+    return `<p class="cp-register-notice" data-admin-consent-hint>${escapeHtml(
+      say(
+        "Once a user has accepted a consent notice type, they will no longer see that notice unless the text has been modified since they accepted it (Ch. 14, p. 38).",
+        "کاربری که یک نوع اعلام رضایت را پذیرفته، تا زمانی که متن آن پس از پذیرش تغییر نکرده باشد، دوباره آن را نمی‌بیند (باب ۱۴، ص ۳۸).",
+      ),
+    )}</p>
+    <div class="cp-register-filters"><ul data-admin-consent-list>${list}</ul></div>
+    ${form}
+    ${minePanel}
+    <p class="cp-register-notice">${escapeHtml(
+      selected.revision === 0
+        ? say(
+            "This type has not been configured yet; saving writes its first row (p. 2).",
+            "این نوع هنوز تنظیم نشده است؛ ذخیره کردن نخستین رکورد آن را می‌سازد (ص ۲).",
+          )
+        : say(
+            "Users see this text only while Enable Consent Notice is checked (p. 38).",
+            "کاربران این متن را فقط وقتی «فعال‌سازی اعلام رضایت» علامت دارد می‌بینند (ص ۳۸).",
+          ),
+    )}</p>`;
+  }
+
+  /**
+   * Admin, Consent Notices, Status of User Acceptance tab (ch.12 printed p.3).
+   *
+   * ch.14 printed p.168 names the columns — Personal Name, Status, Modified Date,
+   * User Email Address and Office Phone — and the one command the server owns,
+   * Forget All User Acceptance, which sets this type back to Not Responded for
+   * every user. Email and Print act on that list in the desktop client.
+   */
+  function renderConsentStatus(): string {
+    if (state.consentAcceptanceError) {
+      return `<p class="cp-register-notice" role="alert" data-admin-consent-acceptance-error>${escapeHtml(
+        `${say("The acceptance status could not be read", "وضعیت پذیرش خوانده نشد")} — ${consentFailure(say, state.consentAcceptanceError)}`,
+      )}</p>`;
+    }
+    const grid = state.consentAcceptance;
+    const typeOptions = CONSENT_TYPES.map(
+      (type) =>
+        `<option value="${type}" ${grid?.consentType === type ? "selected" : ""}>${escapeHtml(CONSENT_TYPE_LABELS[type])}</option>`,
+    ).join("");
+    const chooser = `<div class="cp-register-filters"><label>${escapeHtml(say("Consent type", "نوع اعلام رضایت"))}<select name="admin-consent-status-type" data-admin-consent-status-type>${typeOptions}</select></label></div>`;
+    if (!grid) {
+      return `${chooser}<div class="cp-calendar-empty" data-admin-consent-acceptance-empty>${escapeHtml(
+        say("Select a consent type to see who has answered it.", "یک نوع اعلام رضایت را انتخاب کنید تا ببینید چه کسانی پاسخ داده‌اند."),
+      )}</div>`;
+    }
+    const rows = grid.rows
+      .map(
+        (row) =>
+          `<tr data-admin-consent-acceptance-row data-user-id="${escapeHtml(row.userId)}"><td>${escapeHtml(row.personalName)}</td><td>${escapeHtml(consentStatusText(say, row.status))}</td><td>${escapeHtml(row.respondedAt || "—")}</td><td>${escapeHtml(row.email || "—")}</td><td>${escapeHtml(row.officePhone || "—")}</td></tr>`,
+      )
+      .join("");
+    const counts = CONSENT_STATUSES.map(
+      (status) =>
+        `<span data-admin-consent-count="${status}">${escapeHtml(consentStatusText(say, status))}: ${grid.counts[status] ?? 0}</span>`,
+    ).join(" ");
+    // p.168: the command belongs to the type the tab is showing, so it is the one
+    // thing that resets, and no other type loses its answers.
+    const forget = canAdmin
+      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-consent-forget-all="${escapeHtml(grid.consentType)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Forget All User Acceptance", "فراموش کردن پذیرش همهٔ کاربران"))}</button></div>`
+      : "";
+    const table = grid.rows.length
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Personal Name", "نام شخصی"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Modified Date", "تاریخ تغییر"))}</th><th>${escapeHtml(say("User Email Address", "پست الکترونیکی کاربر"))}</th><th>${escapeHtml(say("Office Phone", "تلفن محل کار"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="cp-calendar-empty" data-admin-consent-acceptance-empty>${escapeHtml(
+          say(
+            "No user account has been registered, so nobody has an acceptance status yet (p. 168).",
+            "هنوز هیچ حساب کاربری ثبت نشده است، پس وضعیت پذیرش کسی تعریف نشده (ص ۱۶۸).",
+          ),
+        )}</div>`;
+    const fallback = grid.directoryAvailable
+      ? ""
+      : `<p class="cp-register-notice" data-admin-consent-acceptance-unjoined>${escapeHtml(
+          say(
+            "The user register is not reachable, so only the users who answered are listed and their name, e-mail and phone stay empty.",
+            "ثبت کاربران در دسترس نیست، پس فقط کاربرانی که پاسخ داده‌اند فهرست می‌شوند و نام، پست و تلفن آن‌ها خالی می‌ماند.",
+          ),
+        )}</p>`;
+    return `${chooser}<p class="cp-register-notice" data-admin-consent-acceptance-counts>${counts}</p>${forget}${fallback}${table}`;
+  }
+
   function renderPeriods(): string {
+    // p.24 is written around a selection: the list of financial periods is
+    // multi-select and one Delete command answers the whole selection.
     const rows = state.periods
       .map(
         (period) =>
-          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}"><td><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td></tr>`,
+          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}" data-selected="${state.periodEditingId === period.periodId ? "1" : ""}">${canAdmin ? `<td><input type="checkbox" name="admin-period-select" data-admin-period-select="${escapeHtml(period.periodId)}" ${state.periodSelected.includes(period.periodId) ? "checked" : ""} ${state.busy ? "disabled" : ""}></td>` : ""}<td><button type="button" data-admin-period-edit="${escapeHtml(period.periodId)}" ${canAdmin ? "" : "disabled"}><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></button></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td><td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
       )
       .join("");
+    const deleteSelected = canAdmin
+      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-period-delete-selected ${state.periodSelected.length && !state.busy ? "" : "disabled"}>${escapeHtml(say("Delete selected", "حذف انتخاب‌ها"))} (${state.periodSelected.length})</button></div>`
+      : "";
     const body = state.periods.length
-      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ? `${deleteSelected}<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr>${canAdmin ? `<th>${escapeHtml(say("Select", "انتخاب"))}</th>` : ""}<th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-period-empty>${escapeHtml(say("No financial periods are stored for this project.", "هیچ دورهٔ مالی برای این پروژه ذخیره نشده است."))}</div>`;
     const disabled = canAdmin ? "" : "disabled";
+    const editing = state.periodEditingId !== null;
+    // p.22: "You cannot modify the start and end dates of a financial period
+    // after you create it", but "Click on a period in the Period Name column to
+    // edit the name." So an open period keeps its identity, dates and status.
+    const stored = editing ? "disabled" : disabled;
     const form = `<form data-admin-period-form class="cp-expense-fields">
-      <label>${escapeHtml(say("Period ID", "شناسه دوره"))}<input name="admin-period-id" value="${escapeHtml(state.periodDraft.periodId)}" ${disabled}></label>
+      <label>${escapeHtml(say("Period ID", "شناسه دوره"))}<input name="admin-period-id" value="${escapeHtml(state.periodDraft.periodId)}" ${stored}></label>
       <label>${escapeHtml(say("Name", "نام"))}<input name="admin-period-name" value="${escapeHtml(state.periodDraft.name)}" ${disabled}></label>
-      <label>${escapeHtml(say("Start date", "تاریخ شروع"))}<input name="admin-period-start" type="date" value="${escapeHtml(state.periodDraft.startDate)}" ${disabled}></label>
-      <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${disabled}></label>
-      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${disabled}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
-      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save period", "ذخیره دوره"))}</button>` : ""}</div>
+      <label>${escapeHtml(say("Start date", "تاریخ شروع"))}<input name="admin-period-start" type="date" value="${escapeHtml(state.periodDraft.startDate)}" ${stored}></label>
+      <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${stored}></label>
+      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${stored}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
+      ${editing ? `<p class="cp-register-notice">${escapeHtml(say("Only the name is editable; the start and end dates of a period cannot change after it is created (p. 22).", "فقط نام قابل ویرایش است؛ تاریخ شروع و پایان دوره پس از ساخت تغییر نمی‌کند (ص ۲۲)."))}</p>` : ""}
+      ${!editing && state.periodDraft.startDate ? `<p class="cp-register-notice" data-admin-period-add-defaults>${escapeHtml(say("Add opens on the day after the last period end date, seven days long, named by its start date (Ch. 14, p. 22). Edit any of the three dates before you save.", "فرم افزودن، روزِ پس از تاریخ پایان آخرین دوره را با طول هفت روز و نامِ برابر تاریخ شروع آماده می‌آورد (باب ۱۴، ص ۲۲). می‌توانید پیش از ذخیره هر سه تاریخ را ویرایش کنید."))}</p>` : ""}
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save period name", "ذخیره نام دوره") : say("Save period", "ذخیره دوره"))}</button>` : ""}${editing ? `<button type="button" data-admin-action="cancel-period">${escapeHtml(say("Cancel", "لغو"))}</button>` : ""}</div>
     </form>`;
-    return `${form}${body}`;
+    const endsOnOptions: readonly string[] =
+      state.periodBatch.unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : PERIOD_BATCH_MONTHS;
+    // Ch.14: the read-only Last Period End Date above the batch fields, and the
+    // Add defaults below them, both come from the register the server returned.
+    const lastPeriodEnd = lastPeriodEndDate(state.periods) ?? "";
+    const batch = `<form data-admin-period-batch-form class="cp-expense-fields">
+      <p class="cp-register-notice">${escapeHtml(say("Batch Create Financial Periods (p. 23): whole periods of the chosen length are created inside the batch window, each named by its start date.", "ساخت دسته‌ای دوره‌های مالی (ص ۲۳): دوره‌های کامل با طول انتخاب‌شده در بازهٔ دسته ساخته و هر کدام با تاریخ شروع نام‌گذاری می‌شوند."))}</p>
+      <label>${escapeHtml(say("Last Period End Date", "تاریخ پایان آخرین دوره"))}<input name="admin-period-last-end" data-admin-period-last-end type="text" value="${escapeHtml(lastPeriodEnd)}" readonly disabled placeholder="${escapeHtml(say("No periods yet", "هنوز دوره‌ای نیست"))}"></label>
+      <label>${escapeHtml(say("Batch Start Date", "تاریخ شروع دسته"))}<input name="admin-period-batch-start" type="date" value="${escapeHtml(state.periodBatch.startDate)}" ${disabled}></label>
+      <label>${escapeHtml(say("Batch End Date", "تاریخ پایان دسته"))}<input name="admin-period-batch-end" type="date" value="${escapeHtml(state.periodBatch.endDate)}" ${disabled}></label>
+      <label>${escapeHtml(say("Financial Period", "طول دوره"))}<select name="admin-period-batch-unit" ${disabled}><option value="WEEK" ${state.periodBatch.unit === "WEEK" ? "selected" : ""}>${escapeHtml(say("Every n Weeks", "هر n هفته"))}</option><option value="MONTH" ${state.periodBatch.unit === "MONTH" ? "selected" : ""}>${escapeHtml(say("Every n Months", "هر n ماه"))}</option><option value="YEAR" ${state.periodBatch.unit === "YEAR" ? "selected" : ""}>${escapeHtml(say("Every Year", "هر سال"))}</option></select></label>
+      <label>${escapeHtml(say("Every n", "هر n عدد"))}<input name="admin-period-batch-interval" type="number" min="1" step="1" value="${escapeHtml(state.periodBatch.interval)}" ${state.periodBatch.unit === "YEAR" ? "disabled" : disabled}></label>
+      <label>${escapeHtml(say("Period Ends On", "پایان دوره در"))}<select name="admin-period-batch-ends-on" ${state.periodBatch.unit === "MONTH" ? "disabled" : disabled}><option value="" ${state.periodBatch.endsOn ? "" : "selected"}>—</option>${endsOnOptions
+        .map(
+          (option) =>
+            `<option value="${option}" ${state.periodBatch.endsOn === option ? "selected" : ""}>${escapeHtml(say(option, PERIOD_BATCH_ENDS_ON_FA[option] ?? option))}</option>`,
+        )
+        .join("")}</select></label>
+      ${state.periodBatch.unit === "MONTH" ? `<p class="cp-register-notice">${escapeHtml(say("Each monthly financial period ends on the last day of the month, so Period Ends On stays disabled (p. 23).", "هر دورهٔ ماهانه در روز آخر ماه تمام می‌شود، به همین دلیل «پایان دوره در» غیرفعال است (ص ۲۳)."))}</p>` : ""}
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" data-admin-period-batch-create ${state.busy ? "disabled" : ""}>${escapeHtml(say("Batch Create", "ساخت دسته‌ای"))}</button>` : ""}</div>
+    </form>`;
+    return `${form}${batch}${body}`;
   }
 
   function renderAudit(): string {
@@ -3460,9 +5684,15 @@ export function mountWorkspaceAdministrationPage(
                 ? renderSecurity()
                 : state.tab === "matrix"
                   ? renderMatrix()
+                  : state.tab === "calendars"
+                  ? renderCalendars()
                   : state.tab === "periods"
                     ? renderPeriods()
-                    : renderAudit();
+                    : state.tab === "consent"
+                      ? renderConsent()
+                      : state.tab === "consent-status"
+                        ? renderConsentStatus()
+                        : renderAudit();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong><div><button type="button" data-admin-action="reload">${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${state.tab === "dictionaries" ? `<div class="cp-register-filters"><label>${escapeHtml(say("Dictionary", "فهرست"))}<select name="admin-dictionary-filter"><option value="">${escapeHtml(say("All dictionaries", "همهٔ فهرست‌ها"))}</option>${state.codes.map((code) => `<option value="${code}" ${state.filters.code === code ? "selected" : ""}>${escapeHtml(code)}</option>`).join("")}</select></label><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-dict-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label>${canAdmin ? `<button type="button" data-admin-action="new-dict">${escapeHtml(say("New entry", "ورودی جدید"))}</button>` : ""}</div>` : ""}
       ${renderTabs()}
@@ -3479,6 +5709,19 @@ export function mountWorkspaceAdministrationPage(
       state.pendingDelete = null;
       if (tab === "categories" && !state.categories.length) void loadCategories();
       if (tab === "currencies") void refreshConversion().then(render);
+      if (tab === "users") {
+        void (async () => {
+          await Promise.all([ensureProjectProfiles(), ensureResourceChoices()]);
+          await loadProjectAccess(state.userSelected);
+        })();
+      }
+      if (tab === "consent-status" && !state.consentAcceptance) {
+        void showConsentAcceptance(state.consentAcceptanceType).then(render);
+      }
+      if (tab === "consent" && !state.consentMine && !state.consentError) {
+        // p.112: the user's own answer is read for the type the list selects.
+        void showMyConsent(state.consentSelected).then(render);
+      }
       render();
       return;
     }
@@ -3716,8 +5959,87 @@ export function mountWorkspaceAdministrationPage(
         state.userPassword = "";
         state.userPasswordConfirm = "";
         state.notice = null;
+        state.projectAccess = null;
+        state.projectAccessError = null;
+        state.assignOpen = false;
         render();
+        void loadProjectAccess(user.userId);
       }
+      return;
+    }
+    // p. 59, step 5 and p. 75, step 4 are the tab's only two commands: Assign puts
+    // an OBS element with a project profile on the account, Remove takes it off.
+    // The owner's row is exempt from both (D-44), so the controls are not rendered
+    // for it at all rather than disabled after a click.
+    if (target.closest<HTMLElement>("[data-admin-access-assign]")) {
+      state.assignOpen = !state.assignOpen;
+      render();
+      void ensureProjectProfiles();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-access-cancel]")) {
+      state.assignOpen = false;
+      render();
+      return;
+    }
+    const assignElement = target.closest<HTMLElement>("[data-admin-access-element]")?.dataset
+      .adminAccessElement;
+    if (assignElement && state.userSelected) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await assignUserProfile(transport, context, {
+          userId: state.userSelected ?? "",
+          scope: "project",
+          profileId: state.assignProfileId,
+          obsId: assignElement,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", usersFailure(say, result.error.code));
+          render();
+          return;
+        }
+        state.assignOpen = false;
+        notice(
+          "ok",
+          say(
+            "Project profile assigned to the OBS element (p. 77).",
+            "پروفایل پروژه به عنصر OBS اختصاص یافت (ص ۷۷).",
+          ),
+        );
+        await reloadUsers();
+      })();
+      return;
+    }
+    const removeElement = target.closest<HTMLElement>("[data-admin-access-remove]")?.dataset
+      .adminAccessRemove;
+    if (removeElement && state.userSelected) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await assignUserProfile(transport, context, {
+          userId: state.userSelected ?? "",
+          scope: "project",
+          profileId: "",
+          obsId: removeElement,
+          remove: true,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", usersFailure(say, result.error.code));
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            "Project access for that OBS element was removed (p. 75).",
+            "دسترسی پروژهٔ آن عنصر OBS حذف شد (ص ۷۵).",
+          ),
+        );
+        await reloadUsers();
+      })();
       return;
     }
     const currencyDelete = target.closest<HTMLElement>("[data-admin-currency-delete]")?.dataset
@@ -3752,6 +6074,272 @@ export function mountWorkspaceAdministrationPage(
             : say("Currency deleted.", "ارز حذف شد."),
         );
         await reloadCurrencies();
+      })();
+      return;
+    }
+    const consentForget = target.closest<HTMLElement>(
+      "[data-admin-consent-forget-all]",
+    )?.dataset.adminConsentForgetAll;
+    if (consentForget && canAdmin) {
+      // ch.14 printed p.168: "To reset all users status of this consent notice
+      // type, click Forget All User Acceptance." One command, one type, all users.
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await forgetAllConsentAcceptance(transport, context, consentForget);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("User acceptance was not forgotten", "پذیرش کاربران فراموش نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await showConsentAcceptance(consentForget);
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            `Acceptance forgotten for ${result.data.resetUsers} user(s) of this consent notice type (p. 168).`,
+            `پذیرش ${result.data.resetUsers} کاربر از این نوع اعلام رضایت فراموش شد (ص ۱۶۸).`,
+          ),
+        );
+        await showConsentAcceptance(result.data.consentType);
+        render();
+      })();
+      return;
+    }
+    const consentAnswerRow = target.closest<HTMLElement>("[data-admin-consent-answer]")?.dataset;
+    if (consentAnswerRow?.adminConsentAnswer && consentAnswerRow.adminConsentDecision) {
+      // ch.14 printed p.112: Accept and Decline are the user's own answers, not an
+      // administrator command, so the panel offers them whatever the role is.
+      const consentType = consentAnswerRow.adminConsentAnswer;
+      const decision = consentAnswerRow.adminConsentDecision === "accepted"
+        ? "accepted"
+        : "rejected";
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await recordConsentAnswer(transport, context, consentType, decision);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Your consent answer was not recorded", "پاسخ رضایت شما ثبت نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await showMyConsent(consentType);
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          decision === "accepted"
+            ? say(
+                "You accepted this consent notice (p. 112). If the text is edited later, the notice asks you again (p. 38).",
+                "این اعلام رضایت را پذیرفتید (ص ۱۱۲). اگر بعداً متن تغییر کند، پیام دوباره از شما می‌پرسد (ص ۳۸).",
+              )
+            : say(
+                "You declined this consent notice; the status tab lists you as Rejected (p. 168).",
+                "این اعلام رضایت را رد کردید؛ تب وضعیت شما را «رد شده» نشان می‌دهد (ص ۱۶۸).",
+              ),
+        );
+        await showMyConsent(consentType);
+        render();
+      })();
+      return;
+    }
+    const calendarEdit = target.closest<HTMLElement>("[data-admin-calendar-edit]")?.dataset
+      .adminCalendarEdit;
+    if (calendarEdit) {
+      // p.22 step 2: "Select the financial period calendar you want to modify, then
+      // click Modify." The row keeps its identity; only the name is offered for edit.
+      const row = state.calendars.find((calendar) => calendar.calendarId === calendarEdit);
+      if (!row) return;
+      state.calendarEditingId = row.calendarId;
+      state.calendarMode = "edit";
+      state.calendarDraft = { calendarId: row.calendarId, name: row.name, isDefault: row.isDefault };
+      state.notice = null;
+      render();
+      return;
+    }
+    const calendarDelete = target.closest<HTMLElement>("[data-admin-calendar-delete]")?.dataset
+      .adminCalendarDelete;
+    if (calendarDelete && canAdmin) {
+      state.calendarEditingId = null;
+      state.calendarMode = "browse";
+      state.calendarDraft = defaultCalendarDraft();
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriodCalendar(transport, context, calendarDelete);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period calendar was not deleted", "تقویم دورهٔ مالی حذف نشد")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          await reloadCalendars();
+          return;
+        }
+        if (state.calendarPickedId === result.data.calendarId) state.calendarPickedId = null;
+        notice(
+          "ok",
+          `${say("Financial period calendar deleted.", "تقویم دورهٔ مالی حذف شد.")} ${result.data.calendarId}`,
+        );
+        await reloadCalendars();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-calendar-assign]") && canAdmin) {
+      // Ch.14: the dialog assigns the selected calendar to the project, so the row has
+      // to be picked before the command means anything.
+      const picked = state.calendarPickedId;
+      if (!picked) {
+        notice(
+          "error",
+          `${say("Nothing was assigned", "چیزی انتساب نیافت")} — ${calendarFailure(say, "INVALID_CALENDAR_ID")}`,
+        );
+        render();
+        return;
+      }
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await assignFinancialPeriodCalendar(transport, context, picked);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period calendar was not assigned", "تقویم دورهٔ مالی انتساب نیافت")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          await reloadCalendars();
+          return;
+        }
+        // Ch. 14 shows the calendar by its Name column, so the confirmation reads the
+        // register back before it names the row the project now follows.
+        await reloadCalendars();
+        notice(
+          "ok",
+          `${say("Assigned to this project:", "به این پروژه انتساب یافت:")} ${
+            state.calendars.find((calendar) => calendar.calendarId === result.data.calendarId)
+              ?.name ?? result.data.calendarId
+          }`,
+        );
+        render();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-calendar-unassign]") && canAdmin) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await unassignFinancialPeriodCalendar(transport, context);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Assignment was not removed", "انتساب برداشته نشد")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          await reloadCalendars();
+          return;
+        }
+        state.calendarPickedId = null;
+        // The command only says the project has no calendar of its own again. Which one
+        // is in force is the register's answer (p. 21 step 4), so the notice reads it
+        // back rather than claiming a default the organization does not have.
+        await reloadCalendars();
+        const fallback = state.calendars.find(
+          (calendar) => calendar.calendarId === state.calendarInForceId,
+        );
+        notice(
+          "ok",
+          state.calendarInForceId
+            ? `${say("Assignment removed; this project reads through the default calendar again:", "انتساب برداشته شد؛ این پروژه دوباره از تقویم پیش‌فرض استفاده می‌کند:")} ${fallback?.name ?? state.calendarInForceId}`
+            : say(
+                "Assignment removed. The organization has no default calendar, so this project has none in force (p. 21).",
+                "انتساب برداشته شد. سازمان تقویم پیش‌فرض ندارد، پس این پروژه تقویم جاری ندارد (ص ۲۱).",
+              ),
+        );
+        render();
+      })();
+      return;
+    }
+    const periodEdit = target.closest<HTMLElement>("[data-admin-period-edit]")?.dataset
+      .adminPeriodEdit;
+    if (periodEdit) {
+      // p.22 opens the period from the Period Name column for its name only.
+      const row = state.periods.find((period) => period.periodId === periodEdit);
+      if (!row) return;
+      state.periodEditingId = row.periodId;
+      state.periodDraft = {
+        periodId: row.periodId,
+        name: row.name,
+        startDate: row.startDate,
+        endDate: row.endDate,
+        status: row.status,
+      };
+      state.notice = null;
+      render();
+      return;
+    }
+    const periodDelete = target.closest<HTMLElement>("[data-admin-period-delete]")?.dataset
+      .adminPeriodDelete;
+    if (periodDelete && canAdmin) {
+      state.periodEditingId = null;
+      state.periodDraft = defaultPeriod();
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriod(transport, context, periodDelete);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period was not deleted", "دورهٔ مالی حذف نشد")} — ${periodFailure(say, result.error.code)}`,
+          );
+          await reloadPeriods();
+          return;
+        }
+        notice(
+          "ok",
+          `${say("Financial period deleted.", "دورهٔ مالی حذف شد.")} ${result.data.periodId}`,
+        );
+        await reloadPeriods();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-period-delete-selected]") && canAdmin) {
+      // p.24 answers a selection: either every period in it goes, or none does.
+      const selected = state.periodSelected;
+      if (!selected.length) {
+        notice(
+          "error",
+          `${say("Nothing was deleted", "چیزی حذف نشد")} — ${periodFailure(say, "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY")}`,
+        );
+        render();
+        return;
+      }
+      state.periodEditingId = null;
+      state.periodDraft = defaultPeriod();
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriods(transport, context, selected);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial periods were not deleted", "دوره‌های مالی حذف نشدند")} — ${periodFailure(say, result.error.code)}`,
+          );
+          await reloadPeriods();
+          return;
+        }
+        state.periodSelected = [];
+        notice(
+          "ok",
+          `${say("Financial periods deleted.", "دوره‌های مالی حذف شدند.")} ${result.data.periodIds.length}`,
+        );
+        await reloadPeriods();
       })();
       return;
     }
@@ -3854,6 +6442,50 @@ export function mountWorkspaceAdministrationPage(
       state.currencyDraft = defaultCurrencyDraft();
       state.notice = null;
       render();
+    } else if (action === "modify-consent" && canAdmin) {
+      // p.2 step 4 is reached through Modify: the stored text and flag are copied
+      // into the form, which stays read-only until the administrator asks to edit.
+      state.consentNoticeMode = "edit";
+      primeConsentDraft();
+      state.notice = null;
+      render();
+    } else if (action === "forget-my-consent") {
+      // p.112 withdraws "your previous agreements to consent notices" in the plural,
+      // so no type is named: every answer of this user goes back to Not Responded.
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await forgetConsentAnswer(transport, context);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Your consent answers were not withdrawn", "پاسخ‌های رضایت شما پس گرفته نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            `Your acceptance was withdrawn for ${result.data.consentTypes.length} consent notice type(s) (p. 112).`,
+            `پذیرش شما برای ${result.data.consentTypes.length} نوع اعلام رضایت پس گرفته شد (ص ۱۱۲).`,
+          ),
+        );
+        await showMyConsent(state.consentSelected);
+        render();
+      })();
+    } else if (action === "cancel-consent") {
+      state.consentNoticeMode = "browse";
+      primeConsentDraft();
+      state.notice = null;
+      render();
+    } else if (action === "use-recommended-types") {
+      // ch. 12 printed p. 3 prints the seven types Oracle recommends; the button only
+      // types them into the field, so the administrator still has to save (D-606).
+      preferenceDraft.invalidDocumentTypes =
+        RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
+      render();
     } else if (action === "cancel-dict") {
       state.dictionaryMode = "browse";
       state.editingRevision = null;
@@ -3901,6 +6533,17 @@ export function mountWorkspaceAdministrationPage(
       selectUserFromList();
       state.notice = null;
       render();
+    } else if (action === "cancel-calendar") {
+      state.calendarEditingId = null;
+      state.calendarMode = "browse";
+      state.calendarDraft = defaultCalendarDraft();
+      state.notice = null;
+      render();
+    } else if (action === "cancel-period") {
+      state.periodEditingId = null;
+      state.periodDraft = nextPeriodDraft(state.periods);
+      state.notice = null;
+      render();
     } else if (action === "sort-privileges") {
       state.securitySort = state.securitySort === "selected" ? "name" : "selected";
       render();
@@ -3912,6 +6555,33 @@ export function mountWorkspaceAdministrationPage(
     switch (target.name) {
       case "admin-currency": preferenceDraft.currency = target.value.toUpperCase(); break;
       case "admin-unit": preferenceDraft.unitOfMeasure = target.value; break;
+      case "admin-code-separator":
+        // p. 71 types "a new character", so the field carries one at most; the
+        // server still refuses a blank or unprintable choice.
+        preferenceDraft.codeSeparator = target.value.slice(0, 1);
+        break;
+      case "admin-activity-duration": {
+        // p. 5 types a count next to the unit the select holds, so the two
+        // controls compose the one stored form ("5d").
+        const digits = target.value.replace(/\D/g, "").slice(0, 4);
+        preferenceDraft.defaultActivityDuration = digits
+          ? `${digits}${splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "").unit}`
+          : "";
+        break;
+      }
+      case "admin-invalid-document-types": {
+        // p. 3 types "a comma-separated list of file types", so the field is kept
+        // verbatim and the note is rewritten in place; a full render would drop the
+        // caret out of the list the administrator is still typing.
+        preferenceDraft.invalidDocumentTypes = target.value;
+        const hint = host.querySelector<HTMLElement>("[data-admin-document-types-hint]");
+        if (hint) {
+          hint.textContent = documentTypesNotice(
+            splitInvalidDocumentTypes(target.value),
+          );
+        }
+        break;
+      }
       case "admin-dict-entry": state.draft.entryId = target.value; break;
       case "admin-dict-label": state.draft.label = target.value; break;
       case "admin-dict-sequence": state.draft.sequence = Number(target.value); break;
@@ -3926,6 +6596,14 @@ export function mountWorkspaceAdministrationPage(
           .split(",")
           .map((item) => item.trim())
           .filter(Boolean);
+        break;
+      case "admin-calendar-id":
+        state.calendarDraft.calendarId = target.value.trim();
+        if (state.calendarEditingId === null) state.calendarMode = "create";
+        break;
+      case "admin-calendar-name":
+        state.calendarDraft.name = target.value;
+        if (state.calendarEditingId === null) state.calendarMode = "create";
         break;
       case "admin-period-id": state.periodDraft.periodId = target.value; break;
       case "admin-user-login": state.userDraft.loginName = target.value; break;
@@ -3946,6 +6624,9 @@ export function mountWorkspaceAdministrationPage(
       case "admin-period-name": state.periodDraft.name = target.value; break;
       case "admin-period-start": state.periodDraft.startDate = target.value; break;
       case "admin-period-end": state.periodDraft.endDate = target.value; break;
+      case "admin-period-batch-start": state.periodBatch.startDate = target.value; break;
+      case "admin-period-batch-end": state.periodBatch.endDate = target.value; break;
+      case "admin-period-batch-interval": state.periodBatch.interval = target.value; break;
       case "admin-profile-name": {
         state.securityDraft.name = target.value;
         // A new profile is only submittable once it is named (p. 76). Toggling the
@@ -3968,6 +6649,17 @@ export function mountWorkspaceAdministrationPage(
       case "admin-date-display":
         preferenceDraft.dateDisplay = target.value;
         break;
+      case "admin-week-start":
+        // p. 5 step 3 selects the day; "Not set" keeps the product's own week.
+        preferenceDraft.weekStartDay = target.value;
+        break;
+      case "admin-activity-duration-unit": {
+        const count = splitActivityDuration(
+          preferenceDraft.defaultActivityDuration ?? "",
+        ).count;
+        preferenceDraft.defaultActivityDuration = count ? `${count}${target.value}` : "";
+        break;
+      }
       case "admin-decimals":
         preferenceDraft.decimalPlaces = Number(target.value);
         break;
@@ -3994,9 +6686,121 @@ export function mountWorkspaceAdministrationPage(
         state.filters.search = target.value.trim();
         void reloadDictionaries();
         break;
+      case "admin-consent-message":
+        // Typing must not re-render, or the caret jumps out of the message area.
+        state.consentDraft.message = target.value;
+        break;
+      case "admin-consent-type": {
+        // p.2 step 3 selects the consent type the message area then edits.
+        const chosen = (target as HTMLElement).dataset.adminConsentType ?? "";
+        if (!chosen || !(target as HTMLInputElement).checked) break;
+        state.consentSelected = chosen;
+        state.consentNoticeMode = "browse";
+        primeConsentDraft();
+        state.notice = null;
+        // Each type holds its own notice, so the user's answer shown below the form
+        // belongs to the type that was just selected (p.112).
+        if (!state.consentError) void showMyConsent(chosen).then(render);
+        render();
+        break;
+      }
+      case "admin-consent-enabled":
+        if (state.consentNoticeMode === "edit") {
+          state.consentDraft.isEnabled = (target as HTMLInputElement).checked;
+        } else {
+          render();
+        }
+        break;
+      case "admin-consent-status-type":
+        void (async () => {
+          await showConsentAcceptance(target.value);
+          render();
+        })();
+        break;
+      case "admin-calendar-pick": {
+        // Ch.14, Assign Financial Period Calendars: one row is selected before OK, so a
+        // radio group carries the pick and choosing another row moves it.
+        const picked = (target as HTMLElement).dataset.adminCalendarPick ?? "";
+        if (picked && (target as HTMLInputElement).checked) {
+          state.calendarPickedId = picked;
+          state.notice = null;
+          render();
+        }
+        break;
+      }
+      case "admin-calendar-default": {
+        // p.21 step 4: "If you want this calendar to be the default financial period
+        // calendar to be assigned to new projects … mar the Default option." One box
+        // serves the register, so ticking another row is a Modify that moves the flag.
+        const chosen = (target as HTMLElement).dataset.adminCalendarDefault ?? "";
+        if (!chosen || !(target as HTMLInputElement).checked) break;
+        const row = state.calendars.find((calendar) => calendar.calendarId === chosen);
+        if (!row) break;
+        if (row.isDefault) {
+          render();
+          break;
+        }
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await saveFinancialPeriodCalendar(transport, context, {
+            calendarId: row.calendarId,
+            name: row.name,
+            isDefault: true,
+            stored: true,
+          });
+          state.busy = false;
+          if (!result.ok) {
+            notice(
+              "error",
+              `${say("Default calendar was not changed", "تقویم پیش‌فرض تغییر نکرد")} — ${calendarFailure(say, result.error.code)}`,
+            );
+            await reloadCalendars();
+            return;
+          }
+          notice(
+            "ok",
+            `${say("Default financial period calendar:", "تقویم دورهٔ مالی پیش‌فرض:")} ${result.data.name}`,
+          );
+          await reloadCalendars();
+        })();
+        break;
+      }
+      case "admin-calendar-is-default":
+        state.calendarDraft.isDefault = (target as HTMLInputElement).checked;
+        if (state.calendarMode === "browse") state.calendarMode = "create";
+        break;
       case "admin-period-status":
         state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
         break;
+      case "admin-period-batch-unit": {
+        const unit = target.value === "MONTH" || target.value === "YEAR" ? target.value : "WEEK";
+        state.periodBatch.unit = unit;
+        // p.23: Period Ends On takes a weekday for weeks, a month for years, and is
+        // disabled for months; Every Year makes each period one year long.
+        const allowed: readonly string[] =
+          unit === "WEEK" ? PERIOD_BATCH_WEEKDAYS : unit === "YEAR" ? PERIOD_BATCH_MONTHS : [];
+        if (!allowed.includes(state.periodBatch.endsOn)) state.periodBatch.endsOn = "";
+        if (unit === "YEAR") state.periodBatch.interval = "1";
+        render();
+        break;
+      }
+      case "admin-period-batch-ends-on":
+        state.periodBatch.endsOn = target.value;
+        break;
+      case "admin-period-select": {
+        // p. 24: the register is multi-select, so the selection is state the re-render
+        // after any reload has to keep rather than read back out of the DOM.
+        const picked = (target as HTMLElement).dataset.adminPeriodSelect ?? "";
+        if (picked) {
+          state.periodSelected = (target as HTMLInputElement).checked
+            ? [...new Set([...state.periodSelected, picked])]
+            : state.periodSelected.filter((id) => id !== picked);
+          state.notice = null;
+          render();
+        }
+        break;
+      }
       case "admin-cat-search":
         state.categorySearch = target.value.trim();
         void loadCategoryGrid();
@@ -4060,6 +6864,24 @@ export function mountWorkspaceAdministrationPage(
       case "admin-user-all-resources":
         state.userDraft.resourceAllAccess = (target as HTMLInputElement).checked;
         break;
+      case "admin-user-resource-mode": {
+        // p. 79 names three modes; only two columns store them, so the third value
+        // is the empty node list rather than a new field.
+        const mode = target.value === "all" || target.value === "selected" ? target.value : "none";
+        state.userDraft.resourceMode = mode;
+        state.userDraft.resourceAllAccess = mode === "all";
+        // p. 59: "To disable access to all resources, clear the All Resource Access
+        // checkbox (if necessary), and do not select a resource node" - so No Resources
+        // empties the list, while All Resources leaves the stored nodes alone.
+        if (mode === "none") state.userDraft.resourceNodes = [];
+        state.notice = null;
+        render();
+        break;
+      }
+      case "admin-project-access-profile":
+        state.assignProfileId = target.value;
+        render();
+        break;
       case "admin-user-search":
         state.userFilters.query = target.value.trim();
         void reloadUsers();
@@ -4082,6 +6904,19 @@ export function mountWorkspaceAdministrationPage(
           // still editable because the profile is what decides that server-side.
           state.userDraft.modules = [...next].sort();
           state.notice = null;
+          render();
+          break;
+        }
+        const nodeKey = (target as HTMLElement).dataset.adminUserNode;
+        if (nodeKey !== undefined) {
+          const max = state.users?.passwordPolicy.resourceNodeMax ?? 5;
+          const next = toggleResourceNode(state.userDraft.resourceNodes, nodeKey, max);
+          state.userDraft.resourceNodes = next.nodes;
+          // p. 59: "select up to five resource nodes". The panel says so and leaves
+          // the stored list alone rather than queuing a write the server refuses.
+          state.notice = next.refused
+            ? { kind: "error", message: usersFailure(say, "USER_RESOURCE_NODES_LIMIT") }
+            : null;
           render();
           break;
         }
@@ -4130,6 +6965,51 @@ export function mountWorkspaceAdministrationPage(
     // Security writes are gated by the privilege the guide names (p. 63), which the
     // server reports through canEdit; the other forms keep the coarse admin gate.
     if (securityForm ? !state.security?.canEdit : usersForm ? !state.users?.canEditUsers : !canAdmin) return;
+    if (form.matches("[data-admin-consent-form]")) {
+      const stored = state.consentNotices.find(
+        (row) => row.consentType === state.consentSelected,
+      );
+      if (!stored) return;
+      // The message area is the consent text itself, so leading and trailing
+      // spaces are kept: only an all-blank box is treated as no text at all.
+      const message = state.consentDraft.message;
+      const draft: ConsentNoticeDraft = {
+        consentType: stored.consentType,
+        message,
+        isEnabled: state.consentDraft.isEnabled,
+      };
+      state.busy = true;
+      render();
+      void (async () => {
+        const result = await saveConsentNotice(transport, context, draft, {
+          expectedRevision: stored.revision,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Consent notice was not saved", "پیام اعلام رضایت ذخیره نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await reloadConsentNotices();
+          return;
+        }
+        state.consentNoticeMode = "browse";
+        state.consentSelected = result.data.consentType;
+        notice(
+          "ok",
+          say(
+            `Consent notice saved as revision ${result.data.revision}. Editing the text sends every user back to the dialog (p. 38).`,
+            `پیام اعلام رضایت به نسخهٔ ${result.data.revision} ذخیره شد. تغییر متن، کاربران را دوباره به پیام بازمی‌گرداند (ص ۳۸).`,
+          ),
+        );
+        await reloadConsentNotices();
+        // p.38: editing the text sends every user back to the dialog, the viewer
+        // included, so the panel's own status is read again rather than kept.
+        await showMyConsent(state.consentSelected);
+        render();
+      })();
+      return;
+    }
     if (form.matches("[data-admin-currency-form]")) {
       void (async () => {
         const raw = (name: string): string =>
@@ -4225,6 +7105,9 @@ export function mountWorkspaceAdministrationPage(
         }
         state.preferences = result.data;
         preferenceDraft = inputFrom(result.data);
+        // Only this form can change the General tab, so this is the point where the
+        // shell's copies of the starting day and default duration go stale.
+        onPreferencesSaved?.(result.data);
         notice("ok", say("Preferences saved.", "ترجیحات ذخیره شد."));
         render();
       })();
@@ -4369,19 +7252,104 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    if (form.matches("[data-admin-calendar-form]")) {
+      void (async () => {
+        const calendarId = state.calendarDraft.calendarId.trim();
+        // p.21 step 2 adds the calendar; p.22 step 2 modifies the selected one. The ID
+        // field is disabled during a Modify, so whether the register already holds it
+        // decides which of the two commands the form is answering.
+        const stored = state.calendars.some((calendar) => calendar.calendarId === calendarId);
+        state.busy = true;
+        render();
+        const result = await saveFinancialPeriodCalendar(transport, context, {
+          calendarId,
+          name: state.calendarDraft.name,
+          isDefault: state.calendarDraft.isDefault,
+          stored,
+        });
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("Financial period calendar was not saved", "تقویم دورهٔ مالی ذخیره نشد")} — ${calendarFailure(say, result.error.code)}`,
+          );
+          render();
+          return;
+        }
+        state.calendarEditingId = null;
+        state.calendarMode = "browse";
+        state.calendarDraft = defaultCalendarDraft();
+        notice(
+          "ok",
+          `${stored ? say("Financial period calendar saved.", "تقویم دورهٔ مالی ذخیره شد.") : say("Financial period calendar added.", "تقویم دورهٔ مالی افزوده شد.")} ${result.data.name}`,
+        );
+        await reloadCalendars();
+      })();
+      return;
+    }
     if (form.matches("[data-admin-period-form]")) {
       void (async () => {
+        const renaming = state.periodEditingId !== null;
         state.busy = true;
         render();
         const result = await createFinancialPeriod(transport, context, state.periodDraft);
         state.busy = false;
         if (!result.ok) {
-          notice("error", `${say("Financial period was not saved", "دورهٔ مالی ذخیره نشد")} (${result.error.code})`);
+          notice("error", `${say("Financial period was not saved", "دورهٔ مالی ذخیره نشد")} — ${periodFailure(say, result.error.code)}`);
           render();
           return;
         }
+        state.periodEditingId = null;
         state.periodDraft = defaultPeriod();
-        notice("ok", say("Financial period saved.", "دورهٔ مالی ذخیره شد."));
+        notice(
+          "ok",
+          renaming
+            ? `${say("Financial period name saved.", "نام دورهٔ مالی ذخیره شد.")} ${result.data.periodId}`
+            : say("Financial period saved.", "دورهٔ مالی ذخیره شد."),
+        );
+        await reloadPeriods();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-period-batch-form]")) {
+      void (async () => {
+        const problem = periodBatchProblem(say, state.periodBatch);
+        if (problem) {
+          notice("error", problem);
+          render();
+          return;
+        }
+        if (!canAdmin) {
+          notice(
+            "error",
+            say(
+              "Batch creation needs the project write privilege.",
+              "ساخت دسته‌ای به دسترسی نوشتن روی پروژه نیاز دارد.",
+            ),
+          );
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = await createFinancialPeriodBatch(transport, context, state.periodBatch);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The batch was not created", "دسته ساخته نشد")} — ${periodFailure(say, result.error.code)}`,
+          );
+          await reloadPeriods();
+          return;
+        }
+        // The list the batch produced closes any open name edit.
+        state.periodEditingId = null;
+        state.periodDraft = defaultPeriod();
+        state.periodBatch = defaultPeriodBatch();
+        notice(
+          "ok",
+          `${say("Financial periods created in this batch.", "دوره‌های مالی این دسته ساخته شد.")} ${result.data.created}`,
+        );
         await reloadPeriods();
       })();
       return;

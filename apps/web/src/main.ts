@@ -13,6 +13,8 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
+import { ScenarioClient } from "./scenario-api.js";
+import { mountScenarioMergeDialog } from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -57,6 +59,7 @@ import {
   renderMainWorkspace,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
+  type ScenarioContextCommand,
 } from "./workspace-view.js";
 import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
@@ -97,6 +100,56 @@ import {
   readPageSetup,
   writePageSetup,
 } from "./workspace-page-setup.js";
+import {
+  defaultScheduleCheckSettings,
+  evaluateScheduleCheck,
+  readScheduleCheckSettings,
+  renderScheduleCheckCsv,
+  scheduleCheckDefaultFileName,
+  writeScheduleCheckSettings,
+  type ScheduleCheckAction,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckReport,
+  type ScheduleCheckSettings,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
+import {
+  defaultReportWizardDraft,
+  editReportWizardColumns,
+  loadReportWizardModel,
+  reportWizardDefinitionLines,
+  reportWizardDraftFromEntry,
+  reportWizardRunParameters,
+  runReportWizard,
+  setReportWizardSubject,
+  storeReportWizard,
+  validateReportWizardDraft,
+  type ReportWizardAction,
+  type ReportWizardDraft,
+  type ReportWizardPreview,
+  type ReportWizardState,
+  type ReportWizardStep,
+} from "./workspace-report-wizard.js";
+import {
+  createReportBatch,
+  createReportGroup,
+  deleteReportBatch,
+  deleteReportGroup,
+  defaultReportBatchesState,
+  defaultReportGroupsState,
+  loadReportBatchModel,
+  loadReportGroups,
+  runReportBatch,
+  planGroupMove,
+  updateReportBatch,
+  updateReportGroup,
+  type ReportBatchesAction,
+  type ReportBatchesDialogState,
+  type ReportBatchesDraft,
+  type ReportGroupsAction,
+  type ReportGroupsDialogState,
+  type ReportGroupsDraft,
+} from "./workspace-report-organizations.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -104,7 +157,7 @@ import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspace
 import { createWorkspaceLanguageSelect } from "./workspace-language-switch.js";
 import { mountAIActionPanel } from "./ai-action-panel.js";
 import { mountAIAssistantChatPanel } from "./ai-assistant-chat.js";
-import { mountScheduleCyclePanels } from "./schedule-cycle.js";
+import { mountScheduleCyclePanels, extractScheduleCheck, runAuthoritativeSchedule } from "./schedule-cycle.js";
 import { mountWorkspaceCalendarPage } from "./workspace-calendars.js";
 import { loadAssignmentPeriods, updateWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
 import { updateWorkspaceResourcesPage } from "./workspace-resources.js";
@@ -126,10 +179,12 @@ import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import { loadPreferences, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
+import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
+import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
@@ -236,6 +291,10 @@ const activeCostAccountsInflight = new Set<string>();
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
 const activeProjectDataDateInflight = new Set<string>();
+/** Admin Preferences General tab default activity duration, read per project. */
+let activeActivityDurationDefault = "";
+let activeActivityDurationDefaultProjectId: string | null = null;
+const activeActivityDurationDefaultInflight = new Set<string>();
 /**
  * Baseline windows of the open project, read from the selected stored baseline
  * through the comparison endpoint. The browser projects these dates into the
@@ -283,6 +342,71 @@ function currentPageSetup(projectId: string) {
 function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
+}
+/**
+ * Tools > Check Schedule (Help p.34): the parameter sheet persists like Page
+ * Setup, but the produced report is a session artefact - it belongs to one
+ * calculation snapshot, so it is never stored or restored from browser storage.
+ */
+const scheduleCheckReports = new Map<string, ScheduleCheckReport>();
+const scheduleCheckFileNames = new Map<string, string>();
+/** File names this session already downloaded, so Help's "Overwrite existing" is honest. */
+const scheduleCheckSavedNames = new Map<string, Set<string>>();
+let scheduleCheckTab: ScheduleCheckTab = "relationships";
+let scheduleCheckRunning = false;
+let scheduleCheckError: string | null = null;
+function scheduleCheckKey(userId: string, projectId: string): string {
+  return `${userId || "anon"}:${projectId || "none"}`;
+}
+/**
+ * Tools > Report Wizard (Help p.16 Alt-T, W): the wizard is stateless on disk -
+ * every draft value lives in `p6-report-api.v1` once Finish runs, and the
+ * catalogue is read from the server rather than remembered here. The session
+ * keeps only the draft being edited, keyed by user and project so switching
+ * either cannot carry a half-built definition across the boundary the server
+ * authorises.
+ */
+let reportWizardState: ReportWizardState | null = null;
+let reportWizardKey = "";
+let reportWizardLoading = false;
+function currentReportWizardState(): ReportWizardState {
+  return reportWizardState ?? {
+    step: "subject",
+    draft: defaultReportWizardDraft(),
+    catalogue: null,
+    reports: [],
+    preview: null,
+    busy: false,
+    error: null,
+  };
+}
+/**
+ * Report Groups and Batch Reports (Help p.16 Tools > Reports flyout). Both
+ * dialogs render the stored organization contract; like the wizard, the session
+ * keeps only the draft being edited, keyed by user and project so switching
+ * either cannot carry a half-built row across the boundary the server authorises.
+ */
+let reportGroupsState: ReportGroupsDialogState | null = null;
+let reportGroupsKey = "";
+let reportGroupsLoading = false;
+let reportBatchesState: ReportBatchesDialogState | null = null;
+let reportBatchesKey = "";
+let reportBatchesLoading = false;
+function currentReportGroupsState(): ReportGroupsDialogState {
+  return reportGroupsState ?? defaultReportGroupsState();
+}
+function currentReportBatchesState(): ReportBatchesDialogState {
+  return reportBatchesState ?? defaultReportBatchesState();
+}
+/** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
+function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
+  const url = URL.createObjectURL(new Blob([renderScheduleCheckCsv(report)], { type: "text/csv" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.rel = "noopener";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
@@ -1680,6 +1804,15 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // Capturing a value from an earlier render would restore it over the
     // authoritative presentation on the next render.
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
+    // Page Setup and Check Schedule mirror their own per-user, per-project
+    // registers, exactly like the controls above: restoring a captured draft
+    // over the register would reopen the dialog with stale values after Apply,
+    // Save or Default. The Report Wizard mirrors the report contract instead -
+    // subject select, field lists and parameter inputs come from the declared
+    // catalogue plus the current draft - so a captured value from an earlier
+    // render would revive a subject the user has already switched away from.
+    const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1698,6 +1831,8 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     "input, select, textarea",
   ).forEach((field) => {
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
+    const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -1996,6 +2131,99 @@ function renderApp(
   };
   const activityOperationMessage = (en: string, fa: string): string =>
     translateWorkspaceUiText(state.locale, en, fa);
+  /**
+   * Help v26 p.19-24: the Projects register's scenario journey, mounted from
+   * the row's context menu. Create Reflection copies the source through the
+   * server's 201 route and refreshes the register so the new what-if row
+   * appears; Preview Changes opens the merge dialog over the server's preview
+   * grid. The server stays the sole authority; every refusal is surfaced as
+   * its stable error code with an honest bilingual line.
+   */
+  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
+    // The notice sits inside the Projects register, the window the command
+    // belongs to, mirroring the activity table's operation notice.
+    const host = container.querySelector<HTMLElement>("[data-project-register]") ?? container;
+    let notice = container.querySelector<HTMLElement>("[data-scenario-operation-notice]");
+    if (!notice) {
+      notice = document.createElement("p");
+      notice.dataset.scenarioOperationNotice = "true";
+    }
+    notice.dataset.state = kind;
+    notice.setAttribute("role", kind === "error" ? "alert" : "status");
+    notice.textContent = message;
+    if (!notice.isConnected) host.prepend(notice);
+  };
+  const runScenarioContextCommand = async (
+    command: ScenarioContextCommand,
+    projectId: string,
+  ): Promise<void> => {
+    if (!projectId) return;
+    // The row's own identity drives the context: a reflection and its source
+    // are different projects, and the request headers must name the row the
+    // user acted on, never the project that happens to be open.
+    const summary = (currentBootstrap?.openableProjects() ?? [])
+      .find((project) => project.project_id === projectId)
+      ?? (currentBootstrap?.sharedProjects() ?? [])
+        .find((project) => project.project_id === projectId);
+    const scenarioContext: ProjectContext = summary
+      ? { tenant_id: summary.tenant_id, project_id: summary.project_id, revision: summary.revision }
+      : state.context;
+    const client = new ScenarioClient(new FetchApiTransport(window.location.origin));
+    if (command === "scenario.compare-with-source") {
+      // CUBI-003: the window reads the same difference run the merge dialog is guarded
+      // against; the only thing it hands onward is that run id, never a recomputed grid.
+      mountWorkspaceComparisonsDialog({
+        transport: new FetchApiTransport(window.location.origin),
+        context: scenarioContext,
+        locale: state.locale,
+        canRecord: canWriteProject(activeWorkspaceRoles),
+        onPreviewChanges: () => {
+          void runScenarioContextCommand("scenario.preview-changes", projectId);
+        },
+      });
+      return;
+    }
+    if (command === "scenario.create-reflection") {
+      const created = await client.createReflection(scenarioContext, projectId);
+      if (!created.ok) {
+        scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+          `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+          `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
+        return;
+      }
+      // The register renders the session's own list: re-read it so the new
+      // what-if row is visible, then repaint without disturbing open dialogs.
+      await currentBootstrap?.refreshProjects();
+      const current = currentWorkspaceState;
+      if (current) renderAppPreservingDrafts(container, current, persistence);
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
+        `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+      return;
+    }
+    const previewed = await client.previewMerge(scenarioContext, projectId, {});
+    if (!previewed.ok) {
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Preview Changes failed (${previewed.error.code}); nothing was written.`,
+        `پیش‌نمایش تغییرات ناموفق بود (${previewed.error.code})؛ چیزی نوشته نشد.`), "error");
+      return;
+    }
+    mountScenarioMergeDialog({
+      response: previewed.data,
+      locale: state.locale,
+      canWrite: canWriteProject(activeWorkspaceRoles),
+      client,
+      context: scenarioContext,
+      onMerged: () => {
+        // The source project's records changed. Re-read it only when it is the
+        // open project; a background source must not hijack the workspace.
+        const after = currentWorkspaceState;
+        if (after && after.context.project_id === previewed.data.source.project_id) {
+          void refreshWorkspaceAfterWbsMutation(null);
+        }
+      },
+    });
+  };
   /**
    * Read the current record revision of each selected activity from the
    * authoritative Activity Master before a write. The grid is a projection and
@@ -3080,6 +3308,23 @@ function renderApp(
         activateWindow("progress");
         return;
       }
+      case "tools.global-change": {
+        // Help v26 Ch.11: Tools > Global Change opens the specification register. The
+        // register's own /catalogue response decides which fields and operators the window
+        // offers, so nothing here pre-declares them; `canRecord` only disables the write
+        // controls a reader would be refused anyway, and the server's privilege gate
+        // (project.run_global_change / global.edit_global_change_definitions) stays the
+        // authority. The workspace is re-read when the window closes because a driven
+        // statement writes activity rows the table still shows at their old values.
+        mountWorkspaceGlobalChangesDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
       case "admin.language": {
         const current = availableLocales.indexOf(state.locale);
         const next = availableLocales[(current + 1) % availableLocales.length] ?? "en";
@@ -3237,6 +3482,392 @@ function renderApp(
     window.location.assign(publicHomeHref());
   };
 
+  /**
+   * Report Wizard host half: the dialog markup is pure, so every value the user
+   * edits is folded into the draft here and the two server operations the wizard
+   * owns (store a definition, run a stored report) are the only requests it makes.
+   */
+  const reportWizardScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const reportWizardReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    // notify: false keeps this a display move. Firing the open again would call
+    // openReportWizard, which reopens the dialog through this very function, and
+    // the page would recurse until it stops responding.
+    openDesktopDialog(desktopHost, "report-wizard", { notify: false });
+  };
+  const reportWizardDefinitionPreview = (draft: ReportWizardDraft, wizard: ReportWizardState): ReportWizardPreview | null =>
+    draft.subject && draft.columns.length
+      ? { kind: "definition", lines: reportWizardDefinitionLines(draft, wizard.catalogue, state.locale) }
+      : null;
+  const openReportWizard = async (): Promise<void> => {
+    const key = reportWizardScopeKey();
+    // A different user or project is a different authorisation boundary, so the
+    // half-built draft is dropped rather than re-validated against it.
+    if (reportWizardKey !== key) reportWizardState = null;
+    reportWizardKey = key;
+    if (reportWizardLoading) {
+      reportWizardReopen();
+      return;
+    }
+    // Every user-initiated open re-reads the catalogue and the stored definitions:
+    // the dialog promises "the list is the report catalogue the server declares",
+    // so a report deleted from the register cannot still look available here.
+    reportWizardLoading = true;
+    reportWizardState = { ...currentReportWizardState(), busy: true, error: null };
+    reportWizardReopen();
+    try {
+      const loaded = await loadReportWizardModel(aiTransport, state.context);
+      reportWizardState = loaded.ok
+        ? {
+            step: "subject",
+            draft: defaultReportWizardDraft(state.context.project_id),
+            catalogue: loaded.catalogue,
+            reports: loaded.reports,
+            preview: null,
+            busy: false,
+            error: null,
+          }
+        : { ...currentReportWizardState(), catalogue: null, reports: [], busy: false, error: loaded.error };
+    } finally {
+      reportWizardLoading = false;
+      reportWizardReopen();
+    }
+  };
+  const applyReportWizard = async (
+    action: ReportWizardAction,
+    payload: { draft: ReportWizardDraft; step?: ReportWizardStep; column?: string; targetReportId?: string },
+  ): Promise<void> => {
+    const wizard = currentReportWizardState();
+    const store = (patch: Partial<ReportWizardState>) => {
+      reportWizardState = { ...wizard, busy: false, error: null, ...patch };
+      reportWizardReopen();
+    };
+    if (action === "cancel") {
+      store({ draft: payload.draft });
+      return;
+    }
+    if (action === "column-add" || action === "column-remove" || action === "column-up" || action === "column-down" || action === "column-all" || action === "column-none") {
+      const kind = action.slice("column-".length) as "add" | "remove" | "up" | "down" | "all" | "none";
+      const edited = editReportWizardColumns(payload.draft, wizard.catalogue, kind === "all" || kind === "none" ? { kind } : { kind, key: payload.column ?? "" });
+      store({ draft: edited, preview: reportWizardDefinitionPreview(edited, wizard) });
+      return;
+    }
+    if (action === "step" || action === "subject" || action === "binding") {
+      const step = action === "step" ? payload.step ?? payload.draft.step : payload.draft.step;
+      const draft = { ...payload.draft, step };
+      store({ step, draft, preview: reportWizardDefinitionPreview(draft, wizard) });
+      return;
+    }
+    if (action === "modify") {
+      const target = payload.targetReportId ?? payload.draft.modifyReportId ?? "";
+      const entry = wizard.reports.find((item) => item.reportId === target);
+      if (!entry) {
+        store({ draft: payload.draft, error: target ? `REPORT_NOT_FOUND: ${target}` : "REPORT_NOT_SELECTED" });
+        return;
+      }
+      const draft = { ...reportWizardDraftFromEntry(entry), step: "fields" as ReportWizardStep };
+      store({ step: "fields", draft, preview: reportWizardDefinitionPreview(draft, wizard) });
+      return;
+    }
+    if (action === "run") {
+      const reportId = payload.draft.modifyReportId ?? payload.draft.reportId;
+      if (!wizard.reports.some((item) => item.reportId === reportId)) {
+        // The contract runs a stored definition, never an ad-hoc one, so Run has
+        // to say so instead of sending a definition the server would ignore.
+        store({ draft: payload.draft, error: "REPORT_NOT_STORED: save the report with Finish before running it" });
+        return;
+      }
+      store({ draft: payload.draft, busy: true });
+      const running = await runReportWizard(aiTransport, state.context, reportId, reportWizardRunParameters(payload.draft));
+      if (running.ok) {
+        reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: null, preview: running.preview };
+      } else {
+        reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: running.error };
+      }
+      reportWizardReopen();
+      return;
+    }
+    // Finish: validate against the same rules the server applies, store the
+    // definition, then re-read the list so the Reports window and the wizard's
+    // own Run button see the stored revision rather than a remembered one.
+    const codes = validateReportWizardDraft(payload.draft, wizard.catalogue);
+    if (codes.length) {
+      store({ draft: payload.draft, error: codes.join(", ") });
+      return;
+    }
+    store({ draft: payload.draft, busy: true });
+    const stored = await storeReportWizard(aiTransport, state.context, payload.draft, wizard.catalogue);
+    if (!stored.ok) {
+      reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: stored.error };
+      reportWizardReopen();
+      return;
+    }
+    const loaded = await loadReportWizardModel(aiTransport, state.context);
+    const draft: ReportWizardDraft = {
+      ...payload.draft,
+      reportId: stored.reportId,
+      modifyReportId: stored.reportId,
+      modifyRevision: stored.revision,
+    };
+    reportWizardState = loaded.ok
+      ? { ...currentReportWizardState(), draft, catalogue: loaded.catalogue, reports: loaded.reports, busy: false, error: null, preview: reportWizardDefinitionPreview(draft, { ...wizard, catalogue: loaded.catalogue }) }
+      : { ...currentReportWizardState(), draft, busy: false, error: loaded.error, preview: reportWizardDefinitionPreview(draft, wizard) };
+    reportWizardReopen();
+  };
+
+  /**
+   * Report Groups host half: open reloads the stored outline, every other
+   * action writes through the group contract and re-reads it, so the dialog
+   * never shows a row the server does not hold.
+   */
+  const reportOrganizationsScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const reportGroupsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "report-groups", { notify: false });
+  };
+  const openReportGroups = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (reportGroupsKey !== key) reportGroupsState = null;
+    reportGroupsKey = key;
+    if (reportGroupsLoading) {
+      reportGroupsReopen();
+      return;
+    }
+    reportGroupsLoading = true;
+    reportGroupsState = { ...currentReportGroupsState(), busy: true, error: null };
+    reportGroupsReopen();
+    try {
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: currentReportGroupsState().draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), busy: false, error: loaded.error, loaded: false };
+    } finally {
+      reportGroupsLoading = false;
+      reportGroupsReopen();
+    }
+  };
+  const applyReportGroups = async (action: ReportGroupsAction, draft: ReportGroupsDraft, groupId?: string): Promise<void> => {
+    const current = currentReportGroupsState();
+    const store = (patch: Partial<ReportGroupsDialogState>) => {
+      reportGroupsState = { ...current, busy: false, error: null, ...patch };
+      reportGroupsReopen();
+    };
+    if (action === "reload") {
+      await openReportGroups();
+      return;
+    }
+    if (action === "cancel-edit" || action === "rename") {
+      store({ draft });
+      return;
+    }
+    if (action === "create") {
+      if (!draft.groupId || !draft.name) {
+        store({ draft, error: "REPORT_GROUP_ID_AND_NAME_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true });
+      const created = await createReportGroup(aiTransport, state.context, draft);
+      if (!created.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: created.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: { groupId: "", name: "", parentId: draft.parentId, position: draft.position + 1, editing: "" }, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft: { groupId: "", name: "", parentId: "", position: 0, editing: "" }, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if (action === "update") {
+      const targetId = draft.editing || groupId || "";
+      const stored = current.groups.find((item) => item.groupId === targetId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${targetId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const updated = await updateReportGroup(aiTransport, state.context, { ...draft, groupId: targetId }, stored.revision);
+      if (!updated.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: updated.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: { ...draft, editing: "" }, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if (action === "delete" && groupId) {
+      const stored = current.groups.find((item) => item.groupId === groupId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const removed = await deleteReportGroup(aiTransport, state.context, groupId, stored.revision);
+      if (!removed.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: removed.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: draft.editing === groupId ? { ...draft, editing: "" } : draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if ((action === "move-up" || action === "move-down") && groupId) {
+      const stored = current.groups.find((item) => item.groupId === groupId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
+        return;
+      }
+      // The plan writes each stored row's own name and parent (never the
+      // editor draft), so an arrow can never rename or re-parent a group.
+      const plans = planGroupMove(current.groups, groupId, action);
+      if (!plans.length) return;
+      store({ draft, busy: true });
+      for (const plan of plans) {
+        const moved = await updateReportGroup(
+          aiTransport,
+          state.context,
+          { groupId: plan.row.groupId, name: plan.row.name, parentId: plan.row.parentId ?? "", position: plan.position, editing: "" },
+          plan.row.revision,
+        );
+        if (!moved.ok) {
+          reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: moved.error };
+          reportGroupsReopen();
+          return;
+        }
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    store({ draft });
+  };
+  const reportBatchesReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "report-batches", { notify: false });
+  };
+  const openReportBatches = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (reportBatchesKey !== key) reportBatchesState = null;
+    reportBatchesKey = key;
+    if (reportBatchesLoading) {
+      reportBatchesReopen();
+      return;
+    }
+    reportBatchesLoading = true;
+    reportBatchesState = { ...currentReportBatchesState(), busy: true, error: null };
+    reportBatchesReopen();
+    try {
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: currentReportBatchesState().draft, results: currentReportBatchesState().results, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), busy: false, error: loaded.error, loaded: false };
+    } finally {
+      reportBatchesLoading = false;
+      reportBatchesReopen();
+    }
+  };
+  const applyReportBatches = async (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string): Promise<void> => {
+    const current = currentReportBatchesState();
+    const store = (patch: Partial<ReportBatchesDialogState>) => {
+      reportBatchesState = { ...current, busy: false, error: null, ...patch };
+      reportBatchesReopen();
+    };
+    if (action === "reload") {
+      await openReportBatches();
+      return;
+    }
+    if (action === "cancel-edit" || action === "rename" || action === "member-add" || action === "member-remove" || action === "member-up" || action === "member-down") {
+      store({ draft });
+      return;
+    }
+    if (action === "create") {
+      if (!draft.batchId || !draft.name || !draft.reportIds.length) {
+        store({ draft, error: "REPORT_BATCH_ID_NAME_AND_MEMBERS_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true });
+      const created = await createReportBatch(aiTransport, state.context, draft);
+      if (!created.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: created.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: { batchId: "", name: "", reportIds: [], editing: "" }, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft: { batchId: "", name: "", reportIds: [], editing: "" }, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "save") {
+      const targetId = draft.editing || batchId || "";
+      const stored = current.batches.find((item) => item.batchId === targetId);
+      if (!stored) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${targetId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const updated = await updateReportBatch(aiTransport, state.context, { ...draft, batchId: targetId }, stored.revision);
+      if (!updated.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: updated.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: { ...draft, editing: "" }, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "delete" && batchId) {
+      const stored = current.batches.find((item) => item.batchId === batchId);
+      if (!stored) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${batchId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const removed = await deleteReportBatch(aiTransport, state.context, batchId, stored.revision);
+      if (!removed.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: removed.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: draft.editing === batchId ? { ...draft, editing: "" } : draft, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "run" && batchId) {
+      if (!current.batches.some((item) => item.batchId === batchId)) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${batchId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const run = await runReportBatch(aiTransport, state.context, batchId);
+      reportBatchesState = run.ok
+        ? { ...currentReportBatchesState(), draft, busy: false, error: null, results: run.run }
+        : { ...currentReportBatchesState(), draft, busy: false, error: run.error };
+      reportBatchesReopen();
+      return;
+    }
+    store({ draft });
+  };
+
   renderDesktopShell(
     desktopHost,
     {
@@ -3293,6 +3924,29 @@ function renderApp(
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
       pageSetup: currentPageSetup(state.context.project_id),
+      // Tools > Check Schedule (Help p.34): the sheet is per user and project;
+      // the report is this session's, produced by the real schedule engine.
+      scheduleCheck: (() => {
+        const projectId = state.context.project_id;
+        const key = scheduleCheckKey(activeWorkspaceUserId, projectId);
+        return {
+          tab: scheduleCheckTab,
+          settings: readScheduleCheckSettings(activeWorkspaceUserId, projectId),
+          projects: projectTabsForShell().map((tab) => ({ id: tab.id, label: tab.name })),
+          copyFromProjectId: projectId,
+          reportFileName: scheduleCheckFileNames.get(key) ?? scheduleCheckDefaultFileName(projectId),
+          report: scheduleCheckReports.get(key) ?? null,
+          running: scheduleCheckRunning,
+          error: scheduleCheckError,
+        } satisfies ScheduleCheckDialogState;
+      })(),
+      // Tools > Report Wizard: the draft plus whatever the report catalogue and
+      // the stored report list returned when the dialog was opened.
+      reportWizard: currentReportWizardState(),
+      // Tools > Report Groups / Batch Reports: the stored outline and registry
+      // the organization contract served on open, plus the draft being edited.
+      reportGroups: currentReportGroupsState(),
+      reportBatches: currentReportBatchesState(),
     },
     {
       onWindowOpen: activateWindow,
@@ -3310,7 +3964,102 @@ function renderApp(
         renderAppPreservingDrafts(container, state, persistence);
         openDesktopDialog(desktopHost, "page-setup");
       },
+      /**
+       * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
+       * schedule query and renders the engine's own findings against the user's
+       * targets; "save" stores the sheet; "default" restores Help's shipped
+       * values; "copy" loads the source project's sheet; "report" downloads the
+       * produced report as CSV.
+       */
+      onScheduleCheck: (action, payload) => {
+        const projectId = state.context.project_id;
+        const key = scheduleCheckKey(activeWorkspaceUserId, projectId);
+        scheduleCheckTab = payload.tab;
+        scheduleCheckError = null;
+        if (payload.reportFileName.trim()) scheduleCheckFileNames.set(key, payload.reportFileName.trim());
+        const reopen = () => {
+          renderAppPreservingDrafts(container, state, persistence);
+          openDesktopDialog(desktopHost, "check-schedule");
+        };
+        if (action === "default") {
+          writeScheduleCheckSettings(activeWorkspaceUserId, projectId, defaultScheduleCheckSettings());
+          scheduleCheckReports.delete(key);
+          scheduleCheckFileNames.delete(key);
+          reopen();
+          return;
+        }
+        if (action === "copy") {
+          if (payload.copyFromProjectId && payload.copyFromProjectId !== projectId) {
+            const source = readScheduleCheckSettings(activeWorkspaceUserId, payload.copyFromProjectId);
+            writeScheduleCheckSettings(activeWorkspaceUserId, projectId, source);
+          }
+          reopen();
+          return;
+        }
+        if (action === "report") {
+          const report = scheduleCheckReports.get(key);
+          if (report) {
+            const requested = scheduleCheckFileNames.get(key) || scheduleCheckDefaultFileName(projectId);
+            const saved = scheduleCheckSavedNames.get(key) ?? new Set<string>();
+            // Help: without "Overwrite existing", a name already used gets a timestamp.
+            let fileName = requested;
+            if (!payload.overwrite && saved.has(requested)) {
+              const dot = requested.lastIndexOf(".");
+              const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, "");
+              fileName = dot > 0
+                ? `${requested.slice(0, dot)}-${stamp}${requested.slice(dot)}`
+                : `${requested}-${stamp}`;
+            }
+            downloadScheduleCheckReport(fileName, report);
+            saved.add(fileName);
+            scheduleCheckSavedNames.set(key, saved);
+          }
+          return;
+        }
+        // Save and Check Schedule both persist the sheet, which is Help's own
+        // wording for the Check Schedule button.
+        writeScheduleCheckSettings(activeWorkspaceUserId, projectId, payload.settings);
+        if (action !== "run") {
+          reopen();
+          return;
+        }
+        scheduleCheckRunning = true;
+        reopen();
+        void (async () => {
+          try {
+            const run = await runAuthoritativeSchedule(aiTransport, state.context, state.locale);
+            const check = extractScheduleCheck(run.data);
+            if (!check) throw new Error("SCHEDULE_CHECK_MISSING");
+            scheduleCheckReports.set(key, evaluateScheduleCheck(check, payload.settings));
+          } catch (error) {
+            scheduleCheckError = error instanceof Error ? error.message : String(error);
+          } finally {
+            scheduleCheckRunning = false;
+            reopen();
+          }
+        })();
+      },
       onLocaleChange: (locale) => changeLocale(locale),
+      /**
+       * Tools > Report Wizard. The dialog renders nothing it has not been told,
+       * so opening it triggers the two catalogue reads the report contract
+       * serves; every later step is a local edit over that model.
+       */
+      onDialogOpen: (name) => {
+        if (name === "report-wizard") void openReportWizard();
+        if (name === "report-groups") void openReportGroups();
+        if (name === "report-batches") void openReportBatches();
+        // publish-announcement is static: the announcement dialog has no fetch.
+      },
+      onReportWizard: (action, payload) => {
+        void applyReportWizard(action, payload);
+      },
+      onReportGroups: (action, draft, groupId) => {
+        void applyReportGroups(action, draft, groupId);
+      },
+      onReportBatches: (action, draft, batchId) => {
+        void applyReportBatches(action, draft, batchId);
+      },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
       // the key handler and the catalogue use the same effective chords, and
@@ -3822,6 +4571,7 @@ function renderApp(
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     dataDate: projectDataDate,
+    activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
     canAdminister: canAdministerProject(activeWorkspaceRoles),
@@ -3859,6 +4609,12 @@ function renderApp(
         return;
       }
       switchProjectTab(projectId, "schedule");
+    },
+    // The register's scenario journey (Help v26 p.19-24): main.ts owns the
+    // ScenarioClient, the merge dialog and the register refresh; the view only
+    // classifies the row and hands over its id.
+    onScenarioContextCommand: (command, projectId) => {
+      void runScenarioContextCommand(command, projectId);
     },
     // The interactive Details surface may only replace the pane while it is
     // actually showing Details; Trace Logic and a hidden pane are untouched.
@@ -4796,6 +5552,13 @@ function renderApp(
       locale: state.locale,
       canAdmin: canAdministerProject(activeWorkspaceRoles),
       initialTab: pendingAdminTab ?? undefined,
+      // The General tab is the only place these defaults change, so the cached
+      // copy is dropped here and read back from the server (ch. 12 printed p. 5:
+      // the new duration "applies only to activities added after the change").
+      onPreferencesSaved: () => {
+        activeActivityDurationDefaultProjectId = null;
+        void loadActiveActivityDurationDefault(container, state.context);
+      },
     });
     pendingAdminTab = null;
   }
@@ -5058,6 +5821,48 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
 
 function activeProjectDataDateFor(projectId: string): string | null {
   return activeProjectDataDateProjectId === projectId ? activeProjectDataDate : null;
+}
+
+/**
+ * Reads the General tab default activity duration from the Admin Preferences row
+ * the server owns. ch. 12 printed p. 5 makes it "the default activity duration for
+ * new activities added in all projects", so the Add Activity form starts from it;
+ * a refused read or an unset field leaves the form's own starting value rather than
+ * inventing a duration (Decision Register D-603).
+ */
+async function loadActiveActivityDurationDefault(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeActivityDurationDefaultInflight.has(projectId)) return;
+  activeActivityDurationDefaultInflight.add(projectId);
+  try {
+    const result = await loadPreferences(
+      new FetchApiTransport(window.location.origin),
+      context,
+    );
+    if (!result.ok) return;
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    if (
+      activeActivityDurationDefaultProjectId === projectId &&
+      activeActivityDurationDefault === result.data.defaultActivityDuration
+    ) {
+      return;
+    }
+    activeActivityDurationDefault = result.data.defaultActivityDuration;
+    activeActivityDurationDefaultProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeActivityDurationDefaultInflight.delete(projectId);
+  }
+}
+
+function activeActivityDurationDefaultFor(projectId: string): string {
+  return activeActivityDurationDefaultProjectId === projectId
+    ? activeActivityDurationDefault
+    : "";
 }
 
 function baselineScopeKey(context: ProjectContext): string {
@@ -5325,6 +6130,7 @@ function renderBootstrapState(
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
     void loadActiveProjectDataDate(container, state.context);
+    void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);
     void loadActiveAssignmentPeriods(container, state.context);
     return;

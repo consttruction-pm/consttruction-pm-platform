@@ -16,7 +16,7 @@ Guide basis for the mechanism, quoted from Chapter 8:
 * p. 58 (PDF p. 58): security is managed with *modules* and *profiles* — a
   module decides whether an account can enter the product, a profile decides
   which commands inside it work.
-* pp. 61-67: the 55 global privileges; pp. 68-73: the 44 project privileges.
+* pp. 61-67: the 55 global privileges; pp. 68-72: the 44 project privileges.
   Each is the named owner of a concrete command in the reference product, which
   is what the table below maps onto CUBI's endpoints.
 * p. 67: an Admin Superuser profile holds every global privilege; p. 73: a
@@ -32,18 +32,30 @@ routes ask the account's effective privileges *before* the domain service runs.
 
 Deliberate limits, stated rather than hidden:
 
-* Only mutation routes are gated. Reads stay under the coarse
-  ``project.read``/``form.read`` policy, because the guide's privilege list
-  describes what a user may *change*, and gating reads would change the
-  workspace's load behaviour without a Help basis.
-* ``project.add_edit_delete_project_calendars``,
-  ``project.add_edit_delete_risks``, ``project.add_edit_delete_documents`` and
-  the financial-period endpoints are **not** mapped yet: the guide words those
-  privileges across two help pages each and the CUBI endpoint covers a narrower
-  operation than the privilege does, so the mapping needs its own decision. They
-  stay on the coarse policy and are listed as remaining work.
-* Module access (p. 59, p. 60) is stored and edited but still not enforced at
-  the shell entry point; that is a separate change on purpose.
+* ``GATE_RULES`` gates mutation routes only, with the one exception the guide
+  creates itself: chapter 10 (p. 84) makes a *read* depend on project access - "The
+  EPS-level activity codes that a user has access to is based on their project
+  access", committed again at G57535-02 p. 503 - so the activity-code dictionary is
+  governed by ``project_access_route`` and :func:`evaluate_project_access_gate`.
+  Every other read stays under the coarse ``project.read``/``form.read`` policy,
+  because Chapter 8's privilege list describes what a user may *change* and no page
+  of it speaks about those routes.
+* Risk, document, threshold, calendar and financial-period routes are gated
+  only at the families listed in ``GATE_RULES``: ``/risks``, ``/documents`` and
+  ``/thresholds`` sit beside ``/p6`` on the project path, and the calendar and
+  financial-period families live under ``/p6``. The guide states each box
+  explicitly — "create, modify and remove risks", "…the project documents that
+  carry no security policy", "…the thresholds and issues", "…the calendars
+  assigned to projects", "…financial period calendars and their data" — and
+  CUBI's document register carries no P6 document security policies, so the
+  guide's qualifier has no separate endpoint to exclude. Subroutes the guide
+  does not name stay on the coarse policy.
+* Module access (p. 59, p. 60) is gated at the environment entry points listed
+  in ``ENGINEERING_PATH_PREFIXES`` instead of at a command: the guide makes the
+  checkbox decide whether the user can *access the application* at all, so the
+  refusal is about reaching the Engineering data plane, reads included. Sign-in
+  status, session read and logout stay reachable, because refusing those would
+  strand an account rather than restrict it.
 """
 
 from __future__ import annotations
@@ -54,16 +66,33 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 from .application.authorization import Permission
-from .security_privileges import GLOBAL_SCOPE, PRIVILEGE_BY_KEY, PROJECT_SCOPE
+from .security_privileges import (
+    GLOBAL_SCOPE,
+    MODULES,
+    PRIVILEGE_BY_KEY,
+    PROJECT_SCOPE,
+)
 from .security_profiles import TargetUser
 
 __all__ = [
+    "ENGINEERING_MODULE",
+    "ENGINEERING_PATH_PREFIXES",
     "GATE_RULES",
+    "MODULE_DENIED",
     "PRIVILEGE_DENIED",
     "GateDecision",
     "RoutePrivilege",
     "denial_detail",
     "evaluate_gate",
+    "evaluate_module_gate",
+    "module_denial_detail",
+    "PROJECT_ACCESS_KEY",
+    "PROJECT_ACCESS_LABEL",
+    "PROJECT_ACCESS_HELP_PAGE",
+    "PROJECT_ACCESS_V26_PAGE",
+    "project_access_route",
+    "evaluate_project_access_gate",
+    "is_engineering_path",
     "route_privilege",
 ]
 
@@ -73,7 +102,51 @@ __all__ = [
 # not touch this project".
 PRIVILEGE_DENIED = "PRIVILEGE_DENIED"
 
+# The contract code for the other half of Chapter 8: the account may hold every
+# privilege in the world, but if the Module Access tab does not tick the module
+# it cannot enter the application (p. 60; G57535-02 p. 480, "mark the checkbox
+# for P6 Professional. This enables the user to access the application").
+MODULE_DENIED = "MODULE_ACCESS_DENIED"
+
+ENGINEERING_MODULE = "engineering"
+
+# Citation for the tab itself: the Administration Guide describes Module Access
+# on p. 60, and the same instruction is committed inside the help at p. 480.
+MODULE_HELP_PAGE = 60
+MODULE_V26_PAGE = 480
+
+# The Engineering environment, from the inside: everything the workbench reads
+# or writes. ``/api/session``, ``/api/health`` and logout stay outside the list
+# on purpose — an account that may not enter still has to be able to see who it
+# is signed in as and to sign out.
+ENGINEERING_PATH_PREFIXES: tuple[str, ...] = (
+    "/api/projects/",
+    "/api/shared-projects",
+    "/api/organization",
+    "/api/audit",
+    "/api/v1/schedule/",
+    "/api/v1/sync/",
+    "/api/v2/workspace/",
+)
+
+
+def is_engineering_path(path: str) -> bool:
+    """Whether this request belongs to the Engineering module's data plane."""
+
+    clean = urlsplit(path).path
+    if clean == "/api/projects":
+        # The project list is the first Engineering call the shell makes; the
+        # prefix above deliberately keeps its trailing slash so that
+        # "/api/projects-archive" (not a route here) is not swept in.
+        return True
+    return any(clean.startswith(prefix) for prefix in ENGINEERING_PATH_PREFIXES)
+
+
 _PROJECT_PREFIX = "/api/projects/"
+
+# Route families that carry mutations beside the /p6 namespace on the project
+# path; their privileges are still project-scope boxes of Chapter 8.
+_BESIDE_P6 = frozenset({"risks", "documents", "thresholds"})
 
 # The coarse grant an un-assigned account needs to keep working. Every guarded
 # route writes, so project.write is the honest equivalent of the pre-matrix
@@ -97,8 +170,13 @@ class RoutePrivilege:
     v26_page: int
     """Page of the committed G57535-02 PDF carrying the same definition."""
 
+    label_override: str = ""
+    """Name for a gate the catalogue has no box for, such as project access."""
+
     @property
     def label(self) -> str:
+        if self.label_override:
+            return self.label_override
         definition = PRIVILEGE_BY_KEY.get(self.key)
         return definition.label_en if definition is not None else self.key
 
@@ -182,6 +260,24 @@ _V26_PAGES: dict[str, int] = {
     "global.add_edit_delete_cost_accounts": 482,
     "global.add_edit_delete_obs": 484,
     "global.add_edit_delete_user_defined_fields": 487,
+    "global.add_edit_delete_financial_period_calendars": 487,
+    "project.add_edit_delete_risks": 489,
+    "project.add_edit_delete_documents": 489,
+    "project.add_edit_delete_project_calendars": 488,
+    # "Run Global Change option" heads the box on the page below the Project
+    # Privilege Definitions heading, read out of the committed text.
+    "project.run_global_change": 491,
+    # "Edit Global Change Definitions option … create, modify, and remove Global
+    # Change specifications available to all users in P6 Professional" (G57530-01
+    # p.61) heads the box inside the Global Privilege Definitions block, a quarter
+    # of the way down the committed page (footer "Page 28 of 49").
+    "global.edit_global_change_definitions": 482,
+    # "Edit Global Tracking Layouts option" (G57530-01 p.63) sits in the global
+    # definitions block, read out of the committed text at p.483.
+    "global.edit_global_tracking_layouts": 483,
+    # "Level Resources option" heads the project box on the page after "Schedule
+    # Projects option", read out of the committed text at p.489.
+    "project.level_resources": 489,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -309,6 +405,97 @@ GATE_RULES: tuple[_Rule, ...] = (
         "global.add_edit_delete_user_defined_fields",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/udfs[...]",
     ),
+    # Families that sit beside /p6 on the project path. The guide's boxes name
+    # the same operation set CUBI's routes expose: risks (p. 68), thresholds as
+    # part of "…thresholds and issues" (p. 68), work products and documents
+    # (p. 69).
+    _rule(
+        "risks",
+        WRITE_METHODS,
+        "project.add_edit_delete_risks",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/risks[...]",
+    ),
+    _rule(
+        "thresholds",
+        WRITE_METHODS,
+        "project.add_edit_delete_issues",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/thresholds[...]",
+    ),
+    _rule(
+        "documents",
+        WRITE_METHODS,
+        "project.add_edit_delete_documents",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/documents[...]",
+    ),
+    # Under /p6: calendars assigned to projects (p. 68) and the financial-period
+    # register, whose box lives in the global catalogue (p. 67) even though the
+    # route is project-scoped — the same pattern as resources and roles above.
+    # The box owns every write in the Financial Periods dialog, not just the add
+    # path: G57530-01 repeats "You must have the Add/Edit/Delete Financial Period
+    # Calendars global privilege to add or edit data in the Financial Periods
+    # dialog box" on pp. 55, 56 and 57, and p. 57 is the delete instruction.
+    _rule(
+        "calendars",
+        WRITE_METHODS,
+        "project.add_edit_delete_project_calendars",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/calendars[...]",
+    ),
+    _rule(
+        "financial-periods",
+        WRITE_METHODS,
+        "global.add_edit_delete_financial_period_calendars",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/financial-periods[...]",
+    ),
+    # Admin > Project > Global Change (G57530-01 p. 71, G57535-02 p. 491): the
+    # box says "run Global Change to update activity detail information", which
+    # is what both the preview and the apply of p6-global-change-api.v1 do --
+    # the preview is refused by the same box because it evaluates a plan against
+    # the project's activities. A stored run is never mutated or deleted, so the
+    # write methods on /<run_id> are refused by the route itself.
+    _rule(
+        "global-changes",
+        WRITE_METHODS,
+        "project.run_global_change",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-changes[/…]",
+    ),
+    # The saved-specification register of the same tool (G57535-02 Ch.11 pp.16-20,
+    # chunks 439-443). One rule, two boxes: the guide gives this tool a run box and a
+    # definitions box, and the difference between a specification that stays yours and
+    # one that becomes everybody's is exactly what the global box is worded for —
+    # "create, modify, and remove Global Change specifications available to all users"
+    # (p.482). Which of the two owns a given write is decided by the document it
+    # carries, in :func:`route_privilege`, the same way an activity-operations body
+    # decides between its own two boxes.
+    _rule(
+        "global-change-definitions",
+        WRITE_METHODS,
+        "project.run_global_change",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-change-definitions[/…]"
+        " (available_to=all-users falls to global.edit_global_change_definitions)",
+    ),
+    # Admin > Global > Layouts & Filters: "Edit Global Tracking Layouts option …
+    # create, modify, and remove global tracking layouts" (G57530-01 p.63,
+    # G57535-02 p.483). Tracking layouts are not project data in the reference
+    # product, so the register's writes fall in the global box while the route
+    # stays project-scoped -- the resources/roles pattern above.
+    _rule(
+        "tracking-layouts",
+        WRITE_METHODS,
+        "global.edit_global_tracking_layouts",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/tracking-layouts[/…]",
+    ),
+    # "Level Resources option … determines whether the profile will enable users to
+    # level resources" (G57530-01 p.69, committed inside G57535-02 Ch.12 at p.489).
+    # The leveling log has no client-facing write -- rows come from the evaluation seam
+    # -- so the rule's job is to answer an attempt to write leveling history with the
+    # same box that decides whether the user may level resources at all, before the
+    # register's own immutability refusal gets a turn.
+    _rule(
+        "leveling-log",
+        WRITE_METHODS,
+        "project.level_resources",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/leveling-log[/…]",
+    ),
 )
 
 
@@ -354,10 +541,20 @@ def route_privilege(
             help_page=PRIVILEGE_BY_KEY["project.edit_project_details_except_costs"].page,
             v26_page=_V26_PAGES["project.edit_project_details_except_costs"],
         )
-    if len(segments) <= 4 or segments[3] != "p6":
+    if len(segments) <= 3:
         return None
-    namespace = segments[4]
-    suffix = "/" + "/".join(segments[5:]) if len(segments) > 5 else ""
+    root = segments[3]
+    if root == "p6":
+        if len(segments) <= 4:
+            return None
+        namespace = segments[4]
+        rest = segments[5:]
+    elif root in _BESIDE_P6:
+        namespace = root
+        rest = segments[4:]
+    else:
+        return None
+    suffix = "/" + "/".join(rest) if rest else ""
     for rule in GATE_RULES:
         if rule.namespace != namespace or verb not in rule.methods:
             continue
@@ -372,11 +569,50 @@ def route_privilege(
             # operation decides which box applies.
             if _operation_is_delete(body):
                 key = "project.delete_activities"
+        if namespace == "global-change-definitions":
+            # A specification the caller keeps to themselves is exercised by the run
+            # box (p.491) alone; one published to everybody is what the global box is
+            # worded for (p.482: "specifications available to all users"). Only the two
+            # shapes that store an audience are read for it — a create and a document
+            # replace — so a run-plan or copy body that merely mentions the field
+            # cannot borrow a box it is not asking for. The availability path always
+            # costs the definitions box: all it does is change an audience. A DELETE
+            # carries no audience at all, so the register checks the row it is about to
+            # destroy and asks for the same box that way.
+            stores_an_audience = (verb == "POST" and not suffix) or verb in {"PUT", "PATCH"}
+            if "/availability" in suffix or (
+                stores_an_audience and _requests_all_users(body)
+            ):
+                key = "global.edit_global_change_definitions"
         return RoutePrivilege(
             key=key, route=rule.route,
             help_page=PRIVILEGE_BY_KEY[key].page, v26_page=_V26_PAGES[key],
         )
     return None
+
+
+def _requests_all_users(body: bytes) -> bool:
+    """Whether this Global Change specification document publishes itself to everybody.
+
+    Reads the one field that decides which of the tool's two boxes applies, and reads
+    nothing else: an unreadable or unrelated body is simply not a request to widen an
+    audience, so it stays with the run box. The register refuses a malformed body for
+    its own reasons before this answer matters.
+    """
+
+    if not body:
+        return False
+    try:
+        payload = json.loads(body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    return str(payload.get("available_to") or "").strip().lower() in {
+        "all-users",
+        "all users",
+        "allusers",
+    }
 
 
 def _operation_is_delete(body: bytes) -> bool:
@@ -435,6 +671,98 @@ def evaluate_gate(
     return GateDecision(False, "profile-denied", route)
 
 
+# ----------------------------------------------------- chapter 10: access as read rule
+#
+# Everything above answers "may this account run this command?". Chapter 10 asks
+# the other half: "does this account have access to this project at all?". Its
+# first sentence is the rule - G57530-01 p. 84, "The EPS-level activity codes that
+# a user has access to is based on their project access" - and the copy committed
+# in the engineering help adds the two corroborations this gate needs. G57535-02
+# p. 523 describes the dictionary as a *read* of the accessible EPS levels ("The
+# list includes the EPS levels the user has access to use"), and p. 534 shows the
+# same rows arriving through the Project Access list of the Users window
+# ("Assign: Assigns the selected OBS element to the Project Access list"). p. 78's
+# Note then decides what happens when there is no project profile: "a user cannot
+# access project information without a project profile".
+#
+# CUBI has no EPS-level code dictionary and no Secure checkbox, so the half that
+# chapter 10 can speak about today is this: the activity-code dictionary and the
+# code-value assignments of a project are project information, and project
+# information follows the assigned project profile.
+
+PROJECT_ACCESS_KEY = "project.access"
+PROJECT_ACCESS_LABEL = "Project access (project profile)"
+PROJECT_ACCESS_HELP_PAGE = 84
+PROJECT_ACCESS_V26_PAGE = 503
+
+# The two read families the chapter names: the code dictionary and, through it,
+# the values attached to activities. Writes keep their own boxes (pp. 70-71).
+_CODE_READ_NAMESPACES = frozenset({"codes", "code-assignments"})
+
+
+def project_access_route(
+    method: str, path: str, *, project_id: str = ""
+) -> RoutePrivilege | None:
+    """The read route chapter 10 governs, or ``None`` for everything else.
+
+    Deliberately narrow: a GET on the activity-code namespace only. An account
+    that cannot reach the project still gets the route's own answer for every
+    other read, because no page of chapter 10 speaks about those.
+    """
+
+    if (method or "").upper() != "GET":
+        return None
+    segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+    if segments[:2] != ["api", "projects"] or len(segments) < 5:
+        return None
+    if not project_id:
+        project_id = segments[2]
+    if not project_id:
+        return None
+    if segments[3] != "p6" or segments[4] not in _CODE_READ_NAMESPACES:
+        return None
+    return RoutePrivilege(
+        key=PROJECT_ACCESS_KEY,
+        route="GET /api/projects/<id>/p6/codes[/<code_id>] and /p6/code-assignments",
+        help_page=PROJECT_ACCESS_HELP_PAGE,
+        v26_page=PROJECT_ACCESS_V26_PAGE,
+        label_override=PROJECT_ACCESS_LABEL,
+    )
+
+
+def evaluate_project_access_gate(
+    *,
+    route: RoutePrivilege,
+    target: TargetUser,
+    project_id: str,
+    service: Any,
+    coarse_allowed: bool,
+) -> GateDecision:
+    """Whether p. 84 lets this account read this project's code information.
+
+    The same precedence :func:`evaluate_gate` applies to a command, because the
+    guide gives the read and the write one authority - the assigned project
+    profile:
+
+    1. no profile store means there is no matrix to consult, so the coarse role
+       answer stands;
+    2. an account the Administration window has never assigned a profile to keeps
+       the answer it had before this rule existed. The bridge is the same one
+       chapter 8 ships for, and it disappears with the first row;
+    3. after that :meth:`SecurityProfileService.project_access_for` answers, which
+       already puts the platform owner first (D-44) and an Admin Superuser
+       everywhere (pp. 78, 61) and otherwise asks the project's own element
+       (p. 60).
+    """
+
+    if service is None:
+        return GateDecision(coarse_allowed, "no-profile-store", route)
+    if not service.has_assigned_profiles(target):
+        return GateDecision(coarse_allowed, "legacy-profile-bridge", route)
+    answer = service.project_access_for(target, project_id)
+    return GateDecision(bool(answer["granted"]), str(answer["reason"]), route)
+
+
 def denial_detail(decision: GateDecision) -> Mapping[str, Any]:
     """What the client is told when the matrix refuses the command."""
 
@@ -442,4 +770,63 @@ def denial_detail(decision: GateDecision) -> Mapping[str, Any]:
         return {"reason": decision.reason}
     detail = dict(decision.route.as_dict())
     detail["reason"] = decision.reason
+    return detail
+
+
+_MODULE_BY_KEY = {module.key: module for module in MODULES}
+
+
+def evaluate_module_gate(
+    *,
+    module_key: str,
+    target: TargetUser,
+    service: Any,
+) -> GateDecision:
+    """Whether the account may enter the module at all (p. 60, p. 480).
+
+    The same precedence the profile matrix uses, with the module's own answer:
+
+    1. the platform owner always enters — the owner's own environment cannot be
+       restricted by a row this surface writes (Invariant 1);
+    2. without a profile store there is no Module Access tab, so nothing is
+       enforced;
+    3. an account the tab has never touched keeps the behaviour it had before
+       the tab existed. Seated identities and every account that signed up
+       belong here; only Admin > Users writes explicit rows, so this cannot
+       turn an existing login into a refusal by accident;
+    4. after that the checkbox is the answer: ticked enters, cleared does not.
+
+    Unlike :func:`evaluate_gate` this says nothing about individual commands — a
+    granted module still has to pass the privilege matrix.
+    """
+
+    if target.is_platform_owner:
+        return GateDecision(True, "platform-owner", None)
+    if service is None:
+        return GateDecision(True, "no-profile-store", None)
+    stored = service.stored_module_access(target)
+    if module_key not in stored:
+        return GateDecision(True, "legacy-module-bridge", None)
+    if stored[module_key]:
+        return GateDecision(True, "module-granted", None)
+    return GateDecision(False, "module-denied", None)
+
+
+def module_denial_detail(
+    module_key: str, decision: GateDecision | None = None
+) -> dict[str, Any]:
+    """What the client is told when the module checkbox refuses the account."""
+
+    module = _MODULE_BY_KEY.get(module_key)
+    detail: dict[str, Any] = {
+        "module": module_key,
+        "module_label": module.label_en if module is not None else module_key,
+        "route": module.route if module is not None else "",
+        "help_document": "G57530-01",
+        "help_page": MODULE_HELP_PAGE,
+        "v26_help_document": "G57535-02",
+        "v26_page": MODULE_V26_PAGE,
+    }
+    if decision is not None:
+        detail["reason"] = decision.reason
     return detail

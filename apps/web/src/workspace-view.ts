@@ -94,6 +94,7 @@ import {
   type ProfileOptions,
 } from "./workspace-profile-options.js";
 import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
+import { activityDurationDefault } from "./workspace-administration.js";
 import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
@@ -255,8 +256,15 @@ const MIN_TABLE_SPLIT = 25;
 const MAX_TABLE_SPLIT = 75;
 const MIN_DETAILS_SPLIT = 40;
 const MAX_DETAILS_SPLIT = 80;
-const MIN_COLUMN_WIDTH = 48;
-const MAX_COLUMN_WIDTH = 640;
+// Help G57530-01, Edit Column dialog box, printed page 58: "Change the width by
+// choosing a number from 10 to 1000." The pointer and keyboard resize paths
+// share those bounds so a width chosen in the dialog is not snapped back by
+// the next drag. FallbackWidth is the contract default (120) used only when a
+// header carries no recorded width yet.
+// Exported so the resize tests assert the printed bound itself, not a copy of it.
+export const MIN_COLUMN_WIDTH = 10;
+export const MAX_COLUMN_WIDTH = 1000;
+const UNMEASURED_COLUMN_WIDTH = 120;
 
 function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState): string {
   // Presentation-only preference: scoped to tenant, project, workspace window
@@ -586,7 +594,7 @@ function applyActivityColumnWidth(container: HTMLElement, columnId: string, widt
   const cells = activityColumnCells(container, columnId);
   const header = cells.find((element) => element.tagName === "TH");
   if (!header) return 0;
-  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   const next = Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
   const table = header.closest("table");
   if (table) {
@@ -611,7 +619,7 @@ function startColumnResize(container: HTMLElement, handle: HTMLElement, event: P
   event.stopPropagation();
   const rtl = isRtlElement(container);
   const startX = event.clientX;
-  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   let next = startWidth;
   try { handle.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
   const move = (moveEvent: PointerEvent): void => {
@@ -1868,7 +1876,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (!columnId) return;
       event.preventDefault();
       const header = columnHandle.closest<HTMLElement>("th");
-      const current = Number.parseFloat(header?.style.width ?? "") || MIN_COLUMN_WIDTH;
+      const current = Number.parseFloat(header?.style.width ?? "") || UNMEASURED_COLUMN_WIDTH;
       const step = event.shiftKey ? 40 : 10;
       const delta = (event.key === "ArrowRight" ? step : -step) * (isRtlElement(container) ? -1 : 1);
       applyActivityColumnWidth(container, columnId, current + delta, true);
@@ -2058,7 +2066,8 @@ export type WorkspaceContextKind =
   | "gantt-empty"
   | "gantt-timescale"
   | "network-activity"
-  | "network-link";
+  | "network-link"
+  | "project-row";
 
 export type WorkspaceContextTarget = {
   kind: WorkspaceContextKind;
@@ -2067,7 +2076,15 @@ export type WorkspaceContextTarget = {
   wbsId?: string;
   relationshipId?: string;
   columnId?: string;
+  /** The Projects-register row under the pointer (Help v26 p.19-24). */
+  projectId?: string;
 };
+
+/** The Projects register's scenario commands, dispatched to main.ts's ScenarioClient. */
+export type ScenarioContextCommand =
+  | "scenario.create-reflection"
+  | "scenario.compare-with-source"
+  | "scenario.preview-changes";
 
 /** Classify the object under the pointer. Each Gantt object owns its menu. */
 function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null {
@@ -2140,6 +2157,13 @@ function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null 
   if (gantt) return { kind: "gantt-empty", anchor: gantt };
   const grid = closest<HTMLElement>("#cp-activity-grid");
   if (grid) return { kind: "table-empty", anchor: grid };
+  // The Projects register rows sit outside the schedule surfaces, so they are
+  // classified last. The scenario journey starts here (Help v26 p.19-24):
+  // a normal row offers Create Reflection, a what-if row Preview Changes.
+  const projectRow = closest<HTMLElement>("tr[data-project-row]");
+  if (projectRow?.dataset.projectRow) {
+    return { kind: "project-row", projectId: projectRow.dataset.projectRow, anchor: projectRow };
+  }
   return null;
 }
 
@@ -2398,6 +2422,53 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
   ];
 }
 
+const SCENARIO_CREATE_REFLECTION_LABEL = { en: "Create Reflection", fa: "ساختن بازتاب" };
+const SCENARIO_PREVIEW_CHANGES_LABEL = { en: "Preview Changes to Project", fa: "پیش‌نمایش تغییرات روی پروژه" };
+const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "مقایسه با مبدأ" };
+
+/**
+ * The Projects register's right-click (Help v26 p.19-24). A normal project row
+ * offers Create Reflection; a what-if row is itself a reflection and offers
+ * Preview Changes to Project. Shared reference projects are read-only and are
+ * not reflected. main.ts owns the ScenarioClient and the merge dialog; this
+ * view only classifies the row and dispatches the stable command id.
+ */
+function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): ContextMenuItem[] {
+  const { state, options } = record;
+  const summary = (options.projects ?? []).find((project) => project.project_id === projectId);
+  const shared = summary
+    ? undefined
+    : (options.sharedProjects ?? []).find((project) => project.project_id === projectId);
+  if (!options.onScenarioContextCommand) {
+    // Without the wiring there is nothing honest to promise the user.
+    return [contextItem(state, "scenario.unavailable", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "The scenario service is not wired into this surface.",
+        fa: "سرویس سناریو به این سطح متصل نیست.",
+      },
+    })];
+  }
+  if (summary?.status === "what_if") {
+    // CUBI-003: the difference is read here (Help v26 G57535-02, printed "Page 2 of 79"),
+    // applying it is line 2's dialog — the window links to it, it does not own it.
+    return [
+      contextItem(state, "scenario.compare-with-source", SCENARIO_COMPARE_WITH_SOURCE_LABEL, "compare"),
+      contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"),
+    ];
+  }
+  if (shared) {
+    return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "Shared reference projects are read-only and cannot be reflected.",
+        fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
+      },
+    })];
+  }
+  return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
+}
+
 export function workspaceMenuItems(record: WorkspaceRenderRecord, context: WorkspaceContextTarget): ContextMenuItem[] {
   const { state, options } = record;
   const lineNumbers = (record.options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers;
@@ -2419,6 +2490,7 @@ export function workspaceMenuItems(record: WorkspaceRenderRecord, context: Works
     }
     case "gantt-timescale": return ganttTimescaleMenuItems(state);
     case "gantt-empty": return ganttEmptyMenuItems(state);
+    case "project-row": return projectRowMenuItems(record, context.projectId ?? "");
   }
 }
 
@@ -2434,6 +2506,7 @@ const CONTEXT_MENU_LABELS: Record<WorkspaceContextKind, { en: string; fa: string
   "gantt-timescale": { en: "Timescale", fa: "مقیاس زمانی" },
   "network-activity": { en: "Network Activity", fa: "فعالیت شبکه" },
   "network-link": { en: "Relationship", fa: "رابطه" },
+  "project-row": { en: "Project", fa: "پروژه" },
 };
 
 function openWorkspaceContextMenu(
@@ -2538,6 +2611,17 @@ function runWorkspaceMenuCommand(
     case "edit.export-excel":
     case "activity.assign-resources":
       options.onActivityContextCommand?.(command as ActivityContextCommand, activityId);
+      return;
+    case "scenario.create-reflection":
+    case "scenario.compare-with-source":
+    case "scenario.preview-changes":
+      /* Help v26 p.19-24: the Projects register's scenario journey. main.ts owns
+         the ScenarioClient and the merge dialog; the view only hands over the
+         row identity, so a right-click and the menu item cannot diverge. */
+      options.onScenarioContextCommand?.(
+        command as ScenarioContextCommand,
+        context.projectId ?? "",
+      );
       return;
     case "edit.cut":
     case "edit.copy":
@@ -3064,6 +3148,13 @@ export type WorkspaceRendererOptions = {
   sharedProjects?: readonly ProjectSummary[];
   /** Switches the open project from the Projects window. */
   onProjectOpen?: (projectId: string) => void;
+  /**
+   * The Projects register's scenario commands (Help v26 p.19-24): Create
+   * Reflection on a normal row, Preview Changes to Project on a what-if row.
+   * main.ts owns the ScenarioClient, the merge dialog and the register
+   * refresh; the view only classifies the row.
+   */
+  onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
   onActivityFilterChange?: (filterText: string) => void;
   /** Selects every activity in the current filter/search scope, not just painted rows. */
   onSelectAll?: () => void;
@@ -3117,6 +3208,12 @@ export type WorkspaceRendererOptions = {
   presentation?: WorkspacePresentation;
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
+  /**
+   * The Admin Preferences General tab default activity duration, stored as
+   * "<count><unit>" (ch. 12 printed p. 5). "" or an absent read leaves the Add
+   * Activity form on its own starting value.
+   */
+  activityDurationDefault?: string;
   /** Persisted dual-rail toolbar configuration for the signed-in user. */
   toolbarConfig?: ToolbarWorkspaceConfig;
   /** Persists a toolbar customization and repaints the workspace. */
@@ -3196,6 +3293,12 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     percentCompleteType: percentTypeValues.has(storedPercentType.toUpperCase()) ? storedPercentType.toUpperCase() : undefined,
     durationType: durationTypeValues.has(storedDurationType) ? storedDurationType : undefined,
   };
+  // ch. 12 printed p. 5 types "a default activity duration for new activities
+  // added in all projects" on the Admin Preferences General tab, so a new activity
+  // starts from that stored value. Only days and hours are held here; anything the
+  // Time Periods factors would have to convert keeps the form's own 1-day start
+  // (Decision Register D-603).
+  const durationDefault = activityDurationDefault(options.activityDurationDefault ?? "");
   const costAccounts = options.costAccounts ?? [];
   const storedCostAccountId = projectSummary?.default_cost_account_id ?? "";
   let costAccountOptions = [
@@ -3547,8 +3650,8 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
               <h3>${escapeHtml(t.activityCreate)}</h3>
               <label>${escapeHtml(t.activityId)} <input name="activity_id" required maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>
               <label>${escapeHtml(t.activityName)} <input name="name" required maxlength="180" autocomplete="off"></label>
-              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="1" required></label>
-              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day">${escapeHtml(t.workingDay)}</option><option value="working-hour">${escapeHtml(t.workingHour)}</option></select></label>
+              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}" required></label>
+              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>
               <label>${escapeHtml(t.activityWbs)} <select name="wbs_id" required ${state.wbsNodes.length ? "" : "disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>

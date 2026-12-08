@@ -22,7 +22,11 @@ from construction_pm.p6_baseline_repository import (
 )
 from construction_pm.preview.runtime import PreviewRuntimeError, open_preview_runtime
 from construction_pm.preview.server import build_preview_application
-from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from construction_pm.preview.storage import (
+    DEMO_USERS_BY_ROLE,
+    DemoUser,
+    PRIVATE_OWNER_USER,
+)
 
 RPS_PROJECT = "preview-rps-01"
 RPS_REVISION = 7
@@ -735,8 +739,10 @@ def test_cubi_documents_are_gated_and_public_entry_pages_are_anonymous(
         assert status == 200
         assert b'id="cubi-app"' in body
 
-        # A session with only project roles cannot open the Enterprise data
-        # area; it is sent back to the Personal Workbench.
+        # One role authority (CUBI-ARCH-ROLE-001): a Planner is an Engineering
+        # role, so it opens the Enterprise reporting area without a separate
+        # enterprise_* grant. The shell is reporting/view-only; the API still
+        # decides every record.
         status, headers, _ = _request(
             app,
             "POST",
@@ -746,13 +752,113 @@ def test_cubi_documents_are_gated_and_public_entry_pages_are_anonymous(
         )
         assert status == 303
         planner = _session_cookie(headers)
-        status, headers, _ = _request(
+        status, _, body = _request(
             app, "GET", "/cubi/enterprise/dashboard", cookie=planner
         )
-        assert status == 303
-        assert headers["location"] == "/workbench/"
+        assert status == 200
+        assert b'id="cubi-app"' in body
     finally:
         runtime.close()
+def test_enterprise_documents_answer_a_route_level_303_for_a_non_engineering_session(
+    tmp_path: Path,
+) -> None:
+    """G2: the Enterprise redirect is server behaviour, not just UI behaviour.
+
+    The browser suites show the tab disappearing; this pins the route itself.
+    A preview session whose unified roles carry no Engineering read role is
+    moved off every ``/cubi/enterprise`` document with ``303 -> /workbench/``,
+    ``Cache-Control: no-store`` and an empty body, while the same session stays
+    valid for the Personal Workbench and the API answers its own 403. A legacy
+    ``enterprise_viewer`` token is admitted only because it translates to the
+    Engineering ``viewer`` role (CUBI-ARCH-ROLE-001), never because Enterprise is
+    a role of its own.
+    """
+
+    runtime = open_preview_runtime(
+        tmp_path / "cubi-303.sqlite3",
+        web_root=_web_root(tmp_path),
+        reset=True,
+    )
+    try:
+        app = build_preview_application(runtime)
+
+        # Organization-access labels are not Engineering roles, so this session
+        # has no read entitlement for the Enterprise data area.
+        outsider = runtime.sessions.create(
+            DemoUser(
+                "preview-field-worker",
+                "Field worker",
+                "کارگر",
+                "field",
+                frozenset({"field_worker"}),
+            )
+        )
+
+        for path in (
+            "/cubi/enterprise",
+            "/cubi/enterprise/",
+            "/cubi/enterprise/dashboard",
+            "/cubi/enterprise/organizations",
+        ):
+            status, headers, body = _request(app, "GET", path, cookie=outsider.session_id)
+            assert status == 303, (path, status)
+            assert headers["location"] == "/workbench/", path
+            assert headers["cache-control"] == "no-store", path
+            assert body == b"", path
+            # The redirect must not rotate or clear the caller's session.
+            assert "cp_session=" not in headers.get("set-cookie", ""), path
+
+        # The move is to a surface the session may use, and the session stays
+        # live: the same cookie opens the Personal Workbench.
+        status, _, body = _request(app, "GET", "/workbench/", cookie=outsider.session_id)
+        assert status == 200, status
+        assert b'id="app"' in body
+        assert b'cubi-login-path' in body
+
+        # Route and API agree about the same session.
+        status, _, body = _request(
+            app, "GET", "/api/enterprise/organizations", cookie=outsider.session_id
+        )
+        assert status == 403, status
+        assert json.loads(body)["code"] == "ENTERPRISE_ACCESS_DENIED"
+
+        # And there is no second role/grant register to redirect towards.
+        for method in ("GET", "POST"):
+            for path in ("/api/enterprise/roles", "/api/enterprise/grants"):
+                status, _, body = _request(
+                    app, method, path, cookie=outsider.session_id, body=b"{}"
+                )
+                assert status == 404, (method, path, status)
+                assert json.loads(body)["code"] == "ROUTE_NOT_FOUND", (method, path)
+
+        # One role authority: the legacy Enterprise synonym opens the document
+        # because it unifies to the Engineering ``viewer`` read role.
+        legacy = runtime.sessions.create(
+            DemoUser(
+                "preview-legacy-viewer",
+                "Legacy viewer",
+                "بازبین",
+                "legacy",
+                frozenset({"enterprise_viewer"}),
+            )
+        )
+        status, _, body = _request(
+            app, "GET", "/cubi/enterprise/dashboard", cookie=legacy.session_id
+        )
+        assert status == 200, status
+        assert b'id="cubi-app"' in body
+
+        # The owner exception (D-44) opens it too, without any project role.
+        owner = runtime.sessions.create(PRIVATE_OWNER_USER)
+        status, _, body = _request(
+            app, "GET", "/cubi/enterprise/dashboard", cookie=owner.session_id
+        )
+        assert status == 200, status
+        assert b'id="cubi-app"' in body
+    finally:
+        runtime.close()
+
+
 
 
 def test_preview_server_guards_login_banner_static_files_and_logout(
@@ -2409,7 +2515,10 @@ def test_ai_workbench_shell_is_gated_and_never_served_as_the_workspace(
         runtime.close()
 
 
-def test_preview_global_administration_is_denied_for_demo_personas(tmp_path: Path) -> None:
+def test_preview_reports_global_administration_as_not_mounted(tmp_path: Path) -> None:
+    # CUBI-ARCH-ROLE-001 / D-44: the preview mounts no administration service, so
+    # it must not answer with a role denial. 503 NOT_MOUNTED is a capability gap;
+    # a 403 would tell a platform owner they are unauthorized in this runtime.
     runtime = open_preview_runtime(
         tmp_path / "global-admin-denied.sqlite3",
         web_root=_web_root(tmp_path),
@@ -2419,7 +2528,123 @@ def test_preview_global_administration_is_denied_for_demo_personas(tmp_path: Pat
         app = build_preview_application(runtime)
         for path in ("/api/admin/dashboard", "/api/admin/users"):
             status, _, body = _request(app, "GET", path)
-            assert status == 403
-            assert json.loads(body) == {"code": "GLOBAL_ADMIN_REQUIRED"}
+            assert status == 503
+            assert json.loads(body) == {"code": "GLOBAL_ADMINISTRATION_NOT_MOUNTED"}
+    finally:
+        runtime.close()
+
+
+def test_private_staging_can_witness_the_platform_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D-44 / D-59: global_admin is never a public demo persona and is never
+    # assignable, but a token-gated staging session must be able to witness the
+    # owner's authority against the real preview runtime: every project, with no
+    # membership, no grant and no security profile of its own.
+    monkeypatch.setenv("CUBI_PREVIEW_PRIVATE_ACCESS_TOKEN", "witness-token")
+    runtime = open_preview_runtime(
+        tmp_path / "owner-staging.sqlite3",
+        web_root=_web_root(tmp_path),
+        reset=True,
+    )
+    try:
+        app = build_preview_application(runtime)
+
+        # The public demo login never offers the owner identity.
+        status, _, body = _request(app, "GET", "/preview/login")
+        assert status == 200
+        assert 'value="owner"' not in body.decode("utf-8")
+
+        # Without the token the owner identity is unreachable.
+        status, _, _ = _request(
+            app,
+            "POST",
+            "/preview/private-login",
+            body=b"access_token=wrong&identity=owner",
+            content_type="application/x-www-form-urlencoded",
+        )
+        assert status == 403
+
+        # The staging default identity is unchanged: a project administrator.
+        status, headers, _ = _request(
+            app,
+            "POST",
+            "/preview/private-login",
+            body=b"access_token=witness-token",
+            content_type="application/x-www-form-urlencoded",
+        )
+        assert status == 303
+        admin_cookie = _session_cookie(headers)
+        _, _, body = _request(app, "GET", "/api/session", cookie=admin_cookie)
+        assert json.loads(body)["roles"] == ["project_admin"]
+
+        # The owner identity is reached only behind the token.
+        status, headers, _ = _request(
+            app,
+            "POST",
+            "/preview/private-login",
+            body=b"access_token=witness-token&identity=owner",
+            content_type="application/x-www-form-urlencoded",
+        )
+        assert status == 303
+        owner_cookie = _session_cookie(headers)
+        _, _, body = _request(app, "GET", "/api/session", cookie=owner_cookie)
+        owner_session = json.loads(body)
+        assert owner_session["user_id"] == "preview-owner"
+        assert owner_session["roles"] == ["global_admin"]
+
+        # The owner session holds no membership, profile or module grant in the
+        # seeded database, yet sees every project the staging admin sees.
+        member_rows = runtime.connection.execute(
+            "SELECT COUNT(*) FROM preview_project_member WHERE user_id = 'preview-owner'"
+        ).fetchone()[0]
+        profiles = runtime.connection.execute(
+            "SELECT COUNT(*) FROM user_security_profiles WHERE user_id = 'preview-owner'"
+        ).fetchone()[0]
+        grants = runtime.connection.execute(
+            "SELECT COUNT(*) FROM user_module_access WHERE user_id = 'preview-owner'"
+        ).fetchone()[0]
+        assert (member_rows, profiles, grants) == (0, 0, 0)
+
+        _, _, body = _request(app, "GET", "/api/projects", cookie=owner_cookie)
+        owner_projects = {item["project_id"] for item in json.loads(body)["projects"]}
+        _, _, body = _request(app, "GET", "/api/projects", cookie=admin_cookie)
+        admin_projects = {item["project_id"] for item in json.loads(body)["projects"]}
+        assert admin_projects <= owner_projects
+        assert {"preview-rps-01", "CUBI-REF-001"} <= owner_projects
+
+        # Authority, not a wildcard read: the owner opens a project it has no
+        # membership in and the scoped read answers.
+        status, _, _ = _request(
+            app, "POST", "/api/projects/preview-rps-01/open", cookie=owner_cookie
+        )
+        assert status == 200
+        status, _, _ = _request(
+            app,
+            "GET",
+            "/api/projects/preview-rps-01/p6/activities?limit=1",
+            cookie=owner_cookie,
+        )
+        assert status == 200
+
+        # A normal project_admin without membership is still refused, so the owner
+        # bypass removed no restriction the Help keeps in place.
+        status, headers, _ = _request(
+            app,
+            "POST",
+            "/preview/login",
+            body=b"role=newcomer",
+            content_type="application/x-www-form-urlencoded",
+        )
+        assert status == 303
+        newcomer_cookie = _session_cookie(headers)
+        status, _, body = _request(
+            app,
+            "GET",
+            "/api/projects/preview-rps-01/p6/activities?limit=1",
+            cookie=newcomer_cookie,
+        )
+        assert status == 403
+        assert json.loads(body)["code"] == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
     finally:
         runtime.close()

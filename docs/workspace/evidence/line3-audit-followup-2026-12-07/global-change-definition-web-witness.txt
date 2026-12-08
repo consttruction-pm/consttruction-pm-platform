@@ -1,0 +1,47 @@
+==============================================================================
+CUBI Line 3 — Global Change specifications register: web-client witness
+timestamp: 2026-12-08T13:37:23Z
+repo: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-impl
+branch: feat/line3-help-parity-2026-12-07  head: b98ce3de22906f4405901e3b176a0d29d246fe18
+untracked-or-modified paths at run time: 30
+input: the JSON body dump of global-change-definition-live-witness.py (GCD_BODIES)
+command (from apps/web): GCD_BODIES=<dump.json> ./node_modules/.bin/tsx \
+    ../../docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-web-parse.mts
+==============================================================================
+
+bodies: C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/10aea2de1b73362993a64764/gcd-bodies.json
+PASS  listDefinitions reads the served page: 0
+PASS  loadCatalogue: max_statements: 20
+PASS  loadCatalogue: max_name_chars: 64
+PASS  loadCatalogue: field count: 20
+PASS  loadCatalogue: not_supported survives: ["blank_field_search","else_assignments","functions","row_selection_in_apply","text_concatenation"]
+PASS  loadCatalogue: operators survive per field: "activity_id:4/1,activity_type:4/1,actual_finish:5/3,actual_start:5/3,duration_unit:4/1,duration_value:6/3,expected_finish:5/3,leveling_priority:4/1,name:4/1,original_duration:6/3,percent_complete:6/3,percent_complete_type:4/1,planned_finish:5/3,record_revision:6/3,remaining_duration:6/3,remaining_start:5/3,short_name:4/1,status:4/1,status_code:4/1,wbs_id:4/1"
+PASS  openDefinition: revision: 1
+PASS  openDefinition: statement digests are byte-preserved: ["4930b5298d69e988dddea66c1ff189704207990a8dc95bb7ce52169eb805594e","671e28ffc04a09cd00ac32095cc2311317b44b4ddd9b094d8001b38fd6137776"]
+PASS  openDefinition: filter/action normalise to match/conditions/assignments: [["all",1,"duration_value","add"],["all",2,"percent_complete","set"]]
+PASS  parsed statements rebuild the drafts a save document carries: ["duration_value","percent_complete"]
+PASS  planDefinitionRun: ordered steps: [0,1]
+PASS  planDefinitionRun: caveats survive: 7
+PASS  the run-plan request names its kind: "global_change_definition_run_plan"
+PASS  the run-plan request sends the project revision as `revision`: 7
+PASS  previewStatement: matched_count: 1
+PASS  previewStatement: before/after of the served rows: [["10","12"]]
+PASS  applyPreview: status: "applied"
+PASS  applyPreview: record revisions of the served entries: [[1,2]]
+PASS  applyPreview: project revision reported unchanged: [7,7]
+PASS  loadRuns: the v1 register parses: true
+PASS  recordDefinitionRun: applied: 2
+PASS  recordDefinitionRun: reported: 2
+PASS  recordDefinitionRun: run ids survive: ["GCH-1","GCH-2"]
+PASS  the run-record request names its kind: "global_change_definition_run_record"
+PASS  the run-record request carries the plan the register issued: "gcp-47d0283992e2fac7"
+PASS  the run-record results fold to what the server said it folded: [2,0,0]
+PASS  the client asked for exactly the endpoints the envelope named: ["GET /api/projects/preview-rps-01/p6/global-change-definitions?limit=50","GET /api/projects/preview-rps-01/p6/global-change-definitions/catalogue","GET /api/projects/preview-rps-01/p6/global-change-definitions/gcd-64dc2e0ee6af23bf","POST /api/projects/preview-rps-01/p6/global-change-definitions/gcd-64dc2e0ee6af23bf/run-plan","POST /api/projects/preview-rps-01/p6/global-changes/preview","POST /api/projects/preview-rps-01/p6/global-changes","GET /api/projects/preview-rps-01/p6/global-changes?limit=50","POST /api/projects/preview-rps-01/p6/global-change-definitions/gcd-64dc2e0ee6af23bf/run-record"]
+PASS  the Tools menu offers the command: true
+PASS  the command has an Alt+T, G mnemonic: true
+PASS  a toolbar row reaches it: true
+PASS  the row carries an icon: true
+PASS  the shortcuts dialog knows its help state: true
+PASS  the shell dispatches it to the window: true
+
+ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served

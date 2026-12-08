@@ -13,6 +13,38 @@ import {
   type PageSetup,
 } from "./workspace-page-setup.js";
 import {
+  REPORT_WIZARD_STEPS,
+  REPORT_WIZARD_UNEVALUATED,
+  defaultReportWizardDraft,
+  reportWizardCatalogueParameters,
+  reportWizardDefinitionLines,
+  reportWizardFields,
+  reportWizardStepLabel,
+  isReportWizardStep,
+  type ReportWizardDialogState,
+  type ReportWizardStep,
+} from "./workspace-report-wizard.js";
+import {
+  groupDepth,
+  sortedGroupsForRender,
+  defaultReportBatchesDraft,
+  defaultReportGroupsDraft,
+  type ReportBatchesDialogState,
+  type ReportGroupsDialogState,
+} from "./workspace-report-organizations.js";
+import {
+  SCHEDULE_CHECK_TABS,
+  SCHEDULE_CHECK_TARGET_MAX_PERCENT,
+  SCHEDULE_CHECK_UNEVALUATED,
+  defaultScheduleCheckSettings,
+  formatScheduleCheckPercent,
+  isScheduleCheckTab,
+  scheduleCheckParametersForTab,
+  scheduleCheckReportFileName,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
+import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_FILTERS,
   GANTT_BAR_KINDS,
@@ -161,6 +193,26 @@ export type DialogOptions = {
   calendarFactors?: CalendarFactorSet | null;
   /** Printed page contract for this user and project; defaults to the shipped A4 landscape. */
   pageSetup?: PageSetup;
+  /**
+   * Tools > Check Schedule parameter sheet plus the last report this session
+   * produced. Absent means the dialog has never been opened, which renders the
+   * shipped defaults rather than an empty form.
+   */
+  scheduleCheck?: ScheduleCheckDialogState | null;
+  /**
+   * Tools > Report Wizard draft, the report catalogue it is being authored
+   * against, and the last preview this session produced. Absent means the
+   * wizard has never been opened, which renders an empty draft rather than a
+   * form full of invented defaults.
+   */
+  reportWizard?: ReportWizardDialogState | null;
+  /**
+   * Tools > Report Groups / Batch Reports states over the stored organization
+   * contract. Absent means the dialog has never been opened this session,
+   * which renders an empty draft rather than invented rows.
+   */
+  reportGroups?: ReportGroupsDialogState | null;
+  reportBatches?: ReportBatchesDialogState | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -1139,6 +1191,575 @@ function ganttChartEditor(optionsInput: DialogOptions): string {
     </fieldset>`;
 }
 
+/**
+ * Tools > Check Schedule, Help v26 p.34 and the p.73 toolbar row.
+ *
+ * The form is Help's parameter sheet: every analysis it documents is a checkbox
+ * with the percentage of activities (or relationships) the user is willing to
+ * accept, split over the three Help tabs. "Check Schedule" itself is the submit
+ * button because the analysis is what the dialog exists to run, so the markup
+ * also reserves the read-only result region the server's findings are rendered
+ * into. Nothing here computes a number: counts, severities and findings come
+ * from the schedule query's `p6-schedule-check.v1` block.
+ */
+export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.scheduleCheck;
+  const settings = state?.settings ?? defaultScheduleCheckSettings();
+  const tab = state?.tab ?? "relationships";
+  const tabs = SCHEDULE_CHECK_TABS.map(
+    (entry) => `<button type="button" role="tab" class="cp-dialog-tab${entry.id === tab ? " is-active" : ""}" data-schedule-check-tab="${entry.id}" aria-selected="${entry.id === tab ? "true" : "false"}">${esc(t(locale, entry.label.en, entry.label.fa))}</button>`,
+  ).join("");
+  const panels = SCHEDULE_CHECK_TABS.map((entry) => {
+    const rows = scheduleCheckParametersForTab(entry.id)
+      .map((parameter) => {
+        const enabled = settings.enabled[parameter.ruleId] !== false;
+        const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
+        return `<div class="cp-dialog-row cp-schedule-check-rule" data-schedule-check-rule="${esc(parameter.ruleId)}" data-help-page="${parameter.helpPage}">
+          <label class="cp-dialog-check"><input type="checkbox" name="checkEnabled${esc(parameter.ruleId)}" value="1"${enabled ? " checked" : ""}> ${esc(t(locale, parameter.label.en, parameter.label.fa))}</label>
+          <label class="cp-schedule-check-target"><span>${esc(t(locale, "Target %", "درصد مجاز"))}</span>
+            <input type="number" name="checkTarget${esc(parameter.ruleId)}" min="0" max="${SCHEDULE_CHECK_TARGET_MAX_PERCENT}" step="0.5" value="${target}" aria-label="${esc(t(locale, `${parameter.label.en} target percentage`, `درصد مجاز «${parameter.label.fa}»`))}">
+          </label>
+        </div>`;
+      })
+      .join("");
+    return `<div class="cp-dialog-tabpanel" data-schedule-check-panel="${entry.id}"${entry.id === tab ? "" : " hidden"}>
+      <p class="cp-dialog-note">${esc(t(locale, "Percentages are of the activities or relationships this analysis can see; a finding above the target fails the check.", "درصدها نسبت به فعالیت‌ها یا رابطاتی این تحلیل می‌بیند محاسبه می‌شود؛ اگر تعداد موارد بیشتر از هدف باشد، این بررسی رد می‌شود."))}</p>
+      ${rows}
+    </div>`;
+  }).join("");
+  const projectOptions = (state?.projects ?? [])
+    .map((project) => `<option value="${esc(project.id)}"${state?.copyFromProjectId === project.id ? " selected" : ""}>${esc(project.label)}</option>`)
+    .join("");
+  const report = state?.report ?? null;
+  const reportRows = report
+    ? report.rows
+        .map(
+          (row) => `<tr data-schedule-check-result="${esc(row.ruleId)}" data-status="${row.status}">
+            <td>${esc(t(locale, row.label.en, row.label.fa))}</td>
+            <td>${esc(row.severity)}</td>
+            <td class="cp-num">${row.count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</td>
+            <td class="cp-num">${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
+            <td class="cp-num">${esc(formatScheduleCheckPercent(row.targetPercent, locale))}</td>
+            <td>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}</td>
+          </tr>`,
+        )
+        .join("")
+    : "";
+  const summary = report
+    ? esc(
+        t(
+          locale,
+          `${report.totals.pass} pass, ${report.totals.fail} fail, ${report.totals.skipped} not checked · ${report.totals.findings} findings · ${report.population.activities} activities / ${report.population.relationships} relationships on revision ${report.projectRevision}`,
+          `${report.totals.pass} قبول، ${report.totals.fail} رد، ${report.totals.skipped} بررسی نشد · ${report.totals.findings} مورد · ${report.population.activities} فعالیت / ${report.population.relationships} رابطه در بازنگری ${report.projectRevision}`,
+        ),
+      )
+    : esc(t(locale, "No report yet. Check Schedule runs the CPM engine over the saved activities and reports what it finds.", "هنوز گزارشی نیست. «بررسی زمان‌بندی» موتور CPM را روی فعالیت‌های ذخیره‌شده اجرا می‌کند و یافته‌ها را نشان می‌دهد."));
+  const populationNote = report && !report.populationExposed
+    ? `<p class="cp-dialog-error" data-schedule-check-population>${esc(t(locale, "The server that answered does not expose the analysis population, so no percentage can be honestly measured; counts are shown and every percentage row stays unchecked.", "سروری که پاسخ داد جمعیت تحلیل را ارائه نمی‌کند، بنابراین درصدی قابل سنجش نیست؛ تعدادها نمایش داده می‌شوند و ردیف‌های درصدی «بررسی نشد» می‌مانند."))}</p>`
+    : "";
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="scheduleCheckAction" value="run" data-schedule-check-run${state?.running ? " disabled aria-disabled=\"true\"" : ""}>${esc(t(locale, "Check Schedule", "بررسی زمان‌بندی"))}</button>
+      <button type="submit" class="cp-dialog-apply" name="scheduleCheckAction" value="save" data-dialog-apply>${esc(t(locale, "Save", "ذخیره"))}</button>
+      <button type="button" data-dialog-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(t(locale, "Help", "راهنما"))}</button>
+    </div>`;
+  return shell(
+    locale,
+    "check-schedule",
+    t(locale, "Check Schedule", "بررسی زمان‌بندی"),
+    `<input type="hidden" name="scheduleCheckTab" value="${esc(tab)}">
+      <p class="cp-dialog-note">${esc(t(locale, "Help p.34: each project keeps its own targets. The analysis itself is the schedule engine's, so a check is only listed while the engine answers for it.", "طبق صفحهٔ ۳۴ Help، هر پروژه هدف‌های خودش را نگه می‌دارد. خودِ تحلیل همان موتور زمان‌بندی است، بنابراین فقط بررسی‌ای فهرست می‌شود که موتور برای آن پاسخ می‌دهد."))}</p>
+      <div class="cp-dialog-tabs" role="tablist">${tabs}</div>
+      ${panels}
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Use Check Schedule parameters from", "استفاده از پارامترهای بررسی زمان‌بندی از"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Project", "پروژه"))}</span>
+          <select name="scheduleCheckCopyFrom" aria-label="${esc(t(locale, "Use Check Schedule parameters from", "استفاده از پارامترهای بررسی زمان‌بندی از"))}">${projectOptions}</select>
+        </label>
+        <button type="submit" class="cp-dialog-apply" name="scheduleCheckAction" value="copy" data-schedule-check-copy${(state?.projects ?? []).length ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Copy parameters", "کپی پارامترها"))}</button>
+        <p class="cp-dialog-note">${esc(t(locale, "Only projects open in this session are listed; a project you cannot read is never offered.", "فقط پروژه‌های باز در این نشست فهرست می‌شوند؛ پروژه‌ای که خواندن آن ممکن نیست هرگز پیشنهاد نمی‌شود."))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Results", "نتایج"))}</legend>
+        <p class="cp-dialog-note" data-schedule-check-summary>${summary}</p>
+        ${populationNote}
+        ${state?.error ? `<p class="cp-dialog-error" data-schedule-check-error>${esc(state.error)}</p>` : ""}
+        <table class="cp-dialog-table" data-schedule-check-report>
+          <thead><tr>
+            <th>${esc(t(locale, "Parameter", "پارامتر"))}</th>
+            <th>${esc(t(locale, "Severity", "شدت"))}</th>
+            <th>${esc(t(locale, "Findings", "موارد"))}</th>
+            <th>${esc(t(locale, "Actual %", "درصد واقعی"))}</th>
+            <th>${esc(t(locale, "Target %", "درصد مجاز"))}</th>
+            <th>${esc(t(locale, "Result", "نتیجه"))}</th>
+          </tr></thead>
+          <tbody>${reportRows}</tbody>
+        </table>
+      </fieldset>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Save Report To", "ذخیرهٔ گزارش در"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "File", "فایل"))}</span>
+          <input type="text" name="scheduleCheckReportName" value="${esc(state?.reportFileName ?? scheduleCheckReportFileName("", new Date().toISOString()))}" data-schedule-check-report-name>
+        </label>
+        <label class="cp-dialog-check"><input type="checkbox" name="scheduleCheckOverwrite" value="1"> ${esc(t(locale, "Overwrite existing", "بازنویسی فایل موجود"))}</label>
+        <button type="submit" class="cp-dialog-apply" name="scheduleCheckAction" value="report" data-schedule-check-report-save${report ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Save report", "ذخیرهٔ گزارش"))}</button>
+        <p class="cp-dialog-note">${esc(t(locale, "Help's network path becomes a browser download: the same report rows as CSV.", "مسیر شبکه‌ای Help همان گزارش را به‌صورت دانلود مرورگر می‌دهد: ردیف‌های CSV یکسان."))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group">
+        <legend>${esc(t(locale, "Not offered", "ارائه نمی‌شود"))}</legend>
+        ${SCHEDULE_CHECK_UNEVALUATED.map((entry) => `<p class="cp-dialog-note">${esc(t(locale, entry.en, entry.fa))}</p>`).join("")}
+        <p class="cp-dialog-note">${esc(t(locale, "These Help analyses have no rule in the schedule engine yet, so they are listed rather than shown as empty checkboxes an operator could believe are running.", "این تحلیل‌های Help هنوز قاعده‌ای در موتور زمان‌بندی ندارند، بنابراین فهرست می‌شوند نه اینکه به‌شکل چک‌باکس خالی نمایش داده شوند تا کاربر تصور کند در حال اجراست."))}</p>
+      </fieldset>`,
+    false,
+    footer,
+  );
+}
+
+/** Moves the Check Schedule dialog between its Help tabs without a server round-trip. */
+export function syncScheduleCheckTab(dialog: HTMLElement | null, tab: ScheduleCheckTab): void {
+  if (!dialog || !isScheduleCheckTab(tab)) return;
+  dialog.querySelectorAll<HTMLElement>("[data-schedule-check-panel]").forEach((panel) => {
+    const name = panel.getAttribute("data-schedule-check-panel");
+    if (name === tab) panel.removeAttribute("hidden");
+    else panel.setAttribute("hidden", "");
+  });
+  dialog.querySelectorAll<HTMLElement>("[data-schedule-check-tab]").forEach((button) => {
+    const name = button.getAttribute("data-schedule-check-tab");
+    const active = name === tab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const field = dialog.querySelector<HTMLInputElement>('input[name="scheduleCheckTab"]');
+  if (field) field.value = tab;
+}
+
+/**
+ * Tools > Report Wizard, Help v26 Reporting Guide p.7 and the p.73 Tools row.
+ *
+ * The wizard authors a `p6-report-api.v1` definition: one subject, an ordered
+ * subset of that subject's fields, and the parameters it binds. Every option it
+ * lists is parsed from the report catalogue, so a field the server does not
+ * declare cannot be chosen here. What the guide promises but the definition
+ * contract cannot carry is stated in the "Not offered" block instead of being
+ * rendered as a control that would silently do nothing.
+ */
+export function reportWizardDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.reportWizard;
+  const draft = state?.draft ?? defaultReportWizardDraft();
+  const step = state?.step ?? draft.step;
+  const catalogue = state?.catalogue ?? null;
+  const fields = reportWizardFields(catalogue, draft.subject);
+  const parameters = reportWizardCatalogueParameters(catalogue, draft.subject);
+  const steps = REPORT_WIZARD_STEPS.map((entry) => `<button type="button" role="tab" class="cp-dialog-tab${entry.id === step ? " is-active" : ""}" data-report-wizard-step="${entry.id}" aria-selected="${entry.id === step ? "true" : "false"}">${esc(t(locale, entry.label.en, entry.label.fa))}</button>`).join("");
+  const subjectOptions = catalogue
+    ? catalogue.subjects
+        .map((entry) => `<option value="${esc(entry.subject)}"${draft.subject === entry.subject ? " selected" : ""}>${esc(entry.label)}</option>`)
+        .join("")
+    : "";
+  const reportOptions = (state?.reports ?? [])
+    .map((entry) => `<option value="${esc(entry.reportId)}"${draft.modifyReportId === entry.reportId ? " selected" : ""}>${esc(`${entry.name} · ${entry.reportId}`)}</option>`)
+    .join("");
+  const availableRows = fields
+    .filter((field) => !draft.columns.includes(field.key))
+    .map(
+      (field) => `<li class="cp-wizard-field" data-report-wizard-available="${esc(field.key)}">
+        <span>${esc(field.label)}</span><code>${esc(field.key)}</code>
+        <button type="button" data-report-wizard-edit="add" data-report-wizard-column="${esc(field.key)}">${esc(t(locale, "Add", "افزودن"))}</button>
+      </li>`,
+    )
+    .join("");
+  const chosenRows = draft.columns
+    .map(
+      (key, index) => `<li class="cp-wizard-field is-chosen" data-report-wizard-chosen="${esc(key)}">
+        <span>${esc(fields.find((field) => field.key === key)?.label ?? key)}</span><code>${esc(key)}</code>
+        <span class="cp-wizard-order">${index + 1}</span>
+        <button type="button" data-report-wizard-edit="up" data-report-wizard-column="${esc(key)}"${index === 0 ? " disabled" : ""} aria-label="${esc(t(locale, "Move up", "جابجایی به بالا"))}">▲</button>
+        <button type="button" data-report-wizard-edit="down" data-report-wizard-column="${esc(key)}"${index === draft.columns.length - 1 ? " disabled" : ""} aria-label="${esc(t(locale, "Move down", "جابجایی به پایین"))}">▼</button>
+        <button type="button" data-report-wizard-edit="remove" data-report-wizard-column="${esc(key)}">${esc(t(locale, "Remove", "حذف"))}</button>
+      </li>`,
+    )
+    .join("");
+  const bindingRows = parameters
+    .map((spec) => {
+      const binding = draft.bindings.find((entry) => entry.key === spec.key);
+      const value = binding?.defaultValue ?? "";
+      const required = binding?.required === true;
+      const input =
+        spec.choices.length > 0
+          ? `<select name="reportWizardParam${esc(spec.key)}">${[`<option value=""${value ? "" : " selected"}>${esc(t(locale, "No filter", "بدون پالایش"))}</option>`, ...spec.choices.map((choice) => `<option value="${esc(choice)}"${choice === value ? " selected" : ""}>${esc(choice)}</option>`)].join("")}</select>`
+          : spec.dataType === "date"
+            ? `<input type="date" name="reportWizardParam${esc(spec.key)}" value="${esc(value)}">`
+            : spec.dataType === "integer"
+              ? `<input type="number" step="1" name="reportWizardParam${esc(spec.key)}" value="${esc(value)}">`
+              : spec.dataType === "boolean"
+                ? `<select name="reportWizardParam${esc(spec.key)}"><option value=""${value ? "" : " selected"}>${esc(t(locale, "No filter", "بدون پالایش"))}</option>${["true", "false"].map((choice) => `<option value="${choice}"${choice === value ? " selected" : ""}>${esc(t(locale, choice === "true" ? "Yes" : "No", choice === "true" ? "بله" : "خیر"))}</option>`).join("")}</select>`
+                : `<input type="text" name="reportWizardParam${esc(spec.key)}" value="${esc(value)}">`;
+      return `<div class="cp-dialog-row cp-wizard-binding" data-report-wizard-binding="${esc(spec.key)}" data-type="${esc(spec.dataType)}">
+        <label class="cp-dialog-row"><span>${esc(spec.label)}</span>${input}</label>
+        <label class="cp-dialog-check"><input type="checkbox" name="reportWizardParamRequired${esc(spec.key)}" value="1"${required ? " checked" : ""}> ${esc(t(locale, "Ask at run time", "پرسش هنگام اجرا"))}</label>
+      </div>`;
+    })
+    .join("");
+  const preview = state?.preview ?? null;
+  const runHeaders = preview?.kind === "run"
+    ? preview.columns.map((column) => `<th>${esc(fields.find((field) => field.key === column)?.label ?? column)}</th>`).join("")
+    : "";
+  const runBody = preview?.kind === "run"
+    ? preview.rows
+        .slice(0, 25)
+        .map((row) => {
+          const cells = preview.columns
+            .map((column) => {
+              const value = row[column];
+              return `<td>${esc(value === null || value === undefined ? "" : String(value))}</td>`;
+            })
+            .join("");
+          return `<tr>${cells}</tr>`;
+        })
+        .join("")
+    : "";
+  const previewBody =
+    preview?.kind === "run"
+      ? `<table class="cp-dialog-table" data-report-wizard-run><thead><tr>${runHeaders}</tr></thead><tbody>${runBody}</tbody></table><p class="cp-dialog-note" data-report-wizard-run-count>${esc(t(locale, `${preview.rowCount} rows from run ${preview.runId} on report revision ${preview.revision}.`, `${preview.rowCount} سطر از اجرای ${preview.runId} در بازنگری ${preview.revision} گزارش.`))}</p>`
+      : preview?.kind === "definition"
+        ? `<ul class="cp-wizard-definition" data-report-wizard-definition>${preview.lines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>`
+        : `<p class="cp-dialog-note" data-report-wizard-definition>${esc(t(locale, "No preview yet. Run reads the stored rows of a saved report; the definition read-back appears here as you choose fields.", "هنوز پیش‌نمایشی نیست. «اجرا» سطور ذخیره‌شدهٔ یک گزارش ذخیره‌شده را می‌خواند؛ خوانش تعریف هنگام انتخاب فیلدها اینجا می‌آید."))}</p>`;
+  const canRun = Boolean(draft.modifyReportId ?? draft.reportId) && (state?.reports ?? []).some((entry) => entry.reportId === (draft.modifyReportId ?? draft.reportId));
+  const panel = (id: ReportWizardStep, body: string) => `<div class="cp-dialog-tabpanel" data-report-wizard-panel="${id}"${id === step ? "" : " hidden"}>${body}</div>`;
+  const noCatalogue = catalogue
+    ? ""
+    : `<p class="cp-dialog-error" data-report-wizard-error>${esc(state?.error ?? t(locale, "The report catalogue is not loaded yet, so no subject or field can be offered.", "فرهنگ گزارش هنوز بارگذاری نشده، بنابراین موضوع یا فیلدی قابل ارائه نیست."))}</p>`;
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="button" data-report-wizard-goto="prev"${step === "subject" ? " disabled" : ""}>${esc(t(locale, "Back", "عقب"))}</button>
+      <button type="button" data-report-wizard-goto="next"${step === "finish" ? " disabled" : ""}>${esc(t(locale, "Next", "بعد"))}</button>
+      <button type="submit" class="cp-dialog-primary" name="reportWizardAction" value="finish" data-report-wizard-finish${catalogue ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Finish", "پایان"))}</button>
+      <button type="submit" name="reportWizardAction" value="run" data-report-wizard-run-submit${canRun && !state?.busy ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Run", "اجرا"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(t(locale, "Help", "راهنما"))}</button>
+    </div>`;
+  return shell(
+    locale,
+    "report-wizard",
+    t(locale, "Report Wizard", "جادوگر گزارش"),
+    `<input type="hidden" name="reportWizardStep" value="${esc(step)}">
+      <input type="hidden" name="reportWizardColumns" value="${esc(draft.columns.join(","))}">
+      <input type="hidden" name="reportWizardModify" value="${esc(draft.modifyReportId ?? "")}">
+      <input type="hidden" name="reportWizardRevision" value="${draft.modifyRevision ?? ""}">
+      ${noCatalogue}
+      <div class="cp-dialog-tabs" role="tablist">${steps}</div>
+      ${panel(
+        "subject",
+        `<fieldset class="cp-dialog-group">
+          <legend>${esc(t(locale, "Subject area", "حوزهٔ موضوعی"))}</legend>
+          <label class="cp-dialog-row"><span>${esc(t(locale, "Subject", "موضوع"))}</span>
+            <select name="reportWizardSubject"${catalogue ? "" : " disabled"}>${subjectOptions}</select>
+          </label>
+          <p class="cp-dialog-note">${esc(t(locale, "The list is the report catalogue the server declares; a subject not served here is not offered.", "این فهرست همان فرهنگ گزارش‌های سرور است؛ موضوعی که سرویس نشود اینجا ارائه نمی‌شود."))}</p>
+        </fieldset>
+        <fieldset class="cp-dialog-group">
+          <legend>${esc(t(locale, "Modify an existing report", "تغییر یک گزارش موجود"))}</legend>
+          <label class="cp-dialog-row"><span>${esc(t(locale, "Report", "گزارش"))}</span>
+            <select name="reportWizardTarget"${(state?.reports ?? []).length ? "" : " disabled"}><option value="">${esc(t(locale, "Create a new report", "ایجاد گزارش جدید"))}</option>${reportOptions}</select>
+          </label>
+          <button type="submit" name="reportWizardAction" value="modify"${(state?.reports ?? []).length ? "" : " disabled aria-disabled=\"true\""}>${esc(t(locale, "Load", "بارگذاری"))}</button>
+          <p class="cp-dialog-note">${esc(t(locale, "Only reports stored in this project are listed, and loading one keeps its revision so a concurrent edit is not overwritten.", "فقط گزارش‌های ذخیره‌شده در این پروژه فهرست می‌شوند و بارگذاری، بازنگری را نگه می‌دارد تا ویرایش هم‌زمان بازنویسی نشود."))}</p>
+        </fieldset>`,
+      )}
+      ${panel(
+        "fields",
+        `<p class="cp-dialog-note">${esc(t(locale, "The order on the right is the order the report prints in; Finish refuses an empty column list, exactly as the server does.", "ترتیب سمت راست همان ترتیب چاپ گزارش است؛ «پایان» فهرست ستون خالی را رد می‌کند، دقیقاً مانند سرور."))}</p>
+          <div class="cp-wizard-columns">
+            <section>
+              <h3>${esc(t(locale, "Available fields", "فیلدهای موجود"))}</h3>
+              <ul class="cp-wizard-list">${availableRows || `<li class="cp-wizard-empty">${esc(t(locale, "Nothing left to add.", "چیزی برای افزودن نمانده."))}</li>`}</ul>
+              <button type="button" data-report-wizard-edit="all"${fields.length ? "" : " disabled"}>${esc(t(locale, "Add all", "افزودن همه"))}</button>
+            </section>
+            <section>
+              <h3>${esc(t(locale, "Report columns", "ستون‌های گزارش"))}</h3>
+              <ol class="cp-wizard-list">${chosenRows || `<li class="cp-wizard-empty">${esc(t(locale, "No column chosen yet.", "هنوز ستونی انتخاب نشده."))}</li>`}</ol>
+              <button type="button" data-report-wizard-edit="none"${draft.columns.length ? "" : " disabled"}>${esc(t(locale, "Remove all", "حذف همه"))}</button>
+            </section>
+          </div>`,
+      )}
+      ${panel(
+        "filter",
+        `<p class="cp-dialog-note">${esc(t(locale, "A bound parameter filters the stored rows at run time. Leaving it on “No filter” stores no binding at all.", "پارامتر بسته‌شده هنگام اجرا سطور ذخیره‌شده را پالایش می‌کند؛ «بدون پالایش» هیچ بسته‌ای ذخیره نمی‌کند."))}</p>
+          ${bindingRows || `<p class="cp-dialog-note">${esc(t(locale, "This subject declares no parameters, so there is nothing to filter.", "این موضوع پارامتری اعلام نکرده، پس چیزی برای پالایش نیست."))}</p>`}`,
+      )}
+      ${panel(
+        "finish",
+        `<fieldset class="cp-dialog-group">
+          <legend>${esc(t(locale, "Report", "گزارش"))}</legend>
+          <label class="cp-dialog-row"><span>${esc(t(locale, "Report ID", "شناسهٔ گزارش"))}</span>
+            <input type="text" name="reportWizardId" value="${esc(draft.reportId)}" maxlength="64"${draft.modifyReportId ? " readonly" : ""}>
+          </label>
+          <label class="cp-dialog-row"><span>${esc(t(locale, "Title", "عنوان"))}</span>
+            <input type="text" name="reportWizardName" value="${esc(draft.name)}" maxlength="200">
+          </label>
+          <label class="cp-dialog-row"><span>${esc(t(locale, "Description", "توضیح"))}</span>
+            <input type="text" name="reportWizardDescription" value="${esc(draft.description)}" maxlength="500">
+          </label>
+        </fieldset>
+        <fieldset class="cp-dialog-group">
+          <legend>${esc(t(locale, "Preview", "پیش‌نمایش"))}</legend>
+          ${state?.error ? `<p class="cp-dialog-error" data-report-wizard-error>${esc(state.error)}</p>` : ""}
+          ${previewBody}
+          ${state?.busy ? `<p class="cp-dialog-note" data-report-wizard-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}
+        </fieldset>
+        <fieldset class="cp-dialog-group">
+          <legend>${esc(t(locale, "Not offered", "ارائه نمی‌شود"))}</legend>
+          ${REPORT_WIZARD_UNEVALUATED.map((entry) => `<p class="cp-dialog-note">${esc(t(locale, entry.en, entry.fa))}</p>`).join("")}
+        </fieldset>`,
+      )}`,
+    false,
+    footer,
+  );
+}
+
+/** Moves the wizard between its prompts without a server round-trip. */
+export function syncReportWizardStep(dialog: HTMLElement | null, step: ReportWizardStep): void {
+  if (!dialog || !isReportWizardStep(step)) return;
+  dialog.querySelectorAll<HTMLElement>("[data-report-wizard-panel]").forEach((panel) => {
+    const name = panel.getAttribute("data-report-wizard-panel");
+    if (name === step) panel.removeAttribute("hidden");
+    else panel.setAttribute("hidden", "");
+  });
+  dialog.querySelectorAll<HTMLElement>("[data-report-wizard-step]").forEach((button) => {
+    const name = button.getAttribute("data-report-wizard-step");
+    const active = name === step;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const field = dialog.querySelector<HTMLInputElement>('input[name="reportWizardStep"]');
+  if (field) field.value = step;
+  const back = dialog.querySelector<HTMLButtonElement>('[data-report-wizard-goto="prev"]');
+  const next = dialog.querySelector<HTMLButtonElement>('[data-report-wizard-goto="next"]');
+  if (back) back.disabled = step === "subject";
+  if (next) next.disabled = step === "finish";
+}
+
+/**
+ * Tools > Report Groups (Help v26 p.16 flyout; dialog p.34616+ of pages.txt).
+ * The dialog renders the stored outline: Add, rename, Delete, the position
+ * arrows and parent choice all write through the group contract. Help's
+ * Cut/Copy/Paste shortcuts between sessions are not offered because the stored
+ * contract has no clipboard; renaming is the double-click affordance Help
+ * names, exposed as an explicit Rename button.
+ */
+export function reportGroupsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.reportGroups;
+  const draft = state?.draft ?? defaultReportGroupsDraft();
+  const groups = state?.groups ?? [];
+  const editing = groups.find((item) => item.groupId === draft.editing) ?? null;
+  const ordered = sortedGroupsForRender(groups);
+  const descendantsOf = (groupId: string, accumulator = new Set<string>([groupId])) => {
+    for (const item of groups) {
+      if (item.parentId && accumulator.has(item.parentId) && !accumulator.has(item.groupId)) {
+        accumulator.add(item.groupId);
+        descendantsOf(groupId, accumulator);
+      }
+    }
+    return accumulator;
+  };
+  const excluded = editing ? descendantsOf(editing.groupId) : new Set<string>();
+  const parentOptions = groups
+    .filter((item) => !excluded.has(item.groupId) && item.groupId !== draft.groupId)
+    .map(
+      (item) =>
+        `<option value="${esc(item.groupId)}"${draft.parentId === item.groupId ? " selected" : ""}>${esc(item.name)}</option>`,
+    )
+    .join("");
+  const rows = ordered
+    .map((group) => {
+      const depth = groupDepth(groups, group.groupId);
+      const indent = "&nbsp;".repeat(depth * 4);
+      const isEditing = draft.editing === group.groupId;
+      return `<tr data-report-group-row="${esc(group.groupId)}"${isEditing ? ' class="is-active"' : ""}>
+        <td>${indent}${esc(group.name)} <span class="cp-dialog-note">(${esc(group.groupId)})</span></td>
+        <td>${esc(String(group.position))}</td>
+        <td class="cp-dialog-actions">
+          <button type="button" data-report-group-edit="${esc(group.groupId)}">${esc(t(locale, "Rename", "تغییر نام"))}</button>
+          <button type="button" data-report-group-move="${esc(group.groupId)}" data-direction="up" aria-label="${esc(t(locale, "Move up", "جابجایی به بالا"))}">▲</button>
+          <button type="button" data-report-group-move="${esc(group.groupId)}" data-direction="down" aria-label="${esc(t(locale, "Move down", "جابجایی به پایین"))}">▼</button>
+          <button type="button" data-report-group-delete="${esc(group.groupId)}"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Delete", "حذف"))}</button>
+        </td>
+      </tr>`;
+    })
+    .join("");
+  const list = rows
+    ? `<table class="cp-dialog-table" data-report-group-list><thead><tr><th>${esc(t(locale, "Group", "گروه"))}</th><th>${esc(t(locale, "Position", "ترتیب"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<p class="cp-dialog-note" data-report-group-empty>${esc(t(locale, "No groups stored yet. Add names the outline below the Reports window rows.", "هنوز گروهی ذخیره نشده است. نام‌ها را برای ساختار زیر ردیف‌های پنجرهٔ گزارش‌ها بیفزایید."))}</p>`;
+  const editingNote = editing
+    ? `<p class="cp-dialog-note" data-report-group-editing>${esc(t(locale, `Editing ${editing.name}. Store the change or cancel.`, `ویرایش ${editing.name}. تغییر را ذخیره کنید یا لغو کنید.`))}</p>`
+    : "";
+  return shell(
+    locale,
+    "report-groups",
+    t(locale, "Report Groups", "گروه‌های گزارش"),
+    `<input type="hidden" name="reportGroupEditing" value="${esc(draft.editing)}">
+      <input type="hidden" name="reportGroupId" value="${esc(draft.groupId)}">
+      ${editingNote}
+      ${list}
+      ${state?.error ? `<p class="cp-dialog-error" data-report-group-error>${esc(state.error)}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-report-group-editor>
+        <legend>${esc(editing ? t(locale, "Edit group", "ویرایش گروه") : t(locale, "Add group", "افزودن گروه"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Group ID", "شناسهٔ گروه"))}</span>
+          <input type="text" name="reportGroupIdDraft" value="${esc(editing ? editing.groupId : draft.groupId)}"${editing ? " readonly" : ""} placeholder="GRP-EXCAVATION">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Name", "نام"))}</span>
+          <input type="text" name="reportGroupName" value="${esc(editing ? editing.name : draft.name)}" placeholder="${esc(t(locale, "Excavation reports", "گزارش‌های عملیات خاکی"))}">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Parent", "والد"))}</span>
+          <select name="reportGroupParent">
+            <option value=""${draft.parentId === "" ? " selected" : ""}>${esc(t(locale, "No parent (top level)", "بدون والد (سطح بالا)"))}</option>
+            ${parentOptions}
+          </select>
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Position", "ترتیب"))}</span>
+          <input type="number" name="reportGroupPosition" min="0" step="1" value="${esc(String(editing ? editing.position : draft.position))}">
+        </label>
+        <div class="cp-dialog-buttons">
+          <button type="submit" class="cp-dialog-primary" name="reportGroupsAction" value="create"${editing || state?.busy ? " disabled" : ""}>${esc(t(locale, "Add", "افزودن"))}</button>
+          <button type="submit" class="cp-dialog-primary" name="reportGroupsAction" value="update"${!editing || state?.busy ? " disabled" : ""}>${esc(t(locale, "Store change", "ذخیرهٔ تغییر"))}</button>
+          <button type="button" data-report-group-cancel-edit${editing ? "" : " hidden"}>${esc(t(locale, "Cancel editing", "لغو ویرایش"))}</button>
+        </div>
+        <p class="cp-dialog-note">${esc(t(locale, "Help allows unlimited levels; a group that still has children cannot be deleted, and a group can never move under its own descendant.", "Help سطوح بی‌نهایت را اجازه می‌دهد؛ گروهی که فرزند دارد حذف نمی‌شود و گروهی هرگز نمی‌تواند زیر فرزند خودش برود."))}</p>
+      </fieldset>
+      ${state?.busy ? `<p class="cp-dialog-note" data-report-group-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+
+/**
+ * Tools > Batch Reports (Help v26 p.16 flyout; dialog p.29445+ of pages.txt).
+ * Help's two lists (batch membership left, report names right) become the
+ * member editor: Assign/Remove are the add/remove buttons and the arrows
+ * reorder the stored sequence. Run loops every member through the real report
+ * engine and shows the per-member outcome, matching the stored contract where
+ * each member produces its own immutable run.
+ */
+export function reportBatchesDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.reportBatches;
+  const draft = state?.draft ?? defaultReportBatchesDraft();
+  const batches = state?.batches ?? [];
+  const reports = state?.reports ?? [];
+  const editing = batches.find((item) => item.batchId === draft.editing) ?? null;
+  const memberIds = new Set(draft.reportIds);
+  const available = reports.filter((item) => !memberIds.has(item.reportId));
+  const reportName = (reportId: string) =>
+    reports.find((item) => item.reportId === reportId)?.name ?? reportId;
+  const batchRows = batches
+    .map(
+      (batch) => `<tr data-report-batch-row="${esc(batch.batchId)}"${draft.editing === batch.batchId ? ' class="is-active"' : ""}>
+        <td>${esc(batch.name)} <span class="cp-dialog-note">(${esc(batch.batchId)})</span></td>
+        <td>${esc(batch.reportIds.map((id) => reportName(id)).join(" → "))}</td>
+        <td>${esc(String(batch.revision))}</td>
+        <td class="cp-dialog-actions">
+          <button type="button" data-report-batch-edit="${esc(batch.batchId)}">${esc(t(locale, "Edit", "ویرایش"))}</button>
+          <button type="button" data-report-batch-run="${esc(batch.batchId)}"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Run", "اجرا"))}</button>
+          <button type="button" data-report-batch-delete="${esc(batch.batchId)}"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Delete", "حذف"))}</button>
+        </td>
+      </tr>`,
+    )
+    .join("");
+  const list = batchRows
+    ? `<table class="cp-dialog-table" data-report-batch-list><thead><tr><th>${esc(t(locale, "Batch", "دسته"))}</th><th>${esc(t(locale, "Reports in order", "گزارش‌ها به‌ترتیب"))}</th><th>${esc(t(locale, "Rev", "بازنگری"))}</th><th></th></tr></thead><tbody>${batchRows}</tbody></table>`
+    : `<p class="cp-dialog-note" data-report-batch-empty>${esc(t(locale, "No batches stored yet.", "هنوز دسته‌ای ذخیره نشده است."))}</p>`;
+  const availableRows = available
+    .map(
+      (item) =>
+        `<li data-report-batch-available="${esc(item.reportId)}"><span>${esc(item.name)} <span class="cp-dialog-note">(${esc(item.reportId)})</span></span>
+          <button type="button" data-report-batch-member-add="${esc(item.reportId)}">${esc(t(locale, "Assign", "انتساب"))}</button></li>`,
+    )
+    .join("");
+  const memberRows = draft.reportIds
+    .map(
+      (id, index) =>
+        `<li class="cp-wizard-field is-chosen" data-report-batch-member="${esc(id)}"><span>${esc(reportName(id))}</span>
+          <button type="button" data-report-batch-member-move="${esc(id)}" data-direction="up"${index === 0 ? " disabled" : ""} aria-label="${esc(t(locale, "Move up", "جابجایی به بالا"))}">▲</button>
+          <button type="button" data-report-batch-member-move="${esc(id)}" data-direction="down"${index === draft.reportIds.length - 1 ? " disabled" : ""} aria-label="${esc(t(locale, "Move down", "جابجایی به پایین"))}">▼</button>
+          <button type="button" data-report-batch-member-remove="${esc(id)}">${esc(t(locale, "Remove", "برداشتن"))}</button></li>`,
+    )
+    .join("");
+  const results = state?.results ?? null;
+  const resultsTable = results
+    ? `<table class="cp-dialog-table" data-report-batch-run-results><thead><tr><th>${esc(t(locale, "Report", "گزارش"))}</th><th>${esc(t(locale, "Outcome", "نتیجه"))}</th><th>${esc(t(locale, "Rows", "سطرها"))}</th></tr></thead><tbody>${results.results
+        .map(
+          (item) =>
+            `<tr><td>${esc(reportName(item.reportId))}</td><td>${
+              item.status === "stored"
+                ? esc(t(locale, `Run ${item.runId} stored`, `اجرا ${item.runId} ذخیره شد`))
+                : esc(t(locale, `Error: ${item.errorCode}`, `خطا: ${item.errorCode}`))
+            }</td><td>${item.rowCount === null ? "—" : esc(String(item.rowCount))}</td></tr>`,
+        )
+        .join("")}</tbody></table>`
+    : "";
+  const reportsLoaded = reports.length > 0;
+  return shell(
+    locale,
+    "report-batches",
+    t(locale, "Batch Reports", "گزارش‌های دسته‌ای"),
+    `<input type="hidden" name="reportBatchEditing" value="${esc(draft.editing)}">
+      <input type="hidden" name="reportBatchMembers" value="${esc(draft.reportIds.join(","))}">
+      ${list}
+      ${resultsTable}
+      ${state?.error ? `<p class="cp-dialog-error" data-report-batch-error>${esc(state.error)}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-report-batch-editor>
+        <legend>${esc(editing ? t(locale, `Edit batch ${editing.batchId}`, `ویرایش دستهٔ ${editing.batchId}`) : t(locale, "Add batch", "افزودن دسته"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Batch ID", "شناسهٔ دسته"))}</span>
+          <input type="text" name="reportBatchId" value="${esc(editing ? editing.batchId : draft.batchId)}"${editing ? " readonly" : ""} placeholder="BAT-MONTHLY">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Name", "نام"))}</span>
+          <input type="text" name="reportBatchName" value="${esc(editing ? editing.name : draft.name)}" placeholder="${esc(t(locale, "Monthly package", "بستهٔ ماهانه"))}">
+        </label>
+        <p class="cp-dialog-note">${esc(t(locale, "Batch members are stored report definitions. Assign from the register list; the arrows set the run order.", "اعضای دسته تعاریف ذخیره‌شدهٔ گزارش‌اند. از فهرست ثبت انتساب دهید؛ پیکان‌ها ترتیب اجرا را تعیین می‌کنند."))}</p>
+        <ul class="cp-wizard-fields">${availableRows || `<li class="cp-dialog-note">${esc(reportsLoaded ? t(locale, "Every register report is already in this batch.", "هر گزارش ثبت در این دسته هست.") : t(locale, "The report register is not loaded yet; close and reopen this dialog to load it.", "ثبت گزارش هنوز بارگذاری نشده؛ این گفت‌وگو را ببندید و دوباره باز کنید."))}</li>`}</ul>
+        <ul class="cp-wizard-fields" data-report-batch-chosen>${memberRows || `<li class="cp-dialog-note">${esc(t(locale, "No members assigned yet.", "هنوز عضوی انتساب نیافته است."))}</li>`}</ul>
+        <div class="cp-dialog-buttons">
+          <button type="submit" class="cp-dialog-primary" name="reportBatchesAction" value="create"${editing || !draft.reportIds.length || !draft.batchId || !draft.name || state?.busy ? " disabled" : ""}>${esc(t(locale, "Add batch", "افزودن دسته"))}</button>
+          <button type="submit" class="cp-dialog-primary" name="reportBatchesAction" value="save"${!editing || !draft.reportIds.length || !draft.name || state?.busy ? " disabled" : ""}>${esc(t(locale, "Store change", "ذخیرهٔ تغییر"))}</button>
+          <button type="button" data-report-batch-cancel-edit${editing ? "" : " hidden"}>${esc(t(locale, "Cancel editing", "لغو ویرایش"))}</button>
+        </div>
+      </fieldset>
+      ${state?.busy ? `<p class="cp-dialog-note" data-report-batch-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+
+/**
+ * Tools > Publish (Help v26 p.16; Publish procedure p.22913-22919, the
+ * "published layouts are a snapshot" warning p.22790-22795). Help's Publish
+ * rows write snapshot HTML of layouts to a project web site served by the P6
+ * EPPM web tier. This deployment exposes no publishing endpoint, so each row
+ * opens one announcement dialog that names what Help promises and what is
+ * genuinely absent, instead of a form that would pretend to publish.
+ */
+export function publishAnnouncementDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  return shell(
+    locale,
+    "publish-announcement",
+    t(locale, "Publish", "انتشار"),
+    `<p class="cp-dialog-note" data-publish-announcement>${esc(
+      t(
+        locale,
+        "Help v26 publishes layouts as a snapshot: Tools > Publish > Project Web Site writes HTML files of the chosen layouts to a project web site, and Publish > Activity Layouts / Tracking Layouts select the layouts whose snapshot is written. Published layouts are not interactive - they are a snapshot of your project.",
+        "Help نسخهٔ ۲۶ چیدمان‌ها را به‌صورت عکس فوری منتشر می‌کند: Tools > Publish > Project Web Site پرونده‌های HTML چیدمان‌های انتخاب‌شده را در وب‌سایت پروژه می‌نویسد و Publish > Activity Layouts / Tracking Layouts چیدمان‌هایی را انتخاب می‌کنند که عکس فوری‌شان نوشته می‌شود. چیدمان منتشرشده تعاملی نیست - عکس فوری پروژهٔ شماست.",
+      ),
+    )}</p>
+    <p class="cp-dialog-error" data-publish-missing>${esc(
+      t(
+        locale,
+        "This Engineering deployment has no publishing endpoint: the snapshot writer and the project web site belong to the EPPM web tier, which is not part of this workspace. Publishing is announced here and not implemented; no file is written.",
+        "این محیط مهندسی هیچ پایانهٔ انتشار ندارد: نویسندهٔ عکس فوری و وب‌سایت پروژه در لایهٔ وب EPPM است که بخشی از این محیط کار نیست. انتشار اینجا اعلام می‌شود و پیاده‌سازی نمی‌شود؛ هیچ پرونده‌ای نوشته نمی‌شود.",
+      ),
+    )}</p>`,
+  );
+}
+
 export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   const { locale, layout } = optionsInput;
   const sortColumns = optionsInput.sortColumns.some((column) => column.id === "wbs")
@@ -1360,6 +1981,11 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     shell(locale, "font-row", t(locale, "Table Font and Row", "قلم و ردیف جدول"), fontRow),
     shell(locale, "user-preferences", t(locale, "User Preferences", "ترجیحات کاربر"), preferences, true),
     shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true),
+    scheduleCheckDialogMarkup(optionsInput),
+    reportWizardDialogMarkup(optionsInput),
+    reportGroupsDialogMarkup(optionsInput),
+    reportBatchesDialogMarkup(optionsInput),
+    publishAnnouncementDialogMarkup(optionsInput),
   ].join("");
 }
 

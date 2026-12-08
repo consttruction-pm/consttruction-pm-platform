@@ -4,7 +4,13 @@ Source of record: the official Version 26 Help (`p6-professional-help.pdf`, 815 
 CUBI product identity rules. Every stage below records what shipped, the evidence that it runs,
 and what is still honestly unavailable.
 
-Branch: `main` @ `66e106a` (Stage G merged as `85e24df`, recorded in `66e106a`). Earlier
+Branch: local `main` — the Document Security step is `ca3473cb4`, with the checkpoint doc commits
+on top of it (`0baddd1a5` and this one) leaving the line 25+ commits ahead of `origin/main`
+(`551f8a3d3`). No push and
+no merge were performed here, so the Administration unit commits (`ae7ebbe4f` … `ca3473cb4`,
+Units 4-6) are local only until the owner merges them. `ca3473cb4` is the Options-tab Document
+Security step (D-606) and the site-list rules (D-607). Before that line: Stage G merged as
+`85e24df`, recorded in `66e106a`. Earlier
 merges: Stage A `e3ce8ef8`, Stage B `b241699b`, Stage C `cb9cc002`, Stage D1 `4d0b5783`, the
 Activities layout selector `71ca85cf`, Stage D2a `9cfd4813`, Stage D2b `f959a7dc`,
 Stage D2c `a9cdc362`, Stage D3a `03d61a39`, Stage D3b `1ba5c9ef`; Stage D3c–G merges are
@@ -1823,8 +1829,42 @@ and the Pages deploy all succeeded on the first run.
   editor, no role-to-user assignment, no custom roles and no per-project grant overrides.
 - Dictionaries are limited to five fixed codes and are not yet used as pickers by the document,
   cost, risk or issue windows; there is no bulk import/export, merge or reordering UI.
-- Financial periods support list and create only: no close/reopen action, no overlapping-period
-  detection across periods, and period boundaries do not gate cost or budget postings.
+- Financial periods list, create, rename and delete: the Period Name column is the only editable
+  field (p. 22), overlapping start and end dates are refused in both stores (pp. 22-23), and a
+  period that still holds past period actual data cannot be deleted (p. 24). p. 24 is written
+  around a selection, so the delete is a selection command end to end: `delete_many` on the
+  service, `delete_batch` on the API, `DELETE /api/projects/{id}/p6/financial-periods` with a
+  `period_ids` body, and the Administration window ticks rows and sends one command — one period
+  with past period actuals keeps every period of the selection, the window repeats that sentence
+  and reads the register back. Batch Create (p. 23) is on
+  both the API and that window — every n weeks, n months or one year, anchored on the chosen Period
+  Ends On weekday or month, refused whole when a period would fall under one week or overlap stored
+  dates, with Period Ends On disabled for a monthly batch the way the dialog disables it. The
+  window also carries the dialog's read-only Last Period End Date (Ch.14) and opens Add on the day
+  after it, seven days long and named by its start date (Ch.14, p. 22); that field is not an input
+  path, and the contract now allows the empty register a project without periods answers with
+  (`minItems: 0` on the read, at least one period still required of a batch answer). There is
+  still no close/reopen action, and period boundaries do not gate cost or budget postings.
+- Financial Period Calendars is a register of the organization, not of one project: printed p. 21
+  gives it Add, the *Financial Period Calendar Name* field and the Default option, p. 22 makes Modify
+  rename the selected row while its dates stay, and Ch. 14 assigns one calendar to the project. Both
+  stores keep it (`p6_financial_period_calendar` plus its assignment table), exactly one row is
+  Default, and the effective read falls back to that default for a project with none assigned
+  (p. 21 step 4). The Administration window carries the Calendars tab over it, and a calendar the
+  project's periods still live in refuses deletion (p. 24). Writes are gated by the privilege p. 24
+  names by title — `global.add_edit_delete_financial_period_calendars` — answered by the same
+  security-profile service the Admin > Users window writes through, so assigning Read-Only really
+  takes the register away. Deployment: `build_project_lifecycle_wsgi_app` now receives
+  `p6_financial_period_calendar_api` from `deployment/production_runtime.py`; until that kwarg
+  existed every `/p6/financial-period-calendar*` route answered `ROUTE_NOT_FOUND` in the deployed
+  app while the window showed the tab, and migration step 35
+  (`project-administration-financial-periods`) creates the period and calendar relations that no
+  recorded step had ever created.
+- The p. 24 calendar refusal is deliberately coarse: `has_periods` answers whether the window's
+  project lists *any* period, because the printed text identifies the calendar as the one "containing
+  the period you want to delete" while periods store no calendar key. The two refusal codes
+  (`FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS` from that check, `FINANCIAL_PERIOD_CALENDAR_IN_USE` for a
+  calendar still assigned to some project) are inferences from the printed rules, not quoted strings.
 - Administration facts are SQLite-only with no Postgres mirror; deleting a dictionary entry hides
   its audit trail from the API, and the history route reads one entry at a time.
 - New labels are inline English/Persian rather than part of the eight-locale dictionary.

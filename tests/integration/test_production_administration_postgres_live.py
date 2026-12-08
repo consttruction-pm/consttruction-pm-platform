@@ -2,7 +2,9 @@
 
 Covers the endpoints the Administration window loads on open:
 ``permission-matrix``, ``preferences`` (read/update), ``dictionaries`` and
-``history``. It also reproduces the production 503 that broke the window: a
+``history``, plus the Security Profiles half of the window: ``privileges`` and
+``security-profiles`` for both scopes, their create/rename/delete write path, the
+``users/<id>/profiles`` assignment and ``security/effective``. It also reproduces the production 503 that broke the window: a
 warm instance's pooled connection is closed by the peer while idle, and the
 next request — the window's first read — used to answer the boundary's generic
 ``503``. The pool now proves an idle connection is alive before reuse, so the
@@ -48,6 +50,7 @@ ORIGIN = "https://cubi.example.test"
 SECRET = "administration-session-secret-0123456789"
 ADMIN_PASSWORD = "admin horse battery staple"
 VIEWER_PASSWORD = "viewer horse battery staple"
+OWNER_PASSWORD = "owner horse battery staple"
 WEB_ROOT = Path(__file__).resolve().parents[2] / "apps" / "web"
 
 
@@ -57,7 +60,13 @@ def _call(runtime, method, path, *, body=None, cookie="", csrf="", headers=None)
     environ: dict[str, object] = {}
     setup_testing_defaults(environ)
     environ["REQUEST_METHOD"] = method
-    environ["PATH_INFO"] = path
+    # A query belongs in QUERY_STRING; leaving it inside PATH_INFO makes the
+    # router match "/preferences?x" as the bare route and silently answer with
+    # the default scope, so a scope-filtered read would look green while it
+    # returned the wrong list.
+    route, marker, query = path.partition("?")
+    environ["PATH_INFO"] = route
+    environ["QUERY_STRING"] = query if marker else ""
     environ["wsgi.url_scheme"] = "https"
     environ["HTTP_ORIGIN"] = ORIGIN
     environ["HTTP_X_FORWARDED_PROTO"] = "https"
@@ -136,17 +145,35 @@ def runtime():
         roles=frozenset({"viewer", "enterprise_viewer"}),
         password_hash=hash_password(VIEWER_PASSWORD),
     )
+    owner = IdentityUser(
+        user_id=f"user-owner-{suffix}",
+        tenant_id=tenant,
+        email=f"owner-{suffix}@example.test",
+        display_name="Owner",
+        roles=frozenset({"global_admin", "project_admin"}),
+        password_hash=hash_password(OWNER_PASSWORD),
+    )
+    # A coarse-role administrator with no global_admin: the legacy role bridge
+    # is what lets it edit the matrix until a profile is actually assigned.
+    elevated = IdentityUser(
+        user_id=f"user-elevated-{suffix}",
+        tenant_id=tenant,
+        email=f"elevated-{suffix}@example.test",
+        display_name="Legacy Admin",
+        roles=frozenset({"project_admin"}),
+        password_hash=hash_password(ADMIN_PASSWORD),
+    )
     connection = instance.pool.acquire()
     try:
         store = PostgresIdentityStore(connection)
-        for user in (admin, viewer):
+        for user in (admin, viewer, owner, elevated):
             store.upsert_user(user)
         connection.execute(
             "INSERT INTO project_lifecycle_projects (tenant_id, project_id, name) "
             "VALUES (%s, %s, %s)",
             (tenant, project, "Administration Project"),
         )
-        for user in (admin, viewer):
+        for user in (admin, viewer, owner, elevated):
             connection.execute(
                 "INSERT INTO project_lifecycle_memberships "
                 "(tenant_id, project_id, user_id) VALUES (%s, %s, %s)",
@@ -162,6 +189,8 @@ def runtime():
         "project": project,
         "admin": admin,
         "viewer": viewer,
+        "owner": owner,
+        "elevated": elevated,
     }
     yield instance
     instance.close()
@@ -318,3 +347,271 @@ def test_dead_pooled_connection_does_not_fail_the_next_window_read(runtime):
     # The dead sockets were replaced, not handed back to the next request.
     live_pids = [idle.info.backend_pid for idle in runtime.pool._idle]
     assert live_pids and not set(live_pids) & set(dead_pids)
+
+
+def test_privilege_catalogue_is_served_on_postgres(runtime):
+    project = runtime.test_ids["project"]
+    cookie, csrf = _login(runtime, runtime.test_ids["owner"], OWNER_PASSWORD)
+    base = f"/api/projects/{project}/administration"
+
+    for scope, expected in (("global", 55), ("project", 44)):
+        status, _, body = _call(
+            runtime, "GET", f"{base}/privileges?scope={scope}", cookie=cookie, csrf=csrf
+        )
+        assert status == 200, body
+        data = json.loads(body)
+        assert data["scope"] == scope
+        assert len(data["privileges"]) == expected
+        assert all(item["scope"] == scope for item in data["privileges"]), scope
+        assert data["contract_version"] == "p6-administration-api.v1"
+        assert data["groups"] and all(isinstance(g, str) and g for g in data["groups"])
+        assert {p["group"] for p in data["privileges"]} == set(data["groups"])
+        assert data["can_edit_security_profiles"] is True
+
+    status, _, body = _call(
+        runtime, "GET", f"{base}/privileges?scope=nonsense", cookie=cookie, csrf=csrf
+    )
+    assert status == 400, body
+    assert json.loads(body)["code"] == "INVALID_PRIVILEGE_SCOPE"
+
+
+def test_security_profiles_matrix_reads_both_scopes_on_postgres(runtime):
+    project = runtime.test_ids["project"]
+    cookie, csrf = _login(runtime, runtime.test_ids["owner"], OWNER_PASSWORD)
+    base = f"/api/projects/{project}/administration"
+
+    for scope, expected in (("global", 55), ("project", 44)):
+        status, _, body = _call(
+            runtime, "GET", f"{base}/privileges?scope={scope}", cookie=cookie, csrf=csrf
+        )
+        assert status == 200, body
+        catalogue = json.loads(body)
+
+        status, _, body = _call(
+            runtime,
+            "GET",
+            f"{base}/security-profiles?scope={scope}",
+            cookie=cookie,
+            csrf=csrf,
+        )
+        assert status == 200, body
+        data = json.loads(body)
+        assert {"contract_version", "scope", "profiles", "privileges", "groups",
+                "can_edit_security_profiles", "can_edit_users", "assigned_profile_ids",
+                "effective_privileges"} <= set(data), sorted(data)
+        assert data["scope"] == scope
+        assert len(data["privileges"]) == expected
+        assert len(data["effective_privileges"]) == expected  # owner invariant
+        # One source for the section ordering, so the two panes cannot disagree.
+        assert data["groups"] == catalogue["groups"]
+        by_name = {p["name"]: p for p in data["profiles"]}
+        superuser = "Admin Superuser" if scope == "global" else "Project Superuser"
+        assert by_name[superuser]["is_builtin"] is True
+        assert by_name[superuser]["editable"] is False
+        assert data["can_edit_security_profiles"] is True
+        assert data["assigned_profile_ids"] == []
+
+    status, _, body = _call(
+        runtime, "GET", f"{base}/security/effective", cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    view = json.loads(body)
+    assert view["protected"] is True
+    assert len(view["effective_privileges"]["global"]) == 55
+
+
+def test_security_profiles_writes_round_trip_on_postgres(runtime):
+    project = runtime.test_ids["project"]
+    cookie, csrf = _login(runtime, runtime.test_ids["owner"], OWNER_PASSWORD)
+    base = f"/api/projects/{project}/administration"
+
+    status, _, body = _call(
+        runtime,
+        "POST",
+        f"{base}/security-profiles",
+        body={
+            "scope": "global",
+            "name": "Secure Codes",
+            "privileges": ["global.add_delete_secure_codes"],
+        },
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    profile = json.loads(body)["profile"]
+    assert profile["privileges"] == [
+        "global.add_delete_secure_codes",
+        "global.assign_secure_codes",
+        "global.edit_secure_codes",
+        "global.view_secure_codes",
+    ]
+    assert profile["revision"] == 1
+    assert profile["editable"] is True
+    profile_id = profile["profile_id"]
+
+    status, _, body = _call(
+        runtime,
+        "PUT",
+        f"{base}/security-profiles/{profile_id}",
+        body={"expected_revision": 1, "name": "Renamed"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    assert json.loads(body)["profile"]["revision"] == 2
+
+    status, _, body = _call(
+        runtime,
+        "PUT",
+        f"{base}/security-profiles/{profile_id}",
+        body={"expected_revision": 1, "name": "Stale"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 409, body
+    assert json.loads(body)["code"] == "REVISION_CONFLICT"
+
+    # The listed view reflects the saved row, so the dialog shows what persisted.
+    status, _, body = _call(
+        runtime,
+        "GET",
+        f"{base}/security-profiles?scope=global",
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    names = [p["name"] for p in json.loads(body)["profiles"]]
+    assert "Renamed" in names
+
+    # p. 61: the shipped superuser profile cannot be deleted.
+    builtins = {
+        p["name"]: p for p in json.loads(body)["profiles"]
+    }
+    status, _, body = _call(
+        runtime,
+        "DELETE",
+        f"{base}/security-profiles/{builtins['Admin Superuser']['profile_id']}",
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 409, body
+    assert json.loads(body)["code"] == "PROFILE_IS_BUILTIN"
+
+    status, _, body = _call(
+        runtime,
+        "POST",
+        f"{base}/security-profiles",
+        body={
+            "scope": "project",
+            "name": "Templates Only",
+            "privileges": ["project.add_edit_delete_template_documents"],
+        },
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 400, body
+    refused = json.loads(body)
+    assert refused["code"] == "PRIVILEGE_PREREQUISITE_MISSING"
+    assert refused["details"]["privileges"] == [
+        {
+            "privilege": "project.add_edit_delete_template_documents",
+            "requires": ["project.add_edit_delete_documents"],
+        }
+    ]
+
+    status, _, body = _call(
+        runtime,
+        "DELETE",
+        f"{base}/security-profiles/{profile_id}",
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    assert json.loads(body)["deleted"] == profile_id
+
+
+def test_viewer_reads_the_matrix_but_cannot_write_on_postgres(runtime):
+    project = runtime.test_ids["project"]
+    cookie, csrf = _login(runtime, runtime.test_ids["viewer"], VIEWER_PASSWORD)
+    base = f"/api/projects/{project}/administration"
+
+    status, _, body = _call(
+        runtime,
+        "GET",
+        f"{base}/security-profiles?scope=global",
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 200, body
+    data = json.loads(body)
+    assert data["can_edit_security_profiles"] is False
+    assert data["effective_privileges"] == []
+
+    status, _, body = _call(
+        runtime,
+        "POST",
+        f"{base}/security-profiles",
+        body={"scope": "global", "name": "Not Allowed", "privileges": []},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 403, body
+    assert json.loads(body)["code"] == "ADMIN_PERMISSION_DENIED"
+
+
+def test_assigned_profile_replaces_the_role_bridge_on_postgres(runtime):
+    """The stored matrix is applied on PostgreSQL, not just persisted.
+
+    ``administration_api.security_write_allowed`` (844-848) lets a coarse
+    ``project_admin`` edit the matrix only while no global profile is assigned.
+    Assigning the shipped Read Only profile has to take that away, which is the
+    difference between a matrix that is stored and one that is enforced.
+    """
+
+    project = runtime.test_ids["project"]
+    target = runtime.test_ids["elevated"]
+    owner_cookie, owner_csrf = _login(runtime, runtime.test_ids["owner"], OWNER_PASSWORD)
+    cookie, csrf = _login(runtime, target, ADMIN_PASSWORD)
+    base = f"/api/projects/{project}/administration"
+
+    status, _, body = _call(
+        runtime, "GET", f"{base}/security-profiles?scope=global", cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    before = json.loads(body)
+    assert before["can_edit_security_profiles"] is True
+    assert before["effective_privileges"] == []
+    read_only = next(
+        profile["profile_id"] for profile in before["profiles"]
+        if profile["name"] == "Read Only"
+    )
+
+    status, _, body = _call(
+        runtime,
+        "PUT",
+        f"{base}/users/{target.user_id}/profiles",
+        body={"scope": "global", "profile_id": read_only},
+        cookie=owner_cookie,
+        csrf=owner_csrf,
+    )
+    assert status == 200, body
+
+    status, _, body = _call(
+        runtime, "GET", f"{base}/security-profiles?scope=global", cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    after = json.loads(body)
+    assert after["assigned_profile_ids"] == [read_only]
+    assert after["can_edit_security_profiles"] is False
+    assert after["effective_privileges"] == []
+
+    status, _, body = _call(
+        runtime,
+        "POST",
+        f"{base}/security-profiles",
+        body={"scope": "global", "name": "Too Late", "privileges": []},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 403, body
+    assert json.loads(body)["code"] == "ADMIN_PERMISSION_DENIED"

@@ -67,17 +67,17 @@ Rule: a dialog may be built before its backend, but it must state its implementa
 
 | Dialog | Controls | Status |
 | --- | --- | --- |
-| Users | User list, roles, project access | Missing |
-| Security Profiles | Profiles, privileges | Missing |
-| Admin Preferences | Defaults, help location, numbering | Missing |
-| Admin Categories | Category/value dictionaries | Missing |
-| Currencies | Currency, symbol, decimals, base flag | Missing |
-| Financial Period Calendars | Period calendar, start/end, generate periods | Missing |
+| Users | User list, roles, project access | Partial (shipped as the `users` tab of the Administration window: General / Contact / Global Access / Project Access / Module Access fields with Add, Delete, Password and the count panel - apps/web/src/workspace-administration.ts renderUsers, src/construction_pm/user_directory.py, tests/test_user_directory_v26.py; PR #2279). Absent: the LDAP domain import (G57530-01 pp.73-74) and OBS responsible-manager assignment (p.59 step 5, p.75 step 4). |
+| Security Profiles | Profiles, privileges | Implemented (`security` tab: global and project profiles created, edited and deleted against the 55 + 44 privilege catalogue with the locked Admin/Project Superuser profiles - src/construction_pm/security_profiles.py, tests/test_security_profiles_v26.py, PR #2277). The old “editing a profile is missing” note was superseded by that PR. |
+| Admin Preferences | Defaults, help location, numbering | Partial (`preferences` tab stores currency, view currency, unit of measure, date system, decimal places, fiscal-year start, WBS category name and the password-policy flag - src/construction_pm/administration_persistence.py PREFERENCE_DEFAULTS, tests/test_administration_api.py). Absent: the Online Help location, ID-length maxima, global code separator, week start day and industry type (Chapter 12 GAP rows). |
+| Admin Categories | Category/value dictionaries | Implemented (`dictionaries` tab over ten dictionary codes - baseline type, cost, risk, issue, document type/status, expense, notebook topic, unit of measure, WBS category - apps/web/src/workspace-administration.ts ADMIN_DICTIONARY_CODES, tests/test_admin_categories_v26.py, tests/test_administration_api.py). Missing half: tab ordering and rename propagation. |
+| Currencies | Currency, symbol, decimals, base flag | Implemented (currency dictionary with the General and Appearance fields of G57530-01 §6 pp.52-53, one base row, view-currency selection and conversion - src/construction_pm/administration_api.py:385-528, src/construction_pm/administration_application.py:570-760, tests/test_admin_currencies_v26.py, PR #2280). |
+| Financial Period Calendars | Period calendar, start/end, generate periods | Partial (period register lists, reads and creates periods over `/p6/financial-periods`, gated by `global.add_edit_delete_financial_period_calendars` - src/construction_pm/http/project_lifecycle_routes.py, tests/test_p6_financial_period_api.py). Absent: batch create and delete (G57530-01 pp.56-57). |
 | Business Domains / Portfolios | Tree/list, add/edit/delete | Missing |
 | Calendars | Calendar list, workweek, shifts, holidays, exceptions | Partial (holidays only) |
 | Codes (activity/resource/role/project) | Dictionary tree, values, colours | Missing |
-| UDFs | Subject, data type, formula, values | Missing |
-| Cost Accounts / Funding Sources | Dictionary trees | Missing |
+| UDFs | Subject, data type, formula, values | Partial (`udfs` tab over the P6 UDF definition registry and per-record values - `POST/GET /p6/udfs/<registry>`, src/construction_pm/p6_user_defined_fields_repository.py, src/construction_pm/p6_udf_value_api.py). Absent: the formula column of Help's UDF dialog. |
+| Cost Accounts / Funding Sources | Dictionary trees | Partial (hierarchical cost-account dictionary over `/p6/cost-accounts` with parent_account_id, plus funding-source list/create/update in the budget API - src/construction_pm/p6_cost_account_api.py, src/construction_pm/budget_api.py:199-250). Absent: cost-account update/delete. |
 | Resource Shifts / Curves | Shift windows, curve points | Missing |
 
 ## Cross-dialog rules
