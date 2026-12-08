@@ -1,8 +1,8 @@
-tested code SHA: d290b0ff6b8e99e7c21220a4cbe46ced266b872d
-witness run: 2026-12-08T06:00:13+03:30
+tested code SHA: 6b8fd5db6eb575150ea32667693eae5273e26fc9
+witness run: 2026-12-08T07:08:28+03:30
 
 python: 3.11.4  cwd: C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl
-package path: ['C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-impl\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-v26-queue-2\\src\\construction_pm']
+package path: ['C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-impl\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-impl\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-v26-queue-2\\src\\construction_pm']
 import origin: construction_pm.schedule_evaluator <- C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl\src\construction_pm\schedule_evaluator.py
 import origin: construction_pm.http.leveling_log_routes <- C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl\src\construction_pm\http\leveling_log_routes.py
 

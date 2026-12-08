@@ -8,21 +8,24 @@ read-only first. This document is that report.
 
 ## Where the engine actually lives
 
-`src/construction_pm/scenario_diff.py` is **not on `main`** and not in line 3's tree. It exists on
-`feat/line2-scenario-2026-12-07` (tip `9e0f36ca5`, merged as `9c947991a` "Line 2: scenario service —
-reflections, difference runs, merge with CAS (#2287)"), together with:
+`src/construction_pm/scenario_diff.py` reached `main` through PR **#2287** (`9c947991a`, "Line 2:
+scenario service — reflections, difference runs, merge with CAS"), which this branch now carries:
+`origin/main` @ `57eaa9802` was merged in as `6b8fd5db6`, so the Comparisons stage does **not** have to
+wait for a vendored copy. What the merge brought into line 3's tree:
 
 | Path | Role |
 | --- | --- |
 | `src/construction_pm/scenario_diff.py` | 1371 lines; `DIFF_SERVICE_VERSION = "scenario-diff.v1"`, `ScenarioDifferenceService`, `FieldDifference`, `EntityDifference` |
 | `src/construction_pm/scenario_api.py` | scenario service |
 | `src/construction_pm/scenario_merge.py`, `scenario_repository.py` | merge with CAS, run store |
-| `src/construction_pm/http/scenario_routes.py` | 348 lines; line 2's HTTP family |
+| `src/construction_pm/http/scenario_routes.py` | 348 lines; the transport under `/api/projects/{reflection}/scenario…` — the difference grid, the apply, and the log of a previous merge |
 | `tests/test_scenario_diff.py`, `test_scenario_http_routes.py`, `test_scenario_service.py`, `test_scenario_merge*.py`, `tests/test_scenario_postgres_runs.py` | its own suites |
 
-Consequence for the Comparisons package: line 3 cannot import the engine until that branch's commit is
-on `main`. Building the window against a copy would fork the contract, which is exactly what CUBI-003
-forbids. So this stage waits for the owner's P2 SHA, as instructed.
+The transport is a middleware in front of the lifecycle app rather than an edit to the shared route
+table, resolves the session from the same `cp_session` cookie, and holds no authorization logic of its
+own: every refusal reaches an HTTP caller with the code the library raised (DEC-010). That is the
+surface the Comparisons window must consume — line 3 adds a window, not a second comparison endpoint.
+
 
 ## Drift since the reference SHA `cd3afbbd4`
 
@@ -44,6 +47,10 @@ What did **not** change: `DIFF_SERVICE_VERSION` stays `scenario-diff.v1`; the st
 `wbs_milestones`, `activities`, `relationships`) and the group-by modes (`activity`, `subject_area`)
 are identical, as are the sizes of the result dataclasses' section of the file (1371 lines at both
 refs). The engine's public surface is unchanged; only how it resolves the acting session moved.
+
+Blob identity for the record: `cd3afbbd4:src/construction_pm/scenario_diff.py` = `e03f9bd23…`, the
+version now in this branch = `9a464bead…`. Line 3 builds against the latter, and any further move of
+that blob is line 2's to report, not line 3's to patch.
 
 ## What line 3 will therefore do, and not do
 

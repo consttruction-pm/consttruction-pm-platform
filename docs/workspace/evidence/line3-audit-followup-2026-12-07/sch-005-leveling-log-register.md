@@ -136,6 +136,36 @@ in them returns nothing — and none of the six failures touches a file in this 
 has no SCH-005-related failure; the residual Linux-only coverage is the 11 `resource`-blocked
 scheduling files, which CI runs and this host cannot.
 
+## Re-gate on the merged tree (`6b8fd5db6`)
+
+`origin/main` was merged into this branch (merge commit `6b8fd5db6eb575150ea32667693eae5273e26fc9`,
+which carries Line 2's scenario engine `#2287`), so the whole gate was repeated on that tree rather
+than reusing the pre-merge numbers:
+
+| Gate on `6b8fd5db6` | Command | Result |
+| --- | --- | --- |
+| CI-equivalent full suite | `py -3 -m pytest -q` + the same 11 `--ignore` flags | **6260 passed, 315 skipped, 3 failed, 17 subtests passed** in 59m52s, Python 3.11.4 |
+| Every suite this branch owns (SCH-005 + TRK-002 + UTIL-001) | `PYTHONPATH=src py -3 -m pytest -q tests/test_leveling_log_*.py tests/test_tracking_layout_*.py tests/test_global_change_*.py` | **267 passed** in 41.60s |
+| SCH-005 live witness | `PYTHONPATH=src py -3 docs/…/sch-005-live-witness.py` | exit 0; body byte-identical to the `d290b0ff6` run — same run identity `2f15ab6e…e28b`, same `log_id ll-0fe74a76d28a5589`, same dates, same four 409s. Only the SHA header and the duplicated `__path__` entry differ. |
+
+The three failures are the same three node IDs as before the merge; the `import resource` ones stayed
+out of the run because their 11 files are `--ignore`d. Two were re-run alone at this head to keep the
+cause in fresh output rather than in a claim:
+
+- `test_deployment_database_is_scoped_to_the_deployment`: `assert False` against
+  `'\tmp\cubi-preview-cubi-a.example.vercel.app.sqlite3' = str(WindowsPath('/tmp/cubi-preview-…'))` —
+  the value is right, only `WindowsPath.__str__` renders the separators.
+- `test_recorded_hashes_match_the_committed_pages_txt` (`engineering-v26`): the on-disk file hashes to
+  `5cd68317…`, and the *same bytes* with CRLF folded to LF hash to `6977137f…`, which is both the
+  recorded expectation and `sha256(git show HEAD:docs/reference/help/engineering-v26/pages.txt)`.
+  `core.autocrlf=true` on this clone rewrites the checkout; the committed corpus is unchanged.
+
+`git diff --name-only origin/main...HEAD` contains none of `tests/test_v26_reference_reproduction.py`,
+`tests/test_vercel_preview_runtime.py`, `src/construction_pm/preview/` or `docs/reference/`, so the
+three residuals cannot be caused by this branch. Merge therefore rests on local green: every gate this
+branch can run on this host passed on the merged tree, and the two unreproducible gates are named above
+(POSIX-only `resource` coverage is Linux/CI-only).
+
 ## Matrix consequence
 
 SCH-005 moves from **NOT_AUDITED** to *implemented with a real, re-runnable witness*: the log object,
