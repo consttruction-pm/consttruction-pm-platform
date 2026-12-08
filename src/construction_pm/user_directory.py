@@ -288,6 +288,19 @@ class UserDirectoryStore:
         self.connection = connection
         self.dialect = dialect
 
+    def _flag(self, value: Any) -> Any:
+        """Render a boolean for the ``identity_users.active`` column of this dialect.
+
+        ``active`` is BOOLEAN on PostgreSQL (identity_session.py) and INTEGER on
+        the SQLite preview file, so a bare 1 binds happily on one and is refused
+        by the other. Booleans bind as integers in SQLite, so this changes only
+        what PostgreSQL receives.
+        """
+
+        if self.dialect == "postgres":
+            return bool(value)
+        return 1 if value else 0
+
     def _sql(self, statement: str) -> str:
         if self.dialect == "sqlite":
             return statement
@@ -364,7 +377,7 @@ class UserDirectoryStore:
             params += [needle, needle]
         if status in STATUSES:
             sql.append("  AND u.active = ?")
-            params.append(1 if status == "active" else 0)
+            params.append(self._flag(status == "active"))
         if module_key in MODULE_KEYS:
             # A user with no stored row holds nothing, so the join has to be
             # explicit rather than trusting the effective view.
@@ -507,7 +520,7 @@ class UserDirectoryStore:
             "SELECT m.module_key, u.username FROM user_module_access m"
             " JOIN identity_users u ON u.tenant_id = m.tenant_id AND u.user_id = m.user_id"
             " WHERE m.tenant_id = ? AND m.granted = 1 AND u.active = ?",
-            (tenant_id, 1),
+            (tenant_id, self._flag(True)),
         )
         for module_key, login_name in rows:
             if str(module_key) in out:
@@ -541,7 +554,7 @@ class UserDirectoryStore:
                 json.dumps(["viewer"], separators=(",", ":")),
                 password_hash,
                 login_name,
-                1,
+                self._flag(True),
                 stamp,
                 stamp,
             ),
@@ -555,10 +568,15 @@ class UserDirectoryStore:
     ) -> None:
         if not fields:
             return
-        columns = ", ".join(f"{name} = ?" for name in fields)
+        values = dict(fields)
+        if "active" in values:
+            # The service speaks in 1/0 because that is what the preview file
+            # stores; PostgreSQL needs the boolean itself.
+            values["active"] = self._flag(values["active"])
+        columns = ", ".join(f"{name} = ?" for name in values)
         self._execute(
             f"UPDATE identity_users SET {columns} WHERE tenant_id = ? AND user_id = ?",
-            (*fields.values(), tenant_id, user_id),
+            (*values.values(), tenant_id, user_id),
         )
 
     def set_password_hash(

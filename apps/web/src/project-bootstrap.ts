@@ -353,6 +353,22 @@ export class ProjectBootstrap {
     return this.sharedReferenceProjects;
   }
 
+  /**
+   * Re-reads the session's project register from the server. The Projects
+   * window renders this list, so a newly created scenario reflection appears
+   * there only after the register is refreshed. No tab or context changes;
+   * the caller re-renders with openableProjects() when this resolves.
+   */
+  async refreshProjects(): Promise<readonly ProjectSummary[]> {
+    const listed = await this.dependencies.sessionApi.listProjects();
+    if (listed.ok) this.projects = listed.data.projects;
+    if (this.dependencies.sessionApi.listSharedProjects) {
+      const shared = await this.dependencies.sessionApi.listSharedProjects();
+      if (shared.ok) this.sharedReferenceProjects = shared.data.projects;
+    }
+    return this.projects;
+  }
+
   /** Open project tabs in the user's order; the active tab is the current context. */
   projectTabs(): ProjectTabState {
     return { open: [...this.tabs.open], active: this.tabs.active };

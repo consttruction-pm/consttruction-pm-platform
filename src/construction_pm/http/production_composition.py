@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from typing import Callable, Mapping
 
 from construction_pm.application.authorization import AuthorizationContext, AuthorizationPolicy
@@ -128,6 +129,136 @@ from construction_pm.scheduling_job_lifecycle import (
     SchedulingJobService,
 )
 from construction_pm.scheduling_job_runner import SchedulingEngineJobRunner
+from construction_pm.global_change_api import GlobalChangeService
+from construction_pm.global_change_persistence import (
+    ActivityMasterProjectRevisionSource,
+    SQLiteGlobalChangeStore,
+)
+from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
+from construction_pm.tracking_layout_api import TrackingLayoutService
+from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
+from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
+
+
+def _build_global_change_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> GlobalChangeHttpRoutes | None:
+    """Mount the Global Change window, or not at all.
+
+    The preview/apply service needs the authoritative Activity Master store and
+    a transactional preview/run store on the same connection. Only the SQLite
+    repository of this slice provides that, so a deployment wired with some other
+    activity repository gets ``None`` here: the routes are absent and answer 404
+    through the lifecycle router, instead of a window that pretends a bulk change
+    was applied. The PostgreSQL store is a separate package and is not claimed.
+
+    Creating the tables at composition time mirrors ``SQLiteActivityMasterRepository``,
+    which also builds its own schema; ``initialize`` is ``IF NOT EXISTS``, so a
+    restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteGlobalChangeStore(connection)
+    store.initialize()
+    service = GlobalChangeService(
+        activities=activities,
+        store=store,
+        revisions=ActivityMasterProjectRevisionSource(connection),
+        clock=clock,
+    )
+    return GlobalChangeHttpRoutes(
+        service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_tracking_layout_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> TrackingLayoutHttpRoutes | None:
+    """Mount the tracking-layout register, or not at all.
+
+    A saved layout is a persisted document, so the family needs the same
+    transactional SQLite connection the activity master uses. A deployment wired
+    with some other activity repository gets ``None`` here: the routes are absent
+    and answer 404 through the lifecycle router, rather than pretending a layout
+    was saved. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteTrackingLayoutStore(connection)
+    store.initialize()
+    return TrackingLayoutHttpRoutes(
+        service=TrackingLayoutService(
+            store=store, clock=clock, audit_recorder=audit_recorder
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_leveling_log_service(
+    *,
+    activities: ActivityMasterRepository | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> LevelingLogService | None:
+    """The leveling register's service, or ``None`` when the deployment has no SQLite.
+
+    Like the tracking-layout register, a recorded leveling run is a persisted document,
+    so it joins the same transactional connection the activity master uses. Returning
+    ``None`` is a real answer: the provider then runs with no recorder, the schedule
+    behaves exactly as it did before SCH-005, and the log routes are absent.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteLevelingLogStore(connection)
+    store.initialize()
+    return LevelingLogService(
+        store=store, clock=clock, audit_recorder=audit_recorder
+    )
+
+
+def _build_leveling_log_routes(
+    *,
+    service: LevelingLogService | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> LevelingLogHttpRoutes | None:
+    if service is None:
+        return None
+    return LevelingLogHttpRoutes(
+        service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
 
 
 def build_project_lifecycle_wsgi_app(
@@ -285,12 +416,22 @@ def build_project_lifecycle_wsgi_app(
             calendar_work_hours_repository=resource_calendar_work_hours_repository,
             time_periods_policy=time_periods_policy,
         )
+    # Built before the provider: the leveling log is written by the calculation
+    # itself, so the register has to exist by the time a leveled schedule runs.
+    leveling_log_service = _build_leveling_log_service(
+        activities=activity_master_repository,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=snapshot_repository,
         calendar_registry_factory=calendar_registry_factory,
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        leveling_recorder=(
+            None if leveling_log_service is None else leveling_log_service.sink
+        ),
     )
     schedule_query_api = ScheduleQueryAPI(
         ScheduleQueryApplicationService(
@@ -451,6 +592,27 @@ def build_project_lifecycle_wsgi_app(
             ),
             authorization_policy=authorization_policy,
         )
+    global_change_routes = _build_global_change_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    tracking_layout_routes = _build_tracking_layout_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    leveling_log_routes = _build_leveling_log_routes(
+        service=leveling_log_service,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -521,7 +683,16 @@ def build_project_lifecycle_wsgi_app(
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
     )
-    app: object = ProjectLifecycleWsgiApp(routes)
+    app: object = ProjectLifecycleWsgiApp(
+        routes,
+        # Additive mount: each family answers only its own namespace, so every
+        # other path still reaches the unchanged lifecycle router.
+        extra_routes=tuple(
+            family
+            for family in (global_change_routes, tracking_layout_routes, leveling_log_routes)
+            if family is not None
+        ),
+    )
     if knowledge_database:
         # Mounted in front of the lifecycle application: the middleware answers
         # only /api/knowledge* and /api/projects/{id}/knowledge and delegates

@@ -667,3 +667,134 @@ def test_directory_user_reports_owner_state_from_its_roles() -> None:
         status="active", roles=frozenset({"viewer"}),
     )
     assert plain.is_platform_owner is False
+
+
+class _RecordingCursor:
+    def fetchall(self) -> list:
+        return []
+
+    def fetchone(self):
+        return None
+
+
+class _RecordingConnection:
+    """Captures the statement and parameters so a dialect can be read, not run.
+
+    ``identity_users.active`` is BOOLEAN under PostgreSQL
+    (``construction_pm/identity_session.py``) and INTEGER under the SQLite
+    preview file. The production Administration window answered
+    ``ADMIN_REQUEST_INVALID`` to every list and create call because the directory
+    store bound bare ``1`` against that column, and PostgreSQL refuses
+    ``boolean = integer`` long before the route can say anything useful - the
+    collapse D-610 in ``docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`` already
+    records how the route group hides such a database error.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, tuple]] = []
+
+    def execute(self, statement, params=()):
+        self.calls.append((statement, tuple(params)))
+        return _RecordingCursor()
+
+    def commit(self) -> None:
+        return None
+
+    def rollback(self) -> None:
+        return None
+
+
+def _active_binding(statement: str, params: tuple):
+    """The value bound for ``identity_users.active`` in one captured statement.
+
+    Handles both shapes the store emits: an ``active = <placeholder>`` predicate
+    and an insert that lists the column and passes it positionally.
+    """
+
+    marker = "%s" if "%s" in statement else "?"
+    predicate = f"active = {marker}"
+    if predicate in statement:
+        index = statement[: statement.find(predicate)].count(marker)
+        return params[index]
+    columns = statement.split("VALUES", 1)[0].split("(", 1)[1].split(")")[0]
+    names = [name.strip() for name in columns.split(",")]
+    return params[names.index("active")]
+
+
+def _directory_calls(dialect: str) -> list[tuple[str, tuple]]:
+    connection = _RecordingConnection()
+    store = UserDirectoryStore(connection, dialect=dialect)
+    store.select_users("tenant-dialect", status="active")
+    store.select_users("tenant-dialect", status="inactive")
+    store.count_by_module("tenant-dialect")
+    store.insert_account(
+        user_id="u-dialect",
+        tenant_id="tenant-dialect",
+        login_name="dialect.user",
+        personal_name="Dialect User",
+        email="dialect.user@example.test",
+        password_hash="hash",
+        when=datetime(2026, 12, 8, tzinfo=timezone.utc),
+    )
+    store.update_account("tenant-dialect", "u-dialect", {"active": 1})
+    store.update_account("tenant-dialect", "u-dialect", {"active": 0})
+    return connection.calls
+
+
+def test_the_postgres_dialect_binds_the_active_column_as_a_boolean() -> None:
+    """Every active-typed statement PostgreSQL receives must send a bool.
+
+    This is the regression the live file proves end to end, asserted here so it
+    cannot come back without a database in the loop.
+    """
+
+    calls = _directory_calls("postgres")
+    statements = [statement for statement, _ in calls]
+    assert all("%s" in statement for statement in statements), statements
+    touched = [
+        (statement, params)
+        for statement, params in calls
+        if "active" in statement
+    ]
+    assert touched, "the fixture stopped exercising the active column"
+    for statement, params in touched:
+        bound = _active_binding(statement, params)
+        assert bound is True or bound is False, (statement, params, bound)
+
+
+def test_the_sqlite_preview_dialect_still_binds_integers() -> None:
+    """The preview file is unchanged: 1 and 0, exactly as before the fix."""
+
+    calls = _directory_calls("sqlite")
+    statements = [statement for statement, _ in calls]
+    assert all("%s" not in statement for statement in statements), statements
+    bounds = [
+        _active_binding(statement, params)
+        for statement, params in calls
+        if "active" in statement
+    ]
+    assert bounds, "the fixture stopped exercising the active column"
+    for bound in bounds:
+        assert isinstance(bound, int) and not isinstance(bound, bool), bound
+    assert bounds.count(1) >= 3 and bounds.count(0) >= 2, bounds
+
+
+def test_the_status_filter_and_the_count_panel_agree_on_the_active_shape() -> None:
+    """The two reads the Users window makes on open carry the same typed flag.
+
+    The filter row (p. 58, the Status combo) and the Count dialog (p. 74) both
+    narrow on the active column, so a fix that reached only one of them would
+    still leave the window half broken.
+    """
+
+    calls = _directory_calls("postgres")
+    listed = next(
+        (statement, params) for statement, params in calls
+        if "FROM identity_users u" in statement
+    )
+    counted = next(
+        (statement, params) for statement, params in calls
+        if "FROM user_module_access m" in statement
+    )
+    assert _active_binding(*listed) is True, listed
+    assert _active_binding(*counted) is True, counted

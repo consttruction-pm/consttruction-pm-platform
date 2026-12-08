@@ -39,6 +39,133 @@ downgrade, and so the Preview functional evidence rows are graded against a rest
 session (checklist item 4 already requires a management session, never
 `GLOBAL_ADMIN`).
 
+### V-2 (DR-5) — The 76/77 topic counts are void; the audit basis is 974 topic rows and 145 vote rows (owner ruling, 2026-12-08)
+
+Any figure that said the v26 parity audit covers 76 or 77 topics is **void** and must
+not be repeated in a report, a PR body, or a matrix row. The pair came from an early
+draft of this line's status notes, before the corpus was expanded; no committed file
+carries it, so nothing in the repository has to be rewritten to retire it — the number
+is retired here instead.
+
+The basis for every coverage percentage on this line is the two committed artifacts
+themselves, and both counts are reproducible from them:
+
+| Artifact | Count | How to re-check |
+| --- | --- | --- |
+| `tools/v26-help-parity-audit/help-coverage-matrix.tsv` | **974** topic rows (975 lines minus the header) | drop the header, count non-empty rows |
+| `tools/v26-help-parity-audit/help-topic-verdicts.tsv` | **145** vote rows (146 lines minus the header) | same |
+
+Splitting each file on its own line terminator and dropping the header gives the two
+numbers.
+
+The 974 rows decompose as 206 `AUDITED_ROW`, 704 `AREA_REVIEWED` and 64
+`OUT_OF_SCOPE`, over 13 numbered `help_chapter` values and 109 distinct
+`help_section` values, with 957 distinct `help_title` values.
+
+**The third figure in the working brief — 30 chapters — is not reproducible from the
+committed artifacts and is therefore not adopted here as a denominator.** What the
+repository actually carries is 13 chapters and 109 sections in the matrix's own
+columns, and 16 and 11 top-level outline entries for the two binding guides
+(`tools/help_pdf_lookup.py chapters --doc engineering-v26` and `--doc
+administration-v26`). Until a source for 30 is produced, coverage is stated per
+chapter and per section as those columns name them, never as "x of 30 chapters".
+
+Status: standing rule. Consequence for this line: a report that leads with a topic
+count leads with 974 and 145, and a reviewer can recompute both with two `wc`-style
+reads of the committed TSVs.
+
+### V-3 (DR-6) — "Permission Matrix" is CUBI naming; no Help claim attaches to the name (owner ruling, 2026-12-08)
+
+The Administration window's privilege grid is called **Permission Matrix** in CUBI
+(`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:335`
+`cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
+ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
+matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
+`docs/reference/help/engineering-v26/pages.txt`.
+
+What the Help does say, and what the tab is really the implementation of, is privileges
+and security profiles. G57530-01's own table of contents prints the sections **Global
+Privilege Definitions (P6 Professional Only)** and **Project Privilege Definitions (P6
+Professional Only)** (`administration-v26/pages.txt:251` and `:259`, whose TOC page
+column reads 10 and 11), and the body defines the object at
+`administration-v26/pages.txt:2877-2881` — the block closes on the chapter footer
+`Page 1 of 21` at `:2906` — in words that name no matrix: "Security profiles are
+collections of privileges that determine what a user assigned that security profile will
+or will not be allowed to do in P6 Professional. Users you create will not have access to
+any projects or features until you assign them a security profile." (The sentence is
+wrapped across lines in the text layer, so grep one clause, not the whole quote.)
+
+Status: standing rule. Consequence for every row this line writes: no matrix row, test
+docstring, PR body, or UI string may cite a Help page as the source of the phrase
+"Permission Matrix", and none may claim that the Help shows a matrix-shaped grid. A row
+about this tab is graded on the privileges it exposes and enforces — the p. 66
+catalogue, the Admin Superuser notes, and the profile rules — and says so in those
+Help terms. The CUBI label stays, because renaming a shipped control is a product
+change, not an audit finding.
+
+### V-4 (DR-7) — A green test witnesses its own capability and scope, never a whole matrix row (owner ruling, 2026-12-08)
+
+Stated by the owner as a standing rule, and applied to everything this line records:
+
+> هر تست سبز یا شاهد مرورگر فقط همان قابلیت و همان دامنه را تأیید می‌کند، نه کل ردیف‌های
+> ماتریس؛ هیچ ردیفی فراتر از شاهد ارتقا نده و دامنهٔ هر شاهد را کنارش بنویس.
+
+Three consequences bind every row this line writes.
+
+**One witness, one capability.** A passing test confirms the behaviour that test
+executes - the named route, the named write, the named column - and nothing that
+merely shares a tab, a window or a chapter with it. `test_directory_writes_reach_the_live_postgres_rows`
+proves that an account created over HTTP lands in `identity_users` with the default
+global profile; it says nothing about the Users toolbar button, the keyboard route, or
+the Resource Access tab, and those stay exactly as they were graded.
+
+**No row is upgraded past its witness.** On 2026-12-08 no value in the `coverage`
+column of `docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv` changed: the
+day's evidence went into `audit_evidence` with an explicit `SCOPE:` clause, and
+`next_action` names what is still unwitnessed. Rows sitting on `AREA_REVIEWED` stay
+there even where a row-level test now exists, because the Help procedure on those rows
+also describes dialog behaviour that no witness in this repository executes. A label may
+change only when a witness covers the procedure that row names, on every surface the
+row's verdict depends on.
+
+**Scope is written beside the evidence, not in a report elsewhere.** Each appended
+clause states which surface it measured (HTTP route, SQL row, WSGI status line,
+statement binding) and which it did not (browser control, print/export, another tab of
+the same window).
+
+The witnesses attached on 2026-12-08, all on the merged head of PR #2290
+(squash `926a97ebe4487cb40a415d7059242a1757f93de3`), with the coordinates re-read from
+that head rather than from the working notes:
+
+| Witness | File:line | Exact claim proved | Surface it does not reach |
+| --- | --- | --- | --- |
+| W-A | `tests/integration/test_postgres_user_directory_membership_live.py:260` | Directory create, Module Access write, global profile assignment and delete move real PostgreSQL rows | Preview-only paths, the dialog UI, Resource Access |
+| W-B | `tests/integration/test_postgres_user_directory_membership_live.py:377` | A password reset through the window replaces the stored hash and the old credential stops working | Admin Preferences policy editing, login UI |
+| W-C | `tests/integration/test_postgres_user_directory_membership_live.py:422` | Project Access assign/remove writes and deletes the live membership row, and the project list follows it | OBS tree editing, project security profile contents |
+| W-D | `tests/integration/test_postgres_user_directory_membership_live.py:541` | A viewer session reads the directory with `can_edit_users` false and is refused create/rename with 403 `ADMIN_PERMISSION_DENIED`, writing no row | Fine-grained privilege matrix, UI affordances |
+| W-E | `tests/test_user_directory_v26.py:744`, `:765`, `:782` | The store binds the `active` column as a boolean on PostgreSQL and as 1/0 on the preview twin | Any behaviour above the statement layer |
+| W-F | `tests/test_preview_runtime.py:762` | `/cubi/enterprise` documents answer route-level 303 to a non-Engineering session; the roles/grants data routes 404 | Any claim that Enterprise features work |
+| W-G | `tests/test_user_directory_http.py:1001` | `global_admin` holds the whole privilege catalogue while owning zero `user_security_profiles` rows | Profile editing UX, project-scoped privilege effect |
+| W-H | `tests/test_role_architecture_guards_v26.py:283` | No migration or schema path ever created a role/grant register | The Enterprise reporting surface itself |
+| W-I | `tests/test_enterprise_workbench_http.py:827` | The workbench store holds no role or grant table | Invitation flows, admin UI |
+| W-J | `tests/test_enterprise_workbench_http.py:862` | Invitation `accept` is a recorded gap, not a hidden route | Any accept behaviour |
+
+W-F, W-H, W-I and W-J prove absence or a redirect. Absence is not parity: they
+guarantee that CUBI does not smuggle in an Enterprise role/grant register, and they
+cannot raise the coverage of any Help row, so they are recorded here and in the matrix
+only where a Help row names the procedure they measure. W-H speaks to the p. 61-67 global
+privilege definitions row (matrix line 920); W-F, W-I and W-J have no Help-row counterpart
+at all - the redirect and the two absence guards describe CUBI's own surface, not a v26
+procedure - so they are recorded in this register and in the PR, and not written into any row.
+
+One coordinate correction, for the record: the PR #2290 body quoted W-A..W-D at
+`:258/:371/:416/:535`. The constants comment added in `73d9ec43b` shifted them by two
+lines; the table above carries the re-read numbers and is the authority.
+
+Status: standing rule. Consequence for the next reviewer: read `SCOPE:` in the row, not
+the row's label, to decide what a witness bought.
+
 ---
 
 ## Unit 6 — Options: the Admin Preferences General tab
