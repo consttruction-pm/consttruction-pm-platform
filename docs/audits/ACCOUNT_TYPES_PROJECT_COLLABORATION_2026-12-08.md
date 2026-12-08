@@ -76,7 +76,7 @@ UPDATE identity_users
 ## ۴. فایل‌های تغییریافته (در مقایسه با `origin/main`)
 
 ```
-...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 317 +++++++
+...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 330 ++++++++
  src/construction_pm/administration_api.py          | 128 +++
  src/construction_pm/application/authorization.py   | 395 ++++++++-
  .../application/project_lifecycle.py               | 436 ++++++++--
@@ -104,7 +104,7 @@ UPDATE identity_users
  tests/test_migrations_consent_notices.py           |   6 +-
  tests/test_migrations_financial_periods.py         |   6 +-
  tests/test_migrations_report_organizations.py      |   7 +-
-28 files changed, 4217 insertions(+), 136 deletions(-)
+28 files changed, 4230 insertions(+), 136 deletions(-)
 ```
 
 این جدول خروجی مستقیم `git diff --stat origin/main...HEAD` است و خودِ این گزارش هم در همان diff می‌آید. سمت Frontend عمداً تغییر نکرد: تصمیم می‌گوید Backend مرجع نهایی اعتبارسنجی است و «امنیت = مخفی‌کردن دکمه/صفحه» نیست؛ یک تغییر ظاهری در UI جای اِعمالِ تصمیم در API را نمی‌گیرد.
