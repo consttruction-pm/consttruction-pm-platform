@@ -2058,7 +2058,8 @@ export type WorkspaceContextKind =
   | "gantt-empty"
   | "gantt-timescale"
   | "network-activity"
-  | "network-link";
+  | "network-link"
+  | "project-row";
 
 export type WorkspaceContextTarget = {
   kind: WorkspaceContextKind;
@@ -2067,7 +2068,12 @@ export type WorkspaceContextTarget = {
   wbsId?: string;
   relationshipId?: string;
   columnId?: string;
+  /** The Projects-register row under the pointer (Help v26 p.19-24). */
+  projectId?: string;
 };
+
+/** The Projects register's scenario commands, dispatched to main.ts's ScenarioClient. */
+export type ScenarioContextCommand = "scenario.create-reflection" | "scenario.preview-changes";
 
 /** Classify the object under the pointer. Each Gantt object owns its menu. */
 function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null {
@@ -2140,6 +2146,13 @@ function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null 
   if (gantt) return { kind: "gantt-empty", anchor: gantt };
   const grid = closest<HTMLElement>("#cp-activity-grid");
   if (grid) return { kind: "table-empty", anchor: grid };
+  // The Projects register rows sit outside the schedule surfaces, so they are
+  // classified last. The scenario journey starts here (Help v26 p.19-24):
+  // a normal row offers Create Reflection, a what-if row Preview Changes.
+  const projectRow = closest<HTMLElement>("tr[data-project-row]");
+  if (projectRow?.dataset.projectRow) {
+    return { kind: "project-row", projectId: projectRow.dataset.projectRow, anchor: projectRow };
+  }
   return null;
 }
 
@@ -2398,6 +2411,47 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
   ];
 }
 
+const SCENARIO_CREATE_REFLECTION_LABEL = { en: "Create Reflection", fa: "ساختن بازتاب" };
+const SCENARIO_PREVIEW_CHANGES_LABEL = { en: "Preview Changes to Project", fa: "پیش‌نمایش تغییرات روی پروژه" };
+
+/**
+ * The Projects register's right-click (Help v26 p.19-24). A normal project row
+ * offers Create Reflection; a what-if row is itself a reflection and offers
+ * Preview Changes to Project. Shared reference projects are read-only and are
+ * not reflected. main.ts owns the ScenarioClient and the merge dialog; this
+ * view only classifies the row and dispatches the stable command id.
+ */
+function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): ContextMenuItem[] {
+  const { state, options } = record;
+  const summary = (options.projects ?? []).find((project) => project.project_id === projectId);
+  const shared = summary
+    ? undefined
+    : (options.sharedProjects ?? []).find((project) => project.project_id === projectId);
+  if (!options.onScenarioContextCommand) {
+    // Without the wiring there is nothing honest to promise the user.
+    return [contextItem(state, "scenario.unavailable", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "The scenario service is not wired into this surface.",
+        fa: "سرویس سناریو به این سطح متصل نیست.",
+      },
+    })];
+  }
+  if (summary?.status === "what_if") {
+    return [contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare")];
+  }
+  if (shared) {
+    return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "Shared reference projects are read-only and cannot be reflected.",
+        fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
+      },
+    })];
+  }
+  return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
+}
+
 export function workspaceMenuItems(record: WorkspaceRenderRecord, context: WorkspaceContextTarget): ContextMenuItem[] {
   const { state, options } = record;
   const lineNumbers = (record.options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers;
@@ -2419,6 +2473,7 @@ export function workspaceMenuItems(record: WorkspaceRenderRecord, context: Works
     }
     case "gantt-timescale": return ganttTimescaleMenuItems(state);
     case "gantt-empty": return ganttEmptyMenuItems(state);
+    case "project-row": return projectRowMenuItems(record, context.projectId ?? "");
   }
 }
 
@@ -2434,6 +2489,7 @@ const CONTEXT_MENU_LABELS: Record<WorkspaceContextKind, { en: string; fa: string
   "gantt-timescale": { en: "Timescale", fa: "مقیاس زمانی" },
   "network-activity": { en: "Network Activity", fa: "فعالیت شبکه" },
   "network-link": { en: "Relationship", fa: "رابطه" },
+  "project-row": { en: "Project", fa: "پروژه" },
 };
 
 function openWorkspaceContextMenu(
@@ -2538,6 +2594,16 @@ function runWorkspaceMenuCommand(
     case "edit.export-excel":
     case "activity.assign-resources":
       options.onActivityContextCommand?.(command as ActivityContextCommand, activityId);
+      return;
+    case "scenario.create-reflection":
+    case "scenario.preview-changes":
+      /* Help v26 p.19-24: the Projects register's scenario journey. main.ts owns
+         the ScenarioClient and the merge dialog; the view only hands over the
+         row identity, so a right-click and the menu item cannot diverge. */
+      options.onScenarioContextCommand?.(
+        command as ScenarioContextCommand,
+        context.projectId ?? "",
+      );
       return;
     case "edit.cut":
     case "edit.copy":
@@ -3064,6 +3130,13 @@ export type WorkspaceRendererOptions = {
   sharedProjects?: readonly ProjectSummary[];
   /** Switches the open project from the Projects window. */
   onProjectOpen?: (projectId: string) => void;
+  /**
+   * The Projects register's scenario commands (Help v26 p.19-24): Create
+   * Reflection on a normal row, Preview Changes to Project on a what-if row.
+   * main.ts owns the ScenarioClient, the merge dialog and the register
+   * refresh; the view only classifies the row.
+   */
+  onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
   onActivityFilterChange?: (filterText: string) => void;
   /** Selects every activity in the current filter/search scope, not just painted rows. */
   onSelectAll?: () => void;

@@ -13,6 +13,8 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
+import { ScenarioClient } from "./scenario-api.js";
+import { mountScenarioMergeDialog } from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -57,6 +59,7 @@ import {
   renderMainWorkspace,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
+  type ScenarioContextCommand,
 } from "./workspace-view.js";
 import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
@@ -1997,6 +2000,85 @@ function renderApp(
   const activityOperationMessage = (en: string, fa: string): string =>
     translateWorkspaceUiText(state.locale, en, fa);
   /**
+   * Help v26 p.19-24: the Projects register's scenario journey, mounted from
+   * the row's context menu. Create Reflection copies the source through the
+   * server's 201 route and refreshes the register so the new what-if row
+   * appears; Preview Changes opens the merge dialog over the server's preview
+   * grid. The server stays the sole authority; every refusal is surfaced as
+   * its stable error code with an honest bilingual line.
+   */
+  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
+    // The notice sits inside the Projects register, the window the command
+    // belongs to, mirroring the activity table's operation notice.
+    const host = container.querySelector<HTMLElement>("[data-project-register]") ?? container;
+    let notice = container.querySelector<HTMLElement>("[data-scenario-operation-notice]");
+    if (!notice) {
+      notice = document.createElement("p");
+      notice.dataset.scenarioOperationNotice = "true";
+    }
+    notice.dataset.state = kind;
+    notice.setAttribute("role", kind === "error" ? "alert" : "status");
+    notice.textContent = message;
+    if (!notice.isConnected) host.prepend(notice);
+  };
+  const runScenarioContextCommand = async (
+    command: ScenarioContextCommand,
+    projectId: string,
+  ): Promise<void> => {
+    if (!projectId) return;
+    // The row's own identity drives the context: a reflection and its source
+    // are different projects, and the request headers must name the row the
+    // user acted on, never the project that happens to be open.
+    const summary = (currentBootstrap?.openableProjects() ?? [])
+      .find((project) => project.project_id === projectId)
+      ?? (currentBootstrap?.sharedProjects() ?? [])
+        .find((project) => project.project_id === projectId);
+    const scenarioContext: ProjectContext = summary
+      ? { tenant_id: summary.tenant_id, project_id: summary.project_id, revision: summary.revision }
+      : state.context;
+    const client = new ScenarioClient(new FetchApiTransport(window.location.origin));
+    if (command === "scenario.create-reflection") {
+      const created = await client.createReflection(scenarioContext, projectId);
+      if (!created.ok) {
+        scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+          `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+          `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
+        return;
+      }
+      // The register renders the session's own list: re-read it so the new
+      // what-if row is visible, then repaint without disturbing open dialogs.
+      await currentBootstrap?.refreshProjects();
+      const current = currentWorkspaceState;
+      if (current) renderAppPreservingDrafts(container, current, persistence);
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
+        `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+      return;
+    }
+    const previewed = await client.previewMerge(scenarioContext, projectId, {});
+    if (!previewed.ok) {
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Preview Changes failed (${previewed.error.code}); nothing was written.`,
+        `پیش‌نمایش تغییرات ناموفق بود (${previewed.error.code})؛ چیزی نوشته نشد.`), "error");
+      return;
+    }
+    mountScenarioMergeDialog({
+      response: previewed.data,
+      locale: state.locale,
+      canWrite: canWriteProject(activeWorkspaceRoles),
+      client,
+      context: scenarioContext,
+      onMerged: () => {
+        // The source project's records changed. Re-read it only when it is the
+        // open project; a background source must not hijack the workspace.
+        const after = currentWorkspaceState;
+        if (after && after.context.project_id === previewed.data.source.project_id) {
+          void refreshWorkspaceAfterWbsMutation(null);
+        }
+      },
+    });
+  };
+  /**
    * Read the current record revision of each selected activity from the
    * authoritative Activity Master before a write. The grid is a projection and
    * does not carry revisions, so the operation sends them explicitly and the
@@ -3859,6 +3941,12 @@ function renderApp(
         return;
       }
       switchProjectTab(projectId, "schedule");
+    },
+    // The register's scenario journey (Help v26 p.19-24): main.ts owns the
+    // ScenarioClient, the merge dialog and the register refresh; the view only
+    // classifies the row and hands over its id.
+    onScenarioContextCommand: (command, projectId) => {
+      void runScenarioContextCommand(command, projectId);
     },
     // The interactive Details surface may only replace the pane while it is
     // actually showing Details; Trace Logic and a hidden pane are untouched.
