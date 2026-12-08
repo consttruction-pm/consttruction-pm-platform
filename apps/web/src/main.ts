@@ -163,6 +163,7 @@ import { loadPreferences, mountWorkspaceAdministrationPage } from "./workspace-a
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
+import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
@@ -2129,6 +2130,20 @@ function renderApp(
       ? { tenant_id: summary.tenant_id, project_id: summary.project_id, revision: summary.revision }
       : state.context;
     const client = new ScenarioClient(new FetchApiTransport(window.location.origin));
+    if (command === "scenario.compare-with-source") {
+      // CUBI-003: the window reads the same difference run the merge dialog is guarded
+      // against; the only thing it hands onward is that run id, never a recomputed grid.
+      mountWorkspaceComparisonsDialog({
+        transport: new FetchApiTransport(window.location.origin),
+        context: scenarioContext,
+        locale: state.locale,
+        canRecord: canWriteProject(activeWorkspaceRoles),
+        onPreviewChanges: () => {
+          void runScenarioContextCommand("scenario.preview-changes", projectId);
+        },
+      });
+      return;
+    }
     if (command === "scenario.create-reflection") {
       const created = await client.createReflection(scenarioContext, projectId);
       if (!created.ok) {

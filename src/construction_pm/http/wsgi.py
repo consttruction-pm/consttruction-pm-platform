@@ -76,6 +76,9 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
             # The leveling log lists by verdict and page size.
             or (path.startswith("/api/projects/") and "/p6/leveling-log" in path)
+            # The comparisons window groups by activity or subject area, and pages its
+            # recorded runs.
+            or (path.startswith("/api/projects/") and "/p6/comparisons" in path)
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)

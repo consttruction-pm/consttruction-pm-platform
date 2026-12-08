@@ -77,3 +77,74 @@ behind a new read family, exactly the way the leveling-log and tracking-layout r
   `http/scenario_routes.py` stay byte-identical; if any of them moves, that is reported, not patched.
 - `apps/client-sync`, `apps/desktop`, `apps/mobile` and any Enterprise role work are out of scope.
 - The matrix row stays NOT_AUDITED until the window is observed in official Preview with image evidence.
+
+## Delivered, and what the wire actually says
+
+Built on this branch (2026-12-08): `comparisons_api.py` (451 lines), `http/comparisons_routes.py`
+(492), the additive mount (+78/-1 in `http/production_composition.py`, +3 in `http/wsgi.py`),
+`tests/test_comparisons_api.py` + `tests/test_comparisons_routes.py` (1571, 75 tests),
+`tests/test_comparisons_production_composition.py` (998, 25 tests),
+`apps/web/src/workspace-comparisons.ts` (1107) + its tests (544, 8 tests), and +15/-4 of wiring in
+`main.ts` / `workspace-view.ts` / `workspace-view.test.ts`.
+
+Owner's rule for this package was that showing a page is not enough: the real connection behind
+`/p6/comparisons` has to be measured against `ScenarioDifferenceService` behaviour and operational
+data, with a witness of the difference between two projects/baselines and of the endpoint answers.
+That witness is `comparisons-live-witness.py`, which boots the preview exactly as
+`python -m construction_pm.preview.server` does, serves it through `PreviewThreadingWSGIServer` on
+a loopback port, and reads every line below off that socket (`comparisons-live-witness.txt`).
+
+Wire facts that the plan could not know in advance, each one observed rather than assumed:
+
+- **`group_by` is `subject_area`.** The hyphen spelling is a 400, and the two groupings are not
+  symmetric: an activity band carries `band_label` and `merge_selectable`, a Subject Area band
+  has only `band`, `group_by`, `merge_selectable: false` — so the client renders the band key as
+  its label and drops the Merge column instead of inventing either.
+- **Three value forms for one cell.** The route serializes with `json.dumps(..., default=str)`, so
+  `GET …/p6/comparisons` answers `before: "33"`, while `GET …/run/<id>` answers the stored payload,
+  where the same cell is `before: {"type": "decimal", "value": "33"}`. The display columns come from
+  the server's own `value_before_merging` / `value_after_merging`; the typed pair is kept so
+  Decimal precision survives.
+- **The capture instant is part of the run identity.** `run_id` is `diff-<tenant>-<project>-<digest[:16]>`
+  over a payload that includes `provenance.captured_at`. A view and a record agree byte for byte
+  only when the record happens at the same tick, so the honest cross-check pins a second engine to
+  the instant the window itself reported: identity match `True`, grid match `True`; the same engine
+  one microsecond later matches the grid but not the identity. A run id therefore cannot be reused
+  as a cache key for "the current difference".
+- **Reads are silent, banks are audited.** `GET` view/run/history add nothing to `cubi_audit_event`
+  (13 → 13 rows observed); `scenario.difference.compute` appears only where a run is persisted —
+  the window's `POST` and line 2's merge preview, which passes `persist=True` itself
+  (`scenario_merge.py:389`).
+- **`HEAD` is answered 405 with no body** by the family, not served as a page.
+- **Apply is refused here by design**: `apply` answers `COMPARISONS_APPLY_ELSEWHERE`, and
+  `PUT`/`PATCH`/`DELETE` on a banked run answer `COMPARISONS_IMMUTABLE` (409). No second, weaker
+  merge path was added, and no read route fabricates a privilege — a session without membership is
+  denied (403) rather than granted a viewer role it does not hold.
+- **Operational constraints the compared pair exposed** (recorded because they bound what a
+  witness may claim): a captured baseline protects its activity rows even against a confirmed
+  `DELETE` (409 `P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES {"blocking_baseline": 1}`); `baselines/capture`
+  refuses to invent a currency (400 `BASELINE_CAPTURE_CURRENCY_REQUIRED`); the compare endpoint
+  rejects a client-supplied current side (400 `BASELINE_UPDATE_CURRENT_BODY_FORBIDDEN`) and needs
+  persisted `p6_current_activity_value` rows (409 `BASELINE_UPDATE_CURRENT_EMPTY`) — and the preview
+  has **no HTTP feeder** for that table, so the witness seeds it through the product's own
+  `PreviewRepositories.create(connection).current_activity_service`. That gap is a finding for the
+  round-up, not something this line patched.
+- **Baseline half of Help p.2** is served by `POST /api/projects/<p>/p6/baselines/<id>/compare`:
+  the witnessed changed row reports `finish_variance_days: 2`, `budget_variance: "125.50"`,
+  `start_variance_days: 0`.
+
+The window is mounted from the Projects register's what-if row ("Compare with Source" →
+`mountWorkspaceComparisonsDialog`), which is the shape line 2 shipped for Reflections. It was **not**
+added as a 22nd `WorkspaceMenuKey`: that change reaches the navigation snapshot tests, the surface
+matrix, toolbar rails, command help, assistant guide, icons and module routes at once, and doing it
+properly is its own package rather than a side effect of this one. The window's data path is real
+either way: every grid line, band flag and run identity it renders comes from the served endpoints.
+
+Gates (local, per the owner's policy — `comparisons-gates.txt`, `comparisons-web-witness.txt`):
+25 passed composition, 75 passed Comparisons API/route tests, 215 passed with line 2's scenario
+suites, 373 passed in the composition/lifecycle regression batch, 8 passed web tests with 138 in
+the register batch and 72 in the adjacent suites, `tsc --noEmit` clean. CUBI-003 holds:
+`git diff origin/main` over `scenario_diff.py`, `scenario_merge.py`, `scenario_api.py`,
+`scenario_repository.py`, `http/scenario_routes.py` — and line 2's `scenario-api.ts` /
+`scenario-merge-dialog.ts` — is empty. The matrix row stays NOT_AUDITED until Preview observation
+with image evidence lands.

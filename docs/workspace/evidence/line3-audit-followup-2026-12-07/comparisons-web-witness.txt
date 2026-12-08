@@ -1,0 +1,29 @@
+CUBI Line 3 — Comparisons window: web gate (TypeScript + unit tests)
+run: 2026-12-08T14:06:44+03:30 · node v26.10.0 · typescript Version 5.9.3
+
+$ npx tsc --noEmit   # apps/web
+  clean: tsc printed nothing
+
+$ npx tsx --test src/workspace-comparisons.test.ts src/workspace-view.test.ts
+✔ a shared reference project row refuses reflection with an honest reason (0.5357ms)
+✔ without scenario wiring the register row menu is honest instead of dead (0.4101ms)
+ℹ tests 138
+ℹ suites 0
+ℹ pass 138
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4714.7258
+
+$ npx tsx --test src/scenario-api.test.ts src/scenario-merge-dialog.test.ts src/workspace-navigation.test.ts src/workspace-surface-matrix.test.ts src/help-registry.test.ts src/workspace-command-help.test.ts src/assistant-guide.test.ts src/workspace-toolbar-rails.test.ts src/entry-routing.test.ts
+✔ a rail button that names a window reaches the canonical activation (8.2676ms)
+✔ rendering exposes both rails, every family and its Add or Remove control (12.6187ms)
+ℹ tests 72
+ℹ suites 0
+ℹ pass 72
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4414.951

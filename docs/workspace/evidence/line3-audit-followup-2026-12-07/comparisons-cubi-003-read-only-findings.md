@@ -67,3 +67,26 @@ that blob is line 2's to report, not line 3's to patch.
   `tracking-layout` there is a CSS class (`workspace-tracking.ts:788`), not an endpoint. So TRK-002 and
   SCH-005 are server-side only, and the visible-window half of both rows is still open work that the
   API evidence does not cover.
+
+## Correction after the window shipped (same day)
+
+The second bullet above was written before the wire was read, and it is wrong in one respect: **line 2
+has no difference route to consume.** `ScenarioHttpMiddleware` is mounted with `scenarios=` and
+`merge=` only (`preview/runtime.py:2595-2650`), so `scenario_differences` is built and never passed to
+the transport; the only routes are `GET …/scenario`, `POST …/scenario/merge/preview`, `POST
+…/scenario/merge`, `GET …/scenario/merge/history`. The difference set was reachable solely as a side
+effect of a merge preview. Line 3 therefore added a read family of its own
+(`/api/projects/<id>/p6/comparisons…`) that *calls* `ScenarioDifferenceService` — no rule re-implemented,
+no line-2 file touched — rather than inventing a competing comparator. `comparisons-window-plan.md`
+carries the delivered shape and the witnessed wire facts.
+
+Two operational findings for the round-up, both observed on the served socket and neither patched here:
+
+- **No HTTP feeder for `p6_current_activity_value`.** `POST …/p6/baselines/update-current` needs
+  persisted current-side rows and answers 409 `BASELINE_UPDATE_CURRENT_EMPTY` without them, and no
+  route in the preview writes that table. The witness seeds it through the product's own
+  `PreviewRepositories.create(connection).current_activity_service`, which is a server-side path, not
+  something an operator in the UI can do.
+- **A captured baseline protects its activity rows against a confirmed delete**: 409
+  `P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES` with `{"blocking_baseline": 1}`. Correct behaviour, but it
+  means a comparison workflow that recycles a baseline id has to expect the delete to fail.

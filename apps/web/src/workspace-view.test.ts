@@ -3784,15 +3784,20 @@ test("the Projects register row menu offers Create Reflection on a normal projec
     record,
     { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement },
   );
-  assert.deepEqual(reflectionItems.map((item) => item.command), ["scenario.preview-changes"]);
+  assert.deepEqual(reflectionItems.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+  ]);
   assert.equal(reflectionItems[0]?.disabled, undefined);
-  assert.equal(reflectionItems[0]?.label, "Preview Changes to Project");
+  assert.equal(reflectionItems[0]?.label, "Compare with Source");
+  assert.equal(reflectionItems[1]?.label, "Preview Changes to Project");
   // The Persian register names the same journey for fa sessions.
   const faRecord = { state: { ...state, locale: "fa" }, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
   const faSource = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement });
   assert.equal(faSource[0]?.label, "ساختن بازتاب");
   const faReflection = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement });
-  assert.equal(faReflection[0]?.label, "پیش‌نمایش تغییرات روی پروژه");
+  assert.equal(faReflection[0]?.label, "مقایسه با مبدأ");
+  assert.equal(faReflection[1]?.label, "پیش‌نمایش تغییرات روی پروژه");
 });
 
 test("a shared reference project row refuses reflection with an honest reason", () => {

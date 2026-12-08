@@ -1,0 +1,175 @@
+CUBI Line 3 — Comparisons window: live witness over a real socket
+served  : http://127.0.0.1:60873 (PreviewThreadingWSGIServer + PreviewRequestHandler)
+database: C:\Users\SAAM FF\AppData\Local\Temp\cubi-comparisons-live-tkjlgubq\preview.sqlite3
+
+=== 1. sign-in through the product's own /login
+  admin                      POST /login role=admin     -> 303 workbench/ -> 200  cookies=['cp_session']
+  viewer                     POST /login role=viewer    -> 303 workbench/ -> 200  cookies=['cp_session']
+  planner                    POST /login role=planner   -> 303 workbench/ -> 200  cookies=['cp_session']
+  newcomer (no membership)   POST /login role=newcomer  -> 303 workbench/ -> 200  cookies=['cp_session']
+  owner (global_admin)       sessions.create(OWNER)    -> cookie cp_session set
+
+=== 2. the compared pair, built by operational writes over HTTP
+  POST /api/projects/preview-rps-01/p6/baselines -> 200 (header the copy step can carry)
+  POST /api/projects/preview-rps-01/scenario/reflections -> 201
+       reflection=preview-rps-01-R1 copied={"wbs_elements": 6, "milestones": 0, "activities": 14, "relationships": 15, "source_root_mapped": true, "baselines": 1, "baseline_activities": 0}
+  POST   .../p6/activities (CMPLIVE-1) -> 201
+  PATCH  .../p6/activities/A100 -> 200 echo={"activity_id": "A100", "name": "Witness live edit", "short_name": null, "activity_type": "Task Dependent", "status": "Completed", "status_code": "Active", "dur
+  DELETE .../p6/activities/A210 -> 200 {"deleted": ["A210"], "deleted_count": 1, "removed_rows": {"relationship_master": 1, "p6_resource_assignment": 0, "p6_resource_assignment_period_value": 0, "constraint_master": 0, "activity_calendar_a
+  POST .../p6/baselines/capture with no currency -> 400 code=BASELINE_CAPTURE_CURRENCY_REQUIRED
+  POST /api/projects/preview-rps-01/p6/baselines/capture -> 201 baseline={"baseline_id": "cmp-live-witness-bl-snap", "name": "Comparisons live witness baseline", "baseline_type": "PRIMARY", "source_revision": 7, "created_at": "2026-12-08T14:06:17.625421
+       captured rows: {"contract_version": "p6-baseline-capture-api.v1", "kind": "p6_baseline_capture", "currency": "USD", "replayed": false}
+  DELETE .../preview-rps-01/p6/activities/A210 -> 409 code=P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES details={"blocking_baseline": 1}
+       (the row the captured baseline holds is protected even against a confirmed delete — the product's rule, witnessed rather than assumed)
+  PATCH  /api/projects/preview-rps-01/p6/activities/A100 -> 200 (the source moved after its baseline was captured)
+
+  changed for the grid: edited A100 in the reflection (duration 1 -> 27, name -> 'Witness live edit') and in the source (-> 33, 'Witness live source edit'), added CMPLIVE-1, removed A210
+  activity master now holds 14 rows; A100.duration_value = 27, A210 present = False
+  baseline header cmp-live-witness-bl carried into the reflection by copy_baselines: True
+  captured baseline cmp-live-witness-bl-snap lives on preview-rps-01: 2 baseline rows in p6_baseline, 13 activity rows in p6_baseline_activity
+
+=== 3. the six endpoints, as the window calls them
+  GET  /api/projects/preview-rps-01-R1/p6/comparisons/catalogue -> 200
+       {"contract_version": "p6-comparisons.v1", "engine_contract_version": "scenario-diff.v1", "group_by_modes": ["activity", "subject_area"], "run_mutable": false, "apply_available_here": false, "statuses": ["Added", "Updated", "Not in Reflection", "Duplicate Record"], "help_basis": {"compare_column": {"document": "G57535-02", "chapter": "Activities Window", "page_index": 738, "printed": "Page 2 of 79"}, "merge_dialog": {"document": "G57535-02", "chapter": "Preview Changes to Project dialog box", "page_index": 633, "printed": "Page 112 of 187"}, "difference_grid": {"document": "G57535-02", "chapter": "Preview Changes to Project dialog box", "page_index": 634, "printed": "Page 113 of 187"}}}
+  GET  /api/projects/preview-rps-01-R1/p6/comparisons -> 200  kind=comparisons_view persisted=False
+       run={"run_id": "diff-cubi-preview-tenant-preview-rps-01-R1-8ecdfaa081c790dd", "result_hash": "8ecdfaa081c790dd88cf7bbb2e78660260530e42442d51ed4ed05d660275566f"}  rows=4
+       captured_at=2026-12-08T10:36:17.837460+00:00
+       sources: reference=preview-rps-01@rev7 compared=preview-rps-01-R1@rev0
+       by_status: {"Updated": 1, "Not in Reflection": 2, "Added": 1}
+       compared_domains: ['project', 'wbs', 'wbs_milestones', 'activities', 'relationships']
+       not_compared:     {"calendars": "calendar assignments are owned by the calendar surface", "constraints": "constraint rows are owned by the constraint surface", "resources": "resource assignments are owned by the resource surface", "costs": "costs and expenses are owned by the cost surface", "documents": "documents are owned by the documents surface", "risks": "the risk register is not merged by a reflection (G57535-02 p.22)", "user_defined_fields": "UDF values are owned by the UDF surface"}
+  POST /api/projects/preview-rps-01-R1/p6/comparisons -> 200 kind=comparisons_recorded
+       run_id   = diff-cubi-preview-tenant-preview-rps-01-R1-a422e1d5077c6117
+       hash     = a422e1d5077c61172181bab8ed7631bb9f161d25e2f95bba1011af510af8d472
+  GET  /api/projects/preview-rps-01-R1/p6/comparisons/latest -> 200 run_id=diff-cubi-preview-tenant-preview-rps-01-R1-a422e1d5077c6117
+  GET  /api/projects/preview-rps-01-R1/p6/comparisons/history -> 200 count=1 total_recorded=1
+       runs: ['diff-cubi-preview-tenant-preview-rps-01-R1-a422e1d5077c6117']
+       row keys of history.runs[0]: ['base_project_id', 'base_revision', 'created_at', 'created_by', 'kind', 'result_hash', 'run_id', 'scenario_project_id', 'target_revision', 'tenant_id']
+  GET  /api/projects/preview-rps-01-R1/p6/comparisons/run/<id> -> 200 kind=comparisons_run bands=4 rows=4
+  GET  /api/projects/preview-rps-01-R1/p6/comparisons?group_by=subject_area -> 200 bands=2 rows=4
+       band keys: ['band', 'group_by', 'merge_selectable']
+       bands: ['Activities', 'Relationships']
+
+=== 4. the grid, in Help p.113's own columns
+  A100         duration_value   before='33'                     after='27'                     [Updated]
+  A100         name             before='Witness live source edit' after='Witness live edit'      [Updated]
+  cells: 2
+
+=== 5. cross-check 1 — an engine wired by this file, pinned to the served instant
+  engine run            : {"run_id": "diff-cubi-preview-tenant-preview-rps-01-R1-8ecdfaa081c790dd", "result_hash": "8ecdfaa081c790dd88cf7bbb2e78660260530e42442d51ed4ed05d660275566f"}
+  window run            : {"run_id": "diff-cubi-preview-tenant-preview-rps-01-R1-8ecdfaa081c790dd", "result_hash": "8ecdfaa081c790dd88cf7bbb2e78660260530e42442d51ed4ed05d660275566f"}
+  identity match        : True
+  grid match            : True
+  same engine a moment later: grid match True, identity match False (the digest covers the capture instant, so a run id never survives being reused for a later read)
+
+=== 6. cross-check 2 — the window's answer is the scenario store's row
+  stored.kind            : difference (RUN_DIFFERENCE = difference)
+  stored.base_project_id : preview-rps-01 (source side)
+  stored.scenario_project: preview-rps-01-R1 (reflection side)
+  stored.created_by      : preview-admin
+  stored.created_at      : 2026-12-08T10:36:17.917588+00:00
+  stored.base/target rev : 7 / 0
+  digest(stored.payload) : a422e1d5077c61172181bab8ed7631bb9f161d25e2f95bba1011af510af8d472
+  == stored.result_hash  : True
+  == advertised hash     : True
+  run_id tail == hash[:16]: True
+  payload keys           : ['contract_version', 'coverage', 'differences', 'groups', 'kind', 'provenance', 'selection', 'sources', 'summary']
+  grid(latest) == grid(view): True
+  first stored difference row: {"activity_id": "A100", "classification": "renamed", "domain": "activities", "entity_id": "A100", "fields": [{"after": {"type": "decimal", "value": "27"}, "before": {"type": "decimal", "value": "33"}, "classification": "changed", "field": "duration_value", "label": "Duration", "note": "", "shown": t
+
+=== 7. cross-check 3 — the merge dialog plans this very run (CMP-01 §167 guard)
+  POST .../scenario/merge/preview -> 200
+  rows the grid offered to merge   : ['A100', 'A200', 'A210', 'CMPLIVE-1']
+  rows the merge preview carries   : ['A100']
+  carried row fields                 : [{"activity_id": "A100", "fields": []}, {"activity_id": "A100", "fields": []}]
+  subset of the offered rows         : True   (the grid ticks every row P6 lets you select; the merge preview carries the rows that actually hold a field value to copy)
+  the edited activity is planned     : True
+  run_id echoed                      : True
+  dry_run=True applied=False writes=0
+
+=== 8. the baseline half of Help p.2 — the project against its own baseline
+  p6_baseline_activity rows under cmp-live-witness-bl-snap: 13
+    A110       planned 2026-09-22 -> 2026-09-24 budget 0 USD
+    A120       planned 2026-09-25 -> 2026-09-30 budget 0 USD
+    A130       planned 2026-10-07 -> 2026-10-16 budget 0 USD
+  compare, current == baseline -> 200 counts={"added": 0, "changed": 0, "deleted": 0, "unchanged": 13, "total": 13}
+  POST .../p6/baselines/cmp-live-witness-bl-snap/compare -> 200
+  {
+    "kind": "p6_baseline_compare",
+    "baseline_id": "cmp-live-witness-bl-snap",
+    "variance_convention": "CURRENT_MINUS_BASELINE",
+    "counts": {
+      "added": 0,
+      "changed": 1,
+      "deleted": 0,
+      "unchanged": 12,
+      "total": 13
+    },
+    "changed_rows": [
+      {
+        "activity_id": "A110",
+        "status": "CHANGED",
+        "baseline": {
+          "planned_start": "2026-09-22",
+          "planned_finish": "2026-09-24",
+          "budgeted_cost": "0",
+          "currency": "USD",
+          "wbs_id": "WBS-RPS-PM",
+          "earned_value_technique": "ACTIVITY_PERCENT_COMPLETE"
+        },
+        "current": {
+          "planned_start": "2026-09-22",
+          "planned_finish": "2026-09-26",
+          "budgeted_cost": "125.50",
+          "currency": "USD",
+          "wbs_id": "WBS-RPS-PM",
+          "earned_value_technique": "ACTIVITY_PERCENT_COMPLETE"
+        },
+        "start_variance_days": 0,
+        "finish_variance_days": 2,
+        "budget_variance": "125.50",
+        "wbs_changed": false,
+        "technique_changed": false,
+        "currency_changed": false
+      }
+    ]
+  }
+  the changed row is A110: finish 2026-09-24 -> 2026-09-26, budget 0 -> 125.50
+  its variances: {"start_variance_days": 0, "finish_variance_days": 2, "budget_variance": "125.50", "wbs_changed": false, "technique_changed": false, "currency_changed": false}
+  compare with a client-supplied current side -> 400 code=BASELINE_UPDATE_CURRENT_BODY_FORBIDDEN (the endpoint reads the persisted current source only)
+
+=== 9. the refusals the window must keep
+  viewer may read but not bank           POST   -> 403 code=COMPARISONS_WRITE_NOT_AUTHORIZED retryable=False
+  account without membership             GET    -> 403 code=AUTHORIZATION_DENIED retryable=False
+  anonymous                              GET    -> 401 code=SESSION_REQUIRED retryable=False
+  unknown session                        GET    -> 401 code=SESSION_REQUIRED retryable=False
+  PUT on a banked run                    PUT    -> 409 code=COMPARISONS_IMMUTABLE retryable=False
+  PATCH on a banked run                  PATCH  -> 409 code=COMPARISONS_IMMUTABLE retryable=False
+  DELETE on a banked run                 DELETE -> 409 code=COMPARISONS_IMMUTABLE retryable=False
+  apply is not this window's             POST   -> 409 code=COMPARISONS_IMMUTABLE retryable=False
+  GET on a write tail                    GET    -> 405 code=METHOD_NOT_ALLOWED retryable=False
+  hyphen group_by spelling               GET    -> 400 code=COMPARISONS_GROUP_BY retryable=False
+  history limit out of range             GET    -> 400 code=COMPARISONS_LIMIT retryable=False
+  the source project is not a reflection GET    -> 409 code=COMPARISONS_NOT_A_REFLECTION retryable=False
+  another project's run id               GET    -> 404 code=COMPARISONS_RUN_NOT_FOUND retryable=False
+  HEAD carries no body by HTTP           HEAD   -> 405 body={}
+
+=== 10. the rest of the deployment still answers
+  GET /api/projects/preview-rps-01/p6/activities           -> 200 ['activities', 'contract_version']
+  GET /api/projects/preview-rps-01/p6/baselines            -> 200 ['baselines', 'contract_version']
+  GET /api/projects/preview-rps-01/scenario/reflections    -> 200 ['contract_version', 'kind', 'reflections']
+  GET /api/projects/preview-rps-01/p6/leveling-log         -> 200 ['contract_version', 'kind', 'limit_max']
+  GET /preview/health                                      -> 200 ['activity_count', 'assistant', 'capacity_segment_count']
+
+=== 11. what this window left in the central audit trail
+  total rows in cubi_audit_event: 13
+  comparisons/scenario actions: {"comparisons.denied": 1, "comparisons.immutable": 4, "scenario.difference.compute": 2}
+  scenario.difference.compute is written only where a run is banked: the POST record above and the merge preview's own recomputation (scenario_merge.py:389 passes persist=True). The GET view, the GET run and the GET history calls above added none.
+  every refusal audited above is one of ['comparisons.denied', 'comparisons.immutable']
+  three more reads by a viewer left the trail alone: 13 -> 13 rows
+
+=== 12. decimal fidelity, the reason the payload is typed
+  A100         before='33' -> Decimal(33) | after='27' -> Decimal(27)
+  same cell as stored by the engine: {"after": {"type": "decimal", "value": "27"}, "before": {"type": "decimal", "value": "33"}, "classification": "changed", "field": "duration_value", "label": "Duration", "note": "", "shown": true, "value_after_merging": "27", "value_before_merging": "33"}
+
+witness complete: every line above is a response the served preview actually returned.
