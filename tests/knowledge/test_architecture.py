@@ -18,8 +18,8 @@ from construction_pm.knowledge.sources import (
     topic_key_for,
 )
 
-PACKAGE = Path(__file__).resolve().parents[2] / "src" / "construction_pm" / "knowledge"
-MODULES = tuple(sorted(PACKAGE.glob("*.py")))
+PACKAGE = Path(__file__).resolve().parents[2] / "src" / "construction_pm"
+MODULES = tuple(sorted(PACKAGE.rglob("*.py")))
 
 FORBIDDEN_PROVIDER_TOKENS = (
     "openai",
