@@ -96,6 +96,21 @@ def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
     return {"contract_version": ADMIN_API_VERSION, **currency.as_dict()}
 
 
+def password_confirm_field(payload: Mapping[str, Any]) -> str | None:
+    """The Users dialogs' second credential entry, read the same way everywhere.
+
+    Add User and Password both type the password twice (G57535-02 pp. 493, 495;
+    G57530-01 pp. 73, 75). An absent field and an empty string are not the same
+    answer - the first says the caller has no confirmation field, the second says
+    the operator left it blank - so only an absent or null value means "nothing to
+    check here". The service compares it against the password and refuses a
+    difference without repeating either value.
+    """
+
+    value = payload.get("password_confirm")
+    return None if value is None else str(value)
+
+
 @dataclass(frozen=True)
 class AdministrationAPI:
     """Thin DTO boundary over the administration application service."""
@@ -1048,6 +1063,9 @@ class AdministrationAPI:
                 login_name=str(payload.get("login_name", "")),
                 personal_name=str(payload.get("personal_name", "")),
                 password=str(payload.get("password", "")),
+                # The Add dialog's second entry: forwarded so the store, not the
+                # browser, has the last word (G57535-02 p. 493).
+                password_confirm=password_confirm_field(payload),
                 email=str(payload.get("email", "")),
                 office_phone=str(payload.get("office_phone", "")),
                 calendar_resource_id=str(payload.get("calendar_resource_id", "")),
@@ -1158,6 +1176,7 @@ class AdministrationAPI:
         context: AuthorizationContext,
         user_id: str,
         password: str,
+        password_confirm: str | None = None,
     ) -> dict[str, Any]:
         try:
             self.service.authorize(
@@ -1168,6 +1187,8 @@ class AdministrationAPI:
                 actor,
                 user_id,
                 password,
+                # The Password dialog's second entry (G57535-02 p. 495).
+                password_confirm=password_confirm,
                 password_policy_enabled=self._password_policy_enabled(
                     tenant_id=tenant_id, project_id=project_id, context=context
                 ),

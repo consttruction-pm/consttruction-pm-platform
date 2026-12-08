@@ -198,7 +198,7 @@ from ..report_parameters import ReportParameterError, bindings_from_payload
 from ..report_persistence import ReportDefinition
 from ..report_schedules import ReportSchedule, ReportScheduleError
 from ..project_closeout import ProjectCloseoutAPI
-from ..administration_api import AdministrationAPI
+from ..administration_api import AdministrationAPI, password_confirm_field
 from ..exchange_api import ExchangeAPI
 from ..central_audit import CentralAuditAPI, CentralAuditRecorder
 from ..backup_api import BackupAPI
@@ -5842,6 +5842,12 @@ class ProjectLifecycleHttpRoutes:
                                                 context=auth,
                                                 user_id=parts[1],
                                                 password=str(payload.get("password", "")),
+                                                # G57535-02 p. 495: the Password dialog
+                                                # types the credential twice, so the
+                                                # second entry rides with the first.
+                                                password_confirm=password_confirm_field(
+                                                    payload
+                                                ),
                                             )
                                         )
                                 elif len(parts) == 3 and parts[2] == "modules":
