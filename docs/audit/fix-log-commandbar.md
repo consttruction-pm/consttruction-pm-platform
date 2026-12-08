@@ -606,6 +606,19 @@ merged-tree run of `test_report_organizations`, `test_v26_reference_reproduction
 `test_vercel_preview_runtime`, `test_preview_runtime`, `test_role_architecture_guards_v26` and
 `test_enterprise_workbench_http` is 99 passed + 17 subtests, 0 failed. The three host failures recorded
 above are gone on the merged tree, with the Windows xpdf build now surfaced as a documented-limitation
-warning instead of a failure. The complete suite is re-running on this merged head; its numbers are
-recorded in the follow-up note rather than asserted here.
+warning instead of a failure.
+
+**Full suite on the merged tree, and verification at the final `main` head.** The complete run on
+`266d91fc1` finished green: **6488 passed, 349 skipped, 12 warnings, 17 subtests passed in 4602.77s
+(1:16:42)** with zero failures, which confirms the three pre-merge host failures were base defects
+repaired by `08147144c` and not this unit's. The branch landed as squash head `c499e8708` (PR #2297),
+which also carries #2295 and #2296, so that head was verified on its own tree rather than assumed: the
+report/lifecycle/comparisons/privilege/runtime files give **238 passed, 1 warning** with
+`construction_pm.report_api` and `construction_pm.comparisons_api` both resolving to that checkout's
+`src`, and its web tree typechecks clean with **1769 pass / 0 fail** - so the textual merge of
+`apps/web/src/main.ts` between this unit's report commands and the Comparisons window is sound. The
+one host limitation that stays open is the corpus reproduction itself: xpdf 4.06 on win32 is reported
+by the gate as a documented limitation, so `engineering-v26` byte reproduction remains a POSIX-CI
+witness, not a local one. The operational browser witness for rows 110/111 is unaffected by the merge
+and is still PENDING on the Qoder in-app browser, as scheduled above.
 
