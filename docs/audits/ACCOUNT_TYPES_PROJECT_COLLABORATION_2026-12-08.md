@@ -76,7 +76,7 @@ UPDATE identity_users
 ## ۴. فایل‌های تغییریافته (در مقایسه با `origin/main`)
 
 ```
-...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 292 +++++++
+...COUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md | 317 +++++++
  src/construction_pm/administration_api.py          | 128 +++
  src/construction_pm/application/authorization.py   | 395 ++++++++-
  .../application/project_lifecycle.py               | 436 ++++++++--
@@ -104,7 +104,7 @@ UPDATE identity_users
  tests/test_migrations_consent_notices.py           |   6 +-
  tests/test_migrations_financial_periods.py         |   6 +-
  tests/test_migrations_report_organizations.py      |   7 +-
-28 files changed, 4192 insertions(+), 136 deletions(-)
+28 files changed, 4217 insertions(+), 136 deletions(-)
 ```
 
 این جدول خروجی مستقیم `git diff --stat origin/main...HEAD` است و خودِ این گزارش هم در همان diff می‌آید. سمت Frontend عمداً تغییر نکرد: تصمیم می‌گوید Backend مرجع نهایی اعتبارسنجی است و «امنیت = مخفی‌کردن دکمه/صفحه» نیست؛ یک تغییر ظاهری در UI جای اِعمالِ تصمیم در API را نمی‌گیرد.
@@ -307,6 +307,19 @@ GET /api/projects/acct-locked               -> 403 PROJECT_NOT_FOUND_OR_NOT_AUTH
 - **پس از اصلاح**: همان تست سه بار متوالی سبز شد (`9.06s`, `10.83s`, `9.63s`).
 - **سه ماژول live** (`test_cubi_database_operationalization_postgres_live.py`, `test_production_login_postgres_live.py`, `test_postgres_reference_projects_live.py`): **۵۰ passed در ۱۳۰.۸۰s** — همان مجموعه‌ای که در CI هشت خطا داشت (race، شکل پاسخ open، planner→403 و پنج تست پروژه‌های shared reference).
 
+
+
+### ۹.۳ `main` بعد از ساختنِ برنچ حرکت کرد — تداخل بررسی شد
+
+این برنچ از `c828d6acd` ساخته شد (همان `main` که #2300 و #2302 در آن بودند). حین کار، `main` به `13a97d350` رسید: **#2306** (معماری بدون provider) و **#2303** («۴ اصلاح مدل نقش — دسترسی پروفایل‌ها به Workspace»). #2303 با این کار فایل مشترک دارد: `administration_api.py`، `http/project_lifecycle_routes.py` و `privilege_gates.py`.
+
+- **تداخل مکانی**: `git merge-tree --write-tree origin/main HEAD` بدون هیچ conflict تمام شد؛ merge محلی = `45f7fd9eb`. هر ۲۸ فایل این برنچ سرِ جایشان هستند و تغییرات هر دو طرف مانده (مثلاً `preview/runtime.py`: ۳۲ سطرِ این برنچ کنار ۲۵ افزوده/۷ حذفِ #2303).
+- **تداخل معنایی** با پلِ جدید `ProjectLifecycleHttpRoutes._matrix_authorized_context` در #2303 (چند token نقش قدیمی را از پروفایل امنیتی به session اضافه می‌کند): آن context از `ProjectContext.authorization_context()` ساخته می‌شود و **همۀ فیلدهای تصمیم را منتقل می‌کند** (`account_type`, `project_level`, `is_project_owner`, `can_manage_members`, `can_manage_settings`, `wbs_scope_limited`, `wbs_roots`, `legacy_unclassified`). سه حالت در `RoleBasedAuthorizationPolicy.is_allowed`:
+  ۱) اگر row عضویت باشد (`project_level` یا مالکیت)، پاسخ فقط از همان سطحِ پروژه می‌آید و token های تزریق‌شده اصلاً وارد محاسبه نمی‌شوند؛
+  ۲) اگر عضو نباشد و پروژه مالکِ شناخته‌شده داشته باشد، شاخۀ `ACCOUNT_PRO_USER` قبل از هر token ای `False` می‌دهد — پس این پل نمی‌تواند دسترسی‌ای را که تصمیم بسته برگرداند؛
+  ۳) فقط پروژه‌های `legacy_unclassified` (بدون row مالک) رفتار قبل از تصمیم را نگه می‌دارند، که خودِ بند «حفظ داده و دسترسی موجود» است، نه ساختن نقش جدید.
+- **انحصار Global Admin بعد از merge هم برجاست**: نگهبان `user_directory.py:843` (پنجرۀ Users) و `project_collaboration.py:887` (دعوت پروژه) در درخت ترکیبی موجودند و #2303 پایین‌تر از آن‌ها تصمیم می‌گیرد. تست ۶.۴ همین را روی درخت merge‌شده دوباره می‌خواند.
+- **احراز رفتار ترکیبی**: اول سوئیت هدفمندِ فایل‌های مشترک، بعد سوئیت کامل محلی روی `45f7fd9eb` (عددها در بخش ۵) و CI روی همین commit.
 
 ## ۱۰. چه چیزی تأیید نشده است
 
