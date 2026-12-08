@@ -118,13 +118,16 @@ UPDATE identity_users
 | `tests/test_account_types_project_collaboration.py` | **۱۱ passed** در ۱۱.۰۷s |
 | `tests/test_account_types_project_collaboration.py tests/test_administration_api.py` | **۱۵ passed** در ۳۰.۸۳s |
 | دستهٔ همسایه: `test_administration_api.py test_privilege_gates_v26.py test_database_migration_parity.py test_platform_owner_project_access.py test_preview_platform_owner_writes.py test_form_builder_operational.py` | ۱۲۴ passed / ۱ failed — تک خطا همان شمارۀ توکن‌های Matrix بود (انتظار ۱۹، واقعیت ۲۱) که با ارجاع به تصمیم اصلاح شد؛ پس از اصلاح، اجرای مجدد این دو فایل ۱۵/۱۵ سبز |
-| `python -m pytest -q` — کل سوئیت، **پس از اصلاحات** | **۶۷۵۰ passed / ۳۵۴ skipped / ۰ failed** و ۱۷ subtests در **۴۸:۱۰** (گیت merge) |
+| `python -m pytest -q` — کل سوئیت، **پس از اصلاحات / پیش از merge** | **۶۷۵۰ passed / ۳۵۴ skipped / ۰ failed** و ۱۷ subtests در **۴۸:۱۰** (گیت merge) |
 | سوئیت کاملِ پیش از اصلاح (baseline محلی) | در ~۹۶٪ متوقف شد؛ میزبان ۲C/4T بود و دو سوئیت هم‌زمان به‌همراه PostgreSQL اجرا می‌شد. عدد مرجع همان اجرای CI است: 139 failed / 7007 passed / 17 skipped در 686.96s (بخش ۹) |
 | اجرای مجدد فایل‌های قرمزِ CI: `test_scenario_service.py` + `test_account_types_project_collaboration.py` + `test_preview_runtime.py` | **۷۴ passed در ۲۷۸.۹۷s** |
 | `test_scenario_diff.py` + `test_scenario_merge.py` + `test_scenario_merge_concurrency.py` + `test_comparisons_api.py` + `test_comparisons_routes.py` + `test_reference_api.py` | **۱۵۷ passed در ۳۸.۷۳s** |
 | چهار تست شمارش مهاجرت + سوئیت پذیرش این تصمیم | **۲۷ passed در ۲۵.۷۷s** |
 | سه ماژول live روی PostgreSQL واقعی (`pgserver`) | **۵۰ passed در ۱۳۰.۸۰s** — جزئیات و ردپای خطای race در بخش ۹.۲ |
 | تست race (`test_two_cold_starts_apply_every_step_exactly_once`) سه بار متوالی | **pass** در 9.06s / 10.83s / 9.63s |
+| **درخت merge‌شدهٔ `45f7fd9eb`** — ۱۳ فایلِ ناحیۀ تداخل با #2303/#2306: `test_account_types_project_collaboration.py`، `test_administration_api.py`، `test_privilege_gates_http.py`، `test_privilege_gates_v26.py`، `test_production_web_app.py`، `test_preview_runtime.py`، چهار تست شمارش مهاجرت، `test_platform_owner_project_access.py`، `test_database_migration_parity.py`، `test_level_resources.py` | **۲۲۹ passed در ۳۴۸.۰۵s** |
+| **درخت merge‌شدهٔ `45f7fd9eb`** — `python -m pytest -q` (کل سوئیت؛ گیت merge) | **۶۷۵۸ passed / ۳۵۴ skipped / ۰ failed** و ۱۷ subtests در **۳۸:۳۴** (۸ تست بیشتر از پیش از merge، افزودۀ خود #2303/#2306) |
+| **درخت merge‌شدهٔ `45f7fd9eb`** — سه ماژول live با PostgreSQL واقعی (`pgserver`) | **۵۰ passed در ۱۰۴.۱۹s** — همان مجموعه‌ای که قبل از merge ۱۳۰.۸۰s بود |
 
 ---
 
