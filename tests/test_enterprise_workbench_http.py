@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sqlite3
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 from construction_pm.application.project_lifecycle import SessionError
 from construction_pm.enterprise_workbench_http import (
     _ADMIN_KINDS,
+    _ID_PREFIX,
     _KINDS,
     EnterpriseWorkbenchHttpMiddleware,
     EnterpriseWorkbenchStore,
@@ -819,6 +822,109 @@ class EnterpriseWorkbenchHttpTests(unittest.TestCase):
             "tenant-a", [{"user_id": "alice", "display_name": "Alice"}]
         )
         self.assertEqual(len(self.store.list("tenant-a", "teams")), before)
+
+
+    def test_the_workbench_store_holds_no_role_or_grant_table(self):
+        """G7: the absent register is also absent from schema and id vocabulary.
+
+        ``test_enterprise_is_not_a_role_or_grant_authority`` proves the routes are
+        gone. This closes the other half: the store must not keep a table, or an
+        addressable identifier prefix, for a register the route no longer serves -
+        otherwise a future route would find a second authority waiting for it.
+        """
+
+        names = [
+            row[0]
+            for row in self.store.connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        ]
+        offenders = [
+            name for name in names if re.search(r"(^|_)(roles?|grants?)(_|$)", name)
+        ]
+        self.assertEqual(offenders, [])
+        self.assertEqual(
+            sorted(name for name in names if name.startswith("enterprise_")),
+            [
+                "enterprise_approval_decisions",
+                "enterprise_audit",
+                "enterprise_idempotency",
+                "enterprise_records",
+            ],
+        )
+        # Every identifier prefix addresses a served register, and no leftover
+        # "role"/"grant" prefix can reach one through a crafted id.
+        self.assertEqual(sorted(_ID_PREFIX), sorted(_KINDS))
+        self.assertNotIn("roles", _ID_PREFIX)
+        self.assertNotIn("grants", _ID_PREFIX)
+
+
+    def test_invitation_acceptance_is_a_recorded_gap_not_a_hidden_route(self):
+        """The access screen says acceptance is pending, and the API agrees.
+
+        ``apps/web/src/enterprise/pages/access.ts`` states that invitation
+        acceptance is not implemented, so the claim is only honest while no route
+        answers it: Help G57530-01 defines no acceptance ceremony, and inventing one
+        would create a second identity flow the architecture doc does not authorise.
+        This pins the gap as behaviour rather than prose - and shows the 404 belongs
+        to the *action*, because invitations themselves stay a working administrator
+        register.
+        """
+
+        status, payload = _request(
+            self.app,
+            "POST",
+            "/api/enterprise/invitations",
+            body={"email": "guest@example.test", "role": "viewer"},
+            headers={"Idempotency-Key": "invitation-no-accept"},
+            session="alice-session",
+        )
+        self.assertTrue(status.startswith("20"), (status, payload))
+        record_id = payload["record"]["record_id"]
+        self.assertEqual(record_id[:4], "inv-")
+
+        # Invitations behave like every other register: read, list, revoke.
+        status, payload = _request(
+            self.app,
+            "GET",
+            f"/api/enterprise/invitations/{record_id}",
+            session="alice-session",
+        )
+        self.assertTrue(status.startswith("20"), payload)
+        self.assertEqual(payload["record"]["email"], "guest@example.test")
+
+        # No acceptance verb, for any caller, including the platform owner.
+        for session in ("alice-session", "bob-session", "owner-session"):
+            for action in ("accept", "decline", "redeem", "claim"):
+                path = f"/api/enterprise/invitations/{record_id}/{action}"
+                for method in ("POST", "PATCH"):
+                    status, payload = _request(
+                        self.app, method, path, body={}, session=session
+                    )
+                    self.assertTrue(
+                        status.startswith("404"), (session, method, path, payload)
+                    )
+                    self.assertEqual(payload["code"], "ROUTE_NOT_FOUND", (method, path))
+
+        # The dispatch table itself carries no acceptance action, so the gap cannot
+        # drift into existence behind a renamed route.
+        source = (
+            Path(__file__).resolve().parents[1]
+            / "src"
+            / "construction_pm"
+            / "enterprise_workbench_http.py"
+        ).read_text(encoding="utf-8")
+        for action in ("accept", "decline", "redeem", "claim"):
+            self.assertNotIn(f'action == "{action}"', source)
+        self.assertIn('action == "restore"', source)
+
+        # Acceptance is not an enforced row either: the register stores the
+        # invitation with its own status vocabulary and nothing else.
+        statuses = {
+            record.get("status") for record in self.store.list("tenant-a", "invitations")
+        }
+        self.assertNotIn("accepted", statuses)
+
 
 
 if __name__ == "__main__":

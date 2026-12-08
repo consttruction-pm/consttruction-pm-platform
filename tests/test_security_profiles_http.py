@@ -404,6 +404,61 @@ def test_assigned_profile_replaces_the_legacy_role_bridge(tmp_path: Path) -> Non
         runtime.connection.close()
 
 
+def test_the_profiles_view_serves_the_group_ordering_the_dialog_renders(
+    tmp_path: Path,
+) -> None:
+    """Contract witness for the missing ``groups`` key (browser pass, 2026-12-08).
+
+    The Security Profiles page buckets its privilege list by functionality and draws
+    the sections in ``view.groups`` order (workspace-administration.ts:5049-5065), so
+    :func:`parseSecurityProfilesView` refuses a payload that has no ``groups`` array
+    (:2622) and the whole dialog degraded to "unavailable" over a 200 response. The
+    ordering is catalogue data (G57530-01 pp. 67 and 73: the guide groups each privilege
+    by functionality and lists them in dialog order, so the server owns it and the
+    profile list must agree with the endpoint that already serves it.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = runtime.sessions.create(OWNER).session_id
+        for scope in (GLOBAL_SCOPE, PROJECT_SCOPE):
+            status, body = _request(
+                runtime.app, "GET", f"{BASE}/privileges?scope={scope}", cookie=owner
+            )
+            assert status == 200, body[:400]
+            catalogue = _json(status, body)
+
+            status, body = _request(
+                runtime.app, "GET", f"{BASE}/security-profiles?scope={scope}", cookie=owner
+            )
+            assert status == 200, body[:400]
+            data = _json(status, body)
+
+            # Every key parseSecurityProfilesView reads: a rename trips here first.
+            assert {
+                "contract_version",
+                "scope",
+                "profiles",
+                "privileges",
+                "groups",
+                "can_edit_security_profiles",
+                "can_edit_users",
+                "assigned_profile_ids",
+                "effective_privileges",
+            } <= set(data), sorted(data)
+
+            # One source for the ordering: the list view and the catalogue endpoint
+            # cannot disagree, or the dialog sections move between the two panes.
+            assert data["groups"] == catalogue["groups"]
+            assert all(isinstance(group, str) and group for group in data["groups"])
+            # The buckets are exhaustive: no privilege is left outside a listed group.
+            assert {privilege["group"] for privilege in data["privileges"]} == set(
+                data["groups"]
+            )
+    finally:
+        runtime.connection.close()
+
+
 def admin_actor(target: TargetUser):
     """An actor that may assign profiles: the preview composition is owner-driven."""
 

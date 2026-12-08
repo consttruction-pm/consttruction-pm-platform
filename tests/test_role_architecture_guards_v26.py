@@ -49,6 +49,9 @@ from construction_pm.enterprise_workbench_http import (
     EnterpriseWorkbenchHttpMiddleware,
 )
 from construction_pm.deployment.production_web import ENTERPRISE_ACCESS_ROLES as PRODUCTION_DOC_ROLES
+from construction_pm.enterprise_organization_access_repository import (
+    PostgresEnterpriseOrganizationAccessRepository,
+)
 from construction_pm.global_administration import (
     GLOBAL_ADMIN_ROLE,
     ROLE_CATALOG,
@@ -59,6 +62,7 @@ from construction_pm.global_administration import (
 
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "construction_pm"
 WEB_ROOT = Path(__file__).resolve().parents[1] / "apps" / "web" / "src"
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # The only places the legacy enterprise_* vocabulary may still appear. Each entry
 # is a synonym table or a display catalogue, never an authorization decision.
@@ -258,3 +262,92 @@ def test_enterprise_access_page_is_read_only() -> None:
     assert 'method: "POST"' not in access
     assert 'method: "DELETE"' not in access
     assert "/api/enterprise/roles" in access  # asserted as a 404, not as a register
+
+
+# --------------------------------------------------------------------------
+# Principle 3: the removed parallel authority must not exist as stored schema.
+# --------------------------------------------------------------------------
+
+_CREATE_OBJECT = re.compile(
+    r"CREATE\s+(?:TABLE|INDEX|TRIGGER|VIEW)(?:\s+IF\s+NOT\s+EXISTS)?\s+"
+    r"([A-Za-z_][A-Za-z0-9_]*)",
+    re.IGNORECASE,
+)
+_REGISTER_NAME = re.compile(r"(^|_)(roles?|grants?)(_|$)")
+
+
+def _created_objects(sql: str) -> set[str]:
+    return {match.group(1) for match in _CREATE_OBJECT.finditer(sql)}
+
+
+def test_no_migration_or_schema_ever_created_a_role_or_grant_register() -> None:
+    """G7: "Enterprise has no role/grant register" is a schema fact, not a page.
+
+    The authority this architecture retires was a *data* register, so the durable
+    proof cannot be a screenshot: no DDL in the repository may create it. Three
+    layers are checked. The production organization-access repository is driven
+    through its own ``initialize()`` with a recording connection; every
+    ``CREATE TABLE``/``INDEX``/``TRIGGER``/``VIEW`` in the Enterprise modules, the
+    migration runner and ``infra/*.sql`` is collected; and the one ``role`` column
+    that does exist is shown to be an organization label whose CHECK vocabulary
+    holds neither a legacy Enterprise token nor the owner role, so it can never be
+    mistaken for - or upgraded into - a second authority.
+    """
+
+    recorded: list[str] = []
+
+    class RecordingConnection:
+        def execute(self, statement, *args, **kwargs):  # noqa: ANN001, D401
+            recorded.append(str(statement))
+            return SimpleNamespace(
+                fetchall=lambda: [], fetchone=lambda: None, rowcount=0
+            )
+
+    PostgresEnterpriseOrganizationAccessRepository(RecordingConnection()).initialize()
+    ddl = "\n".join(recorded)
+    created = _created_objects(ddl)
+    assert created == {
+        "enterprise_teams",
+        "enterprise_team_memberships",
+        "enterprise_team_memberships_user_active",
+        "enterprise_access_audit",
+        "enterprise_access_audit_immutable",
+    }, sorted(created)
+    assert [name for name in sorted(created) if _REGISTER_NAME.search(name)] == []
+
+    # The whole shipped schema agrees: among the objects an Enterprise surface
+    # owns, not one is a role or grant register.
+    scanned = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted(SRC_ROOT.glob("enterprise_*.py"))
+        + [SRC_ROOT / "deployment" / "migrations.py"]
+        + sorted((REPO_ROOT / "infra").glob("*.sql"))
+    )
+    objects = _created_objects(scanned)
+    assert objects, "the DDL scan found nothing to check"
+    enterprise_objects = {name for name in objects if name.startswith("enterprise_")}
+    assert enterprise_objects, "no enterprise-owned schema was found"
+    assert (
+        [name for name in sorted(enterprise_objects) if _REGISTER_NAME.search(name)] == []
+    ), sorted(enterprise_objects)
+    assert "enterprise_roles" not in objects
+    assert "enterprise_grants" not in objects
+
+    # The surviving ``role`` column is a team label. It is not the Engineering
+    # authority vocabulary, carries no Enterprise synonym token, and cannot hold the
+    # owner role, so no row can turn it into an assignable register (D-44, D-59).
+    check = re.search(r"role TEXT NOT NULL CHECK \(role IN \(([^)]*)\)\)", ddl)
+    assert check, ddl
+    labels = [item.strip().strip("'") for item in check.group(1).split(",")]
+    assert labels == [
+        "owner",
+        "admin",
+        "project_manager",
+        "approver",
+        "field_worker",
+        "member",
+        "viewer",
+    ], labels
+    assert PLATFORM_OWNER_ROLE not in labels
+    assert not set(labels) & set(LEGACY_ENTERPRISE_ROLE_TOKENS)
+
