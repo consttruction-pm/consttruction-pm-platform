@@ -116,6 +116,7 @@ class AIActionStoredProposal:
     updated_at: datetime
     decided_by: str | None = None
     result: Mapping[str, object] | None = None
+    idempotency_key: str | None = None
 
 
 class AIActionRuntimeAuditSink(AIActionAuditSink, Protocol):
@@ -147,6 +148,10 @@ class AIActionRuntimeStore(Protocol):
 
     def get(
         self, proposal_id: str, *, tenant_id: str, project_id: str
+    ) -> AIActionStoredProposal | None: ...
+
+    def find_by_idempotency_key(
+        self, tenant_id: str, project_id: str, idempotency_key: str
     ) -> AIActionStoredProposal | None: ...
 
     def list_for_project(
@@ -214,12 +219,18 @@ class _SqlAIActionRuntimeStore:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 decided_by TEXT,
-                result_json TEXT
+                result_json TEXT,
+                idempotency_key TEXT
             )"""
         )
         self.connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_ai_action_scope_status "
             "ON ai_action_proposals (tenant_id, project_id, status)"
+        )
+        self.connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_action_idempotency "
+            "ON ai_action_proposals (tenant_id, project_id, idempotency_key) "
+            "WHERE idempotency_key IS NOT NULL"
         )
         self.connection.execute(
             """CREATE TABLE IF NOT EXISTS ai_action_audit_events (
@@ -247,8 +258,8 @@ class _SqlAIActionRuntimeStore:
             self.connection.execute(
                 "INSERT INTO ai_action_proposals "
                 "(proposal_id, tenant_id, project_id, project_revision_id, status, proposal_json, "
-                "payload_json, created_at, updated_at, decided_by, result_json) "
-                f"VALUES ({p},{p},{p},{p},{p},{p},{p},{p},{p},{p},{p})",
+                "payload_json, created_at, updated_at, decided_by, result_json, idempotency_key) "
+                f"VALUES ({p},{p},{p},{p},{p},{p},{p},{p},{p},{p},{p},{p})",
                 (
                     proposal.proposal_id, proposal.tenant_id, proposal.project_id,
                     proposal.project_revision_id, record.status, proposal_json, payload_json,
@@ -256,6 +267,7 @@ class _SqlAIActionRuntimeStore:
                     record.decided_by, None if record.result is None else _json_object(
                         record.result, "AI_ACTION_RESULT_NOT_SERIALIZABLE"
                     ),
+                    record.idempotency_key,
                 ),
             )
         except Exception as exc:
@@ -274,7 +286,7 @@ class _SqlAIActionRuntimeStore:
     ) -> AIActionStoredProposal | None:
         p = self.placeholder
         row = self.connection.execute(
-            "SELECT proposal_json, payload_json, status, created_at, updated_at, decided_by, result_json "
+            "SELECT proposal_json, payload_json, status, created_at, updated_at, decided_by, result_json, idempotency_key "
             "FROM ai_action_proposals WHERE proposal_id=" + p + " AND tenant_id=" + p + " AND project_id=" + p,
             (proposal_id, tenant_id, project_id),
         ).fetchone()
@@ -297,6 +309,35 @@ class _SqlAIActionRuntimeStore:
                 updated_at=updated_at,
                 decided_by=None if row[5] is None else str(row[5]),
                 result=result,
+                idempotency_key=None if row[7] is None else str(row[7]),
+            )
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise AIActionRuntimeError("AI_ACTION_STORED_PROPOSAL_INVALID") from exc
+
+    def find_by_idempotency_key(
+        self, tenant_id: str, project_id: str, idempotency_key: str
+    ) -> AIActionStoredProposal | None:
+        p = self.placeholder
+        row = self.connection.execute(
+            "SELECT proposal_json, payload_json, status, created_at, updated_at, decided_by, result_json, idempotency_key "
+            "FROM ai_action_proposals WHERE tenant_id=" + p + " AND project_id=" + p
+            + " AND idempotency_key=" + p,
+            (tenant_id, project_id, idempotency_key),
+        ).fetchone()
+        if row is None:
+            return None
+        try:
+            payload = json.loads(str(row[1]))
+            result = None if row[6] is None else json.loads(str(row[6]))
+            return AIActionStoredProposal(
+                proposal=_decode_proposal(row[0]),
+                payload=payload,
+                status=str(row[2]),
+                created_at=datetime.fromisoformat(str(row[3])),
+                updated_at=datetime.fromisoformat(str(row[4])),
+                decided_by=None if row[5] is None else str(row[5]),
+                result=result,
+                idempotency_key=str(row[7]),
             )
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             raise AIActionRuntimeError("AI_ACTION_STORED_PROPOSAL_INVALID") from exc
@@ -507,8 +548,19 @@ class AIActionRuntime:
         tool_name: str,
         payload: Mapping[str, object],
         evidence_refs: tuple[str, ...] = (),
+        idempotency_key: str | None = None,
     ) -> AIActionStoredProposal:
         context.validate()
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str) or not idempotency_key.strip()
+        ):
+            raise AIActionRuntimeError("AI_ACTION_IDEMPOTENCY_KEY_INVALID")
+        if idempotency_key is not None:
+            existing = self.store.find_by_idempotency_key(
+                context.tenant_id, context.project_id, idempotency_key,
+            )
+            if existing is not None:
+                return existing
         definition = self.tools.get(tool_name)
         if definition is None:
             raise AIActionRuntimeError("AI_ACTION_TOOL_NOT_REGISTERED")
@@ -547,6 +599,7 @@ class AIActionRuntime:
             status=status,
             created_at=now,
             updated_at=now,
+            idempotency_key=idempotency_key,
         )
         try:
             with self._transaction():
