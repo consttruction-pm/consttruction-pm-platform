@@ -20,6 +20,11 @@
  *
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4198 node e2e/report-organizations-v26.mjs
+ *
+ * Status of its output: this script runs its own Chrome, so under the owner's
+ * rule of 2026-12-08 it is a debugging harness, not the accepted witness. The
+ * accepted CB-15 witness is recorded from the Qoder in-app browser under the
+ * owner's account, and neither run writes inside the repository.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -32,17 +37,21 @@ const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-08";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "report-organizations-v26");
-const evidenceDir = join(
-  artifactsDir,
-  "..",
-  "..",
-  "..",
-  "..",
-  "docs",
-  "workspace",
-  "evidence",
-  `report-organizations-v26-${evidenceDate}`,
-);
+// Owner rule of 2026-12-08: witness artifacts stay outside the repository (the
+// accepted browser witness is recorded from the Qoder in-app browser, and its
+// files are referenced from the fix-log rather than committed). Override with
+// CUBI_EVIDENCE_DIR when a different output location is wanted.
+const evidenceDir =
+  process.env.CUBI_EVIDENCE_DIR ??
+  join(
+    artifactsDir,
+    "..",
+    "..",
+    "..",
+    "..",
+    "cubi-evidence-outside-repo",
+    `report-organizations-v26-${evidenceDate}`,
+  );
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
 
