@@ -622,3 +622,85 @@ by the gate as a documented limitation, so `engineering-v26` byte reproduction r
 witness, not a local one. The operational browser witness for rows 110/111 is unaffected by the merge
 and is still PENDING on the Qoder in-app browser, as scheduled above.
 
+
+### CB-16 - Tools > Level Resources had no dialog, and the first leveled run killed the next workspace open
+
+Help v26 printed p.73 (toolbar) / p.298-301 (ch. 6) asks for Tools > Level Resources with the eight
+leveling options and the priority list. The shell row was disabled and the engine already leveled inside
+the schedule calculation on persisted capacity and priority, so the missing part was the surface plus an
+honest contract for what it may offer. Four real defects were fixed on the way, not one.
+
+**Web (commit `4b9bd4a58`).** `apps/web/src/workspace-level-resources.ts` is the dialog: it reads the
+catalogue from `GET /p6/level-resources`, renders Help's option controls and the thirteen priority rows,
+and refuses locally the five fields the leveling engine does not accept. Three defects were found while
+wiring it: the shell passed no project state into the dialog host, so the second open lost the edited
+rows (`apps/web/src/main.ts`); `levelingOptionsPatch` sent `null` where the contract wanted the key
+absent, which the settings CAS rejected; and the float-limit fields accepted a blank as zero instead of
+validating the integer minimum. The Tools menu item `tools.level-resources` and the rail entry both route
+to `dialog.level-resources` (`workspace-desktop-shell.ts`, `workspace-toolbar-registry.ts`), gated on the
+schedule window and on the project having activities.
+
+**Backend catalogue and route (commit `45fd4cfd7`).** `src/construction_pm/level_resources.py` builds the
+contract (options, priority fields with the engine-verdict per field, resource list, stored settings) and
+`http/project_lifecycle_routes.py` serves `/p6/level-resources`. The register records RES-002 as
+MAPPED_NOT_PROVEN with Issue #1468 open; the dialog surfaces that verdict instead of hiding it.
+
+**Preview runtime (commit `a612e694a`).** The first Run of the dialog made every later workspace open a
+400. The snapshot taken after leveling settings are stored requests resource leveling
+(`_snapshot_requests_resource_leveling`), and `authoritative_schedule_query.py` fails closed with
+`SCHEDULE_LEVELING_INPUT_REQUIRED` when no resolver is wired - `production_runtime.py` and
+`production_composition.py` both pass `leveling_input_resolver`, the preview composition did not, so the
+control-room read raised a validation error and the page fell back to the client's generic `API_ERROR`
+screen. The preview now builds the same persisted resolver as production, and
+`tests/test_preview_runtime.py::test_workspace_read_stays_200_after_a_level_resources_run_stores_leveling`
+drives the real preview app through the dialog's exact settings body and asserts the next read is 200.
+
+**Operational witness - source and URL.** The witness source is the local full-stack preview only,
+`http://127.0.0.1:4216`, started from this worktree
+(`C:\Users\SAAM FF\Documents\cubi-cb16-level`, `py -3.11 -m construction_pm.preview.server --port 4216`,
+PID 12752) from the merged tree at `2b69e9c0b34bc2ea4a6cece0f83da2a160cdde01`.
+`apps/web/e2e/level-resources-v26.mjs` ran against it with `CUBI_TESTED_CODE_SHA=2b69e9c0b...`: S1 Tools
+menu opens Help's dialog, S2 the Tools rail opens the same dialog, S3 priority rows edit locally and Run
+executes the authoritative leveled calculation, S4 Reload stored settings restores the saved controls -
+4 pass / 0 fail, 0 API failures, 0 console errors. Its own API log carries the whole chain at 200: `GET
+/api/projects/preview-rps-01/p6/level-resources` four times, the dialog's settings CAS write (21 `GET` + 1
+`POST` on `/api/projects/preview-rps-01/p6/schedule/settings`), the authoritative leveled calculation
+`POST /api/v1/schedule/query`, and `GET
+/api/projects/preview-rps-01/p6/leveling-log/by-run/42549f2d...` for the run's own log document, so the
+numbers come from the same run as the assertions.
+Artifacts (s1-dialog, s3-priority-added, s3-run-result, s4-reload plus `level-resources-v26.json`) live
+outside the repository at
+`C:\Users\SAAM FF\AppData\Roaming\com.qoder.app.stable\remote-control\sessions\ab035c3893eaa42ed689ffd7eed8f502\ee9c41d79577471e912998db\cb16-witness-2b69e9c0b`.
+
+**What is NOT a witness.** The in-conversation screenshot witness was not captured, because the Qoder
+in-app Browser gave no visible surface for this session: `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app
+Browser did not provide a visible surface with a positive viewport within 1000ms (operation=screenshot,
+viewport=0x0, visible=false, attached=false, cdpAttached=true, visibilityState=hidden)`, and `activate()`
+answered "The selected Browser tab did not become visible. Open this conversation's Browser and retry
+activation." Structural inspection worked (`select_page`, `take_snapshot` read the login document, 24
+nodes); pointer actions and screenshots did not. This is a platform limit of the panel, recorded per the
+manager decision of 2026-12-08, and it does not stand in for the accepted functional evidence above.
+The GitHub/Vercel deployment of this repository was also checked and rejected as a witness source:
+`https://cubi-web-preview-git-main-...vercel.app` serves `main`, whose `dist/web/src/main.bundle.js`
+contains zero `level-resources` markers while this branch's build contains `tools.level-resources` four
+times - the branch is not merged, so that page cannot show CB-16 at all.
+
+**Gates on the merged tree (head `2b69e9c0b`, `origin/main` at `c828d6acd`).** Web: `npx tsc -p
+tsconfig.test.json` clean, `npx tsx --test src/*.test.ts` 1823 pass / 0 fail (1778 before the merge; the
+rise is main's own scenario suites), `node --test preview-server.test.mjs` 16 pass / 0 fail, `npm run
+build` exit 0. Python targeted: `tests/test_level_resources.py` plus `tests/test_preview_runtime.py` 35
+passed, 0 failed in 6:13. The complete suite was green on the pre-merge branch head `4b9bd4a58`: 6595
+passed, 354 skipped in 1:07:22, and the merged tree is verified by PR #2305's own CI run rather than a
+second local hour-long pass.
+
+**Ledger.** `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv` row for Tools > Level Resources
+moves GAP -> MATCH with `cubi_command=tools.level-resources`, `cubi_target=run:dialog.level-resources` and
+rail gate `gated`; the three AUDITED_ROW entries in `help-coverage-matrix.tsv` (Leveling Resources,
+Leveling resources, Level resources) now read `toolbar:Tools Toolbar:Level Resources=MATCH`.
+`keyboard:ENG-KEY-K086` stays VERIFIED and `keyboard:ENG-KEY-K133` stays BLOCKED: Help's `Shift+F9` is
+still bound to `project.schedule-options` (`workspace-desktop-shell.ts:1685`), so the keyboard half of
+this row is an open sub-gap, not a closed one.
+
+**Known limitation.** The dialog does not prevent re-adding a priority field that is already stored; the
+engine accepts the duplicate and sorts it, so the result is correct but the row list can show the field
+twice. Chosen deliberately over inventing a dedup rule Help does not state; worth a follow-up ticket.

@@ -150,6 +150,21 @@ import {
   type ReportGroupsDialogState,
   type ReportGroupsDraft,
 } from "./workspace-report-organizations.js";
+import {
+  buildSettingsBody,
+  defaultLevelResourcesDraft,
+  defaultLevelResourcesState,
+  levelingDraftIssues,
+  loadLevelResourcesCatalogue,
+  loadStoredScheduleSettings,
+  parseLevelingLogDocument,
+  priorityRowAdd,
+  priorityRowMove,
+  priorityRowRemove,
+  type LevelResourcesAction,
+  type LevelResourcesActionPayload,
+  type LevelResourcesDialogState,
+} from "./workspace-level-resources.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -392,6 +407,9 @@ let reportGroupsLoading = false;
 let reportBatchesState: ReportBatchesDialogState | null = null;
 let reportBatchesKey = "";
 let reportBatchesLoading = false;
+let levelResourcesState: LevelResourcesDialogState | null = null;
+let levelResourcesKey = "";
+let levelResourcesLoading = false;
 function currentReportGroupsState(): ReportGroupsDialogState {
   return reportGroupsState ?? defaultReportGroupsState();
 }
@@ -3753,6 +3771,139 @@ function renderApp(
     }
     store({ draft });
   };
+  /**
+   * Level Resources host half: open reads the catalogue contract once per
+   * scope, the priority-* actions edit the draft locally, and Run writes the
+   * eight dialog controls through the settings CAS, executes the one
+   * authoritative leveled calculation, and reads the run's log document back —
+   * the dialog never shows a result the register does not hold.
+   */
+  const levelResourcesReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "level-resources", { notify: false });
+  };
+  const currentLevelResourcesState = (): LevelResourcesDialogState =>
+    levelResourcesState ?? defaultLevelResourcesState();
+  const openLevelResources = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (levelResourcesKey !== key) levelResourcesState = null;
+    levelResourcesKey = key;
+    if (levelResourcesLoading) {
+      levelResourcesReopen();
+      return;
+    }
+    levelResourcesLoading = true;
+    levelResourcesState = { ...currentLevelResourcesState(), busy: true, error: null };
+    levelResourcesReopen();
+    try {
+      const catalogue = await loadLevelResourcesCatalogue(aiTransport, state.context);
+      const previous = currentLevelResourcesState();
+      levelResourcesState = {
+        catalogue,
+        draft: previous.loaded ? previous.draft : defaultLevelResourcesDraft(catalogue),
+        busy: false,
+        error: null,
+        loaded: true,
+        result: previous.result,
+        runError: previous.runError,
+      };
+    } catch (error) {
+      levelResourcesState = {
+        ...currentLevelResourcesState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "LEVEL_RESOURCES_UNAVAILABLE",
+        loaded: false,
+      };
+    } finally {
+      levelResourcesLoading = false;
+      levelResourcesReopen();
+    }
+  };
+  const applyLevelResources = async (action: LevelResourcesAction, payload: LevelResourcesActionPayload): Promise<void> => {
+    const current = currentLevelResourcesState();
+    const store = (patch: Partial<LevelResourcesDialogState>) => {
+      levelResourcesState = { ...current, ...patch };
+      levelResourcesReopen();
+    };
+    if (action === "reload") {
+      await openLevelResources();
+      return;
+    }
+    if (action === "priority-add" && payload.fieldName) {
+      store({
+        draft: {
+          ...current.draft,
+          priorityRows: priorityRowAdd(current.draft.priorityRows, payload.fieldName, payload.sortOrder ?? "ASCENDING"),
+        },
+        runError: null,
+      });
+      return;
+    }
+    if (action === "priority-remove" && typeof payload.index === "number") {
+      store({
+        draft: {
+          ...current.draft,
+          priorityRows: priorityRowRemove(current.draft.priorityRows, payload.index),
+        },
+        runError: null,
+      });
+      return;
+    }
+    if (action === "priority-move" && typeof payload.index === "number") {
+      store({
+        draft: {
+          ...current.draft,
+          priorityRows: priorityRowMove(current.draft.priorityRows, payload.index, payload.direction === "down" ? "down" : "up"),
+        },
+        runError: null,
+      });
+      return;
+    }
+    if (action === "run") {
+      const draft = payload.draft ?? current.draft;
+      store({ draft, busy: true, error: null, runError: null });
+      try {
+        const saved = await loadStoredScheduleSettings(aiTransport, state.context);
+        if (!saved) {
+          store({ busy: false, runError: "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND" });
+          return;
+        }
+        const issues = levelingDraftIssues(draft, currentLevelResourcesState().catalogue);
+        if (issues.length > 0) {
+          store({ busy: false, runError: issues[0] });
+          return;
+        }
+        const savedResult = await aiTransport.post<Record<string, unknown>, Record<string, unknown>>(
+          `/api/projects/${encodeURIComponent(state.context.project_id)}/p6/schedule/settings`,
+          buildSettingsBody(saved, draft),
+          state.context,
+          crypto.randomUUID(),
+        );
+        if (!savedResult.ok) {
+          store({ busy: false, runError: savedResult.error.code });
+          return;
+        }
+        const run = await runAuthoritativeSchedule(aiTransport, state.context, state.locale);
+        const runIdentity = typeof run.data.calculation_run_identity === "string" ? run.data.calculation_run_identity : null;
+        if (!runIdentity) {
+          store({ busy: false, runError: "LEVELING_RUN_IDENTITY_MISSING", result: null });
+          return;
+        }
+        const logResult = await aiTransport.get<unknown>(
+          `/api/projects/${encodeURIComponent(state.context.project_id)}/p6/leveling-log/by-run/${encodeURIComponent(runIdentity)}`,
+          state.context,
+        );
+        if (!logResult.ok) {
+          store({ busy: false, runError: logResult.error.code, result: null });
+          return;
+        }
+        store({ busy: false, result: parseLevelingLogDocument(logResult.data) });
+      } catch (error) {
+        store({ busy: false, runError: error instanceof Error ? error.message : "LEVEL_RESOURCES_RUN_FAILED" });
+      }
+      return;
+    }
+  };
   const reportBatchesReopen = () => {
     renderAppPreservingDrafts(container, state, persistence);
     openDesktopDialog(desktopHost, "report-batches", { notify: false });
@@ -3947,6 +4098,9 @@ function renderApp(
       // the organization contract served on open, plus the draft being edited.
       reportGroups: currentReportGroupsState(),
       reportBatches: currentReportBatchesState(),
+      // Tools > Level Resources: the catalogue contract and draft the host owns;
+      // without this pass the dialog would forever show its loading state.
+      levelResources: currentLevelResourcesState(),
     },
     {
       onWindowOpen: activateWindow,
@@ -4049,6 +4203,7 @@ function renderApp(
         if (name === "report-wizard") void openReportWizard();
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
+        if (name === "level-resources") void openLevelResources();
         // publish-announcement is static: the announcement dialog has no fetch.
       },
       onReportWizard: (action, payload) => {
@@ -4059,6 +4214,9 @@ function renderApp(
       },
       onReportBatches: (action, draft, batchId) => {
         void applyReportBatches(action, draft, batchId);
+      },
+      onLevelResources: (action, payload) => {
+        void applyLevelResources(action, payload);
       },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so

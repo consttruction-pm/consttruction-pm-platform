@@ -33,6 +33,10 @@ import {
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
 import {
+  defaultLevelResourcesDraft,
+  type LevelResourcesDialogState,
+} from "./workspace-level-resources.js";
+import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
   SCHEDULE_CHECK_UNEVALUATED,
@@ -213,6 +217,12 @@ export type DialogOptions = {
    */
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
+  /**
+   * Tools > Level Resources state over the catalogue contract. Absent means
+   * the dialog has never been opened this session; opening triggers the
+   * catalogue read, so the dialog renders engine defaults until it arrives.
+   */
+  levelResources?: LevelResourcesDialogState | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -1634,6 +1644,138 @@ export function reportGroupsDialogMarkup(optionsInput: DialogOptions): string {
 }
 
 /**
+ * Tools > Level Resources (Help v26 chapter 6, printed pp.36-40 of pages.txt).
+ * The dialog renders exactly the controls Help draws: Consider Assignments in
+ * Other Projects With Priority Equal or Higher Than, Preserve Scheduled Early
+ * and Late Dates, Level All Resources with the Select Resources box, the
+ * Leveling Priorities table (thirteen Help rows; the five the persisted engine
+ * cannot sort by are offered greyed with that stated reason), Level Resources
+ * Only Within Activity Total Float, Preserve Minimum Float When Leveling and
+ * Max Percent to Overallocate Resources. Run saves the eight stored controls
+ * through the settings contract's CAS, then executes the authoritative
+ * calculation and reads the immutable leveling log back by its run identity —
+ * Help's "Log to File" is that register, so the result section shows the
+ * moves and conflicts the run recorded instead of a fake file write.
+ */
+export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.levelResources;
+  const catalogue = state?.catalogue ?? null;
+  const draft = state?.draft ?? defaultLevelResourcesDraft(catalogue);
+  const priorities = catalogue?.levelingPriorities ?? [];
+  const resources = catalogue?.resources ?? [];
+  const busy = state?.busy === true;
+  const orderLabel = (order: string) =>
+    order === "DESCENDING" ? t(locale, "Descending", "نزولی") : t(locale, "Ascending", "صعودی");
+  const rows = draft.priorityRows
+    .map((row, index) => {
+      const vocab = priorities.find((item) => item.optionValue === row.fieldName);
+      return `<tr data-lr-priority-row="${esc(row.fieldName)}"><td>${esc(vocab?.helpName ?? row.fieldName)}</td><td>${esc(orderLabel(row.sortOrder))}</td>
+        <td class="cp-dialog-actions">
+          <button type="button" data-lr-priority-move="${index}" data-direction="up"${index === 0 || busy ? " disabled" : ""} aria-label="${esc(t(locale, "Move up", "جابجایی به بالا"))}">▲</button>
+          <button type="button" data-lr-priority-move="${index}" data-direction="down"${index === draft.priorityRows.length - 1 || busy ? " disabled" : ""} aria-label="${esc(t(locale, "Move down", "جابجایی به پایین"))}">▼</button>
+          <button type="button" data-lr-priority-remove="${index}"${busy ? " disabled" : ""}>${esc(t(locale, "Remove", "برداشتن"))}</button>
+        </td></tr>`;
+    })
+    .join("");
+  const priorityTable = rows
+    ? `<table class="cp-dialog-table" data-lr-priority-table><thead><tr><th>${esc(t(locale, "Priority", "اولویت"))}</th><th>${esc(t(locale, "Sort Order", "ترتیب مرتب‌سازی"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<p class="cp-dialog-note" data-lr-priority-empty>${esc(t(locale, "No Leveling Priorities stored. Without rows the engine sorts by Activity ID, as Help states.", "اولویتی ذخیره نشده است. بدون ردیف، موتور بر پایهٔ شناسهٔ فعالیت مرتب می‌کند؛ همان‌طور که Help می‌گوید."))}</p>`;
+  const addOptions = priorities
+    .map(
+      (row) =>
+        `<option value="${esc(row.optionValue)}"${row.engineApplied ? "" : " disabled"}>${esc(row.helpName)}${row.engineApplied ? "" : ` — ${esc(t(locale, "not applied by this engine", "با این موتور اعمال نمی‌شود"))}`}</option>`,
+    )
+    .join("");
+  const resourceRows = resources
+    .map(
+      (row) =>
+        `<label class="cp-dialog-row" data-lr-resource="${esc(row.resourceId)}"><span><input type="checkbox" name="lrResource" value="${esc(row.resourceId)}"${draft.resourceIds.includes(row.resourceId) ? " checked" : ""}${busy || !row.isActive ? " disabled" : ""} /> ${esc(row.name)} <span class="cp-dialog-note">(${esc(row.resourceId)})</span></span></label>`,
+    )
+    .join("");
+  const resourcesBody = resourceRows
+    ? `<div class="cp-lr-resources" data-lr-resource-list>${resourceRows}</div>`
+    : `<p class="cp-dialog-note" data-lr-resource-empty>${esc(t(locale, "No resources are stored in this project yet.", "هنوز منبعی در این پروژه ذخیره نشده است."))}</p>`;
+  const checkbox = (name: string, checked: boolean, label: { en: string; fa: string }): string =>
+    `<label class="cp-dialog-row"><span><input type="checkbox" name="${name}"${checked ? " checked" : ""}${busy ? " disabled" : ""} /> ${esc(t(locale, label.en, label.fa))}</span></label>`;
+  const numberField = (
+    name: string,
+    value: string,
+    label: { en: string; fa: string },
+    min?: string,
+    max?: string,
+  ): string =>
+    `<label class="cp-dialog-row"><span>${esc(t(locale, label.en, label.fa))}</span><input type="number" name="${name}" value="${esc(value)}"${min ? ` min="${min}"` : ""}${max ? ` max="${max}"` : ""} step="any"${busy ? " disabled" : ""} /></label>`;
+  const source = catalogue
+    ? catalogue.optionsSource === "stored"
+      ? esc(t(locale, `Stored settings, revision ${catalogue.recordRevision}.`, `تنظیمات ذخیره‌شده، بازنگری ${catalogue.recordRevision}.`))
+      : esc(t(locale, "Engine defaults; nothing is stored yet.", "پیش‌فرض‌های موتور؛ هنوز چیزی ذخیره نشده است."))
+    : esc(t(locale, "Loading the stored settings…", "در حال خواندن تنظیمات ذخیره‌شده…"));
+  const result = state?.result ?? null;
+  const moveRows = (result?.moves ?? [])
+    .map(
+      (move) =>
+        `<tr data-lr-move-row="${esc(move.activityId)}"><td>${esc(move.activityId)}</td><td>${esc(move.direction)}</td><td>${move.newStart ? esc(move.newStart) : "—"}</td><td>${move.shiftWorkingDays === null ? "—" : esc(String(move.shiftWorkingDays))}</td></tr>`,
+    )
+    .join("");
+  const conflictRows = (result?.conflicts ?? [])
+    .map(
+      (conflict) =>
+        `<tr data-lr-conflict-row="${esc(conflict.resourceId)}"><td>${esc(conflict.resourceId)}</td><td>${esc(conflict.period)}</td><td>${conflict.demand === null ? "—" : esc(String(conflict.demand))}</td><td>${conflict.baseCapacity === null ? "—" : esc(String(conflict.baseCapacity))}</td></tr>`,
+    )
+    .join("");
+  const resultBody = !result
+    ? ""
+    : `<fieldset class="cp-dialog-group" data-lr-result>
+        <legend>${esc(t(locale, "Last run", "آخرین اجرا"))}</legend>
+        <p class="cp-dialog-note" data-lr-result-verdict>${esc(t(locale, `Run ${result.runIdentity ?? ""} recorded: ${result.verdict ?? "recorded"}.`, `اجرا ${result.runIdentity ?? ""} ثبت شد: ${result.verdict ?? "ثبت‌شده"}.`))}</p>
+        ${moveRows ? `<table class="cp-dialog-table" data-lr-move-table><thead><tr><th>${esc(t(locale, "Activity", "فعالیت"))}</th><th>${esc(t(locale, "Direction", "جهت"))}</th><th>${esc(t(locale, "New Start", "شروع جدید"))}</th><th>${esc(t(locale, "Shift (working days)", "انتقال (روز کاری)"))}</th></tr></thead><tbody>${moveRows}</tbody></table>` : `<p class="cp-dialog-note" data-lr-move-empty>${esc(t(locale, "The run moved no activities.", "اجرا فعالیتی را جابجا نکرد."))}</p>`}
+        ${conflictRows ? `<table class="cp-dialog-table" data-lr-conflict-table><thead><tr><th>${esc(t(locale, "Resource", "منبع"))}</th><th>${esc(t(locale, "Period", "دوره"))}</th><th>${esc(t(locale, "Demand", "نیاز"))}</th><th>${esc(t(locale, "Capacity", "ظرفیت"))}</th></tr></thead><tbody>${conflictRows}</tbody></table>` : ""}
+        <p class="cp-dialog-note" data-lr-result-note>${esc(t(locale, "Help's Log to File is the leveling register: every leveled run is recorded there; this view read the run's stored document.", "لاگ‌گیری Help همان دفتر ترازبندی است: هر اجرای ترازبندی‌شده در آن ثبت می‌شود؛ این نما سند ذخیره‌شدهٔ همان اجرا را خواند."))}</p>
+      </fieldset>`;
+  return shell(
+    locale,
+    "level-resources",
+    t(locale, "Level Resources", "ترازبندی منابع"),
+    `<p class="cp-dialog-note" data-lr-source>${source}</p>
+      ${state?.error ? `<p class="cp-dialog-error" data-lr-error>${esc(state.error)}</p>` : ""}
+      ${state?.runError ? `<p class="cp-dialog-error" data-lr-run-error>${esc(state.runError)}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-lr-options>
+        <legend>${esc(t(locale, "Leveling options", "گزینه‌های ترازبندی"))}</legend>
+        ${numberField("lrExternalLimit", draft.externalProjectPriorityLimit, { en: "Consider Assignments in Other Projects With Priority Equal or Higher Than", fa: "تخصیص‌های پروژه‌های دیگر با اولویت برابر یا بالاتر در نظر گرفته شود" }, "0", "100")}
+        ${checkbox("lrPreserveDates", draft.preserveScheduledEarlyAndLateDates, { en: "Preserve Scheduled Early and Late Dates", fa: "حفظ تاریخ‌های زودترین و دیرترین زمان‌بندی‌شده" })}
+        ${checkbox("lrLevelAll", draft.levelAllResources, { en: "Level All Resources", fa: "ترازبندی همهٔ منابع" })}
+        ${checkbox("lrWithinFloat", draft.levelWithinFloat, { en: "Level Resources Only Within Activity Total Float", fa: "ترازبندی منابع فقط درون شناوری کل فعالیت" })}
+        ${numberField("lrMinFloat", draft.minFloatToPreserve, { en: "Preserve Minimum Float When Leveling", fa: "حداقل شناوری حفظ‌شده هنگام ترازبندی" }, "0")}
+        ${numberField("lrOverAllocation", draft.overAllocationPercentage, { en: "Max Percent to Overallocate Resources", fa: "بیشینهٔ درصد تخصیص اضافی منابع" }, "0", "100")}
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-lr-priorities>
+        <legend>${esc(t(locale, "Leveling Priorities", "اولویت‌های ترازبندی"))}</legend>
+        ${priorityTable}
+        <div class="cp-dialog-row" data-lr-priority-editor>
+          <select data-lr-priority-select${busy ? " disabled" : ""}>${addOptions}</select>
+          <select data-lr-priority-order${busy ? " disabled" : ""}>
+            <option value="ASCENDING">${esc(t(locale, "Ascending", "صعودی"))}</option>
+            <option value="DESCENDING">${esc(t(locale, "Descending", "نزولی"))}</option>
+          </select>
+          <button type="button" data-lr-priority-add${busy || priorities.length === 0 ? " disabled" : ""}>${esc(t(locale, "Add", "افزودن"))}</button>
+        </div>
+        <p class="cp-dialog-note">${esc(t(locale, "Greyed rows are the five Help fields this engine cannot sort by yet; they stay refused here instead of failing at run time.", "ردیف‌های خاکستری پنج فیلد Help هستند که این موتور هنوز نمی‌تواند مرتب کند؛ همین‌جا رد می‌شوند تا در زمان اجرا شکست نخورند."))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-lr-resources>
+        <legend>${esc(t(locale, "Select Resources", "انتخاب منابع"))}</legend>
+        ${resourcesBody}
+      </fieldset>
+      <div class="cp-dialog-buttons">
+        <button type="submit" class="cp-dialog-primary" name="levelResourcesAction" value="run"${busy || !catalogue ? " disabled" : ""}>${esc(t(locale, "Level Resources", "ترازبندی منابع"))}</button>
+        <button type="submit" name="levelResourcesAction" value="reload"${busy ? " disabled" : ""}>${esc(t(locale, "Reload stored settings", "بازخوانی تنظیمات ذخیره‌شده"))}</button>
+      </div>
+      ${resultBody}
+      ${state?.busy ? `<p class="cp-dialog-note" data-lr-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+
+/**
  * Tools > Batch Reports (Help v26 p.16 flyout; dialog p.29445+ of pages.txt).
  * Help's two lists (batch membership left, report names right) become the
  * member editor: Assign/Remove are the add/remove buttons and the arrows
@@ -1985,6 +2127,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     reportWizardDialogMarkup(optionsInput),
     reportGroupsDialogMarkup(optionsInput),
     reportBatchesDialogMarkup(optionsInput),
+    levelResourcesDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
   ].join("");
 }
