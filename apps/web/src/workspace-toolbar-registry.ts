@@ -141,10 +141,9 @@ const R = {
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   // CB-15: report generation itself is served (`p6-report-api.v1` stores
   // definitions, runs them and exports the result), so the blanket "reports are
-  // not available" reason would contradict the product. What is missing is the
-  // organising half of Help's Reports toolbar.
-  reportGroups: reason("Report groups have no stored contract: the report API declares no group field and serves no group route", "گروه‌های گزارش قرارداد ذخیره‌ای ندارند: API گزارش فیلد گروهی اعلام نکرده و مسیر گروه ارائه نمی‌شود"),
-  reportBatches: reason("Batch reports need a scheduled-report queue, which this deployment does not run", "گزارش‌های دسته‌ای به صف زمان‌بندی گزارش نیاز دارند که در این محیط اجرا نمی‌شود"),
+  // not available" reason would contradict the product. The organising half
+  // shipped too - Report Groups and Batch Reports hold stored contracts and
+  // their rows run dialogs - so their reasons are gone with the dead rows.
   publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
   findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
@@ -386,11 +385,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Report Wizard dialog, whose subject, field and parameter lists come from the
   // report catalogue the server declares.
   cmd("reports.wizard", { en: "Report Wizard", fa: "جادوگر گزارش" }, "file", ["standard-reports", "information"], run("dialog.report-wizard")),
-  // Help's Reports toolbar also lists Report Groups and Batch Reports. They are
-  // rendered so the rail matches Help, but the report contract stores no group and
-  // no batch, so each row states the missing symbol instead of pretending.
-  cmd("reports.groups", { en: "Report Groups", fa: "گروه‌های گزارش" }, "group", ["standard-reports"], win("reports"), { disabledReason: always(R.reportGroups) }),
-  cmd("reports.batch", { en: "Batch Reports", fa: "گزارش‌های دسته‌ای" }, "reports", ["standard-reports"], win("reports"), { disabledReason: always(R.reportBatches) }),
+  // Help's Reports toolbar also lists Report Groups and Batch Reports. Both
+  // now hold stored contracts (the report API serves the outline and the
+  // batch registry), so the rows open the real dialogs instead of stating a
+  // missing symbol.
+  cmd("reports.groups", { en: "Report Groups", fa: "گروه‌های گزارش" }, "group", ["standard-reports"], run("dialog.report-groups")),
+  cmd("reports.batch", { en: "Batch Reports", fa: "گزارش‌های دسته‌ای" }, "reports", ["standard-reports"], run("dialog.report-batches")),
 
   // Right rail — Tools.
   cmd("tools.schedule", { en: "Schedule", fa: "زمان‌بندی" }, "calendar", ["tools", "critical-check", "schedule", "planning"], run("tools.run-schedule"), { tooltip: { en: "Run the schedule (F9)", fa: "اجرای زمان‌بندی (F9)" } }),

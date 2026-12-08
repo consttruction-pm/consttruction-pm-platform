@@ -197,6 +197,7 @@ from ..report_api import ReportAPI
 from ..report_parameters import ReportParameterError, bindings_from_payload
 from ..report_persistence import ReportDefinition
 from ..report_schedules import ReportSchedule, ReportScheduleError
+from ..report_organizations import ReportBatch, ReportGroup
 from ..project_closeout import ProjectCloseoutAPI
 from ..administration_api import AdministrationAPI
 from ..exchange_api import ExchangeAPI
@@ -5440,6 +5441,45 @@ class ProjectLifecycleHttpRoutes:
                                 enabled=payload.get("enabled", True),
                             )
 
+                        def _group_from_payload(group_id: str) -> ReportGroup:
+                            body_id = payload.get("group_id")
+                            if body_id not in (None, "") and str(body_id) != group_id:
+                                raise ValueError("REPORT_GROUP_ID_MISMATCH")
+                            raw_parent = payload.get("parent_id")
+                            parent_id = (
+                                None if raw_parent in (None, "") else str(raw_parent)
+                            )
+                            raw_position = payload.get("position", 0)
+                            if isinstance(raw_position, bool) or not isinstance(
+                                raw_position, int
+                            ):
+                                raise ValueError("REPORT_GROUP_POSITION_INVALID")
+                            return ReportGroup(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                group_id=group_id,
+                                name=str(payload.get("name", "")),
+                                parent_id=parent_id,
+                                position=raw_position,
+                            )
+
+                        def _batch_from_payload(batch_id: str) -> ReportBatch:
+                            body_id = payload.get("batch_id")
+                            if body_id not in (None, "") and str(body_id) != batch_id:
+                                raise ValueError("REPORT_BATCH_ID_MISMATCH")
+                            raw_members = payload.get("report_ids")
+                            if not isinstance(raw_members, list):
+                                raise ValueError("REPORT_BATCH_MEMBERS_REQUIRED")
+                            return ReportBatch(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                batch_id=batch_id,
+                                name=str(payload.get("name", "")),
+                                report_ids=tuple(
+                                    str(member) for member in raw_members
+                                ),
+                            )
+
                         try:
                             payload = (
                                 json.loads(body.decode("utf-8") or "{}") if body else {}
@@ -5468,6 +5508,46 @@ class ProjectLifecycleHttpRoutes:
                                             request_headers.get("Idempotency-Key")
                                             or payload.get("idempotency_key")
                                             or ""
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # -- report groups/batches: list + create must be
+                            # matched before the single-part report-id handlers --
+                            if method == "GET" and parts == ["groups"]:
+                                return _report_reply(
+                                    self._report_api.list_groups(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["groups"]:
+                                return _report_reply(
+                                    self._report_api.create_group(
+                                        _group_from_payload(
+                                            str(payload.get("group_id", ""))
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "GET" and parts == ["batches"]:
+                                return _report_reply(
+                                    self._report_api.list_batches(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["batches"]:
+                                return _report_reply(
+                                    self._report_api.create_batch(
+                                        _batch_from_payload(
+                                            str(payload.get("batch_id", ""))
                                         ),
                                         context=auth,
                                         actor_id=session.user_id,
@@ -5726,6 +5806,145 @@ class ProjectLifecycleHttpRoutes:
                                         report_id=parts[0],
                                         schedule_id=parts[2],
                                         context=auth,
+                                    )
+                                )
+                            # -- report groups (detail routes) --
+                            if method == "GET" and len(parts) == 2 and parts[0] == "groups":
+                                return _report_reply(
+                                    self._report_api.read_group(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        group_id=parts[1],
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "groups"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError(
+                                        "INVALID_EXPECTED_REPORT_GROUP_REVISION"
+                                    )
+                                return _report_reply(
+                                    self._report_api.update_group(
+                                        _group_from_payload(parts[1]),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "groups"
+                            ):
+                                expected = payload.get(
+                                    "expected_revision"
+                                ) or query.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    if isinstance(expected, str) and expected.isdigit():
+                                        expected = int(expected)
+                                    else:
+                                        raise ValueError(
+                                            "INVALID_EXPECTED_REPORT_GROUP_REVISION"
+                                        )
+                                return _report_reply(
+                                    self._report_api.delete_group(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        group_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # -- report batches (detail routes) --
+                            if (
+                                method == "GET"
+                                and len(parts) == 2
+                                and parts[0] == "batches"
+                            ):
+                                return _report_reply(
+                                    self._report_api.read_batch(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        batch_id=parts[1],
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "batches"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError(
+                                        "INVALID_EXPECTED_REPORT_BATCH_REVISION"
+                                    )
+                                return _report_reply(
+                                    self._report_api.update_batch(
+                                        _batch_from_payload(parts[1]),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "batches"
+                            ):
+                                expected = payload.get(
+                                    "expected_revision"
+                                ) or query.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    if isinstance(expected, str) and expected.isdigit():
+                                        expected = int(expected)
+                                    else:
+                                        raise ValueError(
+                                            "INVALID_EXPECTED_REPORT_BATCH_REVISION"
+                                        )
+                                return _report_reply(
+                                    self._report_api.delete_batch(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        batch_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and len(parts) == 3
+                                and parts[0] == "batches"
+                                and parts[2] == "run"
+                            ):
+                                return _report_reply(
+                                    self._report_api.run_batch(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        project_revision=context.revision,
+                                        batch_id=parts[1],
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
                                     )
                                 )
                             return self._error(

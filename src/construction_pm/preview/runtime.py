@@ -222,6 +222,10 @@ from construction_pm.report_schedules import (
     SQLiteReportScheduleStore,
     ReportScheduleService,
 )
+from construction_pm.report_organizations import (
+    SQLiteReportOrganizationStore,
+    ReportOrganizationService,
+)
 from construction_pm.threshold_api import ThresholdAPI
 from construction_pm.threshold_application import ThresholdApplicationService
 from construction_pm.threshold_metrics import ProjectMetricReader
@@ -544,6 +548,7 @@ class PreviewRepositories:
     risks: SQLiteRiskStore
     reports: SQLiteReportStore
     report_schedules: SQLiteReportScheduleStore
+    report_organizations: SQLiteReportOrganizationStore
     administration: SQLiteAdministrationStore
     security_profiles: SecurityProfileStore
     user_directory: "UserDirectoryStore"
@@ -693,6 +698,8 @@ class PreviewRepositories:
         reports.initialize()
         report_schedules = SQLiteReportScheduleStore(connection)
         report_schedules.initialize()
+        report_organizations = SQLiteReportOrganizationStore(connection)
+        report_organizations.initialize()
         administration = SQLiteAdministrationStore(connection)
         administration.initialize()
         # Security profiles are tenant-wide (G57530-01 p. 58), so the preview
@@ -780,6 +787,7 @@ class PreviewRepositories:
             risks=risks,
             reports=reports,
             report_schedules=report_schedules,
+            report_organizations=report_organizations,
             administration=administration,
             security_profiles=security_profiles,
             user_directory=user_directory,
@@ -2159,6 +2167,12 @@ def open_preview_runtime(
         report_service,
         schedules=ReportScheduleService(
             repositories.report_schedules,
+            repositories.reports,
+            policy,
+            repositories.transaction_manager,
+        ),
+        organizations=ReportOrganizationService(
+            repositories.report_organizations,
             repositories.reports,
             policy,
             repositories.transaction_manager,

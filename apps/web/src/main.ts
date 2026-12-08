@@ -127,6 +127,26 @@ import {
   type ReportWizardState,
   type ReportWizardStep,
 } from "./workspace-report-wizard.js";
+import {
+  createReportBatch,
+  createReportGroup,
+  deleteReportBatch,
+  deleteReportGroup,
+  defaultReportBatchesState,
+  defaultReportGroupsState,
+  loadReportBatchModel,
+  loadReportGroups,
+  runReportBatch,
+  sortedGroupsForRender,
+  updateReportBatch,
+  updateReportGroup,
+  type ReportBatchesAction,
+  type ReportBatchesDialogState,
+  type ReportBatchesDraft,
+  type ReportGroupsAction,
+  type ReportGroupsDialogState,
+  type ReportGroupsDraft,
+} from "./workspace-report-organizations.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -354,6 +374,24 @@ function currentReportWizardState(): ReportWizardState {
     busy: false,
     error: null,
   };
+}
+/**
+ * Report Groups and Batch Reports (Help p.16 Tools > Reports flyout). Both
+ * dialogs render the stored organization contract; like the wizard, the session
+ * keeps only the draft being edited, keyed by user and project so switching
+ * either cannot carry a half-built row across the boundary the server authorises.
+ */
+let reportGroupsState: ReportGroupsDialogState | null = null;
+let reportGroupsKey = "";
+let reportGroupsLoading = false;
+let reportBatchesState: ReportBatchesDialogState | null = null;
+let reportBatchesKey = "";
+let reportBatchesLoading = false;
+function currentReportGroupsState(): ReportGroupsDialogState {
+  return reportGroupsState ?? defaultReportGroupsState();
+}
+function currentReportBatchesState(): ReportBatchesDialogState {
+  return reportBatchesState ?? defaultReportBatchesState();
 }
 /** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
 function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
@@ -3462,6 +3500,256 @@ function renderApp(
     reportWizardReopen();
   };
 
+  /**
+   * Report Groups host half: open reloads the stored outline, every other
+   * action writes through the group contract and re-reads it, so the dialog
+   * never shows a row the server does not hold.
+   */
+  const reportOrganizationsScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const reportGroupsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "report-groups", { notify: false });
+  };
+  const openReportGroups = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (reportGroupsKey !== key) reportGroupsState = null;
+    reportGroupsKey = key;
+    if (reportGroupsLoading) {
+      reportGroupsReopen();
+      return;
+    }
+    reportGroupsLoading = true;
+    reportGroupsState = { ...currentReportGroupsState(), busy: true, error: null };
+    reportGroupsReopen();
+    try {
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: currentReportGroupsState().draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), busy: false, error: loaded.error, loaded: false };
+    } finally {
+      reportGroupsLoading = false;
+      reportGroupsReopen();
+    }
+  };
+  const applyReportGroups = async (action: ReportGroupsAction, draft: ReportGroupsDraft, groupId?: string): Promise<void> => {
+    const current = currentReportGroupsState();
+    const store = (patch: Partial<ReportGroupsDialogState>) => {
+      reportGroupsState = { ...current, busy: false, error: null, ...patch };
+      reportGroupsReopen();
+    };
+    if (action === "reload") {
+      await openReportGroups();
+      return;
+    }
+    if (action === "cancel-edit" || action === "rename") {
+      store({ draft });
+      return;
+    }
+    if (action === "create") {
+      if (!draft.groupId || !draft.name) {
+        store({ draft, error: "REPORT_GROUP_ID_AND_NAME_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true });
+      const created = await createReportGroup(aiTransport, state.context, draft);
+      if (!created.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: created.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: { groupId: "", name: "", parentId: draft.parentId, position: draft.position + 1, editing: "" }, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft: { groupId: "", name: "", parentId: "", position: 0, editing: "" }, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if (action === "update") {
+      const targetId = draft.editing || groupId || "";
+      const stored = current.groups.find((item) => item.groupId === targetId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${targetId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const updated = await updateReportGroup(aiTransport, state.context, { ...draft, groupId: targetId }, stored.revision);
+      if (!updated.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: updated.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: { ...draft, editing: "" }, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if (action === "delete" && groupId) {
+      const stored = current.groups.find((item) => item.groupId === groupId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const removed = await deleteReportGroup(aiTransport, state.context, groupId, stored.revision);
+      if (!removed.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: removed.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: draft.editing === groupId ? { ...draft, editing: "" } : draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if ((action === "move-up" || action === "move-down") && groupId) {
+      const stored = current.groups.find((item) => item.groupId === groupId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
+        return;
+      }
+      // Sibling order is position then id; moving to the neighbour's stored
+      // position is the contract's own ordering lever, and duplicate positions
+      // keep a deterministic order rather than breaking one.
+      const siblings = sortedGroupsForRender(current.groups.filter((item) => item.parentId === stored.parentId));
+      const index = siblings.findIndex((item) => item.groupId === groupId);
+      const neighbour = action === "move-up" ? siblings[index - 1] : siblings[index + 1];
+      if (!neighbour) return;
+      const nextPosition = neighbour.position;
+      store({ draft, busy: true });
+      const updated = await updateReportGroup(aiTransport, state.context, { ...draft, groupId, position: nextPosition }, stored.revision);
+      if (!updated.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: updated.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    store({ draft });
+  };
+  const reportBatchesReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "report-batches", { notify: false });
+  };
+  const openReportBatches = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (reportBatchesKey !== key) reportBatchesState = null;
+    reportBatchesKey = key;
+    if (reportBatchesLoading) {
+      reportBatchesReopen();
+      return;
+    }
+    reportBatchesLoading = true;
+    reportBatchesState = { ...currentReportBatchesState(), busy: true, error: null };
+    reportBatchesReopen();
+    try {
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: currentReportBatchesState().draft, results: currentReportBatchesState().results, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), busy: false, error: loaded.error, loaded: false };
+    } finally {
+      reportBatchesLoading = false;
+      reportBatchesReopen();
+    }
+  };
+  const applyReportBatches = async (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string): Promise<void> => {
+    const current = currentReportBatchesState();
+    const store = (patch: Partial<ReportBatchesDialogState>) => {
+      reportBatchesState = { ...current, busy: false, error: null, ...patch };
+      reportBatchesReopen();
+    };
+    if (action === "reload") {
+      await openReportBatches();
+      return;
+    }
+    if (action === "cancel-edit" || action === "rename" || action === "member-add" || action === "member-remove" || action === "member-up" || action === "member-down") {
+      store({ draft });
+      return;
+    }
+    if (action === "create") {
+      if (!draft.batchId || !draft.name || !draft.reportIds.length) {
+        store({ draft, error: "REPORT_BATCH_ID_NAME_AND_MEMBERS_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true });
+      const created = await createReportBatch(aiTransport, state.context, draft);
+      if (!created.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: created.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: { batchId: "", name: "", reportIds: [], editing: "" }, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft: { batchId: "", name: "", reportIds: [], editing: "" }, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "save") {
+      const targetId = draft.editing || batchId || "";
+      const stored = current.batches.find((item) => item.batchId === targetId);
+      if (!stored) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${targetId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const updated = await updateReportBatch(aiTransport, state.context, { ...draft, batchId: targetId }, stored.revision);
+      if (!updated.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: updated.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: { ...draft, editing: "" }, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "delete" && batchId) {
+      const stored = current.batches.find((item) => item.batchId === batchId);
+      if (!stored) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${batchId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const removed = await deleteReportBatch(aiTransport, state.context, batchId, stored.revision);
+      if (!removed.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: removed.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: draft.editing === batchId ? { ...draft, editing: "" } : draft, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "run" && batchId) {
+      if (!current.batches.some((item) => item.batchId === batchId)) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${batchId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const run = await runReportBatch(aiTransport, state.context, batchId);
+      reportBatchesState = run.ok
+        ? { ...currentReportBatchesState(), draft, busy: false, error: null, results: run.run }
+        : { ...currentReportBatchesState(), draft, busy: false, error: run.error };
+      reportBatchesReopen();
+      return;
+    }
+    store({ draft });
+  };
+
   renderDesktopShell(
     desktopHost,
     {
@@ -3537,6 +3825,10 @@ function renderApp(
       // Tools > Report Wizard: the draft plus whatever the report catalogue and
       // the stored report list returned when the dialog was opened.
       reportWizard: currentReportWizardState(),
+      // Tools > Report Groups / Batch Reports: the stored outline and registry
+      // the organization contract served on open, plus the draft being edited.
+      reportGroups: currentReportGroupsState(),
+      reportBatches: currentReportBatchesState(),
     },
     {
       onWindowOpen: activateWindow,
@@ -3637,9 +3929,18 @@ function renderApp(
        */
       onDialogOpen: (name) => {
         if (name === "report-wizard") void openReportWizard();
+        if (name === "report-groups") void openReportGroups();
+        if (name === "report-batches") void openReportBatches();
+        // publish-announcement is static: the announcement dialog has no fetch.
       },
       onReportWizard: (action, payload) => {
         void applyReportWizard(action, payload);
+      },
+      onReportGroups: (action, draft, groupId) => {
+        void applyReportGroups(action, draft, groupId);
+      },
+      onReportBatches: (action, draft, batchId) => {
+        void applyReportBatches(action, draft, batchId);
       },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so

@@ -441,7 +441,7 @@ def _initialize_scheduling_jobs(connection: Any) -> None:
 
 
 def _initialize_reports(connection: Any) -> None:
-    """Create the report register, its runs and its schedules.
+    """Create the report register, its runs, schedules, groups and batches.
 
     The report HTTP surface is a stored register: a definition, the immutable
     run snapshot it produces and the schedule that re-runs it all live in
@@ -453,9 +453,11 @@ def _initialize_reports(connection: Any) -> None:
 
     from ..report_persistence import PostgresReportStore
     from ..report_schedules import PostgresReportScheduleStore
+    from ..report_organizations import PostgresReportOrganizationStore
 
     PostgresReportStore(connection).initialize()
     PostgresReportScheduleStore(connection).initialize()
+    PostgresReportOrganizationStore(connection).initialize()
     _harden_tables(
         connection,
         (
@@ -464,6 +466,8 @@ def _initialize_reports(connection: Any) -> None:
             "project_report_idempotency",
             "project_report_run",
             "project_report_schedule",
+            "project_report_group",
+            "project_report_batch",
         ),
     )
 
