@@ -29,7 +29,7 @@ from construction_pm.ai_action_activity_tools import (
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
-from construction_pm.ai_assistant_orchestration import OpenAICompatibleChatProvider
+from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import (
     AuthorizationContext,
     RoleBasedAuthorizationPolicy,
@@ -2101,13 +2101,8 @@ def open_preview_runtime(
     ai_require_distinct_approver = os.environ.get(
         "CUBI_AI_REQUIRE_DISTINCT_APPROVER", ""
     ).strip().lower() in {"1", "true", "yes"}
-    ai_assistant_provider = None
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
-    if ai_assistant_enabled:
-        # Provider credentials are only read from the server environment. Missing
-        # or invalid configuration fails closed; there is no fake provider.
-        ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2557,7 +2552,6 @@ def open_preview_runtime(
         ),
         clock=PreviewClock(),
         ai_action_runtime=ai_action_runtime,
-        ai_assistant_provider=ai_assistant_provider,
         form_builder_api=form_builder_api,
         knowledge_database=knowledge_database,
         knowledge_plan_port=knowledge_plan_port,

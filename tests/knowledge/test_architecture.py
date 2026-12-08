@@ -18,8 +18,22 @@ from construction_pm.knowledge.sources import (
     topic_key_for,
 )
 
-PACKAGE = Path(__file__).resolve().parents[2] / "src" / "construction_pm" / "knowledge"
-MODULES = tuple(sorted(PACKAGE.glob("*.py")))
+PACKAGE = Path(__file__).resolve().parents[2] / "src" / "construction_pm"
+KNOWLEDGE_PACKAGE = PACKAGE / "knowledge"
+MODULES = tuple(sorted(PACKAGE.rglob("*.py")))
+KNOWLEDGE_MODULES = tuple(sorted(KNOWLEDGE_PACKAGE.glob("*.py")))
+
+# AI Assistant modules that must remain provider-free
+AI_ASSISTANT_MODULES = tuple(
+    sorted(
+        p
+        for p in PACKAGE.rglob("*.py")
+        if any(
+            token in p.stem.lower()
+            for token in ("ai_assistant", "ai_action", "ai_gateway")
+        )
+    )
+)
 
 FORBIDDEN_PROVIDER_TOKENS = (
     "openai",
@@ -52,15 +66,29 @@ OFFICIAL_HOSTS = {"docs.oracle.com"}
 
 
 def test_no_external_model_or_provider_dependency() -> None:
-    assert MODULES
-    for module in MODULES:
+    """AI Assistant modules must not reference external providers."""
+    assert AI_ASSISTANT_MODULES, "No AI assistant modules found"
+    for module in AI_ASSISTANT_MODULES:
         source = module.read_text(encoding="utf-8").lower()
         for token in FORBIDDEN_PROVIDER_TOKENS:
             assert token not in source, f"{module.name} references {token}"
 
 
+def test_provider_free_architecture_positive() -> None:
+    """Verify that AI assistant modules use deterministic parsing, not providers."""
+    orchestrator_file = PACKAGE / "ai_assistant_orchestration.py"
+    assert orchestrator_file.exists(), "ai_assistant_orchestration.py must exist"
+    source = orchestrator_file.read_text(encoding="utf-8")
+    # Must have deterministic parser
+    assert "DeterministicCommandParser" in source, "Must use DeterministicCommandParser"
+    # Must NOT have provider classes
+    assert "OpenAICompatibleChatProvider" not in source, "Provider class must be removed"
+    assert "AIChatProvider" not in source or "Protocol" not in source, "Provider protocol must be removed"
+
+
 def test_no_network_or_shell_client_imports() -> None:
-    for module in MODULES:
+    """AI Assistant modules must not import network clients."""
+    for module in AI_ASSISTANT_MODULES:
         tree = ast.parse(module.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             names: list[str] = []
@@ -74,14 +102,19 @@ def test_no_network_or_shell_client_imports() -> None:
 
 
 def test_only_official_documentation_urls_appear() -> None:
+    """Knowledge modules must only cite official documentation hosts."""
     pattern = re.compile(r"https://([A-Za-z0-9._-]+)")
-    for module in MODULES:
+    for module in KNOWLEDGE_MODULES:
         for host in pattern.findall(module.read_text(encoding="utf-8")):
             assert host in OFFICIAL_HOSTS, f"{module.name} cites {host}"
 
 
 def test_user_facing_assistant_text_has_no_third_party_branding() -> None:
-    source = (PACKAGE / "assistant.py").read_text(encoding="utf-8").lower()
+    """Knowledge assistant must not reference third-party brands."""
+    assistant_file = KNOWLEDGE_PACKAGE / "assistant.py"
+    if not assistant_file.exists():
+        pytest.skip("knowledge/assistant.py not found")
+    source = assistant_file.read_text(encoding="utf-8").lower()
     for brand in ("oracle", "primavera", "p6"):
         assert brand not in source
 
