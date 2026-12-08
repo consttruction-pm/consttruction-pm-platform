@@ -19,10 +19,14 @@ from .administration_persistence import (
     DictionaryEntry,
 )
 from .application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
     AuthorizationContext,
     Permission,
     default_role_permissions,
+    normalize_account_type,
 )
+from .free_user_forms import FreeUserFormStore
 from .privilege_gates import (
     BRIDGE_PERMISSION,
     ENGINEERING_MODULE,
@@ -103,6 +107,8 @@ def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
 
 
 MEMBERSHIP_UNAVAILABLE = "PROJECT_MEMBERSHIP_STORE_UNAVAILABLE"
+FREE_FORM_STORE_UNAVAILABLE = "FREE_FORM_STORE_UNAVAILABLE"
+ACCOUNT_TYPE_NOT_FREE_USER = "ACCOUNT_TYPE_NOT_FREE_USER"
 PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND"
 
 # Project Access rows are a project-store concern, not a security-profile one:
@@ -150,6 +156,11 @@ class AdministrationAPI:
     # production the ``project_lifecycle_memberships`` repository, so granting
     # access works the same in both.
     project_membership: "ProjectMembershipStore | None" = None
+    # The per-account form selection of a Free User (Admin > Users). It is a store
+    # rather than a role because the decision says completing a form grants no
+    # membership and no permission beyond that form, so it must not widen the
+    # role matrix. Absent means no account can be a Free User yet.
+    free_form_store: FreeUserFormStore | None = None
 
     def permission_matrix(self) -> dict[str, Any]:
         grants = default_role_permissions()
@@ -1175,6 +1186,13 @@ class AdministrationAPI:
                 password_policy_enabled=self._password_policy_enabled(
                     tenant_id=tenant_id, project_id=project_id, context=context
                 ),
+                # Empty means the default Pro User; anything outside the three
+                # account types is refused rather than coerced into a role token.
+                account_type=(
+                    normalize_account_type(str(payload.get("account_type") or ""))
+                    if str(payload.get("account_type") or "").strip()
+                    else ACCOUNT_PRO_USER
+                ),
             )
             return {"contract_version": ADMIN_API_VERSION, **{
                 key: value for key, value in result.items() if key != "contract_version"
@@ -1425,6 +1443,116 @@ class AdministrationAPI:
         except Exception as exc:
             return self._security_error(exc)
 
+
+    def user_free_forms(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+    ) -> dict[str, Any]:
+        """The forms selected for one account, grouped by the project that owns them.
+
+        The read uses the same Users-window gate as the write, so this is not a
+        public list of a project's forms: an administrator sees which forms *this
+        account* may complete.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            directory = self._users(actor)
+            store = self.free_form_store
+            if store is None:
+                raise SecurityProfileError(FREE_FORM_STORE_UNAVAILABLE)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            grouped: dict[str, list[str]] = {}
+            for owner_project, template_id in store.keys_for_user(
+                tenant_id, account.user_id
+            ):
+                grouped.setdefault(owner_project, []).append(template_id)
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tenant_id": tenant_id,
+                "user_id": account.user_id,
+                "account_type": account.effective_account_type,
+                "forms": sorted(
+                    f"{owner_project}/{template_id}"
+                    for owner_project, forms in grouped.items()
+                    for template_id in forms
+                ),
+                "forms_by_project": {
+                    owner_project: sorted(forms)
+                    for owner_project, forms in sorted(grouped.items())
+                },
+            }
+        except Exception as exc:
+            return self._security_error(exc)
+
+    def set_user_free_forms(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        user_id: str,
+        template_ids: list[str],
+        target_project_id: str = "",
+    ) -> dict[str, Any]:
+        """Replace which forms of one project this Free User account may complete.
+
+        The account type decides *that* a Free User is limited to forms; this row
+        set decides *which*. Writing it never adds a project membership, a role or a
+        permission, which is why the account still cannot open the project, the
+        Workbench or another form. Replacing rather than merging matches the dialog:
+        the selection shown is the whole selection.
+        """
+
+        try:
+            self.service.authorize(
+                context, tenant_id, project_id, Permission.PROJECT_ADMIN
+            )
+            actor = self._security_actor(context)
+            directory = self._users(actor)
+            store = self.free_form_store
+            if store is None:
+                raise SecurityProfileError(FREE_FORM_STORE_UNAVAILABLE)
+            account = directory.store.get_user(tenant_id, user_id)
+            if account is None:
+                raise SecurityProfileError(USER_NOT_FOUND, {"user_id": user_id})
+            if account.effective_account_type != ACCOUNT_FREE_USER:
+                # A selection for another account type would be a grant nobody reads,
+                # so it is refused instead of stored: the form list belongs to the
+                # Free User account and to nothing else.
+                raise SecurityProfileError(
+                    ACCOUNT_TYPE_NOT_FREE_USER,
+                    {"account_type": account.effective_account_type},
+                )
+            target = (target_project_id or project_id).strip()
+            if not target:
+                raise SecurityProfileError(PROJECT_NOT_FOUND)
+            selected = store.set_forms(
+                tenant_id,
+                account.user_id,
+                target,
+                template_ids,
+                granted_by=actor.user_id,
+            )
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "tenant_id": tenant_id,
+                "project_id": target,
+                "user_id": account.user_id,
+                "account_type": account.effective_account_type,
+                "forms": list(selected),
+            }
+        except Exception as exc:
+            return self._security_error(exc)
 
     def _require_category_write(self, context: AuthorizationContext) -> None:
         """Enforce G57530-01 §5 pp.43-51 through the privilege it names at p.61.

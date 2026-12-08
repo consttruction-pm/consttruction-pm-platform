@@ -11,11 +11,14 @@ from datetime import date, datetime, time, timezone
 from typing import Callable, Mapping, Protocol
 
 from ..application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
     AuthorizationContext,
     AuthorizationError,
     Permission,
     is_platform_owner,
 )
+from ..form_builder_templates import ORGANIZATION_LIBRARY_PROJECT
 from ..privilege_gates import (
     ENGINEERING_MODULE,
     MODULE_DENIED,
@@ -342,6 +345,20 @@ _PERMISSION_DENIED_PREFIX = "authorization denied for permission="
 _AUTHORIZATION_CONTEXT_PREFIX = "INVALID_AUTHORIZATION_"
 
 
+def _is_form_path(path: str) -> bool:
+    """Whether this request is the form surface a Free User account exists for.
+
+    Only the form family of a project, never the project itself: the workspace
+    read, the schedule and every /p6 namespace stay inside the Engineering
+    environment the account type excludes.
+    """
+
+    clean = urlsplit(path).path
+    if clean.startswith("/api/forms/"):
+        return True
+    return clean.startswith("/api/projects/") and "forms" in clean.split("/")
+
+
 def _stable_error_code(exc: BaseException, fallback: str) -> str:
     """Map an internal exception to a client-safe error code.
 
@@ -588,6 +605,29 @@ class ProjectLifecycleHttpRoutes:
             session = self._api.get_session(session_id, now=now)
         except SessionError:
             return None
+        if session.account_type == ACCOUNT_FREE_USER and not _is_form_path(path):
+            # The account type is the entry rule, checked in the backend before
+            # any project data is read: a Free User has no Engineering
+            # environment, no Workbench and no project, only the form surface it
+            # was created for. Returning the same module refusal the checkbox
+            # produces keeps one client contract for "you may not enter".
+            detail = dict(module_denial_detail(ENGINEERING_MODULE))
+            detail["reason"] = "account_type_free_user"
+            segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+            self._record_audit(
+                tenant_id=session.tenant_id,
+                project_id=(
+                    segments[2]
+                    if segments[:2] == ["api", "projects"] and len(segments) > 2
+                    else None
+                ),
+                actor_user_id=session.user_id,
+                action="module.denied",
+                entity_kind="security",
+                entity_id=ENGINEERING_MODULE,
+                detail=detail,
+            )
+            return self._error(403, MODULE_DENIED, "error.module.denied", detail)
         decision = self._administration_api.module_gate(
             user_id=session.user_id,
             tenant_id=session.tenant_id,
@@ -765,6 +805,11 @@ class ProjectLifecycleHttpRoutes:
             )
             if access_response is not None:
                 return access_response
+            collaboration_response = self._handle_project_collaboration_route(
+                method, path, session_id=session_id, now=now, body=body
+            )
+            if collaboration_response is not None:
+                return collaboration_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (
@@ -6390,6 +6435,36 @@ class ProjectLifecycleHttpRoutes:
                                                 remove=True,
                                             )
                                         )
+                                elif len(parts) == 3 and parts[2] == "free-forms":
+                                    # Admin > Users for a Free User account: the form
+                                    # selection that is the whole of its access. It is
+                                    # deliberately not the Project Access tab - the
+                                    # decision says completing a form does not make
+                                    # anyone a team member - and it is written here, in
+                                    # the backend, so the client never decides which
+                                    # forms an account may open.
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.user_free_forms(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                            )
+                                        )
+                                    if method in {"PUT", "PATCH", "POST"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_free_forms(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                template_ids=_body_list("template_ids"),
+                                                target_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                            )
+                                        )
                                 elif len(parts) == 3 and parts[2] == "password":
                                     if method in {"PUT", "PATCH"}:
                                         return _admin_reply(
@@ -9442,7 +9517,7 @@ class ProjectLifecycleHttpRoutes:
                 if not project_id:
                     return self._error(400, "PROJECT_ID_REQUIRED", "error.project.id_required")
                 response = self._api.open_project(session_id, project_id, now=now)
-                return self._json(200, {"context": asdict(response.context)})
+                return self._json(200, {"context": response.context.document()})
             if method == "POST" and path.startswith("/api/projects/") and path.endswith("/checkout"):
                 project_id = path[len("/api/projects/"):-len("/checkout")].rstrip("/")
                 if not project_id or "/" in project_id:
@@ -9585,7 +9660,7 @@ class ProjectLifecycleHttpRoutes:
                         "name": str(payload.get("name", "")),
                     },
                 )
-                return self._json(201, {"context": asdict(response.context)})
+                return self._json(201, {"context": response.context.document()})
             if method == "PATCH" and path.startswith("/api/projects/") and path.count("/") == 3:
                 project_id = path[len("/api/projects/"):]
                 if not project_id:
@@ -9744,6 +9819,269 @@ class ProjectLifecycleHttpRoutes:
             )
         except TypeError:
             return self._error(500, "INTERNAL_ERROR", "error.internal")
+
+    # The owner-facing project-collaboration contract. One membership row is the
+    # whole answer to "who is on this project and at which level", so this family
+    # writes that row and never a role.
+    PROJECT_COLLABORATION_CONTRACT_VERSION = "project-collaboration-http.v1"
+    _COLLABORATION_REQUEST_CODES = (
+        "PROJECT_MEMBER_TARGET_REQUIRED",
+        "PROJECT_ACCESS_LEVEL_INVALID",
+        "PROJECT_ACCESS_LEVEL_REQUIRED",
+        "PROJECT_WBS_SCOPE_INVALID",
+        "ACCOUNT_TYPE_INVALID",
+    )
+
+    def _handle_project_collaboration_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, object], bytes] | None:
+        """Route the project owner\'s collaboration surface over HTTP.
+
+        Three account types decide *who you are*; the routes here decide what one
+        Pro User may do inside one project: Read, Write or Limited WBS Read, plus
+        the two independent management flags and the WBS branch roots that narrow
+        a Limited WBS Read. Every call is re-authorized from the stored
+        membership row on the way in - never from a flag in the request - so
+        hiding this panel in the browser is not what protects a project, and a
+        revoked collaborator is out on the very next request.
+
+        A path outside ``/collaboration/members`` returns ``None``, which keeps
+        every other route family answering exactly as it did before.
+        """
+
+        if not path.startswith("/api/projects/") or "/collaboration/members" not in path:
+            return None
+        head, _, tail = path.partition("/collaboration/members")
+        project_id = head[len("/api/projects/"):]
+        if not project_id or "/" in project_id:
+            return self._collaboration_request_invalid()
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+        except (UnicodeDecodeError, ValueError):
+            return self._collaboration_request_invalid()
+        if not isinstance(payload, dict):
+            return self._collaboration_request_invalid()
+        if (
+            payload.get("contract_version", self.PROJECT_COLLABORATION_CONTRACT_VERSION)
+            != self.PROJECT_COLLABORATION_CONTRACT_VERSION
+        ):
+            return self._error(
+                400,
+                "PROJECT_COLLABORATION_CONTRACT_UNSUPPORTED",
+                "error.request.invalid",
+            )
+        parts = [segment for segment in tail.strip("/").split("/") if segment]
+        if len(parts) > 1 and parts[1] != "wbs-scope":
+            return self._collaboration_request_invalid()
+        session = self._api.get_session(session_id, now=now)
+
+        def document(kind: str, **fields: object) -> tuple[int, dict[str, object], bytes]:
+            return self._json(
+                200,
+                {
+                    "contract_version": self.PROJECT_COLLABORATION_CONTRACT_VERSION,
+                    "kind": kind,
+                    "project_id": project_id,
+                    **fields,
+                },
+            )
+
+        def collaboration_roots(default: object = None) -> tuple[str, ...]:
+            """The branch list as the owner stated it, never as a split string.
+
+            A JSON body should carry a list. A comma-separated string is accepted
+            because the dialog posts one; anything else is a request error rather
+            than a grant over someone\'s project data.
+            """
+
+            raw_roots = payload.get("wbs_roots", default)
+            if raw_roots is None:
+                return ()
+            if isinstance(raw_roots, str):
+                return tuple(
+                    part.strip()
+                    for part in raw_roots.replace(";", ",").split(",")
+                    if part.strip()
+                )
+            if isinstance(raw_roots, (list, tuple)):
+                return tuple(str(part) for part in raw_roots if str(part).strip())
+            raise ValueError("PROJECT_WBS_SCOPE_INVALID")
+
+        try:
+            if method == "GET" and not parts:
+                members = self._api.list_project_members(session_id, project_id, now=now)
+                return document("project_collaboration_members", members=list(members))
+            if method == "POST" and not parts:
+                target_user_id = str(payload.get("target_user_id") or "").strip()
+                grant = self._api.invite_project_member(
+                    session_id,
+                    project_id,
+                    target_user_id=target_user_id,
+                    level=str(payload.get("level") or ""),
+                    can_manage_members=bool(payload.get("can_manage_members", False)),
+                    can_manage_settings=bool(payload.get("can_manage_settings", False)),
+                    wbs_roots=collaboration_roots(),
+                    now=now,
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.grant",
+                    entity_kind="collaboration",
+                    entity_id=target_user_id,
+                    detail={"level": grant.get("level"), "wbs_roots": list(grant.get("wbs_roots") or ())},
+                )
+                status, headers, raw = document(
+                    "project_collaboration_grant", grant=grant
+                )
+                return (201, headers, raw)
+            if method == "PATCH" and len(parts) == 1:
+                target_user_id = parts[0]
+                current = self._collaboration_grant(
+                    session_id, project_id, target_user_id, now=now
+                )
+                if current is None:
+                    return self._error(
+                        404,
+                        "PROJECT_COLLABORATION_MEMBER_NOT_FOUND",
+                        "error.resource.not_found",
+                    )
+                level = payload.get("level")
+                if level is None:
+                    level = current.get("level") or ""
+                    if not level:
+                        # The row predates the decision, so no level is implied by
+                        # an edit of the flags alone: the owner has to state one.
+                        return self._error(
+                            400,
+                            "PROJECT_ACCESS_LEVEL_REQUIRED",
+                            "error.request.invalid",
+                        )
+                grant = self._api.invite_project_member(
+                    session_id,
+                    project_id,
+                    target_user_id=target_user_id,
+                    level=str(level),
+                    can_manage_members=(
+                        bool(payload["can_manage_members"])
+                        if "can_manage_members" in payload
+                        else bool(current.get("can_manage_members"))
+                    ),
+                    can_manage_settings=(
+                        bool(payload["can_manage_settings"])
+                        if "can_manage_settings" in payload
+                        else bool(current.get("can_manage_settings"))
+                    ),
+                    wbs_roots=collaboration_roots(tuple(current.get("wbs_roots") or ())),
+                    now=now,
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.update",
+                    entity_kind="collaboration",
+                    entity_id=target_user_id,
+                    detail={"level": grant.get("level"), "wbs_roots": list(grant.get("wbs_roots") or ())},
+                )
+                return document("project_collaboration_grant", grant=grant)
+            if method == "DELETE" and len(parts) == 1:
+                revocation = self._api.revoke_project_member(
+                    session_id, project_id, target_user_id=parts[0], now=now
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.revoke",
+                    entity_kind="collaboration",
+                    entity_id=parts[0],
+                    detail={"revoked": bool(revocation.get("revoked"))},
+                )
+                return document("project_collaboration_revocation", revocation=revocation)
+            if method == "PUT" and len(parts) == 2 and parts[1] == "wbs-scope":
+                if "wbs_roots" not in payload:
+                    return self._collaboration_request_invalid()
+                grant = self._api.set_project_member_wbs_scope(
+                    session_id,
+                    project_id,
+                    target_user_id=parts[0],
+                    wbs_roots=collaboration_roots(),
+                    now=now,
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.wbs_scope",
+                    entity_kind="collaboration",
+                    entity_id=parts[0],
+                    detail={"wbs_roots": list(grant.get("wbs_roots") or ())},
+                )
+                return document("project_collaboration_grant", grant=grant)
+        except AuthorizationError as exc:
+            code = _stable_error_code(exc, "AUTHORIZATION_DENIED")
+            if code in self._COLLABORATION_REQUEST_CODES:
+                return self._error(400, code, "error.request.invalid")
+            self._record_audit(
+                tenant_id=session.tenant_id,
+                project_id=project_id,
+                actor_user_id=session.user_id,
+                action="project.collaboration.denied",
+                entity_kind="security",
+                entity_id=code,
+                detail={"project_id": project_id},
+            )
+            return self._error(403, code, "error.authorization.denied")
+        except ProjectLifecycleError as exc:
+            code = str(exc)
+            if code == "PROJECT_COLLABORATION_UNAVAILABLE":
+                return self._error(503, code, "error.resource.unavailable")
+            if code == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+                )
+            return self._error(
+                400,
+                _stable_error_code(exc, "PROJECT_COLLABORATION_REQUEST_INVALID"),
+                "error.request.invalid",
+            )
+        except (TypeError, KeyError):
+            return self._error(500, "INTERNAL_ERROR", "error.internal")
+        return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+
+    def _collaboration_request_invalid(self) -> tuple[int, dict[str, object], bytes]:
+        return self._error(
+            400, "PROJECT_COLLABORATION_REQUEST_INVALID", "error.request.invalid"
+        )
+
+    def _collaboration_grant(
+        self,
+        session_id: str,
+        project_id: str,
+        target_user_id: str,
+        *,
+        now: datetime,
+    ) -> dict[str, object] | None:
+        """The stored row for one collaborator, read through the same authorization.
+
+        :meth:`ProjectLifecycleService.project_members` already refuses a caller
+        without the member-management grant, so a PATCH cannot be used to probe a
+        row the actor may not list.
+        """
+
+        for grant in self._api.list_project_members(session_id, project_id, now=now):
+            if grant.get("user_id") == target_user_id:
+                return dict(grant)
+        return None
+
 
     def _handle_earned_value_route(
         self,
@@ -10915,6 +11253,32 @@ class ProjectLifecycleHttpRoutes:
             for key, values in parse_qs(split.query, keep_blank_values=True).items()
         }
         session = self._api.get_session(session_id, now=now)
+        if getattr(session, "account_type", ACCOUNT_PRO_USER) == ACCOUNT_FREE_USER:
+            # A Free User is not a project member, so the ordinary path here - open
+            # the project and take the collaboration grant its owner recorded - does
+            # not apply to it. The account carries its own grant instead: the context
+            # is built from the identity with no roles at all, and both the request
+            # shapes and the per-form selection are narrowed in the backend, so the
+            # account reaches its chosen form and nothing else.
+            marker = route_path.find("/forms")
+            free_project = ""
+            if route_path.startswith("/api/projects/") and marker > 0:
+                free_project = unquote(route_path[len("/api/projects/"):marker].strip("/"))
+            free_auth = AuthorizationContext(
+                tenant_id=session.tenant_id,
+                project_id=free_project or ORGANIZATION_LIBRARY_PROJECT,
+                user_id=session.user_id,
+                roles=frozenset(),
+                account_type=ACCOUNT_FREE_USER,
+            )
+            return self._form_builder_routes.handle(
+                method,
+                route_path,
+                auth=free_auth,
+                body=body,
+                headers=headers,
+                query=query,
+            )
         if route_path.startswith(ORGANIZATION_ROUTE):
             auth = AuthorizationContext(
                 tenant_id=session.tenant_id,

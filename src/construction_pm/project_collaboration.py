@@ -33,13 +33,13 @@ from .application.authorization import (
     normalize_access_level,
 )
 
-# A membership row written before the decision has no level of its own. In a
-# project whose owner is unknown - every project created before this module
-# existed - that row keeps the level the account effectively had: project
-# collaborators were writers. In a project with a recorded owner an unclassified
-# row is the minimum, because the owner is expected to state the level.
-_LEGACY_UNOWNED_LEVEL = ACCESS_LEVEL_WRITE
-_LEGACY_OWNED_LEVEL = ACCESS_LEVEL_READ
+# A membership row written before the decision - or by a surface that only grants
+# project access, such as the Administration Users dialog - carries no level of its
+# own. Such a row is *unclassified*: the account keeps the authority its role tokens
+# already carried, so turning the account into a Pro User never silently deletes an
+# existing access. The moment the project owner states a level through
+# :meth:`ProjectAccessService.grant`, that statement governs on its own and the role
+# tokens stop mattering inside the project.
 
 # The project owner has every project permission, so the stored level is only a
 # floor; it is written as ``write`` so a later owner-revocation of ownership
@@ -78,6 +78,41 @@ def normalize_wbs_roots(values: object) -> tuple[str, ...]:
     return tuple(cleaned)
 
 
+def visible_wbs_ids(
+    roots: object,
+    nodes: Iterable[tuple[object, object]],
+) -> frozenset[str]:
+    """Expand the branches an owner selected into every node id they cover.
+
+    Limited WBS Read names a WBS *branch*, so a node is in scope when it is one
+    of ``roots`` or when any of its ancestors is. Ancestors above a selected
+    node are deliberately not included: they belong to a branch nobody was
+    granted, and returning them would let a limited reader rebuild the hidden
+    part of the tree from the ids that survive.
+
+    ``nodes`` is an iterable of ``(wbs_id, parent_wbs_id)`` pairs rather than a
+    repository type, so the canonical WBS API, the activity API and the
+    control-room read all answer the question with this one rule.
+    """
+
+    wanted = set(normalize_wbs_roots(roots))
+    if not wanted:
+        return frozenset()
+    children: dict[str, list[str]] = {}
+    for node_id, parent_id in nodes:
+        if isinstance(node_id, str) and isinstance(parent_id, str) and parent_id:
+            children.setdefault(parent_id, []).append(node_id)
+    visible: set[str] = set()
+    frontier = list(wanted)
+    while frontier:
+        current = frontier.pop()
+        if current in visible:
+            continue
+        visible.add(current)
+        frontier.extend(children.get(current, ()))
+    return frozenset(visible)
+
+
 @dataclass(frozen=True)
 class ProjectAccessGrant:
     """One account's standing inside one project."""
@@ -93,6 +128,10 @@ class ProjectAccessGrant:
     wbs_roots: tuple[str, ...] = ()
     granted_by: str = ""
     granted_at: str = ""
+    # ``level`` is empty for a row written before this decision in a project that
+    # has no recorded owner: the account keeps the authority its role tokens carry
+    # there, so the change never deletes an existing access.
+    legacy_unclassified: bool = False
 
     def validate(self) -> None:
         for name, value in (
@@ -102,7 +141,7 @@ class ProjectAccessGrant:
         ):
             if not isinstance(value, str) or not value.strip():
                 raise AuthorizationError(f"INVALID_GRANT_{name.upper()}")
-        if self.level not in PROJECT_ACCESS_LEVELS:
+        if self.level and self.level not in PROJECT_ACCESS_LEVELS:
             raise AuthorizationError("PROJECT_ACCESS_LEVEL_INVALID")
         if not isinstance(self.wbs_roots, tuple) or any(
             not isinstance(root, str) or not root.strip() for root in self.wbs_roots
@@ -124,6 +163,7 @@ class ProjectAccessGrant:
         return {
             "user_id": self.user_id,
             "level": self.level,
+            "legacy_unclassified": self.legacy_unclassified,
             "is_owner": self.is_owner,
             "can_manage_members": self.can_manage_members,
             "can_manage_settings": self.can_manage_settings,
@@ -182,14 +222,18 @@ def grant_from_row(
         return None
     raw_level = str(get("access_level") or "").strip()
     is_owner = bool(owner_user_id) and owner_user_id == user_id
+    legacy_unclassified = False
     if raw_level:
         level = normalize_access_level(raw_level)
     elif is_owner:
         level = _OWNER_LEVEL
-    elif owner_user_id:
-        level = _LEGACY_OWNED_LEVEL
     else:
-        level = _LEGACY_UNOWNED_LEVEL
+        # Unclassified: no level is invented. The policy reads
+        # ``legacy_unclassified`` and keeps the role-token authority the account
+        # already had, which is what "existing access is not deleted by this
+        # change" means here.
+        level = ""
+        legacy_unclassified = True
     roots_raw = get("wbs_roots")
     roots = normalize_wbs_roots(
         [part for part in str(roots_raw or "").split(",") if part.strip()]
@@ -208,6 +252,7 @@ def grant_from_row(
         wbs_roots=roots,
         granted_by=str(get("granted_by") or ""),
         granted_at=str(get("granted_at") or ""),
+        legacy_unclassified=legacy_unclassified,
     )
     return grant
 
@@ -225,8 +270,16 @@ def _supports_key(row: object, key: str) -> bool:
 def _is_duplicate_column(error: BaseException) -> bool:
     """Recognise "this column is already there" in both dialects."""
 
+    return _error_says(error, _DUPLICATE_COLUMN_MARKS)
+
+
+_UNMIGRATED_MARKS = ("no such column", "does not exist", "undefinedcolumn", "undefined_column")
+_DUPLICATE_COLUMN_MARKS = ("duplicate column", "already exists")
+
+
+def _error_says(error: BaseException, marks: tuple[str, ...]) -> bool:
     text = f"{type(error).__name__}: {error}".lower()
-    return "duplicate column" in text or "already exists" in text
+    return any(mark in text for mark in marks)
 
 
 def _as_bool(value: object) -> bool:
@@ -377,34 +430,53 @@ class SqlProjectAccessStore:
                 f"WHERE tenant_id={p} AND project_id={p}",
                 (tenant_id, project_id),
             ).fetchone()
-        except Exception:
+        except Exception as error:
             # A database that has not run the additive DDL yet simply has no
             # recorded owner; the service then treats every project as one whose
             # owner is unknown rather than failing the request.
-            return ""
+            if _error_says(error, _UNMIGRATED_MARKS):
+                return ""
+            raise
         return str(row[0]) if row and row[0] is not None else ""
 
     def grant_row(self, tenant_id: str, project_id: str, user_id: str) -> dict | None:
         p = self.param
         columns = ", ".join(_GRANT_COLUMNS)
-        row = self.connection.execute(
-            f"SELECT user_id, {columns} FROM {self.member_table} "
-            f"WHERE tenant_id={p} AND project_id={p} AND user_id={p}",
-            (tenant_id, project_id, user_id),
-        ).fetchone()
+        try:
+            row = self.connection.execute(
+                f"SELECT user_id, {columns} FROM {self.member_table} "
+                f"WHERE tenant_id={p} AND project_id={p} AND user_id={p}",
+                (tenant_id, project_id, user_id),
+            ).fetchone()
+        except Exception as error:
+            # A database that has not run the additive DDL yet reports no grant
+            # rather than failing every project request: the account then keeps the
+            # authority it had before the decision, and migration step 44 turns the
+            # rows into levels.
+            if _error_says(error, _UNMIGRATED_MARKS):
+                return None
+            raise
         return self._as_dict(row)
 
     def grant_rows(self, tenant_id: str, project_id: str) -> tuple[dict, ...]:
         p = self.param
         columns = ", ".join(_GRANT_COLUMNS)
-        rows = self.connection.execute(
+        try:
+            rows = self._grant_rows_statement(p, columns, tenant_id, project_id)
+        except Exception as error:
+            if _error_says(error, _UNMIGRATED_MARKS):
+                return ()
+            raise
+        return tuple(
+            mapping for mapping in (self._as_dict(row) for row in rows) if mapping
+        )
+
+    def _grant_rows_statement(self, p: str, columns: str, tenant_id: str, project_id: str):
+        return self.connection.execute(
             f"SELECT user_id, {columns} FROM {self.member_table} "
             f"WHERE tenant_id={p} AND project_id={p} ORDER BY user_id",
             (tenant_id, project_id),
         ).fetchall()
-        return tuple(
-            mapping for mapping in (self._as_dict(row) for row in rows) if mapping
-        )
 
     def _as_dict(self, row: object) -> dict | None:
         if row is None:
@@ -414,8 +486,17 @@ class SqlProjectAccessStore:
             return {name: row.get(name) for name in names}
         try:
             return {name: row[name] for name in names}  # type: ignore[index]
-        except Exception:
+        except (TypeError, IndexError, KeyError):
+            pass
+        try:
+            values = tuple(row)
+        except TypeError:
             return {name: getattr(row, name, None) for name in names}
+        # A plain tuple row: the projection order above is the contract.
+        return {
+            name: values[index] if index < len(values) else None
+            for index, name in enumerate(names)
+        }
 
     # --- writes ------------------------------------------------------------
     def upsert_grant(
@@ -663,8 +744,30 @@ class ProjectAccessService:
             # branch yet) but it must be an explicit choice, not a typo in the
             # request body; the route passes the list it read from the form.
             roots = ()
-        can_members = bool(can_manage_members) and actor.can_manage_members
-        can_settings = bool(can_manage_settings) and actor.can_manage_settings
+        # The two management permissions come from the owner alone. A member who was
+        # given member-management may invite, re-level and revoke collaborators, but
+        # handing the permission on would widen the owner's grant without the owner,
+        # and settings-management is the owner's project configuration. Both flags are
+        # also never a global role: they exist in this row and nowhere else.
+        stored = self.grant_for(tenant_id, project_id, target)
+        stored_members = bool(getattr(stored, "can_manage_members", False))
+        stored_settings = bool(getattr(stored, "can_manage_settings", False))
+        if actor.is_owner:
+            can_members = bool(can_manage_members)
+            can_settings = bool(can_manage_settings)
+        elif (bool(can_manage_members), bool(can_manage_settings)) != (
+            stored_members,
+            stored_settings,
+        ):
+            # Refused rather than ignored: an edit that quietly loses a stored
+            # permission would break the row the owner wrote, and one that quietly
+            # adds it would be the escalation this rule exists to stop. The route
+            # carries the stored values forward when the dialog does not touch the
+            # checkboxes, so an ordinary level edit by a member manager is unaffected.
+            raise AuthorizationError("PROJECT_MANAGEMENT_PERMISSION_OWNER_ONLY")
+        else:
+            can_members = stored_members
+            can_settings = stored_settings
         when = self._stamp()
         self._store.upsert_grant(
             tenant_id,
@@ -726,20 +829,30 @@ class ProjectAccessService:
         if grant.is_owner:
             raise AuthorizationError("PROJECT_OWNER_ACCESS_IMMUTABLE")
         roots = normalize_wbs_roots(tuple(wbs_roots))
-        self._store.set_wbs_roots(
+        when = self._stamp()
+        # Naming the branches *is* the Limited WBS Read choice, so the level moves with
+        # them. A branch list kept on a read or write collaborator would be stored,
+        # echoed back to the owner and enforced nowhere, because the restriction is
+        # derived from the level. The two independent management flags carry over.
+        self._store.upsert_grant(
             tenant_id,
             project_id,
             target_user_id,
-            roots,
-            granted_by=actor.user_id,
-            granted_at=self._stamp(),
-        )
-        return replace(
-            grant,
+            level=ACCESS_LEVEL_LIMITED_WBS_READ,
+            can_manage_members=grant.can_manage_members,
+            can_manage_settings=grant.can_manage_settings,
             wbs_scope_limited=True,
             wbs_roots=roots,
             granted_by=actor.user_id,
-            granted_at=self._stamp(),
+            granted_at=when,
+        )
+        return replace(
+            grant,
+            level=ACCESS_LEVEL_LIMITED_WBS_READ,
+            wbs_scope_limited=True,
+            wbs_roots=roots,
+            granted_by=actor.user_id,
+            granted_at=when,
         )
 
     # --- guards ------------------------------------------------------------
@@ -750,6 +863,11 @@ class ProjectAccessService:
         if actor is None:
             raise AuthorizationError("PROJECT_MEMBERS_MANAGE_DENIED")
         if not actor.is_owner and not actor.can_manage_members:
+            if actor.legacy_unclassified:
+                # An ownerless legacy project is administered through the pre-decision
+                # authority; :meth:`RoleBasedAuthorizationPolicy` has already checked
+                # it before the route reached here, so the row may still be written.
+                return actor
             raise AuthorizationError("PROJECT_MEMBERS_MANAGE_DENIED")
         return actor
 
@@ -787,4 +905,5 @@ __all__ = [
     "SqlProjectAccessStore",
     "grant_from_row",
     "normalize_wbs_roots",
+    "visible_wbs_ids",
 ]

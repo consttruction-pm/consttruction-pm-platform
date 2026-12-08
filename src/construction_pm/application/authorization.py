@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import FrozenSet, Iterable, Optional, Protocol
 
@@ -81,6 +81,16 @@ ACCOUNT_LABELS_FA = {
     ACCOUNT_GLOBAL_ADMIN: "مدیر کل سامانه",
     ACCOUNT_FREE_USER: "کاربر آزاد",
 }
+
+# Everything a Free User account may ever hold. The list is the whole
+# restriction: it cannot read a project, open the Workbench, create anything or
+# manage a member, because no other permission is reachable for this account
+# type. Which form it may complete is answered by the form surface from the
+# selection stored for the account, so this stays one rule and never grows into
+# a second Permission Matrix.
+FREE_USER_PERMISSIONS = frozenset(
+    {Permission.FORM_READ, Permission.FORM_FILL, Permission.FORM_SUBMIT}
+)
 
 # Project-scoped collaboration levels the owner can hand out.
 ACCESS_LEVEL_READ = "read"
@@ -259,6 +269,12 @@ class AuthorizationContext:
     # the structure until the owner selects a branch.
     wbs_scope_limited: bool = False
     wbs_roots: FrozenSet[str] = frozenset()
+    # The membership row carries no level: it was written before this decision, or by
+    # a surface that only grants project access. The account keeps the role-token
+    # authority it already had there - the migration must not silently drop access -
+    # until the project owner states a level. The flag is set from the grant, never
+    # from the request.
+    legacy_unclassified: bool = False
 
     def validate(self) -> None:
         for name, value in (("tenant_id", self.tenant_id), ("project_id", self.project_id), ("user_id", self.user_id)):
@@ -275,6 +291,7 @@ class AuthorizationContext:
             "can_manage_members",
             "can_manage_settings",
             "wbs_scope_limited",
+            "legacy_unclassified",
         ):
             if not isinstance(getattr(self, name), bool):
                 raise AuthorizationError(f"INVALID_AUTHORIZATION_{name.upper()}")
@@ -321,6 +338,9 @@ class AuthorizationContext:
             can_manage_settings=bool(getattr(grant, "can_manage_settings", False)),
             wbs_scope_limited=bool(getattr(grant, "wbs_scope_limited", False)),
             wbs_roots=frozenset(getattr(grant, "wbs_roots", ()) or ()),
+            legacy_unclassified=bool(
+                getattr(grant, "legacy_unclassified", False)
+            ),
         )
 
 
@@ -425,31 +445,48 @@ class RoleBasedAuthorizationPolicy:
         context.validate()
         account_type = context.effective_account_type
         if account_type == ACCOUNT_FREE_USER:
-            # A Free User reaches its assigned form and nothing else, shared
-            # reference projects included.
-            return False
+            # A Free User reaches its selected form and nothing else: no shared
+            # reference project, no Workbench, no project write. The form family
+            # is the only surface this account type can reach at all, and the
+            # form API narrows it further to the templates chosen for the
+            # account, so an unselected form is refused there rather than here.
+            return permission in FREE_USER_PERMISSIONS
         if context.shared_reference and permission is Permission.PROJECT_READ:
             return True
         if account_type == ACCOUNT_GLOBAL_ADMIN or is_platform_owner(context.roles):
             return True
+        # ``legacy_role_permissions`` is the pre-decision authority. It decides an
+        # unclassified membership row and nothing else.
+        legacy_role_permissions = self._legacy_role_permissions(context)
         if context.project_level or context.is_project_owner:
-            return permission in permissions_for_access_level(
+            grants = permissions_for_access_level(
                 context.project_level,
                 is_project_owner=context.is_project_owner,
                 can_manage_members=context.can_manage_members,
                 can_manage_settings=context.can_manage_settings,
             )
+            if context.legacy_unclassified:
+                grants = grants | legacy_role_permissions
+            return permission in grants
+        if context.legacy_unclassified:
+            return permission in legacy_role_permissions
         if context.account_type == ACCOUNT_PRO_USER:
-            # The account column is authoritative: a migrated Pro User with no
-            # membership row in this project holds nothing in it, even while the
-            # session still carries a legacy role token. Being on one project
-            # never leaks into another.
+            # The account column is authoritative: a Pro User with no membership row
+            # in this project holds nothing in it, even while the session still
+            # carries a legacy role token. Being on one project never leaks into
+            # another.
             return False
-        roles = effective_project_roles(context.roles)
-        return any(
-            permission in self._role_permissions.get(role, frozenset())
-            for role in roles
-        )
+        return permission in legacy_role_permissions
+
+    def _legacy_role_permissions(
+        self, context: AuthorizationContext
+    ) -> FrozenSet[Permission]:
+        """The permissions one session's role tokens carry, pre-decision."""
+
+        grants: set = set()
+        for role in effective_project_roles(context.roles):
+            grants |= self._role_permissions.get(role, frozenset())
+        return frozenset(grants)
 
     def require(self, context: AuthorizationContext, permission: Permission) -> None:
         if not self.is_allowed(context, permission):

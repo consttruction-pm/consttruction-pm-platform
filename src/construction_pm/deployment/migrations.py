@@ -468,6 +468,59 @@ def _initialize_reports(connection: Any) -> None:
     )
 
 
+def _apply_account_types_and_collaboration(connection: Any) -> None:
+    """Land the three-account-type decision on an existing production database.
+
+    The decision is that an account says *who* a person is (Pro User, Global Admin,
+    Free User) and a project membership row says *what* they may do in that project.
+    Nothing here deletes a row, so an account that could reach a project before this
+    step can still reach it afterwards:
+
+    * ``identity_users.account_type`` is filled where it is empty, from the role
+      tokens the account already carries. ``global_admin`` stays the owner's
+      exclusive type, ``free_user`` stays form-only, and every legacy Engineering or
+      Enterprise project token - ``viewer``, ``planner``, ``project_admin``,
+      ``enterprise_*`` - describes an account *inside* the product, so it classifies
+      as a Pro User whose project authority now comes from membership;
+    * the membership grant columns (``access_level``, ``can_manage_members``,
+      ``can_manage_settings``, ``wbs_roots``, ``granted_by``, ``granted_at``) and the
+      project ``owner_user_id`` are added in place by the collaboration store;
+    * ``access_level`` is deliberately **not** backfilled. An empty level means the
+      row is unclassified, and the policy then keeps honouring the account's legacy
+      role tokens for that project until the owner states a level in the members
+      window. Guessing a level here would be the one way to silently drop access a
+      live collaborator has today, so the migration records no level and the owner
+      decides it;
+    * ``free_user_form_access`` is created empty. A Free User with no selected form
+      therefore sees nothing, which is the safe reading of the decision, rather than
+      inheriting the whole project's form library.
+    """
+
+    from ..free_user_forms import FREE_USER_FORM_TABLE, SqlFreeUserFormStore
+    from ..project_collaboration import SqlProjectAccessStore
+
+    SqlProjectAccessStore.for_postgres(connection).ensure_schema()
+    SqlFreeUserFormStore.for_postgres(connection).ensure_schema()
+    _harden_tables(connection, (FREE_USER_FORM_TABLE,))
+    try:
+        connection.execute(
+            """
+            UPDATE identity_users
+               SET account_type = CASE
+                     WHEN roles_json LIKE '%"global_admin%' THEN 'global_admin'
+                     WHEN roles_json LIKE '%"free_user%' THEN 'free_user'
+                     ELSE 'pro_user'
+                   END
+             WHERE account_type IS NULL OR account_type = ''
+            """
+        )
+    except Exception as error:
+        # A database whose identity table predates the column is classified by the
+        # identity step that adds it; this step must not fail because of ordering.
+        if "identity_users" not in str(error):
+            raise
+
+
 def _initialize_report_organizations(connection: Any) -> None:
     """Create the report groups and batch reports over the stored register.
 
@@ -1054,6 +1107,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "report-groups-and-batches",
         1,
         _initialize_report_organizations,
+    ),
+    MigrationStep(
+        44,
+        "account-types-and-project-collaboration",
+        1,
+        _apply_account_types_and_collaboration,
     ),
 )
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -489,6 +489,20 @@ class ProjectContext:
     can_manage_settings: bool = False
     wbs_scope_limited: bool = False
     wbs_roots: frozenset[str] = frozenset()
+    legacy_unclassified: bool = False
+
+    def document(self) -> dict[str, object]:
+        """The response shape of this scope.
+
+        ``asdict`` leaves a frozenset for the client's JSON encoder to stringify,
+        which produced ``"wbs_roots": "frozenset()"`` in the project responses. The
+        scope is a list of branch ids in the collaboration contract, so it is
+        serialized as one here too.
+        """
+
+        payload = asdict(self)
+        payload["wbs_roots"] = sorted(self.wbs_roots)
+        return payload
 
     def authorization_context(self, roles: frozenset[str]) -> AuthorizationContext:
         return AuthorizationContext(
@@ -504,6 +518,7 @@ class ProjectContext:
             can_manage_settings=self.can_manage_settings,
             wbs_scope_limited=self.wbs_scope_limited,
             wbs_roots=self.wbs_roots,
+            legacy_unclassified=self.legacy_unclassified,
         )
 
     def with_grant(self, grant: object | None) -> "ProjectContext":
@@ -517,6 +532,9 @@ class ProjectContext:
             can_manage_settings=bool(getattr(grant, "can_manage_settings", False)),
             wbs_scope_limited=bool(getattr(grant, "wbs_scope_limited", False)),
             wbs_roots=frozenset(getattr(grant, "wbs_roots", ()) or ()),
+            legacy_unclassified=bool(
+                getattr(grant, "legacy_unclassified", False)
+            ),
         )
 
 
