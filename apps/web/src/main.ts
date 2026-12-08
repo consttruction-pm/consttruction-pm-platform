@@ -137,7 +137,7 @@ import {
   loadReportBatchModel,
   loadReportGroups,
   runReportBatch,
-  sortedGroupsForRender,
+  planGroupMove,
   updateReportBatch,
   updateReportGroup,
   type ReportBatchesAction,
@@ -3611,20 +3611,23 @@ function renderApp(
         store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
         return;
       }
-      // Sibling order is position then id; moving to the neighbour's stored
-      // position is the contract's own ordering lever, and duplicate positions
-      // keep a deterministic order rather than breaking one.
-      const siblings = sortedGroupsForRender(current.groups.filter((item) => item.parentId === stored.parentId));
-      const index = siblings.findIndex((item) => item.groupId === groupId);
-      const neighbour = action === "move-up" ? siblings[index - 1] : siblings[index + 1];
-      if (!neighbour) return;
-      const nextPosition = neighbour.position;
+      // The plan writes each stored row's own name and parent (never the
+      // editor draft), so an arrow can never rename or re-parent a group.
+      const plans = planGroupMove(current.groups, groupId, action);
+      if (!plans.length) return;
       store({ draft, busy: true });
-      const updated = await updateReportGroup(aiTransport, state.context, { ...draft, groupId, position: nextPosition }, stored.revision);
-      if (!updated.ok) {
-        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: updated.error };
-        reportGroupsReopen();
-        return;
+      for (const plan of plans) {
+        const moved = await updateReportGroup(
+          aiTransport,
+          state.context,
+          { groupId: plan.row.groupId, name: plan.row.name, parentId: plan.row.parentId ?? "", position: plan.position, editing: "" },
+          plan.row.revision,
+        );
+        if (!moved.ok) {
+          reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: moved.error };
+          reportGroupsReopen();
+          return;
+        }
       }
       const loaded = await loadReportGroups(aiTransport, state.context);
       reportGroupsState = loaded.ok

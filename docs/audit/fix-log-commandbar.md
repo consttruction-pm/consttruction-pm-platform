@@ -523,3 +523,63 @@ the Users/Security exclusion or seeds an account.
 state recorded under CB-14 is unchanged), so the acceptance evidence above is the local `preview-full`
 stack; the online Preview witness stays withheld rather than claimed.
 
+### CB-15 close-out (CB-07) - Report Groups and Batch Reports become stored contracts; Publish announces
+
+**Scope and supersession.** This unit supersedes two sentences of the CB-15 "Shipped" paragraph above:
+Report Groups and Batch Reports are no longer "rendered but disabled", and the Publish rows no longer
+share one disabled reason. The Help basis is unchanged (Tools > Reports flyout, p.16; Batch Reports
+dialog). Engineering scope only: Enterprise roles are declared, not implemented.
+
+**Shipped.** `report_organizations.py` adds the two stored contracts next to the report register:
+`project_report_group` (outline with parent, position, CAS revision) and `project_report_batch` (an
+ordered list of stored report ids). `ReportOrganizationService` authorizes every write (cross-scope
+refused, Viewer refused, actor mismatch refused before the project write check), refuses to move a
+group under its own descendant, refuses to delete a parent that still has children
+(`REPORT_GROUP_NOT_EMPTY`), and records an audit row per write. `ReportAPI` exposes list / read /
+create / update / delete for both and `run_batch`, which runs every member through the real report
+engine and stores one immutable run per member; the HTTP surface lives in the report dispatcher
+(`GET|POST /reports/groups`, `GET|PATCH|DELETE /reports/groups/<id>`, the same for `/reports/batches`,
+`POST /reports/batches/<id>/run`). The list handlers are matched before the single-part report-id
+handler, otherwise `GET /reports/groups` would be answered as "report `groups` not found". Both
+runtimes (preview SQLite and production Postgres) create the tables through the existing report
+initialiser. The web side (`workspace-report-organizations.ts`, three dialogs, shell commands
+`dialog.report-groups` / `dialog.report-batches` / `dialog.publish-announcement`) edits only through
+that API. Tools > Publish now opens an announcement dialog that states Help's behaviour (a snapshot
+written to the project web site, published layouts are not interactive) and states that this
+environment has no publishing endpoint; it writes no file.
+
+**Defects found while preparing the operational witness, and fixed.** (1) Creating a group from the
+dialog was impossible: the form read-back took the group id from a hidden state field and ignored the
+id the user had just typed, so Add always answered `REPORT_GROUP_ID_AND_NAME_REQUIRED` and sent no
+request. The read-back now takes the visible id input first. The model test had not seen this because
+it filled the hidden field; it now fills the field the dialog actually renders. (2) An arrow could
+rewrite a group's name: the move sent the editor draft's name and parent with the new position. The
+plan now writes each stored row's own name and parent. (3) An arrow could do nothing: it copied the
+neighbour's position, and once the two positions were equal the order fell to the id tie-break. A move
+is now a real swap of the two positions, with a stated rule for equal positions. The move plan is a
+pure function with its own tests. All three are fixes in this unit's own new code.
+
+**Operational witness: PENDING, scheduled on the Qoder in-app browser.** Owner rule of 2026-12-08: browser
+evidence for CB-15 must come from the Qoder in-app browser on this desktop under the owner's account,
+not from a cloud browser. Debugging runs on a local headless Chrome are not accepted as the witness and
+are recorded here only as history: after fix (1), probe scenarios 01-04 of
+`apps/web/e2e/report-organizations-v26.mjs` passed (flyout rows live, root group created, child under
+parent, rename stored); scenario 05 then failed on its own wrong expectation (a single parent and child
+have no sibling order to change), which led to fixes (2) and (3). Scenarios 05-13 have not been run
+since. No evidence file under `docs/workspace/evidence/` is claimed for this unit yet.
+
+**Ledger deltas (read-only ledgers, not edited).** `toolbar-verdicts.tsv` row 111 "Batch Reports" and row
+110 "Report Groups" can move GAP → MATCH once the witness is recorded: both are stored contracts with
+real runs, not "a missing report store". Row 111's stated reason (a job queue) is out of date: a batch
+runs synchronously and has no schedule. Rows 106-108 (Publish Toolbar) stay ENTERPRISE_SCOPE; their
+reason should now say that the rows open an announcement dialog rather than a disabled row.
+`cubi-command-register.tsv` gains `dialog.report-groups`, `dialog.report-batches` and
+`dialog.publish-announcement` in place of `R.reportGroups` / `R.reportBatches`.
+
+**Tests (local gates, this tree).** `npx tsc -p tsconfig.test.json` clean; `workspace-report-organizations`
+9/9 (two of them the new move plans, one the corrected form read-back contract); full `npm test` 1717 + 16
+pass / 0 fail; `npm run build` exit 0. `tests/test_report_organizations.py` 5/5 against this worktree's
+`src` (verified by module origin, because the editable install otherwise pins `construction_pm` to another
+line). The three debugging screenshots the headless probe wrote before fix (2)/(3) were moved to the
+gitignored artifacts directory rather than committed, since they are not the accepted witness.
+

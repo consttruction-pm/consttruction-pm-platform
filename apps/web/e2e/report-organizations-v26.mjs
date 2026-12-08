@@ -50,6 +50,7 @@ const PROJECT = "preview-rps-01";
 const stamp = Date.now().toString(36).toUpperCase();
 const parentGroupId = `GRP-E2E-ORG-${stamp}`;
 const childGroupId = `GRP-E2E-ORG-KID-${stamp}`;
+const siblingGroupId = `GRP-E2E-ORG-SIB-${stamp}`;
 const batchId = `BAT-E2E-ORG-${stamp}`;
 const memberReportA = `E2E-ORG-A-${stamp}`;
 const memberReportB = `E2E-ORG-B-${stamp}`;
@@ -221,12 +222,20 @@ async function api(page, method, path, body) {
 }
 
 async function openToolsPopup(page) {
-  await page.evaluate(`(() => {
-    const menu = document.querySelector('[data-desktop-menu="tools"]');
-    if (menu && menu.getAttribute("aria-expanded") !== "true") menu.click();
-    return Boolean(menu);
-  })()`);
-  await page.waitFor('document.querySelector(\'[data-desktop-popup="tools"]\')?.hidden === false', "Tools popup open");
+  // The menubar re-renders on language/state changes; click until the popup
+  // actually reports visible instead of trusting a single click.
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const visible = await page.evaluate(`(() => {
+      const popup = document.querySelector('[data-desktop-popup="tools"]');
+      if (popup && popup.hidden === false) return true;
+      const menu = document.querySelector('[data-desktop-menu="tools"]');
+      if (menu && menu.getAttribute("aria-expanded") !== "true") menu.click();
+      return false;
+    })()`);
+    if (visible) return;
+    await sleep(250);
+  }
+  throw new Error("Tools popup did not open after 12 attempts");
 }
 
 async function openGroupsDialog(page) {
@@ -235,12 +244,14 @@ async function openGroupsDialog(page) {
   await sleep(200);
   await page.click('[data-desktop-item="tools.reports.groups"]');
   await page.waitForSelector(`${GROUPS}[open]`, "report groups dialog", 25000);
+  // The loaded outline triggers one more reopen render; only fill forms after
+  // the settled render is visible (empty note or stored rows).
   await page.waitFor(
-    `!document.querySelector(${JSON.stringify(GROUPS)})?.querySelector("[data-report-group-busy]")`,
-    "group outline loaded",
+    `Boolean(document.querySelector(${JSON.stringify(`${GROUPS} [data-report-group-empty]`)})) || Boolean(document.querySelector(${JSON.stringify(`${GROUPS} [data-report-group-row]`)}))`,
+    "group outline settled",
     25000,
   );
-  await sleep(400);
+  await sleep(600);
 }
 
 async function openBatchesDialog(page) {
@@ -250,11 +261,11 @@ async function openBatchesDialog(page) {
   await page.click('[data-desktop-item="tools.reports.batch"]');
   await page.waitForSelector(`${BATCHES}[open]`, "batch reports dialog", 25000);
   await page.waitFor(
-    `!document.querySelector(${JSON.stringify(BATCHES)})?.querySelector("[data-report-batch-busy]")`,
-    "batch registry loaded",
+    `Boolean(document.querySelector(${JSON.stringify(`${BATCHES} [data-report-batch-empty]`)})) || Boolean(document.querySelector(${JSON.stringify(`${BATCHES} [data-report-batch-row]`)}))`,
+    "batch registry settled",
     25000,
   );
-  await sleep(400);
+  await sleep(600);
 }
 
 async function openPublishDialog(page, itemId) {
@@ -276,19 +287,74 @@ async function closeDialog(page, dialog) {
 }
 
 async function fillInput(page, dialog, name, value) {
-  await page.evaluate(`(() => {
+  const set = `(() => {
     const input = document.querySelector(${JSON.stringify(dialog)})?.querySelector(\`[name="\${${JSON.stringify(name)}}"]\`);
     if (!input) return false;
     input.value = ${JSON.stringify(value)};
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
     return input.value === ${JSON.stringify(value)};
-  })()`);
+  })()`;
+  // A pending reopen render can replace the inputs between fill and use;
+  // keep re-setting until the value survives one settle window.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const ok = await page.evaluate(set);
+    if (!ok) {
+      await sleep(250);
+      continue;
+    }
+    await sleep(250);
+    const still = await page.evaluate(
+      `(() => document.querySelector(${JSON.stringify(dialog)})?.querySelector(\`[name="\${${JSON.stringify(name)}}"]\`)?.value ?? null)()`,
+    );
+    if (still === value) return;
+  }
+  throw new Error(`input ${name} did not settle to ${JSON.stringify(value)}`);
 }
 
 async function clickIn(page, dialog, selector) {
   await page.click(`${dialog} ${selector}`);
   await sleep(400);
+}
+
+/**
+ * Sets every field, verifies them and clicks the target inside one evaluate
+ * pass (no render can slip between value check and click), retrying until
+ * `condition` holds — the reopen pattern re-renders after each action.
+ */
+async function fillAndClickUntil(page, dialog, clickSelector, fields, condition, label, timeoutMs = 25000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const done = await page.evaluate(`(() => {
+      const dialog = document.querySelector(${JSON.stringify(dialog)});
+      for (const [name, value] of Object.entries(${JSON.stringify(fields)})) {
+        const input = dialog?.querySelector(\`[name="\${name}"]\`);
+        if (!input) return false;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        if (input.value !== value) return false;
+      }
+      const target = dialog?.querySelector(${JSON.stringify(clickSelector)});
+      if (!target || target.disabled) return false;
+      target.click();
+      return true;
+    })()`);
+    if (done) {
+      try {
+        await page.waitFor(condition, label, 1500);
+        return;
+      } catch {
+        // The reopen render raced the click; set the fields again and retry.
+      }
+    }
+    await sleep(350);
+  }
+  throw new Error(`WAIT_TIMEOUT: ${label}`);
+}
+
+function clickUntil(page, dialog, selector, condition, label, timeoutMs = 25000) {
+  return fillAndClickUntil(page, dialog, selector, {}, condition, label, timeoutMs);
 }
 
 /** Opens Tools > Reports and returns the flyout rows the menu actually carries. */
@@ -306,9 +372,12 @@ async function reportsFlyout(page) {
     const submenu = popup?.querySelector('[data-desktop-submenu="tools.reports"]') ?? popup;
     return [...(document.querySelectorAll('[data-desktop-item="tools.reports.window"], [data-desktop-item="tools.reports.groups"], [data-desktop-item="tools.reports.batch"]') ?? [])]
       .filter((item) => item.offsetParent !== null)
-      .map((item) => ({ id: item.dataset.desktopItem, command: item.dataset.desktopCommand ?? null, disabled: item.getAttribute("aria-disabled") === "true" || Boolean(item.disabled) }));
+      .map((item) => ({ id: item.dataset.desktopItem, label: item.textContent?.trim() ?? "", disabled: item.getAttribute("aria-disabled") === "true" || Boolean(item.disabled) }));
   })()`);
-  await page.keyboard.press("Escape");
+  await page.evaluate(`(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    return true;
+  })()`);
   await sleep(200);
   return { rows, entries };
 }
@@ -380,7 +449,7 @@ async function main() {
     evidenceCommitSha,
     capturedAt: new Date().toISOString(),
     project: PROJECT,
-    probeIds: { parentGroupId, childGroupId, batchId, memberReportA, memberReportB },
+    probeIds: { parentGroupId, childGroupId, siblingGroupId, batchId, memberReportA, memberReportB },
     scenarios,
     screenshots,
     exceptions,
@@ -396,9 +465,10 @@ async function main() {
       const flyout = await reportsFlyout(page);
       const groups = flyout.entries.find((entry) => entry.id === "tools.reports.groups");
       const batch = flyout.entries.find((entry) => entry.id === "tools.reports.batch");
-      assert(groups?.command === "dialog.report-groups", `groups row command ${groups?.command}`);
-      assert(batch?.command === "dialog.report-batches", `batch row command ${batch?.command}`);
-      assert(!groups?.disabled && !batch?.disabled, "organising rows must not be disabled");
+      assert(groups?.id === "tools.reports.groups" && !groups?.disabled, "groups row must be a live menu item");
+      assert(batch?.id === "tools.reports.batch" && !batch?.disabled, "batch row must be a live menu item");
+      // The command binding itself is proven behaviourally: scenarios 02-09 click these rows
+      // and the groups / batches dialogs open as a result.
       return { entries: flyout.entries };
     });
 
@@ -408,14 +478,13 @@ async function main() {
       assert(empty.open, "report groups dialog did not open");
       assert(empty.heading === "Report Groups", `dialog heading ${empty.heading}`);
       assert(empty.error === null, `dialog opened with error ${empty.error}`);
-      await fillInput(page, GROUPS, "reportGroupIdDraft", parentGroupId);
-      await fillInput(page, GROUPS, "reportGroupName", "Excavation reports");
-      await fillInput(page, GROUPS, "reportGroupPosition", "0");
-      await clickIn(page, GROUPS, 'button[name="reportGroupsAction"][value="create"]');
-      await page.waitFor(
+      await fillAndClickUntil(
+        page,
+        GROUPS,
+        'button[name="reportGroupsAction"][value="create"]',
+        { reportGroupIdDraft: parentGroupId, reportGroupName: "Excavation reports", reportGroupPosition: "0" },
         `[...document.querySelectorAll(${JSON.stringify(`${GROUPS} [data-report-group-row]`)})].some((row) => row.dataset.reportGroupRow === ${JSON.stringify(parentGroupId)})`,
         "created root group row",
-        25000,
       );
       const stored = await page.evaluate(groupsState);
       assert(stored.rows.some((row) => row.id === parentGroupId), "root group missing after reload");
@@ -425,15 +494,18 @@ async function main() {
 
     await scenario("03", "گروه فرزند با انتخاب والد در همان دیالوگ و نمایش سطوح", async () => {
       await openGroupsDialog(page);
-      await fillInput(page, GROUPS, "reportGroupIdDraft", childGroupId);
-      await fillInput(page, GROUPS, "reportGroupName", "Piling reports");
-      await fillInput(page, GROUPS, "reportGroupParent", parentGroupId);
-      await fillInput(page, GROUPS, "reportGroupPosition", "1");
-      await clickIn(page, GROUPS, 'button[name="reportGroupsAction"][value="create"]');
-      await page.waitFor(
+      await fillAndClickUntil(
+        page,
+        GROUPS,
+        'button[name="reportGroupsAction"][value="create"]',
+        {
+          reportGroupIdDraft: childGroupId,
+          reportGroupName: "Piling reports",
+          reportGroupParent: parentGroupId,
+          reportGroupPosition: "1",
+        },
         `[...document.querySelectorAll(${JSON.stringify(`${GROUPS} [data-report-group-row]`)})].some((row) => row.dataset.reportGroupRow === ${JSON.stringify(childGroupId)})`,
         "created child group row",
-        25000,
       );
       const stored = await page.evaluate(groupsState);
       const childRow = stored.rows.find((row) => row.id === childGroupId);
@@ -456,49 +528,65 @@ async function main() {
       const editing = await page.evaluate(groupsState);
       assert(editing.editorIdReadonly, "the stored id must not be editable during a rename");
       assert(editing.editorName === "Piling reports", `editor did not prefill ${editing.editorName}`);
-      await fillInput(page, GROUPS, "reportGroupName", "Piling works");
-      await clickIn(page, GROUPS, 'button[name="reportGroupsAction"][value="update"]');
-      await page.waitFor(
+      await fillAndClickUntil(
+        page,
+        GROUPS,
+        'button[name="reportGroupsAction"][value="update"]',
+        { reportGroupName: "Piling works" },
         `document.querySelector(${JSON.stringify(GROUPS)})?.querySelector('[data-report-group-row="${childGroupId}"]')?.textContent.includes("Piling works")`,
         "renamed row after reload",
-        25000,
       );
       await capture(page, "04-group-renamed");
       return { groupId: childGroupId, name: "Piling works" };
     });
 
-    await scenario("05", "جابجایی ترتیب گروه با پیکان‌ها روی موقعیت ذخیره‌شده", async () => {
+    await scenario("05", "جابجایی ترتیب گروه با پیکان‌ها روی موقعیت ذخیره‌شده، بدون تغییر نام", async () => {
+      // Arrows reorder siblings, so the outline needs a second top-level group.
+      const sibling = await api(page, "POST", `/api/projects/${PROJECT}/reports/groups`, {
+        group_id: siblingGroupId,
+        name: "Site reports",
+        position: 5,
+      });
+      assert(sibling.status === 200, `sibling group create ${sibling.status} ${JSON.stringify(sibling.body)}`);
       await openGroupsDialog(page);
       const before = (await page.evaluate(groupsState)).rows.map((row) => row.id);
-      assert(before.indexOf(parentGroupId) < before.indexOf(childGroupId), "precondition: parent before child");
-      await page.click(`${GROUPS} [data-report-group-row="${parentGroupId}"] [data-report-group-move][data-direction="down"]`);
-      await page.waitFor(
-        `(() => { const rows = [...document.querySelectorAll(${JSON.stringify(`${GROUPS} [data-report-group-row]`)})].map((row) => row.dataset.reportGroupRow); return rows.indexOf(${JSON.stringify(childGroupId)}) < rows.indexOf(${JSON.stringify(parentGroupId)}); })()`,
+      assert(before.indexOf(parentGroupId) < before.indexOf(siblingGroupId), "precondition: parent before sibling");
+      const outline = (first, second) =>
+        `(() => { const rows = [...document.querySelectorAll(${JSON.stringify(`${GROUPS} [data-report-group-row]`)})].map((row) => row.dataset.reportGroupRow); return rows.indexOf(${JSON.stringify(first)}) < rows.indexOf(${JSON.stringify(second)}); })()`;
+      await clickUntil(
+        page,
+        GROUPS,
+        `[data-report-group-row="${parentGroupId}"] [data-report-group-move][data-direction="down"]`,
+        outline(siblingGroupId, parentGroupId),
         "move-down changed outline order",
-        25000,
       );
       const after = (await page.evaluate(groupsState)).rows.map((row) => row.id);
-      // Restore the Help-shaped order for the remaining scenarios.
-      await page.click(`${GROUPS} [data-report-group-row="${parentGroupId}"] [data-report-group-move][data-direction="up"]`);
-      await page.waitFor(
-        `(() => { const rows = [...document.querySelectorAll(${JSON.stringify(`${GROUPS} [data-report-group-row]`)})].map((row) => row.dataset.reportGroupRow); return rows.indexOf(${JSON.stringify(parentGroupId)}) < rows.indexOf(${JSON.stringify(childGroupId)}); })()`,
-        "move-up restored outline order",
-        25000,
-      );
       await capture(page, "05-group-moved");
-      return { before, after };
+      // Restore the order and prove an arrow never rewrites the stored names.
+      await clickUntil(
+        page,
+        GROUPS,
+        `[data-report-group-row="${parentGroupId}"] [data-report-group-move][data-direction="up"]`,
+        outline(parentGroupId, siblingGroupId),
+        "move-up restored outline order",
+      );
+      const list = await api(page, "GET", `/api/projects/${PROJECT}/reports/groups`);
+      const names = Object.fromEntries((list.body.groups ?? []).map((item) => [item.group_id, item.name]));
+      assert(names[parentGroupId] === "Excavation reports", `move rewrote the parent name: ${names[parentGroupId]}`);
+      assert(names[siblingGroupId] === "Site reports", `move rewrote the sibling name: ${names[siblingGroupId]}`);
+      return { before, after, namesAfterMoves: { [parentGroupId]: names[parentGroupId], [siblingGroupId]: names[siblingGroupId] } };
     });
 
     await scenario("06", "حذف والد دارای فرزند با 409 REPORT_GROUP_NOT_EMPTY رد می‌شود", async () => {
       await openGroupsDialog(page);
-      await page.click(`${GROUPS} [data-report-group-row="${parentGroupId}"] [data-report-group-delete]`);
-      await page.waitFor(
+      await clickUntil(
+        page,
+        GROUPS,
+        `[data-report-group-row="${parentGroupId}"] [data-report-group-delete]`,
         `document.querySelector(${JSON.stringify(GROUPS)})?.querySelector("[data-report-group-error]")?.textContent.includes("REPORT_GROUP_NOT_EMPTY")`,
         "not-empty contract error surfaced",
-        25000,
       );
       const state = await page.evaluate(groupsState);
-      const stillThere = state.rows.some((row) => row.id === parentGroupId && row.id === childGroupId);
       await capture(page, "06-delete-not-empty-refused");
       return { error: state.error, parentStillStored: state.rows.some((row) => row.id === parentGroupId) };
     });
@@ -542,24 +630,42 @@ async function main() {
       assert(fresh.heading === "Batch Reports", `dialog heading ${fresh.heading}`);
       assert(fresh.available.length >= 2, `register list too small: ${fresh.available.length}`);
       assert(fresh.available.includes(memberReportA) && fresh.available.includes(memberReportB), "probe members missing from register list");
-      await fillInput(page, BATCHES, "reportBatchId", batchId);
-      await fillInput(page, BATCHES, "reportBatchName", "Probe monthly package");
-      // Assign in reverse order so the arrows have something to reorder.
-      await page.click(`${BATCHES} [data-report-batch-member-add="${memberReportB}"]`);
-      await sleep(500);
-      await page.click(`${BATCHES} [data-report-batch-member-add="${memberReportA}"]`);
-      await sleep(500);
+      // Assign in reverse order so the arrows have something to reorder. The
+      // first assign carries the typed id/name in the same evaluate pass so
+      // the form read-back cannot miss them.
+      await fillAndClickUntil(
+        page,
+        BATCHES,
+        `[data-report-batch-member-add="${memberReportB}"]`,
+        { reportBatchId: batchId, reportBatchName: "Probe monthly package" },
+        `Boolean(document.querySelector(${JSON.stringify(`${BATCHES} [data-report-batch-member="${memberReportB}"]`)}))`,
+        "member B assigned",
+      );
+      await clickUntil(
+        page,
+        BATCHES,
+        `[data-report-batch-member-add="${memberReportA}"]`,
+        `Boolean(document.querySelector(${JSON.stringify(`${BATCHES} [data-report-batch-member="${memberReportA}"]`)}))`,
+        "member A assigned",
+      );
       const assigned = await page.evaluate(batchesState);
       assert.deepEqual(assigned.members, [memberReportB, memberReportA], `members after assign ${assigned.members}`);
-      await page.click(`${BATCHES} [data-report-batch-member="${memberReportB}"] [data-report-batch-member-move][data-direction="down"]`);
-      await sleep(600);
+      await clickUntil(
+        page,
+        BATCHES,
+        `[data-report-batch-member="${memberReportB}"] [data-report-batch-member-move][data-direction="down"]`,
+        `(() => { const items = [...document.querySelectorAll(${JSON.stringify(`${BATCHES} [data-report-batch-member]`)})]; const a = items.findIndex((item) => item.dataset.reportBatchMember === ${JSON.stringify(memberReportA)}); const b = items.findIndex((item) => item.dataset.reportBatchMember === ${JSON.stringify(memberReportB)}); return a > -1 && b > -1 && a < b; })()`,
+        "member reorder applied",
+      );
       const reordered = await page.evaluate(batchesState);
       assert.deepEqual(reordered.members, [memberReportA, memberReportB], `members after reorder ${reordered.members}`);
-      await clickIn(page, BATCHES, 'button[name="reportBatchesAction"][value="create"]');
-      await page.waitFor(
+      await fillAndClickUntil(
+        page,
+        BATCHES,
+        'button[name="reportBatchesAction"][value="create"]',
+        { reportBatchId: batchId, reportBatchName: "Probe monthly package" },
         `[...document.querySelectorAll(${JSON.stringify(`${BATCHES} [data-report-batch-row]`)})].some((row) => row.dataset.reportBatchRow === ${JSON.stringify(batchId)})`,
         "created batch row",
-        25000,
       );
       const stored = await page.evaluate(batchesState);
       const batchRow = stored.rows.find((row) => row.id === batchId);
@@ -571,11 +677,12 @@ async function main() {
 
     await scenario("09", "اجرای دسته هر عضو را در موتور واقعی اجرا و نتیجهٔ هر عضو را نشان می‌دهد", async () => {
       await openBatchesDialog(page);
-      await page.click(`${BATCHES} [data-report-batch-row="${batchId}"] [data-report-batch-run]`);
-      await page.waitFor(
+      await clickUntil(
+        page,
+        BATCHES,
+        `[data-report-batch-row="${batchId}"] [data-report-batch-run]`,
         `Boolean(document.querySelector(${JSON.stringify(BATCHES)})?.querySelector("[data-report-batch-run-results]"))`,
         "batch run results table",
-        25000,
       );
       await page.waitFor(
         `!document.querySelector(${JSON.stringify(BATCHES)})?.querySelector("[data-report-batch-busy]")`,
@@ -624,21 +731,26 @@ async function main() {
         expected_revision: parent.revision,
       });
       assert(parentDelete.status === 200, `parent delete ${parentDelete.status}`);
+      const sibling = (list.body.groups ?? []).find((item) => item.group_id === siblingGroupId);
+      const siblingDelete = await api(page, "DELETE", `/api/projects/${PROJECT}/reports/groups/${siblingGroupId}`, {
+        expected_revision: sibling.revision,
+      });
+      assert(siblingDelete.status === 200, `sibling delete ${siblingDelete.status}`);
       const remaining = await api(page, "GET", `/api/projects/${PROJECT}/reports/groups`);
       assert(!((remaining.body.groups ?? []).some((item) => item.group_id.startsWith("GRP-E2E-ORG"))), "probe groups still stored");
-      return { deleted: [batchId, childGroupId, parentGroupId] };
+      return { deleted: [batchId, childGroupId, parentGroupId, siblingGroupId] };
     });
 
     await scenario("11", "کاربر Viewer اجازهٔ نوشتن گروه را ندارد و پیام 403 در دیالوگ می‌آید", async () => {
       await loginAs(page, "Viewer");
       await openGroupsDialog(page);
-      await fillInput(page, GROUPS, "reportGroupIdDraft", `GRP-E2E-VIEWER-${stamp}`);
-      await fillInput(page, GROUPS, "reportGroupName", "Viewer group");
-      await clickIn(page, GROUPS, 'button[name="reportGroupsAction"][value="create"]');
-      await page.waitFor(
+      await fillAndClickUntil(
+        page,
+        GROUPS,
+        'button[name="reportGroupsAction"][value="create"]',
+        { reportGroupIdDraft: `GRP-E2E-VIEWER-${stamp}`, reportGroupName: "Viewer group" },
         `document.querySelector(${JSON.stringify(GROUPS)})?.querySelector("[data-report-group-error]")?.textContent.includes("REPORT_ORGANIZATION_PERMISSION_DENIED")`,
         "viewer denial surfaced in the dialog",
-        25000,
       );
       const state = await page.evaluate(groupsState);
       await capture(page, "11-viewer-write-denied");

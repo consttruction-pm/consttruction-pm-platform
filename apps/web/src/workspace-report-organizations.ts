@@ -306,7 +306,12 @@ export function readReportGroupsForm(form: FormData, previous: ReportGroupsDraft
   const positionValue = String(form.get("reportGroupPosition") ?? "");
   const position = Number.parseInt(positionValue, 10);
   return {
-    groupId: String(form.get("reportGroupId") ?? "").trim() || previous.groupId,
+    // The visible ID input carries what the user typed (create) or the stored
+    // id while editing (readonly); the hidden field is the state carry-over
+    // and only fills in when the visible input is absent.
+    groupId: String(form.get("reportGroupIdDraft") ?? "").trim()
+      || String(form.get("reportGroupId") ?? "").trim()
+      || previous.groupId,
     name: String(form.get("reportGroupName") ?? ""),
     parentId: parentIdValue,
     position: Number.isInteger(position) && position >= 0 ? position : previous.position,
@@ -346,6 +351,44 @@ export function groupDepth(groups: ReportGroupRecord[], groupId: string): number
     depth += 1;
   }
   return depth;
+}
+
+/**
+ * One arrow click, as stored writes. Sibling order is position then id, so
+ * the plan has to change the pair's relative order through position alone:
+ *
+ * - distinct positions: the two rows swap positions and really change places;
+ * - equal positions: a copy of the neighbour's position would tie and fall
+ *   back to the id order (the arrow could do nothing), so the moved row is
+ *   pushed one step past the neighbour;
+ * - equal positions on zero, moving up: a negative position is not a stored
+ *   value, so the neighbour is pushed below instead.
+ *
+ * A row at the end of its level has no neighbour and yields no write.
+ */
+export function planGroupMove(
+  groups: ReportGroupRecord[],
+  groupId: string,
+  direction: "move-up" | "move-down",
+): Array<{ row: ReportGroupRecord; position: number }> {
+  const stored = groups.find((item) => item.groupId === groupId);
+  if (!stored) return [];
+  const siblings = groups
+    .filter((item) => item.parentId === stored.parentId)
+    .sort((a, b) => a.position - b.position || a.groupId.localeCompare(b.groupId));
+  const index = siblings.findIndex((item) => item.groupId === groupId);
+  const neighbour = direction === "move-up" ? siblings[index - 1] : siblings[index + 1];
+  if (!neighbour) return [];
+  if (stored.position !== neighbour.position) {
+    return [
+      { row: neighbour, position: stored.position },
+      { row: stored, position: neighbour.position },
+    ];
+  }
+  if (direction === "move-down" || neighbour.position > 0) {
+    return [{ row: stored, position: neighbour.position + (direction === "move-down" ? 1 : -1) }];
+  }
+  return [{ row: neighbour, position: stored.position + 1 }];
 }
 
 /** Outline order: parents before children, siblings by position then id. */

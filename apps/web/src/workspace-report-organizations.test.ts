@@ -10,9 +10,11 @@ import {
   parseReportBatches,
   parseReportGroup,
   parseReportGroups,
+  planGroupMove,
   readReportBatchesForm,
   readReportGroupsForm,
   sortedGroupsForRender,
+  type ReportGroupRecord,
 } from "./workspace-report-organizations.js";
 
 const VERSION = "p6-report-api.v1";
@@ -153,7 +155,10 @@ test("batch run results parse stored and error members strictly", () => {
 
 test("the group form read-back keeps typed values and the editing marker", () => {
   const form = new FormData();
-  form.set("reportGroupId", "GRP-EX");
+  // The rendered editor names the visible input reportGroupIdDraft; the hidden
+  // reportGroupId is the state carry-over. A create must take the typed id.
+  form.set("reportGroupIdDraft", "GRP-EX");
+  form.set("reportGroupId", "");
   form.set("reportGroupName", "Excavation");
   form.set("reportGroupParent", "");
   form.set("reportGroupPosition", "3");
@@ -168,6 +173,14 @@ test("the group form read-back keeps typed values and the editing marker", () =>
   // A position the form cannot parse falls back to the previous draft value
   // instead of silently writing NaN into the contract.
   assert.equal(editing.position, 3);
+
+  // When the visible input is absent (a caller that only carries the hidden
+  // field), the hidden value still wins over the previous draft.
+  const hiddenOnly = new FormData();
+  hiddenOnly.set("reportGroupId", "GRP-HIDDEN");
+  hiddenOnly.set("reportGroupName", "Carry");
+  const carried = readReportGroupsForm(hiddenOnly, { ...defaultReportGroupsDraft(), groupId: "GRP-OLD" });
+  assert.equal(carried.groupId, "GRP-HIDDEN");
 });
 
 test("the batch form read-back de-duplicates the member list", () => {
@@ -197,4 +210,49 @@ test("the outline orders parents before children and reports depth", () => {
   );
   assert.equal(groupDepth(groups, "A1b"), 2);
   assert.equal(groupDepth(groups, "B"), 0);
+});
+
+const storedGroup = (groupId: string, position: number, parentId: string | null = null): ReportGroupRecord => ({
+  groupId,
+  name: `Name ${groupId}`,
+  parentId,
+  position,
+  revision: 3,
+});
+
+test("an arrow swaps two siblings with distinct positions", () => {
+  const groups = [storedGroup("A", 0), storedGroup("B", 5), storedGroup("C", 9), storedGroup("A1", 0, "A")];
+  assert.deepEqual(
+    planGroupMove(groups, "A", "move-down").map((plan) => [plan.row.groupId, plan.position, plan.row.revision]),
+    [["B", 0, 3], ["A", 5, 3]],
+  );
+  assert.deepEqual(
+    planGroupMove(groups, "C", "move-up").map((plan) => [plan.row.groupId, plan.position]),
+    [["B", 9], ["C", 5]],
+  );
+  // The child is a sibling of nobody: its arrow never touches the root level.
+  assert.deepEqual(planGroupMove(groups, "A1", "move-down"), []);
+  assert.deepEqual(planGroupMove(groups, "C", "move-down"), []);
+  assert.deepEqual(planGroupMove(groups, "MISSING", "move-up"), []);
+});
+
+test("an arrow breaks an equal-position tie instead of relying on the id order", () => {
+  // Equal positions sort by id, so A is before B. Copying the neighbour's
+  // position would keep that order, so the plan changes one of the two rows.
+  const tie = [storedGroup("A", 0), storedGroup("B", 0)];
+  assert.deepEqual(
+    planGroupMove(tie, "A", "move-down").map((plan) => [plan.row.groupId, plan.position]),
+    [["A", 1]],
+  );
+  // Moving B above A on zero has no lower stored value for B: A is pushed below.
+  assert.deepEqual(
+    planGroupMove(tie, "B", "move-up").map((plan) => [plan.row.groupId, plan.position]),
+    [["A", 1]],
+  );
+  assert.deepEqual(planGroupMove(tie, "A", "move-up"), []);
+  const higher = [storedGroup("A", 4), storedGroup("B", 4)];
+  assert.deepEqual(
+    planGroupMove(higher, "B", "move-up").map((plan) => [plan.row.groupId, plan.position]),
+    [["B", 3]],
+  );
 });
