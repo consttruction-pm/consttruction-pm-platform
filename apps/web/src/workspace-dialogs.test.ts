@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
 import { DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";
+import type { ReportWizardCatalogue } from "./workspace-report-wizard.js";
 
 function form(entries: Record<string, string | string[]>): FormData {
   const data = new FormData();
@@ -1208,4 +1209,90 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   }));
   assert.match(withoutReport, /data-schedule-check-report-save disabled/);
   assert.match(withoutReport, /No report yet/);
+});
+
+/**
+ * CB-15 - Tools > Report Wizard (Help p.16 Alt-T, W). The markup is driven by the
+ * report catalogue, so these tests pin the promise the dialog makes: only a
+ * declared subject, only declared fields, and an honest block for what the
+ * contract cannot carry.
+ */
+const wizardCatalogue: ReportWizardCatalogue = {
+  subjects: [
+    { subject: "activities", label: "Activities", fields: [{ key: "activity_name", label: "Activity Name", dataType: "string" }, { key: "status", label: "Status", dataType: "string" }] },
+    { subject: "resources", label: "Resources", fields: [{ key: "resource_name", label: "Resource Name", dataType: "string" }] },
+  ],
+  parameters: [
+    { subject: "activities", parameters: [{ key: "status", label: "Status", dataType: "string", choices: ["Not Started", "In Progress"] }, { key: "actual_start_from", label: "Actual start from", dataType: "date", choices: [] }] },
+    { subject: "resources", parameters: [] },
+  ],
+};
+
+const wizardDraft = {
+  step: "finish" as const,
+  modifyReportId: null,
+  modifyRevision: null,
+  reportId: "wizard-activities-1",
+  name: "Open work",
+  description: "",
+  subject: "activities" as const,
+  columns: ["activity_name", "status"],
+  bindings: [{ key: "status", required: false, defaultValue: "In Progress" }],
+};
+
+test("the Report Wizard renders Help's four prompts over the declared catalogue", () => {
+  const html = renderLayoutDialogs(dialogOptions({
+    reportWizard: { step: "finish", draft: wizardDraft, catalogue: wizardCatalogue, reports: [{ reportId: "wizard-activities-1", name: "Open work", subject: "activities", columns: ["activity_name"], bindings: [], revision: 2 }], preview: null, busy: false, error: null },
+  }));
+  assert.match(html, /data-desktop-dialog="report-wizard"/);
+  for (const step of ["subject", "fields", "filter", "finish"]) {
+    assert.match(html, new RegExp(`data-report-wizard-step="${step}"`));
+    assert.match(html, new RegExp(`data-report-wizard-panel="${step}"`));
+  }
+  assert.match(html, /data-report-wizard-panel="finish">/);
+  // Subject and field lists come from the catalogue, not from a hard-coded table.
+  assert.match(html, /<option value="resources"/);
+  // Only the current subject's fields are offered: a resources field belongs to
+  // another subject and must not leak into the Activities column list.
+  assert.doesNotMatch(html, /data-report-wizard-available="resource_name"/);
+  assert.match(html, /data-report-wizard-chosen="activity_name"/);
+  // A field of the same subject that is not chosen yet stays addable.
+  const oneColumn = renderLayoutDialogs(dialogOptions({
+    reportWizard: { step: "fields", draft: { ...wizardDraft, columns: ["activity_name"] }, catalogue: wizardCatalogue, reports: [], preview: null, busy: false, error: null },
+  }));
+  assert.match(oneColumn, /data-report-wizard-available="status"/);
+  assert.match(oneColumn, /data-report-wizard-panel="fields">/);
+  assert.match(html, /<input type="date" name="reportWizardParamactual_start_from"/);
+  assert.match(html, /<option value="Not Started"/);
+  // A stored report's revision travels with the draft so a concurrent edit conflicts.
+  assert.match(html, /name="reportWizardTarget"/);
+  assert.match(html, /Open work · wizard-activities-1/);
+  assert.match(html, /name="reportWizardColumns" value="activity_name,status"/);
+  // Help's prompts that this contract cannot serve are stated, not rendered dead.
+  assert.match(html, /Not offered/);
+  assert.match(html, /Group and Sort/);
+});
+
+test("the Report Wizard refuses to offer anything before the catalogue loads", () => {
+  const html = renderLayoutDialogs(dialogOptions({ reportWizard: { ...currentReportWizardFixture(), catalogue: null } }));
+  assert.match(html, /data-report-wizard-error/);
+  assert.match(html, /name="reportWizardSubject"[^>]*disabled/);
+  assert.match(html, /data-report-wizard-finish[^>]*disabled|disabled aria-disabled="true"[^>]*data-report-wizard-finish/);
+});
+
+function currentReportWizardFixture() {
+  return { step: "subject" as const, draft: { ...wizardDraft, subject: "" as const, columns: [] as string[], bindings: [] }, reports: [], preview: null, busy: false, error: null };
+}
+
+test("the Report Wizard run preview renders real rows and caps what it prints", () => {
+  const rows = Array.from({ length: 30 }, (_, index) => ({ activity_name: `A-${index}`, status: "In Progress" }));
+  const html = renderLayoutDialogs(dialogOptions({
+    reportWizard: { step: "finish", draft: wizardDraft, catalogue: wizardCatalogue, reports: [{ reportId: wizardDraft.reportId, name: "Open work", subject: "activities", columns: ["activity_name", "status"], bindings: [], revision: 4 }], preview: { kind: "run", reportId: wizardDraft.reportId, runId: "run-9", columns: ["activity_name", "status"], rows, rowCount: rows.length, revision: 4 }, busy: false, error: null },
+  }));
+  assert.match(html, /data-report-wizard-run/);
+  assert.match(html, /data-report-wizard-run-count/);
+  assert.match(html, /30 rows from run run-9 on report revision 4/);
+  assert.equal((html.match(/<td>A-/g) ?? []).length, 25, "the preview prints at most 25 rows");
+  // A stored report makes Run live; an unsaved draft does not.
+  assert.match(html, /data-report-wizard-run-submit[^>]*>/);
 });
