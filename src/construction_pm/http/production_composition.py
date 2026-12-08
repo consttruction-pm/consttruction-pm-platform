@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from typing import Callable, Mapping
 
 from construction_pm.application.authorization import AuthorizationContext, AuthorizationPolicy
@@ -32,6 +33,9 @@ from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from construction_pm.p6_earned_value_period_series_api import (
+    P6EarnedValuePeriodSeriesAPI,
+)
 from construction_pm.p6_cash_flow_api import P6CashFlowAPI
 from construction_pm.p6_field_registry_api import P6FieldRegistryAPI
 from construction_pm.p6_udf_value_api import P6UserDefinedFieldValueAPI
@@ -39,6 +43,7 @@ from construction_pm.p6_formula_authority_api import P6FormulaAuthorityAPI
 from construction_pm.p6_formula_column import P6FormulaColumnAPI
 from construction_pm.p6_interchange_api import P6InterchangeAPI
 from construction_pm.p6_layout_definition_api import P6LayoutDefinitionAPI
+from construction_pm.p6_code_api import P6CodeAPI, P6CodeAssignmentAPI
 from construction_pm.p6_persisted_resource_leveling_resolver import build_persisted_resource_leveling_input_resolver
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from construction_pm.p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
@@ -58,6 +63,9 @@ from construction_pm.p6_cost_account_api import P6CostAccountAPI
 from construction_pm.project_checkout import ProjectCheckoutLease
 from construction_pm.p6_obs_api import P6OBSNodeAPI
 from construction_pm.p6_financial_period_api import P6FinancialPeriodAPI
+from construction_pm.p6_financial_period_calendar_api import (
+    P6FinancialPeriodCalendarAPI,
+)
 from construction_pm.p6_issue_api import P6IssueAPI
 from construction_pm.p6_activity_step_api import P6ActivityStepReadAPI
 from construction_pm.document_api import DocumentAPI
@@ -67,8 +75,12 @@ from construction_pm.risk_api import RiskAPI
 from construction_pm.report_api import ReportAPI
 from construction_pm.project_closeout import ProjectCloseoutAPI
 from construction_pm.administration_api import AdministrationAPI
+from construction_pm.p6_id_lengths import P6IdLengthPolicy
+from construction_pm.p6_data_limits import P6DataLimitPolicy
+from construction_pm.p6_time_periods import P6TimePeriodPolicy
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
+from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
 from construction_pm.threshold_api import ThresholdAPI
 from construction_pm.p6_activity_period_actual_api import P6ActivityPeriodActualAPI
 from construction_pm.p6_schedule_snapshot_publication_api import P6ScheduleSnapshotPublicationAPI
@@ -82,9 +94,7 @@ from construction_pm.ai_action_runtime import (
     AIActionTransactionManager,
 )
 from construction_pm.ai_assistant_orchestration import (
-    AIChatProvider,
     AIAssistantTurnOrchestrator,
-    OpenAICompatibleChatProvider,
 )
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.http.operational import OperationalMiddleware
@@ -117,6 +127,241 @@ from construction_pm.scheduling_job_lifecycle import (
     SchedulingJobService,
 )
 from construction_pm.scheduling_job_runner import SchedulingEngineJobRunner
+from construction_pm.global_change_api import GlobalChangeService
+from construction_pm.global_change_persistence import (
+    ActivityMasterProjectRevisionSource,
+    SQLiteGlobalChangeStore,
+)
+from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
+from construction_pm.global_change_definition_api import GlobalChangeDefinitionService
+from construction_pm.global_change_definition_persistence import (
+    SQLiteGlobalChangeDefinitionStore,
+)
+from construction_pm.http.global_change_definition_routes import (
+    GlobalChangeDefinitionHttpRoutes,
+)
+from construction_pm.tracking_layout_api import TrackingLayoutService
+from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
+from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
+
+
+def _build_global_change_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> GlobalChangeHttpRoutes | None:
+    """Mount the Global Change window, or not at all.
+
+    The preview/apply service needs the authoritative Activity Master store and
+    a transactional preview/run store on the same connection. Only the SQLite
+    repository of this slice provides that, so a deployment wired with some other
+    activity repository gets ``None`` here: the routes are absent and answer 404
+    through the lifecycle router, instead of a window that pretends a bulk change
+    was applied. The PostgreSQL store is a separate package and is not claimed.
+
+    Creating the tables at composition time mirrors ``SQLiteActivityMasterRepository``,
+    which also builds its own schema; ``initialize`` is ``IF NOT EXISTS``, so a
+    restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteGlobalChangeStore(connection)
+    store.initialize()
+    service = GlobalChangeService(
+        activities=activities,
+        store=store,
+        revisions=ActivityMasterProjectRevisionSource(connection),
+        clock=clock,
+    )
+    return GlobalChangeHttpRoutes(
+        service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_global_change_definition_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> GlobalChangeDefinitionHttpRoutes | None:
+    """Mount the saved-specification register, or not at all.
+
+    A specification is a persisted document, so it joins the same transactional
+    SQLite connection the activity master and the v1 preview/run tables use -- one
+    connection, so a run-plan and the rows it later touches cannot disagree about
+    which tenant they belong to. A deployment wired with some other activity
+    repository gets ``None`` here: the routes are absent and answer 404 through the
+    lifecycle router, rather than a Tools window that appears to save a specification
+    it then forgets. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteGlobalChangeDefinitionStore(connection)
+    store.initialize()
+    return GlobalChangeDefinitionHttpRoutes(
+        service=GlobalChangeDefinitionService(
+            store=store, clock=clock, audit_recorder=audit_recorder
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_tracking_layout_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> TrackingLayoutHttpRoutes | None:
+    """Mount the tracking-layout register, or not at all.
+
+    A saved layout is a persisted document, so the family needs the same
+    transactional SQLite connection the activity master uses. A deployment wired
+    with some other activity repository gets ``None`` here: the routes are absent
+    and answer 404 through the lifecycle router, rather than pretending a layout
+    was saved. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteTrackingLayoutStore(connection)
+    store.initialize()
+    return TrackingLayoutHttpRoutes(
+        service=TrackingLayoutService(
+            store=store, clock=clock, audit_recorder=audit_recorder
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_leveling_log_service(
+    *,
+    activities: ActivityMasterRepository | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> LevelingLogService | None:
+    """The leveling register's service, or ``None`` when the deployment has no SQLite.
+
+    Like the tracking-layout register, a recorded leveling run is a persisted document,
+    so it joins the same transactional connection the activity master uses. Returning
+    ``None`` is a real answer: the provider then runs with no recorder, the schedule
+    behaves exactly as it did before SCH-005, and the log routes are absent.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if activities is None or not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteLevelingLogStore(connection)
+    store.initialize()
+    return LevelingLogService(
+        store=store, clock=clock, audit_recorder=audit_recorder
+    )
+
+
+def _build_leveling_log_routes(
+    *,
+    service: LevelingLogService | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> LevelingLogHttpRoutes | None:
+    if service is None:
+        return None
+    return LevelingLogHttpRoutes(
+        service=service,
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_comparisons_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    relationships: RelationshipMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> ComparisonsHttpRoutes | None:
+    """Mount the Comparisons window, or not at all.
+
+    A recorded comparison is a persisted run, so the family needs the scenario store on the
+    same SQLite connection the Activity Master uses, plus the two repositories the engine
+    reads the other side of the diff from. Anything less returns ``None``: the routes are
+    absent and answer 404 through the lifecycle router, rather than a window that shows a
+    difference nobody can reopen later.
+
+    The scenario imports are inside the function, not at module scope, for the same reason
+    :mod:`construction_pm.preview.runtime` takes them lazily: ``scenario_diff`` resolves its
+    clock through ``construction_pm.preview.storage``, whose package ``__init__`` imports
+    that runtime, which imports *this* module. A module-level import here would make the
+    composition unimportable in that order.
+
+    Nothing in the engine is reconfigured beyond its documented constructor: the same
+    repository object, the same lifecycle API, the same central audit recorder.
+    """
+
+    if activities is None or wbs is None or relationships is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    from construction_pm.comparisons_api import ComparisonsService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+    from construction_pm.http.comparisons_routes import ComparisonsHttpRoutes as _Routes
+
+    store = SQLiteScenarioRepository(connection)
+    differences = ScenarioDifferenceService(
+        scenarios=store,
+        lifecycle=lifecycle_api,
+        wbs=wbs,
+        activities=activities,
+        relationships=relationships,
+        **({"clock": clock.now} if clock is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    return _Routes(
+        service=ComparisonsService(
+            differences=differences,
+            runs=store,
+            **({"clock": clock.now} if clock is not None else {}),
+            audit_recorder=audit_recorder,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
 
 
 def build_project_lifecycle_wsgi_app(
@@ -140,6 +385,8 @@ def build_project_lifecycle_wsgi_app(
     p6_field_registry_api: P6FieldRegistryAPI | None = None,
     p6_udf_value_api: P6UserDefinedFieldValueAPI | None = None,
     p6_layout_definition_api: P6LayoutDefinitionAPI | None = None,
+    p6_code_api: P6CodeAPI | None = None,
+    p6_code_assignment_api: P6CodeAssignmentAPI | None = None,
     p6_formula_authority_api: P6FormulaAuthorityAPI | None = None,
     p6_formula_column_api: P6FormulaColumnAPI | None = None,
     p6_calendar_read_api: P6CalendarReadAPI | None = None,
@@ -153,6 +400,7 @@ def build_project_lifecycle_wsgi_app(
     p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
     p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
     p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
+    p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
     p6_cash_flow_api: P6CashFlowAPI | None = None,
     p6_activity_period_actual_api: P6ActivityPeriodActualAPI | None = None,
     p6_interchange_api: P6InterchangeAPI | None = None,
@@ -163,6 +411,7 @@ def build_project_lifecycle_wsgi_app(
     p6_cost_account_api: P6CostAccountAPI | None = None,
     p6_obs_node_api: P6OBSNodeAPI | None = None,
     p6_financial_period_api: P6FinancialPeriodAPI | None = None,
+    p6_financial_period_calendar_api: P6FinancialPeriodCalendarAPI | None = None,
     p6_issue_api: P6IssueAPI | None = None,
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
@@ -176,7 +425,21 @@ def build_project_lifecycle_wsgi_app(
     report_api: ReportAPI | None = None,
     closeout_api: ProjectCloseoutAPI | None = None,
     administration_api: AdministrationAPI | None = None,
+    # G57530-01 §4 p. 39: Admin Preferences, ID Lengths tab. The policy
+    # reads the stored row per write, so a saved maximum applies to the
+    # next added or edited code.
+    id_lengths_policy: P6IdLengthPolicy | None = None,
+    # G57530-01 §4 pp. 38-39: the Data Limits tab ceilings, from the same
+    # preferences row. Optional, because a composition built without it keeps the
+    # tab's widest ceiling rather than refusing to start.
+    data_limits_policy: P6DataLimitPolicy | None = None,
+    # G57530-01 §4 p. 39: the Time Periods tab, which decides whether a
+    # versioned calendar or the tab's own factors convert a non-hourly rate.
+    # Optional, because a composition built without it keeps the calendar.
+    time_periods_policy: P6TimePeriodPolicy | None = None,
     exchange_api: ExchangeAPI | None = None,
+    central_audit_api: CentralAuditAPI | None = None,
+    central_audit_recorder: CentralAuditRecorder | None = None,
     backup_api: BackupAPI | None = None,
     clock: Clock | None = None,
     scheduling_job_repository: SchedulingJobRepository | None = None,
@@ -186,7 +449,6 @@ def build_project_lifecycle_wsgi_app(
     ai_action_runtime: AIActionRuntime | None = None,
     ai_action_permission_adapter: AIToolPermissionAdapter | None = None,
     ai_action_transaction_manager: AIActionTransactionManager | None = None,
-    ai_assistant_provider: AIChatProvider | None = None,
     leveling_input_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, CalendarResolverRegistry, AuthorizationContext], SchedulerLevelingInput | None] | None = None,
     cost_inputs_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, AuthorizationContext], LevelingCostInputs | None] | None = None,
     resource_read_api: P6ResourceReadAPI | None = None,
@@ -224,15 +486,13 @@ def build_project_lifecycle_wsgi_app(
     supplies persisted, effective-dated rate facts and assignments when a
     schedule requests post-leveling cost recalculation; the evaluator itself
     never reads a repository.
-    The assistant provider is wired only through an explicit dependency or
-    CUBI_AI_ENABLED=true with server-only CUBI_AI_* environment configuration.
+    The assistant is provider-free and uses deterministic command parsing.
+    It is enabled only when CUBI_AI_ENABLED=true with a valid action runtime.
     """
     resolved_environment = os.environ if environment is None else environment
     assistant_enabled = resolved_environment.get(
         "CUBI_AI_ENABLED", ""
     ).strip().lower() in {"1", "true", "yes"}
-    if ai_assistant_provider is None and assistant_enabled:
-        ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
 
     resource_resolver_dependencies = (
         resource_read_api,
@@ -254,13 +514,24 @@ def build_project_lifecycle_wsgi_app(
             calendar_snapshot_repository=resource_calendar_snapshot_repository,
             calendar_exception_repository=resource_calendar_exception_repository,
             calendar_work_hours_repository=resource_calendar_work_hours_repository,
+            time_periods_policy=time_periods_policy,
         )
+    # Built before the provider: the leveling log is written by the calculation
+    # itself, so the register has to exist by the time a leveled schedule runs.
+    leveling_log_service = _build_leveling_log_service(
+        activities=activity_master_repository,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=snapshot_repository,
         calendar_registry_factory=calendar_registry_factory,
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        leveling_recorder=(
+            None if leveling_log_service is None else leveling_log_service.sink
+        ),
     )
     schedule_query_api = ScheduleQueryAPI(
         ScheduleQueryApplicationService(
@@ -338,11 +609,10 @@ def build_project_lifecycle_wsgi_app(
         )
 
     ai_assistant_orchestrator = None
-    if ai_assistant_provider is not None:
+    if assistant_enabled:
         if ai_action_runtime is None:
             raise AIActionRuntimeError("AI_ASSISTANT_ACTION_RUNTIME_REQUIRED")
         ai_assistant_orchestrator = AIAssistantTurnOrchestrator(
-            provider=ai_assistant_provider,
             action_runtime=ai_action_runtime,
         )
 
@@ -353,6 +623,10 @@ def build_project_lifecycle_wsgi_app(
             activity_master_repository,
             authorization_policy,
             checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            # A Limited WBS Read grant is stated in branch roots; the activity
+            # read needs the WBS tree to know what lies below them.
+            wbs_repository=wbs_master_repository,
         )
     )
     if (
@@ -383,6 +657,8 @@ def build_project_lifecycle_wsgi_app(
             wbs_master_repository,
             authorization_policy,
             checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
     )
     relationship_api = (
@@ -418,6 +694,43 @@ def build_project_lifecycle_wsgi_app(
             ),
             authorization_policy=authorization_policy,
         )
+    global_change_routes = _build_global_change_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    global_change_definition_routes = _build_global_change_definition_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    tracking_layout_routes = _build_tracking_layout_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    leveling_log_routes = _build_leveling_log_routes(
+        service=leveling_log_service,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    comparisons_routes = _build_comparisons_routes(
+        activities=activity_master_repository,
+        wbs=wbs_master_repository,
+        relationships=relationship_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -432,6 +745,8 @@ def build_project_lifecycle_wsgi_app(
         p6_field_registry_api=p6_field_registry_api,
         p6_udf_value_api=p6_udf_value_api,
         p6_layout_definition_api=p6_layout_definition_api,
+        p6_code_api=p6_code_api,
+        p6_code_assignment_api=p6_code_assignment_api,
         p6_formula_authority_api=p6_formula_authority_api,
         p6_formula_column_api=p6_formula_column_api,
         p6_calendar_read_api=p6_calendar_read_api,
@@ -445,6 +760,7 @@ def build_project_lifecycle_wsgi_app(
         p6_baseline_conversion_api=p6_baseline_conversion_api,
         p6_baseline_capture_api=p6_baseline_capture_api,
         p6_earned_value_read_api=p6_earned_value_read_api,
+        p6_earned_value_period_api=p6_earned_value_period_api,
         p6_cash_flow_api=p6_cash_flow_api,
         p6_activity_period_actual_api=p6_activity_period_actual_api,
         p6_interchange_api=p6_interchange_api,
@@ -455,6 +771,7 @@ def build_project_lifecycle_wsgi_app(
         p6_cost_account_api=p6_cost_account_api,
         p6_obs_node_api=p6_obs_node_api,
         p6_financial_period_api=p6_financial_period_api,
+        p6_financial_period_calendar_api=p6_financial_period_calendar_api,
         p6_issue_api=p6_issue_api,
         p6_activity_step_api=p6_activity_step_api,
         document_api=document_api,
@@ -467,6 +784,8 @@ def build_project_lifecycle_wsgi_app(
         closeout_api=closeout_api,
         administration_api=administration_api,
         exchange_api=exchange_api,
+        central_audit_api=central_audit_api,
+        central_audit_recorder=central_audit_recorder,
         backup_api=backup_api,
         p6_resource_read_api=resource_read_api,
         p6_resource_write_api=resource_write_api,
@@ -482,7 +801,22 @@ def build_project_lifecycle_wsgi_app(
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
     )
-    app: object = ProjectLifecycleWsgiApp(routes)
+    app: object = ProjectLifecycleWsgiApp(
+        routes,
+        # Additive mount: each family answers only its own namespace, so every
+        # other path still reaches the unchanged lifecycle router.
+        extra_routes=tuple(
+            family
+            for family in (
+                global_change_routes,
+                global_change_definition_routes,
+                tracking_layout_routes,
+                leveling_log_routes,
+                comparisons_routes,
+            )
+            if family is not None
+        ),
+    )
     if knowledge_database:
         # Mounted in front of the lifecycle application: the middleware answers
         # only /api/knowledge* and /api/projects/{id}/knowledge and delegates

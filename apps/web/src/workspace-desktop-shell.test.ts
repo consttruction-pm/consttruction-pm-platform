@@ -6,9 +6,13 @@ import {
   getDesktopShortcuts,
   getDesktopToolbar,
   getDesktopToolbarGroups,
+  contextHelpTopic,
   matchDesktopShortcut,
+  normalizeShortcutSearchText,
+  openDesktopDialog,
   renderDesktopShell,
   shortcutConflicts,
+  shortcutSearchText,
   shortcutUnavailableReason,
   type DesktopShellCapabilities,
   type DesktopMenuItem,
@@ -133,6 +137,70 @@ test("project tabs render above the window tabs and dispatch open and close", ()
   assert.deepEqual(closed, ["p1"]);
 });
 
+test("File > Recent Projects lists the recents and opens one through the canonical tab switch", () => {
+  const opened: string[] = [];
+  const state: DesktopShellState = {
+    ...shellState(),
+    projectTabs: [
+      { id: "p1", name: "Alpha", active: true },
+      { id: "p2", name: "Beta", active: false },
+    ],
+    recentProjects: [
+      { id: "p2", name: "Beta" },
+      { id: "p1", name: "Alpha" },
+    ],
+  };
+  const fileMenu = getDesktopMenus(state).find((menu) => menu.id === "workspace")!;
+  const recent = fileMenu.items.find((item) => item.id === "file.recent")!;
+  // Help v26 (PDF p.43) spells this row Alt+F, J.
+  assert.equal(recent.accessKey, "j");
+  assert.equal(recent.command, undefined, "the flyout itself must not run a command");
+  assert.deepEqual(
+    (recent.submenu ?? []).map((row) => [row.id, row.projectId, row.checked]),
+    [["file.recent.p2", "p2", false], ["file.recent.p1", "p1", true]],
+  );
+
+  const listeners = new Map<string, (event: Event) => void>();
+  const host = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(host as unknown as HTMLElement, state, {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onProjectTabOpen: (projectId) => opened.push(projectId),
+    onCommand: () => {},
+  });
+  assert.match(host.innerHTML, /data-desktop-project="p2"[^>]*>.*?Beta/s);
+  const row = {
+    dataset: { desktopProject: "p2" },
+    hasAttribute: () => false,
+    closest: (selector: string) => selector === "[data-desktop-project]" ? row : null,
+  };
+  listeners.get("click")?.({ target: row, stopPropagation: () => {} } as unknown as Event);
+  assert.deepEqual(opened, ["p2"]);
+  // A row the shell renders as disabled must stay inert, exactly like a disabled
+  // menu command.
+  const blocked = {
+    dataset: { desktopProject: "p1" },
+    hasAttribute: (name: string) => name === "disabled",
+    closest: (selector: string) => selector === "[data-desktop-project]" ? blocked : null,
+  };
+  listeners.get("click")?.({ target: blocked, stopPropagation: () => {} } as unknown as Event);
+  assert.deepEqual(opened, ["p2"]);
+});
+
+test("an empty Recent Projects list states why instead of rendering a dead flyout", () => {
+  const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
+  const recent = fileMenu.items.find((item) => item.id === "file.recent")!;
+  assert.equal(recent.submenu, undefined);
+  assert.equal(recent.accessKey, "j");
+  assert.match(recent.disabledReason?.en ?? "", /No other project/i);
+});
+
 test("a single project tab has no close control", () => {
   const host = {
     innerHTML: "",
@@ -238,6 +306,55 @@ test("Ctrl+Numpad expand and collapse stay inert without a WBS grouping", () => 
     } as unknown as Event);
   }
   assert.deepEqual(dispatched, []);
+});
+
+test("File > Page Setup opens the dialog that writes the printed page", () => {
+  const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
+  const row = fileMenu.items.find((item) => item.id === "file.page-setup");
+  assert.ok(row, "the File menu lost its Page Setup row");
+  assert.equal(row.command, "dialog.page-setup");
+  assert.equal(row.accessKey, "u", "Help prints Alt+F, U for Page Setup");
+  assert.equal(row.disabledReason, undefined, "the row runs a shipped dialog, so it must not be disabled");
+
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(host as unknown as HTMLElement, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  assert.match(host.innerHTML, /data-desktop-dialog="page-setup"/);
+  assert.match(host.innerHTML, /name="pageSetupSize"/);
+  assert.match(host.innerHTML, /name="pageSetupOrientation"/);
+  for (const edge of ["Top", "Right", "Bottom", "Left"]) {
+    assert.match(host.innerHTML, new RegExp(`name="pageSetupMargin${edge}"`));
+  }
+  // The dialog is prefilled from the stored contract, not from a guess.
+  assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
+});
+
+test("File > Print Setup takes Help's letter and opens the printer sheet", () => {
+  const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
+  const byId = new Map(fileMenu.items.map((item) => [item.id, item]));
+
+  const row = byId.get("file.print-setup");
+  assert.ok(row, "the File menu lost its Print Setup row");
+  assert.equal(row.command, "file.print", "the browser's print sheet is P6's printer dialog");
+  assert.equal(row.accessKey, "s", "Help p.66 prints Alt+F, S for Print Setup");
+  assert.equal(row.shortcut, "Alt+F, S");
+  assert.equal(row.disabledReason, undefined, "the row runs a shipped command, so it must not be disabled");
+
+  // Help's letter moved from CUBI's own row, which keeps its Ctrl+S chord and now
+  // answers to the next free letter of its own label.
+  const save = byId.get("file.save-layout");
+  assert.equal(save?.command, "layout.save");
+  assert.equal(save?.shortcut, "Ctrl+S", "Save Layout keeps the chord CUBI bound to it");
+  assert.equal(save?.accessKey, "y");
 });
 
 test("the canonical workspace exposes no alternate visual-demo menu entry", () => {
@@ -350,6 +467,61 @@ test("the Project menu opens the Activities window before any other project comm
   assert.equal(project.items[0]?.label.en, "Activities");
 });
 
+test("Project > Set Default Project runs the browser-local default and marks itself", () => {
+  // Help p.68 lists the row on the Project menu. It writes the user's own browser
+  // register (the platform has no server field for a session default), so it must
+  // be an enabled command, and it states its result by checking itself only when
+  // the active project tab already is that default.
+  const tabs = [
+    { id: "p-1", name: "Alpha", active: true },
+    { id: "p-2", name: "Beta", active: false },
+  ];
+  const row = (defaultProjectId: string | null) => getDesktopMenus({
+    ...shellState(),
+    projectTabs: tabs,
+    defaultProjectId,
+  }).find((menu) => menu.id === "project")!.items.find((item) => item.id === "project.set-default");
+
+  const unset = row(null);
+  assert.ok(unset, "the Project menu has no Set Default Project row");
+  assert.equal(unset.command, "project.set-default");
+  assert.equal(unset.disabledReason, undefined, "the row writes a preference that works");
+  assert.equal(unset.checked, false);
+  assert.match(`${unset.label.en} ${unset.label.fa}`, /Default Project|پیش‌فرض/);
+
+  // Help p.44 prints Alt+P, P for this row. The letter used to be spent on CUBI's
+  // own Properties row, which keeps its command and answers to J instead.
+  assert.equal(unset.accessKey, "p", "Help p.44 prints Alt+P, P for Set Default Project");
+  assert.equal(unset.shortcut, "Alt+P, P");
+  const properties = getDesktopMenus(shellState())
+    .find((menu) => menu.id === "project")!
+    .items.find((item) => item.id === "project.settings");
+  assert.equal(properties?.command, "project.settings", "Properties keeps its command");
+  assert.equal(properties?.accessKey, "j", "Properties gives Help's P back");
+
+  assert.equal(row("p-1")?.checked, true, "the row must show the open project as the default");
+  assert.equal(row("p-2")?.checked, false, "an inactive tab is not the open project");
+});
+
+test("Project menu Baselines and Update progress open the pages that ship the behaviour", () => {
+  // Chapter 2 audit: both rows were disabled with "not available in this workspace
+  // yet" while the surfaces exist - the Cost page carries the stored baselines and the
+  // capture form, the Progress window is the progress-entry page. A row that opens a
+  // real page must not advertise a missing service.
+  const byId = new Map(getDesktopMenus(shellState()).flatMap((menu) => menu.items.map((item) => [item.id, item])));
+  for (const id of ["project.baseline", "project.progress"]) {
+    const item = byId.get(id);
+    assert.ok(item, `${id} is missing from the menu model`);
+    assert.equal(item.disabledReason, undefined, `${id} is disabled while its page ships`);
+    assert.ok(item.window, `${id} does not open a window`);
+  }
+  assert.equal(byId.get("project.baseline")?.window, "cost");
+  assert.equal(byId.get("project.progress")?.window, "progress");
+  // The comparison dialog stays an honest gap: no comparison API is claimed
+  // (docs/workspace/architecture/workspace-dialog-inventory.md, CMP-01).
+  assert.ok(byId.get("project.compare")?.disabledReason, "project.compare must state its missing contract");
+});
+
 test("window shortcuts only advertise the Alt+1…9 keys the keydown handler claims", () => {
   const byId = menusById();
   assert.equal(byId.get("window.project")?.shortcut, "Alt+1");
@@ -381,7 +553,7 @@ test("the consolidated menus keep every scheduling, resource and report command"
     "project.relationships",
     "tools.import-export",
     "tools.reports",
-    "tools.print-preview",
+    "file.print-preview",
     "tools.generate-report",
   ]) {
     assert.ok(byId.has(id), `${id} must survive the menu consolidation`);
@@ -420,22 +592,45 @@ test("every menu entry opens a window, runs a command, or states why it is unava
 
 test("the canonical menu bar reaches the reports, administration, exchange and backup windows", () => {
   for (const locale of ["en", "fa"]) {
+    // Help p.16 renders Tools > Reports as a flyout, so the reachable rows are
+    // walked through their parents; the reports window must still be one click
+    // away from the Tools menu either way.
     const byId = new Map(
-      getDesktopMenus(shellState({}, locale)).flatMap((menu) => menu.items.map((item) => [item.id, item])),
+      getDesktopMenus(shellState({}, locale)).flatMap((menu) => flattenMenuItems(menu.items).map((item) => [item.id, item])),
     );
     const expected: Record<string, string> = {
-      "tools.reports": "reports",
+      "tools.reports.window": "reports",
       "tools.import-export": "exchange",
       "tools.backup": "backup",
-      "admin.permissions": "administration",
-      "admin.categories": "administration",
-      "admin.periods": "administration",
       "admin.recovery": "backup",
+      // The four Help-named administration surfaces run commands instead of
+      // pointing at a bare window: each command selects its own tab, so the
+      // menu row, the toolbar icon and the hot key cannot drift apart.
+      "admin.permissions": "administration:matrix",
+      // G57530-01 pp. 73-76 give Users its own Admin window (the Add User dialog
+      // and its General / Global Access / Module Access tabs); CUBI ships it as
+      // the users tab of the same Administration page.
+      "admin.users": "administration:users",
+      // G57530-01 pp. 76-78 give Security Profiles its own Admin window; CUBI
+      // ships it as the security tab of the same Administration page.
+      "admin.security": "administration:security",
+      "admin.categories": "administration:dictionaries",
+      // G57530-01 §6 pp. 52-53 give Currencies its own Admin window and menu row.
+      "admin.currencies": "administration:currencies",
+      "admin.periods": "administration:periods",
+      "admin.preferences": "administration:preferences",
+      "admin.audit": "administration:audit",
     };
-    for (const [id, window] of Object.entries(expected)) {
+    for (const [id, destination] of Object.entries(expected)) {
+      const [window, tab] = destination.split(":");
       const item = byId.get(id);
       assert.ok(item, `${id} must exist in the ${locale} menu bar`);
-      assert.equal(item?.window, window, `${id} must open the ${window} window`);
+      if (tab) {
+        assert.equal(item?.command, id, `${id} must run its own command`);
+        assert.equal(item?.window, undefined, `${id} selects a tab, so it cannot also be a bare window link`);
+      } else {
+        assert.equal(item?.window, window, `${id} must open the ${window} window`);
+      }
       assert.equal(item?.disabledReason, undefined, `${id} must be enabled now that ${window} ships`);
       assert.ok(item?.label[locale === "fa" ? "fa" : "en"].trim().length > 0);
     }
@@ -483,6 +678,28 @@ test("window titles cover every navigation surface and avoid third-party product
   }
 });
 
+test("File > Close All, Ctrl+W and the Standard close button run one close-all command", () => {
+  const menus = getDesktopMenus(shellState());
+  const file = menus.find((menu) => menu.id === "workspace");
+  const row = file?.items.find((item) => item.id === "workspace.close-all");
+  assert.ok(row, "the File menu must publish Help's Close All row");
+  assert.equal(row.command, "project.close-all");
+  assert.equal(row.shortcut, "Ctrl+W");
+  assert.equal(row.accessKey, "c", "Help binds Alt+F, C to Close All");
+  assert.equal(row.disabledReason, undefined, "Close All is available whenever a project is open");
+
+  const toolbar = getDesktopToolbar(shellState({ hasMultipleWindows: false }));
+  const button = toolbar.find((item) => item.id === "toolbar.close-window");
+  assert.equal(button?.command, "project.close-all", "the Standard toolbar close icon is Help's Close All");
+  assert.equal(button?.label.en, "Close All");
+  assert.equal(button?.disabledReason, undefined, "Close All stays reachable with a single window");
+
+  const shortcut = getDesktopShortcuts([]).find((item) => item.id === "shortcut.close-window");
+  assert.equal(shortcut?.command, "project.close-all");
+  assert.equal(shortcut?.label.en, "Close All");
+  assert.equal(shortcut?.requires, undefined);
+});
+
 test("disabled commands explain the missing precondition instead of failing silently", () => {
   const menus = getDesktopMenus(shellState({
     canUndoLayout: false,
@@ -516,7 +733,11 @@ test("toolbar commands are real and track layout history and selection", () => {
   for (const id of ["toolbar.cut", "toolbar.copy", "toolbar.paste"]) {
     assert.equal(toolbar.find((item) => item.id === id)?.disabledReason, undefined, `${id} runs a real command`);
   }
-  assert.ok(toolbar.find((item) => item.id === "toolbar.baseline")?.disabledReason, "toolbar.baseline must explain its missing service");
+  // Chapter 2 audit: Baselines is not a missing service. The Cost page holds the
+  // stored baselines and the capture form, so the strip button opens that window and
+  // carries no disabled reason.
+  assert.equal(toolbar.find((item) => item.id === "toolbar.baseline")?.disabledReason, undefined, "toolbar.baseline is reachable");
+  assert.equal(toolbar.find((item) => item.id === "toolbar.baseline")?.window, "cost", "toolbar.baseline targets the canonical baseline surface");
   assert.ok(toolbar.filter((item) => !item.disabledReason).length > 8);
   const group = toolbar.find((item) => item.id === "toolbar.group-wbs");
   assert.equal(group?.active, true);
@@ -628,9 +849,34 @@ test("the shortcuts dialog is searchable and explains conflicts", () => {
   const html = recorded.html();
   assert.match(html, /data-desktop-dialog="shortcuts"/);
   assert.match(html, /data-shortcut-search/);
-  assert.match(html, /data-shortcut-row data-shortcut-text="new project ctrl\+n"/);
+  assert.match(html, /data-shortcut-row data-shortcut-text="new project پروژهٔ جدید window project ctrl\+n"/);
   assert.match(html, /data-shortcut-empty hidden/);
   assert.doesNotMatch(html, /cp-shortcut-conflicts/);
+});
+
+test("the shortcut search finds a row in either language and by id or chord", () => {
+  const shortcuts = getDesktopShortcuts(["schedule"]);
+  const byId = (id: string) => shortcuts.find((item) => item.id === id)!;
+  const search = (id: string, locale: string, query: string) =>
+    shortcutSearchText(byId(id), locale).includes(normalizeShortcutSearchText(query));
+
+  // The Persian dialog used to hold only Persian text, so the English name of the
+  // same command matched nothing (and the reverse). Both directions have to work.
+  assert.ok(search("shortcut.save-layout", "fa", "layout"), "English name in the Persian dialog");
+  assert.ok(search("shortcut.save-layout", "fa", "Save layout"));
+  assert.ok(search("shortcut.save-layout", "en", "چیدمان"), "Persian name in the English dialog");
+  assert.ok(search("shortcut.new", "en", "پروژهٔ جدید"));
+  // Command id and chord are part of the same index, so a user who knows either
+  // finds the row.
+  assert.ok(search("shortcut.save-layout", "fa", "layout.save"));
+  assert.ok(search("shortcut.schedule", "en", "f9"));
+  assert.ok(search("shortcut.delete", "fa", "delete activity"));
+  // The Persian label carries a zero-width non-joiner and the Persian ی. A query
+  // typed without either, or with the Arabic yeh an Arabic keyboard produces, is
+  // the same word and must still match.
+  assert.ok(search("shortcut.schedule", "fa", "زمانبندی"), "the word typed without the non-joiner");
+  assert.ok(search("shortcut.schedule", "fa", "زمانبندي"), "the word typed on an Arabic keyboard");
+  assert.ok(!search("shortcut.save-layout", "en", "printing"), "an unrelated word stays filtered out");
 });
 
 test("the shortcut matcher honours every modifier and the availability gate", () => {
@@ -643,6 +889,14 @@ test("the shortcut matcher honours every modifier and the availability gate", ()
   assert.equal(match({ key: "F9", shiftKey: true }), "shortcut.schedule-options");
   assert.equal(match({ key: "1", altKey: true }), "shortcut.window.schedule");
   assert.equal(match({ key: "NumpadAdd", code: "NumpadAdd", ctrlKey: true }), "shortcut.expand-all");
+
+  // Help's F1 family (PDF p.46): plain F1 is this window's topic, Ctrl+F1 is Local
+  // Help, Ctrl+Alt+F1 is Online Help. The three chords must not shadow each other,
+  // and a bare Alt+F1 stays unclaimed so the browser keeps whatever it does with it.
+  assert.equal(match({ key: "F1" }), "shortcut.help");
+  assert.equal(match({ key: "F1", ctrlKey: true }), "shortcut.documentation");
+  assert.equal(match({ key: "F1", ctrlKey: true, altKey: true }), "shortcut.online-help");
+  assert.equal(match({ key: "F1", altKey: true }), undefined);
 
   const expand = getDesktopShortcuts().find((item) => item.id === "shortcut.expand-all");
   assert.ok(expand);
@@ -670,19 +924,23 @@ test("documented but unserviced shortcuts never dispatch a command", () => {
   const press = (event: Record<string, unknown>) => {
     for (const listener of recorded.keydown) listener(event as unknown as Event);
   };
-  press({ key: "F3", target: null, preventDefault: () => {} });
   press({ key: "F7", target: null, preventDefault: () => {} });
   press({ key: "F10", target: null, preventDefault: () => {} });
   assert.deepEqual(dispatched, []);
+  // Find Next is serviced now: F3 dispatches the real Edit > Find Next command
+  // instead of being recorded as an unavailable chord, so it joins the list below
+  // rather than staying in the silent group above.
+  press({ key: "F3", target: null, preventDefault: () => {} });
+  assert.deepEqual(dispatched, ["edit.find-next"]);
   // Cut, Copy, Paste and Delete are serviced now: the chords dispatch the real
   // activity commands instead of being recorded as unavailable.
   press({ key: "x", ctrlKey: true, target: null, preventDefault: () => {} });
   press({ key: "c", ctrlKey: true, target: null, preventDefault: () => {} });
   press({ key: "v", ctrlKey: true, target: null, preventDefault: () => {} });
   press({ key: "Delete", target: null, preventDefault: () => {} });
-  assert.deepEqual(dispatched, ["edit.cut", "edit.copy", "edit.paste", "edit.delete"]);
+  assert.deepEqual(dispatched, ["edit.find-next", "edit.cut", "edit.copy", "edit.paste", "edit.delete"]);
   press({ key: "F5", target: null, preventDefault: () => {} });
-  assert.deepEqual(dispatched, ["edit.cut", "edit.copy", "edit.paste", "edit.delete", "workspace.refresh"]);
+  assert.deepEqual(dispatched, ["edit.find-next", "edit.cut", "edit.copy", "edit.paste", "edit.delete", "workspace.refresh"]);
 });
 
 test("a viewer's clipboard chords stay silent and explain the role", () => {
@@ -700,7 +958,7 @@ test("a viewer's clipboard chords stay silent and explain the role", () => {
   );
 });
 
-test("typing in a field swallows every shell shortcut", () => {
+test("typing in a field swallows letter and command shortcuts", () => {
   const recorded = recordHost();
   const dispatched: string[] = [];
   renderDesktopShell(recorded.host, shellState(), {
@@ -713,6 +971,61 @@ test("typing in a field swallows every shell shortcut", () => {
     listener({ key: "F5", ctrlKey: false, target: input, preventDefault: () => {} } as unknown as Event);
   }
   assert.deepEqual(dispatched, []);
+});
+
+test("Help p.85: F1 answers for the active window while its search field has focus", () => {
+  const recorded = recordHost();
+  const opened: string[] = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    value: { open: (url: string) => opened.push(url) },
+    configurable: true,
+  });
+  try {
+    renderDesktopShell(recorded.host, { ...shellState(), activeWindow: "project" }, {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+    });
+    // The Projects register focuses [data-project-search] on open, and every
+    // register window may do the same; a focused input is not text for F1.
+    const input = { closest: (selector: string) => (selector.includes("input") ? input : null) };
+    let prevented = 0;
+    for (const listener of recorded.keydown) {
+      listener({ key: "F1", target: input, preventDefault: () => { prevented += 1; } } as unknown as Event);
+    }
+    assert.equal(prevented, 1, "F1 must claim the key instead of typing it");
+    assert.deepEqual(opened, [
+      "https://docs.oracle.com/cd/G48902_01/client_help/en_US/managing_projects_using_the_eps.htm",
+    ]);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("Help p.85: F1 in a modal dialog stays with the dialog", () => {
+  const keydown: Array<(event: Event) => void> = [];
+  const dialog = { tagName: "DIALOG" };
+  const host = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "keydown") keydown.push(listener);
+    },
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === "dialog[open]" ? dialog : null),
+    contains: () => true,
+  } as unknown as HTMLElement;
+  renderDesktopShell(host, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  let prevented = 0;
+  for (const listener of keydown) {
+    listener({ key: "F1", target: null, preventDefault: () => { prevented += 1; } } as unknown as Event);
+  }
+  assert.equal(prevented, 0, "an open modal keeps the keyboard");
 });
 
 test("toolbar families follow the closed family list and hidden families leave only the bar", () => {
@@ -910,6 +1223,212 @@ test("Edit menu exposes Select All, Link/Unlink and honest long-tail entries", (
       .find((entry) => entry.id === "project.additional-activities")?.disabledReason?.en ?? "",
     /one canonical Activities window/,
   );
+});
+
+test("Help's Edit flyouts and Tools/Project rows carry their documented letters and real targets", () => {
+  const menus = getDesktopMenus(shellState());
+  const menu = (id: string) => menus.find((entry) => entry.id === id);
+  const item = (menuId: string, id: string) => menu(menuId)?.items.find((entry) => entry.id === id);
+
+  // Alt+E, A and Alt+E, I are flyouts in "Using Hot Keys", and the Assign flyout
+  // owns the five three-key rows CUBI can service. Every child resolves to a
+  // command or window the workspace already implements.
+  const add = item("edit", "edit.add");
+  assert.equal(add?.accessKey, "a", "Help: Alt+E, A");
+  assert.deepEqual(
+    add?.submenu?.map((entry) => [entry.id, entry.command ?? entry.window]),
+    [["edit.add.activity", "project.add-activity"], ["edit.add.wbs", "project.add-wbs"]],
+  );
+  const assign = item("edit", "edit.assign");
+  assert.equal(assign?.accessKey, "i", "Help: Alt+E, I");
+  assert.deepEqual(
+    assign?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? entry.window]),
+    [
+      ["r", "edit.assign.resources", "activity.assign-resources"], // Alt+E, I, R
+      ["o", "edit.assign.roles", "roles"], // Alt+E, I, O
+      ["c", "edit.assign.activity-codes", "admin.dictionaries"], // Alt+E, I, C
+      ["p", "edit.assign.predecessors", "activity.predecessors"], // Alt+E, I, P
+      ["s", "edit.assign.successors", "activity.successors"], // Alt+E, I, S
+    ],
+  );
+  assert.equal(assign?.command, undefined, "the flyout row itself is not a command");
+  assert.equal(
+    assign?.submenu?.find((entry) => entry.id === "edit.assign.resources")?.disabledReason,
+    undefined,
+    "assignment runs when Help's selected activity is present",
+  );
+  const unselected = getDesktopMenus(shellState({ hasSelectedActivity: false }))
+    .find((entry) => entry.id === "edit")?.items
+    .find((entry) => entry.id === "edit.assign")?.submenu
+    ?.find((entry) => entry.id === "edit.assign.resources");
+  assert.match(unselected?.disabledReason?.en ?? "", /Select an activity/i, "assignment states the missing selection");
+
+  // Alt+T, S is Schedule, so the CUBI search row had to give the letter up.
+  assert.equal(item("tools", "tools.schedule")?.accessKey, "s");
+  assert.equal(item("tools", "tools.schedule")?.command, "tools.run-schedule");
+  assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
+  for (const [id, letter, target] of [
+    ["tools.apply-actuals", "a", "tracking"],
+    ["tools.update-progress", "u", "progress"],
+    ["tools.monitor-thresholds", "m", "thresholds"],
+    ["tools.issue-navigation", "i", "issues"],
+  ] as const) {
+    const row = item("tools", id);
+    assert.equal(row?.accessKey, letter, `${id} answers Help's Alt+T, ${letter.toUpperCase()}`);
+    assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
+    assert.equal(row?.disabledReason, undefined);
+  }
+
+  // Help v26 (p.45) binds Alt+T, O to Tools > Store Period Performance. CUBI keeps
+  // that operation in the Progress window's stored-period section, so the row runs the
+  // command that opens the window and focuses the period form; it must not be greyed,
+  // because the surface and its API already exist.
+  const periodRow = item("tools", "tools.period-performance");
+  assert.equal(periodRow?.accessKey, "o", "tools.period-performance answers Help's Alt+T, O");
+  assert.equal(periodRow?.command, "tools.period-performance");
+  assert.equal(periodRow?.window, undefined, "the row focuses a section, so it runs a command rather than a plain window switch");
+  assert.equal(periodRow?.disabledReason, undefined, "the stored-period surface exists, so the row must not be greyed");
+
+  // Alt+P, W and Alt+P, T open windows CUBI already ships.
+  assert.equal(item("project", "project.wbs")?.accessKey, "w");
+  assert.equal(item("project", "project.wbs")?.window, "wbs");
+  assert.equal(item("project", "project.thresholds")?.accessKey, "t");
+  assert.equal(item("project", "project.thresholds")?.window, "thresholds");
+
+  // One letter must never run two rows in the same popup level.
+  for (const entry of menus) {
+    const levels: readonly (readonly DesktopMenuItem[] | undefined)[] = [entry.items, ...entry.items.flatMap((row) => [row.submenu])];
+    for (const level of levels) {
+      const letters = (level ?? []).map((row) => row.accessKey).filter(Boolean);
+      assert.equal(new Set(letters).size, letters.length, `${entry.id}: access letters collide`);
+    }
+  }
+});
+
+test("Find Next is a real Edit row and a working F3, not a parked shortcut", () => {
+  const menus = getDesktopMenus(shellState());
+  const item = (menuId: string, id: string) => menus.find((e) => e.id === menuId)?.items.find((e) => e.id === id);
+  const next = item("edit", "edit.find-next");
+  assert.equal(next?.accessKey, "n", "Help: Alt+E, N runs Find Next");
+  assert.equal(next?.command, "edit.find-next", "the row runs its own command instead of Find");
+  assert.equal(next?.disabledReason, undefined, "Find Next is not parked as unavailable");
+  const shortcuts = getDesktopShortcuts(["schedule"]);
+  const f3 = shortcuts.find((entry) => entry.id === "shortcut.find-next");
+  assert.ok(f3, "F3 stays listed in the shortcut catalogue");
+  assert.equal(f3?.command, "edit.find-next", "F3 dispatches Find Next");
+  assert.equal(f3?.unavailable, undefined, "the catalogue no longer claims F3 cannot run");
+  assert.deepEqual(
+    shortcuts.filter((entry) => entry.chord.key === "F3").map((entry) => [entry.id, entry.command]),
+    [["shortcut.find-next", "edit.find-next"]],
+    "F3 has exactly one owner",
+  );
+});
+
+test("File's Print Preview and Help's Local Help answer the letters Help documents", () => {
+  const menus = getDesktopMenus(shellState());
+  const item = (menuId: string, id: string) =>
+    menus.find((entry) => entry.id === menuId)?.items.find((entry) => entry.id === id);
+
+  // Alt+F, P prints and Alt+F, V previews. CUBI has one print path - the browser
+  // preview, which shows the page as it will print and then prints it - so both
+  // rows dispatch the command that exists instead of shipping a second surface,
+  // and the copy that used to sit under Tools is gone.
+  assert.equal(item("workspace", "file.print")?.command, "file.print");
+  const preview = item("workspace", "file.print-preview");
+  assert.equal(preview?.accessKey, "v", "Help: Alt+F, V");
+  assert.equal(preview?.command, "file.print", "print preview runs the real print path");
+  assert.equal(preview?.disabledReason, undefined);
+  assert.equal(item("tools", "tools.print-preview"), undefined, "Tools must not keep a second Print Preview row");
+
+  // Help p.43 (Using Hot Keys) spells File > Exit as Alt+F, X. The row dispatches
+  // the shell's one existing leave-workspace path instead of adding a second exit
+  // implementation, and a browser module cannot close the application itself.
+  const exit = item("workspace", "file.exit");
+  assert.equal(exit?.accessKey, "x", "Help: Alt+F, X");
+  assert.equal(exit?.command, "file.exit", "Exit dispatches the command main.ts answers");
+  assert.equal(exit?.disabledReason, undefined, "leaving the workspace never depends on a selection");
+
+  // Alt+H, L opens the documentation this build serves, and the catalogue binds
+  // Ctrl+F1 the way Help does. Help reserves Shift+F12 for Tools > Disable
+  // Auto-Reorganization, so no CUBI entry may answer that chord with a window.
+  const local = item("help", "help.local");
+  assert.equal(local?.accessKey, "l", "Help: Alt+H, L");
+  assert.equal(local?.command, "help.documentation");
+  assert.equal(local?.disabledReason, undefined, "the documentation ships with this build");
+
+  // Help v26 (p.44) documents Alt+H, O for Online Help and (PDF p.46) Ctrl+Alt+F1
+  // for the same row. Its CUBI target already exists: the command F1 runs opens the
+  // active window's official P6 V26 topic, so the row and the chord run it rather
+  // than adding a second help path.
+  const online = item("help", "help.online");
+  assert.equal(online?.accessKey, "o", "Help: Alt+H, O");
+  assert.equal(online?.command, "help.context", "Online Help opens the documented topic, not a stub");
+  assert.equal(online?.shortcut, "Ctrl+Alt+F1");
+  assert.equal(online?.disabledReason, undefined, "the target command ships");
+  assert.notEqual(online?.command, local?.command, "local and online help stay two different destinations");
+
+  const f1 = getDesktopShortcuts(["schedule"]).filter((entry) => /f1\b/i.test(entry.chord.key ?? ""));
+  assert.deepEqual(
+    f1.map((entry) => [entry.keys, entry.command]),
+    [["F1", "help.context"], ["Ctrl+F1", "help.documentation"], ["Ctrl+Alt+F1", "help.context"]],
+  );
+  assert.equal(
+    getDesktopShortcuts(["schedule"]).some((entry) => /f12/i.test(entry.chord.key ?? "") || /f12/i.test(entry.keys)),
+    false,
+    "Shift+F12 stays free for Help's Tools menu",
+  );
+});
+
+test("Help p.85: F1 resolves the topic of the active window, with a list fallback", () => {
+  const schedule = contextHelpTopic("schedule");
+  assert.equal(schedule?.topic.title, "Scheduling Projects");
+  assert.match(schedule?.topic.url ?? "", /\/schedulingprojects\.htm$/);
+
+  const issues = contextHelpTopic("issues");
+  assert.ok(issues?.topic.url, "issues has a traceability topic");
+  assert.notEqual(issues?.topic.url, schedule?.topic.url, "the topic follows the window");
+
+  assert.equal(
+    contextHelpTopic("backup"),
+    null,
+    "CUBI backup has no P6 Professional topic, so F1 falls back to the shortcut list",
+  );
+});
+
+test("Project's window rows open the windows Help's Project menu names", () => {
+  const menus = getDesktopMenus({
+    ...shellState(),
+    openWindows: ["project", "schedule", "wbs", "assignments", "expenses", "documents", "issues", "risks", "thresholds"],
+  });
+  const project = menus.find((entry) => entry.id === "project");
+
+  // Help p.44 puts Resource Assignments, Expenses, Work Products and Documents,
+  // Issues and Risks on the Project menu. CUBI already ships every one of those
+  // windows on the Project toolbar rail, so the menu rows had to point at the same
+  // canonical windows instead of a second surface, and the letters Help prints
+  // belong to them rather than to CUBI's own rows.
+  for (const [id, key, letter] of [
+    ["project.assignments-window", "assignments", "s"],
+    ["project.expenses-window", "expenses", "e"],
+    ["project.documents-window", "documents", "d"],
+    ["project.issues-window", "issues", "i"],
+    ["project.risks-window", "risks", "r"],
+  ] as const) {
+    const row = project?.items.find((entry) => entry.id === id);
+    assert.ok(row, `${id} must be on the Project menu`);
+    assert.equal(row?.window, key, `${id} opens the ${key} window`);
+    assert.equal(row?.accessKey, letter, `Help: Alt+P, ${letter.toUpperCase()}`);
+    assert.equal(row?.disabledReason, undefined, "opening a project window is not a write");
+  }
+
+  // CUBI's own Project rows keep their place in the menu and hold none of the
+  // letters the five window rows now carry.
+  const taken = new Set(["s", "e", "d", "i", "r"]);
+  for (const id of ["project.add-wbs", "project.relationships", "project.assign-resources", "project.successors"]) {
+    const row = project?.items.find((entry) => entry.id === id);
+    assert.ok(row, `${id} stays on the menu`);
+    assert.ok(!row?.accessKey || !taken.has(row.accessKey), `${id} must not answer a documented window letter`);
+  }
 });
 
 test("Cut, Copy, Paste and Delete are real commands with exact preconditions", () => {
@@ -1146,4 +1665,215 @@ test("each mapped shortcut also links to its official P6 Help topic", () => {
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
   // An unmapped CUBI-only command stays without a link instead of citing a guess.
   assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find activities<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
+});
+
+test("Tools > Check Schedule runs Help's dialog and is enabled on the Activities window", () => {
+  const tools = getDesktopMenus(shellState()).find((menu) => menu.id === "tools")!;
+  const row = tools.items.find((item) => item.id === "tools.check-schedule");
+  assert.ok(row, "the Tools menu lost its Check Schedule row");
+  assert.equal(row.command, "dialog.check-schedule");
+  assert.equal(row.disabledReason, undefined, "activities are loaded, so Help's row is enabled");
+  assert.equal(row.accessKey, "h");
+
+  const disabled = getDesktopMenus(shellState({ hasActivities: false })).find((menu) => menu.id === "tools")!;
+  const disabledRow = disabled.items.find((item) => item.id === "tools.check-schedule")!;
+  assert.match(disabledRow.disabledReason?.en ?? "", /Activities window/);
+});
+
+test("the rendered shell carries the Check Schedule sheet and the stored Page Setup", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    {
+      ...shellState({ hasActivities: true }),
+      pageSetup: { size: "Legal", orientation: "portrait", margins: { top: 20, right: 15, bottom: 20, left: 15 } },
+    },
+    { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
+  );
+  assert.match(host.innerHTML, /data-desktop-dialog="check-schedule"/);
+  assert.match(host.innerHTML, /name="checkEnabledOPEN_START"/);
+  assert.match(host.innerHTML, /name="scheduleCheckAction" value="run"/);
+  // The Page Setup dialog is prefilled from the stored contract, not the shipped default.
+  assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="Legal" selected>/);
+  assert.match(host.innerHTML, /name="pageSetupMarginTop" min="0" max="60" step="1" value="20"/);
+});
+
+/**
+ * CB-15 - Tools > Reports flyout and Report Wizard (Help p.16 "Using Hot Keys":
+ * Alt-T, P then P/G/B, Alt-T, W). The flyout shape is what CB-07 was blocked on,
+ * so the rows are asserted against Help letter by letter.
+ */
+test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () => {
+  const menus = getDesktopMenus(shellState({ hasActivities: true }));
+  const tools = menus.find((menu) => menu.id === "tools");
+  const byId = new Map((tools?.items ?? []).map((item) => [item.id, item]));
+
+  const reports = byId.get("tools.reports");
+  assert.equal(reports?.accessKey, "p", "Help: Alt-T, P");
+  assert.equal(reports?.window, undefined, "the flyout row itself is not a window link");
+  assert.deepEqual(
+    reports?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? entry.window ?? "disabled"]),
+    [
+      ["p", "tools.reports.window", "reports"], // Alt-T, P, P
+      ["g", "tools.reports.groups", "dialog.report-groups"], // Alt-T, P, G
+      ["b", "tools.reports.batch", "dialog.report-batches"], // Alt-T, P, B
+    ],
+  );
+  // The two organising rows are live commands over the stored group/batch
+  // contracts, not reasons: the report API serves /reports/groups and
+  // /reports/batches, so the dialog rows write and read those.
+  const groups = reports?.submenu?.find((entry) => entry.id === "tools.reports.groups");
+  assert.equal(groups?.command, "dialog.report-groups");
+  assert.equal(groups?.disabledReason, undefined, "the group outline has a stored contract now");
+  const batch = reports?.submenu?.find((entry) => entry.id === "tools.reports.batch");
+  assert.equal(batch?.command, "dialog.report-batches");
+  assert.equal(batch?.disabledReason, undefined, "the batch registry has a stored contract now");
+
+  const wizard = byId.get("tools.generate-report");
+  assert.equal(wizard?.command, "dialog.report-wizard", "Help: Alt-T, W runs the wizard");
+  assert.equal(wizard?.disabledReason, undefined, "the wizard is a live command, not a reason");
+  assert.equal(wizard?.accessKey, "w", "Help: Alt-T, W");
+
+  // Publish is documented with the same Alt-T, P letter as Reports; its rows
+  // open one announcement dialog that names what Help promises (layout
+  // snapshots to an EPPM project web site) and that this deployment implements
+  // no publishing endpoint - coarse announcement only, no publish write.
+  const publish = byId.get("tools.publish");
+  assert.equal(publish?.disabledReason, undefined, "the Publish flyout itself is reachable");
+  assert.deepEqual(
+    publish?.submenu?.map((entry) => [entry.accessKey, entry.id]),
+    [["p", "tools.publish.site"], ["a", "tools.publish.activity-layouts"], ["t", "tools.publish.tracking-layouts"]],
+  );
+  assert.ok(
+    (publish?.submenu ?? []).every((entry) => entry.command === "dialog.publish-announcement" && !entry.disabledReason),
+    "publish rows run the announcement dialog instead of staying dead",
+  );
+});
+
+test("the rendered shell carries the Report Wizard dialog and routes its command", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
+  );
+  assert.match(host.innerHTML, /data-desktop-dialog="report-wizard"/);
+  assert.match(host.innerHTML, /data-report-wizard-panel="subject"/);
+  assert.match(host.innerHTML, /name="reportWizardAction" value="finish"/);
+  // Without a loaded catalogue the wizard cannot offer a subject, so Finish and
+  // Run render disabled instead of pretending to work.
+  assert.match(host.innerHTML, /data-report-wizard-finish disabled/);
+  assert.match(host.innerHTML, /data-report-wizard-run-submit disabled/);
+  // The Tools row carries the wizard command, so menu, rail and hot key agree.
+  assert.match(host.innerHTML, /data-desktop-command="dialog\.report-wizard"/);
+});
+
+/**
+ * The organization dialogs render on every shell, even before the host has
+ * loaded anything: empty outline with the Add editor, empty batch list with
+ * the member editor, and the Publish announcement that states the EPPM target
+ * is absent instead of rendering a form that would pretend to publish.
+ */
+test("the rendered shell carries the report group, batch and publish dialogs", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
+  );
+  assert.match(host.innerHTML, /data-desktop-dialog="report-groups"/);
+  assert.match(host.innerHTML, /data-report-group-empty/);
+  assert.match(host.innerHTML, /name="reportGroupIdDraft"/);
+  assert.match(host.innerHTML, /name="reportGroupsAction" value="create"/);
+  assert.match(host.innerHTML, /data-desktop-dialog="report-batches"/);
+  assert.match(host.innerHTML, /data-report-batch-empty/);
+  assert.match(host.innerHTML, /name="reportBatchesAction" value="create"/);
+  assert.match(host.innerHTML, /data-desktop-dialog="publish-announcement"/);
+  assert.match(host.innerHTML, /data-publish-missing/);
+  // The group editor's Add is disabled before an id and name exist, and the
+  // batch Add is disabled before members are assigned - no invented rows.
+  assert.match(host.innerHTML, /value="create" disabled/);
+});
+
+/**
+ * CB-15 boundary: the Report Wizard reads its catalogue when the host is told the
+ * dialog opened, and the host re-shows the dialog after every action to keep the
+ * rendered draft on screen. If that re-show reported another open, the host would
+ * reload, reopen, reload again and the page would stop responding.
+ */
+test("re-showing the wizard dialog puts it on screen without reporting another open", () => {
+  const opens: string[] = [];
+  let shown = 0;
+  const dialog = {
+    showModal: () => { shown += 1; },
+    setAttribute: () => { shown += 1; },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === '[data-desktop-dialog="report-wizard"]' ? dialog : null),
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      onDialogOpen: (name) => { opens.push(name); },
+    },
+  );
+  openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
+  assert.deepEqual(opens, ["report-wizard"], "the open the user triggered must reach the host once");
+  openDesktopDialog(host as unknown as HTMLElement, "report-wizard", { notify: false });
+  assert.deepEqual(opens, ["report-wizard"], "a re-show must not report a second open");
+  assert.equal(shown, 2, "both calls still show the dialog");
+});
+
+test("an open whose handler re-renders shows the dialog that render produced", () => {
+  const shown: string[] = [];
+  let current: { showModal: () => void } = { showModal: () => { shown.push("before"); } };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === '[data-desktop-dialog="report-wizard"]' ? (current as unknown as HTMLDialogElement) : null),
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    shellState({ hasActivities: true }),
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      // Standing in for the host's catalogue refresh: renderAppPreservingDrafts
+      // replaces the shell markup, which detaches the dialog this open started from.
+      onDialogOpen: () => {
+        current = { showModal: () => { shown.push("after"); } };
+      },
+    },
+  );
+  openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
+  assert.deepEqual(shown, ["after"], "showing a dialog the render threw away throws InvalidStateError in the browser");
 });

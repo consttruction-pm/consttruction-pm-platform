@@ -1,0 +1,18 @@
+{
+  "contract": "cubi-activity-group-sort-v26.v2",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:06:05.561Z",
+  "scenarios": [],
+  "screenshots": [],
+  "exceptions": [
+    "Error: WAIT_TIMEOUT: activity rows (last error: DEVTOOLS_CLOSED)\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:543:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-group-sort-v26.mjs:1211:1"
+  ],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 0,
+  "failed": 0
+}

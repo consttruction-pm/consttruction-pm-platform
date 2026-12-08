@@ -1,0 +1,465 @@
+{
+  "contract": "cubi-prj-001-project-register.v1",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "baseUrl": "http://127.0.0.1:4235",
+  "fixtureId": "E2E-PRJ-MX4DLGFG",
+  "startedAt": "2026-12-01T07:28:49.898Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "The register shows exactly the session-authorized projects with their persisted Business Domain",
+      "status": "pass",
+      "at": "2026-12-01T07:29:07.792Z",
+      "durationMs": 246,
+      "details": {
+        "count": "5 of 5 projects",
+        "groups": [
+          {
+            "key": "Industrial Manufacturing",
+            "count": "1"
+          },
+          {
+            "key": "Water & Infrastructure",
+            "count": "1"
+          },
+          {
+            "key": "Oil, Gas & Petrochemical",
+            "count": "1"
+          },
+          {
+            "key": "infrastructure",
+            "count": "1"
+          },
+          {
+            "key": "industrial",
+            "count": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "02",
+      "name": "Search narrows the tree and the table to matching persisted rows",
+      "status": "pass",
+      "at": "2026-12-01T07:29:09.340Z",
+      "durationMs": 1548,
+      "details": {
+        "filtered": "1 of 2"
+      }
+    },
+    {
+      "id": "03",
+      "name": "Business Domain filter and sort reorder only the visible view",
+      "status": "pass",
+      "at": "2026-12-01T07:29:11.326Z",
+      "durationMs": 1986,
+      "details": {
+        "expected": [
+          "CUBI-REF-001",
+          "CUBI-REF-003",
+          "CUBI-REF-002",
+          "preview-rps-01",
+          "preview-nse-02"
+        ]
+      }
+    },
+    {
+      "id": "04",
+      "name": "Selecting a project previews its record without opening it",
+      "status": "fail",
+      "at": "2026-12-01T07:29:41.930Z",
+      "durationMs": 30604,
+      "error": "Error: Runtime.evaluate: timeout after 30000ms\n    at Timeout._onTimeout (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:1950:20)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7)"
+    }
+  ],
+  "checks": [
+    {
+      "id": "prj1-present",
+      "name": "the Projects window renders the register",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "prj1-count",
+      "name": "the register reports every project in the session list",
+      "ok": true,
+      "detail": {
+        "count": "5 of 5 projects",
+        "api": 5
+      }
+    },
+    {
+      "id": "prj1-exact-rows",
+      "name": "table rows are exactly the API projects",
+      "ok": true,
+      "detail": {
+        "rowIds": [
+          "CUBI-REF-001",
+          "CUBI-REF-002",
+          "CUBI-REF-003",
+          "preview-nse-02",
+          "preview-rps-01"
+        ],
+        "apiIds": [
+          "CUBI-REF-001",
+          "CUBI-REF-002",
+          "CUBI-REF-003",
+          "preview-nse-02",
+          "preview-rps-01"
+        ]
+      }
+    },
+    {
+      "id": "prj1-tenant",
+      "name": "every listed project belongs to the session tenant",
+      "ok": true,
+      "detail": {
+        "tenant": "cubi-preview-tenant",
+        "tenants": [
+          "cubi-preview-tenant"
+        ]
+      }
+    },
+    {
+      "id": "prj1-domain-cells",
+      "name": "each row shows its stored Business Domain",
+      "ok": false,
+      "detail": {
+        "rows": [
+          {
+            "id": "CUBI-REF-003",
+            "domain": "Industrial Manufacturing",
+            "cell": "Not classified"
+          },
+          {
+            "id": "CUBI-REF-002",
+            "domain": "Water & Infrastructure",
+            "cell": "Not classified"
+          },
+          {
+            "id": "preview-rps-01",
+            "domain": "infrastructure",
+            "cell": "Infrastructure"
+          },
+          {
+            "id": "CUBI-REF-001",
+            "domain": "Oil, Gas & Petrochemical",
+            "cell": "Not classified"
+          },
+          {
+            "id": "preview-nse-02",
+            "domain": "industrial",
+            "cell": "Industrial"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prj1-tree-groups",
+      "name": "the tree groups the persisted domains",
+      "ok": true,
+      "detail": {
+        "groups": [
+          "Industrial Manufacturing",
+          "Water & Infrastructure",
+          "Oil, Gas & Petrochemical",
+          "infrastructure",
+          "industrial"
+        ],
+        "expectedGroups": [
+          "Industrial Manufacturing",
+          "Oil, Gas & Petrochemical",
+          "Water & Infrastructure",
+          "industrial",
+          "infrastructure"
+        ]
+      }
+    },
+    {
+      "id": "prj1-tree-projects",
+      "name": "the tree contains every project once",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "prj1-current",
+      "name": "the open project is the only aria-current row",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "prj1-selection-default",
+      "name": "the open project is selected before any click",
+      "ok": true,
+      "detail": {
+        "selection": {
+          "header": "Currently open",
+          "fields": [
+            {
+              "label": "Project ID",
+              "value": "preview-rps-01"
+            },
+            {
+              "label": "Project Name",
+              "value": "Riverside Pump Station Upgrade"
+            },
+            {
+              "label": "Business Domain",
+              "value": "Infrastructure"
+            },
+            {
+              "label": "Status",
+              "value": "Active"
+            },
+            {
+              "label": "Access",
+              "value": "Personal project"
+            },
+            {
+              "label": "Start Date",
+              "value": "2026-09-21"
+            },
+            {
+              "label": "Date System",
+              "value": "Gregorian"
+            },
+            {
+              "label": "Primary Calendar",
+              "value": "CUBI-RPS-CAL"
+            },
+            {
+              "label": "Organization",
+              "value": "cubi-preview-tenant"
+            },
+            {
+              "label": "Data revision",
+              "value": "R7"
+            },
+            {
+              "label": "Configuration revision",
+              "value": "R2"
+            }
+          ],
+          "openTarget": null,
+          "hasSettings": true
+        }
+      }
+    },
+    {
+      "id": "prj1-search-rows",
+      "name": "only the matching project row remains",
+      "ok": true,
+      "detail": {
+        "rows": [
+          "preview-nse-02"
+        ]
+      }
+    },
+    {
+      "id": "prj1-search-count",
+      "name": "the count reports the filtered result",
+      "ok": true,
+      "detail": {
+        "count": "1 of 5 projects"
+      }
+    },
+    {
+      "id": "prj1-search-tree",
+      "name": "the tree shows only the matching domain group",
+      "ok": true,
+      "detail": {
+        "tree": [
+          {
+            "key": "industrial",
+            "expanded": true,
+            "label": "Industrial",
+            "count": "1",
+            "projects": [
+              {
+                "id": "preview-nse-02",
+                "pressed": false,
+                "label": "نوسازی سامانه شرقی"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "prj1-search-empty",
+      "name": "an unmatched search shows a no-match state, not fabricated rows",
+      "ok": true,
+      "detail": {
+        "count": "0 of 5 projects",
+        "rows": 0
+      }
+    },
+    {
+      "id": "prj1-search-reset",
+      "name": "Clear filters restores every authorized row",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "prj1-domain-filter",
+      "name": "the domain filter keeps only that domain",
+      "ok": true,
+      "detail": {
+        "rows": [
+          {
+            "id": "preview-rps-01",
+            "domain": "infrastructure"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prj1-sort-start",
+      "name": "Start date sorts the persisted rows ascending",
+      "ok": true,
+      "detail": {
+        "rows": [
+          "CUBI-REF-001",
+          "CUBI-REF-003",
+          "CUBI-REF-002",
+          "preview-rps-01",
+          "preview-nse-02"
+        ],
+        "expected": [
+          "CUBI-REF-001",
+          "CUBI-REF-003",
+          "CUBI-REF-002",
+          "preview-rps-01",
+          "preview-nse-02"
+        ],
+        "api": [
+          "2025-01-06",
+          "2025-02-03",
+          "2025-03-03",
+          "2026-09-21",
+          "2027-02-02"
+        ]
+      }
+    },
+    {
+      "id": "prj1-select-nse",
+      "name": "the tree selection marks the chosen project, not the open one",
+      "ok": true,
+      "detail": {
+        "rows": [
+          {
+            "id": "CUBI-REF-003",
+            "selected": false,
+            "current": false
+          },
+          {
+            "id": "CUBI-REF-002",
+            "selected": false,
+            "current": false
+          },
+          {
+            "id": "preview-rps-01",
+            "selected": false,
+            "current": true
+          },
+          {
+            "id": "CUBI-REF-001",
+            "selected": false,
+            "current": false
+          },
+          {
+            "id": "preview-nse-02",
+            "selected": true,
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "prj1-selection-record",
+      "name": "the selection card shows the persisted record",
+      "ok": true,
+      "detail": {
+        "selection": {
+          "header": "Not open",
+          "fields": [
+            {
+              "label": "Project ID",
+              "value": "preview-nse-02"
+            },
+            {
+              "label": "Project Name",
+              "value": "نوسازی سامانه شرقی"
+            },
+            {
+              "label": "Business Domain",
+              "value": "Industrial"
+            },
+            {
+              "label": "Status",
+              "value": "Active"
+            },
+            {
+              "label": "Access",
+              "value": "Personal project"
+            },
+            {
+              "label": "Start Date",
+              "value": "2027-02-02"
+            },
+            {
+              "label": "Date System",
+              "value": "Jalali"
+            },
+            {
+              "label": "Primary Calendar",
+              "value": "CUBI-NSE-CAL"
+            },
+            {
+              "label": "Organization",
+              "value": "cubi-preview-tenant"
+            },
+            {
+              "label": "Data revision",
+              "value": "R2"
+            },
+            {
+              "label": "Configuration revision",
+              "value": "R0"
+            }
+          ],
+          "openTarget": "preview-nse-02",
+          "hasSettings": false
+        }
+      }
+    },
+    {
+      "id": "prj1-no-open",
+      "name": "selection does not change the open project",
+      "ok": true,
+      "detail": {
+        "detailsSubtitle": "Riverside Pump Station Upgrade — preview-rps-01"
+      }
+    }
+  ],
+  "screenshots": [
+    "01-register-domain-tree.png",
+    "02-search-narrows-register.png",
+    "03-search-no-matches.png",
+    "04-domain-filter-and-sort.png",
+    "05-selection-preview.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    }
+  ],
+  "status": "error",
+  "error": "Error: Runtime.evaluate: timeout after 30000ms\n    at Timeout._onTimeout (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:1950:20)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7)"
+}

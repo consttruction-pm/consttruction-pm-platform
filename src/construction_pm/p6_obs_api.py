@@ -12,6 +12,11 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_data_limits import (
+    P6DataLimitPolicy,
+    chain_depth,
+    limits_or_defaults as data_limits_for,
+)
 from .p6_obs_repository import P6OBSApplicationService, P6OBSNode
 
 P6_OBS_NODE_API_VERSION = "p6-obs-node-api.v1"
@@ -59,6 +64,11 @@ class P6OBSNodeAPI:
 
     service: P6OBSApplicationService
     authorization_policy: AuthorizationPolicy
+    # G57530-01 §4 p. 38: OBS tree maximum levels (G57535-02 p. 566, 1-25). The
+    # structure is tenant-wide, so the ceiling is the one on the preferences row the
+    # write is authorized against - the same (tenant, project) scoping open item the
+    # ID Lengths tab records for Project ID.
+    data_limits: P6DataLimitPolicy | None = None
 
     def save(
         self, node: P6OBSNode, *, auth_context: AuthorizationContext
@@ -68,6 +78,17 @@ class P6OBSNodeAPI:
         )
         if node.tenant_id != auth_context.tenant_id:
             raise AuthorizationError("CROSS_SCOPE_ACCESS")
+        parent_of = {
+            item.obs_id: item.parent_obs_id
+            for item in self.service.list(auth_context.tenant_id)
+            if item.obs_id != node.obs_id
+        }
+        data_limits_for(
+            self.data_limits,
+            auth_context.tenant_id,
+            auth_context.project_id,
+            actor_roles=auth_context.roles,
+        ).check_depth("obs_levels", chain_depth(node.parent_obs_id, parent_of.get))
         return _dto(self.service.save(node))
 
     def get(

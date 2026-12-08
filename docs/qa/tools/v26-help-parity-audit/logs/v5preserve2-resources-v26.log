@@ -1,0 +1,67 @@
+
+[01] پنجرهٔ Resources منابع ذخیره‌شده و ارجاع‌داده‌شده را با نام مستر، نوع و شمارندهٔ درست نشان می‌دهد
+  captured resources-v26\01-resource-register.png
+  PASS 01. پنجرهٔ Resources منابع ذخیره‌شده و ارجاع‌داده‌شده را با نام مستر، نوع و شمارندهٔ درست نشان می‌دهد
+
+[02] تب General فیلدهای مستر ذخیره‌شده و تجمیع حقایق را از هم جدا نشان می‌دهد
+  captured resources-v26\02-resource-general.png
+  PASS 02. تب General فیلدهای مستر ذخیره‌شده و تجمیع حقایق را از هم جدا نشان می‌دهد
+
+[03] تب Capacity هر دو بازه ظرفیت مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+  captured resources-v26\03-resource-capacity.png
+  PASS 03. تب Capacity هر دو بازه ظرفیت مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+
+[04] تب Rates هر دو نرخ مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+  captured resources-v26\04-resource-rates.png
+  PASS 04. تب Rates هر دو نرخ مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+
+[04b] فرم Rates یک تغییر نرخ مؤثر-تاریخ‌دار را ذخیره می‌کند، نرخ باز را می‌بندد و بازهٔ هم‌پوشان را رد می‌کند
+  captured resources-v26\04b-resource-rate-change.png
+  PASS 04b. فرم Rates یک تغییر نرخ مؤثر-تاریخ‌دار را ذخیره می‌کند، نرخ باز را می‌بندد و بازهٔ هم‌پوشان را رد می‌کند
+
+[05] تب Assignments همان تخصیص‌های ذخیره‌شده را نشان می‌دهد و Refresh ثبت را دوباره از سرور می‌خواند
+  captured resources-v26\05-resource-assignments-refreshed.png
+  PASS 05. تب Assignments همان تخصیص‌های ذخیره‌شده را نشان می‌دهد و Refresh ثبت را دوباره از سرور می‌خواند
+
+[05b] تب Usage تقاضای ذخیره‌شده را با ظرفیت حل‌شدهٔ سرویس برای هر تاریخ مقایسه می‌کند
+  captured resources-v26\05b-resource-usage.png
+  captured resources-v26\05c-resource-usage-month.png
+  PASS 05b. تب Usage تقاضای ذخیره‌شده را با ظرفیت حل‌شدهٔ سرویس برای هر تاریخ مقایسه می‌کند
+
+[06] پنجرهٔ Calendars فهرست ذخیره‌شده را نشان می‌دهد و هفتهٔ کاری را از نسخهٔ واقعی تقویم می‌خواند
+  captured resources-v26\06-calendar-register.png
+  captured resources-v26\07-calendar-workweek.png
+  PASS 06. پنجرهٔ Calendars فهرست ذخیره‌شده را نشان می‌دهد و هفتهٔ کاری را از نسخهٔ واقعی تقویم می‌خواند
+
+[07] ایجاد منبع فرزند از فرم واقعی، ذخیره در مستر و رد بازنویسی شناسهٔ موجود
+  captured resources-v26\08-resource-created.png
+  PASS 07. ایجاد منبع فرزند از فرم واقعی، ذخیره در مستر و رد بازنویسی شناسهٔ موجود
+
+[08] ویرایش منبع با نسخهٔ رکورد، افزایش Revision و رد PATCH با نسخهٔ کهنه
+  captured resources-v26\09-resource-edited.png
+  PASS 08. ویرایش منبع با نسخهٔ رکورد، افزایش Revision و رد PATCH با نسخهٔ کهنه
+
+[09] فیلتر نوع منبع سطرها را واقعاً محدود می‌کند و با «همه» بازمی‌گردد
+  captured resources-v26\10-resource-filter.png
+  PASS 09. فیلتر نوع منبع سطرها را واقعاً محدود می‌کند و با «همه» بازمی‌گردد
+
+[10] جمع و باز کردن شاخهٔ درخت منبع، فرزند را واقعاً پنهان و آشکار می‌کند
+  captured resources-v26\11-resource-collapsed.png
+  PASS 10. جمع و باز کردن شاخهٔ درخت منبع، فرزند را واقعاً پنهان و آشکار می‌کند
+
+[11] پنجرهٔ Resources در 1280×720 بدون بریدگی چیدمان رندر می‌شود
+  captured resources-v26\12-resource-1280x720.png
+  PASS 11. پنجرهٔ Resources در 1280×720 بدون بریدگی چیدمان رندر می‌شود
+
+[12] تب Usage در فارسی RTL همان حقایق ذخیره‌شده را نشان می‌دهد و از کادر 1280×720 بیرون نمی‌زند
+  captured resources-v26\13-resource-usage-fa.png
+  captured resources-v26\14-resource-rates-fa.png
+  PASS 12. تب Usage در فارسی RTL همان حقایق ذخیره‌شده را نشان می‌دهد و از کادر 1280×720 بیرون نمی‌زند
+
+[13] ترجیح Dates تاریخ‌های پنجره Resources را بازآرایی می‌کند در حالی که روز ذخیره‌شده و پنجرهٔ باز سر جای خود می‌مانند
+  captured resources-v26\15-resource-dates-preference-en.png
+  captured resources-v26\16-resource-dates-usage-en.png
+  captured resources-v26\17-resource-dates-restored-en.png
+  PASS 13. ترجیح Dates تاریخ‌های پنجره Resources را بازآرایی می‌کند در حالی که روز ذخیره‌شده و پنجرهٔ باز سر جای خود می‌مانند
+
+Scenarios: 15 passed, 0 failed

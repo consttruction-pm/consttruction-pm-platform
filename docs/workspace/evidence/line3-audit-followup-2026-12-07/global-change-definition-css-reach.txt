@@ -1,0 +1,60 @@
+# measured 2026-12-08T13:59:13Z on branch feat/line3-help-parity-2026-12-07 head b98ce3de2
+# command: PYTHONIOENCODING=utf-8 py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-css-reach.py
+
+stylesheets: apps\web\public\styles.css, apps\web\styles.css  identical=True  rules=3995
+
+== global-change register (this package)  (workspace-global-changes.ts: 12 classes emitted)
+   .cp-admin-body          rules   8  behind .cp-p6   8  unreachable-as-modal
+   .cp-calendar-empty      rules   1  behind .cp-p6   1  unreachable-as-modal
+   .cp-calendar-notice     rules   4  behind .cp-p6   4  unreachable-as-modal
+   .cp-gchange-row         rules   0  behind .cp-p6   0  no rule
+   .cp-gchange-rows        rules   0  behind .cp-p6   0  no rule
+   .cp-gchange-statement   rules   0  behind .cp-p6   0  no rule
+   .cp-register-filters    rules  16  behind .cp-p6  16  unreachable-as-modal
+   .cp-register-notice     rules   3  behind .cp-p6   3  unreachable-as-modal
+   .cp-register-table      rules  42  behind .cp-p6  42  unreachable-as-modal
+   .cp-register-tabs       rules   3  behind .cp-p6   3  unreachable-as-modal
+   .cp-register-toolbar    rules   4  behind .cp-p6   4  unreachable-as-modal
+   .cp-table-scroll        rules   4  behind .cp-p6   4  unreachable-as-modal
+   total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+
+== comparisons window (merged 90033e9bc)  (workspace-comparisons.ts: 10 classes emitted)
+   .cp-admin-body          rules   8  behind .cp-p6   8  unreachable-as-modal
+   .cp-calendar-empty      rules   1  behind .cp-p6   1  unreachable-as-modal
+   .cp-calendar-notice     rules   4  behind .cp-p6   4  unreachable-as-modal
+   .cp-comparisons-summary rules   0  behind .cp-p6   0  no rule
+   .cp-register-filters    rules  16  behind .cp-p6  16  unreachable-as-modal
+   .cp-register-notice     rules   3  behind .cp-p6   3  unreachable-as-modal
+   .cp-register-table      rules  42  behind .cp-p6  42  unreachable-as-modal
+   .cp-register-tabs       rules   3  behind .cp-p6   3  unreachable-as-modal
+   .cp-register-toolbar    rules   4  behind .cp-p6   4  unreachable-as-modal
+   .cp-table-scroll        rules   4  behind .cp-p6   4  unreachable-as-modal
+   total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+
+== scenario merge dialog (line 2)  (scenario-merge-dialog.ts: 20 classes emitted)
+   .cp-dialog-buttons      rules  12  behind .cp-p6   2  partly reachable
+   .cp-dialog-note         rules   3  behind .cp-p6   0  partly reachable
+   .cp-dialog-primary      rules   3  behind .cp-p6   1  partly reachable
+   .cp-scenario-after      rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-display    rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-grid       rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-grid-actions rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-grid-empty rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-grid-wrap  rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-group      rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-group-option rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-merge-cell rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-not-applied rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-notice     rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-parties    rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-prior      rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-prior-option rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-readonly   rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-scheduling rules   0  behind .cp-p6   0  no rule
+   .is-disabled            rules   4  behind .cp-p6   1  partly reachable
+   total rules for this window: 22, of which 4 need a .cp-p6 ancestor
+
+== rules naming the modal frame itself (.cp-gchange-dialog): 0
+== bare .cp-p6 rules — this is why the scope class cannot simply be added to a dialog:
+   line 5213: { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; background: var(--cp-ui-window); font-size: 11px; }
+   line 6766: { height: auto; overflow: visible; }

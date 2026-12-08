@@ -87,7 +87,17 @@ def test_administration_defaults_matrix_and_viewer_read(tmp_path: Path) -> None:
         assert "project.admin" not in roles["planner"]
         assert "form.approve" in roles["project_admin"]
         assert matrix["permissions"] == sorted(matrix["permissions"])
-        assert len(matrix["permissions"]) == 19
+        # The account-types decision added the two independent project permissions to
+        # the catalogue. They stay project-scoped: the membership row grants them, only
+        # the project owner may write them, and the read-only and planning roles of the
+        # legacy catalogue hold neither of them.
+        assert len(matrix["permissions"]) == 21
+        assert "project.members.manage" in matrix["permissions"]
+        assert "project.settings.manage" in matrix["permissions"]
+        assert "project.members.manage" not in roles["viewer"]
+        assert "project.settings.manage" not in roles["viewer"]
+        assert "project.members.manage" not in roles["planner"]
+        assert "project.settings.manage" not in roles["planner"]
     finally:
         runtime.close()
 

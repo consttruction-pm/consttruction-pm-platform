@@ -1,0 +1,18 @@
+{
+  "test": "toolbar-rails-v26",
+  "base_url": "http://127.0.0.1:4235",
+  "tested_code_sha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidence_date": "audit-2026-12-01-qoder",
+  "started_at": "2026-12-01T07:42:54.192Z",
+  "checks": [],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finished_at": "2026-12-01T07:43:16.123Z",
+  "status": "failed",
+  "failure": {
+    "message": "WAIT_TIMEOUT: admin project selection (last error: DEVTOOLS_CLOSED)",
+    "stack": "Error: WAIT_TIMEOUT: admin project selection (last error: DEVTOOLS_CLOSED)\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)\n    at async login (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:85:3)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:260:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:648:3"
+  }
+}

@@ -42,14 +42,28 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // File
   "file.new": "plus",
   "file.open": "open",
+  // Help p.43 File > Recent Projects lists projects, so it carries the same folder
+  // glyph the open-layout row uses; its child rows resolve by prefix below.
+  "file.recent": "folder",
   "file.open-layout": "folder",
   "file.save-layout": "save",
   "file.save-layout-as": "saveAs",
   "file.settings": "project",
   "file.interchange": "export",
   "file.print": "print",
+  // Help p.66 File > Page Setup uses the print glyph too: the dialog decides what
+  // the Print rows put on paper.
+  "file.page-setup": "print",
+  "dialog.page-setup": "print",
+  // Help p.66 File > Print Setup reaches the same printer sheet as the Print rows.
+  "file.print-setup": "print",
+  "file.print-preview": "print",
   "file.refresh": "refresh",
   "workspace.close": "close",
+  "workspace.close-all": "close",
+  // Help p.43 File > Exit. The row leaves the module for the product home, so it
+  // carries the home glyph rather than the window-close one.
+  "file.exit": "home",
   // Edit
   "edit.undo": "undo",
   "edit.redo": "redo",
@@ -58,6 +72,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "edit.paste": "paste",
   "edit.delete": "delete",
   "edit.find": "find",
+  "edit.find-next": "right",
   "edit.group-wbs": "group",
   "edit.sort-toggle": "sort",
   "edit.select-all": "check",
@@ -101,6 +116,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // Project
   "project.activities": "gantt",
   "project.settings": "project",
+  // Help p.68's Set Default Project acts on the project itself, so it reuses the
+  // project glyph the properties row carries instead of inventing a second one.
+  "project.set-default": "project",
   "project.add-wbs": "wbs",
   "project.add-activity": "plus",
   "project.edit-activity": "edit",
@@ -132,17 +150,64 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "enterprise.udfs": "columns",
   "enterprise.forms": "forms",
   "enterprise.ai-workbench": "control",
+  // Help's Edit flyouts and the Tools/Project rows the parity audit added.
+  "edit.add": "plus",
+  "edit.add.activity": "activity",
+  "edit.add.wbs": "wbs",
+  "edit.assign": "assignment",
+  "edit.assign.resources": "resource",
+  "edit.assign.roles": "roles",
+  "edit.assign.activity-codes": "book",
+  "edit.assign.predecessors": "link",
+  "edit.assign.successors": "unlink",
+  "project.wbs": "wbs",
+  "project.thresholds": "thresholds",
+  // Help p.44's Project window rows reuse the one window→glyph table, so a
+  // destination looks the same in the menu, on the navigation rail and on the
+  // toolbar instead of getting a second glyph per surface.
+  "project.assignments-window": WORKSPACE_WINDOW_ICONS.assignments,
+  "project.expenses-window": WORKSPACE_WINDOW_ICONS.expenses,
+  "project.documents-window": WORKSPACE_WINDOW_ICONS.documents,
+  "project.issues-window": WORKSPACE_WINDOW_ICONS.issues,
+  "project.risks-window": WORKSPACE_WINDOW_ICONS.risks,
   // Tools
+  "tools.schedule": "clock",
+  "tools.check-schedule": "check",
+  // The Level Resources dialog carries the Tools > Schedule calendar glyph.
+  "tools.level-resources": "calendar",
+  "tools.apply-actuals": "tracking",
+  "tools.update-progress": "progress",
+  // Help's Store Period Performance runs on the Progress window's period section,
+  // so it carries that window's glyph rather than inventing a new one.
+  "tools.period-performance": "progress",
+  // Help's Tools > Global Change is a bulk edit over the activity table. The shell has no
+  // bulk-edit glyph, so the row carries the Tools glyph the tool rails already use instead
+  // of inventing a near-duplicate path.
+  "tools.global-change": "tools",
+  "tools.monitor-thresholds": "thresholds",
+  "tools.issue-navigation": "issues",
   "tools.forms": "forms",
   "tools.search": "find",
   "tools.preferences": "settings",
   "tools.reports": "reports",
+  // CB-15: Help p.16 turns Tools > Reports into a flyout and lists Tools > Publish
+  // with three children; each row gets the icon of the surface it stands for.
+  "tools.reports.window": "reports",
+  "tools.reports.groups": "group",
+  "tools.reports.batch": "reports",
+  "tools.publish": "export",
+  "tools.publish.site": "workspace",
+  "tools.publish.activity-layouts": "columns",
+  "tools.publish.tracking-layouts": "tracking",
   "tools.import-export": "exchange",
   "tools.backup": "backup",
-  "tools.print-preview": "print",
   "tools.generate-report": "reports",
   "tools.language": "language",
   "tools.help": "help",
+  "help.local": "help",
+  // Help v26 (p.46) also documents Online Help; it runs the context-help command,
+  // so the row shares the help glyph instead of inventing a second one.
+  "help.online": "help",
   // Admin
   "admin.window": "settings",
   "admin.preferences": "settings",
@@ -152,12 +217,14 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "admin.security": "administration",
   "admin.permissions": "administration",
   "admin.categories": "group",
+  "admin.udfs": "columns",
   "admin.currencies": "money",
   "admin.periods": "calendar",
   "admin.audit": "book",
   "admin.recovery": "backup",
   // Help
   "help.shortcuts": "help",
+  "help.context": "help",
   "help.about": "help",
 };
 
@@ -174,6 +241,10 @@ export function desktopMenuIcon(id: string): WorkspaceIconName | undefined {
   }
   if (id.startsWith("view.toolbar-") || id.startsWith("view.theme-")) {
     return "workspace";
+  }
+  // File > Recent Projects rows are named after the projects themselves.
+  if (id.startsWith("file.recent.")) {
+    return "folder";
   }
   return MENU_ITEM_ICONS[id];
 }

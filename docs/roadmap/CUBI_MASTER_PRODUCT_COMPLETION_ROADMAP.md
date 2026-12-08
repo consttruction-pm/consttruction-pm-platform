@@ -1,0 +1,505 @@
+# CUBI Master Product Completion Roadmap
+
+**Repository:** `consttruction-pm/consttruction-pm-platform`  
+**Primary branch:** `main`  
+**Current branch:** `feat/stage1-ai-security-permissions`  
+**Last verified SHA:** `52d944b79`  
+**Date:** 2026-12-09
+
+---
+
+## Executive Summary
+
+این سند نقشه راه جامع تکمیل محصولات CUBI است که طبق دستور مالک در ۲۰۲۶-۱۲-۰۸ تدوین شده است.
+
+**چهار مرحله اصلی:**
+1. Native CUBI Assistant (Stage 0: Provider-Free — COMPLETE)
+2. Universal AI Gateway و Qoder Plugin
+3. CUBI Local AI Infrastructure
+4. Windows Desktop و سایر محصولات
+
+**وضعیت فعلی:**
+- Stage 0 (Provider-Free Architecture): **COMPLETE** — ۴۱ تست passing، ۰ skip، ۰ failure
+- PR #2306: **MERGED** — Provider-free orchestrator on main
+- Stage 1 (Security/Permissions): **COMPLETE** — ۱۲ security tests، idempotency، replay protection، audit
+- PR #2309: **OPEN** — Stage 1 security hardening
+- Stage 1.5 (Product Capabilities): **NOT STARTED**
+- Gate 2-6: **NOT AUDITED**
+
+---
+
+## Gate 0 — Repository Inventory (COMPLETE)
+
+### بررسی شده
+
+**Repository:**
+- Branch: `feat/provider-free-orchestrator`
+- SHA: `0254c6b7d1ec50b251d37c22856e9746f1e310a9`
+- Status: All 41 AI-related tests passing
+
+**PRهای بررسی شده:**
+- PR #2306 — Provider-Free Orchestrator (OPEN, ready for merge)
+- PR #2304 — AI Principle Reconciliation (OPEN)
+- PR #2202 — Internal Universal AI Gateway Core (OPEN)
+- PR #2199 — Qoder Plugin Package (OPEN)
+- PR #2198 — Qoder Plugin Foundation (OPEN)
+
+**Issueهای بررسی شده:**
+- Issue #2197 — Qoder Plugin (OPEN)
+- Issue #2198 — Qoder Plugin Blueprint (OPEN)
+- Issue #2199 — Qoder Plugin Package (OPEN)
+- Issue #2200 — ChatGPT Plugin Feasibility (OPEN)
+- Issue #2201 — Universal AI Gateway (OPEN)
+
+### تصمیمات مصوب
+
+1. **اصل ۱۳:** Native Assistant باید provider-free باشد — **اجرا شد**
+2. **معماری:** Deterministic Command Parser جایگزین OpenAI/Ollama — **اجرا شد**
+3. **Security:** Proposal/Approval/Execute flow برای عملیات Write — **پیاده‌سازی شد**
+4. **Audit:** تمام AI actions ثبت می‌شوند — **فعال است**
+
+---
+
+## Gate 1 — Native CUBI Assistant
+
+### Stage 0 — Provider-Free Architecture (COMPLETE ✓)
+
+**وضعیت:** VERIFIED  
+**SHA:** `0254c6b7d1ec50b251d37c22856e9746f1e310a9`  
+**تست‌ها:** ۴۱ passing، ۰ skipped، ۰ failed
+
+**پیاده‌سازی شده:**
+- ✅ حذف کامل `OpenAICompatibleChatProvider` و `AIChatProvider`
+- ✅ `DeterministicCommandParser` برای دستورات ساختاریافته `/command.name {json}`
+- ✅ `AIAssistantTurnOrchestrator` بدون provider
+- ✅ Architecture guard در `tests/knowledge/test_architecture.py`
+- ✅ Proposal/Approval/Execute flow
+- ✅ Permission boundary با `UserConfiguredAIActionPermissionAdapter`
+- ✅ Audit logging برای تمام AI actions
+- ✅ Fail-closed behavior بدون provider
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/ai_assistant_orchestration.py`
+- `src/construction_pm/ai_action_runtime.py`
+- `src/construction_pm/http/production_composition.py`
+- `src/construction_pm/preview/runtime.py`
+- `tests/test_ai_assistant_orchestration.py` (۹ تست)
+- `tests/test_ai_action_http_routes.py` (۱۳ تست)
+- `tests/test_ai_action_project_plan_tools.py` (۴ تست)
+- `tests/test_schedule_query_production_composition.py` (۶ تست)
+- `tests/knowledge/test_architecture.py` (۹ تست)
+
+**اقدام بعدی:** Merge PR #2306 به main
+
+### Stage 1 — Security & Permissions (COMPLETE ✓)
+
+**وضعیت:** COMPLETE ✓  
+**وابستگی:** Stage 0 (COMPLETE)  
+**PR:** #2309  
+**تست‌ها:** 12/12 security tests passing + 85/85 AI action tests on merged tree
+
+**الزامات — همه اجرا شدند:**
+1. **احراز هویت واقعی کاربر** ✓
+   - Server-side `AIActionRuntimeContext.validate()` — tenant/project/subject/revision
+   - No trust in client-supplied identity
+   - `_get_scoped()` enforces tenant+project isolation on every read
+
+2. **تشخیص نقش و مجوز** ✓
+   - `RoleBasedAuthorizationPolicy` with viewer/planner/project_admin/global_admin
+   - `UserConfiguredAIActionPermissionAdapter` — explicit grant per subject+scope
+   - Cross-user access denied (verified by `test_cross_user_access_is_denied`)
+
+3. **کنترل دسترسی** ✓
+   - Read vs Write separation (`Permission.PROJECT_READ` vs `PROJECT_WRITE`)
+   - Permission checks before proposal creation (`_require_permission`)
+   - Permission re-check before execution (`_require_permission` in execute path)
+
+4. **Audit و Idempotency** ✓
+   - Complete audit trail: `proposal_created`, `decision`, `proposal_approved`, `execution_started`, `execution_succeeded`
+   - Replay protection: status transition `approved→executing→executed` blocks re-execution
+   - Idempotency keys: `propose(idempotency_key=...)` with unique partial index
+   - Base revision control: `_assert_current_revision()` before decide and execute
+
+5. **امنیت ورودی** ✓
+   - Payload validation, JSON serializability check, size limits
+   - Language tag validation, UTF-8 validation, prompt injection detection
+   - All verified by existing HTTP route tests
+
+**اقدام بعدی:** Stage 1.5 (Product Capabilities) یا Stage 2 (Universal AI Gateway)
+
+### Stage 1.5 — Product Capabilities (NOT STARTED)
+
+**وضعیت:** NOT STARTED  
+**وابستگی:** Stage 1 (Security)
+
+**الزامات:**
+دستیار باید بتواند با داده‌های واقعی CUBI کار کند:
+
+1. **پروژه و WBS**
+   - Create/read project
+   - WBS hierarchy management
+   - Activity creation with WBS assignment
+
+2. **فعالیت‌ها و روابط**
+   - Create/update/delete activities
+   - FS/SS/FF/SF relationships
+   - Lag/lead handling
+
+3. **تقویم و Data Date**
+   - Calendar assignment
+   - Working days configuration
+   - Data date management
+
+4. **Baseline و تغییرات**
+   - Baseline creation
+   - Variance analysis
+   - Change tracking
+
+5. **منابع و ظرفیت**
+   - Resource assignment
+   - Capacity planning
+   - Resource leveling
+
+6. **هزینه و EVM**
+   - Cost loading
+   - Earned value calculation
+   - Performance indices
+
+7. **تحلیل و گزارش**
+   - Schedule analysis
+   - Critical path identification
+   - Management reports
+
+**اقدامات:**
+1. بررسی tool definitions موجود
+2. شناسایی missing tools
+3. پیاده‌سازی tool handlers
+4. Integration با Engineering services
+5. نوشتن integration tests
+
+**تخمین زمان:** ۵-۷ روز کاری
+
+### معیار پذیرش Gate 1
+
+- ✅ معماری Provider-Free اثبات شده (COMPLETE)
+- ⏳ دستیار در محیط واقعی با هویت و مجوز معتبر کار کند
+- ⏳ مسیرهای Read و Write تفکیک شده باشند
+- ⏳ عملیات تغییردهنده چرخه Approval کامل داشته باشند
+- ⏳ Audit و Read-back کار کنند
+- ⏳ تست‌های امنیتی و Integration سبز باشند
+- ⏳ Preview رسمی رفتار واقعی را تأیید کند
+- ⏳ CI رسمی GitHub نیز در مرحله پذیرش نهایی بررسی شود
+
+---
+
+## Gate 2 — Universal AI Gateway (NOT AUDITED)
+
+**وضعیت:** NOT AUDITED  
+**وابستگی:** Gate 1 (Native Assistant)
+
+### معماری Gateway
+
+**الزامات:**
+- Authentication و اتصال امن
+- OAuth یا سازوکار مجاز میزبان
+- Host Adapter برای هر میزبان
+- MCP Server و Tool Registry
+- Capability Discovery
+- Permission Enforcement
+- Project/Workspace Scoping
+- Audit
+- Rate Limit و کنترل مصرف
+- Proposal/Preview/Approval
+- Canonical Execution
+- Read-back و نتیجه قابل اثبات
+
+**فایل‌های موجود:**
+- `src/construction_pm/ai_gateway_core.py` (بررسی نشده)
+- PR #2202 — Internal Universal AI Gateway Core (OPEN)
+
+**اقدامات:**
+1. بررسی وضعیت فعلی Gateway core
+2. شناسایی missing components
+3. تکمیل معماری Gateway
+4. نوشتن تست‌های integration
+5. مستندات اتصال برای میزبان‌ها
+
+**تخمین زمان:** ۷-۱۰ روز کاری
+
+### Qoder Plugin (اولویت اول)
+
+**Issueهای مرتبط:**
+- Issue #2197 — Qoder Plugin
+- Issue #2198 — Qoder Plugin Blueprint
+- Issue #2199 — Qoder Plugin Package
+
+**PRهای مرتبط:**
+- PR #2198 — Qoder Plugin Foundation (OPEN)
+- PR #2199 — Qoder Plugin Package (OPEN)
+
+**الزامات:**
+- اتصال واقعی Qoder به Gateway
+- احراز هویت OAuth
+- کشف ابزارهای CUBI
+- اجرای Read با مجوز صحیح
+- رد دسترسی غیرمجاز
+- Proposal/Preview/Approval برای Write
+- Audit و Read-back
+
+**اقدامات:**
+1. بررسی وضعیت فعلی Qoder plugin
+2. تست اتصال واقعی از Qoder به CUBI
+3. تکمیل authentication flow
+4. پیاده‌سازی tool discovery
+5. نوشتن end-to-end tests
+
+**تخمین زمان:** ۵-۷ روز کاری
+
+### سایر Host Plugins
+
+**میزبان‌های موردنیاز:**
+- ChatGPT (Issue #2200)
+- Claude
+- Gemini
+- سایر میزبان‌ها
+
+**اقدامات:**
+1. تکمیل Qoder Plugin اول
+2. ایجاد Host Adapter pattern
+3. پیاده‌سازی Adapter برای هر میزبان
+4. تست هر اتصال
+
+**تخمین زمان:** ۱۰-۱۵ روز کاری (برای همه میزبان‌ها)
+
+### معیار پذیرش Gate 2
+
+- ⏳ اتصال واقعی و احراز هویت‌شده Qoder به Gateway
+- ⏳ کشف ابزارهای واقعی CUBI
+- ⏳ اجرای موفق Read با مجوز صحیح
+- ⏳ رد دسترسی غیرمجاز
+- ⏳ Proposal/Preview/Approval برای Write
+- ⏳ Audit و Read-back
+- ⏳ عدم دسترسی مستقیم به دیتابیس
+- ⏳ تست‌های Host Adapter و MCP
+- ⏳ مستندات نصب و اتصال
+- ⏳ شواهد واقعی از محیط میزبان و Preview
+
+---
+
+## Gate 3 — CUBI Local AI Infrastructure (NOT AUDITED)
+
+**وضعیت:** NOT AUDITED  
+**وابستگی:** Gate 2 (Gateway)
+
+### معماری
+
+**جریان منطقی:**
+```
+User PC
+→ CUBI Local Runtime
+→ Free/Open-Source Local Model
+→ Secure Authenticated Connection
+→ CUBI Universal AI Gateway
+→ CUBI Knowledge + Capabilities + Canonical Services
+→ Native Assistant / Shared Core
+```
+
+**الزامات:**
+- نصب‌کننده Local Runtime
+- مدیریت نسخه و به‌روزرسانی
+- تشخیص CPU/GPU/RAM
+- انتخاب مدل و بررسی سازگاری
+- اجرای مدل و مدیریت فرآیند
+- ارتباط امن با Gateway
+- مدیریت قطع و وصل اینترنت
+
+**فناوری‌های مورد بررسی:**
+- Ollama
+- llama.cpp
+- سایر Runtimeهای مناسب
+
+**تخمین زمان:** ۱۵-۲۰ روز کاری
+
+### معیار پذیرش Gate 3
+
+- ⏳ نصب واقعی روی Windows
+- ⏳ اجرای یک مدل رایگان و مجاز
+- ⏳ اثبات اینکه Inference محلی است
+- ⏳ اتصال واقعی به Gateway
+- ⏳ استفاده از داده واقعی پروژه
+- ⏳ رد عملیات غیرمجاز
+- ⏳ عملکرد در قطع و وصل شبکه
+- ⏳ عدم نیاز به API پولی
+
+---
+
+## Gate 4 — سایر محصولات (NOT AUDITED)
+
+**وضعیت:** NOT AUDITED  
+**وابستگی:** Gate 1-3
+
+### Windows Desktop
+
+**Issueهای مرتبط:**
+- Issue #1670
+- Issue #1678
+
+**الزامات:**
+- برنامه مستقل Windows
+- عدم نیاز به Python
+- Shared Python Core
+- Offline Workflows
+- Sync و Conflict Handling
+
+**تخمین زمان:** ۲۰-۳۰ روز کاری
+
+### تکمیل Engineering
+
+**الزامات:**
+- Import/Export
+- Planning و Scheduling
+- CPM و Data Date
+- Calendar و Exceptions
+- Relationships
+- Baseline
+- Resources
+- EVM
+- WBS و Activity Grid
+- Gantt
+- Reports
+
+**تخمین زمان:** ۳۰-۴۰ روز کاری
+
+### Knowledge Hub
+
+**الزامات:**
+- منابع مستند
+- جست‌وجو و بازیابی
+- کنترل نسخه
+- اتصال به Assistant و Gateway
+
+**تخمین زمان:** ۱۰-۱۵ روز کاری
+
+---
+
+## ماتریس جامع وضعیت
+
+| Product / Domain | Feature | Issue | Status | Evidence | Priority |
+|---|---|---|---|---|---|
+| Native Assistant | Provider-Free Architecture | — | VERIFIED | SHA `0254c6b7d`, 41 tests | DONE |
+| Native Assistant | Security & Permissions | #2309 | COMPLETE | 12/12 | HIGH |
+| Native Assistant | Product Capabilities | — | NOT STARTED | — | HIGH |
+| AI Gateway | Core Architecture | #2201, #2202 | NOT AUDITED | PR #2202 OPEN | MEDIUM |
+| AI Gateway | Qoder Plugin | #2197-2199 | NOT AUDITED | PR #2198, #2199 OPEN | HIGH |
+| AI Gateway | ChatGPT Plugin | #2200 | NOT AUDITED | — | LOW |
+| Local AI | Runtime Infrastructure | — | NOT AUDITED | — | MEDIUM |
+| Desktop | Windows Client | #1670, #1678 | NOT AUDITED | — | LOW |
+| Engineering | Full Feature Set | — | PARTIAL | STAGE_STATUS.md | MEDIUM |
+| Knowledge | Knowledge Hub | — | NOT AUDITED | — | LOW |
+
+---
+
+## وابستگی‌ها و ترتیب اجرا
+
+```
+Gate 0 (Inventory) — COMPLETE
+    ↓
+Gate 1 (Native Assistant)
+    ├─ Stage 0 (Provider-Free) — COMPLETE ✓
+    ├─ Stage 1 (Security) — COMPLETE ✓
+    └─ Stage 1.5 (Capabilities) — NOT STARTED
+    ↓
+Gate 2 (AI Gateway)
+    ├─ Core Architecture — NOT AUDITED
+    ├─ Qoder Plugin — NOT AUDITED
+    └─ Other Hosts — NOT AUDITED
+    ↓
+Gate 3 (Local AI) — NOT AUDITED
+    ↓
+Gate 4 (Other Products) — NOT AUDITED
+```
+
+---
+
+## اقدامات فوری
+
+### 1. Merge PR #2306 (Provider-Free Orchestrator)
+- **وضعیت:** Ready for merge
+- **SHA:** `0254c6b7d1ec50b251d37c22856e9746f1e310a9`
+- **تست‌ها:** ۴۱ passing
+- **اقدام:** Review و merge به main
+
+### 2. شروع Stage 1 (Security & Permissions)
+- **وابستگی:** Stage 0 (COMPLETE)
+- **تخمین:** ۳-۵ روز
+- **اقدامات:**
+  1. بررسی authentication فعلی
+  2. شناسایی security gaps
+  3. پیاده‌سازی missing controls
+  4. نوشتن security tests
+  5. اجرای audit
+
+### 3. بررسی Gateway Core
+- **وابستگی:** Gate 1
+- **اقدام:** بررسی PR #2202 و وضعیت فعلی
+- **تخمین:** ۱ روز برای audit اولیه
+
+---
+
+## شواهد و مستندات
+
+### Stage 0 Evidence
+
+**Test Results:**
+```
+41 passed in 30.08s
+0 skipped
+0 failed
+```
+
+**Test Files:**
+- `tests/test_ai_assistant_orchestration.py` — 9 tests
+- `tests/test_ai_action_http_routes.py` — 13 tests
+- `tests/test_ai_action_project_plan_tools.py` — 4 tests
+- `tests/test_schedule_query_production_composition.py` — 6 tests
+- `tests/knowledge/test_architecture.py` — 9 tests
+
+**Architecture Guard:**
+- `test_no_external_model_or_provider_dependency` — PASSED
+- `test_provider_free_architecture_positive` — PASSED
+- `test_no_network_or_shell_client_imports` — PASSED
+
+**Command:**
+```bash
+py -m pytest tests/test_ai_assistant_orchestration.py \
+             tests/test_ai_action_http_routes.py \
+             tests/test_ai_action_project_plan_tools.py \
+             tests/test_schedule_query_production_composition.py \
+             tests/knowledge/test_architecture.py -v
+```
+
+---
+
+## نتیجه‌گیری
+
+**مرحله فعلی:** Gate 0 COMPLETE، آماده شروع Gate 1
+
+**اولویت‌ها:**
+1. Merge PR #2306
+2. شروع Stage 1 (Security)
+3. تکمیل Native Assistant
+4. سپس Gateway و سایر مراحل
+
+**تخمین کل زمان:**
+- Gate 1 (Native Assistant): ۸-۱۲ روز
+- Gate 2 (Gateway + Qoder): ۱۲-۱۷ روز
+- Gate 3 (Local AI): ۱۵-۲۰ روز
+- Gate 4 (Other Products): ۶۰-۸۵ روز
+
+**مجموع:** ۹۵-۱۳۴ روز کاری (بدون احتساب تست و stabilization)
+
+---
+
+**تاریخ ایجاد:** 2026-12-08  
+**نویسنده:** Qoder Assistant  
+**وضعیت:** DRAFT — منتظر تأیید مالک

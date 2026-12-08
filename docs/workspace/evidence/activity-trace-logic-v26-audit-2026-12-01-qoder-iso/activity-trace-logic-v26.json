@@ -1,0 +1,25 @@
+{
+  "contract": "cubi-activity-trace-logic-v26.v1",
+  "baseUrl": "http://127.0.0.1:4509",
+  "gitHead": "1a67c02a07eba29da3ad84a06e2296c7e7b287c4",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:10:08.476Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Show on Bottom: Trace Logic projects the persisted chain of the selected activity",
+      "status": "fail",
+      "at": "2026-12-01T09:10:16.494Z",
+      "error": "Error: ASSERTION_FAILED: the stored SS+5d edge label is missing\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:45:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:318:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:56:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:303:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "relationshipWrites": [],
+  "scheduleWrites": [],
+  "passed": 0,
+  "failed": 1
+}

@@ -88,6 +88,11 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "tools.schedule": "ENG-WS-SCHEDULE",
   "tools.run-schedule": "ENG-WS-SCHEDULE",
   "project.schedule-options": "ENG-WS-SCHEDULE",
+  // Help p.34's Check Schedule dialog sits inside the "Scheduling Projects"
+  // topic (chapter "Checking Schedules"), which is the recorded evidence row.
+  "tools.check-schedule": "ENG-WS-SCHEDULE",
+  // Help v26 ch.6's Level Resources dialog is the "Leveling Resources" topic.
+  "tools.level-resources": "ENG-WS-LEVELING",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.
@@ -97,6 +102,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "tools.formula": "ENG-WS-UDF",
   "tools.options": "ENG-WS-ADMIN",
   "tools.reference": "ENG-WS-ACTIVITY-CODES",
+  // The command runs on the Progress window's stored-period section, whose window
+  // row in WORKSPACE_MENU_HELP is ENG-WS-TRACKING.
+  "tools.period-performance": "ENG-WS-TRACKING",
 
   // Create verbs.
   "calendars.create": "ENG-WS-CALENDARS",
@@ -118,14 +126,29 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "reports.open": "ENG-WS-REPORTS",
   "reports.tracking": "ENG-WS-REPORTS",
   "reports.wizard": "ENG-WS-REPORTS",
+  // CB-15: the wizard dialog itself, the Reports flyout rows and the two rail rows
+  // whose contract is missing all point at the same traceability row.
+  "dialog.report-wizard": "ENG-WS-REPORTS",
+  "reports.groups": "ENG-WS-REPORTS",
+  "reports.batch": "ENG-WS-REPORTS",
   "print.page-setup": "ENG-WS-REPORTS",
+  // Help p.66 binds File > Page Setup to the same dialog the rail button opens.
+  "dialog.page-setup": "ENG-WS-REPORTS",
   "print.print": "ENG-WS-REPORTS",
   "file.print": "ENG-WS-REPORTS",
+  // Help p.66's Print Setup opens the operating system's printer dialog, which in
+  // the browser is the print sheet file.print already reaches - same print topic.
+  "print.print-setup": "ENG-WS-REPORTS",
+  "file.print-setup": "ENG-WS-REPORTS",
   "publish.pdf": "ENG-WS-REPORTS",
 
   // Administration and enterprise.
   "admin.calendar": "ENG-WS-CALENDARS",
   "admin.categories": "ENG-WS-UDF",
+  // G57530-01 §6 pp. 52-53: Admin > Currencies is the administration currency
+  // dialog, so it resolves through the administration row like its siblings.
+  "admin.currencies": "ENG-WS-ADMIN",
+  "admin.udfs": "ENG-WS-UDF",
   "admin.permissions": "ENG-WS-ADMIN",
   "admin.settings": "ENG-WS-ADMIN",
   "enterprise.audit": "ENG-WS-ADMIN",
@@ -150,7 +173,14 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "bottom.none": "CUBI-empty bottom pane; no P6 Professional topic",
   "display.fullscreen": "Browser fullscreen; no P6 Professional topic",
   "display.panels": "CUBI panel chrome; no P6 Professional topic",
+  // Help p.43 (Using Hot Keys) binds Alt+F, X to File > Exit, but that page is a
+  // key list rather than a command topic, and no traceability row carries it.
+  // CUBI's Exit leaves the browser module for the product home instead of closing
+  // a desktop application, so the row states the divergence instead of citing a
+  // page that does not describe it.
+  "file.exit": "File > Exit is listed on Help's hot-key page, not a command topic; CUBI's Exit leaves the browser module for the product home",
   "edit.find": "Find is CUBI's activity search; no traceability topic names it",
+  "edit.find-next": "Find Next repeats CUBI's activity search over the filtered rows; no traceability topic names it",
   "edit.cut": "P6 Professional Help records no Cut Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.copy": "P6 Professional Help records no Copy Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.paste": "P6 Professional Help records no Paste Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
@@ -159,15 +189,28 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "find.next": "Find Next is CUBI's activity search; no traceability topic names it",
   "forms.open": "CUBI forms catalogue; not a P6 Professional command",
   "help.about": "CUBI About dialog; not a P6 Professional window",
+  "help.context": "CUBI's F1 entry point; the topic it opens comes from the active window's traceability row",
+  "help.documentation": "Opens CUBI's own documentation page, which is the destination rather than a P6 Professional command",
   "help.shortcuts": "CUBI shortcut dialog; not a P6 Professional window",
   "layout.line-numbers": "CUBI table option; no P6 Professional topic",
   "nav.all": "CUBI window chooser; no single P6 Professional topic",
   "nav.backup": "CUBI backup surface; P6 Professional Help documents no matching page",
   "prefs.user": "CUBI user preferences; no P6 Professional topic",
   "project.close": "Window close is browser chrome, not a P6 Professional command",
+  "project.close-all": "Close All clears the browser-local project tabs and returns to the project register; the traceability set records no command topic for it",
+  // Help p.68 lists Project > Set Default Project as a toolbar row and records no
+  // command topic for it, so the row states the divergence instead of citing a
+  // page that does not describe it.
+  "project.set-default": "Help p.68 lists Project > Set Default Project but records no command topic for it; CUBI stores the choice per user in this browser",
   "publish.excel": "CUBI spreadsheet export; no P6 Professional topic",
   "publish.web": "CUBI web publishing; no P6 Professional topic",
   "tools.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
+  // Help v26 Ch.11 writes the Global Change procedure ("Choose Tools, Global Change") and the
+  // hot-key page binds Alt-T, G, but the traceability set carries no command topic row for
+  // either, so the shell cannot cite a page it has no row for. The register's own evidence —
+  // the served endpoints, the catalogue bounds and the drive — is recorded in
+  // docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-register.md.
+  "tools.global-change": "Help Ch.11 names Tools > Global Change but the traceability set records no command topic for it; the register is evidenced in the line 3 global-change witness",
   "workspace.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
 });
 

@@ -245,10 +245,84 @@ test("disabled commands expose a reason and administrator commands respect the r
   assert.ok(toolbarCommandDisabledReason(permissions, context({ capabilities: { ...context().capabilities, canAdminister: false } })));
   assert.equal(toolbarCommandDisabledReason(permissions, context()), null);
 
-  // Commands without a server contract stay disabled for everyone and say so.
+  // G57530-01 pp. 73-76: the Users rail button reaches the shipped account window,
+  // so it is enabled for an administrator and disabled for everyone else.
   const users = toolbarCommand("enterprise.users");
   assert.ok(users);
-  assert.ok(toolbarCommandDisabledReason(users, context()));
+  assert.equal(toolbarCommandDisabledReason(users, context()), null, "Users is still disabled for an administrator");
+  assert.deepEqual(users.target, { kind: "command", command: "admin.users" });
+  assert.ok(
+    toolbarCommandDisabledReason(users, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to run the users command",
+  );
+
+  // Chapter 2 audit: Baselines and Security Profiles are not missing services. The Cost
+  // page stores and captures baselines, and the Permission Matrix tab is the shipped
+  // security surface, so both rail commands are enabled and reach those targets.
+  const baselines = toolbarCommand("project.baselines");
+  assert.ok(baselines);
+  assert.equal(toolbarCommandDisabledReason(baselines, context()), null, "Baselines is still disabled");
+  assert.deepEqual(baselines.target, { kind: "window", window: "cost" });
+
+  const security = toolbarCommand("enterprise.security");
+  assert.ok(security);
+  assert.equal(toolbarCommandDisabledReason(security, context()), null, "Security Profiles is still disabled");
+  assert.deepEqual(security.target, { kind: "command", command: "admin.permissions" });
+  assert.ok(
+    toolbarCommandDisabledReason(security, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to run the security command",
+  );
+
+  // The UDF definition editor now exists on the Administration window's User
+  // Defined Fields tab, so the dictionary rail command opens that surface instead
+  // of staying disabled; the role gate still applies.
+  const udfs = toolbarCommand("enterprise.udfs");
+  assert.ok(udfs);
+  assert.equal(toolbarCommandDisabledReason(udfs, context()), null, "UDF definitions is still disabled");
+  assert.deepEqual(udfs.target, { kind: "command", command: "admin.udfs" });
+  assert.ok(
+    toolbarCommandDisabledReason(udfs, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to open the UDF definitions",
+  );
+
+  // Audit History is not a missing surface either: the Administration window
+  // renders the project's audit trail from GET /api/projects/<id>/audit, so the
+  // rail button runs the same command the Admin menu row uses. The role gate stays.
+  const audit = toolbarCommand("enterprise.audit");
+  assert.ok(audit);
+  assert.equal(toolbarCommandDisabledReason(audit, context()), null, "Audit History is still disabled");
+  assert.deepEqual(audit.target, { kind: "command", command: "admin.audit" });
+  assert.ok(
+    toolbarCommandDisabledReason(audit, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to open the audit history",
+  );
+
+  // Page Setup is the same class: the dialog writes the @page rules the browser's
+  // print pass reads, so the Print rail runs it instead of sitting disabled.
+  const pageSetup = toolbarCommand("print.page-setup");
+  assert.ok(pageSetup);
+  assert.equal(toolbarCommandDisabledReason(pageSetup, context()), null, "Page Setup is still disabled");
+  assert.deepEqual(pageSetup.target, { kind: "command", command: "dialog.page-setup" });
+
+  // Help p.66 also lists Print Setup on this toolbar. P6 opens the operating
+  // system's printer dialog there, which is the browser print sheet file.print
+  // already reaches, so the row runs the existing path instead of being disabled.
+  const printSetup = toolbarCommand("print.print-setup");
+  assert.ok(printSetup, "the Print rail has no Print Setup command");
+  assert.equal(toolbarCommandDisabledReason(printSetup, context()), null, "Print Setup is still disabled");
+  assert.deepEqual(printSetup.target, { kind: "command", command: "file.print" });
+
+  // Help p.68 Project > Set Default Project acts on the browser's own per-user
+  // register, which is a real effect, so the Project rail runs the command instead
+  // of sitting disabled with a "no default field" reason.
+  const setDefault = toolbarCommand("project.set-default");
+  assert.ok(setDefault, "the Project rail has no Set Default Project command");
+  assert.equal(
+    toolbarCommandDisabledReason(setDefault, context()),
+    null,
+    "Set Default Project is still disabled while the preference writes succeed",
+  );
+  assert.deepEqual(setDefault.target, { kind: "command", command: "project.set-default" });
 
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
@@ -356,6 +430,23 @@ test("every toolbar command either reaches a dispatcher or is honestly disabled"
   }
 });
 
+test("a rail button that names a window reaches the canonical activation", async () => {
+  const { readFileSync } = await import("node:fs");
+  const view = readFileSync(new URL("./workspace-view.ts", import.meta.url), "utf8");
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  // The rails render outside the desktop host, so the shell router cannot see
+  // their window targets. The view must delegate them and main must hand them
+  // to the same activateWindow the menus, tabs and hot keys use.
+  assert.match(view, /\[data-desktop-window\]/, "rail window targets are not delegated");
+  assert.match(view, /options\.onDesktopWindow\?\.\(target\.dataset\.desktopWindow/, "no window delegation from the rail");
+  assert.match(main, /onDesktopWindow: \(menu\) => activateWindow\(menu\)/, "window delegation bypasses the canonical activation");
+  // Every window-target command names a window the shell can actually open.
+  const windows = WORKSPACE_NAVIGATION.map((item) => item.key);
+  for (const command of TOOLBAR_COMMANDS.filter((item) => item.target.kind === "window")) {
+    assert.ok(windows.includes((command.target as { window: string }).window as never), `${command.id} targets an unopenable window`);
+  }
+});
+
 test("rendering exposes both rails, every family and its Add or Remove control", () => {
   const container = {};
   const session = {
@@ -377,9 +468,12 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   assert.match(markup.left, /cp-tool-rail-menu/);
   assert.match(markup.right, /cp-tool-rail-menu/);
 
-  // Disabled commands keep their label but carry no target attribute, so a
-  // click cannot fire a command that is not available. The former Enterprise
-  // placeholders now live under the role-gated Administrator family.
-  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"[^>]*>/);
-  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-desktop-command=/);
+  // G57530-01 pp. 73-76: Users shipped as the Administration window's account tab,
+  // so the rail button carries that command instead of a disabled placeholder.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-desktop-command="admin\.users"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"/);
+  // Commands still without a server contract keep their label but carry no target
+  // attribute, so a click cannot fire a command that is not available.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.currencies"[^>]*data-tool-disabled="true"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.currencies"[^>]*data-desktop-command=/);
 });

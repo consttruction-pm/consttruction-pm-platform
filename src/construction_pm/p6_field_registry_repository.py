@@ -40,6 +40,17 @@ class P6FieldRegistryRepository(Protocol):
         registry_version: str,
         subject_area: str | None = None,
     ) -> tuple[PersistedP6Field, ...]: ...
+    def has_any_field(
+        self,
+        scope: BackendScope,
+        registry_version: str,
+    ) -> bool: ...
+    def ensure_catalog(
+        self,
+        scope: BackendScope,
+        registry_version: str,
+        definitions: object,
+    ) -> None: ...
 
 
 class SQLiteP6FieldRegistryRepository:
@@ -218,6 +229,65 @@ class SQLiteP6FieldRegistryRepository:
         rows = self.connection.execute(query, params).fetchall()
         return tuple(_record_from_row(scope, registry_version, row) for row in rows)
 
+    def has_any_field(
+        self,
+        scope: BackendScope,
+        registry_version: str,
+    ) -> bool:
+        """Whether the scope has any persisted field at *any* revision.
+
+        The registry is populated from the canonical catalogue exactly once per
+        project. Checking across revisions distinguishes a project that was
+        never seeded from one whose rows belong to a different project revision,
+        so the initializer never fabricates or overwrites a definition.
+        """
+
+        scope.validate()
+        _validate_registry_version(registry_version)
+        row = self.connection.execute(
+            "SELECT 1 FROM p6_field_registry "
+            "WHERE tenant_id=? AND project_id=? AND registry_version=? LIMIT 1",
+            (scope.tenant_id, scope.project_id, registry_version),
+        ).fetchone()
+        return row is not None
+
+    def ensure_catalog(
+        self,
+        scope: BackendScope,
+        registry_version: str,
+        definitions: object,
+    ) -> None:
+        """Insert or re-scope each catalogue definition to the current revision.
+
+        A definition that already exists at an older project revision (after a
+        status change bumped ``revision``) is re-pointed at the current revision
+        instead of raising ``REVISION_CONFLICT``; its immutable definition is
+        never rewritten. A project revision never changes the field meaning, so
+        this keeps the registry readable across status transitions.
+        """
+
+        scope.validate()
+        _validate_registry_version(registry_version)
+        for definition in definitions:  # type: ignore[union-attr]
+            record = PersistedP6Field(scope, registry_version, definition)
+            try:
+                self.upsert_field(record)
+            except P6FieldRegistryPersistenceError as error:
+                if str(error) != "REVISION_CONFLICT":
+                    raise
+                self.connection.execute(
+                    "UPDATE p6_field_registry SET project_revision=? "
+                    "WHERE tenant_id=? AND project_id=? AND registry_version=? "
+                    "AND field_id=?",
+                    (
+                        scope.project_revision,
+                        scope.tenant_id,
+                        scope.project_id,
+                        registry_version,
+                        definition.field_id,
+                    ),
+                )
+
 
 class PostgresP6FieldRegistryRepository(P6FieldRegistryRepository):
     """PostgreSQL persistence for the authoritative P6 field registry."""
@@ -374,11 +444,61 @@ class PostgresP6FieldRegistryRepository(P6FieldRegistryRepository):
         rows = self.connection.execute(query + " ORDER BY field_id", params).fetchall()
         return tuple(_record_from_row(scope, registry_version, row) for row in rows)
 
+    def has_any_field(
+        self,
+        scope: BackendScope,
+        registry_version: str,
+    ) -> bool:
+        scope.validate()
+        _validate_registry_version(registry_version)
+        row = self.connection.execute(
+            "SELECT 1 FROM p6_field_registry "
+            "WHERE tenant_id=%s AND project_id=%s AND registry_version=%s LIMIT 1",
+            (scope.tenant_id, scope.project_id, registry_version),
+        ).fetchone()
+        return row is not None
+
+    def ensure_catalog(
+        self,
+        scope: BackendScope,
+        registry_version: str,
+        definitions: object,
+    ) -> None:
+        scope.validate()
+        _validate_registry_version(registry_version)
+        for definition in definitions:  # type: ignore[union-attr]
+            record = PersistedP6Field(scope, registry_version, definition)
+            try:
+                self.upsert_field(record)
+            except P6FieldRegistryPersistenceError as error:
+                if str(error) != "REVISION_CONFLICT":
+                    raise
+                # Same immutable definition now scoped to a newer project
+                # revision: re-point it instead of dropping it from the read.
+                self.connection.execute(
+                    "UPDATE p6_field_registry SET project_revision=%s "
+                    "WHERE tenant_id=%s AND project_id=%s AND registry_version=%s "
+                    "AND field_id=%s",
+                    (
+                        scope.project_revision,
+                        scope.tenant_id,
+                        scope.project_id,
+                        registry_version,
+                        definition.field_id,
+                    ),
+                )
+
 
 @dataclass(frozen=True)
 class P6FieldRegistryApplicationService:
     repository: P6FieldRegistryRepository
     transaction_manager: object
+    # Optional one-time materializer for the canonical catalogue and default
+    # layout. It runs inside the read transaction so a scope that was never
+    # seeded (for example a project created through the production lifecycle)
+    # reads real fields instead of an empty registry. Preview seeds eagerly at
+    # project creation and leaves this unset; the deployed runtime sets it.
+    presentation_initializer: object | None = None
 
     def save_field(self, record: PersistedP6Field) -> PersistedP6Field:
         record.validate()
@@ -401,6 +521,8 @@ class P6FieldRegistryApplicationService:
         subject_area: str | None = None,
     ) -> tuple[PersistedP6Field, ...]:
         with self.transaction_manager.transaction():
+            if self.presentation_initializer is not None:
+                self.presentation_initializer(scope)
             return self.repository.list_fields(scope, registry_version, subject_area)
 
 

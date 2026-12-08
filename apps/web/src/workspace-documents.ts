@@ -1,4 +1,9 @@
 import type { ApiResult, ApiTransport, DownloadedBinary, ProjectContext } from "./client.js";
+import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
+import {
+  REGISTER_MENU_UNAVAILABLE_REASON,
+  REGISTER_MENU_WRITE_REASON,
+} from "./workspace-register-context-menu.js";
 
 /**
  * Project document register client.
@@ -625,6 +630,50 @@ export async function downloadDocumentContent(
   };
 }
 
+export type DocumentMenuState = {
+  hasSelection: boolean;
+  canWrite: boolean;
+};
+
+/**
+ * The WPs and Docs shortcut menu.
+ *
+ * Help v26 p.814: the right-click menu adds document records and launches
+ * documents, and p.813/p.318: "Right-click and select WP & Doc Details". The
+ * same p.814 sentence also names delete, cut, copy and paste, but the service
+ * exposes no document delete, duplicate or move route, so those rows are absent
+ * instead of being rendered as commands that cannot run.
+ */
+export function documentContextMenuItems(locale: string, state: DocumentMenuState): ContextMenuItem[] {
+  const say = (en: string, fa: string): string => text(locale, en, fa);
+  const unavailable = say(REGISTER_MENU_UNAVAILABLE_REASON.en, REGISTER_MENU_UNAVAILABLE_REASON.fa);
+  const writeDenied = say(REGISTER_MENU_WRITE_REASON.en, REGISTER_MENU_WRITE_REASON.fa);
+  return [
+    {
+      command: "document.add",
+      label: say("Add", "افزودن"),
+      icon: "plus",
+      disabled: !state.canWrite,
+      reason: state.canWrite ? undefined : writeDenied,
+    },
+    {
+      command: "document.launch",
+      label: say("Launch", "اجرا"),
+      icon: "open",
+      disabled: !state.hasSelection,
+      reason: state.hasSelection ? undefined : unavailable,
+    },
+    {
+      command: "document.details",
+      label: say("WP & Doc Details", "جزئیات WP و سند"),
+      icon: "details",
+      separatorBefore: true,
+      disabled: !state.hasSelection,
+      reason: state.hasSelection ? undefined : unavailable,
+    },
+  ];
+}
+
 type PageState = {
   status: "loading" | "loaded" | "error";
   errorCode: string | null;
@@ -909,7 +958,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Project Documents", "اسناد پروژه"))}</strong><span>${state.documents.length} ${escapeHtml(say("record(s)", "رکورد"))}</span><div><button type="button" data-document-action="new" ${state.busy || !canWrite ? "disabled" : ""}>${escapeHtml(say("New Document", "سند جدید"))}</button><button type="button" data-document-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${renderFilters()}
       ${renderRegister()}
-      <section class="cp-register-details" data-document-details><header><strong>${escapeHtml(say("Document Details", "جزئیات سند"))}</strong><span>${selected() ? escapeHtml(selected()?.documentId ?? "") : escapeHtml(say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderDetails()}</div></section>
+      <section class="cp-register-details" data-document-details tabindex="-1"><header><strong>${escapeHtml(say("Document Details", "جزئیات سند"))}</strong><span>${selected() ? escapeHtml(selected()?.documentId ?? "") : escapeHtml(say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderDetails()}</div></section>
       ${state.notice ? `<p class="cp-calendar-notice" data-document-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
   }
 
@@ -1053,7 +1102,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     await refreshContent(result.data.documentId);
   }
 
-  async function downloadVersion(item: DocumentRecord, version: number): Promise<void> {
+  async function downloadVersion(item: DocumentRecord, version: number, purpose: "download" | "launch" = "download"): Promise<void> {
     if (state.downloadBusy !== null) return;
     state.downloadBusy = version;
     state.notice = null;
@@ -1071,12 +1120,106 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     saveBinary(result.data.binary, result.data.filename);
     state.notice = {
       kind: "ok",
-      message: say(
-        `Downloaded ${result.data.filename}; SHA-256 verified.`,
-        `${result.data.filename} دانلود شد؛ SHA-256 تأیید شد.`,
-      ),
+      message: purpose === "launch"
+        ? say(
+            `Launched ${result.data.filename}; SHA-256 verified.`,
+            `${result.data.filename} اجرا شد؛ SHA-256 تأیید شد.`,
+          )
+        : say(
+            `Downloaded ${result.data.filename}; SHA-256 verified.`,
+            `${result.data.filename} دانلود شد؛ SHA-256 تأیید شد.`,
+          ),
     };
     render();
+  }
+
+  /**
+   * Launch resolves the document's newest stored version and opens it through
+   * the same verified download path. Help v26 p.63 enables Launch only for a
+   * document with a file location; when no bytes are stored the existing
+   * "No file bytes" notice explains why nothing opened.
+   */
+  async function launchDocument(item: DocumentRecord): Promise<void> {
+    if (state.downloadBusy !== null) return;
+    const result = await loadDocumentContentVersions(transport, context, item.documentId);
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${contentErrorMessage(result.error.code)} (${result.error.code})`,
+      };
+      render();
+      return;
+    }
+    state.versions = result.data;
+    state.contentStatus = "loaded";
+    state.contentError = null;
+    const latest = result.data.reduce<DocumentContentVersion | null>(
+      (best, version) => (best === null || version.version > best.version ? version : best),
+      null,
+    );
+    if (!latest) {
+      state.notice = {
+        kind: "error",
+        message: say("No file bytes are stored for this document yet.", "هنوز هیچ بایت فایلی برای این سند ذخیره نشده است."),
+      };
+      render();
+      return;
+    }
+    await downloadVersion(item, latest.version, "launch");
+  }
+
+  /**
+   * WP & Doc Details selects the record and returns to the General tab, then
+   * moves focus to the details pane so a keyboard user lands where Help v26
+   * p.813/p.318 says the right-click command takes them.
+   */
+  function showDetails(item: DocumentRecord): void {
+    state.mode = "browse";
+    state.selectedDocumentId = item.documentId;
+    state.tab = "general";
+    state.notice = null;
+    state.transitionReason = "";
+    resetContentState();
+    render();
+    void refreshHistory(item.documentId);
+    host.querySelector<HTMLElement>("[data-document-details]")?.focus();
+  }
+
+  function openDocumentMenu(row: HTMLElement, point: { x: number; y: number }, focusFirst: boolean): void {
+    const documentId = row.dataset.documentId ?? "";
+    if (!documentId) return;
+    if (state.selectedDocumentId !== documentId) {
+      state.selectedDocumentId = documentId;
+      state.mode = "browse";
+      state.tab = "general";
+      state.notice = null;
+      state.transitionReason = "";
+      resetContentState();
+      render();
+      void refreshHistory(documentId);
+    }
+    // Selection re-renders the register, so anchor the menu to the row that
+    // now represents the same record.
+    const anchor =
+      Array.from(host.querySelectorAll<HTMLElement>("[data-document-row]"))
+        .find((candidate) => candidate.dataset.documentId === documentId) ?? row;
+    const item = selected();
+    openContextMenu({
+      x: point.x,
+      y: point.y,
+      anchor,
+      focusFirst,
+      kind: "documents",
+      label: say("Document shortcut menu", "منوی میانبر سند"),
+      direction: locale.split("-")[0] === "fa" ? "rtl" : "ltr",
+      items: documentContextMenuItems(locale, { hasSelection: item !== null, canWrite }),
+      onCommand: (command) => {
+        const current = selected();
+        if (command === "document.add") { startCreate(); return; }
+        if (command === "document.details") { if (current) showDetails(current); return; }
+        if (command === "document.launch") { if (current) void launchDocument(current); }
+      },
+    });
   }
 
   async function reload(keepSelection: string | null): Promise<void> {
@@ -1095,6 +1238,15 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       state.status = "error";
       state.errorCode = result.error.code;
     }
+    render();
+  }
+
+  function startCreate(): void {
+    state.mode = "create";
+    state.draft = emptyDraft();
+    state.expectedRevision = null;
+    state.createContent = null;
+    state.notice = null;
     render();
   }
 
@@ -1169,12 +1321,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     const action = target.closest<HTMLElement>("[data-document-action]")?.dataset.documentAction;
     if (!action) return;
     if (action === "new") {
-      state.mode = "create";
-      state.draft = emptyDraft();
-      state.expectedRevision = null;
-      state.createContent = null;
-      state.notice = null;
-      render();
+      startCreate();
       return;
     }
     if (action === "cancel") {
@@ -1216,7 +1363,26 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     if (action === "edit") { beginEdit(); }
   });
 
+  host.addEventListener("contextmenu", (event) => {
+    const target = event.target as HTMLElement | null;
+    const row = target && typeof target.closest === "function"
+      ? target.closest<HTMLElement>("[data-document-row]")
+      : null;
+    if (!row || !host.contains(row)) return;
+    event.preventDefault();
+    // A keyboard-triggered contextmenu event has no pointer coordinates.
+    const keyboard = event.clientX === 0 && event.clientY === 0;
+    openDocumentMenu(row, keyboard ? anchorPoint(row) : { x: event.clientX, y: event.clientY }, keyboard);
+  });
+
   host.addEventListener("keydown", (event) => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      const row = (event.target as HTMLElement).closest<HTMLElement>("[data-document-row]");
+      if (!row) return;
+      event.preventDefault();
+      openDocumentMenu(row, anchorPoint(row), true);
+      return;
+    }
     if (event.key !== "Enter" && event.key !== " ") return;
     const row = (event.target as HTMLElement).closest<HTMLElement>("[data-document-row]");
     if (!row?.dataset.documentId) return;

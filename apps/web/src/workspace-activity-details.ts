@@ -13,10 +13,23 @@
  * permanently empty. Calendar is a CUBI addition and follows the official tabs.
  */
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { loadAssignments, saveAssignment, type AssignmentRecord } from "./workspace-assignments.js";
+import { formatAssignedRate, loadAssignments, saveAssignment, type AssignmentRecord } from "./workspace-assignments.js";
+import { formatCostValue } from "./workspace-formats.js";
+import { DEFAULT_FORMATS, TIME_UNITS, type DisplayFormats } from "./workspace-presentation.js";
 import { EXPENSE_CATEGORIES, loadExpenses, saveExpense, type ExpenseRecord } from "./workspace-expenses.js";
+import type { WorkspaceIconName } from "./workspace-icons.js";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, loadIssues, saveIssue, type IssueRecord } from "./workspace-issues.js";
 import { loadActivitySteps, type ActivityStepRecord } from "./workspace-activity-steps.js";
+import {
+  codeCellText,
+  createActivityCodeDefinition,
+  loadActivityCodes,
+  loadCodeDictionary,
+  removeActivityCode,
+  saveActivityCode,
+  type ActivityCodeRow,
+  type P6CodeDefinitionRecord,
+} from "./workspace-codes.js";
 import {
   CONSTRAINT_TYPES,
   CONSTRAINT_TYPE_LABELS,
@@ -90,6 +103,122 @@ export const ACTIVITY_DETAILS_TABS: readonly ActivityTabLabel[] = [
 
 /** Tabs removed from the display set still have to be listed by Customize. */
 const OFFICIAL_ACTIVITY_TABS = ACTIVITY_DETAILS_TABS.filter((tab) => tab.id !== "calendar");
+
+/**
+ * Help pp.258/260, 215/216/218/802 and 251 document a column chooser per detail
+ * tab. `DETAIL_TAB_COLUMNS` is the single list the renderer and the chooser
+ * share, so a hidden column cannot drift from the dialog that hides it.
+ */
+export type DetailColumnTab = "steps" | "predecessors" | "successors" | "expenses";
+
+export type DetailColumnDefinition = { id: string; en: string; fa: string };
+
+export const DETAIL_TAB_COLUMNS: Readonly<Record<DetailColumnTab, readonly DetailColumnDefinition[]>> = Object.freeze({
+  steps: [
+    { id: "sequence", en: "Sequence", fa: "ترتیب" },
+    { id: "name", en: "Step Name", fa: "نام گام" },
+    { id: "weight", en: "Step Weight", fa: "وزن گام" },
+    { id: "start", en: "Start", fa: "شروع" },
+    { id: "finish", en: "Finish", fa: "پایان" },
+    { id: "udfs", en: "Step UDFs", fa: "فیلدهای سفارشی گام" },
+  ],
+  predecessors: [
+    { id: "project", en: "Project ID", fa: "شناسهٔ پروژه" },
+    { id: "wbs", en: "WBS", fa: "ساختار شکست" },
+    { id: "activityId", en: "Activity ID", fa: "شناسهٔ فعالیت" },
+    { id: "activityName", en: "Activity Name", fa: "نام فعالیت" },
+    { id: "type", en: "Relationship Type", fa: "نوع رابطه" },
+    { id: "lag", en: "Lag", fa: "وقفه" },
+    { id: "status", en: "Activity Status", fa: "وضعیت فعالیت" },
+    { id: "resource", en: "Primary Resource", fa: "منبع اصلی" },
+  ],
+  successors: [
+    { id: "project", en: "Project ID", fa: "شناسهٔ پروژه" },
+    { id: "wbs", en: "WBS", fa: "ساختار شکست" },
+    { id: "activityId", en: "Activity ID", fa: "شناسهٔ فعالیت" },
+    { id: "activityName", en: "Activity Name", fa: "نام فعالیت" },
+    { id: "type", en: "Relationship Type", fa: "نوع رابطه" },
+    { id: "lag", en: "Lag", fa: "وقفه" },
+    { id: "status", en: "Activity Status", fa: "وضعیت فعالیت" },
+    { id: "resource", en: "Primary Resource", fa: "منبع اصلی" },
+  ],
+  expenses: [
+    { id: "name", en: "Expense Item", fa: "قلم هزینه" },
+    { id: "costAccount", en: "Cost Account", fa: "حساب هزینه" },
+    { id: "category", en: "Expense Category", fa: "دستهٔ هزینه" },
+    { id: "accrual", en: "Accrual Type", fa: "نوع تعهد" },
+    { id: "planned", en: "Budgeted or Planned Cost", fa: "هزینهٔ بودجه‌ای" },
+    { id: "actual", en: "Actual Cost", fa: "هزینهٔ واقعی" },
+    { id: "remaining", en: "Remaining Cost", fa: "هزینهٔ باقی‌مانده" },
+    { id: "atCompletion", en: "At Completion Cost", fa: "هزینهٔ پایان کار" },
+    { id: "vendor", en: "Vendor", fa: "فروشنده" },
+    { id: "autoCompute", en: "Auto Compute Actuals", fa: "محاسبهٔ خودکار واقعی" },
+  ],
+});
+
+const DETAIL_COLUMN_COMMANDS: Readonly<Record<DetailColumnTab, { command: string; label: { en: string; fa: string } }>> = Object.freeze({
+  steps: { command: "customize-steps-columns", label: { en: "Customize Steps Columns…", fa: "تنظیم ستون‌های گام‌ها…" } },
+  predecessors: { command: "customize-predecessor-columns", label: { en: "Customize Predecessor Columns…", fa: "تنظیم ستون‌های پیش‌نیازها…" } },
+  successors: { command: "customize-successor-columns", label: { en: "Customize Successor Columns…", fa: "تنظیم ستون‌های پس‌نیازها…" } },
+  expenses: { command: "customize-expense-columns", label: { en: "Customize Expense Columns…", fa: "تنظیم ستون‌های هزینه‌ها…" } },
+});
+
+export const ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX = "cubi:activity-details-columns:v1:";
+
+export function isDetailColumnTab(id: string): id is DetailColumnTab {
+  return id === "steps" || id === "predecessors" || id === "successors" || id === "expenses";
+}
+
+/** Visible columns for a tab, in registry order; all columns when nothing is stored. */
+export function readDetailColumnVisibility(tab: DetailColumnTab, storage?: Storage): string[] {
+  const all = DETAIL_TAB_COLUMNS[tab].map((column) => column.id);
+  try {
+    const raw = (storage ?? window.localStorage).getItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}${tab}`);
+    if (!raw) return all;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return all;
+    const chosen = new Set(parsed.filter((value): value is string => typeof value === "string"));
+    const visible = all.filter((id) => chosen.has(id));
+    return visible.length ? visible : all;
+  } catch {
+    return all;
+  }
+}
+
+export function writeDetailColumnVisibility(tab: DetailColumnTab, ids: readonly string[], storage?: Storage): void {
+  try {
+    (storage ?? window.localStorage).setItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}${tab}`, JSON.stringify(ids));
+  } catch {
+    // Persisting the column choice is a convenience, never a requirement.
+  }
+}
+
+/** Menu rows for one tab: Customize Activity Details plus its column chooser. */
+export function activityDetailsContextCommands(tab: string | null): Array<{ command: string; label: { en: string; fa: string }; icon: WorkspaceIconName }> {
+  const items: Array<{ command: string; label: { en: string; fa: string }; icon: WorkspaceIconName }> = [
+    { command: "customize-details", label: { en: "Customize Activity Details…", fa: "تنظیم جزئیات فعالیت…" }, icon: "settings" },
+  ];
+  if (tab && isDetailColumnTab(tab)) {
+    items.push({ ...DETAIL_COLUMN_COMMANDS[tab], icon: "columns" });
+  }
+  return items;
+}
+
+export function renderColumnChooserBody(locale: string, tab: DetailColumnTab, selected: readonly string[]): string {
+  const chosen = new Set(selected);
+  const options = DETAIL_TAB_COLUMNS[tab]
+    .map((column) => `<li><label><input type="checkbox" data-column-option="${column.id}"${chosen.has(column.id) ? " checked" : ""}> ${esc(t(locale, column.en, column.fa))}</label></li>`)
+    .join("");
+  const title = DETAIL_COLUMN_COMMANDS[tab].label;
+  return `<h3 id="cp-details-columns-title">${esc(t(locale, title.en, title.fa))}</h3>
+    <ul class="cp-detail-columns">${options}</ul>
+    <footer>
+      <button type="button" class="cp-detail-action" data-columns-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
+      <button type="button" class="cp-detail-action" data-columns-cancel>${esc(t(locale, "Cancel", "انصراف"))}</button>
+      <button type="button" class="cp-detail-action" data-columns-ok>OK</button>
+    </footer>`;
+}
+
 
 const PROJECT_DETAILS_TABS: readonly TabLabel[] = [
   { id: "general", en: "General", fa: "عمومی" },
@@ -214,6 +343,10 @@ export type ActivityDetailsData = {
   constraints?: ActivityDetailsLoadState<ConstraintRecord>;
   /** Project document register, filtered to this activity's links. */
   documents?: ActivityDetailsLoadState<DocumentRecord>;
+  /** User-defined code values assigned to this activity, from the code dictionary. */
+  codes?: ActivityDetailsLoadState<ActivityCodeRow>;
+  /** The dictionary itself; only read when the pane can offer an assignment. */
+  codeDictionary?: ActivityDetailsLoadState<P6CodeDefinitionRecord>;
 };
 
 export type ActivityDetailsInput = {
@@ -240,6 +373,11 @@ export type ActivityDetailsInput = {
   state?: WorkspaceState;
   /** Display order from Customize Activity Details; defaults to all tabs. */
   visibleTabs?: readonly ActivityDetailsTabId[];
+  /**
+   * Format preferences from Edit > User Preferences. Only the display form uses
+   * them; every value stays the number the project service stored.
+   */
+  formats?: DisplayFormats;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -494,7 +632,8 @@ function lagText(value: string, unit: string): string {
 
 function relationshipRows(
   input: ActivityDetailsInput,
-  rows: Array<{ other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }>,
+  tab: "predecessors" | "successors",
+  rows: Array<{ id: string; recordRevision: number; other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }>,
 ): string {
   const locale = input.locale;
   const projectId = input.state?.context.project_id ?? input.projectName;
@@ -503,31 +642,50 @@ function relationshipRows(
     const node = input.state?.wbsNodes.find((item) => item.id === row.wbsId);
     return node?.localCode ?? cell(row, "wbs") ?? row.wbsId;
   };
+  const values = (row: { id: string; recordRevision: number; other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }): Record<string, string> => ({
+    project: projectId || "—",
+    wbs: wbsCode(row.other),
+    activityId: row.other?.code ?? "—",
+    activityName: row.other?.name ?? "—",
+    type: row.type,
+    lag: lagText(row.lag, row.unit),
+    status: cell(row.other ?? null, "status", "activity_status") || "—",
+    resource: cell(row.other ?? null, "primary_resource", "resource_name") || "—",
+  });
+  const visible = new Set(readDetailColumnVisibility(tab));
+  const columns = DETAIL_TAB_COLUMNS[tab].filter((column) => visible.has(column.id));
+  // Removal is the shell's own relationship command: the row names the link and
+  // its stored revision, so the delete goes through the same confirmation and
+  // the same `expected_revision` route the Gantt arrow menu and the Logic panel
+  // use, and the workspace reloads afterwards.
+  const removable = (row: { id: string; recordRevision: number }): boolean =>
+    input.canWrite === true && Boolean(row.id) && Number.isSafeInteger(row.recordRevision) && row.recordRevision >= 1;
+  const actionCell = (row: { id: string; recordRevision: number; other: WorkspaceActivityRow | undefined }): string => {
+    const parts = [
+      row.other ? `<button type="button" class="cp-detail-action" data-details-goto="${esc(row.other.id)}">${esc(t(locale, "Go To", "رفتن به"))}</button>` : "",
+      removable(row) ? `<button type="button" class="cp-detail-action" data-relationship-delete="${esc(row.id)}" data-relationship-revision="${row.recordRevision}">${esc(t(locale, "Remove", "حذف"))}</button>` : "",
+    ].filter(Boolean);
+    return parts.length ? parts.join(" ") : "—";
+  };
   const body = rows.length
-    ? rows.map((row) => `<tr>
-        <td>${esc(projectId || "—")}</td>
-        <td>${esc(wbsCode(row.other))}</td>
-        <td>${esc(row.other?.code ?? "—")}</td>
-        <td>${esc(row.other?.name ?? "—")}</td>
-        <td>${esc(row.type)}</td>
-        <td>${esc(lagText(row.lag, row.unit))}</td>
-        <td>${esc(cell(row.other ?? null, "status", "activity_status") || "—")}</td>
-        <td>${esc(cell(row.other ?? null, "primary_resource", "resource_name") || "—")}</td>
-        <td>${row.other ? `<button type="button" class="cp-detail-action" data-details-goto="${esc(row.other.id)}">${esc(t(locale, "Go To", "رفتن به"))}</button>` : "—"}</td>
-      </tr>`).join("")
-    : `<tr><td colspan="9" class="cp-detail-none">${esc(t(locale, "No relationships are loaded for this activity.", "برای این فعالیت رابطه‌ای بارگذاری نشده است."))}</td></tr>`;
+    ? rows.map((row) => {
+      const cells = values(row);
+      return `<tr>
+        ${columns.map((column) => `<td>${esc(cells[column.id] ?? "—")}</td>`).join("")}
+        <td>${actionCell(row)}</td>
+      </tr>`;
+    }).join("")
+    : `<tr><td colspan="${columns.length + 1}" class="cp-detail-none">${esc(t(locale, "No relationships are loaded for this activity.", "برای این فعالیت رابطه‌ای بارگذاری نشده است."))}</td></tr>`;
+  const removeReason = input.canWrite !== true
+    ? t(locale, "This details pane is read-only; the write service is not connected.", "این پنل فقط‌خواندنی است؛ سرویس نوشتن متصل نیست.")
+    : rows.length
+      ? t(locale, "Each relationship row above carries its own Remove, which asks before unlinking the dependency.", "هر سطر رابطه در بالا دکمهٔ حذف خود را دارد که پیش از قطع وابستگی تأیید می‌خواهد.")
+      : t(locale, "No relationship is loaded for this activity, so there is nothing to remove.", "هیچ رابطه‌ای برای این فعالیت بارگذاری نشده است؛ چیزی برای حذف نیست.");
   return `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>
-    <th>${esc(t(locale, "Project ID", "شناسهٔ پروژه"))}</th>
-    <th>${esc(t(locale, "WBS", "ساختار شکست"))}</th>
-    <th>${esc(t(locale, "Activity ID", "شناسهٔ فعالیت"))}</th>
-    <th>${esc(t(locale, "Activity Name", "نام فعالیت"))}</th>
-    <th>${esc(t(locale, "Relationship Type", "نوع رابطه"))}</th>
-    <th>${esc(t(locale, "Lag", "وقفه"))}</th>
-    <th>${esc(t(locale, "Activity Status", "وضعیت فعالیت"))}</th>
-    <th>${esc(t(locale, "Primary Resource", "منبع اصلی"))}</th>
+    ${columns.map((column) => `<th>${esc(t(locale, column.en, column.fa))}</th>`).join("")}
     <th>${esc(t(locale, "Action", "کنش"))}</th>
   </tr></thead><tbody>${body}</tbody></table></div>
-  ${controlBar(locale, `${disabledControl(locale, t(locale, "Assign", "تخصیص"), t(locale, "Relationship editing is available from the Relationships view; this details pane is read-only.", "ویرایش روابط از نمای روابط در دسترس است؛ این پنل فقط‌خواندنی است."))}${disabledControl(locale, t(locale, "Remove", "حذف"), t(locale, "Removing relationships from the details pane is not wired to the project service.", "حذف رابطه از پنل جزئیات به سرویس پروژه متصل نیست."))}`)}`;
+  ${controlBar(locale, `${disabledControl(locale, t(locale, "Assign", "تخصیص"), t(locale, "Relationship editing is available from the Relationships view; this details pane is read-only.", "ویرایش روابط از نمای روابط در دسترس است؛ این پنل فقط‌خواندنی است."))}${disabledControl(locale, t(locale, "Remove", "حذف"), removeReason)}`)}`;
 }
 
 function isActivityTab(id: string): id is ActivityDetailsTabId {
@@ -643,10 +801,10 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
   const byId = new Map(activities.map((row) => [row.id, row]));
   const predecessors = relationships
     .filter((link) => link.successorId === selectedActivityId)
-    .map((link) => ({ other: byId.get(link.predecessorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
+    .map((link) => ({ id: link.id, recordRevision: link.recordRevision, other: byId.get(link.predecessorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
   const successors = relationships
     .filter((link) => link.predecessorId === selectedActivityId)
-    .map((link) => ({ other: byId.get(link.successorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
+    .map((link) => ({ id: link.id, recordRevision: link.recordRevision, other: byId.get(link.successorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
   const item = (...keys: string[]): string => cell(activity, ...keys);
   const projectId = state?.context.project_id ?? projectName;
   const wbsLabel = activityWbsLabel(input, activity);
@@ -712,16 +870,19 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
     }
     case "resources": {
       const data = loadStateOf(input.data?.assignments);
+      const formats = input.formats ?? DEFAULT_FORMATS;
       const rows = data.records
         .filter((record) => record.activityId === activity?.id)
         .map((record) => [
           record.resourceId,
           record.roleId ?? "—",
-          record.unitsPerTime ?? "—",
+          formatAssignedRate(record, formats) ?? "—",
           record.units ?? "—",
           record.actualUnits ?? "—",
           record.remainingUnits ?? "—",
-          record.plannedCost ?? "—",
+          record.plannedCost === null
+            ? "—"
+            : formatCostValue(record.plannedCost, formats) ?? record.plannedCost,
         ]);
       const table = data.status === "loaded"
         ? gridTable(locale,
@@ -735,6 +896,9 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
             { name: "resourceId", label: t(locale, "Resource ID", "شناسهٔ منبع"), required: true },
             { name: "roleId", label: t(locale, "Role ID", "شناسهٔ نقش") },
             { name: "units", label: t(locale, "Budgeted units", "واحد بودجه‌ای"), placeholder: "0" },
+            { name: "unitsPerTime", label: t(locale, "Units/Time", "واحد در زمان"), placeholder: "8" },
+            { name: "unitsPerTimePeriod", label: t(locale, "Time Basis", "مبنای زمان"), options: [...TIME_UNITS] },
+            { name: "hoursPerUnitsTimePeriod", label: t(locale, "Hours per Time Period", "ساعت در هر دوره"), placeholder: "8" },
             { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
             { name: "currency", label: t(locale, "Currency", "ارز"), placeholder: "USD" },
             { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
@@ -751,23 +915,104 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         <p class="cp-detail-hint">${esc(t(locale, "Assignments are read from the project resource service and filtered by activity ID. The editor records a new assignment for this activity and reloads the authoritative list; it does not edit existing assignments or respect by role here.", "تخصیص‌ها از سرویس منابع پروژه خوانده و بر اساس شناسهٔ فعالیت فیلتر می‌شوند. ویرایشگر یک تخصیص جدید برای این فعالیت ثبت می‌کند و فهرست مرجع را دوباره بارگذاری می‌کند؛ تخصیص‌های موجود یا تخصیص بر اساس نقش را ویرایش نمی‌کند."))}</p>`;
     }
     case "predecessors":
-      return relationshipRows(input, predecessors);
+      return relationshipRows(input, "predecessors", predecessors);
     case "successors":
-      return relationshipRows(input, successors);
-    case "codes":
+      return relationshipRows(input, "successors", successors);
+    case "codes": {
+      const data = loadStateOf(input.data?.codes);
+      const dictionary = loadStateOf(input.data?.codeDictionary);
+      const display = (input.formats ?? DEFAULT_FORMATS).codeDisplay;
+      const rows = data.records.map((record) => [
+        record.codeName,
+        codeCellText(record, display),
+      ]);
+      // Help p.145 removes the code that is assigned to this activity, so the
+      // control names the exact pair it deletes instead of acting on a selection
+      // the table does not keep.
+      const removals = input.canWrite && data.records.length
+        ? `<div class="cp-detail-form-actions" data-details-code-removals>${data.records.map((record) => {
+          const key = `${record.codeId}::${record.valueId}`;
+          return `<button type="button" class="cp-detail-action" data-code-delete="${esc(key)}">${esc(t(locale, "Remove", "حذف"))}: ${esc(`${record.codeName} — ${codeCellText(record, display)}`)}</button>`;
+        }).join("")}</div>`
+        : "";
+      const choices = dictionary.records
+        .flatMap((code) => code.values.map((value) => ({
+          key: `${code.codeId}::${value.valueId}`,
+          label: `${code.name} — ${value.value}${value.description ? ` (${value.description})` : ""}`,
+        })))
+        .map((choice) => `<option value="${esc(choice.key)}">${esc(choice.label)}</option>`)
+        .join("");
+      const notice = loadNotice(locale, data, t(locale, "Activity codes have not been read from the project service yet.", "کدهای فعالیت هنوز از سرویس پروژه خوانده نشده‌اند."));
       return `<div class="cp-detail-grid">
         ${field(locale, t(locale, "Activity ID", "شناسهٔ فعالیت"), activity?.code ?? activity?.id ?? "")}
         ${field(locale, t(locale, "WBS code", "کد WBS"), wbsLabel)}
         ${field(locale, t(locale, "Project code", "کد پروژه"), projectId)}
       </div>
       ${gridTable(locale,
-        [t(locale, "Activity Code", "کد فعالیت"), t(locale, "Code Value", "مقدار کد"), t(locale, "Description", "توضیحات")],
-        [],
-        t(locale, "No activity code assignments are returned by the project read model.", "هیچ تخصیص کد فعالیتی توسط مدل خواندن پروژه برگردانده نشده است."))}
-      ${controlBar(locale, [
-        disabledControl(locale, t(locale, "Assign", "تخصیص"), notWritable),
-        disabledControl(locale, t(locale, "Remove", "حذف"), notWritable),
-      ].join(""))}`;
+        [
+          t(locale, "Activity Code", "کد فعالیت"),
+          display === "description"
+            ? t(locale, "Code Description", "توضیح کد")
+            : t(locale, "Code Value", "مقدار کد"),
+        ],
+        rows,
+        t(locale, "This activity has no code value assigned in the project dictionary.", "هیچ مقدار کدی برای این فعالیت در فرهنگ واژگان کد تخصیص نیافته است."))}
+      ${notice ?? ""}
+      ${removals}
+      ${input.canWrite
+        ? `<form class="cp-detail-form" data-details-form="code-definition" novalidate>
+          <div class="cp-detail-form-grid">
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</span>
+              <input name="codeId" required autocomplete="off" placeholder="DISCIPLINE">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "Code name", "نام کد"))}</span>
+              <input name="codeName" required autocomplete="off" placeholder="Discipline">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "First value ID", "شناسهٔ نخستین مقدار"))}</span>
+              <input name="valueId" required autocomplete="off" placeholder="CW">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "First value", "نخستین مقدار"))}</span>
+              <input name="value" required autocomplete="off" placeholder="CW">
+            </label>
+            <label class="cp-detail-form-field is-wide"><span>${esc(t(locale, "Value description (optional)", "توضیح مقدار (اختیاری)"))}</span>
+              <input name="valueDescription" autocomplete="off" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}">
+            </label>
+          </div>
+          <div class="cp-detail-form-actions">
+            <button type="submit" class="cp-detail-action">${esc(t(locale, "Define code", "تعریف کد"))}</button>
+            <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+          </div>
+        </form>`
+        : ""}
+      ${input.canWrite && dictionary.records.length
+        ? `<form class="cp-detail-form" data-details-form="codes" novalidate>
+          <div class="cp-detail-form-grid">
+            <label class="cp-detail-form-field is-wide"><span>${esc(t(locale, "Assign code value", "تخصیص مقدار کد"))}</span>
+              <select name="codeValue" required><option value="">${esc(t(locale, "Choose a code value", "انتخاب مقدار کد"))}</option>${choices}</select>
+            </label>
+          </div>
+          <div class="cp-detail-form-actions">
+            <button type="submit" class="cp-detail-action">${esc(t(locale, "Assign", "تخصیص"))}</button>
+            <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+          </div>
+        </form>`
+        : controlBar(locale, [
+          disabledControl(locale,
+            t(locale, "Assign", "تخصیص"),
+            !input.canWrite
+              ? notWritable
+              : t(locale, "The project has no code definitions to assign.", "پروژه هیچ تعریف کدی برای تخصیص ندارد.")),
+          disabledControl(locale, t(locale, "Remove", "حذف"), !input.canWrite
+            ? notWritable
+            : t(locale, "Assign a code value first; removal is offered on the rows this activity already carries.", "ابتدا یک مقدار کد تخصیص دهید؛ حذف روی سطرهایی پیشنهاد می‌شود که این فعالیت همین حالا دارد.")),
+        ].join(""))}
+      ${controlBar(locale, [reloadControl(locale, "codes")].join(""))}
+      <p class="cp-detail-hint">${esc(t(
+        locale,
+        "Rows come from the project code dictionary and its activity assignments. The value column prints the stored value or its description according to Edit > User Preferences > Application; the codes themselves are project data, not a display list.",
+        "سطرها از فرهنگ واژگان کد پروژه و تخصیص‌های فعالیتی آن خوانده می‌شوند. ستون مقدار، value یا توضیح آن را طبق Edit > User Preferences > Application نمایش می‌دهد؛ خودِ کدها دادهٔ پروژه‌اند، نه یک فهرست نمایشی.",
+      ))}</p>`;
+    }
     case "notebook": {
       const notes = activity && state
         ? listWorkspaceEntityComments({
@@ -798,19 +1043,25 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
     }
     case "steps": {
       const data = loadStateOf(input.data?.steps);
+      const visible = new Set(readDetailColumnVisibility("steps"));
+      const columns = DETAIL_TAB_COLUMNS.steps.filter((column) => visible.has(column.id));
+      const stepValue = (step: ActivityStepRecord): Record<string, string> => ({
+        sequence: String(step.sequence),
+        name: step.description,
+        weight: step.weight ?? "—",
+        start: step.startDate ?? "—",
+        finish: step.finishDate ?? "—",
+        udfs: Object.entries(step.udfValues).map(([key, value]) => `${key}=${value}`).join(", ") || "—",
+      });
       const rows = data.records
         .filter((step) => step.activityId === activity?.id)
-        .map((step) => [
-          String(step.sequence),
-          step.description,
-          step.weight ?? "—",
-          step.startDate ?? "—",
-          step.finishDate ?? "—",
-          Object.entries(step.udfValues).map(([key, value]) => `${key}=${value}`).join(", ") || "—",
-        ]);
+        .map((step) => {
+          const cells = stepValue(step);
+          return columns.map((column) => cells[column.id] ?? "—");
+        });
       const table = data.status === "loaded"
         ? gridTable(locale,
-          [t(locale, "Sequence", "ترتیب"), t(locale, "Step Name", "نام گام"), t(locale, "Step Weight", "وزن گام"), t(locale, "Start", "شروع"), t(locale, "Finish", "پایان"), t(locale, "Step UDFs", "فیلدهای سفارشی گام")],
+          columns.map((column) => t(locale, column.en, column.fa)),
           rows,
           t(locale, "No steps are stored for this activity.", "هیچ گامی برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Activity steps have not been read yet.", "گام‌های فعالیت هنوز خوانده نشده‌اند."));
@@ -833,13 +1084,20 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
       const source: readonly (DocumentRecord | WorkspaceDocument)[] =
         live?.status === "loaded" ? live.records : (state?.documents ?? []);
       const docs = source.filter((document) => document.linkedEntityRefs.some((ref) => links.has(ref)));
-      const rows = docs.map((document) => [
-        document.title,
-        document.status,
-        document.resourceType,
-        `R${document.revision}`,
-      ]);
-      const details = docs.map((document) => `<details class="cp-detail-document"><summary>${esc(document.title)}</summary><div class="cp-detail-grid">
+      // Help pp.318, 813: select the work product or document in the WPs & Docs
+      // tab, then click Details to display its fields. Rows carry their index so
+      // the Details command opens the matching block without re-reading data.
+      const headers = [t(locale, "Title", "عنوان"), t(locale, "Status Code", "کد وضعیت"), t(locale, "Type", "نوع"), t(locale, "Revision", "ویرایش")];
+      const body = docs.length
+        ? docs.map((document, index) => `<tr data-wps-doc-row data-wps-doc-index="${index}" tabindex="0" role="button" aria-selected="false">
+            <td>${esc(document.title)}</td>
+            <td>${esc(document.status)}</td>
+            <td>${esc(document.resourceType)}</td>
+            <td>${esc(`R${document.revision}`)}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="${headers.length}" class="cp-detail-none">${esc(t(locale, "No project document is linked to this activity. Project documents are managed on the Documents page.", "هیچ سند پروژه‌ای به این فعالیت پیوند ندارد. اسناد پروژه در صفحهٔ اسناد مدیریت می‌شوند."))}</td></tr>`;
+      const table = `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+      const details = docs.map((document, index) => `<details class="cp-detail-document" data-wps-doc-detail="${index}"><summary>${esc(document.title)}</summary><div class="cp-detail-grid">
           ${field(locale, t(locale, "Document ID", "شناسهٔ سند"), document.documentId)}
           ${field(locale, t(locale, "Type", "نوع"), document.resourceType)}
           ${field(locale, t(locale, "Status", "وضعیت"), document.status)}
@@ -847,36 +1105,40 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           ${field(locale, t(locale, "Content hash", "هش محتوا"), document.contentHash)}
         </div></details>`).join("");
       return `${liveNotice ?? ""}
-        ${gridTable(locale,
-        [t(locale, "Title", "عنوان"), t(locale, "Status Code", "کد وضعیت"), t(locale, "Type", "نوع"), t(locale, "Revision", "ویرایش")],
-        rows,
-        t(locale, "No project document is linked to this activity. Project documents are managed on the Documents page.", "هیچ سند پروژه‌ای به این فعالیت پیوند ندارد. اسناد پروژه در صفحهٔ اسناد مدیریت می‌شوند."))}
+        ${table}
         ${details}
         <p class="cp-detail-hint">${esc(t(locale, "Uploading, downloading and verifying file bytes happen on the Documents page; this tab shows the same authoritative linked records.", "بارگذاری، دانلود و تأیید بایت‌های فایل در صفحهٔ اسناد انجام می‌شود؛ این زبانه همان رکوردهای پیوندشدهٔ مرجع را نشان می‌دهد."))}</p>
         ${controlBar(locale, [
+          `<button type="button" class="cp-detail-action" data-wps-doc-details disabled title="${esc(t(locale, "Select a work product or document first.", "ابتدا یک محصول کاری یا سند انتخاب کنید."))}">${esc(t(locale, "Details", "جزئیات"))}</button>`,
           disabledControl(locale, t(locale, "Assign", "تخصیص"), notWritable),
           disabledControl(locale, t(locale, "Remove", "حذف"), notWritable),
         ].join(""))}`;
     }
     case "expenses": {
       const data = loadStateOf(input.data?.expenses);
+      const visible = new Set(readDetailColumnVisibility("expenses"));
+      const columns = DETAIL_TAB_COLUMNS.expenses.filter((column) => visible.has(column.id));
+      const expenseValue = (record: ExpenseRecord): Record<string, string> => ({
+        name: record.name,
+        costAccount: record.costAccountId ?? "—",
+        category: record.category,
+        accrual: record.accrualType ?? "—",
+        planned: record.plannedCost ?? "—",
+        actual: record.actualCost ?? "—",
+        remaining: record.remainingCost ?? "—",
+        atCompletion: "—",
+        vendor: "—",
+        autoCompute: "—",
+      });
       const rows = data.records
         .filter((record) => !record.activityId || record.activityId === activity?.id)
-        .map((record) => [
-          record.name,
-          record.costAccountId ?? "—",
-          record.category,
-          record.accrualType ?? "—",
-          record.plannedCost ?? "—",
-          record.actualCost ?? "—",
-          record.remainingCost ?? "—",
-          "—",
-          "—",
-          "—",
-        ]);
+        .map((record) => {
+          const cells = expenseValue(record);
+          return columns.map((column) => cells[column.id] ?? "—");
+        });
       const table = data.status === "loaded"
         ? gridTable(locale,
-          [t(locale, "Expense Item", "قلم هزینه"), t(locale, "Cost Account", "حساب هزینه"), t(locale, "Expense Category", "دستهٔ هزینه"), t(locale, "Accrual Type", "نوع تعهد"), t(locale, "Budgeted or Planned Cost", "هزینهٔ بودجه‌ای"), t(locale, "Actual Cost", "هزینهٔ واقعی"), t(locale, "Remaining Cost", "هزینهٔ باقی‌مانده"), t(locale, "At Completion Cost", "هزینهٔ پایان کار"), t(locale, "Vendor", "فروشنده"), t(locale, "Auto Compute Actuals", "محاسبهٔ خودکار واقعی")],
+          columns.map((column) => t(locale, column.en, column.fa)),
           rows,
           t(locale, "No expense records are stored for this activity.", "هیچ رکورد هزینه‌ای برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Activity expenses have not been read yet.", "هزینه‌های فعالیت هنوز خوانده نشده‌اند."));
@@ -952,8 +1214,8 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         <p class="cp-detail-hint">${esc(t(locale, "Unit and cost summaries are calculated by the shared core; missing values stay empty instead of being estimated.", "خلاصهٔ واحدها و هزینه‌ها توسط هستهٔ مشترک محاسبه می‌شود؛ مقادیر ناموجود به‌جای برآورد خالی می‌مانند."))}</p>`;
     }
     case "relationships":
-      return `${section(t(locale, "Predecessors", "پیش‌نیازها"), relationshipRows(input, predecessors))}
-        ${section(t(locale, "Successors", "پس‌نیازها"), relationshipRows(input, successors))}
+      return `${section(t(locale, "Predecessors", "پیش‌نیازها"), relationshipRows(input, "predecessors", predecessors))}
+        ${section(t(locale, "Successors", "پس‌نیازها"), relationshipRows(input, "successors", successors))}
         ${gantt ? `<div class="cp-detail-grid">${field(locale, t(locale, "Gantt start", "شروع گانت"), gantt.start)}${field(locale, t(locale, "Gantt finish", "پایان گانت"), gantt.finish)}${field(locale, t(locale, "Gantt progress", "پیشرفت گانت"), `${gantt.progressPercent}%`)}</div>` : ""}`;
     case "issues": {
       const data = loadStateOf(input.data?.issues);
@@ -1494,6 +1756,10 @@ function customizeDialogBody(locale: string, state: CustomizeState): string {
     </footer>`;
 }
 
+function renderColumnsDialog(locale: string): string {
+  return `<dialog class="cp-activity-details-options cp-details-customize" data-details-columns-dialog aria-labelledby="cp-details-columns-title" dir="${locale === "fa" ? "rtl" : "ltr"}"><div data-columns-dialog-body></div></dialog>`;
+}
+
 function renderCustomizeDialog(locale: string, display: readonly ActivityDetailsTabId[]): string {
   return `<dialog class="cp-activity-details-options cp-details-customize" data-details-customize-dialog aria-labelledby="cp-details-customize-title" dir="${locale === "fa" ? "rtl" : "ltr"}">${customizeDialogBody(locale, {
     display: [...display],
@@ -1541,7 +1807,8 @@ export function renderActivityDetailsPanel(input: ActivityDetailsInput): string 
     ${tabs.map((tab) => `<div class="cp-detail-panel" role="tabpanel" data-detail-panel="${tab.id}"${tab.id === active ? "" : " hidden"}>
       ${tab.id === active ? activeBody(tab.id, input) : ""}
     </div>`).join("")}
-    ${activityMode ? renderCustomizeDialog(locale, visibleActivityTabIds(input)) : ""}`;
+    ${activityMode ? renderCustomizeDialog(locale, visibleActivityTabIds(input)) : ""}
+    ${activityMode ? renderColumnsDialog(locale) : ""}`;
 }
 
 /**
@@ -1666,7 +1933,11 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
   const context = input.state?.context;
   if (!transport || !context) return {};
   const registry = input.registryVersion ?? P6_FIELD_REGISTRY_VERSION;
-  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints] = await Promise.all([
+  // Codes are assigned by the activity id the project service stores; the grid
+  // row can carry a display code as well, so both are offered to the join.
+  const row = input.activities.find((item) => item.id === activityId) ?? null;
+  const codeOwners = [activityId, row?.code ?? ""].filter((id) => id.trim() !== "");
+  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary] = await Promise.all([
     loadAssignments(transport, context).then(resultState),
     loadExpenses(transport, context, { activityId }).then(resultState),
     loadIssues(transport, context).then(resultState),
@@ -1683,8 +1954,14 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
     readProgressHistory(transport, context, activityId),
     loadDocuments(transport, context).then(resultState),
     loadConstraints(transport, context).then(resultState),
+    loadActivityCodes(transport, context, codeOwners).then(resultState),
+    // The dictionary is only listed for the Assign editor, so a read-only role
+    // does not pay for a request whose control it cannot use.
+    input.canWrite
+      ? loadCodeDictionary(transport, context).then(resultState)
+      : Promise.resolve({ status: "idle", records: [], errorCode: null } as ActivityDetailsLoadState<P6CodeDefinitionRecord>),
   ]);
-  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints };
+  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary };
 }
 
 function detailsDataKey(input: ActivityDetailsInput): string | null {
@@ -1697,8 +1974,10 @@ function redrawDetailsPanel(host: HTMLElement): void {
   const runtime = detailsRuntime.get(host);
   if (!runtime) return;
   const openDialog = host.querySelector<HTMLDialogElement>("[data-details-customize-dialog][open]");
-  // A background read must never discard an in-progress Customize Tabs edit.
-  if (openDialog) return;
+  const openColumns = host.querySelector<HTMLDialogElement>("[data-details-columns-dialog][open]");
+  // A background read must never discard an in-progress Customize Tabs or
+  // column-choice edit.
+  if (openDialog || openColumns) return;
   host.innerHTML = renderActivityDetailsPanel(runtime.input);
 }
 
@@ -1829,6 +2108,47 @@ export function enhanceActivityDetails(
     if (keepOpen) openDialog();
   };
 
+  let columnsTab: DetailColumnTab = "steps";
+  let columnsSelection = new Set<string>();
+
+  const columnsDialogFor = (): HTMLDialogElement | null =>
+    host.querySelector<HTMLDialogElement>("[data-details-columns-dialog]");
+
+  const syncColumnsOk = (): void => {
+    const ok = columnsDialogFor()?.querySelector<HTMLButtonElement>("[data-columns-ok]");
+    if (ok) ok.disabled = columnsSelection.size === 0;
+  };
+
+  const redrawColumnsDialog = (): void => {
+    const runtime = detailsRuntime.get(host);
+    const body = columnsDialogFor()?.querySelector<HTMLElement>("[data-columns-dialog-body]");
+    if (!runtime || !body) return;
+    body.innerHTML = renderColumnChooserBody(runtime.input.locale, columnsTab, [...columnsSelection]);
+    syncColumnsOk();
+  };
+
+  const openColumnsDialog = (tab: DetailColumnTab): void => {
+    const dialog = columnsDialogFor();
+    if (!dialog) return;
+    columnsTab = tab;
+    columnsSelection = new Set(readDetailColumnVisibility(tab));
+    redrawColumnsDialog();
+    if (!dialog.open) dialog.showModal?.();
+  };
+
+  const closeColumnsDialog = (): void => {
+    const dialog = columnsDialogFor();
+    if (dialog?.open) dialog.close();
+  };
+
+  const applyColumns = (): void => {
+    const runtime = detailsRuntime.get(host);
+    if (!runtime || columnsSelection.size === 0) return;
+    writeDetailColumnVisibility(columnsTab, [...columnsSelection]);
+    closeColumnsDialog();
+    host.innerHTML = renderActivityDetailsPanel(runtime.input);
+  };
+
   const moveDisplay = (offset: number): void => {
     const state = customize();
     if (!state.selectedDisplay) return;
@@ -1939,6 +2259,9 @@ export function enhanceActivityDetails(
           calendarId: null,
           calendarVersion: null,
           note: optional("note"),
+          unitsPerTime: optional("unitsPerTime"),
+          unitsPerTimePeriod: optional("unitsPerTimePeriod"),
+          hoursPerUnitsTimePeriod: optional("hoursPerUnitsTimePeriod"),
         });
         await finish(saved.ok ? null : saved.error.code);
         return;
@@ -1959,6 +2282,29 @@ export function enhanceActivityDetails(
           currency: value("currency"),
           note: optional("note"),
         });
+        await finish(saved.ok ? null : saved.error.code);
+        return;
+      }
+      if (kind === "code-definition") {
+        // Help pp.23-26: a project activity code starts with its first value.
+        // The service owns uniqueness; the reload below only reports the row
+        // after the dictionary read returns it.
+        const saved = await createActivityCodeDefinition(transport, context, {
+          codeId: value("codeId"),
+          name: value("codeName"),
+          subjectArea: "ACTIVITY",
+          valueId: value("valueId"),
+          value: value("value"),
+          description: value("valueDescription"),
+        });
+        await finish(saved.ok ? null : saved.error.code);
+        return;
+      }
+      if (kind === "codes") {
+        // The select carries the pair the dictionary stores, so the pane cannot
+        // assign a value that belongs to a different code.
+        const [codeId, valueId] = value("codeValue").split("::");
+        const saved = await saveActivityCode(transport, context, { codeId, valueId, ownerId: activityId });
         await finish(saved.ok ? null : saved.error.code);
         return;
       }
@@ -1991,6 +2337,40 @@ export function enhanceActivityDetails(
     const onSelectActivity = runtime.onSelect;
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
+
+    // Help pp.318, 813: select the row, then click Details. Selection is
+    // presentation-only here; the Details command reveals the authoritative
+    // fields already rendered under the table.
+    const docRow = target.closest<HTMLElement>("[data-wps-doc-row]");
+    if (docRow) {
+      const index = docRow.dataset.wpsDocIndex ?? "";
+      docRow.closest("tbody")?.querySelectorAll<HTMLElement>("[data-wps-doc-row]").forEach((row) => {
+        const selected = row === docRow;
+        row.classList.toggle("is-selected", selected);
+        row.setAttribute("aria-selected", selected ? "true" : "false");
+      });
+      const detailsButton = docRow
+        .closest<HTMLElement>("[data-detail-panel]")
+        ?.querySelector<HTMLButtonElement>("[data-wps-doc-details]");
+      if (detailsButton && index) {
+        detailsButton.disabled = false;
+        detailsButton.dataset.wpsDocSelected = index;
+        detailsButton.removeAttribute("title");
+      }
+      return;
+    }
+
+    const docDetails = target.closest<HTMLButtonElement>("[data-wps-doc-details]");
+    if (docDetails && !docDetails.disabled) {
+      const panel = docDetails.closest<HTMLElement>("[data-detail-panel]");
+      const index = docDetails.dataset.wpsDocSelected;
+      const block = index ? panel?.querySelector<HTMLDetailsElement>(`[data-wps-doc-detail="${index}"]`) : null;
+      if (!block) return;
+      block.open = true;
+      block.scrollIntoView?.({ block: "nearest" });
+      block.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+      return;
+    }
 
     const refresh = target.closest<HTMLElement>("[data-details-refresh]");
     if (refresh?.dataset.detailsRefresh) {
@@ -2026,6 +2406,37 @@ export function enhanceActivityDetails(
           removeConstraint.textContent = result.error.code;
           return;
         }
+        detailsDataCache.delete(key);
+        await loadDetailsInto(host, key, activityId, true);
+      })();
+      return;
+    }
+
+    const removeCode = target.closest<HTMLButtonElement>("[data-code-delete]");
+    if (removeCode?.dataset.codeDelete) {
+      const transport = input.transport;
+      const context = input.state?.context;
+      const activityId = input.selectedActivityId;
+      const key = detailsDataKey(input);
+      if (!transport || !context || !activityId || !key) return;
+      const [codeId, valueId] = removeCode.dataset.codeDelete.split("::");
+      if (!codeId || !valueId) return;
+      removeCode.disabled = true;
+      void (async () => {
+        const result = await removeActivityCode(transport, context, { codeId, valueId, ownerId: activityId });
+        if (!result.ok) {
+          removeCode.disabled = false;
+          removeCode.textContent = result.error.code;
+          return;
+        }
+        if (!result.data.removed) {
+          removeCode.disabled = false;
+          removeCode.textContent = "P6_CODE_ASSIGNMENT_NOT_FOUND";
+          return;
+        }
+        // The pane reloads the authoritative assignment read rather than splicing
+        // the row out locally, so a removal the service did not apply cannot look
+        // like a success in the table.
         detailsDataCache.delete(key);
         await loadDetailsInto(host, key, activityId, true);
       })();
@@ -2144,10 +2555,25 @@ export function enhanceActivityDetails(
     }
   });
 
-  const openDetailsContextMenu = (x: number, y: number, anchor: HTMLElement | null, focusFirst = true): void => {
+  const contextTabFor = (target: HTMLElement | null): string | null => {
+    const panel = target?.closest<HTMLElement>("[data-detail-panel]");
+    const button = target?.closest<HTMLElement>("[data-detail-tab]");
+    return panel?.dataset.detailPanel ?? button?.dataset.detailTab ?? null;
+  };
+
+  const openDetailsContextMenu = (x: number, y: number, anchor: HTMLElement | null, tab: string | null, focusFirst = true): void => {
     const runtime = detailsRuntime.get(host);
     if (!runtime) return;
     const locale = runtime.input.locale;
+    const commandTab = (command: string): DetailColumnTab | null => {
+      switch (command) {
+        case "customize-steps-columns": return "steps";
+        case "customize-predecessor-columns": return "predecessors";
+        case "customize-successor-columns": return "successors";
+        case "customize-expense-columns": return "expenses";
+        default: return null;
+      }
+    };
     openContextMenu({
       x,
       y,
@@ -2156,18 +2582,46 @@ export function enhanceActivityDetails(
       kind: "activity-details",
       label: t(locale, "Activity Details", "جزئیات فعالیت"),
       direction: locale === "fa" ? "rtl" : "ltr",
-      items: [
-        {
-          command: "customize-details",
-          label: t(locale, "Customize Activity Details…", "تنظیم جزئیات فعالیت…"),
-          icon: "settings",
-        },
-      ],
+      items: activityDetailsContextCommands(tab).map((item) => ({
+        command: item.command,
+        label: t(locale, item.label.en, item.label.fa),
+        icon: item.icon,
+      })),
       onCommand: (command) => {
-        if (command === "customize-details") openDialog();
+        if (command === "customize-details") {
+          openDialog();
+          return;
+        }
+        const columnTab = commandTab(command);
+        if (columnTab) openColumnsDialog(columnTab);
       },
     });
   };
+
+  host.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.closest("[data-columns-default]")) {
+      columnsSelection = new Set(DETAIL_TAB_COLUMNS[columnsTab].map((column) => column.id));
+      redrawColumnsDialog();
+      return;
+    }
+    if (target.closest("[data-columns-cancel]")) {
+      closeColumnsDialog();
+      return;
+    }
+    if (target.closest("[data-columns-ok]")) {
+      applyColumns();
+    }
+  });
+
+  host.addEventListener("change", (event) => {
+    const option = (event.target as HTMLElement | null)?.closest<HTMLInputElement>("[data-column-option]");
+    if (!option?.dataset.columnOption) return;
+    if (option.checked) columnsSelection.add(option.dataset.columnOption);
+    else columnsSelection.delete(option.dataset.columnOption);
+    syncColumnsOk();
+  });
 
   // Version 26 documents right-clicking the Activity Details tab area to open
   // Customize Activity Details. The menu is a viewport portal so it appears at
@@ -2177,17 +2631,25 @@ export function enhanceActivityDetails(
     if (!target || typeof target.closest !== "function") return;
     if (target.closest("[data-details-customize-dialog]")) return;
     event.preventDefault();
-    openDetailsContextMenu(event.clientX, event.clientY, target.closest<HTMLElement>("[data-detail-tab]") ?? host, false);
+    openDetailsContextMenu(event.clientX, event.clientY, target.closest<HTMLElement>("[data-detail-tab]") ?? host, contextTabFor(target), false);
   });
 
   host.addEventListener("keydown", (event) => {
-    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
+    if (event.key === "Enter" || event.key === " ") {
+      const row = target.closest<HTMLElement>("[data-wps-doc-row]");
+      if (row) {
+        event.preventDefault();
+        row.click();
+        return;
+      }
+    }
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
     if (target.closest("[data-details-customize-dialog]")) return;
     event.preventDefault();
     const anchor = target.closest<HTMLElement>("[data-detail-tab], .cp-details-head") ?? host;
     const point = anchorPoint(anchor);
-    openDetailsContextMenu(point.x, point.y, anchor);
+    openDetailsContextMenu(point.x, point.y, anchor, contextTabFor(target));
   });
 }

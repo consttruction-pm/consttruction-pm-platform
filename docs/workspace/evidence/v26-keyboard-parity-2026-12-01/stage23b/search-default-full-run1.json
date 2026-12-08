@@ -1,0 +1,264 @@
+{
+  "locale": "fa",
+  "tag": "p1-default",
+  "dialog_open": true,
+  "dialog_via": "f1",
+  "default_rows": [
+    "shortcut.new",
+    "shortcut.open",
+    "shortcut.close-window",
+    "shortcut.print",
+    "shortcut.save-layout",
+    "shortcut.refresh",
+    "shortcut.help",
+    "shortcut.about",
+    "shortcut.window.schedule",
+    "shortcut.window.project",
+    "shortcut.undo",
+    "shortcut.redo",
+    "shortcut.cut",
+    "shortcut.copy",
+    "shortcut.paste",
+    "shortcut.delete",
+    "shortcut.insert",
+    "shortcut.find",
+    "shortcut.select-all",
+    "shortcut.find-next",
+    "shortcut.refresh-ctrl-r",
+    "shortcut.schedule",
+    "shortcut.schedule-options",
+    "shortcut.leveling",
+    "shortcut.commit",
+    "shortcut.expand-all",
+    "shortcut.collapse-all"
+  ],
+  "queries": [
+    {
+      "query": "save",
+      "visible_count": 0,
+      "ids": [],
+      "sample": [],
+      "status": null
+    },
+    {
+      "query": "ذخیره",
+      "visible_count": 1,
+      "ids": [
+        "shortcut.save-layout"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.save-layout",
+          "keys": "Ctrl+S",
+          "label": "ذخیرهٔ چیدمان",
+          "unavailable": false
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "ctrl+s",
+      "visible_count": 1,
+      "ids": [
+        "shortcut.save-layout"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.save-layout",
+          "keys": "Ctrl+S",
+          "label": "ذخیرهٔ چیدمان",
+          "unavailable": false
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "Ctrl+S",
+      "visible_count": 1,
+      "ids": [
+        "shortcut.save-layout"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.save-layout",
+          "keys": "Ctrl+S",
+          "label": "ذخیرهٔ چیدمان",
+          "unavailable": false
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "f9",
+      "visible_count": 2,
+      "ids": [
+        "shortcut.schedule",
+        "shortcut.schedule-options"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.schedule",
+          "keys": "F9",
+          "label": "زمان‌بندی فعالیت‌ها",
+          "unavailable": false
+        },
+        {
+          "id": "shortcut.schedule-options",
+          "keys": "Shift+F9",
+          "label": "تنظیمات زمان‌بندی",
+          "unavailable": false
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "schedule",
+      "visible_count": 0,
+      "ids": [],
+      "sample": [],
+      "status": null
+    },
+    {
+      "query": "زمان",
+      "visible_count": 2,
+      "ids": [
+        "shortcut.schedule",
+        "shortcut.schedule-options"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.schedule",
+          "keys": "F9",
+          "label": "زمان‌بندی فعالیت‌ها",
+          "unavailable": false
+        },
+        {
+          "id": "shortcut.schedule-options",
+          "keys": "Shift+F9",
+          "label": "تنظیمات زمان‌بندی",
+          "unavailable": false
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "layout",
+      "visible_count": 0,
+      "ids": [],
+      "sample": [],
+      "status": null
+    },
+    {
+      "query": "چیدمان",
+      "visible_count": 3,
+      "ids": [
+        "shortcut.save-layout",
+        "shortcut.undo",
+        "shortcut.redo"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.save-layout",
+          "keys": "Ctrl+S",
+          "label": "ذخیرهٔ چیدمان",
+          "unavailable": false
+        },
+        {
+          "id": "shortcut.undo",
+          "keys": "Ctrl+Z",
+          "label": "بازگردانی تغییر چیدمان",
+          "unavailable": false
+        },
+        {
+          "id": "shortcut.redo",
+          "keys": "Ctrl+Y",
+          "label": "اعمال دوبارهٔ تغییر چیدمان",
+          "unavailable": true
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "print",
+      "visible_count": 0,
+      "ids": [],
+      "sample": [],
+      "status": null
+    },
+    {
+      "query": "چاپ",
+      "visible_count": 1,
+      "ids": [
+        "shortcut.print"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.print",
+          "keys": "Ctrl+P",
+          "label": "چاپ",
+          "unavailable": false
+        }
+      ],
+      "status": null
+    },
+    {
+      "query": "find",
+      "visible_count": 0,
+      "ids": [],
+      "sample": [],
+      "status": null
+    },
+    {
+      "query": "یافتن",
+      "visible_count": 2,
+      "ids": [
+        "shortcut.find",
+        "shortcut.find-next"
+      ],
+      "sample": [
+        {
+          "id": "shortcut.find",
+          "keys": "Ctrl+F",
+          "label": "یافتن فعالیت‌ها",
+          "unavailable": false
+        },
+        {
+          "id": "shortcut.find-next",
+          "keys": "F3",
+          "label": "یافتن مورد بعدی",
+          "unavailable": true
+        }
+      ],
+      "status": null
+    }
+  ],
+  "restored_rows": [
+    "shortcut.new",
+    "shortcut.open",
+    "shortcut.close-window",
+    "shortcut.print",
+    "shortcut.save-layout",
+    "shortcut.refresh",
+    "shortcut.help",
+    "shortcut.about",
+    "shortcut.window.schedule",
+    "shortcut.window.project",
+    "shortcut.undo",
+    "shortcut.redo",
+    "shortcut.cut",
+    "shortcut.copy",
+    "shortcut.paste",
+    "shortcut.delete",
+    "shortcut.insert",
+    "shortcut.find",
+    "shortcut.select-all",
+    "shortcut.find-next",
+    "shortcut.refresh-ctrl-r",
+    "shortcut.schedule",
+    "shortcut.schedule-options",
+    "shortcut.leveling",
+    "shortcut.commit",
+    "shortcut.expand-all",
+    "shortcut.collapse-all"
+  ]
+}

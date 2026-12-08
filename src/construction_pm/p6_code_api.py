@@ -14,6 +14,10 @@ from .p6_code_repository import (
     P6CodeApplicationService,
     P6CodeDefinition,
 )
+from .p6_data_limits import (
+    P6DataLimitPolicy,
+    limits_or_defaults as data_limits_for,
+)
 from .p6_code_assignment_repository import (
     P6CodeAssignment,
     P6CodeAssignmentApplicationService,
@@ -91,6 +95,8 @@ class P6CodeAPI:
 
     service: P6CodeApplicationService
     authorization_policy: AuthorizationPolicy
+    # G57530-01 §4 p. 39: Maximum activity codes per project.
+    data_limits: P6DataLimitPolicy | None = None
 
     def create(
         self,
@@ -100,6 +106,27 @@ class P6CodeAPI:
     ) -> dict[str, Any]:
         _require_scope(definition.scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        # "Maximum activity codes per project: Specify the maximum number of activity
+        # codes for projects. Valid values are 0-500" (G57535-02 p. 566). The tab counts
+        # codes, so a code is one definition and the measure is the definitions this
+        # project already carries plus the one being added; editing a code that exists
+        # does not add one. Subject areas are stored with inconsistent capitalisation
+        # ("activity", "Activity", "ACTIVITY"), so the comparison is case-folded, and
+        # only the activity area has a per-project ceiling on the tab.
+        subject = definition.subject_area.strip().lower()
+        existing = self.service.read(definition.scope, definition.code_id)
+        if subject == "activity" and existing is None:
+            total = 1 + sum(
+                1
+                for item in self.service.list(definition.scope)
+                if item.subject_area.strip().lower() == "activity"
+            )
+            data_limits_for(
+                self.data_limits,
+                definition.scope.tenant_id,
+                definition.scope.project_id,
+                actor_roles=auth_context.roles,
+            ).check_count("activity_codes_per_project", total)
         return _code_dto(self.service.save(definition))
 
     def get(
@@ -175,6 +202,38 @@ class P6CodeAssignmentAPI:
             _assignment_dto(item)
             for item in self.service.list(scope, owner_type=owner_type, owner_id=owner_id)
         )
+
+    def delete(
+        self,
+        scope: BackendScope,
+        code_id: str,
+        value_id: str,
+        owner_type: str,
+        owner_id: str,
+        *,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Remove one code value from one owner (Help v26 p.145 "Remove activity codes").
+
+        The write needs the same PROJECT_WRITE privilege as the assignment itself,
+        and the result reports the exact key that was removed so a client can
+        confirm its own row disappeared instead of trusting a bare 200.
+        """
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        removed = self.service.delete(scope, code_id, value_id, owner_type, owner_id)
+        return {
+            "contract_version": P6_CODE_ASSIGNMENT_API_VERSION,
+            "kind": "p6_code_assignment_removal",
+            "scope": _scope_dto(scope),
+            "removed": removed,
+            "assignment": {
+                "code_id": code_id,
+                "value_id": value_id,
+                "owner_type": owner_type,
+                "owner_id": owner_id,
+            },
+        }
 
 
 __all__ = [

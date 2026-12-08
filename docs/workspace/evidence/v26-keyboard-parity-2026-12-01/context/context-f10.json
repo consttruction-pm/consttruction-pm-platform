@@ -1,0 +1,13 @@
+[
+  {
+    "row": "K119",
+    "sequence": "F10",
+    "help_command": "Commit Changes",
+    "precondition": "cell editor opened",
+    "editor_open": "BODY||پوسته وب · محیط کار احراز هویت‌شدهEnglis",
+    "page_saw_keydown": true,
+    "shell_prevented_default": false,
+    "changes": [],
+    "api_writes": []
+  }
+]

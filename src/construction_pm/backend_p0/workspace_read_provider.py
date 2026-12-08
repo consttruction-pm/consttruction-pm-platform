@@ -38,6 +38,7 @@ from construction_pm.relationship_master_repository import (
     RelationshipMasterRepository,
     RelationshipPersistenceError,
 )
+from construction_pm.scheduling.time_duration import DurationUnit
 from construction_pm.wbs_master_repository import (
     PercentCompleteTechnique,
     WBSMaster,
@@ -97,11 +98,14 @@ _DATA_TYPE_MAP: dict[P6FieldType, str] = {
 }
 
 _FALLBACK_COLUMNS: tuple[dict[str, object], ...] = (
-    {"id": "activity_id", "label": "Activity ID", "data_type": "text", "editable": False, "formula": None, "width": 130},
-    {"id": "activity_name", "label": "Activity Name", "data_type": "text", "editable": False, "formula": None, "width": 260},
-    {"id": "start", "label": "Start", "data_type": "date", "editable": False, "formula": None, "width": 120},
-    {"id": "finish", "label": "Finish", "data_type": "date", "editable": False, "formula": None, "width": 120},
-    {"id": "duration", "label": "Duration", "data_type": "duration", "editable": False, "formula": None, "width": 110},
+    # The fallback set has no field-registry row behind it. Only the duration
+    # column states its unit family, using the same registry vocabulary, so the
+    # Time Units preference can reach it; the rest carry no hint.
+    {"id": "activity_id", "label": "Activity ID", "data_type": "text", "unit": None, "editable": False, "formula": None, "width": 130},
+    {"id": "activity_name", "label": "Activity Name", "data_type": "text", "unit": None, "editable": False, "formula": None, "width": 260},
+    {"id": "start", "label": "Start", "data_type": "date", "unit": None, "editable": False, "formula": None, "width": 120},
+    {"id": "finish", "label": "Finish", "data_type": "date", "unit": None, "editable": False, "formula": None, "width": 120},
+    {"id": "duration", "label": "Duration", "data_type": "duration", "unit": "working-time", "editable": False, "formula": None, "width": 110},
 )
 
 
@@ -418,14 +422,20 @@ def _column_from_layout(
         label = column.label or column.field_id
         data_type = "text"
         editable = False
+        unit = None
     else:
         label = column.label or definition.display_name
         data_type = _DATA_TYPE_MAP.get(definition.data_type, "text")
         editable = bool(definition.writable and not definition.computed)
+        # Help "Define how to display time information" and "Select a view
+        # currency" only apply to the columns the registry types as time,
+        # currency or percent; the unit hint is registry data, never a guess.
+        unit = definition.unit
     return {
         "id": column.field_id,
         "label": label,
         "data_type": data_type,
+        "unit": unit,
         "editable": editable,
         "formula": None if formula_record is None else formula_record.definition.expression,
         "width": column.width,
@@ -437,6 +447,7 @@ def _column_from_field(definition, order: int) -> dict[str, object]:
         "id": definition.field_id,
         "label": definition.display_name,
         "data_type": _DATA_TYPE_MAP.get(definition.data_type, "text"),
+        "unit": getattr(definition, "unit", None),
         "editable": bool(definition.writable and not definition.computed),
         "formula": None,
         "width": 140 if order > 1 else 220,
@@ -527,6 +538,11 @@ def _activity_payload(
         # Generic grid aliases expose persisted values only; no schedule result
         # is inferred when no authoritative snapshot has been published.
         "duration": _decimal_text(activity.duration_value),
+        # Help "Define how to display time information" renders a duration with
+        # its own unit, so the cell must say which unit it carries.
+        # activity_master.duration_unit is the persisted value; nothing here
+        # converts it.
+        "duration_unit": _enum_text(activity.duration_unit),
     }
     if activity.percent_complete is not None:
         cells["progress"] = activity.percent_complete
@@ -591,6 +607,9 @@ def _activity_payload(
             # Scheduled duration is a display fact for the generic grid column;
             # persisted Planned Duration remains the Activity Master value.
             cells["duration"] = duration
+            # The date-based CPM result counts whole working days, so the
+            # Planned Duration unit no longer describes this cell.
+            cells["duration_unit"] = DurationUnit.WORKING_DAY.value
     return {
         "id": activity.activity_id,
         "wbs_id": wbs_id,

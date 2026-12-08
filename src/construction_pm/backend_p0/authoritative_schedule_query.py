@@ -17,6 +17,7 @@ from construction_pm.control_intelligence.contracts import SourceReference
 from construction_pm.control_intelligence.graph import ControlDomain
 from construction_pm.control_intelligence.scenario import ScenarioChange
 from construction_pm.control_intelligence.query import ScheduleQueryAnswer, ScheduleQueryKind, ScheduleQueryRequest
+from construction_pm.leveling_log import LevelingRunFacts, LevelingSink
 from construction_pm.schedule_evaluator import (
     ScheduleEvaluationError,
     ScheduleEvaluationResult,
@@ -53,6 +54,38 @@ class AuthoritativeScheduleQueryProvider:
     # a calculated value; the calculation run identity stays identical for any
     # worker count.
     float_execution: FloatExecutionPolicy | None = None
+    # Optional leveling-log sink. The evaluator knows what a run did; the tenant,
+    # project and actor are request facts that this adapter owns, so the sink arrives
+    # scope-free and is bound per request below. ``None`` keeps the pre-SCH-005 path.
+    leveling_recorder: LevelingSink | None = None
+
+    def bind_leveling_recorder(
+        self, auth_context: AuthorizationContext
+    ) -> Callable[[LevelingRunFacts], None] | None:
+        """Scope the leveling recorder to the request's actor.
+
+        The evaluator must not know who asked: reading the scope out of the
+        calculation would make the log a side channel for mutable request state. This
+        returns the closure that supplies the scope, or ``None`` when no register is
+        wired, so a caller without one behaves exactly as before.
+        """
+
+        recorder = self.leveling_recorder
+        if recorder is None:
+            return None
+        tenant_id = auth_context.tenant_id
+        project_id = auth_context.project_id
+        actor_user_id = auth_context.user_id
+
+        def _record(facts: LevelingRunFacts) -> None:
+            recorder(
+                facts,
+                tenant_id=tenant_id,
+                project_id=project_id,
+                actor_user_id=actor_user_id,
+            )
+
+        return _record
 
     def execute(
         self,
@@ -155,6 +188,10 @@ class AuthoritativeScheduleQueryProvider:
                 leveling_input=leveling_input,
                 cost_inputs=cost_inputs,
                 float_execution=self.float_execution,
+                leveling_recorder=(
+                    None if auth_context is None
+                    else self.bind_leveling_recorder(auth_context)
+                ),
             )
         except ValueError as exc:
             # Keep fail-closed calculation behavior while translating a core
@@ -362,6 +399,7 @@ def _schedule_check_payload(
         snapshot_id=result.snapshot_id,
         snapshot_hash=result.snapshot_hash,
         calculation_run_identity=result.calculation_run_identity,
+        population=result.schedule_check_population,
     )
 
 

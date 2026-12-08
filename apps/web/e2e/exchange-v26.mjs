@@ -305,7 +305,15 @@ async function main() {
       const state = await page.evaluate(pageState);
       assert(state.heading === "Import / Export", `heading ${state.heading}`);
       assert(state.tabs.map((tab) => tab.key).join(",") === "export,import,history", `tabs ${JSON.stringify(state.tabs)}`);
-      assert(state.exportOptions.join(",") === "activities,resources,risks", `datasets ${state.exportOptions.join(",")}`);
+      /* The export catalog is the server registry, not a snapshot: EXCHANGE_DATASETS in
+         src/construction_pm/exchange_application.py:124 declares activities, resources, risks, wbs,
+         assignments and costs, and the UI select must expose all six. The 2026-11-13 expectation of
+         three datasets was a count of the registry at that date, so the row went red when wbs,
+         assignments and costs shipped rather than when anything broke. */
+      const canonicalDatasets = ["activities", "resources", "risks", "wbs", "assignments", "costs"];
+      assert(canonicalDatasets.every((name) => state.exportOptions.includes(name))
+          && state.exportOptions.length === canonicalDatasets.length,
+        `datasets ${state.exportOptions.join(",")} versus registry ${canonicalDatasets.join(",")}`);
 
       await exportDataset(page, "resources");
       const exported = await page.evaluate(pageState);
@@ -422,11 +430,23 @@ async function main() {
       assert(looped.status === 200, `cycle preview ${looped.status}`);
       assert(looped.body.errors.filter((error) => error.code === "RESOURCE_HIERARCHY_CYCLE").length === 2, `cycle errors ${JSON.stringify(looped.body.errors)}`);
 
-      const readOnly = await api(page, "POST", exchangeUrl("/import/preview"), {
+      /* Read-only means "export-only in the canonical registry". EXCHANGE_DATASETS
+         (src/construction_pm/exchange_application.py:125-130) marks activities, resources, wbs,
+         assignments and costs importable and risks importable=False; the backend contract test
+         tests/test_exchange_api.py:370-377 pins the same 400 EXCHANGE_DATASET_READ_ONLY on risks.
+         The old expectation named "activities" as read-only, which was true only before the
+         dataset expansion recorded in the acceptance matrix, so it asserted a contract the product
+         no longer ships. Both directions are pinned here: risks is rejected, activities is accepted. */
+      const risksReadOnly = await api(page, "POST", exchangeUrl("/import/preview"), {
+        dataset: "risks",
+        content: "risk_id\nR1\n",
+      });
+      assert(risksReadOnly.status === 400 && risksReadOnly.body.code === "EXCHANGE_DATASET_READ_ONLY", `read-only risks ${JSON.stringify(risksReadOnly).slice(0, 200)}`);
+      const activitiesWritable = await api(page, "POST", exchangeUrl("/import/preview"), {
         dataset: "activities",
         content: "activity_id\nA1\n",
       });
-      assert(readOnly.status === 400 && readOnly.body.code === "EXCHANGE_DATASET_READ_ONLY", `read-only ${JSON.stringify(readOnly).slice(0, 200)}`);
+      assert(activitiesWritable.status === 200 && activitiesWritable.body.code !== "EXCHANGE_DATASET_READ_ONLY", `importable activities ${JSON.stringify(activitiesWritable).slice(0, 200)}`);
       await openTab(page, "export");
       await capture(page, "06-rejected-previews");
       return { existingRejected: true, cycleErrors: looped.body.errors.length };

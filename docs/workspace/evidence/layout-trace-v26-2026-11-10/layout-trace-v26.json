@@ -1,14 +1,14 @@
 {
   "contract": "cubi-layout-trace-v26.v1",
-  "baseUrl": "http://127.0.0.1:4174",
-  "gitHead": "e3ce8ef82f9f658009e0033fa9643ac0e26f16da",
-  "capturedAt": "2026-11-10T04:34:26.772Z",
+  "baseUrl": "http://127.0.0.1:4513",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "capturedAt": "2026-12-01T13:14:59.162Z",
   "scenarios": [
     {
       "id": "01",
       "name": "باز شدن Activities با چیدمان پیش‌فرض جدول + گانت و جزئیات",
       "status": "pass",
-      "at": "2026-11-10T04:34:31.539Z",
+      "at": "2026-12-01T13:15:03.756Z",
       "topLayout": "table-gantt",
       "bottomLayout": "details",
       "rows": 14,
@@ -18,7 +18,7 @@
       "id": "02",
       "name": "منوی View شش فرمان Show on Top و Show on Bottom را با وضعیت واقعی نشان می‌دهد",
       "status": "pass",
-      "at": "2026-11-10T04:34:32.213Z",
+      "at": "2026-12-01T13:15:04.285Z",
       "items": [
         {
           "command": "view.fields",
@@ -77,6 +77,34 @@
           "reason": null
         },
         {
+          "command": "view.title-bar",
+          "text": "✓\n    \n    Title Bar",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.menu-bar",
+          "text": "✓\n    \n    Menu Bar",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.status-bar",
+          "text": "✓\n    \n    Status Bar",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.tool-rails",
+          "text": "✓\n    \n    Tool Rails",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
           "command": "view.expand-all",
           "text": "Expand All\n    Ctrl+Num +",
           "disabled": false,
@@ -86,6 +114,13 @@
         {
           "command": "view.collapse-all",
           "text": "Collapse All\n    Ctrl+Num -",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.collapse-to",
+          "text": "Collapse To…",
           "disabled": false,
           "checked": false,
           "reason": null
@@ -127,7 +162,7 @@
         },
         {
           "command": "view.toggle-details",
-          "text": "Hide Details",
+          "text": "✓\n    \n    Hide Details",
           "disabled": false,
           "checked": true,
           "reason": null
@@ -141,7 +176,7 @@
         },
         {
           "command": "view.top-table-gantt",
-          "text": "Show on Top: Table + Gantt Chart",
+          "text": "✓\n    \n    Show on Top: Table + Gantt Chart",
           "disabled": false,
           "checked": true,
           "reason": null
@@ -155,7 +190,7 @@
         },
         {
           "command": "view.bottom-details",
-          "text": "Show on Bottom: Activity Details",
+          "text": "✓\n    \n    Show on Bottom: Activity Details",
           "disabled": false,
           "checked": true,
           "reason": null
@@ -166,6 +201,20 @@
           "disabled": true,
           "checked": false,
           "reason": "Select an activity in the grid first"
+        },
+        {
+          "command": "view.bottom-usage-spreadsheet",
+          "text": "Show on Bottom: Activity Usage Spreadsheet\n    This project stores no assignment periods to show",
+          "disabled": true,
+          "checked": false,
+          "reason": "This project stores no assignment periods to show"
+        },
+        {
+          "command": "view.bottom-usage-profile",
+          "text": "Show on Bottom: Activity Usage Profile\n    This project stores no assignment periods to show",
+          "disabled": true,
+          "checked": false,
+          "reason": "This project stores no assignment periods to show"
         },
         {
           "command": "view.bottom-none",
@@ -183,84 +232,84 @@
         },
         {
           "command": "view.toolbar-workspace",
-          "text": "Toolbar: Workspace",
+          "text": "✓\n    \n    Toolbar: Workspace",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-edit",
-          "text": "Toolbar: Edit",
+          "text": "✓\n    \n    Toolbar: Edit",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-layout",
-          "text": "Toolbar: Layout",
+          "text": "✓\n    \n    Toolbar: Layout",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-view",
-          "text": "Toolbar: View",
+          "text": "✓\n    \n    Toolbar: View",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-project",
-          "text": "Toolbar: Project",
+          "text": "✓\n    \n    Toolbar: Project",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-activities",
-          "text": "Toolbar: Activities",
+          "text": "✓\n    \n    Toolbar: Activities",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-wbs",
-          "text": "Toolbar: WBS",
+          "text": "✓\n    \n    Toolbar: WBS",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-gantt",
-          "text": "Toolbar: Gantt / Charts",
+          "text": "✓\n    \n    Toolbar: Gantt / Charts",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-resources",
-          "text": "Toolbar: Resources",
+          "text": "✓\n    \n    Toolbar: Resources",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-reports",
-          "text": "Toolbar: Reports",
+          "text": "✓\n    \n    Toolbar: Reports",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.toolbar-tools",
-          "text": "Toolbar: Tools",
+          "text": "✓\n    \n    Toolbar: Tools",
           "disabled": false,
           "checked": true,
           "reason": null
         },
         {
           "command": "view.theme-classic",
-          "text": "CUBI Classic — Version 26 Reference",
+          "text": "✓\n    \n    CUBI Classic — Version 26 Reference",
           "disabled": false,
           "checked": true,
           "reason": null
@@ -313,7 +362,7 @@
       "id": "03",
       "name": "Show on Top: Activity Table فقط جدول را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-11-10T04:34:33.824Z",
+      "at": "2026-12-01T13:15:05.904Z",
       "topLayout": "table-only",
       "rows": 14,
       "gantt": false
@@ -322,7 +371,7 @@
       "id": "04",
       "name": "Show on Top: Activity Network شبکه واقعی فعالیت‌ها را از روابط ذخیره‌شده رسم می‌کند",
       "status": "pass",
-      "at": "2026-11-10T04:34:35.603Z",
+      "at": "2026-12-01T13:15:07.776Z",
       "topLayout": "activity-network",
       "nodes": 14,
       "edges": 15
@@ -331,7 +380,7 @@
       "id": "05",
       "name": "بازگشت به جدول + گانت و انتخاب فعالیت متصل A130",
       "status": "pass",
-      "at": "2026-11-10T04:34:38.234Z",
+      "at": "2026-12-01T13:15:10.351Z",
       "topLayout": "table-gantt",
       "selectedRow": "A130"
     },
@@ -339,7 +388,7 @@
       "id": "06",
       "name": "Show on Bottom: Trace Logic زنجیرهٔ واقعی پیش‌نیاز و پس‌نیاز A130 را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-11-10T04:34:39.942Z",
+      "at": "2026-12-01T13:15:12.285Z",
       "selected": "A130",
       "depth": 2,
       "predecessors": 2,
@@ -391,17 +440,20 @@
       "id": "07",
       "name": "تغییر عمق ردیابی، زنجیره را به سطح ۱ محدود می‌کند",
       "status": "pass",
-      "at": "2026-11-10T04:34:41.042Z",
+      "at": "2026-12-01T13:15:13.734Z",
       "depth": 1,
       "predecessors": 1,
       "successors": 3,
-      "stored": "1"
+      "stored": {
+        "predecessors": "1",
+        "successors": "1"
+      }
     },
     {
       "id": "08",
       "name": "پرش از ردیف ردیابی، فعالیت مقصد را در جدول انتخاب می‌کند",
       "status": "pass",
-      "at": "2026-11-10T04:34:42.292Z",
+      "at": "2026-12-01T13:15:14.884Z",
       "selectedRow": "A120",
       "bottomSurface": "trace-logic"
     },
@@ -409,7 +461,7 @@
       "id": "09",
       "name": "Show on Bottom: None ناحیهٔ پایین را می‌بندد و انتخاب را حفظ می‌کند",
       "status": "pass",
-      "at": "2026-11-10T04:34:44.190Z",
+      "at": "2026-12-01T13:15:16.466Z",
       "bottomLayout": "none",
       "collapsed": "true",
       "selectedRow": "A120"
@@ -418,7 +470,7 @@
       "id": "10",
       "name": "چیدمان انتخابی پس از Refresh پایدار می‌ماند",
       "status": "pass",
-      "at": "2026-11-10T04:34:49.776Z",
+      "at": "2026-12-01T13:15:20.385Z",
       "before": {
         "top": "table-only",
         "bottom": "none"
@@ -430,15 +482,16 @@
       },
       "storage": {
         "cubi:workspace:top-layout:cubi-preview-tenant:preview-rps-01:schedule": "table-only",
+        "cubi:workspace:trace-logic-successor-depth": "1",
         "cubi:workspace:bottom-layout:cubi-preview-tenant:preview-rps-01:schedule": "none",
-        "cubi:workspace:trace-logic-depth": "1"
+        "cubi:workspace:trace-logic-predecessor-depth": "1"
       }
     },
     {
       "id": "11",
       "name": "بازگرداندن چیدمان پیش‌فرض و بررسی نهایی",
       "status": "pass",
-      "at": "2026-11-10T04:34:53.172Z",
+      "at": "2026-12-01T13:15:23.653Z",
       "top": "table-gantt",
       "bottom": "details",
       "exceptions": 0,
@@ -462,5 +515,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-10T04:34:53.172Z"
+  "finishedAt": "2026-12-01T13:15:23.653Z"
 }

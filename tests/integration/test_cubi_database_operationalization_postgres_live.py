@@ -20,6 +20,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import unquote
@@ -28,9 +29,11 @@ import pytest
 
 from construction_pm.deployment.migrations import (
     LEDGER_TABLE,
+    PRODUCTION_STEPS,
     MigrationError,
     apply_migrations,
 )
+from construction_pm.deployment.schema import initialize_production_schema
 from construction_pm.deployment.production_runtime import (
     ProductionRuntime,
     ProductionSettings,
@@ -296,25 +299,29 @@ def _details(runtime, cookie, project_id=None):
 def test_migration_ledger_is_versioned_idempotent_and_reports_drift():
     schema = _schema_name("cubi_mig")
     connection, first = _apply_drift_free_schema(schema)
+    top_version = PRODUCTION_STEPS[-1].version
+    step_count = len(PRODUCTION_STEPS)
     try:
-        assert first.ledger_version == 24
-        assert len(first.applied) == 24
+        assert first.ledger_version == top_version
+        assert len(first.applied) == step_count
         assert first.already_applied == ()
-        assert first.table_count == 114
+        # The registry is additive; every step may create tables, so the exact
+        # count follows the steps instead of being pinned to one revision.
+        assert first.table_count >= 114
         assert first.drift is None
 
         second = apply_migrations(connection)
         assert second.applied == ()
-        assert second.already_applied == tuple(range(1, 25))
+        assert second.already_applied == tuple(range(1, step_count + 1))
         assert second.drift is None
-        assert second.table_count == 114
+        assert second.table_count == first.table_count
 
         rows = connection.execute(
             f"SELECT version, name, checksum, step_revision, runtime_version "
             f"FROM {LEDGER_TABLE} ORDER BY version"
         ).fetchall()
-        assert [row[0] for row in rows] == list(range(1, 25))
-        assert all(row[2] and row[3] >= 1 and row[4] == 24 for row in rows)
+        assert [row[0] for row in rows] == list(range(1, step_count + 1))
+        assert all(row[2] and row[3] >= 1 and row[4] == top_version for row in rows)
 
         # An edited history is reported, never silently accepted.
         connection.execute(
@@ -336,6 +343,54 @@ def test_migration_ledger_is_versioned_idempotent_and_reports_drift():
     finally:
         connection.execute(f'DROP SCHEMA "{schema}" CASCADE')
         connection.close()
+
+
+def test_two_cold_starts_apply_every_step_exactly_once():
+    """Concurrent instances must serialize the bootstrap, not race it."""
+
+    import psycopg
+
+    schema = _schema_name("cubi_lock")
+    setup = psycopg.connect(os.environ["CONSTRUCTION_PM_POSTGRES_DSN"], autocommit=True)
+    try:
+        setup.execute(f'CREATE SCHEMA "{schema}"')
+    finally:
+        setup.close()
+
+    reports: list = []
+    failures: list[BaseException] = []
+
+    def boot() -> None:
+        connection = psycopg.connect(
+            os.environ["CONSTRUCTION_PM_POSTGRES_DSN"],
+            options=f"-c search_path={schema}",
+        )
+        try:
+            reports.append(initialize_production_schema(connection))
+            connection.commit()
+        except BaseException as error:  # noqa: BLE001 - reported as a test failure
+            failures.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=boot) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=180)
+
+    cleanup = psycopg.connect(os.environ["CONSTRUCTION_PM_POSTGRES_DSN"], autocommit=True)
+    try:
+        cleanup.execute(f'DROP SCHEMA "{schema}" CASCADE')
+    finally:
+        cleanup.close()
+
+    assert not failures, failures
+    assert len(reports) == 2
+    assert sum(len(report.applied) for report in reports) == len(PRODUCTION_STEPS)
+    assert all(
+        report.ledger_version == PRODUCTION_STEPS[-1].version for report in reports
+    )
 
 
 def test_structural_drift_can_fail_closed():
@@ -365,8 +420,8 @@ def test_runtime_readiness_uses_the_migrated_schema(runtime):
     assert status == 200
     readiness = json.loads(body)
     assert readiness["status"] == "ready"
-    assert readiness["schema"]["version"] == 24
-    assert readiness["schema"]["tables"] == 114
+    assert readiness["schema"]["version"] == PRODUCTION_STEPS[-1].version
+    assert readiness["schema"]["tables"] >= 114
 
 
 # ---------------------------------------------------------------------------
@@ -1306,8 +1361,8 @@ def test_threshold_register_end_to_end_over_postgres(runtime):
     )
     assert runs == [(1,)]
 
-    # A parameter whose source is not deployed fails closed instead of
-    # inventing an observed value.
+    # 7b. The expense source is connected in production: a Cost API write lands
+    # in the canonical register and the threshold reader observes that amount.
     cost_id = f"TH-COST-{ids['suffix']}"
     status, _, body = call(
         runtime,
@@ -1318,12 +1373,44 @@ def test_threshold_register_end_to_end_over_postgres(runtime):
             monitoring_subject="cost",
             parameter="expense_actual_total",
             currency="USD",
+            upper_threshold="1000.00",
+            warning_level="100.00",
+            issue_level="500.00",
         ),
         cookie=planner_cookie,
         csrf=planner_csrf,
         headers={"Idempotency-Key": f"idem-{cost_id}"},
     )
     assert status == 200, body
+
+    expense_id = f"EXP-PG-{ids['suffix']}"
+    status, _, body = call(
+        runtime,
+        "POST",
+        f"/api/projects/{project}/cost/expenses",
+        body={
+            "expense_id": expense_id,
+            "name": "Concrete",
+            "category": "material",
+            "currency": "USD",
+            "expense_date": "2026-11-15",
+            "accrual_type": "START",
+            "planned_amount": "400.00",
+            "actual_amount": "250.00",
+            "remaining_amount": "150.00",
+            "idempotency_key": f"idem-{expense_id}",
+        },
+        cookie=planner_cookie,
+        csrf=planner_csrf,
+    )
+    assert status == 200, body
+    assert _db_rows(
+        runtime,
+        "SELECT actual_cost FROM p6_expense "
+        "WHERE tenant_id=%s AND project_id=%s AND expense_id=%s",
+        (ids["tenant_a"], project, expense_id),
+    ) == [("250.00",)]
+
     status, _, body = call(
         runtime,
         "POST",
@@ -1333,8 +1420,108 @@ def test_threshold_register_end_to_end_over_postgres(runtime):
         csrf=planner_csrf,
         headers={"Idempotency-Key": f"monitor-{cost_id}"},
     )
-    assert status == 400, body
-    assert json.loads(body)["code"] == "THRESHOLD_EXPENSE_SOURCE_NOT_CONNECTED"
+    assert status == 200, body
+    cost_run = json.loads(body)["run"]
+    assert cost_run["observed_value"] == "250"
+    assert cost_run["level"] == "normal"
+
+    # 7c. Cost accounts live in the same production composition: create one,
+    # link a real register expense, prove the dependency blocks deletion, then
+    # delete in order and read the audit trail back from PostgreSQL.
+    account_id = f"CA-PG-{ids['suffix']}"
+    status, _, body = call(
+        runtime,
+        "POST",
+        f"/api/projects/{project}/cost/accounts",
+        body={
+            "account_id": account_id,
+            "name": "Materials",
+            "description": "Direct material spend",
+        },
+        cookie=planner_cookie,
+        csrf=planner_csrf,
+        headers={"Idempotency-Key": f"idem-{account_id}"},
+    )
+    assert status == 200, body
+    assert json.loads(body)["revision"] == 1
+    assert _db_rows(
+        runtime,
+        "SELECT revision FROM project_cost_account "
+        "WHERE tenant_id=%s AND project_id=%s AND account_id=%s",
+        (ids["tenant_a"], project, account_id),
+    ) == [(1,)]
+
+    linked_expense = f"EXP-CA-{ids['suffix']}"
+    status, _, body = call(
+        runtime,
+        "POST",
+        f"/api/projects/{project}/cost/expenses",
+        body={
+            "expense_id": linked_expense,
+            "name": "Rebar",
+            "category": "material",
+            "currency": "USD",
+            "expense_date": "2026-11-16",
+            "accrual_type": "START",
+            "planned_amount": "120.00",
+            "actual_amount": "100.00",
+            "cost_account_id": account_id,
+            "idempotency_key": f"idem-{linked_expense}",
+        },
+        cookie=planner_cookie,
+        csrf=planner_csrf,
+    )
+    assert status == 200, body
+    assert _db_rows(
+        runtime,
+        "SELECT cost_account_id FROM p6_expense "
+        "WHERE tenant_id=%s AND project_id=%s AND expense_id=%s",
+        (ids["tenant_a"], project, linked_expense),
+    ) == [(account_id,)]
+
+    status, _, body = call(
+        runtime,
+        "DELETE",
+        f"/api/projects/{project}/cost/accounts/{account_id}",
+        body={"expected_revision": 1},
+        cookie=planner_cookie,
+        csrf=planner_csrf,
+    )
+    assert status == 409, body
+    assert json.loads(body)["code"] == "COST_ACCOUNT_IN_USE"
+
+    status, _, body = call(
+        runtime,
+        "DELETE",
+        f"/api/projects/{project}/cost/expenses/{linked_expense}",
+        body={"expected_revision": 1},
+        cookie=planner_cookie,
+        csrf=planner_csrf,
+    )
+    assert status == 200, body
+    status, _, body = call(
+        runtime,
+        "DELETE",
+        f"/api/projects/{project}/cost/accounts/{account_id}",
+        body={"expected_revision": 1},
+        cookie=planner_cookie,
+        csrf=planner_csrf,
+    )
+    assert status == 200, body
+    status, _, body = call(
+        runtime,
+        "GET",
+        f"/api/projects/{project}/cost/accounts/{account_id}",
+        cookie=planner_cookie,
+    )
+    assert status == 404, body
+    assert _db_rows(
+        runtime,
+        "SELECT event_type, revision FROM project_cost_audit "
+        "WHERE tenant_id=%s AND project_id=%s AND entity_id=%s "
+        "AND entity_type='account' ORDER BY revision",
+        (ids["tenant_a"], project, account_id),
+    ) == [("created", 1), ("deleted", 2)]
 
     # 8. Permissions: a viewer reads but never writes; another tenant cannot
     # reach the project at all.

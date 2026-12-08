@@ -20,12 +20,16 @@ import {
   formatWorkdayShifts,
   loadCalendarWorkHours,
   parseWorkdayShifts,
+  resolveWeekStartDay,
   reviseCalendarException,
   saveCalendarException,
   saveCalendarWorkHourRule,
   updateCalendar,
+  weekOrder,
+  weekStartOffset,
   type CalendarExceptionInput,
 } from "./workspace-calendars.js";
+import { ADMIN_API_VERSION } from "./workspace-administration.js";
 
 const CONTEXT: ProjectContext = { tenant_id: "t1", project_id: "project-1", revision: 4 };
 
@@ -655,4 +659,130 @@ test("exception revision sends the stored record revision and canonical date", a
   );
   assert.equal(invalid.ok, false);
   if (!invalid.ok) assert.equal(invalid.error.code, "EXCEPTION_REVISION_REQUIRED");
+});
+
+// -- Options > General: the Starting Day of Week reaches the calendars -------
+//
+// ch. 12 printed p. 5 note: "This setting applies to all global, project, and
+// resource calendars", and ch. 14 printed p. 71 defines the field as "The first
+// day of the week for global, project, and resource calendars". No printed page
+// gives a starting value, so an unset field keeps this window's own Monday
+// (Decision Register D-601 and D-602).
+
+const WEEKDAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+
+test("an unset or unprintable starting day keeps the window's Monday-based week", () => {
+  assert.equal(weekStartOffset(""), 0);
+  assert.equal(weekStartOffset(null), 0);
+  assert.equal(weekStartOffset("funday"), 0);
+  assert.deepEqual(weekOrder("").map((day) => day.en), WEEKDAY_NAMES);
+});
+
+test("a stored starting day rotates the seven weekday columns", () => {
+  assert.equal(weekStartOffset("saturday"), 5);
+  assert.deepEqual(
+    weekOrder("saturday").map((day) => day.index),
+    [5, 6, 0, 1, 2, 3, 4],
+  );
+  // Each label stays attached to its own weekday, so a column heading still acts
+  // on the day it names after the rotation.
+  assert.deepEqual(
+    weekOrder("sunday").map((day) => [day.en, day.index]),
+    [
+      ["Sunday", 6],
+      ["Monday", 0],
+      ["Tuesday", 1],
+      ["Wednesday", 2],
+      ["Thursday", 3],
+      ["Friday", 4],
+      ["Saturday", 5],
+    ],
+  );
+});
+
+test("the month grid starts its weeks on the stored day", () => {
+  // 2026-11-01 is a Sunday: the last column of a Monday-based week, the second
+  // column of a Saturday-based one, and the first of a Sunday-based one.
+  const working = [0, 1, 2, 3, 4];
+  const monday = buildCalendarMonth("gregorian", "2026-11-15", working, []);
+  const saturday = buildCalendarMonth("gregorian", "2026-11-15", working, [], "saturday");
+  const sunday = buildCalendarMonth("gregorian", "2026-11-15", working, [], "sunday");
+  const unset = buildCalendarMonth("gregorian", "2026-11-15", working, [], "funday");
+  assert.equal(monday?.leading, 6);
+  assert.equal(saturday?.leading, 1);
+  assert.equal(sunday?.leading, 0);
+  assert.equal(unset?.leading, 6);
+  // Rotation moves the leading blanks only; the month's own days are untouched.
+  assert.deepEqual(
+    saturday?.days.map((day) => day.date),
+    monday?.days.map((day) => day.date),
+  );
+});
+
+test("the calendar window reads its starting day from Admin Preferences", async () => {
+  const calls: Calls = { gets: [], posts: [], patches: [], puts: [], deletes: [] };
+  const day = await resolveWeekStartDay(
+    transportWith(
+      {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          currency: "USD",
+          unit_of_measure: "day",
+          date_display: "gregorian",
+          decimal_places: 2,
+          fiscal_year_start_month: 1,
+          week_start_day: "Saturday",
+          revision: 3,
+        },
+      },
+      calls,
+    ),
+    CONTEXT,
+  );
+  assert.equal(day, "saturday");
+  assert.equal(calls.gets[0].path, "/api/projects/project-1/administration/preferences");
+});
+
+test("a starting day the window cannot read leaves the week Monday-based", async () => {
+  const refused = await resolveWeekStartDay(
+    transportWith({
+      ok: false,
+      error: { code: "ADMIN_REQUEST_INVALID", retryable: false, message_key: "error.test", available_actions: [] },
+    }),
+    CONTEXT,
+  );
+  assert.equal(refused, "");
+
+  const unparseable = await resolveWeekStartDay(
+    transportWith({ ok: true, data: { contract_version: "v0" } }),
+    CONTEXT,
+  );
+  assert.equal(unparseable, "");
+
+  const outsideTheList = await resolveWeekStartDay(
+    transportWith({
+      ok: true,
+      data: {
+        contract_version: ADMIN_API_VERSION,
+        currency: "USD",
+        unit_of_measure: "day",
+        date_display: "gregorian",
+        decimal_places: 2,
+        fiscal_year_start_month: 1,
+        week_start_day: "funday",
+        revision: 3,
+      },
+    }),
+    CONTEXT,
+  );
+  assert.equal(outsideTheList, "");
 });

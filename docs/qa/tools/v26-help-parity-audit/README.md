@@ -1,0 +1,163 @@
+# V26 Help-parity audit instruments
+
+These are **audit-only** scripts. They are not product code, they are not imported by the app, and
+they are not part of any CI job. They exist so that the rows in
+`docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md` / `.tsv` can be re-derived from the same
+runtime, and so a reviewer can see exactly how each verdict was produced. Nothing here modifies the
+repository's own `apps/web/e2e/*-v26.mjs` specs.
+
+All paths assume they are run from the audit working directory with the repository checkout at
+`repo/`. Raw output is committed under
+`docs/workspace/evidence/v26-keyboard-parity-2026-12-01/`.
+
+| script | purpose | output |
+| --- | --- | --- |
+| `probe-v2.mjs` | one Chrome, six phases: bilingual shortcut-search passes (`PHASE=search`, `PASS=default\|en\|en-reload\|fa-reload`, `CHUNK=1\|2`), direct-chord probes (`PHASE=keys`), English menu model + 19 Alt-cascade probes (`PHASE=en`), the right-click sweep (`PHASE=ctxmenu`, `REDO_CTX=<ids\|all>`) that opens all 18 surfaces, inventories every row including flyout children, then clicks each row and diffs the workspace, and a selection-controlled re-run of one flyout (`PHASE=assign`, `ASSIGN_LETTERS=rocps`) that re-establishes the row selection before every letter so a child row's disabled state can be attributed to the gate rather than to the previous probe, and a toolbar-reset diagnostic (`PHASES=resetfam`) that walks hide → family menu → Reset Toolbar on the two rail surfaces and records each step's rail, menu inventory and persisted preference | `stage23b/*.json`, `stage23b/*.tsv`, `stage33/context-menus.json`, `stage33/assign-cascade.json`, `stage38/reset-family.json`, `*-DONE.json` markers, `fatal-*.txt` |
+| `probe-reach.mjs` | capture-phase + bubble-phase `keydown` listeners; decides `BROWSER_OWNS_KEY` / `CUBI_HANDLES` / `SEEN_NOT_HANDLED` for each chord and for each documented Alt-cascade | `reach/reach.json`, `reach/reach-cascades.json` |
+| `probe-context.mjs` | precondition-controlled re-test: the Edit family with one activity row selected, the New/Open/Undo/F9 family with a grid cell focused, F10 with an editor open; records the runtime shortcut dialog rows (27, with 9 unavailable) and intercepts native dialogs through `Page.javascriptDialogOpening` | `context/*.json` |
+| `ctx-anchors.cjs` | resolves a Help phrase in `docs/reference/help/engineering-v26/pages.txt` to the chapter-relative printed page the matrix cites, so every citation is re-checkable from the text layer instead of from memory | console table (pinned into `build-context-matrix.mjs` and the matrix) |
+| `build-context-matrix.mjs` | turns `stageNN/context-menus.json` into the right-click matrix: one row per menu item with icon, enabled/disabled state, the gating condition the app states, the real execution result and one of the six audit statuses; adds the Help-documented items that have no canonical CUBI contract as `DOCUMENTED DIVERGENCE` instead of dropping them | `docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv` / `.md` |
+| `run-probe-serial.sh` | serialized driver. The host has ~3.2 GiB free RAM and two concurrent headless Chromes make CDP return `DevTools socket closed`, so this runner never starts a second browser: it waits for an idle slot, retries a phase up to four times, and kills only its own `node`/`construction_pm.preview`/`chrome --headless=new` processes | - |
+| `analyze-stage1.mjs` | joins the batch suite log with the isolated per-spec logs and the specs' own JSON artifacts, extracts scenario-level PASS/FAIL/SKIP, and attributes each failure to a test-side or product cause | `stage1-status.tsv/.json/.md` |
+| `build-key-matrix.mjs` | joins `help-key-register.tsv` (Help side) with `cubi-shortcut-catalogue.tsv` (static side) and every runtime probe, assigns one of the six audit statuses per row, and emits the keyboard matrix | `matrix-keys.tsv`, `matrix-keys.md`, `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md}` |
+| `build-search-matrix.mjs` | regenerates the shortcut-search deliverable from the newest `search-<pass>-c<chunk>.json` per pass, pairing each query with its translation (and each chord with its case variant) so a verdict states which stage measured it; the file was hand-maintained before, which is how the pre-fix stage31 numbers survived two later passes | `CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.{tsv,md}` |
+
+## Reproduce
+
+```bash
+# stage 2/3 probes (one browser job at a time - the driver enforces it)
+bash run-probe-serial.sh
+
+# stage 4 matrix (writes docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md} directly)
+STAGE_DIR=stage33 node build-key-matrix.mjs   # also writes matrix-keys.tsv/.md beside the tool
+
+# right-click sweep over the 18 surfaces, then its matrix
+STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
+STAGE_DIR=stage33 node build-context-matrix.mjs   # writes CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.{tsv,md}
+
+# selection-controlled re-run of one Edit > Assign flyout: re-establishes the row selection
+# before every letter, so a child row's disabled state can be attributed to its gate and not
+# to the previous probe leaving a different window active
+STAGE_DIR=stage33 PHASES=assign ASSIGN_LETTERS=rocps node probe-v2.mjs   # writes stage33/assign-cascade.json
+
+# bilingual search: four locale passes (default, en, en-reload, fa-reload) x two chunks,
+# then the deliverable. DRY=1 on the builder prints the tallies without writing.
+STAGE_DIR=stage34 PHASES=search PASS=fa-reload CHUNK=2 node probe-v2.mjs
+node build-search-matrix.mjs                # writes CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.{tsv,md}
+
+# stage 1 suite classification, isolated per-spec re-run
+bash "$WORK/run-isolated.sh" e2e-isolated/specs.txt
+node analyze-stage1.mjs            # writes stage1-status.tsv/.json/.md
+node build-stage1-doc.mjs          # writes docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.{md,tsv}
+```
+
+`analyze-stage1.mjs` carries a `SPEC_ATTR` table: five scripts are attributed by reading the
+assertion call site against the product source and the commit that moved it, because the assertion
+text alone does not show whether the product or the spec is stale.
+
+`build-key-matrix.mjs` carries a `ROW_DISPOSITIONS` table for the mirror case: a silent key can be a
+bug or a recorded product decision, and the probe cannot tell. Each entry names the committed
+document and line that decides it (retired command, missing surface, browser reservation, sequence
+Help itself reuses) and re-statuses the row to `BLOCKED` / `DOCUMENTED DIVERGENCE` while keeping the
+measured verdict in the divergence column, so nothing is quietly rewritten as if it had never failed.
+`DRY=1` classifies and prints the tallies without touching the committed matrix.
+
+## Known instrument limits (recorded, not hidden)
+
+* `probe-v2.mjs` writes each phase's JSON immediately, so a crashed phase still leaves partial
+  evidence; `*-DONE.json` distinguishes a complete pass from a backfilled one.
+* The login flow strips `?lang=` (`/app` redirect), so a locale can only be pinned through the
+  in-app `[data-workspace-language]` select; passes that need English therefore reload after
+  switching, and the `fa-reload` pass proves the state returns to Persian.
+* Cascade verdicts are conservative: `MENU_ONLY_NO_EXECUTION` means the popup opened and the second
+  letter only moved focus. A row is never marked `MISSING` on mechanism alone - unprobed letter pairs
+  stay `PARTIAL` with `evidence_basis = MECHANISM`.
+* Chromium never owns any of the tested chords here; the reach probe proves the keydown reaches the
+  document, so a "no effect" observation is a CUBI observation, not a browser artifact.
+* The right-click sweep reads **both** menu implementations: the shared viewport portal
+  (`[data-activity-context-menu]`, including its `data-context-menu-depth="1"` flyouts) and the
+  toolbar's own surfaces (`[data-tool-menu]`, whose rows repeat one `data-tool-menu-action` across
+  several distinct items and are therefore addressed by `data-tool-focus-key`). Reading only the
+  first is what made working toolbar rows look inert.
+* Toolbar rows are measured against four channels, because a toolbar command changes almost
+  nothing that an innerHTML-length diff sees: `layout.rail.labels` (the captions a rename touches),
+  `layout.rail.captions` (the same caption keyed by `family:command`, read from `aria-label`),
+  `layout.rail.lock_icon` (the rail menu swaps `settings` for `lock`, which is the only rendering of
+  the locked state - no element carries a lock dataset attribute) and the existing family/button/
+  style/separators lists. Before these existed, `rename-apply`, `reset-rename` and `toggle-lock`
+  were recorded as inert clicks.
+* `layout.rail.labels` alone is blind to a rename, and that blindness - not the product - is what
+  left `rename-apply` FAILED and `reset-rename` PARTIAL after the first fix: `workspace-toolbar-view.ts:104`
+  emits the caption `<span>` only when `family.style !== "icon"`, and an icon rail is the default, so
+  the button has no text node. The caption a user sees there is the `aria-label` on line 105 (also the
+  accessibility tree and the tooltip), which is why `captions` exists and why the rename row's own
+  label probe reads `aria-label` too.
+* A `Reset*` row is measured with its own precondition: every executed toolbar row is followed by
+  `restoreToolbarPrefs()`, so the rail is already back at its default when the Reset row runs and the
+  row has nothing to restore. `dirtyToolbarForReset()` therefore dirties the configuration through
+  another row of the same open menu (Hide Button, a family visibility row, or the rename form) inside
+  the Reset row's before/after window and records what it dirtied. `build-context-matrix.mjs` reads
+  that field: a row that still shows no delta after dirtying is reported as `NO_DELTA_AFTER_DIRTY`
+  instead of being excused by the precondition.
+* The rename **Apply** control is a form submit that carries only `data-tool-focus-key`
+  (`workspace-toolbar-view.ts:426`), so `clickContextCommand` falls back to the focus key when no
+  `data-tool-menu-action` matches - but only for an element whose own action attribute, if it has
+  one, equals the requested command, so the fallback cannot click the wrong row.
+* Toolbar rows persist a browser preference (`main.ts:3649` → `workspace-toolbar-config.ts:264`), so
+  the sweep snapshots `localStorage` per surface and restores it after each executed row; without
+  that, row N was measured against the model row N-1 left behind.
+* Executing a row can destroy the precondition for the next one on the same surface, so the sweep
+  repairs the tree instead of reporting the damage: `Collapse All` / `Collapse to Level` leave the
+  WBS closed, which made the following rows look like `TARGET_GONE`. The sweep re-expands the tree
+  after a collapse row and re-rights-clicks when the anchor disappeared (`tree_restores` counts it),
+  and it retries a nested probe whose menu never opened (`nested_menu_attempts_failed`) before
+  calling a submenu parent inert.
+* A row is only executed when it is safe: mutating commands stay `BLOCKED` with
+  `DATA_SAFETY_SCOPE`, register rows that need fixtures stay `BLOCKED` with `EMPTY_REGISTER_SCOPE`
+  and are executed against created records by `apps/web/e2e/register-context-menus-v26.mjs`. The
+  distinction between "the audit refused to run it" and "it does nothing" is carried in the matrix,
+  never collapsed into one status.
+* A re-measurement must replace the number it re-measured, and three places in the instrument kept
+  the old one instead (all three were found because a verdict did not move after the evidence did):
+  `PHASES=ctxmenu` stored only inside the measured branch, so a run with `REDO_CTX` lost every
+  carried surface that came after the last re-measured one - stage35 wrote 13 of 18 surfaces this
+  way, and the register surfaces had to be merged back by hand; `sweepPlans` appended a forced
+  cascade beside the copy it superseded, so a stage file held two measurements of the same key
+  sequence; and `build-key-matrix.mjs` read the row's disabled state from the menu-model dump taken
+  at the baseline (nothing selected) rather than from the cascade's own
+  `item_rows_for_second_key`, which is the state the key press met. The probe now stores after the
+  loop, replaces a sequence instead of appending, and the builder prefers the runtime reading - that
+  is what moved `ENG-KEY-K018` (Cut) and `ENG-KEY-K031` (Link Activities) from PARTIAL to VERIFIED
+  on evidence stage35 had already produced.
+* A command gated on a multi-row selection cannot be probed with one row selected. `edit.unlink` is
+  gated on `caps.hasMultiSelection` (`workspace-desktop-shell.ts:762`), and the grid widens the
+  selection only for a Shift click (`workspace-view.ts:1764`, `onActivitySelect(id, { range: true })`)
+  - Ctrl/meta clicks are ignored - so `ensureRowSelection(true)` shift-clicks a second visible row
+  and re-establishes the range if the reset between probes dropped it. `MULTI_COMMANDS` names the
+  commands that get that precondition (default `edit.unlink`).
+* Three more instrument defects surfaced in stage38-40, each of which had been reporting a product
+  finding that did not exist:
+  `REDO_ROWS` was matched against the full row id (`ENG-KEY-K032`) while it is written as the key
+  suffix (`K032`), so two runs described as "re-measured K032" reused the cached cascade and proved
+  nothing - `redoWants()` now accepts either form;
+  the shift-click candidate was captured *before* the anchor click, which re-renders the grid, so the
+  event was dispatched on a detached row and every candidate reported `rows=1` - each attempt now
+  re-resolves both rows by activity id and falls back to the grid's Shift+ArrowDown range extension;
+  and the reset-family dirty step hid a button, which removes the anchor from the rail, so the menu
+  the sweep re-opened belonged to the next family instance of the same command (stage39: `prefs.user`
+  is rendered by `administration`, `layout` and `administrator`, and hiding the first left the
+  selector pointing at `layout`). The row then reset a family nothing had dirtied and was recorded as
+  inert. The dirty step now changes the anchor's own family style, which `resetFamily` also undoes and
+  which leaves the anchor in place.
+* `run-stage42-serial.sh` is the re-run that gives the third fix its own evidence. The diagnostic
+  deliberately still hides the button - that is what reproduces the stale anchor - and then presses the
+  reset row of the hidden family's own Add-or-Remove menu, but its `verify-restored` step split
+  `clicked:<family>:<command>` at index 1 and asked the rail for a button whose command was the family
+  name, so it printed `still-hidden` in the same record where the rail count had already gone back to
+  137. `stage40/reset-family.json` and `stage41/reset-family.json` carry the identical `at`, which is
+  how the defect survived the stage41 run: stage41 measured `PHASES=en` only and copied the older
+  diagnostic forward. `stage42/reset-family.json` is the first post-fix measurement and is internally
+  consistent: `reset-via-family-menu` takes the rail 136 -> 137 with `+navigation:nav.all` and
+  `+administration:prefs.user`, and `verify-restored` reports `present:nav.all` / `present:prefs.user`.
+  The following `reset-family` step then shows no delta, because nothing is dirty any more - which is
+  the whole explanation of the "inert Reset Toolbar" row, and why that row needed no product change.

@@ -1,0 +1,105 @@
+
+[01] Register menus act on the record under the pointer and expose only real commands
+  PASS ws5-risk-register-opens risk-register: the menu opens at the record row (en-1440)
+  PASS ws5-risk-register-kind risk-register: the register owns the menu, not the Activities grid (en-1440)
+  PASS ws5-risk-register-commands risk-register: the menu exposes exactly the real commands (en-1440)
+  PASS ws5-risk-register-geometry risk-register: viewport portal stays inside the viewport (en-1440)
+  PASS ws5-risk-register-target risk-register: the row under the pointer is the target of the menu (en-1440)
+  captured register-context-menus-v26\01-risks-menu-en-1440.png
+  PASS ws5-risk-register-aria risk-register: the menu is a labelled menu (en-1440)
+  PASS ws5-risk-register-pointer-escape risk-register: Escape from the pointer menu restores focus to the row (en-1440)
+  PASS ws5-threshold-register-opens threshold-register: the menu opens at the record row (en-1440)
+  PASS ws5-threshold-register-kind threshold-register: the register owns the menu, not the Activities grid (en-1440)
+  PASS ws5-threshold-register-commands threshold-register: the menu exposes exactly the real commands (en-1440)
+  PASS ws5-threshold-register-geometry threshold-register: viewport portal stays inside the viewport (en-1440)
+  PASS ws5-threshold-register-target threshold-register: the row under the pointer is the target of the menu (en-1440)
+  captured register-context-menus-v26\02-thresholds-menu-en-1440.png
+  PASS ws5-threshold-register-aria threshold-register: the menu is a labelled menu (en-1440)
+  PASS ws5-threshold-register-pointer-escape threshold-register: Escape from the pointer menu restores focus to the row (en-1440)
+  PASS ws5-expense-register-opens expense-register: the menu opens at the record row (en-1440)
+  PASS ws5-expense-register-kind expense-register: the register owns the menu, not the Activities grid (en-1440)
+  PASS ws5-expense-register-commands expense-register: the menu exposes exactly the real commands (en-1440)
+  PASS ws5-expense-register-geometry expense-register: viewport portal stays inside the viewport (en-1440)
+  PASS ws5-expense-register-target expense-register: the row under the pointer is the target of the menu (en-1440)
+  captured register-context-menus-v26\03-expenses-menu-en-1440.png
+  PASS ws5-expense-register-aria expense-register: the menu is a labelled menu (en-1440)
+  PASS ws5-expense-register-pointer-escape expense-register: Escape from the pointer menu restores focus to the row (en-1440)
+  PASS ws5-cost-account-register-opens cost-account-register: the menu opens at the record row (en-1440)
+  PASS ws5-cost-account-register-kind cost-account-register: the register owns the menu, not the Activities grid (en-1440)
+  PASS ws5-cost-account-register-commands cost-account-register: the menu exposes exactly the real commands (en-1440)
+  PASS ws5-cost-account-register-geometry cost-account-register: viewport portal stays inside the viewport (en-1440)
+  PASS ws5-cost-account-register-target cost-account-register: the row under the pointer is the target of the menu (en-1440)
+  captured register-context-menus-v26\04-cost-account-menu-en-1440.png
+  PASS ws5-cost-account-register-aria cost-account-register: the menu is a labelled menu (en-1440)
+  PASS ws5-cost-account-register-pointer-escape cost-account-register: Escape from the pointer menu restores focus to the row (en-1440)
+  PASS ws5-report-register-opens report-register: the menu opens at the record row (en-1440)
+  PASS ws5-report-register-kind report-register: the register owns the menu, not the Activities grid (en-1440)
+  PASS ws5-report-register-commands report-register: the menu exposes exactly the real commands (en-1440)
+  PASS ws5-report-register-geometry report-register: viewport portal stays inside the viewport (en-1440)
+  PASS ws5-report-register-target report-register: the row under the pointer is the target of the menu (en-1440)
+  captured register-context-menus-v26\05-reports-menu-en-1440.png
+  PASS ws5-report-register-aria report-register: the menu is a labelled menu (en-1440)
+  PASS ws5-report-register-pointer-escape report-register: Escape from the pointer menu restores focus to the row (en-1440)
+  PASS 01
+
+[02] Menus open from Shift+F10 and the Context Menu key and restore focus on Escape
+  PASS ws5-risk-register-shift-f10 risk-register: Shift+F10 opens the menu and focuses the first command (en-1440)
+  PASS ws5-risk-register-arrow risk-register: ArrowDown moves to the next command (en-1440)
+  PASS ws5-risk-register-escape risk-register: Escape closes the menu and returns focus to the record row (en-1440)
+  PASS ws5-risk-register-context-key risk-register: the Context Menu key opens the same menu (en-1440)
+  PASS ws5-cost-account-register-shift-f10 cost-account-register: Shift+F10 opens the menu and focuses the first command (en-1440)
+  PASS ws5-cost-account-register-arrow cost-account-register: ArrowDown moves to the next command (en-1440)
+  PASS ws5-cost-account-register-escape cost-account-register: Escape closes the menu and returns focus to the record row (en-1440)
+  PASS ws5-cost-account-register-context-key cost-account-register: the Context Menu key opens the same menu (en-1440)
+  PASS ws5-report-register-shift-f10 report-register: Shift+F10 opens the menu and focuses the first command (en-1440)
+  PASS ws5-report-register-arrow report-register: ArrowDown moves to the next command (en-1440)
+  PASS ws5-report-register-escape report-register: Escape closes the menu and returns focus to the record row (en-1440)
+  PASS ws5-report-register-context-key report-register: the Context Menu key opens the same menu (en-1440)
+  PASS 02
+
+[03] An outside click dismisses the register menu
+  PASS ws5-risk-register-outside risk-register: an outside click dismisses the menu (en-1440)
+  PASS ws5-outside-closed no menu remains after the outside click
+  PASS 03
+
+[04] Commands invoke the real register controls (edit and cancel)
+  PASS ws5-risk-register-dispatch risk-register: the menu command opens the real edit form (en-1440)
+  PASS ws5-risk-register-cancel risk-register: the edit form cancels back to the register (en-1440)
+  PASS ws5-threshold-register-dispatch threshold-register: the menu command opens the real edit form (en-1440)
+  PASS ws5-threshold-register-cancel threshold-register: the edit form cancels back to the register (en-1440)
+  PASS ws5-cost-account-register-dispatch cost-account-register: the menu command opens the real edit form (en-1440)
+  PASS ws5-cost-account-register-cancel cost-account-register: the edit form cancels back to the register (en-1440)
+  PASS 04
+
+[05] Run Report from the menu produces a real server-stored report run
+  PASS ws5-report-run the report run renders stored rows and the definition revision
+  captured register-context-menus-v26\07-report-run-from-menu-en-1440.png
+  PASS 05
+
+[06] Register menus and Activities menus never claim each other's window
+  PASS ws5-conflict-switch the Schedule window is reachable next to the register windows (en-1440)
+  PASS ws5-conflict-activity the Activities window still owns its own row menu (en-1440)
+  captured register-context-menus-v26\06-schedule-menu-en-1440.png
+  PASS ws5-conflict-bound register menus are bound only to their own windows (en-1440)
+  PASS 06
+
+[07] A viewer gets disabled write commands with the permission reason
+  PASS ws5-viewer the viewer menu disables Edit and Delete with the permission reason
+  PASS ws5-viewer-commands the viewer menu keeps the same commands, disabled rather than removed
+  captured register-context-menus-v26\08-viewer-disabled-en-1440.png
+  PASS ws5-viewer-report a viewer can run a stored report but not edit it
+  PASS 07
+
+[08] Persian renders the register menu right-to-left inside 1280x720
+  PASS ws5-rtl the Persian menu carries dir=rtl, Persian labels and stays inside the viewport
+  captured register-context-menus-v26\09-risks-menu-fa-1280.png
+  PASS ws5-edge at the bottom-right edge the menu flips and clamps inside the viewport
+  captured register-context-menus-v26\10-menu-edge-fa-1280.png
+  PASS 08
+
+[09] Delete Risk from the menu removes the persisted record
+  PASS ws5-delete the menu Delete removed the stored risk
+  captured register-context-menus-v26\11-risk-deleted-from-menu.png
+  PASS 09
+
+All 65 register context-menu checks passed

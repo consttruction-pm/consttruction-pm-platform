@@ -1,0 +1,22 @@
+{
+  "contract": "cubi-layout-undo-redo-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:25:07.635Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "a fresh layout exposes an honest empty undo history",
+      "status": "fail",
+      "at": "2026-12-01T07:25:31.061Z",
+      "error": "Error: ASSERTION_FAILED: empty undo changed revision to 9\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:43:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:340:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:54:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:329:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:25:31.061Z"
+}

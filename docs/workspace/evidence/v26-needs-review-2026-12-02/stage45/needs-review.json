@@ -1,0 +1,26 @@
+{
+  "contract": "cubi-needs-review-attribution.v1",
+  "baseUrl": "http://127.0.0.1:4761",
+  "gitHead": "490d201ee231ac4beca0012d420ea9e5966c2f60",
+  "testedCodeSha": "490d201ee231ac4beca0012d420ea9e5966c2f60",
+  "at": "2026-12-02T05:35:26.728Z",
+  "steps": [
+    {
+      "name": "locale_after_setLanguage",
+      "htmlLang": "en",
+      "dir": "ltr",
+      "selectValue": "en",
+      "viewMenuLabel": "View",
+      "firstGridHeader": "Activity ID",
+      "gridHeaders": [
+        "Activity ID",
+        "Activity Name",
+        "Original Duration",
+        "Remaining Duration",
+        "Schedule % Complete",
+        "Start"
+      ]
+    }
+  ],
+  "fatal": "SyntaxError: \"[object Object]\" is not valid JSON\n    at JSON.parse (<anonymous>)\n    at main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/probe-needs-review.mjs:110:27)"
+}

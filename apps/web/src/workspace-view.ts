@@ -1,6 +1,6 @@
-import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
+import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
 import { computeNextActivityId } from "./activity-id.js";
-import { selectedActivityIdList } from "./workspace-model.js";
+import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
 import type { ProjectSummary } from "./session-api.js";
 import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
@@ -35,6 +35,7 @@ import {
   type WorkspaceDisplayRow,
   type WorkspaceFieldGroupRow,
   type WorkspaceWbsGroupRow,
+  type WorkspaceWbsGroupSummary,
 } from "./workspace-wbs-display.js";
 import {
   WORKSPACE_GROUP_FIELDS,
@@ -43,6 +44,19 @@ import {
   type WorkspaceGroupField,
 } from "./workspace-grouping.js";
 import { formatWorkspaceCalendarDate } from "./workspace-calendar-display.js";
+import {
+  formatCostValue,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  formatDurationQuantity,
+  formatUnitCount,
+  isCostColumn,
+  isDurationColumn,
+  isWorkUnitColumn,
+  storedTimeUnit,
+  timeFactorsFromCalendar,
+  type TimeFactorSet,
+} from "./workspace-formats.js";
 import { getWorkspaceNavigation, getWorkspaceNavigationLabel, getWorkspaceNavigationStatusLabel, getWorkspaceNavigationSubmenuLabel } from "./workspace-navigation.js";
 import { localizeWorkspaceLabel, translateWorkspaceText, translateWorkspaceUiText } from "./workspace-localization.js";
 import { SCHEDULING_REFERENCE_CATALOG } from "./scheduling-reference-catalog.generated.js";
@@ -53,7 +67,7 @@ import { contextAddCommands, type ContextAddItem } from "./workspace-context-add
 import type { DesktopCommand } from "./workspace-desktop-shell.js";
 import { defaultToolbarConfig, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
 import { renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
-import { buildWbsHierarchy, wbsActivityCounts } from "./workspace-wbs-hierarchy.js";
+import { buildWbsHierarchy, wbsActivityCounts, wbsMoveAvailability } from "./workspace-wbs-hierarchy.js";
 import { weightedPercentComplete, wbsStatusLabel, wbsTechniqueLabel } from "./workspace-wbs-milestones.js";
 import {
   nextWbsCopyCode,
@@ -72,6 +86,16 @@ import {
   type ActivityUsageSource,
 } from "./workspace-activity-usage.js";
 import {
+  PROFILE_OPTIONS_DEFAULTS,
+  openProfileOptionsDialog,
+  profileOptionsMenuItems,
+  readProfileOptions,
+  storeProfileOptions,
+  type ProfileOptions,
+} from "./workspace-profile-options.js";
+import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
+import { activityDurationDefault } from "./workspace-administration.js";
+import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
   activityBarFacts,
@@ -87,6 +111,7 @@ import {
   type GanttBarKind,
   type GanttBarStyle,
   type GanttLabelFormat,
+  type DisplayFormats,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 
@@ -231,8 +256,15 @@ const MIN_TABLE_SPLIT = 25;
 const MAX_TABLE_SPLIT = 75;
 const MIN_DETAILS_SPLIT = 40;
 const MAX_DETAILS_SPLIT = 80;
-const MIN_COLUMN_WIDTH = 48;
-const MAX_COLUMN_WIDTH = 640;
+// Help G57530-01, Edit Column dialog box, printed page 58: "Change the width by
+// choosing a number from 10 to 1000." The pointer and keyboard resize paths
+// share those bounds so a width chosen in the dialog is not snapped back by
+// the next drag. FallbackWidth is the contract default (120) used only when a
+// header carries no recorded width yet.
+// Exported so the resize tests assert the printed bound itself, not a copy of it.
+export const MIN_COLUMN_WIDTH = 10;
+export const MAX_COLUMN_WIDTH = 1000;
+const UNMEASURED_COLUMN_WIDTH = 120;
 
 function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState): string {
   // Presentation-only preference: scoped to tenant, project, workspace window
@@ -562,7 +594,7 @@ function applyActivityColumnWidth(container: HTMLElement, columnId: string, widt
   const cells = activityColumnCells(container, columnId);
   const header = cells.find((element) => element.tagName === "TH");
   if (!header) return 0;
-  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   const next = Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
   const table = header.closest("table");
   if (table) {
@@ -587,7 +619,7 @@ function startColumnResize(container: HTMLElement, handle: HTMLElement, event: P
   event.stopPropagation();
   const rtl = isRtlElement(container);
   const startX = event.clientX;
-  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   let next = startWidth;
   try { handle.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
   const move = (moveEvent: PointerEvent): void => {
@@ -1166,7 +1198,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1235,7 +1267,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (hierarchy) {
         const labels = getWorkspaceLabels(state.locale);
         hierarchy.innerHTML = view === "chart"
-          ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels)
+          ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels, options.presentation ?? DEFAULT_PRESENTATION, state.activities)
           : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, labels);
       }
       return;
@@ -1292,7 +1324,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       activityDetailsTabByContainer.set(container, nextTab);
       const record = workspaceRenderRecords.get(container);
       const details = container.querySelector<HTMLElement>("#cp-details");
-      if (record && details) details.innerHTML = renderActivityDetailsPanel(record.state, getWorkspaceLabels(record.state.locale), nextTab, selected);
+      if (record && details) details.innerHTML = renderActivityDetailsPanel(record.state, getWorkspaceLabels(record.state.locale), nextTab, selected, record.options);
       const optionsDialog = container.querySelector<HTMLDialogElement>("[data-activity-details-options-dialog]");
       if (optionsDialog && typeof optionsDialog.close === "function") optionsDialog.close();
       else optionsDialog?.removeAttribute("open");
@@ -1380,6 +1412,20 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       }, 0);
       return;
     }
+    // Tool rails render into this container, outside the desktop host, so the
+    // shell's own click router never sees their window targets. Without this
+    // branch an enabled rail icon (Navigation family, Baselines, Records) was a
+    // decorative control. It activates the window through the same handler the
+    // workspace menu and the menu bar use — no second navigation path.
+    if (target.dataset.desktopWindow) {
+      const menu = target.closest<HTMLDetailsElement>("[data-context-add]");
+      if (menu) {
+        menu.open = false;
+        menu.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+      }
+      options.onDesktopWindow?.(target.dataset.desktopWindow as WorkspaceState["activeMenu"]);
+      return;
+    }
     if (target.dataset.desktopCommand) {
       const menu = target.closest<HTMLDetailsElement>("[data-context-add]");
       if (menu) {
@@ -1408,6 +1454,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
     if (target.dataset.activityEdit) return void options.onActivityEdit?.(target.dataset.activityEdit);
     if (target.dataset.activitySortDirection !== undefined) return void options.onActivitySortDirectionToggle?.();
+    if ((target.dataset.wbsMove === "up" || target.dataset.wbsMove === "down") && target.dataset.wbsId) {
+      // Both the row arrows and the window toolbar arrows name the element they
+      // move, so the command never depends on a selection the click missed.
+      void options.onWbsMove?.(target.dataset.wbsId, target.dataset.wbsMove);
+      return;
+    }
     if (target.dataset.wbsId) return void options.onWbsSelect?.(target.dataset.wbsId);
     if ("wbsDelete" in target.dataset) { const selectedId = state.selectedWbsId ?? ""; if (selectedId && window.confirm(getWorkspaceLabels(state.locale).wbsDeleteConfirm)) void options.onWbsDelete?.(selectedId); return; }
     if ("wbsDeleteReassign" in target.dataset) { const selectedId = state.selectedWbsId ?? ""; if (selectedId) void options.onWbsReassignDelete?.(selectedId); return; }
@@ -1660,6 +1712,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
   container.addEventListener("contextmenu", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
+    // The Activity Usage Profile carries its own Profile Options menu (Help p.350, p.396).
+    if (target.closest('[data-usage-view="profile"]')) {
+      event.preventDefault();
+      openActivityUsageProfileOptions(container, event);
+      return;
+    }
     // The details pane is a separate surface with its own Customize menu.
     if (target.closest("#cp-details")) return;
     const context = workspaceContextAt(target);
@@ -1818,7 +1876,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (!columnId) return;
       event.preventDefault();
       const header = columnHandle.closest<HTMLElement>("th");
-      const current = Number.parseFloat(header?.style.width ?? "") || MIN_COLUMN_WIDTH;
+      const current = Number.parseFloat(header?.style.width ?? "") || UNMEASURED_COLUMN_WIDTH;
       const step = event.shiftKey ? 40 : 10;
       const delta = (event.key === "ArrowRight" ? step : -step) * (isRtlElement(container) ? -1 : 1);
       applyActivityColumnWidth(container, columnId, current + delta, true);
@@ -2008,7 +2066,8 @@ export type WorkspaceContextKind =
   | "gantt-empty"
   | "gantt-timescale"
   | "network-activity"
-  | "network-link";
+  | "network-link"
+  | "project-row";
 
 export type WorkspaceContextTarget = {
   kind: WorkspaceContextKind;
@@ -2017,7 +2076,15 @@ export type WorkspaceContextTarget = {
   wbsId?: string;
   relationshipId?: string;
   columnId?: string;
+  /** The Projects-register row under the pointer (Help v26 p.19-24). */
+  projectId?: string;
 };
+
+/** The Projects register's scenario commands, dispatched to main.ts's ScenarioClient. */
+export type ScenarioContextCommand =
+  | "scenario.create-reflection"
+  | "scenario.compare-with-source"
+  | "scenario.preview-changes";
 
 /** Classify the object under the pointer. Each Gantt object owns its menu. */
 function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null {
@@ -2090,6 +2157,13 @@ function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null 
   if (gantt) return { kind: "gantt-empty", anchor: gantt };
   const grid = closest<HTMLElement>("#cp-activity-grid");
   if (grid) return { kind: "table-empty", anchor: grid };
+  // The Projects register rows sit outside the schedule surfaces, so they are
+  // classified last. The scenario journey starts here (Help v26 p.19-24):
+  // a normal row offers Create Reflection, a what-if row Preview Changes.
+  const projectRow = closest<HTMLElement>("tr[data-project-row]");
+  if (projectRow?.dataset.projectRow) {
+    return { kind: "project-row", projectId: projectRow.dataset.projectRow, anchor: projectRow };
+  }
   return null;
 }
 
@@ -2099,6 +2173,8 @@ type ContextItemOptions = {
   reason?: { en: string; fa: string };
   checked?: boolean;
   separator?: boolean;
+  /** Rows that open a flyout instead of running a command (Help's Edit ▸ Assign). */
+  children?: readonly ContextMenuItem[];
 };
 
 function contextItem(
@@ -2117,17 +2193,62 @@ function contextItem(
     reason: options.reason ? uiText(state.locale, options.reason.en, options.reason.fa) : undefined,
     checked: options.checked,
     separatorBefore: options.separator,
+    children: options.children,
+  };
+}
+
+/**
+ * Help Ch.2 "Working with Toolbars and Menus" (printed p.48-49) documents the Assign
+ * family - Resources, Roles, Activity Codes, Predecessors, Successors - and states the
+ * activity right-click "includes most of the options described in the table". CUBI
+ * already runs every one of those through the shell's Edit ▸ Assign submenu, so the
+ * context menu mirrors the same five rows onto the same five routes rather than
+ * offering only Resources. The ids match the Edit menu rows so one command has one
+ * identity in the parity matrix. "Resources by Role" stays out: it has no CUBI service
+ * contract, and binding it to an unrelated window is what the shell's comment at
+ * workspace-desktop-shell.ts:694 refuses to do.
+ */
+function assignContextMenuItems(
+  state: WorkspaceState,
+  hasActivity: boolean,
+  separator: boolean,
+): ContextMenuItem {
+  const selectionReason = hasActivity ? undefined : ACTIVITY_CONTEXT_REASONS.noSelection;
+  return {
+    command: "edit.assign",
+    label: contextMenuText(ACTIVITY_CONTEXT_LABELS.assign, state.locale),
+    icon: "assignment",
+    separatorBefore: separator,
+    children: [
+      contextItem(state, "edit.assign.resources", { en: "Resources…", fa: "منابع…" }, "resource", { disabled: !hasActivity, reason: selectionReason }),
+      contextItem(state, "edit.assign.roles", { en: "Roles…", fa: "نقش‌ها…" }, "roles"),
+      contextItem(state, "edit.assign.activity-codes", { en: "Activity Codes (Dictionaries)…", fa: "کدهای فعالیت (فرهنگ داده‌ها)…" }, "book"),
+      contextItem(state, "edit.assign.predecessors", { en: "Predecessors…", fa: "پیش‌نیازها…" }, "left", { disabled: !hasActivity, reason: selectionReason }),
+      contextItem(state, "edit.assign.successors", { en: "Successors…", fa: "پس‌نیازها…" }, "right", { disabled: !hasActivity, reason: selectionReason }),
+    ],
   };
 }
 
 function activityMenuItems(
   state: WorkspaceState,
+  options: WorkspaceRendererOptions,
   activityId: string | undefined,
   gantt: boolean,
   lineNumbers: boolean,
 ): ContextMenuItem[] {
   const hasActivity = Boolean(activityId);
   const hasWbsGroups = state.activityGroupBy === "wbs" && state.wbsNodes.length > 0;
+  /* Help v26 puts Cut/Copy/Paste/Delete on the activity row's right-click, and CUBI
+     has service-backed handlers for all four (main.ts:2416-2560), so the rows follow
+     the Edit menu's gating instead of a permanent "not available": a project write
+     role and a target row, plus a non-empty clipboard for Paste. Right-clicking a row
+     selects it first, so the row under the pointer is the row the command acts on. */
+  const writeReason = options.canWrite === true ? undefined : ACTIVITY_CONTEXT_REASONS.noWrite;
+  const rowReason = hasActivity ? undefined : ACTIVITY_CONTEXT_REASONS.noSelection;
+  const editReason = writeReason ?? rowReason;
+  const editDisabled = Boolean(editReason);
+  const pasteReason = writeReason ?? (options.activityClipboard === true ? undefined : ACTIVITY_CONTEXT_REASONS.clipboard);
+  const pasteDisabled = Boolean(pasteReason);
   const wbsActions: ContextMenuItem[] = [
     contextItem(state, "expand-all", ACTIVITY_CONTEXT_LABELS.expandAll, "expand", { shortcut: "Ctrl+Num +", disabled: !hasWbsGroups, separator: true }),
     contextItem(state, "collapse-all", ACTIVITY_CONTEXT_LABELS.collapseAll, "collapse", { shortcut: "Ctrl+Num -", disabled: !hasWbsGroups }),
@@ -2138,6 +2259,10 @@ function activityMenuItems(
       contextItem(state, "details", ACTIVITY_CONTEXT_LABELS.details, "activity", { disabled: !hasActivity }),
       contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length, separator: true }),
       contextItem(state, "link", ACTIVITY_CONTEXT_LABELS.link, "link", { disabled: !hasActivity }),
+      // The bar's shortcut menu is the same activity menu Help describes on
+      // printed p.49 ("right-click on an activity"), so the Assign family is
+      // reachable from the chart as well as the table.
+      assignContextMenuItems(state, hasActivity, true),
       contextItem(state, "bars", { en: "Bar Styles…", fa: "سبک میله‌ها…" }, "bars", { separator: true }),
       contextItem(state, "font-row", ACTIVITY_CONTEXT_LABELS.fontRow, "font"),
       contextItem(state, "filters", ACTIVITY_CONTEXT_LABELS.filters, "filter", { separator: true }),
@@ -2148,16 +2273,16 @@ function activityMenuItems(
   }
   return [
     contextItem(state, "details", ACTIVITY_CONTEXT_LABELS.details, "activity", { disabled: !hasActivity }),
-    contextItem(state, "cut", ACTIVITY_CONTEXT_LABELS.cut, "cut", { shortcut: "Ctrl+X", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.cut, separator: true }),
-    contextItem(state, "copy", ACTIVITY_CONTEXT_LABELS.copy, "copy", { shortcut: "Ctrl+C", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.copy }),
-    contextItem(state, "paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.paste }),
-    contextItem(state, "fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
+    contextItem(state, "edit.cut", ACTIVITY_CONTEXT_LABELS.cut, "cut", { shortcut: "Ctrl+X", disabled: editDisabled, reason: editReason, separator: true }),
+    contextItem(state, "edit.copy", ACTIVITY_CONTEXT_LABELS.copy, "copy", { shortcut: "Ctrl+C", disabled: editDisabled, reason: editReason }),
+    contextItem(state, "edit.paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: pasteDisabled, reason: pasteReason }),
+    contextItem(state, "edit.fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length }),
-    contextItem(state, "delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.delete }),
-    contextItem(state, "dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.dissolve }),
-    contextItem(state, "renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
+    contextItem(state, "edit.delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: editDisabled, reason: editReason }),
+    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.dissolve }),
+    contextItem(state, "edit.renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
     contextItem(state, "edit.export-excel", ACTIVITY_CONTEXT_LABELS.exportExcel, "excel"),
-    contextItem(state, "activity.assign-resources", ACTIVITY_CONTEXT_LABELS.assign, "assignment", { disabled: !hasActivity }),
+    assignContextMenuItems(state, hasActivity, false),
     contextItem(state, "link", ACTIVITY_CONTEXT_LABELS.link, "link", { disabled: !hasActivity }),
     contextItem(state, "columns", ACTIVITY_CONTEXT_LABELS.columns, "columns", { disabled: !hasActivity, separator: true }),
     contextItem(state, "line-numbers", ACTIVITY_CONTEXT_LABELS.lineNumbers, "lineNumbers", { checked: lineNumbers }),
@@ -2193,11 +2318,13 @@ function headerMenuItems(state: WorkspaceState, columnId: string, lineNumbers: b
   ];
 }
 
-function tableEmptyMenuItems(state: WorkspaceState, lineNumbers: boolean): ContextMenuItem[] {
+function tableEmptyMenuItems(state: WorkspaceState, options: WorkspaceRendererOptions, lineNumbers: boolean): ContextMenuItem[] {
   const hasWbsGroups = state.activityGroupBy === "wbs" && state.wbsNodes.length > 0;
+  const writeReason = options.canWrite === true ? undefined : ACTIVITY_CONTEXT_REASONS.noWrite;
+  const pasteReason = writeReason ?? (options.activityClipboard === true ? undefined : ACTIVITY_CONTEXT_REASONS.clipboard);
   return [
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { disabled: !state.wbsNodes.length }),
-    contextItem(state, "paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.paste }),
+    contextItem(state, "edit.paste", ACTIVITY_CONTEXT_LABELS.paste, "paste", { shortcut: "Ctrl+V", disabled: Boolean(pasteReason), reason: pasteReason }),
     contextItem(state, "columns", ACTIVITY_CONTEXT_LABELS.columns, "columns", { separator: true }),
     contextItem(state, "line-numbers", ACTIVITY_CONTEXT_LABELS.lineNumbers, "lineNumbers", { checked: lineNumbers }),
     contextItem(state, "font-row", ACTIVITY_CONTEXT_LABELS.fontRow, "font"),
@@ -2241,9 +2368,27 @@ function ganttScaleItems(state: WorkspaceState): ContextMenuItem[] {
     }));
 }
 
+function ganttZoomItems(state: WorkspaceState): ContextMenuItem[] {
+  // Help v26 p.379: the Layout right-click menu carries Zoom In / Zoom Out.
+  // Zoom is the Gantt timescale itself, so the row targets another scale and
+  // is disabled at the day end (already finest) or the year end (already
+  // coarsest) instead of silently doing nothing.
+  const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
+  const index = order.indexOf(state.ganttScale);
+  return [
+    contextItem(state, "view.zoom-in", { en: "Zoom In", fa: "بزرگ‌نمایی" }, "zoomIn", {
+      disabled: index >= order.length - 1,
+    }),
+    contextItem(state, "view.zoom-out", { en: "Zoom Out", fa: "کوچک‌نمایی" }, "zoomOut", {
+      disabled: index <= 0,
+    }),
+  ];
+}
+
 function ganttEmptyMenuItems(state: WorkspaceState): ContextMenuItem[] {
   return [
     ...ganttScaleItems(state),
+    ...ganttZoomItems(state),
     contextItem(state, "layout-options", { en: "Timescale…", fa: "مقیاس زمانی…" }, "calendar", { separator: true }),
     contextItem(state, "bars", { en: "Bar Styles…", fa: "سبک میله‌ها…" }, "bars"),
     contextItem(state, "font-row", ACTIVITY_CONTEXT_LABELS.fontRow, "font"),
@@ -2259,6 +2404,7 @@ function ganttTimescaleMenuItems(state: WorkspaceState): ContextMenuItem[] {
   return [
     contextItem(state, "layout-options", { en: "Timescale…", fa: "مقیاس زمانی…" }, "calendar"),
     ...ganttScaleItems(state),
+    ...ganttZoomItems(state),
     contextItem(state, "relationships", { en: "Show Relationships", fa: "نمایش روابط" }, "link", { checked: state.showGanttRelationships, separator: true }),
   ];
 }
@@ -2276,20 +2422,67 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
   ];
 }
 
+const SCENARIO_CREATE_REFLECTION_LABEL = { en: "Create Reflection", fa: "ساختن بازتاب" };
+const SCENARIO_PREVIEW_CHANGES_LABEL = { en: "Preview Changes to Project", fa: "پیش‌نمایش تغییرات روی پروژه" };
+const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "مقایسه با مبدأ" };
+
+/**
+ * The Projects register's right-click (Help v26 p.19-24). A normal project row
+ * offers Create Reflection; a what-if row is itself a reflection and offers
+ * Preview Changes to Project. Shared reference projects are read-only and are
+ * not reflected. main.ts owns the ScenarioClient and the merge dialog; this
+ * view only classifies the row and dispatches the stable command id.
+ */
+function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): ContextMenuItem[] {
+  const { state, options } = record;
+  const summary = (options.projects ?? []).find((project) => project.project_id === projectId);
+  const shared = summary
+    ? undefined
+    : (options.sharedProjects ?? []).find((project) => project.project_id === projectId);
+  if (!options.onScenarioContextCommand) {
+    // Without the wiring there is nothing honest to promise the user.
+    return [contextItem(state, "scenario.unavailable", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "The scenario service is not wired into this surface.",
+        fa: "سرویس سناریو به این سطح متصل نیست.",
+      },
+    })];
+  }
+  if (summary?.status === "what_if") {
+    // CUBI-003: the difference is read here (Help v26 G57535-02, printed "Page 2 of 79"),
+    // applying it is line 2's dialog — the window links to it, it does not own it.
+    return [
+      contextItem(state, "scenario.compare-with-source", SCENARIO_COMPARE_WITH_SOURCE_LABEL, "compare"),
+      contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"),
+    ];
+  }
+  if (shared) {
+    return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "Shared reference projects are read-only and cannot be reflected.",
+        fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
+      },
+    })];
+  }
+  return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
+}
+
 export function workspaceMenuItems(record: WorkspaceRenderRecord, context: WorkspaceContextTarget): ContextMenuItem[] {
-  const { state } = record;
+  const { state, options } = record;
   const lineNumbers = (record.options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers;
   switch (context.kind) {
-    case "table-activity": return activityMenuItems(state, context.activityId, false, lineNumbers);
+    case "table-activity": return activityMenuItems(state, options, context.activityId, false, lineNumbers);
     case "table-header": return headerMenuItems(state, context.columnId ?? "", lineNumbers);
-    case "table-empty": return tableEmptyMenuItems(state, lineNumbers);
+    case "table-empty": return tableEmptyMenuItems(state, options, lineNumbers);
     case "table-wbs": {
       const collapsed = getCollapsedWbsIds(state.context.project_id).has(context.wbsId ?? "");
       return wbsMenuItems(state, context.wbsId, collapsed);
     }
-    case "gantt-activity": return activityMenuItems(state, context.activityId, true, lineNumbers);
+    case "gantt-activity": return activityMenuItems(state, options, context.activityId, true, lineNumbers);
     case "gantt-link": return ganttLinkMenuItems(state, context.relationshipId);
-    case "network-activity": return activityMenuItems(state, context.activityId, true, lineNumbers);
+    case "network-activity": return activityMenuItems(state, options, context.activityId, true, lineNumbers);
     case "network-link": return ganttLinkMenuItems(state, context.relationshipId);
     case "gantt-wbs": {
       const collapsed = getCollapsedWbsIds(state.context.project_id).has(context.wbsId ?? "");
@@ -2297,6 +2490,7 @@ export function workspaceMenuItems(record: WorkspaceRenderRecord, context: Works
     }
     case "gantt-timescale": return ganttTimescaleMenuItems(state);
     case "gantt-empty": return ganttEmptyMenuItems(state);
+    case "project-row": return projectRowMenuItems(record, context.projectId ?? "");
   }
 }
 
@@ -2312,6 +2506,7 @@ const CONTEXT_MENU_LABELS: Record<WorkspaceContextKind, { en: string; fa: string
   "gantt-timescale": { en: "Timescale", fa: "مقیاس زمانی" },
   "network-activity": { en: "Network Activity", fa: "فعالیت شبکه" },
   "network-link": { en: "Relationship", fa: "رابطه" },
+  "project-row": { en: "Project", fa: "پروژه" },
 };
 
 function openWorkspaceContextMenu(
@@ -2337,6 +2532,44 @@ function openWorkspaceContextMenu(
     direction: record.state.direction === "rtl" ? "rtl" : "ltr",
     items,
     onCommand: (command) => runWorkspaceMenuCommand(container, context, command),
+  });
+}
+
+function openActivityUsageProfileOptions(container: HTMLElement, event: MouseEvent): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  const anchor = (event.target as HTMLElement | null) ?? null;
+  const fallback = anchorPoint(anchor);
+  openContextMenu({
+    x: Number.isFinite(event.clientX) ? event.clientX : fallback.x,
+    y: Number.isFinite(event.clientY) ? event.clientY : fallback.y,
+    anchor,
+    focusFirst: false,
+    kind: "usage-profile",
+    label: uiText(record.state.locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"),
+    direction: record.state.direction === "rtl" ? "rtl" : "ltr",
+    items: profileOptionsMenuItems("activity-usage", record.state.locale),
+    onCommand: () => {
+      openProfileOptionsDialog({
+        host: container,
+        surface: "activity-usage",
+        locale: record.state.locale,
+        options: profileOptions(record.state),
+        metric: usagePrefs(record.state).metric,
+        onApply: ({ options, metric }) => {
+          try {
+            storeProfileOptions(window.localStorage, record.state.context, "activity-usage", options);
+            if (metric) {
+              storeActivityUsagePrefs(window.localStorage, record.state.context, { ...usagePrefs(record.state), metric });
+            }
+          } catch {
+            // Presentation-only preferences; the choice still applies to this render.
+          }
+          if (options.financialPeriods) record.options.onEarnedValuePeriodsRefresh?.();
+          renderBottomSurface(container, record.state, record.options);
+        },
+      });
+    },
   });
 }
 
@@ -2378,6 +2611,46 @@ function runWorkspaceMenuCommand(
     case "edit.export-excel":
     case "activity.assign-resources":
       options.onActivityContextCommand?.(command as ActivityContextCommand, activityId);
+      return;
+    case "scenario.create-reflection":
+    case "scenario.compare-with-source":
+    case "scenario.preview-changes":
+      /* Help v26 p.19-24: the Projects register's scenario journey. main.ts owns
+         the ScenarioClient and the merge dialog; the view only hands over the
+         row identity, so a right-click and the menu item cannot diverge. */
+      options.onScenarioContextCommand?.(
+        command as ScenarioContextCommand,
+        context.projectId ?? "",
+      );
+      return;
+    case "edit.cut":
+    case "edit.copy":
+    case "edit.paste":
+    case "edit.delete":
+      /* One handler per command: the context menu hands these to the same desktop
+         command runner the Edit menu, the toolbar and Ctrl+X/C/V/Del use, so a
+         right-click cannot take a different path from the keyboard. The row under the
+         pointer was already selected by the contextmenu handler before the menu opened. */
+      options.onDesktopCommand?.(command as DesktopCommand);
+      return;
+    case "edit.assign.resources":
+    case "edit.assign.activity-codes":
+    case "edit.assign.predecessors":
+    case "edit.assign.successors":
+      /* The Assign flyout runs the identical desktop commands the Edit ▸ Assign submenu
+         runs (workspace-desktop-shell.ts:707-735): activity.assign-resources opens the
+         assignment surface, admin.dictionaries the code values, activity.predecessors and
+         activity.successors the relationship editors. Nothing here re-implements them. */
+      options.onDesktopCommand?.({
+        "edit.assign.resources": "activity.assign-resources",
+        "edit.assign.activity-codes": "admin.dictionaries",
+        "edit.assign.predecessors": "activity.predecessors",
+        "edit.assign.successors": "activity.successors",
+      }[command as string] as DesktopCommand);
+      return;
+    case "edit.assign.roles":
+      // Help's Roles row opens the Roles window, the same target the Edit submenu uses.
+      options.onMenuSelect?.("roles");
       return;
     case "expand-all":
       setCollapsedWbsIds(projectId, []);
@@ -2458,6 +2731,14 @@ function runWorkspaceMenuCommand(
     case "relationship-successor":
       if (relationship) options.onActivitySelect?.(relationship.successorId);
       return;
+    case "view.zoom-in":
+    case "view.zoom-out": {
+      const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
+      const index = order.indexOf(state.ganttScale);
+      const next = order[Math.min(order.length - 1, Math.max(0, index + (command === "view.zoom-in" ? 1 : -1)))];
+      if (next !== state.ganttScale) options.onGanttScaleChange?.(next);
+      return;
+    }
     default:
       if (command.startsWith("scale-")) {
         const mode = command.slice("scale-".length);
@@ -2466,6 +2747,27 @@ function runWorkspaceMenuCommand(
         }
       }
   }
+}
+
+/**
+ * Help v26 p.128 moves a WBS element with the up/down arrows. A direction the
+ * element has no sibling in stays visible but off, with the reason in its
+ * tooltip, so the control never claims a move it cannot do.
+ */
+function wbsMoveButtons(wbsId: string, move: { up: boolean; down: boolean }, locale: string): string {
+  const label = (direction: "up" | "down"): string => uiText(
+    locale,
+    direction === "up" ? "Move up" : "Move down",
+    direction === "up" ? "انتقال به بالا" : "انتقال به پایین",
+  );
+  const reason = (direction: "up" | "down"): string => uiText(
+    locale,
+    direction === "up" ? "This is the first element at this level." : "This is the last element at this level.",
+    direction === "up" ? "این نخستین عنصر در این سطح است." : "این آخرین عنصر در این سطح است.",
+  );
+  const button = (direction: "up" | "down", enabled: boolean): string =>
+    `<button type="button" class="cp-wbs-move" data-wbs-move="${direction}"${wbsId ? ` data-wbs-id="${escapeAttribute(wbsId)}"` : ""} aria-label="${escapeAttribute(label(direction))}" title="${escapeAttribute(enabled ? label(direction) : reason(direction))}"${enabled ? "" : " disabled"}>${direction === "up" ? "↑" : "↓"}</button>`;
+  return `${button("up", move.up)}${button("down", move.down)}`;
 }
 
 function renderWbsTable(
@@ -2478,16 +2780,19 @@ function renderWbsTable(
   if (!nodes.length) return `<div class="cp-empty">${escapeHtml(labels.noWbs)}</div>`;
   const rows = buildWbsHierarchy(nodes);
   const counts = wbsActivityCounts(activities);
+  const movable = wbsMoveAvailability(nodes);
   const indent = (depth: number): string => `style="padding-inline-start:${(depth - 1) * 18}px"`;
   const body = rows.map(({ node, depth, orphan }) => {
     const selected = selectedWbsId === node.id;
     const activityCount = counts.get(node.id) ?? 0;
+    const move = movable.get(node.id) ?? { up: false, down: false };
     return `<tr class="cp-wbs-row${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-level="${depth}" aria-selected="${selected}">
       <td class="cp-wbs-code-cell"><span class="cp-wbs-indent" ${indent(depth)}>${escapeHtml(node.localCode)}</span></td>
       <td class="cp-wbs-name-cell"><button type="button" class="cp-wbs-node${selected ? " is-selected" : ""}" data-wbs-id="${escapeAttribute(node.id)}" aria-current="${selected ? "true" : "false"}">${escapeHtml(node.name)}</button>${orphan ? `<small class="cp-wbs-orphan-note">${escapeHtml(uiText(locale, "Parent not loaded", "والد بارگذاری نشده"))}</small>` : ""}</td>
       <td class="cp-wbs-count-cell">${activityCount}</td>
       <td class="cp-wbs-sequence-cell">${node.sequenceNumber}</td>
       <td class="cp-wbs-revision-cell">R${node.recordRevision}</td>
+      <td class="cp-wbs-move-cell">${wbsMoveButtons(node.id, move, locale)}</td>
     </tr>`;
   }).join("");
   return `<div class="cp-wbs-table-wrap"><table class="cp-wbs-table" data-wbs-table role="treegrid" aria-label="${escapeAttribute(labels.wbs)}">
@@ -2497,6 +2802,7 @@ function renderWbsTable(
       <th scope="col">${escapeHtml(uiText(locale, "Activities", "فعالیت‌ها"))}</th>
       <th scope="col">${escapeHtml(uiText(locale, "Sequence", "ترتیب"))}</th>
       <th scope="col">${escapeHtml(uiText(locale, "Rev", "ویرایش"))}</th>
+      <th scope="col">${escapeHtml(uiText(locale, "Move", "جابه‌جایی"))}</th>
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -2507,20 +2813,46 @@ function renderWbsChart(
   selectedWbsId: string | null,
   locale: WorkspaceState["locale"],
   labels: WorkspaceLabels,
+  presentation: WorkspacePresentation,
+  activities: WorkspaceState["activities"],
 ): string {
   if (!nodes.length) return `<div class="cp-empty">${escapeHtml(labels.noWbs)}</div>`;
+  const wbs = presentation.wbs;
+  const counts = wbsActivityCounts(activities);
   const rows = buildWbsHierarchy(nodes);
+  // Help v26 p.129: Back Color paints the chart surface, Box Color the fill of
+  // each box, and Chart Box Template decides which stored WBS fields a box shows.
+  const surface = [
+    `--cp-wbs-chart-back:${presentationColor(wbs.chartBackColor)}`,
+    `--cp-wbs-chart-box:${presentationColor(wbs.chartBoxColor)}`,
+    `--cp-wbs-font-family:${presentationFontFamily(wbs.fontFamily)}`,
+    `--cp-wbs-font-size:${wbs.fontSize}px`,
+  ].join(";");
   const cards = rows.map(({ node, depth, hasChildren, orphan }) => {
     const selected = selectedWbsId === node.id;
+    const lines = wbs.chartBoxTemplate.map((field) => {
+      switch (field) {
+        case "code":
+          return `<span class="cp-wbs-chart-code" data-wbs-chart-field="code">${escapeHtml(node.localCode)}</span>`;
+        case "name":
+          return `<strong data-wbs-chart-field="name">${escapeHtml(node.name)}</strong>`;
+        case "activities": {
+          const count = counts.get(node.id) ?? 0;
+          return `<small data-wbs-chart-field="activities">${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
+        }
+        case "sequence":
+          return `<small data-wbs-chart-field="sequence">#${node.sequenceNumber}</small>`;
+        case "revision":
+          return `<small data-wbs-chart-field="revision">R${node.recordRevision}</small>`;
+        default:
+          return "";
+      }
+    }).join("");
     return `<li class="cp-wbs-chart-item" role="treeitem" aria-level="${depth}" aria-selected="${selected}"${hasChildren ? ' aria-expanded="true"' : ""}>
-      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">
-        <span class="cp-wbs-chart-code">${escapeHtml(node.localCode)}</span>
-        <strong>${escapeHtml(node.name)}</strong>
-        <small>R${node.recordRevision} · #${node.sequenceNumber}</small>
-      </button>
+      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">${lines}</button>
     </li>`;
   }).join("");
-  return `<div class="cp-wbs-chart" data-wbs-chart><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
+  return `<div class="cp-wbs-chart" data-wbs-chart style="${escapeAttribute(surface)}"><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
 }
 
 function canIncrementallyUpdate(previous: WorkspaceState, next: WorkspaceState): boolean {
@@ -2532,6 +2864,14 @@ function usagePrefs(state: WorkspaceState) {
     return readActivityUsagePrefs(window.localStorage, state.context);
   } catch {
     return { ...ACTIVITY_USAGE_DEFAULT_PREFS };
+  }
+}
+
+function profileOptions(state: WorkspaceState): ProfileOptions {
+  try {
+    return readProfileOptions(window.localStorage, state.context, "activity-usage");
+  } catch {
+    return { ...PROFILE_OPTIONS_DEFAULTS };
   }
 }
 
@@ -2563,6 +2903,8 @@ function renderBottomPaneContent(state: WorkspaceState, t: WorkspaceLabels, cont
       selectedIds: selectedActivityIdList(state),
       locale: state.locale,
       prefs: usagePrefs(state),
+      profileOptions: profileOptions(state),
+      periodSeries: options.earnedValuePeriodSeries,
     });
   }
   return renderWindowDetailsPanel(state, t, container, options);
@@ -2755,6 +3097,7 @@ export type WorkspaceRendererOptions = {
   onWbsSelect?: (wbsId: string) => void;
   onWbsCreate?: (input: { code: string; name: string; sequenceNumber: number; parentWbsId: string | null }) => void | Promise<void>;
   onWbsUpdate?: (wbsId: string, input: { code: string; name: string; sequenceNumber: number; status?: "planned" | "active" | "inactive" | "what_if"; percentCompleteTechnique?: "activities" | "milestones"; parentKind?: "project" | "wbs"; parentWbsId?: string | null }) => void | Promise<void>;
+  onWbsMove?: (wbsId: string, direction: "up" | "down") => void | Promise<void>;
   onWbsCopy?: (wbsId: string, targetParentWbsId: string, rootCode: string) => void | Promise<void>;
   onWbsMilestonesUpdate?: (wbsId: string, milestones: readonly WorkspaceWbsMilestone[], expectedRevision: number) => void | Promise<void>;
   onWbsDelete?: (wbsId: string) => void | Promise<void>;
@@ -2779,6 +3122,10 @@ export type WorkspaceRendererOptions = {
   activityUsage?: ActivityUsageSource;
   /** Re-reads assignment periods from the resource read API. */
   onActivityUsageRefresh?: () => void;
+  /** Financial-period Earned Value series for the Activity Usage Profile. */
+  earnedValuePeriodSeries?: EarnedValuePeriodSeriesSource;
+  /** Re-reads the financial-period series after its option is turned on. */
+  onEarnedValuePeriodsRefresh?: () => void;
   /** Activity right-click commands that belong to the desktop shell. */
   onActivityContextCommand?: (command: ActivityContextCommand, activityId: string) => void;
   onGanttScaleChange?: (ganttScale: WorkspaceGanttScale) => void;
@@ -2801,6 +3148,13 @@ export type WorkspaceRendererOptions = {
   sharedProjects?: readonly ProjectSummary[];
   /** Switches the open project from the Projects window. */
   onProjectOpen?: (projectId: string) => void;
+  /**
+   * The Projects register's scenario commands (Help v26 p.19-24): Create
+   * Reflection on a normal row, Preview Changes to Project on a what-if row.
+   * main.ts owns the ScenarioClient, the merge dialog and the register
+   * refresh; the view only classifies the row.
+   */
+  onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
   onActivityFilterChange?: (filterText: string) => void;
   /** Selects every activity in the current filter/search scope, not just painted rows. */
   onSelectAll?: () => void;
@@ -2833,13 +3187,33 @@ export type WorkspaceRendererOptions = {
   /** Authenticated write capability for this project (planner/administrator). */
   canWrite?: boolean;
   /**
+   * True while the desktop shell's activity clipboard holds rows for this project.
+   * main.ts owns that clipboard (`activityClipboard`, written by edit.cut/edit.copy)
+   * and already derives the shell's `caps.hasClipboard` from it; the context menu
+   * reads the same fact instead of keeping a second clipboard, so Paste cannot be
+   * enabled in one surface and grey in the other.
+   */
+  activityClipboard?: boolean;
+  /**
    * Dispatches a stable desktop command id. The contextual rail uses the same
    * ids as the toolbar and application menu, never a second action handler.
    */
   onDesktopCommand?: (command: DesktopCommand) => void;
+  /**
+   * Opens a workspace window named by a toolbar/rail control. The desktop shell
+   * handles its own window targets; this is the same activation for controls
+   * that render outside the shell host.
+   */
+  onDesktopWindow?: (window: WorkspaceState["activeMenu"]) => void;
   presentation?: WorkspacePresentation;
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
+  /**
+   * The Admin Preferences General tab default activity duration, stored as
+   * "<count><unit>" (ch. 12 printed p. 5). "" or an absent read leaves the Add
+   * Activity form on its own starting value.
+   */
+  activityDurationDefault?: string;
   /** Persisted dual-rail toolbar configuration for the signed-in user. */
   toolbarConfig?: ToolbarWorkspaceConfig;
   /** Persists a toolbar customization and repaints the workspace. */
@@ -2848,9 +3222,47 @@ export type WorkspaceRendererOptions = {
   canAdminister?: boolean;
 };
 
+/**
+ * Windows whose content is mounted imperatively by their own page module. The
+ * page stamps each host with the project and locale it was rendered for, so a
+ * rebuild can tell "same window, new formats" from "different context".
+ */
+const MOUNTED_REGISTER_PAGES = ["[data-resources-page]", "[data-assignments-page]"] as const;
+
+/**
+ * Containers that are in a repaint sequence. A preference apply repaints the
+ * workspace, publishes the layout and repaints again with the saved revision, so
+ * one identity change is not enough to describe "the user changed the display,
+ * nothing else". While a sequence is open the rebuild keeps the mounted register
+ * windows, and the caller closes it when its save settles.
+ */
+const workspaceRepaintSequence = new WeakMap<HTMLElement, number>();
+
+/** Opens a repaint sequence and returns the single-use release for it. */
+export function beginWorkspaceRepaint(container: HTMLElement): () => void {
+  workspaceRepaintSequence.set(container, (workspaceRepaintSequence.get(container) ?? 0) + 1);
+  let open = true;
+  return () => {
+    if (!open) return;
+    open = false;
+    const remaining = (workspaceRepaintSequence.get(container) ?? 1) - 1;
+    if (remaining > 0) workspaceRepaintSequence.set(container, remaining);
+    else workspaceRepaintSequence.delete(container);
+  };
+}
+
+/** True while a repaint sequence is open on this container. */
+export function isWorkspaceRepaint(container: HTMLElement): boolean {
+  return (workspaceRepaintSequence.get(container) ?? 0) > 0;
+}
+
 export function renderMainWorkspace(container: HTMLElement, state: WorkspaceState, options: WorkspaceRendererOptions = {}): void {
   const previous = workspaceRenderRecords.get(container);
-  if (previous && previous.options.presentation !== options.presentation) {
+  // A presentation change means "the user changed how things are displayed" and
+  // nothing else, and an open repaint sequence is the same event still publishing
+  // its result. Those are the only renders allowed to reuse mounted windows.
+  const presentationRepaint = Boolean(previous && (options.presentation !== previous.options.presentation || isWorkspaceRepaint(container)));
+  if (presentationRepaint) {
     // Presentation changes repaint table classes and bar layers, which the
     // incremental selection path does not touch.
     workspaceRenderRecords.delete(container);
@@ -2881,6 +3293,12 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     percentCompleteType: percentTypeValues.has(storedPercentType.toUpperCase()) ? storedPercentType.toUpperCase() : undefined,
     durationType: durationTypeValues.has(storedDurationType) ? storedDurationType : undefined,
   };
+  // ch. 12 printed p. 5 types "a default activity duration for new activities
+  // added in all projects" on the Admin Preferences General tab, so a new activity
+  // starts from that stored value. Only days and hours are held here; anything the
+  // Time Periods factors would have to convert keeps the form's own 1-day start
+  // (Decision Register D-603).
+  const durationDefault = activityDurationDefault(options.activityDurationDefault ?? "");
   const costAccounts = options.costAccounts ?? [];
   const storedCostAccountId = projectSummary?.default_cost_account_id ?? "";
   let costAccountOptions = [
@@ -3084,6 +3502,28 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   };
   const toolbarRails = renderToolbarRails(container, toolbarSession);
 
+  /*
+   * A preference apply is a repaint, not a page reload. The register windows keep
+   * their browse state in the mounted DOM node — the rows the page module
+   * fetched, the selected record, the open tab — and a presentation change
+   * deliberately takes the rebuild path because the incremental update does not
+   * touch table classes. Reattaching the same nodes lets each window's own
+   * refresher reformat what is already on screen instead of reloading the window
+   * under the user. Only a presentation repaint may do this: a rebuild for any
+   * other reason has to remount so the page re-reads its service, and a node
+   * stamped for another project or locale is dropped for the same reason.
+   */
+  const preservedPages: { selector: string; node: HTMLElement }[] = presentationRepaint
+    ? MOUNTED_REGISTER_PAGES.flatMap((selector) => {
+      const node = container.querySelector?.<HTMLElement>(selector) ?? null;
+      return node ? [{ selector: selector as string, node }] : [];
+    })
+    : [];
+  let pageFocus: Element | null = null;
+  if (typeof document !== "undefined" && document.activeElement) {
+    const active = document.activeElement;
+    if (preservedPages.some((page) => page.node.contains(active))) pageFocus = active;
+  }
 
   container.innerHTML = `
     <section class="cp-workspace cp-p6-workspace" dir="${state.direction}" data-project="${escapeAttribute(state.context.project_id)}" data-active-menu="${state.activeMenu}" data-table-row-mode="${tablePresentation.rowHeightMode}" data-show-icons="${tablePresentation.showIcons}" data-line-numbers="${lineNumbers}" style="${escapeAttribute(presentationVars)}">
@@ -3210,8 +3650,8 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
               <h3>${escapeHtml(t.activityCreate)}</h3>
               <label>${escapeHtml(t.activityId)} <input name="activity_id" required maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>
               <label>${escapeHtml(t.activityName)} <input name="name" required maxlength="180" autocomplete="off"></label>
-              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="1" required></label>
-              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day">${escapeHtml(t.workingDay)}</option><option value="working-hour">${escapeHtml(t.workingHour)}</option></select></label>
+              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}" required></label>
+              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>
               <label>${escapeHtml(t.activityWbs)} <select name="wbs_id" required ${state.wbsNodes.length ? "" : "disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>
@@ -3257,6 +3697,14 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   if (detailsSurface && bottomLayout === "details") options.enhanceActivityDetails?.(detailsSurface, state);
   markFilterHighlights(container, filterApplication);
   alignGanttRows(container);
+  for (const { selector, node } of preservedPages) {
+    if (node.isConnected) continue;
+    if (node.dataset.pageProject && node.dataset.pageProject !== state.context.project_id) continue;
+    if (node.dataset.pageLocale && node.dataset.pageLocale !== state.locale) continue;
+    const placeholder = container.querySelector?.<HTMLElement>(selector);
+    if (placeholder) placeholder.replaceWith(node);
+  }
+  if (pageFocus?.isConnected) (pageFocus as HTMLElement).focus?.({ preventScroll: true });
 }
 
 /**
@@ -3355,7 +3803,15 @@ function businessDomainLabel(locale: string, domain: string | undefined): string
     case "industrial": return uiText(locale, "Industrial", "صنعتی");
     case "energy": return uiText(locale, "Energy", "انرژی");
     case "other": return uiText(locale, "Other", "سایر");
-    default: return uiText(locale, "Not classified", "طبقه‌بندی‌نشده");
+    /* A record may carry a domain the fixed vocabulary does not know. The bundled reference projects
+       used to store their workbook Sector verbatim ("Oil, Gas & Petrochemical", "Water & Infrastructure",
+       "Industrial Manufacturing") and the register printed all three as "Not classified"
+       (docs/qa/tools/v26-help-parity-audit/logs/localewave8-project-register-v26.log, prj1-domain-cells).
+       The importer now maps those sectors onto the canonical codes
+       (reference_persistence.business_domain_for_sector); this branch stays because deleting information a
+       record still has is never the right display rule: the stored value is shown and the unclassified
+       label is reserved for a project that genuinely has no domain. */
+    default: return (domain ?? "").trim() || uiText(locale, "Not classified", "طبقه‌بندی‌نشده");
   }
 }
 
@@ -3617,7 +4073,8 @@ function renderP6ModuleStage(container: HTMLElement, state: WorkspaceState, t: W
       const clip = wbsClipboardLabels(state.locale);
       const clipEntry = wbsClipboardByContainer.get(container) ?? null;
       const hasSelection = Boolean(state.selectedWbsId);
-      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button><span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
+      const selectedMove = state.selectedWbsId ? wbsMoveAvailability(state.wbsNodes).get(state.selectedWbsId) ?? { up: false, down: false } : { up: false, down: false };
+      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button>${wbsMoveButtons(state.selectedWbsId ?? "", selectedMove, state.locale)}<span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t, options.presentation ?? DEFAULT_PRESENTATION, state.activities) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
       break;
     }
     case "calendars":
@@ -4812,14 +5269,21 @@ const ACTIVITY_CONTEXT_LABELS = {
   collapseTo: { en: "Collapse To…", fa: "بستن تا…" },
 } as const;
 
+/**
+ * Reasons shown for a greyed context row. Cut/Copy/Paste/Delete used to claim the
+ * routes were missing; main.ts has run `edit.cut`, `edit.copy`, `edit.paste` and
+ * `edit.delete` against the project service since then (main.ts:2416-2560), so those
+ * four rows are now gated on the user's actual state - the same conditions the Edit
+ * menu and the toolbar apply through `caps`. Only rows with no server contract stay
+ * disabled, and their wording matches the shell's `REASONS`.
+ */
 const ACTIVITY_CONTEXT_REASONS = {
-  cut: { en: "Cut needs the activity delete route, which this runtime does not expose.", fa: "برش به مسیر حذف فعالیت نیاز دارد که این محیط اجرا ارائه نمی‌کند." },
-  copy: { en: "Activity duplication is not implemented by the project service.", fa: "تکثیر فعالیت در سرویس پروژه پیاده‌سازی نشده است." },
-  paste: { en: "There is no activity clipboard or bulk-create route.", fa: "کلیپ‌بورد فعالیت یا مسیر ساخت گروهی وجود ندارد." },
-  fillDown: { en: "Bulk cell updates are not exposed by the activity API.", fa: "به‌روزرسانی گروهی سلول‌ها در API فعالیت ارائه نشده است." },
-  delete: { en: "The activity delete route is not exposed by this runtime.", fa: "مسیر حذف فعالیت در این محیط اجرا ارائه نشده است." },
-  dissolve: { en: "Dissolving a group has no server-side contract.", fa: "انحلال گروه قرارداد سمت سرور ندارد." },
-  renumber: { en: "Activity ID renumbering is not implemented.", fa: "شماره‌گذاری دوبارهٔ شناسهٔ فعالیت پیاده‌سازی نشده است." },
+  noWrite: { en: "Your session does not hold a project write role (planner or project administrator).", fa: "نشست شما نقش نوشتن پروژه (برنامه‌ریز یا مدیر پروژه) ندارد." },
+  noSelection: { en: "This needs a selected activity row.", fa: "این فرمان یک ردیف فعالیت انتخاب‌شده می‌خواهد." },
+  clipboard: { en: "Copy or cut an activity first; the clipboard is empty.", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است." },
+  fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details.", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند." },
+  dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead.", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید." },
+  renumber: { en: "Activity identifiers are assigned by the project service; bulk renumbering has no server contract.", fa: "شناسهٔ فعالیت‌ها را سرویس پروژه تعیین می‌کند؛ شماره‌گذاری دوبارهٔ گروهی قرارداد سمت سرور ندارد." },
 } as const;
 
 function contextMenuText(label: { en: string; fa: string }, locale: string): string {
@@ -4911,8 +5375,9 @@ function renderActivityRow(
     ? state.columns.find((column) => column.id === "activity_id" || column.id === "activity.id")?.id ?? null
     : null;
   const rowIcon = showIcons ? activityTypeIcon(activity) : "";
+  const formatContext = cellFormatContext(state, presentation);
   const cells = state.columns.map((column) => {
-    const value = renderCell(column, activity, state.calendarMode);
+    const value = renderCell(column, activity, state.calendarMode, formatContext);
     const isTree = column.id === treeColumnId;
     const content = isTree
       ? treeCellMarkup(
@@ -4951,8 +5416,8 @@ function renderFieldGroupRow(
     ?? nameColumnId
     ?? state.columns[0]?.id
     ?? null;
-  const formatMs = (ms: number): string =>
-    formatWorkspaceCalendarDate(new Date(ms).toISOString().slice(0, 10), state.calendarMode);
+  const formatContext = cellFormatContext(state, presentation);
+  const formatMs = (ms: number): string => bandDateText(ms, formatContext, state.calendarMode);
   const rollupTitle = uiText(
     state.locale,
     `Derived for display from ${row.summary.activityCount} persisted child activities`,
@@ -4989,7 +5454,7 @@ function renderFieldGroupRow(
       content = escapeHtml(formatMs(row.summary.finishMs));
       derived = true;
     } else if (isDuration && row.summary.duration !== null) {
-      content = escapeHtml(String(row.summary.duration));
+      content = escapeHtml(bandDurationText(row.summary, formatContext));
       derived = true;
     } else if (isProgress && row.summary.progressPercent !== null) {
       content = `${row.summary.progressPercent}%`;
@@ -5027,8 +5492,8 @@ function renderWbsGroupRow(
     ?? state.columns.find((column) => column.id === "activity_name" || column.id === "activity.name")?.id
     ?? state.columns[0]?.id
     ?? null;
-  const formatMs = (ms: number): string =>
-    formatWorkspaceCalendarDate(new Date(ms).toISOString().slice(0, 10), state.calendarMode);
+  const formatContext = cellFormatContext(state, presentation);
+  const formatMs = (ms: number): string => bandDateText(ms, formatContext, state.calendarMode);
   const rollupTitle = uiText(
     state.locale,
     `Derived for display from ${row.summary.activityCount} persisted child activities`,
@@ -5066,7 +5531,7 @@ function renderWbsGroupRow(
       content = escapeHtml(formatMs(row.summary.finishMs));
       derived = true;
     } else if (isDuration && row.summary.duration !== null) {
-      content = escapeHtml(String(row.summary.duration));
+      content = escapeHtml(bandDurationText(row.summary, formatContext));
       derived = true;
     } else if (isProgress && row.summary.progressPercent !== null) {
       content = `${row.summary.progressPercent}%`;
@@ -5098,21 +5563,164 @@ function activityTypeIcon(activity: WorkspaceActivityRow): string {
   return `<span class="cp-p6-activity-icon is-${kind}" aria-hidden="true">${workspaceIcon(icon)}</span>`;
 }
 
-function renderCell(column: WorkspaceColumn, activity: WorkspaceActivityRow, calendarMode: WorkspaceState["calendarMode"]): string {
+/**
+ * Edit > User Preferences context for one render pass. The factors come from
+ * the project's own calendar snapshot; when it declares none, no time unit is
+ * restated.
+ */
+type CellFormatContext = {
+  formats: DisplayFormats;
+  factors: TimeFactorSet | null;
+};
+
+function cellFormatContext(state: WorkspaceState, presentation: WorkspacePresentation): CellFormatContext {
+  return cellFormatContextFrom(presentation.formats, state.projectCalendar?.factors ?? null);
+}
+
+/** The same context for a render path that holds the calendar, not the state. */
+function cellFormatContextFrom(
+  formats: DisplayFormats,
+  factors: WorkspaceProjectCalendar["factors"] | null | undefined,
+): CellFormatContext {
+  return { formats, factors: timeFactorsFromCalendar(factors ?? null) };
+}
+
+/**
+ * A band's duration rollup is printed with the Durations Format in the unit its
+ * own children report, so a summary row never reads in a different unit than
+ * the activities under it. Children with mixed units leave the rollup empty.
+ */
+function bandDurationText(summary: WorkspaceWbsGroupSummary, context: CellFormatContext): string {
+  if (summary.duration === null) return "";
+  const formatted = formatDurationQuantity(
+    summary.duration,
+    storedTimeUnit(summary.durationUnit),
+    context.formats,
+    context.factors,
+  );
+  return formatted ?? String(summary.duration);
+}
+
+/** Rollup dates follow the Dates Format, the same preference the activity cells use. */
+function bandDateText(ms: number, context: CellFormatContext, calendarMode: WorkspaceState["calendarMode"]): string {
+  return formatDisplayDate(new Date(ms).toISOString().slice(0, 10), calendarMode, context.formats);
+}
+
+/**
+ * Bar labels read the same preferences as the grid: the Durations Format for a
+ * duration value. The reference's short date (16-Aug-26) stays for the label
+ * the Bar Styles dialog defines that way, because the Timescale dialog owns a
+ * separate date-format control for chart dates.
+ */
+function ganttLabelFormat(
+  calendarMode: WorkspaceCalendarMode,
+  locale: string,
+  context: CellFormatContext | null,
+): GanttLabelFormat {
+  return {
+    calendarMode,
+    locale,
+    formatDuration: context
+      ? (value, storedUnit) =>
+        formatDurationQuantity(value, storedTimeUnit(storedUnit), context.formats, context.factors)
+      : undefined,
+  };
+}
+
+/**
+ * The planned-duration column is the only cell whose unit the read model
+ * states (`cells.duration_unit`, from activity_master.duration_unit or the
+ * scheduled day count). Other duration-typed fields carry no unit of their own,
+ * so they print as stored instead of borrowing this one.
+ */
+function durationCellUnit(columnId: string, cells: Readonly<Record<string, WorkspaceCellValue>> | undefined): string | null {
+  if (columnId !== "duration" && columnId !== "activity.duration" && columnId !== "activity.planned_duration") return null;
+  const unit = cells?.duration_unit ?? cells?.["activity.duration_unit"];
+  return typeof unit === "string" ? unit : null;
+}
+
+/**
+ * Field metadata for a Details-panel key: the grid column when the field is in
+ * the layout, otherwise the registry row under the bare key or its "activity."
+ * subject area. A key neither source types stays text and prints as stored —
+ * the panel never reformats a value on a guessed type.
+ */
+function detailCellField(state: WorkspaceState, key: string): CellField {
+  const column = state.columns.find((item) => item.id === key || item.id === `activity.${key}`);
+  if (column) return { id: column.id, dataType: column.dataType, unit: column.unit ?? null };
+  const field = state.p6FieldRegistry?.fields.find((item) => item.field_id === key || item.field_id === `activity.${key}`);
+  if (!field) return { id: key, dataType: "text", unit: null };
+  return { id: field.field_id, dataType: toWorkspaceColumnDataType(field.data_type), unit: field.unit ?? null };
+}
+
+function renderCell(
+  column: WorkspaceColumn,
+  activity: WorkspaceActivityRow,
+  calendarMode: WorkspaceState["calendarMode"],
+  context: CellFormatContext,
+): string {
   if (column.id === "activity_id") return escapeHtml(activity.id);
   if (column.id === "activity_code") return escapeHtml(activity.code);
   if (column.id === "activity_name") return escapeHtml(activity.name);
-  return renderCellValue(column, activity.cells?.[column.id] ?? null, calendarMode);
+  return renderCellValue(
+    column,
+    activity.cells?.[column.id] ?? null,
+    calendarMode,
+    context,
+    durationCellUnit(column.id, activity.cells),
+  );
 }
 
-function renderCellValue(column: WorkspaceColumn, value: WorkspaceCellValue, calendarMode: WorkspaceState["calendarMode"]): string {
+/**
+ * The subset of a column the formatters need. The grid has full columns; the
+ * Details panel only has a field key, so it resolves the same metadata from the
+ * layout or the field registry and passes this.
+ */
+type CellField = Pick<WorkspaceColumn, "id" | "dataType"> & { unit?: string | null };
+
+/** Plain-text value for a cell under the current preferences (never escaped). */
+function formatCellText(
+  column: CellField,
+  value: WorkspaceCellValue,
+  calendarMode: WorkspaceState["calendarMode"],
+  context: CellFormatContext,
+  storedDurationUnit: string | null = null,
+): string {
   if (value === null || value === undefined) return "—";
   if (column.id === "progress" && typeof value === "number") return `${value}%`;
   if (typeof value === "boolean") return value ? "✓" : "—";
   if (column.dataType === "date" && typeof value === "string") {
-    return escapeHtml(formatWorkspaceCalendarDate(value, calendarMode));
+    return formatDisplayDate(value, calendarMode, context.formats);
   }
-  return escapeHtml(String(value));
+  if (column.dataType === "datetime" && typeof value === "string") {
+    return formatDisplayDateTime(value, calendarMode, context.formats);
+  }
+  const numeric = typeof value === "number" ? value : (typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN);
+  if (isDurationColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
+    const formatted = formatDurationQuantity(numeric, storedTimeUnit(storedDurationUnit), context.formats, context.factors);
+    if (formatted !== null) return formatted;
+  }
+  if (isWorkUnitColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
+    // A unit-typed column declares no time dimension, so only the decimal count
+    // and label rules of the Units Format apply to it.
+    const formatted = formatUnitCount(numeric, context.formats.units, null);
+    if (formatted !== null) return formatted;
+  }
+  if (isCostColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
+    const formatted = formatCostValue(numeric, context.formats);
+    if (formatted !== null) return formatted;
+  }
+  return String(value);
+}
+
+function renderCellValue(
+  column: CellField,
+  value: WorkspaceCellValue,
+  calendarMode: WorkspaceState["calendarMode"],
+  context: CellFormatContext,
+  storedDurationUnit: string | null = null,
+): string {
+  return escapeHtml(formatCellText(column, value, calendarMode, context, storedDurationUnit));
 }
 
 const GANTT_KIND_LABELS: Record<GanttBarKind, readonly [string, string]> = {
@@ -5238,6 +5846,9 @@ function renderGantt(
   // under a neutral axis instead of being replaced by a "no schedule" claim.
   const hasTimeline = scale !== null;
   const viewScale: GanttScale = scale ?? { startMs: 0, endMs: 1, rangeMs: 1 };
+  // Every derived value on the chart — band rollups, bar duration labels — is
+  // printed with the same preferences the table uses.
+  const formatContext = cellFormatContextFrom(presentation.formats, projectCalendar?.factors ?? null);
 
   const activities = rows
     .filter((row): row is Extract<WorkspaceDisplayRow, { kind: "activity" }> => row.kind === "activity")
@@ -5438,7 +6049,7 @@ function renderGantt(
     : "";
   const legendTop = gantt.legend.visible && gantt.legend.position === "top" ? legend : "";
   const legendBottom = gantt.legend.visible && gantt.legend.position === "bottom" ? legend : "";
-  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships);
+  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext);
 
   return `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
 }
@@ -5457,7 +6068,9 @@ function renderGanttRows(
   calendarMode: WorkspaceCalendarMode,
   selectedIds: ReadonlySet<string> | null = null,
   showRelationships = false,
+  formatContext: CellFormatContext | null = null,
 ): string {
+  const labelFormat = ganttLabelFormat(calendarMode, locale, formatContext);
   return rows.map((row, index) => {
     const next = rows[index + 1];
     // The reference rules a dashed line only where a group branch finishes, not
@@ -5465,16 +6078,16 @@ function renderGanttRows(
     const groupEnd = !next || next.depth < row.depth || (isWorkspaceBandRow(row) && next.depth <= row.depth);
     const metric = rowMetrics[index];
     if (row.kind === "wbs") {
-      return renderGanttWbsRow(row, presentation, t, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1));
+      return renderGanttWbsRow(row, presentation, t, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat);
     }
     if (row.kind === "fieldGroup") {
-      return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1));
+      return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat);
     }
-    return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships);
+    return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships, labelFormat);
   }).join("");
 }
 
-function summaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceWbsGroupRow, format: { calendarMode?: WorkspaceCalendarMode; locale?: string } = {}): string {
+function summaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceWbsGroupRow, format: GanttLabelFormat = {}): string {
   switch (field) {
     case "activity-id": return row.node.localCode;
     case "activity-name": return row.node.name;
@@ -5482,10 +6095,70 @@ function summaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceWbsG
       const finish = row.summary.finishMs === null ? "" : new Date(row.summary.finishMs).toISOString().slice(0, 10);
       return ganttFinishIdName(finish, row.node.localCode, row.node.name, format);
     }
-    case "duration": return row.summary.duration === null ? "" : String(row.summary.duration);
+    case "duration": return bandLabelDuration(row.summary, format);
     case "progress": return row.summary.progressPercent === null ? "" : `${Math.round(row.summary.progressPercent)}%`;
     default: return "";
   }
+}
+
+/** A band label prints the rollup in the Durations Format, or as stored. */
+function bandLabelDuration(summary: WorkspaceWbsGroupSummary, format: GanttLabelFormat): string {
+  if (summary.duration === null) return "";
+  const formatted = format.formatDuration
+    ? format.formatDuration(summary.duration, summary.durationUnit)
+    : null;
+  return formatted ?? String(summary.duration);
+}
+
+type GroupBandBarLayer = { kind: GanttBarKind; style: GanttBarStyle };
+
+/**
+ * Bar Styles > Bar Settings selects which bars paint a WBS/grouping band.
+ * A bar with "Show bar for grouping bands" always paints the band; a bar with
+ * "Show bar when collapsed" joins only when the band is collapsed. The summary
+ * kind keeps its historical role as the default band bar.
+ */
+function groupBandBarLayers(presentation: WorkspacePresentation, collapsed: boolean): GroupBandBarLayer[] {
+  return GANTT_BAR_KINDS
+    .filter((kind) => {
+      const style = presentation.bars[kind];
+      if (!style.visible) return false;
+      return style.showForGroupingBands || (collapsed && style.showWhenCollapsed);
+    })
+    .map((kind) => ({ kind, style: presentation.bars[kind] }));
+}
+
+function renderGroupBandBars(
+  layers: readonly GroupBandBarLayer[],
+  summary: WorkspaceWbsGroupSummary,
+  primaryKind: GanttBarKind | null,
+  labelText: (kind: GanttBarKind) => string,
+  identityAttributes: string,
+  scale: GanttScale,
+  title: string,
+): string {
+  const hasSpan = summary.startMs !== null && summary.finishMs !== null && summary.finishMs >= summary.startMs;
+  if (!hasSpan) return "";
+  const geometry = ganttPercent(summary.startMs as number, summary.finishMs as number, scale);
+  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
+    shape !== "none" && shape !== "bar"
+      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
+      : "";
+  return layers.map(({ kind, style }) => {
+    const height = Math.max(3, Math.min(24, style.height));
+    const caps = style.startShape === "bar" && style.finishShape === "bar"
+      ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
+      : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
+    const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry);
+    const text = kind === primaryKind ? labelText(kind).trim() : "";
+    const label = text
+      ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(text)}</span>`
+      : "";
+    // Row 1 is the default band lane; rows 2 and 3 offset downward so several
+    // grouping bars stay distinguishable on the same band.
+    const rowOffset = style.row > 1 ? `;top:calc(50% + ${(style.row - 1) * 8}px)` : "";
+    return `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" ${identityAttributes} data-gantt-bar-kind="${kind}" data-gantt-bar-row="${style.row}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}${rowOffset}" title="${escapeAttribute(title)}">${caps}${label}</div>`;
+  }).join("");
 }
 
 function renderGanttWbsRow(
@@ -5497,40 +6170,33 @@ function renderGanttWbsRow(
   calendarMode: WorkspaceCalendarMode,
   groupEnd: boolean,
   rowHeight: number,
+  labelFormat: GanttLabelFormat = {},
 ): string {
-  const style = presentation.bars.summary;
-  const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
-  const geometry = style.visible && hasSpan ? ganttPercent(row.summary.startMs as number, row.summary.finishMs as number, scale) : null;
   const title = uiText(
     locale,
     `WBS ${row.node.localCode}: summary derived from ${row.summary.activityCount} persisted activities`,
     `WBS ${row.node.localCode}: خلاصهٔ مشتق‌شده از ${row.summary.activityCount} فعالیت ذخیره‌شده`,
   );
-  // The summary bar is configured by the same Bar Styles editor as task bars:
-  // height, fill pattern, end shapes and label are read from the persisted style.
-  const height = Math.max(3, Math.min(24, style.height));
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
-    shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
-      : "";
-  const caps = style.startShape === "bar" && style.finishShape === "bar"
-    ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-    : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = summaryLabelText(style.labelField, row, { calendarMode, locale });
-  const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
-  const label = labelText
-    ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
-    : "";
-  const bar = geometry
-    ? `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}" title="${escapeAttribute(title)}">${caps}${label}</div>`
-    : "";
+  const layers = groupBandBarLayers(presentation, row.collapsed);
+  const primaryKind = layers.some((layer) => layer.kind === "summary")
+    ? "summary"
+    : layers[0]?.kind ?? null;
+  const bar = renderGroupBandBars(
+    layers,
+    row.summary,
+    primaryKind,
+    (kind) => summaryLabelText(presentation.bars[kind].labelField, row, labelFormat),
+    `data-gantt-wbs-id="${escapeAttribute(row.wbsId)}"`,
+    scale,
+    title,
+  );
   const color = wbsLevelColor(presentation.wbs, row.depth);
   // The group row uses the band height, so it stays level with the table band
   // even when the band typography needs a taller row.
   return `<div class="cp-gantt-row cp-gantt-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }
 
-function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceFieldGroupRow, format: { calendarMode?: WorkspaceCalendarMode; locale?: string } = {}): string {
+function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceFieldGroupRow, format: GanttLabelFormat = {}): string {
   switch (field) {
     case "activity-id":
     case "activity-name": return row.label;
@@ -5538,7 +6204,7 @@ function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: Wor
       const finish = row.summary.finishMs === null ? "" : new Date(row.summary.finishMs).toISOString().slice(0, 10);
       return ganttFinishIdName(finish, "", row.label, format);
     }
-    case "duration": return row.summary.duration === null ? "" : String(row.summary.duration);
+    case "duration": return bandLabelDuration(row.summary, format);
     case "progress": return row.summary.progressPercent === null ? "" : `${Math.round(row.summary.progressPercent)}%`;
     default: return "";
   }
@@ -5557,30 +6223,25 @@ function renderGanttFieldGroupRow(
   calendarMode: WorkspaceCalendarMode,
   groupEnd: boolean,
   rowHeight: number,
+  labelFormat: GanttLabelFormat = {},
 ): string {
-  const style = presentation.bars.summary;
-  const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
-  const geometry = style.visible && hasSpan ? ganttPercent(row.summary.startMs as number, row.summary.finishMs as number, scale) : null;
   const fieldLabel = groupFieldLabel(row.fieldId, locale);
   const title = `${fieldLabel}: ${row.label} — ` + (locale.toLowerCase().startsWith("fa")
     ? `خلاصهٔ مشتق‌شده از ${row.summary.activityCount} فعالیت ذخیره‌شده`
     : `summary derived from ${row.summary.activityCount} persisted activities`);
-  const height = Math.max(3, Math.min(24, style.height));
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
-    shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
-      : "";
-  const caps = style.startShape === "bar" && style.finishShape === "bar"
-    ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-    : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = fieldGroupSummaryLabelText(style.labelField, row, { calendarMode, locale });
-  const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
-  const label = labelText
-    ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
-    : "";
-  const bar = geometry
-    ? `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" data-gantt-field-band="${escapeAttribute(row.bandKey)}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}" title="${escapeAttribute(title)}">${caps}${label}</div>`
-    : "";
+  const layers = groupBandBarLayers(presentation, row.collapsed);
+  const primaryKind = layers.some((layer) => layer.kind === "summary")
+    ? "summary"
+    : layers[0]?.kind ?? null;
+  const bar = renderGroupBandBars(
+    layers,
+    row.summary,
+    primaryKind,
+    (kind) => fieldGroupSummaryLabelText(presentation.bars[kind].labelField, row, { calendarMode, locale }),
+    `data-gantt-field-band="${escapeAttribute(row.bandKey)}"`,
+    scale,
+    title,
+  );
   const color = wbsLevelColor(presentation.wbs, row.depth);
   return `<div class="cp-gantt-row cp-gantt-group-row cp-gantt-field-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-field-group="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }
@@ -5600,6 +6261,7 @@ function renderGanttActivityRow(
   groupEnd: boolean,
   selectedIds: ReadonlySet<string> | null = null,
   showRelationships = false,
+  labelFormat: GanttLabelFormat = {},
 ): string {
   const selected = selectedIds ? selectedIds.has(activity.id) : activity.id === selectedActivityId;
   const rowTitle = `${activity.id}${activity.name ? " — " + activity.name : ""}`;
@@ -5665,7 +6327,7 @@ function renderGanttActivityRow(
 
   const layerMarkup = layers.map((layer, index) => {
     const height = heights[index];
-    const markup = renderGanttBar(layer, top, height, layer.kind === primaryKind ? overlay : "", resolved, bar, t, locale, { calendarMode, locale }, layer.kind === primaryKind && layer.style.necking ? weekDividers : [], layer.kind === primaryKind, showRelationships);
+    const markup = renderGanttBar(layer, top, height, layer.kind === primaryKind ? overlay : "", resolved, bar, t, locale, labelFormat, layer.kind === primaryKind && layer.style.necking ? weekDividers : [], layer.kind === primaryKind, showRelationships);
     top += height + gap;
     return markup;
   }).join("");
@@ -5854,7 +6516,7 @@ const PROJECT_DETAIL_TABS = [
 
 function renderWindowDetailsPanel(state: WorkspaceState, t: WorkspaceLabels, container: HTMLElement, options: WorkspaceRendererOptions = {}): string {
   if (state.activeMenu === "schedule") {
-    return renderActivityDetailsPanel(state, t, activityDetailsTabByContainer.get(container) ?? "general", getActivityDetailsVisibleTabs(container));
+    return renderActivityDetailsPanel(state, t, activityDetailsTabByContainer.get(container) ?? "general", getActivityDetailsVisibleTabs(container), options);
   }
   if (state.activeMenu === "project") {
     const activeTab = projectDetailsTabByContainer.get(container) ?? "general";
@@ -5967,12 +6629,44 @@ const ACTIVITY_DETAIL_TABS = [
   ["calendar", "Calendar (CUBI)", "تقویم (CUBI)"],
 ] as const;
 
-function renderActivityDetailsPanel(state: WorkspaceState, t: WorkspaceLabels, activeTab: string, visibleTabs: ReadonlySet<string>): string {
+function renderActivityDetailsPanel(
+  state: WorkspaceState,
+  t: WorkspaceLabels,
+  activeTab: string,
+  visibleTabs: ReadonlySet<string>,
+  options: WorkspaceRendererOptions = {},
+): string {
   const activity = state.activities.find((item) => item.id === state.selectedActivityId);
+  // Edit > User Preferences applies to the Details panel exactly as it does to
+  // the grid: same Durations/Dates/Currency formats, same calendar factors.
+  const formatContext = cellFormatContext(state, options.presentation ?? DEFAULT_PRESENTATION);
+  const detailText = (key: string, raw: WorkspaceCellValue): string =>
+    formatCellText(detailCellField(state, key), raw, state.calendarMode, formatContext, durationCellUnit(key, activity?.cells));
+  /**
+   * The read model keys a cell by its canonical registry id, so a short field
+   * name is also looked up under the "activity." subject area. Nothing is
+   * inferred here: when neither spelling is stored the field reports no value.
+   */
+  const detailEntry = (key: string): [string, WorkspaceCellValue | undefined] => {
+    const cells = activity?.cells ?? {};
+    for (const candidate of [key, `activity.${key}`]) {
+      const value = cells[candidate];
+      if (value !== undefined && value !== null && value !== "") return [candidate, value];
+    }
+    return [key, undefined];
+  };
+  /** Field caption from the same canonical metadata: layout label, then registry display name. */
+  const detailLabel = (key: string): string => {
+    const column = state.columns.find((item) => item.id === key || item.id === `activity.${key}`);
+    if (column) return localizeWorkspaceLabel(state.locale, column.label);
+    const field = state.p6FieldRegistry?.fields.find((item) => item.field_id === key || item.field_id === `activity.${key}`);
+    if (field) return localizeWorkspaceLabel(state.locale, field.display_name);
+    return key.replaceAll("_", " ");
+  };
   const value = (key: string): string => {
     if (!activity) return "—";
-    const raw = activity.cells?.[key];
-    if (raw !== undefined && raw !== null && raw !== "") return String(raw);
+    const [resolved, raw] = detailEntry(key);
+    if (raw !== undefined && raw !== null && raw !== "") return detailText(resolved, raw);
     if (key === "activity_id" || key === "id") return activity.id;
     if (key === "activity_name" || key === "name") return activity.name;
     if (key === "wbs_id" || key === "wbs") return activity.wbsId;
@@ -6000,18 +6694,25 @@ function renderActivityDetailsPanel(state: WorkspaceState, t: WorkspaceLabels, a
       ];
       const mapped = state.columns.map((column) => {
         const raw = activity.cells?.[column.id];
-        return raw === undefined || raw === null || raw === "" ? "" : field(localizeWorkspaceLabel(state.locale, column.label), String(raw));
+        return raw === undefined || raw === null || raw === ""
+          ? ""
+          : field(localizeWorkspaceLabel(state.locale, column.label), detailText(column.id, raw));
       }).filter(Boolean);
       return `<div class="cp-activity-detail-fields">${coreFields.join("")}${mapped.join("")}</div>`;
     }
     if (tab === "status") {
       const keys = ["status", "percent_complete", "duration", "remaining_duration", "actual_duration", "actual_start", "actual_finish", "early_start", "early_finish", "late_start", "late_finish", "total_float", "free_float"];
-      return `<div class="cp-activity-detail-fields">${keys.map((key) => field(key.replaceAll("_", " "), value(key))).join("")}</div>`;
+      return `<div class="cp-activity-detail-fields">${keys.map((key) => field(detailLabel(key), value(key))).join("")}</div>`;
     }
     if (tab === "predecessors" || tab === "successors" || tab === "relationships") return relationshipRows(tab);
     if (tab === "summary") {
       const facts = activity.gantt;
-      return facts ? `<div class="cp-activity-detail-fields">${field(uiText(state.locale, "Start", "شروع"), String(facts.start ?? "—"))}${field(uiText(state.locale, "Finish", "پایان"), String(facts.finish ?? "—"))}${field(uiText(state.locale, "Critical", "بحرانی"), facts.critical ? uiText(state.locale, "Yes", "بله") : uiText(state.locale, "No", "خیر"))}</div>` : empty(uiText(state.locale, "No authoritative schedule summary is available for this activity.", "خلاصه زمان‌بندی مرجع برای این فعالیت موجود نیست."));
+      // The Summary tab prints the schedule window through the Dates Format, the
+      // same preference the Start/Finish columns use, so a project never shows one
+      // date twice in two different shapes.
+      const dateText = (iso: string | null | undefined): string =>
+        iso ? formatDisplayDate(iso, state.calendarMode, formatContext.formats) : "—";
+      return facts ? `<div class="cp-activity-detail-fields">${field(uiText(state.locale, "Start", "شروع"), dateText(facts.start))}${field(uiText(state.locale, "Finish", "پایان"), dateText(facts.finish))}${field(uiText(state.locale, "Critical", "بحرانی"), facts.critical ? uiText(state.locale, "Yes", "بله") : uiText(state.locale, "No", "خیر"))}</div>` : empty(uiText(state.locale, "No authoritative schedule summary is available for this activity.", "خلاصه زمان‌بندی مرجع برای این فعالیت موجود نیست."));
     }
     const tabLabel = ACTIVITY_DETAIL_TABS.find(([key]) => key === tab);
     return empty(uiText(state.locale, `No ${tabLabel?.[1] ?? "detail"} records are loaded for this activity.`, `برای این فعالیت هنوز سابقه‌ای در بخش «${tabLabel?.[2] ?? "جزئیات"}» بارگذاری نشده است.`));

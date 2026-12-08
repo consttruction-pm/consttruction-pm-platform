@@ -1,0 +1,125 @@
+{
+  "contract": "cubi-wbs-002-status-milestones.v1",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "baseUrl": "http://127.0.0.1:4235",
+  "startedAt": "2026-12-01T07:45:50.382Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "WBS details read the persisted status and technique",
+      "status": "pass",
+      "at": "2026-12-01T07:46:05.633Z",
+      "durationMs": 3530,
+      "details": {
+        "wbs_id": "WBS-RPS-CIVIL",
+        "parent_kind": "wbs",
+        "parent_wbs_id": "WBS-RPS-ROOT",
+        "code": "2",
+        "name": "Civil works",
+        "sequence_number": 20,
+        "record_revision": 3,
+        "status": "planned",
+        "percent_complete_technique": "milestones",
+        "percent_complete": 75
+      }
+    },
+    {
+      "id": "02",
+      "name": "Saving status Active and technique WBS Milestones persists both fields",
+      "status": "pass",
+      "at": "2026-12-01T07:46:08.550Z",
+      "durationMs": 2916,
+      "details": {
+        "revision": 4
+      }
+    },
+    {
+      "id": "03",
+      "name": "The milestone editor rolls up weighted completion before saving",
+      "status": "fail",
+      "at": "2026-12-01T07:46:09.476Z",
+      "durationMs": 926,
+      "error": "ASSERTION_FAILED: expected 4 milestone rows, found 6"
+    }
+  ],
+  "checks": [
+    {
+      "id": "wbs2-general-status",
+      "name": "the General tab shows the persisted status and technique instead of placeholders",
+      "ok": true,
+      "detail": {
+        "status": "planned",
+        "technique": "milestones"
+      }
+    },
+    {
+      "id": "wbs2-settings-form",
+      "name": "the General tab exposes the status and technique editor",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "wbs2-status-saved",
+      "name": "PATCH persists status=active and technique=milestones with an advanced revision",
+      "ok": true,
+      "detail": {
+        "before": 3,
+        "after": 4,
+        "status": "active"
+      }
+    },
+    {
+      "id": "wbs2-general-reflects-save",
+      "name": "the General tab reflects the saved status and technique",
+      "ok": true,
+      "detail": "WBS IDWBS-RPS-CIVILWBS Code2WBS NameCivil worksStatusActivePercent complete techniqueWBS MilestonesWeighted percent complete75.00%Parent kindWBS elementParent1 — Riverside Pump Station UpgradeSequence20Record revision4\n        \n          St"
+    },
+    {
+      "id": "wbs2-milestones-empty",
+      "name": "a node without milestones shows an empty authoritative list, not fabricated rows",
+      "ok": false,
+      "detail": {
+        "rows": [
+          {
+            "id": "M-1",
+            "name": "Design freeze",
+            "weight": 9,
+            "completed": true
+          },
+          {
+            "id": "M-2",
+            "name": "Site handover",
+            "weight": 3,
+            "completed": false
+          }
+        ],
+        "rollup": "75.00%",
+        "total": "12",
+        "revision": 4,
+        "panelText": "\n        \n          TechniqueWBS Milestones\n          Total weight12\n          Weighted percent complete75.00%\n        \n        \n          \n            \n              #\n              Milestone ID\n              Name\n              Weight\n              Completed\n              \n            \n            \n        1\n        \n        \n        \n        \n        \n      \n        2\n        \n        \n        \n        \n        \n      \n          \n          \n            Add milestone\n            Save milestones\n          \n          The weighted percent complete is completed milestone weight divided by total weight. Saving replaces the element's milestone list and advances its record revision.\n        \n      "
+      }
+    }
+  ],
+  "screenshots": [
+    "01-wbs-general-status.png",
+    "02-wbs-status-saved.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-CIVIL"
+    }
+  ],
+  "error": "ASSERTION_FAILED: expected 4 milestone rows, found 6",
+  "finishedAt": "2026-12-01T07:46:09.476Z",
+  "status": "failed"
+}

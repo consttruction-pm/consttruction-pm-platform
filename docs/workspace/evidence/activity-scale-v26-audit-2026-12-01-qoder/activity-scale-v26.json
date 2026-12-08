@@ -1,0 +1,92 @@
+{
+  "contract": "cubi-activity-scale-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:06:57.383Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "The seeded population is persisted and readable without a row cap",
+      "status": "pass",
+      "at": "2026-12-01T07:07:15.432Z",
+      "baseline": 15,
+      "seeded": 240,
+      "total": 255
+    },
+    {
+      "id": "02",
+      "name": "The table draws every persisted activity and the last row is reachable",
+      "status": "pass",
+      "at": "2026-12-01T07:07:26.331Z",
+      "rows": 255,
+      "lastId": "A200",
+      "total": 255
+    },
+    {
+      "id": "03",
+      "name": "The Gantt renders one bar per visible activity in the same population",
+      "status": "pass",
+      "at": "2026-12-01T07:07:26.334Z",
+      "rows": 255,
+      "bars": 255
+    },
+    {
+      "id": "04",
+      "name": "A quick filter narrows the rows while the authoritative snapshot keeps every activity",
+      "status": "pass",
+      "at": "2026-12-01T07:07:30.915Z",
+      "filteredRows": 240,
+      "total": 255,
+      "snapshotCount": 255
+    },
+    {
+      "id": "05",
+      "name": "Collapsing every WBS branch hides rows without changing the authoritative snapshot",
+      "status": "pass",
+      "at": "2026-12-01T07:07:35.559Z",
+      "collapsedRows": 0,
+      "restoredRows": 255,
+      "snapshotCount": 255
+    },
+    {
+      "id": "06",
+      "name": "Hiding a column keeps every row and the schedule facts intact",
+      "status": "pass",
+      "at": "2026-12-01T07:07:43.690Z",
+      "hiddenField": "activity.name",
+      "rows": 255
+    },
+    {
+      "id": "07",
+      "name": "A reload returns the whole population from the server",
+      "status": "pass",
+      "at": "2026-12-01T07:07:57.988Z",
+      "rows": 255,
+      "total": 255,
+      "snapshotCount": 255
+    },
+    {
+      "id": "08",
+      "name": "The full population renders in a Persian RTL cell without overflow",
+      "status": "pass",
+      "at": "2026-12-01T07:08:00.892Z",
+      "rows": 255,
+      "direction": "rtl",
+      "overflow": 0
+    }
+  ],
+  "screenshots": [
+    "01-full-population.png",
+    "02-filter-narrows.png",
+    "03-collapsed-wbs.png",
+    "04-hidden-column.png",
+    "05-after-reload.png",
+    "06-rtl-1366x768.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:08:00.893Z"
+}

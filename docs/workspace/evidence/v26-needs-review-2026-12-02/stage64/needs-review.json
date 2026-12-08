@@ -1,0 +1,647 @@
+{
+  "contract": "cubi-needs-review-attribution.v1",
+  "baseUrl": "http://127.0.0.1:4781",
+  "gitHead": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "testedCodeSha": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "at": "2026-12-02T07:37:23.937Z",
+  "phases": [
+    "documents"
+  ],
+  "steps": [
+    {
+      "name": "download_channel_probe_setup",
+      "at": "2026-12-02T07:37:24.916Z",
+      "page": {
+        "ok": true,
+        "result": {}
+      },
+      "browser": null,
+      "browserViaPageSession": {
+        "ok": true,
+        "result": {}
+      }
+    },
+    {
+      "name": "login_button_text",
+      "at": "2026-12-02T07:37:30.314Z",
+      "label": "admin",
+      "found": "Project administrator مدیر پروژه\nPlanner",
+      "buttons": [
+        "Sign out"
+      ]
+    },
+    {
+      "name": "documents_login",
+      "at": "2026-12-02T07:37:33.593Z",
+      "role": "admin",
+      "ok": true
+    },
+    {
+      "name": "documents_register",
+      "at": "2026-12-02T07:37:36.273Z",
+      "opened": true,
+      "status": "loaded",
+      "rows": [],
+      "versionRows": [],
+      "downloadButtons": [],
+      "anchors": [],
+      "apiRequests": 4
+    },
+    {
+      "name": "documents_create_form_filled",
+      "at": "2026-12-02T07:37:37.073Z",
+      "id": true,
+      "title": true,
+      "storage": true,
+      "file": "assigned",
+      "valid": false,
+      "firstInvalid": "document-hash"
+    },
+    {
+      "name": "documents_hash_state",
+      "at": "2026-12-02T07:37:37.101Z",
+      "hashed": true,
+      "expectedSha": "sha256:05317ce935c434dd4a8cf630aaaf2b1e794cb38dfba1bcbeeef5db5f274a08b4",
+      "chosen": "Selected probe-evidence.pdf · 58 B · sha256:05317ce935c434dd4a8cf630aaaf2b1e794cb38dfba1bc",
+      "hashField": "sha256:05317ce935c434dd4a8cf630aaaf2b1e794cb38dfba1bcbeeef5db5f274a08b4",
+      "uploadDisabled": null,
+      "submitLabel": "Create document"
+    },
+    {
+      "name": "documents_after_create",
+      "at": "2026-12-02T07:37:37.856Z",
+      "rowPresent": true,
+      "status": "loaded",
+      "selected": "DOC-PROBE-MX5TCMQA",
+      "notice": null,
+      "versionRows": [],
+      "downloadButtons": []
+    },
+    {
+      "name": "documents_product_download_click",
+      "at": "2026-12-02T07:37:44.110Z",
+      "rowSelectedForVersions": false,
+      "buttonClicked": true,
+      "filesBefore": [],
+      "filesAfter": [
+        "downloads.htm.crdownload",
+        "probe-evidence.pdf"
+      ],
+      "downloadEvents": [
+        {
+          "via": "Browser.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 58,
+          "state": "inProgress"
+        },
+        {
+          "via": "Page.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 58,
+          "state": "inProgress"
+        },
+        {
+          "via": "Browser.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 58,
+          "state": "inProgress"
+        },
+        {
+          "via": "Page.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 58,
+          "state": "inProgress"
+        },
+        {
+          "via": "Browser.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 58,
+          "state": "completed",
+          "filePath": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage64\\downloads\\probe-evidence.pdf"
+        },
+        {
+          "via": "Page.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 58,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "name": "documents_after_download_click",
+      "at": "2026-12-02T07:37:44.113Z",
+      "notice": "Downloaded probe-evidence.pdf; SHA-256 verified.",
+      "noticeState": "ok"
+    },
+    {
+      "name": "blob_download_on_page_session",
+      "at": "2026-12-02T07:37:44.326Z",
+      "created": "clicked:probe-page-session.txt",
+      "landed": true,
+      "dir": [
+        "probe-evidence.pdf",
+        "probe-page-session.txt"
+      ]
+    },
+    {
+      "name": "downloads_seen_via_cdp",
+      "at": "2026-12-02T07:37:44.327Z",
+      "count": 28,
+      "sample": [
+        {
+          "via": "Browser.downloadWillBegin",
+          "frameId": "A778F123D2F418A4E02870DD948EA987",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "url": "blob:http://127.0.0.1:4781/d0a942b9-2599-4dd1-8a91-6aab234354ae",
+          "suggestedFilename": "probe-evidence.pdf"
+        },
+        {
+          "via": "Page.downloadWillBegin",
+          "frameId": "A778F123D2F418A4E02870DD948EA987",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "url": "blob:http://127.0.0.1:4781/d0a942b9-2599-4dd1-8a91-6aab234354ae",
+          "suggestedFilename": "probe-evidence.pdf"
+        },
+        {
+          "via": "Browser.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 0,
+          "state": "inProgress"
+        },
+        {
+          "via": "Page.downloadProgress",
+          "guid": "6bd7b09e-8682-4a89-86d1-b95039d3b88c",
+          "totalBytes": 58,
+          "receivedBytes": 0,
+          "state": "inProgress"
+        }
+      ]
+    },
+    {
+      "name": "documents_raw_fetch_headers",
+      "at": "2026-12-02T07:37:44.432Z",
+      "project": "preview-rps-01",
+      "doc": "DOC-PROBE-MX5TCMQA",
+      "plain": {
+        "status": 200,
+        "type": "basic",
+        "redirected": false,
+        "url": "1/documents/DOC-PROBE-MX5TCMQA/content/1",
+        "wanted": "sha256:05317ce935c434dd4a8cf630aaaf2b1e794cb38dfba1bcbeeef5db5f274a08b4",
+        "disposition": "attachment; filename=\"probe-evidence.pdf\"; filename*=UTF-8''probe-evidence.pdf",
+        "headerNames": [
+          "cache-control",
+          "content-disposition",
+          "content-length",
+          "content-type",
+          "date",
+          "referrer-policy",
+          "server",
+          "x-content-sha256",
+          "x-content-type-options",
+          "x-document-version",
+          "x-frame-options",
+          "x-request-id"
+        ],
+        "bytes": 58
+      },
+      "noStore": {
+        "status": 200,
+        "type": "basic",
+        "redirected": false,
+        "url": "1/documents/DOC-PROBE-MX5TCMQA/content/1",
+        "wanted": "sha256:05317ce935c434dd4a8cf630aaaf2b1e794cb38dfba1bcbeeef5db5f274a08b4",
+        "disposition": "attachment; filename=\"probe-evidence.pdf\"; filename*=UTF-8''probe-evidence.pdf",
+        "headerNames": [
+          "cache-control",
+          "content-disposition",
+          "content-length",
+          "content-type",
+          "date",
+          "referrer-policy",
+          "server",
+          "x-content-sha256",
+          "x-content-type-options",
+          "x-document-version",
+          "x-frame-options",
+          "x-request-id"
+        ],
+        "bytes": 58
+      },
+      "controlJson": {
+        "status": 200,
+        "type": "basic",
+        "redirected": false,
+        "url": "ents/DOC-PROBE-MX5TCMQA/content/versions",
+        "wanted": null,
+        "disposition": null,
+        "headerNames": [
+          "cache-control",
+          "content-length",
+          "content-type",
+          "date",
+          "referrer-policy",
+          "server",
+          "x-content-type-options",
+          "x-frame-options",
+          "x-request-id"
+        ],
+        "bytes": 530
+      },
+      "xhr": {
+        "status": 200,
+        "wanted": "sha256:05317ce935c434dd4a8cf630aaaf2b1e794cb38dfba1bcbeeef5db5f274a08b4",
+        "disposition": "attachment; filename=\"probe-evidence.pdf\"; filename*=UTF-8''probe-evidence.pdf",
+        "allHeaders": [
+          "cache-control",
+          "content-disposition",
+          "content-length",
+          "content-type",
+          "date",
+          "referrer-policy",
+          "server",
+          "x-content-sha256",
+          "x-content-type-options",
+          "x-document-version",
+          "x-frame-options",
+          "x-request-id"
+        ],
+        "bytes": 58
+      }
+    },
+    {
+      "name": "export_channel_fetch",
+      "at": "2026-12-02T07:37:44.474Z",
+      "status": 200,
+      "type": "basic",
+      "disposition": "attachment; filename=\"activities.xlsx\"; filename*=UTF-8''activities.xlsx",
+      "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "wanted": "9b22852094320c1a849f2cfdada825e4409b6f7b65cbeceaa1a77e5aa0fadac3",
+      "headerNames": [
+        "cache-control",
+        "content-disposition",
+        "content-length",
+        "content-type",
+        "date",
+        "referrer-policy",
+        "server",
+        "x-content-sha256",
+        "x-content-type-options",
+        "x-frame-options",
+        "x-request-id"
+      ],
+      "bytes": 6014
+    },
+    {
+      "name": "documents_type_ab_probe",
+      "at": "2026-12-02T07:37:44.740Z",
+      "pdf": {
+        "docId": "DOC-PROBE-AB-MX5TCT24-PDF",
+        "name": "probe-MX5TCT24-nameless",
+        "mime": "application/pdf",
+        "created": {
+          "status": 200,
+          "body": "{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-PDF\",\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":"
+        },
+        "uploaded": {
+          "status": 201,
+          "body": "{\"contract_version\":\"1.0\",\"document_id\":\"DOC-PROBE-AB-MX5TCT24-PDF\",\"content\":{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-PDF\""
+        },
+        "fetched": {
+          "status": 200,
+          "contentType": "application/pdf",
+          "disposition": "attachment; filename=\"probe-MX5TCT24-nameless\"; filename*=UTF-8''probe-MX5TCT24-nameless",
+          "wanted": "sha256:e61bc6aa2c4f1902edf35b31f945437ee4ad9953e21bb3fd3fe2deeb7bc163d1",
+          "bytes": 39
+        }
+      },
+      "txt": {
+        "docId": "DOC-PROBE-AB-MX5TCT24-TXT",
+        "name": "probe-MX5TCT24-nameless.txt",
+        "mime": "text/plain",
+        "created": {
+          "status": 200,
+          "body": "{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-TXT\",\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":"
+        },
+        "uploaded": {
+          "status": 201,
+          "body": "{\"contract_version\":\"1.0\",\"document_id\":\"DOC-PROBE-AB-MX5TCT24-TXT\",\"content\":{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-TXT\""
+        },
+        "fetched": {
+          "status": 200,
+          "contentType": "text/plain",
+          "disposition": "attachment; filename=\"probe-MX5TCT24-nameless.txt\"; filename*=UTF-8''probe-MX5TCT24-nameless.txt",
+          "wanted": "sha256:958791ebebe541d3bd61b7c165c181b1411b82b48831b43290dfdb6f4862acdb",
+          "bytes": 35
+        }
+      },
+      "pdfNamed": {
+        "docId": "DOC-PROBE-AB-MX5TCT24-PDFN",
+        "name": "probe-evidence.pdf",
+        "mime": "application/pdf",
+        "created": {
+          "status": 200,
+          "body": "{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-PDFN\",\"tenant_id\":\"cubi-preview-tenant\",\"project_id\""
+        },
+        "uploaded": {
+          "status": 201,
+          "body": "{\"contract_version\":\"1.0\",\"document_id\":\"DOC-PROBE-AB-MX5TCT24-PDFN\",\"content\":{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-PDF"
+        },
+        "fetched": {
+          "status": 200,
+          "contentType": "application/pdf",
+          "disposition": "attachment; filename=\"probe-evidence.pdf\"; filename*=UTF-8''probe-evidence.pdf",
+          "wanted": "sha256:76ce63a9b753301260494c0c40763d5cfd974f5160c128b4ea3e3f7e2d1084dc",
+          "bytes": 45
+        }
+      },
+      "binNamed": {
+        "docId": "DOC-PROBE-AB-MX5TCT24-BINN",
+        "name": "probe-evidence.bin",
+        "mime": "application/pdf",
+        "created": {
+          "status": 200,
+          "body": "{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-BINN\",\"tenant_id\":\"cubi-preview-tenant\",\"project_id\""
+        },
+        "uploaded": {
+          "status": 201,
+          "body": "{\"contract_version\":\"1.0\",\"document_id\":\"DOC-PROBE-AB-MX5TCT24-BINN\",\"content\":{\"document_id\":\"DOC-PROBE-AB-MX5TCT24-BIN"
+        },
+        "fetched": {
+          "status": 200,
+          "contentType": "application/pdf",
+          "disposition": "attachment; filename=\"probe-evidence.bin\"; filename*=UTF-8''probe-evidence.bin",
+          "wanted": "sha256:376692b29d8ceb327d144d21781e28ff598009ec934495206b5e5e995b3bc4ae",
+          "bytes": 43
+        }
+      }
+    },
+    {
+      "name": "documents_download_policy_controls",
+      "at": "2026-12-02T07:37:44.949Z",
+      "policyDeny": {
+        "ok": true
+      },
+      "restore": {
+        "ok": true
+      },
+      "docs": [
+        {
+          "docId": "DOC-PROBE-AB-MX5TCT24-PDF",
+          "name": "probe-MX5TCT24-nameless",
+          "mime": "application/pdf"
+        },
+        {
+          "docId": "DOC-PROBE-AB-MX5TCT24-TXT",
+          "name": "probe-MX5TCT24-nameless.txt",
+          "mime": "text/plain"
+        },
+        {
+          "docId": "DOC-PROBE-AB-MX5TCT24-PDFN",
+          "name": "probe-evidence.pdf",
+          "mime": "application/pdf"
+        },
+        {
+          "docId": "DOC-PROBE-AB-MX5TCT24-BINN",
+          "name": "probe-evidence.bin",
+          "mime": "application/pdf"
+        }
+      ],
+      "reads": {
+        "DOC-PROBE-AB-MX5TCT24-PDF": {
+          "plain": {
+            "status": 200,
+            "contentType": "application/pdf",
+            "disposition": "attachment; filename=\"probe-MX5TCT24-nameless\"; filename*=UTF-8''probe-MX5TCT24-nameless",
+            "wanted": "sha256:e61bc6aa2c4f1902edf35b31f945437ee4ad9953e21bb3fd3fe2deeb7bc163d1",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 39
+          },
+          "busted": {
+            "status": 200,
+            "contentType": "application/pdf",
+            "disposition": "attachment; filename=\"probe-MX5TCT24-nameless\"; filename*=UTF-8''probe-MX5TCT24-nameless",
+            "wanted": "sha256:e61bc6aa2c4f1902edf35b31f945437ee4ad9953e21bb3fd3fe2deeb7bc163d1",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 39
+          }
+        },
+        "DOC-PROBE-AB-MX5TCT24-TXT": {
+          "plain": {
+            "status": 200,
+            "contentType": "text/plain",
+            "disposition": "attachment; filename=\"probe-MX5TCT24-nameless.txt\"; filename*=UTF-8''probe-MX5TCT24-nameless.txt",
+            "wanted": "sha256:958791ebebe541d3bd61b7c165c181b1411b82b48831b43290dfdb6f4862acdb",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 35
+          },
+          "busted": {
+            "status": 200,
+            "contentType": "text/plain",
+            "disposition": "attachment; filename=\"probe-MX5TCT24-nameless.txt\"; filename*=UTF-8''probe-MX5TCT24-nameless.txt",
+            "wanted": "sha256:958791ebebe541d3bd61b7c165c181b1411b82b48831b43290dfdb6f4862acdb",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 35
+          }
+        },
+        "DOC-PROBE-AB-MX5TCT24-PDFN": {
+          "plain": {
+            "status": 200,
+            "contentType": "application/pdf",
+            "disposition": "attachment; filename=\"probe-evidence.pdf\"; filename*=UTF-8''probe-evidence.pdf",
+            "wanted": "sha256:76ce63a9b753301260494c0c40763d5cfd974f5160c128b4ea3e3f7e2d1084dc",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 45
+          },
+          "busted": {
+            "status": 200,
+            "contentType": "application/pdf",
+            "disposition": "attachment; filename=\"probe-evidence.pdf\"; filename*=UTF-8''probe-evidence.pdf",
+            "wanted": "sha256:76ce63a9b753301260494c0c40763d5cfd974f5160c128b4ea3e3f7e2d1084dc",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 45
+          }
+        },
+        "DOC-PROBE-AB-MX5TCT24-BINN": {
+          "plain": {
+            "status": 200,
+            "contentType": "application/pdf",
+            "disposition": "attachment; filename=\"probe-evidence.bin\"; filename*=UTF-8''probe-evidence.bin",
+            "wanted": "sha256:376692b29d8ceb327d144d21781e28ff598009ec934495206b5e5e995b3bc4ae",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 43
+          },
+          "busted": {
+            "status": 200,
+            "contentType": "application/pdf",
+            "disposition": "attachment; filename=\"probe-evidence.bin\"; filename*=UTF-8''probe-evidence.bin",
+            "wanted": "sha256:376692b29d8ceb327d144d21781e28ff598009ec934495206b5e5e995b3bc4ae",
+            "headerNames": [
+              "cache-control",
+              "content-disposition",
+              "content-length",
+              "content-type",
+              "date",
+              "referrer-policy",
+              "server",
+              "x-content-sha256",
+              "x-content-type-options",
+              "x-document-version",
+              "x-frame-options",
+              "x-request-id"
+            ],
+            "bytes": 43
+          }
+        }
+      }
+    },
+    {
+      "name": "blob_download_on_browser_session",
+      "at": "2026-12-02T07:37:45.428Z",
+      "endpoint": "ws://127.0.0.1:55908/devtools/browser/<id>",
+      "ua": "Chrome/158.0.8127.37",
+      "set": {
+        "ok": true,
+        "result": {}
+      },
+      "attempt": {
+        "created": "clicked:probe-browser-session.txt",
+        "landed": true,
+        "dir": [
+          "probe-browser-session.txt",
+          "probe-evidence.pdf",
+          "probe-page-session.txt"
+        ]
+      }
+    },
+    {
+      "name": "writes_seen",
+      "at": "2026-12-02T07:37:45.429Z",
+      "writes": [
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents/DOC-PROBE-MX5TCMQA/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-evidence.pdf&idempotency_key=98bde335-38fe-47ac-8bc1-e1ddc96267a0",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents/DOC-PROBE-AB-MX5TCT24-PDF/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-MX5TCT24-nameless&idempotency_key=upload-DOC-PROBE-AB-MX5TCT24-PDF",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents/DOC-PROBE-AB-MX5TCT24-TXT/content?expected_revision=1&content_type=text%2Fplain&filename=probe-MX5TCT24-nameless.txt&idempotency_key=upload-DOC-PROBE-AB-MX5TCT24-TXT",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents/DOC-PROBE-AB-MX5TCT24-PDFN/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-evidence.pdf&idempotency_key=upload-DOC-PROBE-AB-MX5TCT24-PDFN",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents",
+        "POST http://127.0.0.1:4781/api/projects/preview-rps-01/documents/DOC-PROBE-AB-MX5TCT24-BINN/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-evidence.bin&idempotency_key=upload-DOC-PROBE-AB-MX5TCT24-BINN"
+      ]
+    },
+    {
+      "name": "exceptions",
+      "at": "2026-12-02T07:37:45.431Z",
+      "count": 0,
+      "sample": []
+    },
+    {
+      "name": "artifacts",
+      "at": "2026-12-02T07:37:45.432Z",
+      "outDir": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage64",
+      "downloadsDir": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage64\\downloads",
+      "exists": true
+    }
+  ]
+}

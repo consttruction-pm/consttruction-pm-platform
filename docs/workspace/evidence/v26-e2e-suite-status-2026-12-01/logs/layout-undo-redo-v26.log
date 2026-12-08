@@ -1,0 +1,9 @@
+
+[01] a fresh layout exposes an honest empty undo history
+  FAIL 01. a fresh layout exposes an honest empty undo history
+
+ERROR: Error: ASSERTION_FAILED: empty undo notice is نسخهٔ قدیمی‌تری از چیدمان در دسترس نیست.
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:43:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:341:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:54:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-undo-redo-v26.mjs:329:5)

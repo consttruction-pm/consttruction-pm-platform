@@ -607,6 +607,40 @@ test("stored project tabs restore their order and active project", async () => {
   assert.deepEqual(setup.remembered.at(-1), { open: ["p2", "p1"], active: "p1" });
 });
 
+test("the default the user set outranks the last active tab", async () => {
+  const harness = tabSetup({ open: ["p2", "p1"], active: "p1" });
+  harness.setup.dependencies.defaultProjectIdForUser = (userId) => (userId === "u1" ? "p2" : null);
+
+  const state = await harness.bootstrap.start();
+
+  assert.equal(state?.status, "ready");
+  assert.deepEqual(harness.opened, ["p2"]);
+});
+
+test("a default outside this session's projects never opens or becomes a tab", async () => {
+  const harness = tabSetup({ open: ["p2", "p1"], active: "p1" });
+  harness.setup.dependencies.defaultProjectIdForUser = () => "p-locked-away";
+
+  const state = await harness.bootstrap.start();
+
+  // The stored id is only a hint; the server's list decides access, so the last
+  // active tab opens instead of a project the user can no longer reach.
+  assert.equal(state?.status, "ready");
+  assert.deepEqual(harness.opened, ["p1"]);
+  assert.deepEqual(harness.bootstrap.projectTabs(), { open: ["p2", "p1"], active: "p1" });
+});
+
+test("a project named in the link still beats the stored default", async () => {
+  const harness = tabSetup({ open: ["p1", "p2"], active: "p1" });
+  harness.setup.dependencies.defaultProjectIdForUser = () => "p2";
+
+  const state = await harness.bootstrap.start("p1");
+
+  // Opening a shared URL is the most recent instruction, so ?project= wins.
+  assert.equal(state?.status, "ready");
+  assert.deepEqual(harness.opened, ["p1"]);
+});
+
 test("a stored tab the session no longer lists is dropped", async () => {
   const setup = tabSetup({ open: ["p9", "p2"], active: "p9" });
 
@@ -663,6 +697,21 @@ test("the last project tab cannot be closed", async () => {
   assert.deepEqual(setup.bootstrap.projectTabs(), { open: ["p1"], active: "p1" });
 });
 
+test("Close All clears every open project tab and returns the authorized register", async () => {
+  const setup = tabSetup({ open: ["p1", "p2"], active: "p2" });
+  await setup.bootstrap.start();
+
+  const next = await setup.bootstrap.closeAllProjects();
+
+  assert.equal(next.status, "selecting");
+  if (next.status === "selecting") {
+    assert.deepEqual(next.projects.map((project) => project.project_id), ["p1", "p2"]);
+  }
+  assert.deepEqual(setup.bootstrap.projectTabs(), { open: [], active: "" });
+  assert.deepEqual(setup.remembered.at(-1), { open: [], active: "" });
+  assert.deepEqual(setup.opened, ["p2"], "Close All does not write or re-open any project");
+});
+
 test("a project switch refreshes the session list before opening", async () => {
   let calls = 0;
   const setup = tabSetup({ open: ["p1"], active: "p1" });
@@ -681,4 +730,55 @@ test("a project switch refreshes the session list before opening", async () => {
   assert.equal(calls, 2);
   assert.equal(next?.status, "ready");
   assert.equal(setup.bootstrap.openableProjects()[0]?.name, "Renamed elsewhere");
+});
+
+test("refreshProjects re-reads the session register without touching tabs or context", async () => {
+  const reflection: ProjectSummary = {
+    project_id: "p1-R", tenant_id: "t1", name: "Project 1 (What-if)", revision: 0, status: "what_if",
+  };
+  let listCalls = 0;
+  const opened: string[] = [];
+  const setup = deps({
+    // The open context echoes the requested id (the register's own project),
+    // so the opened project is authorized and its tab is recorded.
+    openProject: async (projectId) => {
+      opened.push(projectId);
+      return ok({ context: { tenant_id: "t1", project_id: projectId, revision: 1, user_id: "u1" } });
+    },
+    listProjects: async () => {
+      listCalls += 1;
+      return ok({ projects: listCalls === 1 ? [projects[0]] : [projects[0], projects[1], reflection] });
+    },
+  });
+  const bootstrap = new ProjectBootstrap(setup.dependencies);
+  const first = await bootstrap.start();
+  assert.equal(first?.status, "ready");
+  assert.deepEqual(bootstrap.openableProjects().map((project) => project.project_id), ["p1"]);
+
+  const refreshed = await bootstrap.refreshProjects();
+  assert.deepEqual(refreshed.map((project) => project.project_id), ["p1", "p2", "p1-R"]);
+  assert.deepEqual(bootstrap.openableProjects().map((project) => project.project_id), ["p1", "p2", "p1-R"]);
+  // The register refresh is a re-read, not a navigation: tabs, the open
+  // context and the lifecycle calls stay untouched.
+  assert.deepEqual(bootstrap.projectTabs(), { open: ["p1"], active: "p1" });
+  assert.deepEqual(opened, ["p1"]);
+  assert.equal(setup.runtimeContexts.length, 1);
+});
+
+test("a failed register refresh keeps the previous list instead of emptying it", async () => {
+  let listCalls = 0;
+  const setup = deps({
+    listProjects: async () => {
+      listCalls += 1;
+      return listCalls === 1 ? ok({ projects: [projects[0]] }) : error("SESSION_LIST_FAILED");
+    },
+  });
+  const bootstrap = new ProjectBootstrap(setup.dependencies);
+  const first = await bootstrap.start();
+  assert.equal(first?.status, "ready");
+
+  const refreshed = await bootstrap.refreshProjects();
+  assert.equal(listCalls, 2);
+  assert.deepEqual(refreshed.map((project) => project.project_id), ["p1"]);
+  assert.deepEqual(bootstrap.openableProjects().map((project) => project.project_id), ["p1"]);
 });
