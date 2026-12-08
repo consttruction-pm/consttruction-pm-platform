@@ -1,0 +1,236 @@
+tested code SHA: d290b0ff6b8e99e7c21220a4cbe46ced266b872d
+witness run: 2026-12-08T06:00:13+03:30
+
+python: 3.11.4  cwd: C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl
+package path: ['C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-impl\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-v26-queue-2\\src\\construction_pm']
+import origin: construction_pm.schedule_evaluator <- C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl\src\construction_pm\schedule_evaluator.py
+import origin: construction_pm.http.leveling_log_routes <- C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl\src\construction_pm\http\leveling_log_routes.py
+
+POST /api/v1/schedule/query -> 200 OK
+
+--- schedule answer (leveled dates the run produced)
+{
+  "activity_starts": {
+    "A": "2026-10-20",
+    "B": "2026-10-19"
+  },
+  "calculation_run_identity": "2f15ab6eae11ac1afa6f02a8a5652094d820a0a151f229e7cc742a0c2288e28b",
+  "project_finish": "2026-10-20"
+}
+
+GET /api/projects/P-1/p6/leveling-log -> 200 OK
+
+--- leveling log list (index 301: one row per recorded run)
+{
+  "contract_version": "p6-leveling-log.v1",
+  "kind": "leveling_log_list",
+  "limit_max": 200,
+  "logs": [
+    {
+      "calculation_run_identity": "2f15ab6eae11ac1afa6f02a8a5652094d820a0a151f229e7cc742a0c2288e28b",
+      "conflict_count": 1,
+      "deferred_activity_count": 0,
+      "level_all_resources": true,
+      "level_within_float": false,
+      "log_id": "ll-0fe74a76d28a5589",
+      "logged_at": "2026-10-25T00:00:00+00:00",
+      "moved_activity_count": 2,
+      "project_revision": 7,
+      "snapshot_id": "S-LEVEL-WITNESS",
+      "verdict": "feasible"
+    }
+  ],
+  "verdicts": [
+    "feasible",
+    "over-allocated",
+    "no-capacity-data"
+  ]
+}
+
+GET /api/projects/P-1/p6/leveling-log/<log_id> -> 200 OK
+
+--- leveling log document
+{
+  "contract_version": "p6-leveling-log.v1",
+  "kind": "leveling_log_document",
+  "log": {
+    "conflicts": [
+      {
+        "base_capacity": "8",
+        "demand": "16",
+        "effective_capacity": "8.0",
+        "excess": "8.0",
+        "period": "2026-10-19",
+        "resource_id": "R-1"
+      }
+    ],
+    "deferred": [],
+    "feasibility": {
+      "conflict_count": 1,
+      "deferred_activity_count": 0,
+      "feasible": true,
+      "moved_activity_count": 2,
+      "residual_over_allocations": [],
+      "resources_considered": 1,
+      "verdict": "feasible"
+    },
+    "log_id": "ll-0fe74a76d28a5589",
+    "logged_at": "2026-10-25T00:00:00+00:00",
+    "moves": [
+      {
+        "activity_id": "B",
+        "advanced_days": 1,
+        "consumed_float": null,
+        "direction": "backward",
+        "new_finish": "2026-10-19",
+        "new_start": "2026-10-19",
+        "remaining_float": null,
+        "shift_working_days": -1
+      },
+      {
+        "activity_id": "A",
+        "advanced_days": null,
+        "consumed_float": 1,
+        "direction": "forward",
+        "new_finish": "2026-10-20",
+        "new_start": "2026-10-20",
+        "remaining_float": -1,
+        "shift_working_days": 1
+      }
+    ],
+    "note": null,
+    "options": {
+      "external_project_priority_limit": 0,
+      "level_all_resources": true,
+      "level_within_float": false,
+      "min_float_to_preserve": "0",
+      "over_allocation_percentage": "0.0",
+      "preserve_scheduled_early_and_late_dates": false,
+      "priorities": [],
+      "resource_ids": [],
+      "source_project_id": "P-1"
+    },
+    "run": {
+      "calculation_identity": "d6a8400957598b6de2f51a9bb171fc12b102c1cda4388ccbb2b07da0a8f8aa2a",
+      "calculation_run_identity": "2f15ab6eae11ac1afa6f02a8a5652094d820a0a151f229e7cc742a0c2288e28b",
+      "evaluated_at": null,
+      "mode": "DATE_BASED",
+      "project_revision": 7,
+      "snapshot_hash": "3b0c2d3ed5e347de1cbbcc52401b5e683b3e5cb076db75798f3bbef60b24fa64",
+      "snapshot_id": "S-LEVEL-WITNESS"
+    },
+    "schema_version": "p6-leveling-log.v1"
+  },
+  "logged_at": "2026-10-25T00:00:00+00:00",
+  "summary": {
+    "calculation_run_identity": "2f15ab6eae11ac1afa6f02a8a5652094d820a0a151f229e7cc742a0c2288e28b",
+    "conflict_count": 1,
+    "deferred_activity_count": 0,
+    "level_all_resources": true,
+    "level_within_float": false,
+    "log_id": "ll-0fe74a76d28a5589",
+    "logged_at": "2026-10-25T00:00:00+00:00",
+    "moved_activity_count": 2,
+    "project_revision": 7,
+    "snapshot_id": "S-LEVEL-WITNESS",
+    "verdict": "feasible"
+  }
+}
+
+GET /api/projects/P-1/p6/leveling-log/by-run/<run identity> -> 200 OK
+
+--- same document addressed by the calculation on screen
+{
+  "calculation_run_identity": "2f15ab6eae11ac1afa6f02a8a5652094d820a0a151f229e7cc742a0c2288e28b",
+  "conflict_count": 1,
+  "deferred_activity_count": 0,
+  "level_all_resources": true,
+  "level_within_float": false,
+  "log_id": "ll-0fe74a76d28a5589",
+  "logged_at": "2026-10-25T00:00:00+00:00",
+  "moved_activity_count": 2,
+  "project_revision": 7,
+  "snapshot_id": "S-LEVEL-WITNESS",
+  "verdict": "feasible"
+}
+
+GET /api/projects/P-1/p6/leveling-log/<log_id>/export -> 200 OK
+
+--- exported log file (no scope columns, plus its own content hash)
+{
+  "carries logged_by": false,
+  "carries tenant_id": false,
+  "content_sha256": "c83873f31b199b6990f56f1fd7dc21197423385863904720d6d5faa4d2f14ecc",
+  "format": "cubi-leveling-log.v1"
+}
+
+GET /api/projects/P-1/p6/leveling-log/catalogue -> 200 OK
+
+--- catalogue (vocabularies and the immutability statement)
+{
+  "client_writable": false,
+  "contract_version": "p6-leveling-log.v1",
+  "deferred_reasons": [
+    "float-limit",
+    "resource-selection",
+    "no-accepted-shift"
+  ],
+  "help_basis": {
+    "chapter": "Leveling Resources",
+    "document": "G57535-02",
+    "failed_assignments_noted": {
+      "page_index": 302,
+      "printed": "Page 40 of 61"
+    },
+    "log_to_file": {
+      "page_index": 301,
+      "printed": "Page 39 of 61"
+    }
+  },
+  "kind": "leveling_log_catalogue",
+  "limit_max": 200,
+  "list_limit_default": 50,
+  "move_directions": [
+    "forward",
+    "backward"
+  ],
+  "priority_sort_orders": [
+    "ASCENDING",
+    "DESCENDING"
+  ],
+  "verdicts": [
+    "feasible",
+    "over-allocated",
+    "no-capacity-data"
+  ]
+}
+POST   /api/projects/P-1/p6/leveling-log -> 409 Conflict LEVELING_LOG_IMMUTABLE
+PUT    /api/projects/P-1/p6/leveling-log/ll-0fe74a76d28a5589 -> 409 Conflict LEVELING_LOG_IMMUTABLE
+PATCH  /api/projects/P-1/p6/leveling-log/ll-0fe74a76d28a5589 -> 409 Conflict LEVELING_LOG_IMMUTABLE
+DELETE /api/projects/P-1/p6/leveling-log/ll-0fe74a76d28a5589 -> 409 Conflict LEVELING_LOG_IMMUTABLE
+
+GET /api/projects/P-1/p6/leveling-log after four write attempts -> 200 OK, rows: 1
+
+--- central audit trail (one recorded row, four refused writes)
+[
+  {
+    "action": "leveling_log.recorded",
+    "entity_kind": "leveling_log"
+  },
+  {
+    "action": "leveling_log.immutable",
+    "entity_kind": "leveling_log"
+  },
+  {
+    "action": "leveling_log.immutable",
+    "entity_kind": "leveling_log"
+  },
+  {
+    "action": "leveling_log.immutable",
+    "entity_kind": "leveling_log"
+  },
+  {
+    "action": "leveling_log.immutable",
+    "entity_kind": "leveling_log"
+  }
+]
