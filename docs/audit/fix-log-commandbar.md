@@ -482,10 +482,14 @@ probe deleted its report at the end (`removed: E2E-WIZ-MXDU97AZ`, 200). Evidence
 `docs/workspace/evidence/report-wizard-v26-2026-12-08/` (JSON + nine PNGs).
 
 **Tests.** `npx tsc --noEmit` clean; `workspace-report-wizard` 19/19, `workspace-dialogs` 56/56,
-`workspace-desktop-shell` 69/69; full `npm test` 1620 + 16 pass / 0 fail; `npm run build` exit 0. Three
-shared probes changed with the flyout (a parent row is no longer a command):
-`workspace-canonical-v26` 7/9 - the two failures are named below, `workspace-window-tabs-v26` 11/11,
-`workspace-visual-acceptance-v26` PASS 6 cells, all at `gitHead ee8ab97f6`.
+`workspace-desktop-shell` 69/69; full `npm test` 1707 + 16 pass / 0 fail; `npm run build` exit 0 - all
+of these on the tree after `origin/main` was merged in (`e56be851c`), which touched only `main.ts` for
+this unit and produced no conflict. Three shared probes changed with the flyout (a parent row is no
+longer a command): `workspace-canonical-v26` scenarios 01-07 pass - the two failures are named below,
+`workspace-window-tabs-v26` 11/11, `workspace-visual-acceptance-v26` PASS 6 cells. Both functional
+probes were re-run against the merged build and a preview restarted to match it, which is the SHA the
+committed evidence JSONs now carry (`gitHead`/`testedCodeSha` `e56be851c`); the earlier figures above
+are the same runs at `ee8ab97f6`.
 
 **Ledger deltas (read-only ledgers, not edited).** `toolbar-verdicts.tsv` row 109 "Report Wizard" can
 move GAP → MATCH now that `reports.wizard` opens a dialog that stores and runs through
@@ -501,10 +505,11 @@ rather than silent, and the rest stay open.
 
 **Out-of-scope defects the shared probe now reports instead of masking.** The canonical probe aborts at
 its first failing scenario, so the two Administration content rows were split out (`08`, `09`),
-recorded without aborting, and an aggregate check still fails the run. Both are pre-existing at
-`ee8ab97f6` and neither touches a file this unit edits - Users/Security is outside this line's scope:
+recorded without aborting, and an aggregate check still fails the run. Both are pre-existing and neither
+touches a file this unit edits - Users/Security is outside this line's scope, and both reproduced
+unchanged on the merged tree (`e56be851c`):
 (08) Admin > Security Profiles answers "پروفایل‌های امنیتی در این محیط در دسترس نیست
-(INVALID_SECURITY_PROFILE_LIST)" because `workspace-administration.ts:1391` requires a `groups` array
+(INVALID_SECURITY_PROFILE_LIST)" because `workspace-administration.ts:2622` requires a `groups` array
 in the `/administration/security-profiles` view while `security_profiles.py:841-846` (through
 `administration_api.py:696-709`) returns `contract_version, scope, profiles, privileges, can_edit_*,
 assigned_profile_ids, effective_privileges` and never a `groups` key - the route answers 200 and the

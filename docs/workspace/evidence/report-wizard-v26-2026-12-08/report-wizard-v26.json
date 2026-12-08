@@ -1,10 +1,10 @@
 {
   "contract": "cubi-report-wizard-v26.v1",
   "baseUrl": "http://127.0.0.1:4198",
-  "gitHead": "ee8ab97f637121f298b79b2844527edd9dfd58ab",
-  "testedCodeSha": "ee8ab97f637121f298b79b2844527edd9dfd58ab",
+  "gitHead": "e56be851c796a8b22df1435b06e143c4bf154958",
+  "testedCodeSha": "e56be851c796a8b22df1435b06e143c4bf154958",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-07T22:25:06.505Z",
+  "capturedAt": "2026-12-07T23:58:30.636Z",
   "project": "preview-rps-01",
   "scenarios": [
     {
@@ -54,7 +54,7 @@
       "id": "01",
       "name": "جادوگر از Tools با فرهنگ واقعی سرور باز می‌شود",
       "status": "pass",
-      "at": "2026-12-07T22:25:12.386Z"
+      "at": "2026-12-07T23:58:36.335Z"
     },
     {
       "declared": [
@@ -75,7 +75,7 @@
       "id": "02",
       "name": "گام ستون‌ها دقیقاً فیلدهای اعلام‌شدهٔ همان موضوع را می‌دهد",
       "status": "pass",
-      "at": "2026-12-07T22:25:16.402Z"
+      "at": "2026-12-07T23:58:40.500Z"
     },
     {
       "error": "WIZARD_COLUMNS_REQUIRED",
@@ -83,7 +83,7 @@
       "id": "03",
       "name": "Finish بدون ستون هیچ درخواستی به سرور نمی‌فرستد",
       "status": "pass",
-      "at": "2026-12-07T22:25:18.817Z"
+      "at": "2026-12-07T23:58:43.365Z"
     },
     {
       "revision": 1,
@@ -95,7 +95,7 @@
       "id": "04",
       "name": "پایان، تعریف را با ستون‌های مرتب و بازنگری ۱ ذخیره می‌کند",
       "status": "pass",
-      "at": "2026-12-07T22:25:25.787Z"
+      "at": "2026-12-07T23:58:51.496Z"
     },
     {
       "total": 14,
@@ -116,11 +116,11 @@
       "chosenStatus": "Not Started",
       "chosenCount": 10,
       "filtered": 10,
-      "runId": "RUN-E2E-WIZ-MXDU97AZ-2",
+      "runId": "RUN-E2E-WIZ-MXDXLBI6-2",
       "id": "05",
       "name": "اجرای واقعی سطور را می‌خواند و پالایش بسته‌شده دقیقاً همان‌ها را نگه می‌دارد",
       "status": "pass",
-      "at": "2026-12-07T22:25:31.306Z"
+      "at": "2026-12-07T23:58:58.118Z"
     },
     {
       "revision": 3,
@@ -139,7 +139,7 @@
       },
       "id": "06",
       "status": "pass",
-      "at": "2026-12-07T22:25:36.171Z"
+      "at": "2026-12-07T23:59:02.270Z"
     },
     {
       "error": "REPORT_NOT_STORED: save the report with Finish before running it",
@@ -147,7 +147,7 @@
       "id": "07",
       "name": "اجرای تعریف ذخیره‌نشده رد می‌شود و چیزی نوشته نمی‌شود",
       "status": "pass",
-      "at": "2026-12-07T22:25:42.103Z"
+      "at": "2026-12-07T23:59:08.061Z"
     },
     {
       "error": "REPORT_PERMISSION_DENIED",
@@ -155,7 +155,7 @@
       "id": "08",
       "name": "نقش Viewer تعریف نمی‌سازد: پیام مجوز و فهرست بی‌تغییر",
       "status": "pass",
-      "at": "2026-12-07T22:25:53.611Z"
+      "at": "2026-12-07T23:59:19.976Z"
     },
     {
       "heading": "جادوگر گزارش",
@@ -164,7 +164,7 @@
       "id": "09",
       "name": "جادوگر در 1280×720 فارسی راست‌به‌چپ و بدون سرریز باز می‌شود",
       "status": "pass",
-      "at": "2026-12-07T22:26:00.211Z"
+      "at": "2026-12-07T23:59:26.153Z"
     }
   ],
   "screenshots": [
@@ -184,12 +184,12 @@
   "cleanup": {
     "removed": [
       {
-        "id": "E2E-WIZ-MXDU97AZ",
+        "id": "E2E-WIZ-MXDXLBI6",
         "status": 200,
         "code": null,
         "revision": 3
       }
     ]
   },
-  "finishedAt": "2026-12-07T22:26:00.231Z"
+  "finishedAt": "2026-12-07T23:59:26.269Z"
 }
