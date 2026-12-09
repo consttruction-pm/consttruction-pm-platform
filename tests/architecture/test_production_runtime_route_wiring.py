@@ -67,6 +67,11 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # for every /p6/roles route even though the handler and repositories exist.
     "p6_role_api": "role register maintenance (Help G57535-02 pp. 182-186)",
     "p6_role_details_api": "role details (rates, limits, resource assignments)",
+    # UDF values are typed activity-level facts validated against the stored
+    # definition. The Postgres repository, application service and API all
+    # existed but the API was never passed to the composition, so every
+    # /p6/udf-values route answered ROUTE_NOT_FOUND in the deployed app.
+    "p6_udf_value_api": "user-defined-field value read/write (activity UDF tab)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -120,9 +125,7 @@ KNOWN_UNMOUNTED_SURFACES = {
     "p6_code_api": "activity-code dictionary maintenance is preview-only",
     "p6_code_assignment_api": "activity-code assignment sync is preview-only",
     "p6_interchange_api": "P6 interchange import/export is preview-only",
-    "p6_udf_value_api": "user-defined-field values are preview-only",
 }
-
 
 def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
     """Return {keyword: value expression} for the call to ``function``."""
