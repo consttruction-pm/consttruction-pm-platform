@@ -808,7 +808,10 @@ def _sqlstate(error: BaseException) -> str:
 # plus a short reason token. Only the constant is logged — never the message,
 # which embeds the database host, port and user.
 _CONNECT_MESSAGE_TOKENS: tuple[tuple[str, str], ...] = (
-    ("connection limit exceeded for role", "53300:role-connection-limit"),
+    # Verbatim PostgreSQL 16 wording, reproduced against a local cluster with
+    # ``CREATE ROLE … CONNECTION LIMIT 2``: FATAL: too many connections for role.
+    ("too many connections for role", "53300:role-connection-limit"),
+    ("too many connections for database", "53300:database-connection-limit"),
     ("sorry, too many clients already", "53300:server-connection-limit"),
     ("remaining connection slots are reserved", "53300:connection-slots-reserved"),
     ("the database system is starting up", "57P03:server-starting"),

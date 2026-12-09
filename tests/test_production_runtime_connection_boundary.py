@@ -199,12 +199,13 @@ def test_request_that_already_started_a_response_is_not_replayed() -> None:
 # --- connect-time refusals state no SQLSTATE --------------------------------
 # libpq raises a connection failure from its error text with no PGresult behind
 # it, so ``sqlstate`` and ``pgcode`` are both empty for exactly the failure the
-# 08:32Z window needs attributed. A reproduced PostgreSQL 16 ceiling refusal
-# confirms this, so the reason is recovered from fixed message patterns instead.
+# 08:32Z window needs attributed. Both strings below are the verbatim output of a
+# refusal reproduced against a local PostgreSQL 16 cluster whose role carries
+# ``CONNECTION LIMIT 2``; the reason token is recovered from such phrases.
 
 CEILING_MESSAGE = (
     'connection failed: connection to server at "127.0.0.1", port 55579 failed: '
-    'FATAL:  connection limit exceeded for role "probe_lim"'
+    'FATAL:  too many connections for role "probe_lim"'
 )
 AUTH_MESSAGE = (
     'connection failed: connection to server at "db.internal.supabase.co", port 5432 failed: '
@@ -232,6 +233,9 @@ def test_server_wide_and_startup_refusals_get_their_own_tokens() -> None:
 
     cases = {
         "FATAL:  sorry, too many clients already": "53300:server-connection-limit",
+        'FATAL:  too many connections for database "cubi"': (
+            "53300:database-connection-limit"
+        ),
         "FATAL:  remaining connection slots are reserved for non-replication "
         "superuser connections": "53300:connection-slots-reserved",
         "FATAL:  the database system is starting up": "57P03:server-starting",
