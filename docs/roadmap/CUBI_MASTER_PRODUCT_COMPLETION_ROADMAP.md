@@ -159,7 +159,7 @@
 
 4. **Baseline و تغییرات**
    - ✅ Baseline creation (`baseline.capture` tool — روی مرز authoritative ثبت baseline)
-   - ⏳ Variance analysis
+   - ✅ Variance analysis (`baseline.variance` — ابزار خواندنی روی `P6BaselineUpdateAPI.compare`)
    - ⏳ Change tracking
 
 5. **منابع و ظرفیت**
@@ -175,6 +175,7 @@
 7. **تحلیل و گزارش**
    - ✅ Schedule analysis (`schedule.critical_path` روی همان Shared Core CPM run منتشرشده)
    - ✅ Critical path identification (زنجیرهٔ بحرانی با تاریخ‌های زود/دیر، شناور کل و آزاد و عضویت Multiple Float Path)
+   - ✅ Baseline variance (`baseline.variance` — انحراف وضعیت جاری از baseline ثبت‌شده، همان اندازه‌گیری صفحهٔ Update Baselines)
    - ⏳ Management reports
 
 **فایل‌های جدید:**
@@ -194,9 +195,10 @@
 - `tests/test_ai_action_calendar_tools.py` — 9 tests
 - `src/construction_pm/ai_action_resource_tools.py` — resource.assignment.create tool
 - `tests/test_ai_action_resource_assignment_tools.py` — 7 tests
-- `src/construction_pm/ai_action_read_tools.py` — evm.summary و schedule.critical_path (ابزارهای خواندنی بدون Approval)
+- `src/construction_pm/ai_action_read_tools.py` — evm.summary، schedule.critical_path و baseline.variance (ابزارهای خواندنی بدون Approval)
 - `tests/test_ai_action_evm_read_tools.py` — 15 tests (از جمله مسیر HTTP دستیار)
 - `tests/test_ai_action_schedule_read_tools.py` — 14 tests (از جمله مسیر HTTP دستیار)
+- `tests/test_ai_action_baseline_variance_read_tools.py` — 17 tests (از جمله ممیزی، replay، grant، split-connection و مسیر HTTP دستیار)
 
 **اقدامات بعدی:**
 1. ✅ CI verification — GREEN (relationship.create)
@@ -208,7 +210,7 @@
 7. ✅ ثبت همهٔ ابزارها در runtime تولید و Preview (registry)
 8. ✅ Add EVM read tool (`evm.summary` — پاسخ خواندنی یک‌مرحله‌ای در دستیار)
 9. ✅ Add schedule analysis / critical path read tool (`schedule.critical_path`)
-10. ⏳ Add baseline variance read tool (`compare_from_source` already exists)
+10. ✅ Add baseline variance read tool (`baseline.variance` — همان `compare_from_source` با قرارداد `CURRENT_MINUS_BASELINE`)
 
 ### معیار پذیرش Gate 1
 

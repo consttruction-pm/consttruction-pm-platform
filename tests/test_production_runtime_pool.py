@@ -8,6 +8,9 @@ first statement raised ``OperationalError`` and the boundary answered ``503``.
 
 from __future__ import annotations
 
+import threading
+import time
+
 import pytest
 
 from construction_pm.deployment.production_runtime import PostgresConnectionPool
@@ -87,3 +90,96 @@ def test_closed_connection_is_not_probed(monkeypatch) -> None:
     assert pool.acquire() is fresh
     assert closed.executed == []
     assert fresh.executed == []
+
+
+# --- connection budget -----------------------------------------------------
+# The 08:32-08:37Z production window failed 26 requests with OperationalError
+# while already-open connections kept serving. Every request past ``max_size``
+# used to open an untracked server connection, so a parallel report fan-out
+# could push PostgreSQL past its connection ceiling. The pool now counts and
+# bounds those burst connections.
+
+
+def _counting_pool(max_size: int = 1):
+    pool = _pool(max_size=max_size)
+    opened: list[_FakeConnection] = []
+
+    def _connect() -> _FakeConnection:
+        connection = _FakeConnection()
+        opened.append(connection)
+        return connection
+
+    pool._connect = _connect  # type: ignore[method-assign]
+    return pool, opened
+
+
+def test_overflow_connections_are_counted_in_stats() -> None:
+    pool, opened = _counting_pool(max_size=1)
+
+    first = pool.acquire()   # pooled slot
+    second = pool.acquire()  # burst slot, charged to the overflow budget
+
+    assert len(opened) == 2
+    assert pool.stats() == {"max": 1, "pooled": 1, "live": 2, "idle": 0}
+    assert first is not second
+
+
+def test_overflow_connection_is_closed_instead_of_parked() -> None:
+    pool, opened = _counting_pool(max_size=1)
+    pooled = pool.acquire()
+    overflow = pool.acquire()
+
+    pool.release(overflow, healthy=True)
+    pool.release(pooled, healthy=True)
+
+    # The burst connection returns its server slot with its request; only the
+    # pooled one stays warm.
+    assert overflow.close_calls == 1
+    assert pooled.close_calls == 0
+    assert pool.stats() == {"max": 1, "pooled": 1, "live": 1, "idle": 1}
+
+
+def test_released_slot_is_preferred_over_another_new_connection() -> None:
+    pool, opened = _counting_pool(max_size=1)
+    pooled = pool.acquire()
+    overflow = pool.acquire()  # pool + overflow budget are now busy
+
+    def _release_later() -> None:
+        time.sleep(0.05)
+        pool.release(pooled, healthy=True)
+
+    thread = threading.Thread(target=_release_later)
+    thread.start()
+    try:
+        third = pool.acquire()
+    finally:
+        thread.join()
+
+    # The wait for a free slot beat the deadline, so no third connection opened.
+    assert third is pooled
+    assert len(opened) == 2
+
+
+def test_budget_still_falls_back_to_a_connection_after_the_wait() -> None:
+    pool, opened = _counting_pool(max_size=1)
+    pool._SLOT_WAIT_SECONDS = 0.0  # type: ignore[attr-defined]
+    pool.acquire()
+    pool.acquire()
+
+    third = pool.acquire()
+
+    # Damping must never turn a slow request into a failed one.
+    assert third is not None
+    assert len(opened) == 3
+    pool.release(third, healthy=True)
+    assert pool.stats()["live"] == 2
+
+
+def test_unhealthy_pooled_connection_frees_its_slot() -> None:
+    pool, _opened = _counting_pool(max_size=2)
+    first = pool.acquire()
+    second = pool.acquire()
+    pool.release(first, healthy=False)
+    pool.release(second, healthy=False)
+
+    assert pool.stats() == {"max": 2, "pooled": 0, "live": 0, "idle": 0}
