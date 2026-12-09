@@ -46,6 +46,7 @@ import sqlite3
 import tempfile
 from datetime import datetime, timezone
 from io import BytesIO
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -171,6 +172,27 @@ def _project_revision(app, cookie: str, project: str) -> int:
     return int(_json(status, body)["project"]["revision"])
 
 
+WITNESS_JSON = os.environ.get("SCH006_WITNESS_JSON", "")
+
+
+def _witness(section: str, **facts) -> None:
+    """Append one measurement to the unit's evidence file.
+
+    Opt-in: no CI job sets `SCH006_WITNESS_JSON`, so the assertions run there
+    unchanged. Locally the same run leaves a reviewable record of the numbers the
+    unit report cites, per project rather than in aggregate.
+    """
+
+    if not WITNESS_JSON:
+        return
+    path = Path(WITNESS_JSON)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(
+            json.dumps({"section": section, **facts}, ensure_ascii=False, sort_keys=True) + "\n"
+        )
+
+
 @pytest.fixture(scope="module")
 def preview():
     """One isolated preview runtime for the whole witness module."""
@@ -264,6 +286,99 @@ def test_environment_is_isolated_before_any_write(preview, admin, monkeypatch) -
                 pass
         finally:
             probe.close()
+
+
+def test_each_project_is_isolated_from_the_other_two(preview, admin) -> None:
+    """Isolation measured per project, not once for the tenant.
+
+    The count is only authoritative if it belongs to the project the scope names, so
+    each reference project is checked against its own rows: its stored activity
+    records, its published snapshot rows, its calculation-context rows, and the ids
+    its summary digests. Two cross-checks close the claim — the three published
+    inputs are not copies of one payload, and a schedule query cannot borrow another
+    project's snapshot to answer for its own.
+    """
+
+    app = preview.app
+    tenant_rows = preview.connection.execute(
+        "SELECT project_id, count(*) FROM activity_master WHERE tenant_id=? "
+        "GROUP BY project_id ORDER BY project_id",
+        (TENANT,),
+    ).fetchall()
+    assert [row[0] for row in tenant_rows] == list(REFERENCE_PROJECTS), tenant_rows
+    assert {row[1] for row in tenant_rows} == {EXPECTED_ACTIVITIES}, tenant_rows
+
+    own: dict[str, dict] = {}
+    for project in REFERENCE_PROJECTS:
+        stored_ids = _stored_activity_ids(app, admin, project)
+        summary = _summary(app, admin, project)
+        snapshots = {row[0] for row in _snapshot_rows(preview, project)}
+        contexts = {row[0] for row in _context_rows(preview, project)}
+
+        assert summary["scope"] == {
+            "tenant_id": TENANT,
+            "project_id": project,
+            "project_revision": _project_revision(app, admin, project),
+        }, project
+        assert summary["activities"] == len(stored_ids) == EXPECTED_ACTIVITIES, project
+        assert summary["activity_id_digest"] == _digest(stored_ids), project
+        assert summary["snapshot_id"] in snapshots, project
+        assert contexts <= snapshots, project
+
+        own[project] = {
+            "digest": summary["activity_id_digest"],
+            "snapshot_id": summary["snapshot_id"],
+            "scope": summary["scope"],
+        }
+        _witness(
+            "preview_isolation_per_project",
+            store="sqlite-preview",
+            project=project,
+            stored_activities=len(stored_ids),
+            published_snapshots=len(snapshots),
+            calculation_contexts=len(contexts),
+            snapshot_id=summary["snapshot_id"],
+            project_revision=summary["scope"]["project_revision"],
+            activity_id_digest=summary["activity_id_digest"],
+        )
+
+    own_ids = {
+        project: set(_stored_activity_ids(app, admin, project)) for project in REFERENCE_PROJECTS
+    }
+    for first_project, second_project in combinations(REFERENCE_PROJECTS, 2):
+        assert not own_ids[first_project] & own_ids[second_project], (first_project, second_project)
+    digests = {item["digest"] for item in own.values()}
+    assert len(digests) == len(REFERENCE_PROJECTS), "the three inputs are one payload"
+
+    first, second = REFERENCE_PROJECTS[0], REFERENCE_PROJECTS[1]
+    status, body = _request(
+        app,
+        "POST",
+        "/api/v1/schedule/query",
+        body={
+            "contract_version": "schedule-query.v1",
+            "query_id": "SCH006-CROSS-PROJECT",
+            "scope": own[second]["scope"],
+            "requested_by": str(DEMO_USERS_BY_ROLE["admin"].user_id),
+            "query_text": "how many activities are scheduled",
+            "kind": "fact",
+            "language": "en",
+            "constraints": {"snapshot_id": own[first]["snapshot_id"]},
+        },
+        cookie=admin,
+    )
+    assert status != 200, body[:400]
+    assert b"activity_count" not in body, body[:400]
+    refusal = json.loads(body).get("code")
+    assert refusal, body[:400]
+    _witness(
+        "preview_cross_project_refusal",
+        store="sqlite-preview",
+        project=second,
+        borrowed_snapshot_id=own[first]["snapshot_id"],
+        status=status,
+        code=refusal,
+    )
 
 
 def test_stored_rows_published_input_and_engine_output_agree(preview, admin) -> None:

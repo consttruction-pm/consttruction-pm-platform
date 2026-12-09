@@ -20,6 +20,7 @@ import json
 import os
 import time
 import uuid
+from itertools import combinations
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -721,7 +722,17 @@ def test_shared_dam_project_imports_with_full_engineering_scope(live):
 # ---------------------------------------------------------------------------
 
 SCH006_PROJECT = "CUBI-REF-001"
+SCH006_PROJECTS = PROJECT_IDS
 SNAPSHOT_LATEST_ROUTE = "/p6/schedule/snapshots/latest"
+WITNESS_JSON = os.environ.get("SCH006_WITNESS_JSON", "")
+COUNT_KEYS = (
+    "activities",
+    "relationships",
+    "activity_calendar_assignments",
+    "relationship_lag_calendar_assignments",
+    "constraints",
+    "activity_id_digest",
+)
 
 # The deployment pins every pooled connection with its own transaction budgets
 # (`production_runtime.py`: `-c statement_timeout=30000 -c
@@ -759,16 +770,61 @@ def _summary(live, cookie: str, project: str, *, expected: int = 200) -> dict:
     return json.loads(body)
 
 
+def _witness(section: str, **facts) -> None:
+    """Append one measurement to the unit's evidence file.
+
+    Opt-in: no CI job sets `SCH006_WITNESS_JSON`, so the assertions run there
+    unchanged. Locally the same run leaves a reviewable per-project record of the
+    numbers the unit report cites, which is what makes the isolation claim
+    inspectable after the disposable schema is dropped.
+    """
+
+    if not WITNESS_JSON:
+        return
+    path = Path(WITNESS_JSON)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(
+            json.dumps({"section": section, **facts}, ensure_ascii=False, sort_keys=True) + "\n"
+        )
+
+
+def _schema_count(live, schema: str, table: str, project: str) -> int | None:
+    """Rows of one project in one named schema, or None when it has no such table.
+
+    The schema is named explicitly, so the deployed `public` copy can be measured
+    against the fixture's own; `to_regclass` guards the lookup so a schema that
+    legitimately lacks the table reports None instead of raising.
+    """
+
+    exists = _sql(live, "SELECT to_regclass(%s) IS NOT NULL", (f"{schema}.{table}",))[0][0]
+    if not exists:
+        return None
+    return int(
+        _sql(
+            live,
+            f'SELECT count(*) FROM "{schema}".{table} WHERE tenant_id=%s AND project_id=%s',
+            (live.test_ids["tenant"], project),
+        )[0][0]
+    )
+
+
 def test_the_write_lands_in_a_disposable_schema_before_sch006_publishes(live) -> None:
-    """Isolation first: this suite's POST may only touch its own schema.
+    """Isolation first, and per project: this suite may only touch its own schema.
 
     The owner's rule is that a test writes only where it cannot reach the
     deployment. Here the guarantee is structural — every connection in the pool
     is search-path-bound to a random schema created by the fixture and dropped at
     teardown — and the test reads that guarantee back from the server rather than
-    trusting the fixture's bookkeeping. The claim is about *this tenant's rows*,
-    not about which schemas hold the table: the cluster is shared by several
-    suites, so `public` legitimately carries the deployment's own copy.
+    trusting the fixture's bookkeeping, once for each of the three projects it is
+    about to publish into.
+
+    The claim is about this run's rows, not about which schemas hold the table: the
+    cluster is shared by several suites, so `public` legitimately carries the
+    deployment's own copy of `activity_master` — what it must not carry is any row of
+    this run's random tenant. The projects are additionally proven pairwise disjoint
+    in their activity ids, so a per-project count cannot silently be another
+    project's count.
     """
 
     tenant = live.test_ids["tenant"]
@@ -777,19 +833,54 @@ def test_the_write_lands_in_a_disposable_schema_before_sch006_publishes(live) ->
     assert schema.startswith("cubi_ref_") and schema != "public"
     assert schema in str(_sql(live, "SHOW search_path")[0][0])
 
-    # An unqualified read resolves through the pool's search_path, so a non-zero
-    # count here proves the binding; the same tenant can have no rows in the
-    # deployed schema, because its id is random per run.
-    here = int(_sql(live, "SELECT count(*) FROM activity_master WHERE tenant_id=%s", (tenant,))[0][0])
-    there = int(
-        _sql(
-            live,
-            'SELECT count(*) FROM "public".activity_master WHERE tenant_id=%s',
-            (tenant,),
-        )[0][0]
-    )
-    assert here == 180 * len(PROJECT_IDS), here
-    assert there == 0, there
+    # An unqualified read must resolve through the pool's search_path into the
+    # fixture schema; that is what makes every count below schema-bound rather than
+    # a statement about whichever schema the cluster happens to prefer.
+    resolved = str(_sql(live, "SELECT to_regclass('activity_master')::text")[0][0])
+    assert schema in resolved and not resolved.startswith('"public"'), resolved
+
+    id_sets: dict[str, set[str]] = {}
+    for project in SCH006_PROJECTS:
+        bound_activities = int(
+            _sql(
+                live,
+                "SELECT count(*) FROM activity_master WHERE tenant_id=%s AND project_id=%s",
+                (tenant, project),
+            )[0][0]
+        )
+        stored_ids = set(_stored_activity_ids(live, project))
+        facts = {
+            "store": "postgresql",
+            "section": "postgres_isolation_per_project",
+            "schema": schema,
+            "project": project,
+            "bound_activity_rows": bound_activities,
+            "distinct_stored_ids": len(stored_ids),
+            "bound_snapshot_rows": _schema_count(live, schema, "schedule_input_snapshot", project),
+            "bound_context_rows": _schema_count(
+                live, schema, "schedule_calculation_context", project
+            ),
+            "public_activity_rows": _schema_count(live, "public", "activity_master", project),
+            "public_snapshot_rows": _schema_count(
+                live, "public", "schedule_input_snapshot", project
+            ),
+            "public_context_rows": _schema_count(
+                live, "public", "schedule_calculation_context", project
+            ),
+            "unqualified_resolution": resolved,
+        }
+        assert bound_activities == len(stored_ids) == 180, facts
+        assert facts["bound_snapshot_rows"] and facts["bound_snapshot_rows"] >= 1, facts
+        assert facts["bound_context_rows"] and facts["bound_context_rows"] >= 1, facts
+        assert facts["public_activity_rows"] in (None, 0), facts
+        assert facts["public_snapshot_rows"] in (None, 0), facts
+        assert facts["public_context_rows"] in (None, 0), facts
+        id_sets[project] = stored_ids
+        _witness(**facts)
+
+    for first, second in combinations(SCH006_PROJECTS, 2):
+        overlap = id_sets[first] & id_sets[second]
+        assert not overlap, (first, second, sorted(overlap)[:3])
 
 
 def test_published_input_stored_rows_and_engine_output_agree_on_postgres(live) -> None:
@@ -828,14 +919,7 @@ def test_published_input_stored_rows_and_engine_output_agree_on_postgres(live) -
     assert summary["snapshot_id"] == published["snapshot_id"], summary
     assert summary["snapshot_hash"] == published["snapshot_hash"]
     assert summary["calculation_identity"] == published["calculation_identity"]
-    for key in (
-        "activities",
-        "relationships",
-        "activity_calendar_assignments",
-        "relationship_lag_calendar_assignments",
-        "constraints",
-        "activity_id_digest",
-    ):
+    for key in COUNT_KEYS:
         assert summary[key] == published[key], key
 
     # The read model and the stored table agree through the same HTTP surface
@@ -857,6 +941,22 @@ def test_published_input_stored_rows_and_engine_output_agree_on_postgres(live) -
         "project_id": SCH006_PROJECT,
         "project_revision": project["revision"],
     }, summary["scope"]
+
+    _witness(
+        "postgres_input_parity",
+        store="postgresql",
+        project=SCH006_PROJECT,
+        stored_activity_rows=len(stored_ids),
+        published_activities=published["activities"],
+        summary_activities=summary["activities"],
+        http_activity_rows=len(http_ids),
+        snapshot_id=summary["snapshot_id"],
+        activity_id_digest=summary["activity_id_digest"],
+        project_revision=project["revision"],
+        summary_equals_publish=all(
+            summary[key] == published[key] for key in COUNT_KEYS
+        ),
+    )
 
     started = time.monotonic()
     status, _, body = call(
@@ -887,6 +987,17 @@ def test_published_input_stored_rows_and_engine_output_agree_on_postgres(live) -
         assert check["snapshot_id"] == summary["snapshot_id"]
         assert check["snapshot_hash"] == summary["snapshot_hash"]
         assert data["project_finish"]
+        _witness(
+            "postgres_engine_branch_answered",
+            store="postgresql",
+            project=SCH006_PROJECT,
+            elapsed_seconds=round(elapsed, 2),
+            engine_activity_count=data["activity_count"],
+            published_activity_count=summary["activities"],
+            stored_activity_rows=len(stored_ids),
+            snapshot_id=check["snapshot_id"],
+            snapshot_hash_matches_published=check["snapshot_hash"] == summary["snapshot_hash"],
+        )
     else:
         # The run did not answer. That is only acceptable when the request died on
         # the deployment's own transaction budget rather than returning a partial
@@ -903,10 +1014,26 @@ def test_published_input_stored_rows_and_engine_output_agree_on_postgres(live) -
                 )[0][0]
             )
         )
-        assert budget_ms <= IDLE_IN_TRANSACTION_BUDGET_MS, budget_ms
+        assert budget_ms == IDLE_IN_TRANSACTION_BUDGET_MS, budget_ms
         assert elapsed * 1000 >= budget_ms * 0.9, (
             f"the run failed after {elapsed:.1f}s, before the {budget_ms}ms budget; "
             "this is a real failure, not the transaction timeout"
+        )
+        _witness(
+            "postgres_engine_branch_fail_closed",
+            store="postgresql",
+            project=SCH006_PROJECT,
+            status=status,
+            code=json.loads(body)["code"],
+            elapsed_seconds=round(elapsed, 2),
+            idle_in_transaction_budget_ms=budget_ms,
+            leaked_activity_count=b"activity_count" in body,
+            note=(
+                "the synchronous query computed past the deployment's own "
+                "idle-in-transaction budget and the boundary failed closed; no "
+                "cluster, role, database or session setting was changed to reach "
+                "this outcome"
+            ),
         )
 
 
@@ -1040,6 +1167,19 @@ def test_missing_published_input_fails_closed_on_postgres(live) -> None:
         assert republished["activities"] == 180
         assert republished["activity_id_digest"] == _digest(stored)
         assert _summary(live, cookie, unpublished)["snapshot_id"] == republished["snapshot_id"]
+        _witness(
+            "postgres_missing_input_refusal",
+            store="postgresql",
+            project=unpublished,
+            stored_activity_rows=len(stored),
+            snapshot_rows_after_delete=0,
+            owner_status=404,
+            viewer_status=404,
+            code=body["code"],
+            leaked_count_fields=[k for k in ("activities", "activity_id_digest") if k in body],
+            repaired_snapshot_id=republished["snapshot_id"],
+            repaired_activities=republished["activities"],
+        )
     finally:
         assert _sql(
             live,
