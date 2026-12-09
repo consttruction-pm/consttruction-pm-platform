@@ -18,6 +18,7 @@ from .ai_action_activity_tools import (
     build_activity_update_tool,
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
+from .ai_action_calendar_tools import build_activity_calendar_assign_tool
 from .ai_action_relationship_tools import (
     build_relationship_create_tool,
     build_relationship_delete_tool,
@@ -32,6 +33,7 @@ from .application.authorization import AuthorizationPolicy
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from .p6_baseline_capture_api import P6BaselineCaptureAPI
+from .p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from .p6_relationship_api import P6RelationshipAPI
 from .p6_resource_assignment_repository import (
     P6ResourceAssignmentPeriodApplicationService,
@@ -73,6 +75,7 @@ def build_ai_action_tools(
     relationship_api: P6RelationshipAPI | None = None,
     baseline_capture_api: P6BaselineCaptureAPI | None = None,
     resource_assignment: ResourceAssignmentDependencies | None = None,
+    calendar_assignment: P6CalendarAssignmentAPI | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies."""
     tools: list[AIActionToolDefinition] = []
@@ -145,6 +148,15 @@ def build_ai_action_tools(
                 ),
                 activity_repository=resource_assignment.activity_repository,
                 assignment_repository=resource_assignment.assignment_repository,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if calendar_assignment is not None:
+        tools.append(
+            build_activity_calendar_assign_tool(
+                calendar_assignment_api=calendar_assignment,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

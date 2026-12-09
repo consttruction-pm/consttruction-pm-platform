@@ -292,6 +292,7 @@ from construction_pm.p6_baseline_repository import (
 from construction_pm.p6_baseline_update import P6BaselineUpdateService
 from construction_pm.p6_baseline_update_api import P6BaselineUpdateAPI
 from construction_pm.p6_calendar_api import P6CalendarAPI
+from construction_pm.p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from construction_pm.p6_calendar_day_facts_api import P6CalendarDayFactsAPI
 from construction_pm.p6_calendar_read_api import P6CalendarReadAPI
 from construction_pm.p6_calendar_usage_api import P6CalendarUsageAPI
@@ -2187,6 +2188,16 @@ def open_preview_runtime(
                         period_service=repositories.resource_period_service,
                         resource_repository=repositories.resources,
                         authorization_policy=policy,
+                    ),
+                    calendar_assignment=P6CalendarAssignmentAPI(
+                        assignment_repository=repositories.calendar_assignments,
+                        calendar_repository=repositories.calendars,
+                        snapshot_repository=repositories.calendar_snapshots,
+                        activity_repository=repositories.activities,
+                        authorization_policy=policy,
+                        # The AI runtime owns the execution transaction; the
+                        # assignment repository commits only on its own.
+                        transaction_manager=None,
                     ),
                 ),
                 project_plan_tool,
