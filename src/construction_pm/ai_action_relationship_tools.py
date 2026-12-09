@@ -6,15 +6,24 @@ This module provides tool builders for creating and managing activity relationsh
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
-from .ai_action_runtime import AIActionRuntimeContext, AIActionRuntimeError, AIActionToolDefinition
-from .application.authorization import AuthorizationContext
+from .ai_action_boundary import AIToolPermissionAdapter
+from .ai_action_runtime import (
+    AIActionRuntime,
+    AIActionRuntimeContext,
+    AIActionRuntimeError,
+    AIActionToolDefinition,
+    PostgresAIActionRuntimeStore,
+    SQLiteAIActionRuntimeStore,
+)
+from .application.authorization import AuthorizationContext, AuthorizationPolicy
 from .backend_p0.idempotency import fingerprint
 from .backend_p0.models import BackendScope
 from .p6_relationship_api import P6RelationshipAPI
-from .relationship_master_repository import RelationshipMaster
+from .relationship_master_repository import RelationshipMaster, RelationshipMasterRepository
 from .scheduling.relationships import RelationshipType
 from .scheduling.time_duration import DurationUnit
 
@@ -264,3 +273,73 @@ def build_relationship_create_tool(
             },
         },
     )
+
+
+class SQLiteAIActionExecutionIdempotencyStore(AIActionExecutionIdempotencyStore):
+    """SQLite-backed idempotency store."""
+
+    def __init__(self, connection: sqlite3.Connection, *, initialize: bool = True) -> None:
+        super().__init__(connection, placeholder="?", initialize=initialize)
+
+
+class PostgresAIActionExecutionIdempotencyStore(AIActionExecutionIdempotencyStore):
+    """PostgreSQL-backed idempotency store."""
+
+    def __init__(self, connection: object, *, initialize: bool = True) -> None:
+        super().__init__(connection, placeholder="%s", initialize=initialize)
+
+
+def build_relationship_create_runtime(
+    *,
+    relationship_repository: RelationshipMasterRepository,
+    authorization_policy: AuthorizationPolicy,
+    permission_adapter: AIToolPermissionAdapter,
+    transaction_manager: object,
+    clock: Callable[[], datetime] | None = None,
+) -> AIActionRuntime:
+    """Compose a relationship create tool with real dependencies.
+
+    The relationship repository, action proposal/audit tables, tool idempotency table and
+    transaction manager are all bound to one supported SQLite or PostgreSQL connection.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(relationship_repository, "connection", None)
+    if connection is None or repository_connection is not connection:
+        raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+
+    if isinstance(relationship_repository, RelationshipMasterRepository):
+        # Check if it's SQLite or Postgres based on connection type
+        if isinstance(connection, sqlite3.Connection):
+            runtime_store = SQLiteAIActionRuntimeStore(connection)
+            idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
+        else:
+            runtime_store = PostgresAIActionRuntimeStore(connection)
+            idempotency_store = PostgresAIActionExecutionIdempotencyStore(connection)
+    else:
+        raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_TOOL_STORAGE_ADAPTER_UNSUPPORTED")
+
+    tool = build_relationship_create_tool(
+        relationship_api=P6RelationshipAPI(
+            relationship_repository,
+            authorization_policy,
+        ),
+        idempotency_store=idempotency_store,
+        transaction_manager=transaction_manager,
+    )
+    return AIActionRuntime(
+        store=runtime_store,
+        permission_adapter=permission_adapter,
+        audit_sink=runtime_store,
+        tools=(tool,),
+        clock=clock,
+        transaction_manager=transaction_manager,
+    )
+
+
+__all__ = [
+    "AIActionExecutionIdempotencyStore",
+    "SQLiteAIActionExecutionIdempotencyStore",
+    "PostgresAIActionExecutionIdempotencyStore",
+    "build_relationship_create_tool",
+    "build_relationship_create_runtime",
+]
