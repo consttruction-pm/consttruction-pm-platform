@@ -319,7 +319,10 @@ export async function assignBaselineRole(
   context: ProjectContext,
   input: BaselineAssignInput
 ): Promise<ApiResult<BaselineRoleAssignment>> {
-  const result = await transport.post<unknown>(
+  const result = await transport.post<
+    { contract_version: string; role: BaselineRole; expected_revision: number; replace: boolean },
+    unknown
+  >(
     projectPath(context, `/p6/baselines/${encodeURIComponent(input.baselineId)}/assign`),
     {
       contract_version: BASELINE_ASSIGNMENT_API_VERSION,
@@ -360,7 +363,15 @@ export async function previewBaselineUpdate(
   context: ProjectContext,
   input: BaselineUpdatePreviewInput
 ): Promise<ApiResult<BaselineUpdatePreview>> {
-  const result = await transport.post<unknown>(
+  const result = await transport.post<
+    {
+      contract_version: string;
+      expected_revision: number;
+      target_baseline_id: string;
+      selection: { fields: readonly string[]; add_new_activities: boolean; remove_missing_activities: boolean };
+    },
+    unknown
+  >(
     projectPath(
       context,
       `/p6/baselines/${encodeURIComponent(input.sourceBaselineId)}/update/preview`
@@ -390,7 +401,17 @@ export async function applyBaselineUpdate(
   context: ProjectContext,
   input: BaselineUpdateApplyInput
 ): Promise<ApiResult<BaselineUpdateApplyResult>> {
-  const result = await transport.post<unknown>(
+  const result = await transport.post<
+    {
+      contract_version: string;
+      expected_revision: number;
+      target_baseline_id: string;
+      target_name: string;
+      baseline_type: string;
+      selection: { fields: readonly string[]; add_new_activities: boolean; remove_missing_activities: boolean };
+    },
+    unknown
+  >(
     projectPath(
       context,
       `/p6/baselines/${encodeURIComponent(input.sourceBaselineId)}/update/apply`

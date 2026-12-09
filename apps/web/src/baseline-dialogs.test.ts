@@ -152,7 +152,7 @@ test("update dialog renders preview step with change counts", () => {
     open: true,
     step: "preview" as const,
     preview: {
-      kind: "p6_baseline_update_preview",
+      kind: "p6_baseline_update_preview" as const,
       scope: { tenantId: "t1", projectId: "project-1", projectRevision: 7 },
       sourceBaselineId: "BL-1",
       targetBaselineId: "BL-2",
@@ -176,7 +176,7 @@ test("update dialog renders apply step with result", () => {
     open: true,
     step: "apply" as const,
     result: {
-      kind: "p6_baseline_update_apply",
+      kind: "p6_baseline_update_apply" as const,
       scope: { tenantId: "t1", projectId: "project-1", projectRevision: 7 },
       sourceBaselineId: "BL-1",
       baseline: {
@@ -252,7 +252,7 @@ test("update apply action calls API and transitions to apply step", async () => 
     sourceBaselineId: "BL-1",
     targetBaselineId: "BL-2",
     preview: {
-      kind: "p6_baseline_update_preview",
+      kind: "p6_baseline_update_preview" as const,
       scope: { tenantId: "t1", projectId: "project-1", projectRevision: 7 },
       sourceBaselineId: "BL-1",
       targetBaselineId: "BL-2",
@@ -275,7 +275,7 @@ test("update back action returns to previous step", async () => {
     open: true,
     step: "preview" as const,
     preview: {
-      kind: "p6_baseline_update_preview",
+      kind: "p6_baseline_update_preview" as const,
       scope: { tenantId: "t1", projectId: "project-1", projectRevision: 7 },
       sourceBaselineId: "BL-1",
       targetBaselineId: "BL-2",
