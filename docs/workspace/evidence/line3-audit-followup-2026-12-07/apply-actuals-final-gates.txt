@@ -134,3 +134,36 @@ non-zero exits recorded in sections 9-15: 0
 CUBI-003 differences (combined): 0
 live witness red lines (combined): 0   web witness FAIL lines (combined): 0   socket witness exit: 0
 finished: 2026-12-09T08:49:57Z
+
+==============================================================================
+### 17. the third combined tree, which is the one proposed for merge
+branch: feat/line3-pro002-apply-actuals  head: 80a9ccf4c22351a77094a347e0dcc9d3879f89c9
+merged origin/main: 2d42e872872d6d452b38b5d2a9b382ca4f4d3d42
+full transcript: apply-actuals-gates-round3.txt (sections 1-9, including the host restart mid-run)
+==============================================================================
+merge delta: 25 files changed, 1779 insertions(+), 220 deletions(-); 7 files under src/ or apps/web/src/;
+  0 of them a file this unit also edits; one conflict (apps/web/src/workspace-desktop-shell.ts) resolved to
+  keep both sides' rows, which the merged test file then proves (its count went 70 -> 72).
+interpreter load: construction_pm is a namespace package over both clones; PYTHONPATH=src resolves
+  apply_actuals_api, p6_activity_operations, preview.server and privilege_gates into this worktree, and the
+  sibling clone holds no apply_actuals module at all.
+type-checks: tsc --noEmit / -p tsconfig.test.json / -p tsconfig.build.json -> exit 0, exit 0, exit 0
+CUBI-003: seven frozen blobs identical to origin/main, differences 0
+python: 12 suites, one at a time, 339 passed / 0 failed
+  26 + 13 + 31 + 16 + 93 (section 5, before the restart) + 67 + 35 + 35 + 4 + 7 + 6 + 6 (section 5c, after)
+web: 8 files, one at a time, 159 passed / 0 failed
+  16 + 13 + 7 + 16 + 8 + 72 + 16 + 11
+live witness: exit 0, transcript 908 lines, blocks 13, bodies 33523 bytes, red lines 0,
+  stored content_sha256 48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a (unchanged from
+  rounds 1 and 2), plan equals the stored row: True
+web witness: exit 0, 90 PASS lines, 0 FAIL lines
+socket witness: exit 0, 48 recorded lines, head 80a9ccf4c, port 4185, fresh .preview/aa-socket5.sqlite3;
+  steps 7/7b/7c = 409 APPLY_ACTUALS_SETTINGS_STALE / 200 / 400 APPLY_ACTUALS_SETTINGS_REVISION_INVALID;
+  run aa-2b749b23dda0b30974a5d18a; data date 2026-10-12 -> 2026-10-31, record_revision 2; register count=1
+  and contains the run; listed hash 3893145886838470 == receipt hash; 11 activities moved;
+  plan-vs-rows 8 agree / 0 drift; repeat window 400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD
+npm test: exit 0, 0 'npm ERR' lines, 0 'not ok' lines in 1 945 lines; tests 1887 / pass 1887 / fail 0 /
+  cancelled 0 / skipped 0, then preview-server.test.mjs tests 16 / pass 16 / fail 0
+verdict: every local CI gate is green on 80a9ccf4c, the tree that carries the merge of origin/main
+  2d42e8728; this is the tree to squash-merge.
+finished: 2026-12-09T12:51:37Z
