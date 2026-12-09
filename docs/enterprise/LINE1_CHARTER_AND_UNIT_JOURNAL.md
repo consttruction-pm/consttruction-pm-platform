@@ -100,6 +100,38 @@ probe: `cubi-park/pg-e2e-2026-12-09/prod_mount_probe.py` (فقط GET + یک POST
 حدودی که در `sch-005-leveling-log-register.md:182-186` به‌عنوان تصمیم ثبت شده بود و حالا عدد
 deployed دارد.
 
+### ۴.۱ موجودی کامل mount روی deployment (همان روش، فقط GET)
+
+probe: `cubi-park/pg-e2e-2026-12-09/prod_inventory_probe.py`، main `057d443cb`، با
+`PROBE_PROJECT` که پروژهٔ واقعی نیست و بدون هیچ نوشتن:
+
+| path (project-scoped) | status | code | تفسیر |
+|---|---|---|---|
+| `/p6/global-changes` | 404 | `ROUTE_NOT_FOUND` | family سوار نیست |
+| `/p6/global-change-definitions` | 404 | `ROUTE_NOT_FOUND` | family سوار نیست |
+| `/p6/leveling-log` | 404 | `ROUTE_NOT_FOUND` | family سوار نیست |
+| `/p6/tracking-layouts` | 404 | `ROUTE_NOT_FOUND` | family سوار نیست |
+| `/p6/apply-actuals` | 404 | `ROUTE_NOT_FOUND` | family سوار نیست |
+| `/p6/comparisons` | 404 | `ROUTE_NOT_FOUND` | family سوار نیست |
+| `/p6/interchange` | 404 | `ROUTE_NOT_FOUND` | **نامشخص** — این family فقط `POST …/p6/interchange/<…>/import|export` را دارد (`http/project_lifecycle_routes.py:1614,1642`)، پس یک GET هرگز mount را ثابت نمی‌کند؛ برای UTIL-002 جدا سنجیده می‌شود |
+| `/p6/baselines` | 403 | `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` | mounted (کنترل مثبت) |
+| `/definitely-not-a-namespace` | 404 | `ROUTE_NOT_FOUND` | کنترل منفی |
+
+`GET /app`، `GET /app/` و `GET /` هر سه `200 text/html` برمی‌گردانند (اپ shell)، و
+`GET /api/projects` با همان account `{"projects": []}` — یعنی بلاکر production از نوع
+دسترسی/داده است نه routing.
+
+مکانیزم مشترک، یک‌جا: `http/production_composition.py` برای این شش family قبل از ساخت
+service می‌پرسد connection از نوع `sqlite3.Connection` هست یا نه
+(`:185-187`, `:224-226`, `:257-259`, `:287-289`؛ و `:348-349`, `:411-412`)؛ deployment
+Postgres-backed این شرط را ندارد، پس `extra_routes` آن‌ها را بی‌صدا حذف می‌کند
+(`:903-914`). بنابراین:
+
+- ردیف‌های صف ۲ (UTIL-001) و ۳ (TRK-002) و کار Postgres register (#15) یک ریشه دارند و با
+  apply-actuals/comparisons هم یک خانواده‌اند؛ هر کدام در نوبت خود PR مستقل می‌گیرند.
+- ادعای «۰ عدد ۴۰۴ مستند در production» باید تصحیح شود: آن ممیزی مسیرهای فراخوانی‌شده توسط
+  UI مستقر را سنجیده بود، نه این namespaceها. تصحیح در رجیستر با همین جدول ثبت می‌شود.
+
 ## ۵. بلاکرهای ثبت‌شده (بدون نوشتن روی production)
 
 | بلاکر | شاهد read-only | وضعیت |
