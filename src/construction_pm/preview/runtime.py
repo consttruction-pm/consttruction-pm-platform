@@ -33,6 +33,9 @@ from construction_pm.ai_action_tool_registry import (
 from construction_pm.ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
+    ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
+    WBSReadDependencies,
 )
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -333,6 +336,8 @@ from construction_pm.p6_mapping_registry import (
     SQLiteP6MappingRegistryRepository,
 )
 from construction_pm.p6_primavera_xml_codec import P6PrimaveraXmlCodec
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from construction_pm.p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from construction_pm.p6_resource_capacity_repository import (
@@ -2104,6 +2109,12 @@ def open_preview_runtime(
         earned_value_service,
         policy,
     )
+    leveling_log_store = SQLiteLevelingLogStore(connection)
+    leveling_log_store.initialize()
+    leveling_log_service = LevelingLogService(
+        store=leveling_log_store,
+        clock=lambda: datetime.now(timezone.utc),
+    )
     earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
         P6EarnedValuePeriodSeriesService(
             earned_value=earned_value_service,
@@ -2154,6 +2165,13 @@ def open_preview_runtime(
             policy,
             repositories.activities,
             checkout_lease=checkout_lease,
+        )
+        wbs_api = P6WBSMasterAPI(
+            repositories.wbs,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
         )
         project_plan_tool = build_project_plan_create_tool(
             lifecycle_api=lifecycle_api,
@@ -2213,6 +2231,16 @@ def open_preview_runtime(
                         baseline_update_api=baseline_update_api,
                         baseline_repository=repositories.baselines,
                         baseline_activity_repository=repositories.baseline_activities,
+                    ),
+                    wbs_read=WBSReadDependencies(wbs_api=wbs_api),
+                    resource_capacity_read=ResourceCapacityReadDependencies(
+                        capacity_read_api=P6ResourceCapacityReadAPI(
+                            repositories.capacity_service,
+                            policy,
+                        ),
+                    ),
+                    resource_leveling_read=ResourceLevelingReadDependencies(
+                        leveling_log_service=leveling_log_service,
                     ),
                 ),
                 project_plan_tool,

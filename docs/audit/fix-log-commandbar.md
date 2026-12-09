@@ -853,3 +853,67 @@ stored per project and workspace window`, where the details drag left only the `
 `localStorage`. `main` is green in CI and red here without CB-18, so the local stop is not this branch's
 regression; which assertion trips first under this host's load is recorded as the remaining open question,
 not written off as host noise.
+
+### CB-17 - Tools > Summarize (K089/K090/K091) was blocked on a premise CUBI wrote for itself
+
+Help v26, *Using Hot Keys* (PDF p.45 / printed p.16) binds `Alt-T, Z` to **Tools > Summarize**, and the
+same chapter's cascade gives the two scope children `Alt-T, Z, O` (Open Projects) and `Alt-T, Z, A`
+(All Projects). All three rows were carried as BLOCKED (`BLOCKED_MISSING_SURFACE` +
+`SUBMENU_NOT_MODELLED`) on the strength of `docs/workspace/architecture/workspace-toolbar-inventory.md`
+line 83, which recorded the row as Missing. That is a CUBI document, not a missing Help reference, so
+under rule 1 of the standing charter the block could not stand: Help names the command, the chord and
+the scope, and nothing documented may be left partial.
+
+What shipped, in the order the behaviour is actually reached:
+
+- `src/construction_pm/summarize.py` - the `p6-summarize.v1` contract: the catalogue (fields, scopes,
+  unsupported fields with the reason each one is unsupported), `rollup_project` over the real WBS
+  index, and `summarize_project` for the two scopes. `summarize_persistence.py` stores the register
+  the run writes. Neither invents a rollup the engine does not have: a field CUBI cannot compute is
+  listed as unsupported rather than filled with a zero.
+- `src/construction_pm/http/project_lifecycle_routes.py` + `http/production_composition.py` -
+  `GET/POST /api/projects/<id>/p6/summarize` wired through the single composition point, and
+  `privilege_gates.py` records the write gate for a summarize run.
+- `apps/web/src/workspace-summarize.ts` (contract parser + dialog state), `workspace-dialogs.ts`
+  (the dialog), `workspace-desktop-shell.ts` (the Tools fly-out row on `z` with children on `o` /
+  `a`), `workspace-toolbar-registry.ts`, `workspace-command-help.ts` and `workspace-command-icons.ts`
+  (traceability row + glyph). The fly-out is what makes K090/K091 answerable at all: before this the
+  Tools menu had no submenu trigger on `z`.
+- `tests/test_summarize.py` (739 lines) and `apps/web/src/workspace-summarize.test.ts` (371 lines) -
+  rollup arithmetic against real WBS rows, scope resolution against the session's project register,
+  contract-parse refusals, and the dialog's state machine.
+- `apps/web/e2e/summarize-v26.mjs` - the eight-scenario operational witness.
+
+The scope reading is the part that had to be decided rather than copied. Help's `All Projects` means
+"the projects the register is summarized for", resolved against what the session can read; Help p.488
+attaches the same reading to the privilege gate, where the "Summarize Projects option" decides whether
+a profile lets a user "summarize data for all projects in the EPS". CUBI has no EPS switch, so the
+dialog resolves both scopes against the session's project list and says so in the dialog itself.
+
+Gates and witness, measured per head rather than carried over:
+
+- `e79f1f220` (main `cc2259932` merged in): web build exit 0 (187 s), web unit suite exit 0 (390 s),
+  `preview-server.test.mjs` exit 0 (9 s), and the S1-S8 witness 8 passed / 0 failed - 9 tracked
+  `/p6/summarize` calls (8 GET, 1 POST), zero exceptions, zero console errors, zero API failures,
+  `capturedAt 2026-12-09T16:11:20Z`. Artifact (outside the repository):
+  `cb17-witness-e79f1f220/summarize-v26.json`, sha256
+  `dd0d6087a24388f3383655376d8a9f48a74806343ba600ff9bdfa5007bfbfd9e`.
+- `986795b7e`: full `py -3 -m pytest -q` - 7022 passed, 359 skipped, 0 failed in 6084.19 s (1:41:24),
+  `PYTEST_EXIT=0`.
+- `0fd285309`: `origin/main` at `e178bfdde` merged in once, before the final gate. The intersection is
+  measured, not asserted: 23 branch files against 19 files changed by main since the merge-base, and
+  `comm -12` of the two `git diff --name-only` lists is empty. Per rule 3 the merged tree therefore
+  gets the targeted suites instead of a second 100-minute full run: web build exit 0, web unit suite
+  1901 passed / 0 failed (119 s), and the nine test files main actually touched plus this unit's own
+  `tests/test_summarize.py` - 106 passed, 0 failed, exit 0 in 118.60 s - with `construction_pm`
+  confirmed to load from this worktree's `src`. The S1-S8 witness is inherited from `e79f1f220`
+  because no file in the merge delta touches the summarize surface, the shell, the dialog or the
+  harness; the intersection above is that proof, and the artifact hash is recorded with it.
+
+Register work: K089/K090/K091 became `RESOLVED_BY_CB17` in the keyboard matrix (TSV + MD),
+`help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`, `help-coverage-matrix.tsv`, the blocked/divergence
+inventory and the toolbar inventory, with `ROW_DISPOSITIONS` in `build-key-matrix.mjs` taught the
+resolution the way it was taught K133. The re-point moved the head citations to `e79f1f220`; the
+`capturedAt` those rows carry still named the earlier rehearsal run (`13:03:58Z`), so the six places
+that said it now say the run's own timestamp `16:11:20Z`, re-measured against the artifact rather than
+recalled from the previous entry.

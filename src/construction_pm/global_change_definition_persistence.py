@@ -35,7 +35,7 @@ from .global_change_definition import (
     DEFINITION_ID_PREFIX,
     DEFINITION_ID_BYTES,
 )
-from .global_change_persistence import canonical_json
+from .global_change_persistence import canonical_json, transaction_scope
 
 import secrets
 
@@ -111,21 +111,13 @@ class SQLiteGlobalChangeDefinitionStore:
         must be durable before the response goes out. Without this a specification
         saved through a composed request could answer 200 for rows that were never
         committed (DEC-610).
+
+        The rule is :func:`transaction_scope` now, so the PostgreSQL twin can share it;
+        for a ``sqlite3.Connection`` that function is this body.
         """
 
-        caller_owns: bool = self.connection.in_transaction
-        if caller_owns:
+        with transaction_scope(self.connection):
             yield
-            return
-        self.connection.execute("BEGIN IMMEDIATE")
-        try:
-            yield
-        except BaseException:
-            if self.connection.in_transaction:
-                self.connection.rollback()
-            raise
-        else:
-            self.connection.commit()
 
     def initialize(self) -> None:
         schema_was_in_transaction = self.connection.in_transaction
@@ -259,6 +251,158 @@ class SQLiteGlobalChangeDefinitionStore:
             cursor = self.connection.execute(
                 f"DELETE FROM {TABLE_DEFINITION} "
                 "WHERE tenant_id = ? AND definition_id = ? AND revision = ?",
+                (tenant_id, definition_id, expected_revision),
+            )
+            return cursor.rowcount == 1
+
+
+class PostgresGlobalChangeDefinitionStore:
+    """The same register on the deployment's request connection.
+
+    No rule of the SQLite store is weakened here; two things are written differently
+    because the dialect is:
+
+    * Name uniqueness ignores case in both engines, but ``name COLLATE NOCASE`` is
+      SQLite syntax. The index is the expression ``lower(name)`` instead and
+      :meth:`find_by_name` compares ``lower(name) = lower(%s)``, so two specifications
+      that differ only in case still cannot both exist (chunk 621's "Open" must stay
+      unambiguous).
+    * The transaction: :func:`transaction_scope` joins the request's transaction -- or
+      opens one on a bare connection -- instead of issuing ``BEGIN IMMEDIATE``, which
+      PostgreSQL does not have. A specification saved through a composed request is
+      durable because the request boundary commits it, never because this store did.
+
+    The table arrives through ``deployment/migrations.py``; route composition must not
+    issue DDL, so :meth:`initialize` is called by that step and by tests.
+    """
+
+    def __init__(self, connection: object) -> None:
+        self.connection = connection
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        with transaction_scope(self.connection):
+            yield
+
+    def initialize(self) -> None:
+        for statement in (
+            f"""CREATE TABLE IF NOT EXISTS {TABLE_DEFINITION} (
+                tenant_id TEXT NOT NULL,
+                definition_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                available_to TEXT NOT NULL,
+                shared_with TEXT NOT NULL,
+                created_by TEXT NOT NULL,
+                updated_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                revision BIGINT NOT NULL,
+                statements_json TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, definition_id)
+            )""",
+            f"""CREATE UNIQUE INDEX IF NOT EXISTS {TABLE_DEFINITION}_name_uk
+                ON {TABLE_DEFINITION} (tenant_id, lower(name))""",
+            f"""CREATE INDEX IF NOT EXISTS {TABLE_DEFINITION}_updated
+                ON {TABLE_DEFINITION} (tenant_id, updated_at DESC)""",
+        ):
+            self.connection.execute(statement)
+
+    def insert(self, row: Mapping[str, Any]) -> None:
+        statements = row.get("statements")
+        payload = row.get("statements_json")
+        if payload is None:
+            payload = canonical_json(list(statements or []))
+        values = (
+            row["tenant_id"],
+            row["definition_id"],
+            row["name"],
+            row["subject"],
+            row["available_to"],
+            row.get("shared_with", ""),
+            row["created_by"],
+            row.get("updated_by", "") or row["created_by"],
+            row["created_at"],
+            row["updated_at"],
+            int(row.get("revision", 1)),
+            payload,
+        )
+        with self._transaction():
+            self.connection.execute(
+                f"INSERT INTO {TABLE_DEFINITION} "
+                f"({', '.join(_DEFINITION_COLUMNS)}) "
+                f"VALUES ({', '.join('%s' for _ in _DEFINITION_COLUMNS)})",
+                values,
+            )
+
+    def _select(self, where: str, params: tuple[Any, ...], *, limit: int = 0) -> list[dict[str, Any]]:
+        sql = f"SELECT {', '.join(_DEFINITION_COLUMNS)} FROM {TABLE_DEFINITION} WHERE {where}"
+        if limit:
+            sql += f" LIMIT {int(limit)}"
+        cursor = self.connection.execute(sql, params)
+        return [_row_to_dict(row) for row in cursor.fetchall()]
+
+    def get(self, *, tenant_id: str, definition_id: str) -> dict[str, Any] | None:
+        rows = self._select(
+            "tenant_id = %s AND definition_id = %s", (tenant_id, definition_id), limit=1
+        )
+        return rows[0] if rows else None
+
+    def find_by_name(
+        self, *, tenant_id: str, name: str, except_definition_id: str = ""
+    ) -> dict[str, Any] | None:
+        where = "tenant_id = %s AND lower(name) = lower(%s)"
+        params: list[Any] = [tenant_id, name]
+        if except_definition_id:
+            where += " AND definition_id <> %s"
+            params.append(except_definition_id)
+        rows = self._select(where, tuple(params), limit=1)
+        return rows[0] if rows else None
+
+    def list_visible(
+        self, *, tenant_id: str, actor_id: str, limit: int = DEFAULT_LIST_LIMIT
+    ) -> list[dict[str, Any]]:
+        """Visibility decided in SQL, exactly as the SQLite reader does it."""
+
+        bounded = max(1, min(int(limit or DEFAULT_LIST_LIMIT), MAX_LIST_LIMIT))
+        return self._select(
+            "tenant_id = %s AND ("
+            " created_by = %s"
+            " OR available_to = 'all-users'"
+            " OR (available_to = 'another-user' AND shared_with = %s)"
+            " ) ORDER BY updated_at DESC, definition_id ASC",
+            (tenant_id, actor_id, actor_id),
+            limit=bounded,
+        )
+
+    def update(
+        self,
+        *,
+        tenant_id: str,
+        definition_id: str,
+        expected_revision: int,
+        values: Mapping[str, Any],
+    ) -> bool:
+        guarded = {"tenant_id", "definition_id", "revision"}
+        columns = [key for key in values if key in _DEFINITION_COLUMNS and key not in guarded]
+        if not columns:
+            return False
+        assignments = ", ".join(f"{column} = %s" for column in columns)
+        params: list[Any] = [values[column] for column in columns]
+        params.extend([tenant_id, definition_id, expected_revision])
+        with self._transaction():
+            cursor = self.connection.execute(
+                f"UPDATE {TABLE_DEFINITION} SET {assignments}, revision = revision + 1 "
+                "WHERE tenant_id = %s AND definition_id = %s AND revision = %s",
+                params,
+            )
+            return cursor.rowcount == 1
+
+    def delete(self, *, tenant_id: str, definition_id: str, expected_revision: int) -> bool:
+        with self._transaction():
+            cursor = self.connection.execute(
+                f"DELETE FROM {TABLE_DEFINITION} "
+                "WHERE tenant_id = %s AND definition_id = %s AND revision = %s",
                 (tenant_id, definition_id, expected_revision),
             )
             return cursor.rowcount == 1
