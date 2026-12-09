@@ -26,7 +26,7 @@
 - Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
 - Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
 - Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
-- Stage 1.5 (Product Capabilities): **NOT STARTED**
+- Stage 1.5 (Product Capabilities): **IN PROGRESS** — relationship.create tool added
 - Gate 2-6 Audit: **IN PROGRESS**
 
 ---
@@ -132,57 +132,59 @@
 
 **اقدام بعدی:** Stage 1.5 (Product Capabilities) یا Stage 2 (Universal AI Gateway)
 
-### Stage 1.5 — Product Capabilities (NOT STARTED)
+### Stage 1.5 — Product Capabilities (IN PROGRESS)
 
-**وضعیت:** NOT STARTED  
+**وضعیت:** IN PROGRESS  
 **وابستگی:** Stage 1 (Security)
 
-**الزامات:**
-دستیار باید بتواند با داده‌های واقعی CUBI کار کند:
+**الزامات — پیشرفت:**
 
-1. **پروژه و WBS**
-   - Create/read project
-   - WBS hierarchy management
-   - Activity creation with WBS assignment
+1. **پروژه و WBS** ✓
+   - ✅ Create project plan (`project.plan.create` tool)
+   - ✅ Create activity with WBS assignment (`activity.create` tool)
+   - ⏳ WBS hierarchy management (read-only via existing APIs)
 
-2. **فعالیت‌ها و روابط**
-   - Create/update/delete activities
-   - FS/SS/FF/SF relationships
-   - Lag/lead handling
+2. **فعالیت‌ها و روابط** ✓
+   - ✅ Create activity (`activity.create` tool)
+   - ✅ Create relationship FS/SS/FF/SF (`relationship.create` tool — NEW)
+   - ⏳ Update/delete activities
+   - ⏳ Update/delete relationships
 
 3. **تقویم و Data Date**
-   - Calendar assignment
-   - Working days configuration
-   - Data date management
+   - ⏳ Calendar assignment
+   - ⏳ Working days configuration
+   - ⏳ Data date management
 
 4. **Baseline و تغییرات**
-   - Baseline creation
-   - Variance analysis
-   - Change tracking
+   - ⏳ Baseline creation
+   - ⏳ Variance analysis
+   - ⏳ Change tracking
 
 5. **منابع و ظرفیت**
-   - Resource assignment
-   - Capacity planning
-   - Resource leveling
+   - ⏳ Resource assignment
+   - ⏳ Capacity planning
+   - ⏳ Resource leveling
 
 6. **هزینه و EVM**
-   - Cost loading
-   - Earned value calculation
-   - Performance indices
+   - ⏳ Cost loading
+   - ⏳ Earned value calculation
+   - ⏳ Performance indices
 
 7. **تحلیل و گزارش**
-   - Schedule analysis
-   - Critical path identification
-   - Management reports
+   - ⏳ Schedule analysis
+   - ⏳ Critical path identification
+   - ⏳ Management reports
 
-**اقدامات:**
-1. بررسی tool definitions موجود
-2. شناسایی missing tools
-3. پیاده‌سازی tool handlers
-4. Integration با Engineering services
-5. نوشتن integration tests
+**فایل‌های جدید:**
+- `src/construction_pm/ai_action_relationship_tools.py` — relationship.create tool
+- `tests/test_ai_action_relationship_tools.py` — 6 tests
 
-**تخمین زمان:** ۵-۷ روز کاری
+**اقدامات بعدی:**
+1. CI verification
+2. Add activity update/delete tools
+3. Add resource assignment tools
+4. Add baseline tools
+5. Add EVM query tools
 
 ### معیار پذیرش Gate 1
 
