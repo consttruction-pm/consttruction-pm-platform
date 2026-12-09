@@ -255,11 +255,36 @@ export function emptySelectionReason(locale: string): string {
   );
 }
 
+/**
+ * p.24's failure answer begins with "The system responds with a message that the merge
+ * process failed". An apply that began and rolled back therefore has to arrive as a
+ * sentence, not as the code alone — the code is what the journal and the tests name, but
+ * the operator is promised words.
+ */
+export function mergeFailedReason(locale: string): string {
+  return t(
+    locale,
+    "The merge process failed. Nothing was written to the source project.",
+    "فرآیند ادغام ناموفق بود. هیچ چیزی در پروژهٔ مبدأ نوشته نشد.",
+  );
+}
+
+/** The composition refused before any write, so the message must not read as a rolled-back merge. */
+export function mergeTransactionUnavailableReason(locale: string): string {
+  return t(
+    locale,
+    "This deployment cannot open one transaction over the source project, so the merge was not attempted.",
+    "این استقرار نمی‌تواند یک تراکنش روی پروژهٔ مبدأ باز کند، بنابراین ادغام آغاز نشد.",
+  );
+}
+
 const refusalReasons: Readonly<Record<string, (locale: string) => string>> = Object.freeze({
   SCENARIO_ALREADY_MERGED: alreadyMergedReason,
   SCENARIO_NOTHING_TO_MERGE: nothingToMergeReason,
   SCENARIO_SOURCE_CHECKED_OUT: sourceCheckedOutReason,
   SCENARIO_SELECTION_EMPTY: emptySelectionReason,
+  SCENARIO_MERGE_APPLY_FAILED: mergeFailedReason,
+  SCENARIO_MERGE_TRANSACTION_UNAVAILABLE: mergeTransactionUnavailableReason,
 });
 
 /**

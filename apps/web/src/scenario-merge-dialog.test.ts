@@ -11,6 +11,8 @@ import {
   clearAllActivities,
   createScenarioMergeDraft,
   markedActivities,
+  mergeFailedReason,
+  mergeTransactionUnavailableReason,
   mergeRequest,
   menuEntryReason,
   nothingToMergeReason,
@@ -303,8 +305,17 @@ test("a failed merge notice names the location of prmReflectionMerge.log (p.24)"
   const english = refusalNotice("en", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
   assert.match(english, /^SCENARIO_MERGE_APPLY_FAILED/);
   assert.ok(english.includes("/tmp/cubi/prmReflectionMerge.log"), english);
+  // p.24 promises a *message* that the merge process failed, before it promises the file.
+  // A code alone satisfies the tests and the journal and nothing else.
+  assert.ok(english.includes(mergeFailedReason("en")), english);
+  assert.match(english, /The merge process failed/);
   const persian = refusalNotice("fa", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
   assert.ok(persian.includes("prmReflectionMerge.log"), persian);
+  assert.ok(persian.includes(mergeFailedReason("fa")), persian);
+  // A composition that cannot open the transaction never started a merge, so its notice
+  // must not promise a rolled-back write; it names the refusal instead.
+  const unavailable = refusalNotice("en", { code: "SCENARIO_MERGE_TRANSACTION_UNAVAILABLE" });
+  assert.equal(unavailable, `SCENARIO_MERGE_TRANSACTION_UNAVAILABLE: ${mergeTransactionUnavailableReason("en")}`, unavailable);
   assert.notEqual(persian, english, "the notice must be written in the interface language");
   // A refusal that never reached the write has no log to point at, and says so by itself.
   assert.equal(
