@@ -422,7 +422,7 @@ applied onto `main` at **`8dba61e25`** — `main`'s sixth advance ("feat(ai): le
 project questions", 10 files, +980/−67) landed in the nine minutes between round 5 closing (`13:56:44Z`) and
 the merge, so it sat inside **no** gate run of this unit. Recording it rather than smoothing it over: that
 advance edits `deployment/production_runtime.py` and `preview/runtime.py`, the same two composition-wiring
-files the third and fourth merges moved, and it touches no apply-actuals module and none of line 2's seven
+files round 4's merge also carried, and it touches no apply-actuals module and none of line 2's seven
 frozen blobs. What covers it is the next unit's baseline, taken on the merged main:
 `update-progress-baseline-main-5ddc866c4.txt`, started `14:08:55Z` at head `5ddc866c4` — **17 suites measured,
 15 green on the first pass**, the other two being exit-4 "no such file" guesses in section 3 that section 3b
