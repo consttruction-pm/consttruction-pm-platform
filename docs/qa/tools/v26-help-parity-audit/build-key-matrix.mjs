@@ -581,10 +581,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K130", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} + commit 0186e7a25 (CB-18) deletes the F7 row`,
-    why: "CUBI ships no Spell Check surface - the workspace has only spellcheck=\"false\" inputs - and CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row the stage-2 catalogue recorded. The stage-2 measurement (keydown reaches the page, the shell consumes nothing, no visible effect) still describes the runtime.",
-    ask: "Approve a spell-check surface, or accept Edit > Spell Check as out of scope for v26 parity (it is the browser's own spellchecker in a web build).",
-    basis: "PROBED (this chord, stage-2 reach/context probes; unchanged by CB-18, which only removes the stale catalogue row)",
+    cite: `Help v26 pages.txt:2092 (Alt-E, S Spell Check), 2251 (<F7> Spell Check), 3045 (Edit Toolbar: "Starts the spelling checker", window column All), 4853-4856 (command table: F7, Edit > Spell Check, "All except Tracking") + ${DISPOSITIONS.inventory} + commit 0186e7a25 (CB-18) deletes the F7 row`,
+    why: "Help's Spell Check starts a spelling checker over the visible data. CUBI ships no spelling surface at all: the workspace inputs are rendered spellcheck=\"false\", and no word list or dictionary asset exists anywhere in the tree, so there is nothing for <F7> to start. CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row the stage-2 catalogue recorded. The stage-2 measurement (keydown reaches the page, the shell consumes nothing, no visible effect) still describes the runtime, and apps/web/e2e/k130-k134-read-only-probe.mjs re-measures it on demand.",
+    ask: "Closing this row needs a spelling source, which is a dependency decision (vendor a word list) or a documented divergence that defers to the browser's own spellchecker in a web build. Until one is taken, <F7> stays unbound rather than wired to a decorative dialog.",
+    basis: "PROBED (this chord, stage-2 reach/context probes; unchanged by CB-18, which only removes the stale catalogue row; k130-k134-read-only-probe.mjs re-run pending in the RAM-gated witness sitting)",
   }],
   ["K133", {
     status: "VERIFIED",
@@ -597,9 +597,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K134", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.reasons} entry autoReorg + the Shift+F12 reservation asserted in apps/web/src/workspace-desktop-shell.test.ts`,
-    why: "Automatic WBS reorganization does not exist in CUBI, so there is nothing to disable; the shell test keeps Shift+F12 free precisely so the chord is not faked.",
-    ask: "Either build auto-reorganization or accept the row as not applicable.",
+    cite: `Help v26 pages.txt:2263 (<Shift> + <F12> Disable Auto-Reorganization), 24291-24295 ("You can disable this feature temporarily per view (Tools, Disable Auto-Reorganization)"; switching it off is per view, and it returns when the project is closed/reopened) + ${DISPOSITIONS.reasons} entry autoReorg + the Shift+F12 reservation asserted in apps/web/src/workspace-desktop-shell.test.ts`,
+    why: "Help's chord switches off an automatic WBS reorganisation that runs after group/sort changes. No auto-reorganisation exists in CUBI - there is no reorganize/renumber pass in src/construction_pm - so there is nothing for the switch to turn off, and a bound key would only fake a state change. The shell test keeps Shift+F12 free precisely so the chord is not faked, and apps/web/e2e/k130-k134-read-only-probe.mjs measures that pressing it opens no dialog, issues no write and changes nothing visible.",
+    ask: "None for the register text. The row closes only when auto-reorganisation itself ships (backend work, not line 5); until then Shift+F12 stays reserved and unbound.",
+    basis: "PROBED (read-only probes above; k130-k134-read-only-probe.mjs re-run pending in the RAM-gated witness sitting)",
   }],
   ["K136", {
     status: "DOCUMENTED DIVERGENCE",
