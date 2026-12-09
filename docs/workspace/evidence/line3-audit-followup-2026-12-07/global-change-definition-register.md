@@ -6,6 +6,39 @@ Code commit: `45f5ce546` (25 files, 10 044 insertions). Every witness, suite and
 against that tree — the working tree at head `b98ce3de2` plus exactly those files, which is the head
 `global-change-definition-gates.txt` records.
 
+## Where it landed
+
+Recorded after the fact, on this branch, exactly as the Comparisons unit did it:
+
+| | |
+| --- | --- |
+| code + tests | `45f5ce546` |
+| evidence | `16acccdc4` |
+| pull request | #2301 → `main` |
+| squash merge | `36cb5372b166704ae51e2d0c19612b760a57f434`, merged 2026-12-08T15:25:16Z |
+
+Merge was decided on the local gates (owner policy: GitHub carries commits and the PR), not on the
+remote workflow. Because the squash means the branch and `main` now differ by history, the invariant
+that matters was re-checked against `origin/main` after the merge: the seven files CUBI-003 forbids
+this line to touch — `scenario_diff.py` `9a464bead565`, `scenario_merge.py` `18c492eb6044`,
+`scenario_api.py` `eb129789be5d`, `scenario_repository.py` `3b1544bd62e8`,
+`http/scenario_routes.py` `9d14e39cfc3e`, `scenario-api.ts` `325becfa46cd`,
+`scenario-merge-dialog.ts` `7ca201cbd291` — are blob-identical on both sides, and the only other
+`main` commits in between (`#2298`, `#2299`) touched audit documents.
+
+**Merging without checking the result would have been the dishonest part.** `main` had moved past this
+branch's base with CB-15 (`#2297`, `c499e8708`), which edits the same five shell-wiring files this
+package edits — `main.ts`, `workspace-desktop-shell.ts`, `workspace-toolbar-registry.ts`,
+`workspace-command-icons.ts`, `workspace-command-help.ts`. Git auto-merged that cleanly, which proves
+only that the hunks did not overlap textually. So the gates ran a second time against the merged tree
+itself, in a detached worktree at `36cb5372b`: `global-change-definition-post-merge-main.txt` — both
+type-checks clean (a duplicated key in a merged object literal would fail there), **15 web test files
+with 213 passing tests and no non-zero fail line** (the fifteenth is CB-15's own
+`workspace-report-organizations.test.ts`, 6 tests, run to prove the two units coexist), and all eight
+python suites passed: 20 · 15 · 24 · 67 · 10 · 35 · 35 · 93. The overlap section reads the merged files
+and shows `tools.global-change` present once per wiring site while CB-15's report commands sit beside
+it (`workspace-desktop-shell.ts`: 14 report-command mentions), so neither unit displaced the other.
+
 ## The audit gap this closes
 
 `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` carries **UTIL-001**
