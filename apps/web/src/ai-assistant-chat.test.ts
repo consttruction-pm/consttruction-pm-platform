@@ -27,8 +27,9 @@ test("assistant chat is not advertised with missing translated labels", () => {
 test("assistant chat accepts a language only when every required label has a translation", () => {
   const keys = [
     "title", "description", "messageLabel", "placeholder", "send", "sending",
-    "you", "assistant", "proposalNotice", "requestFailed", "serverUnavailable",
-    "staleRevision", "empty", "privacyNotice", "translationsUnavailable",
+    "you", "assistant", "proposalNotice", "readNotice", "requestFailed",
+    "serverUnavailable", "staleRevision", "empty", "privacyNotice",
+    "translationsUnavailable",
   ];
   registerWorkspaceLocale({
     locale: "de-DE",
@@ -42,7 +43,17 @@ test("assistant chat accepts a language only when every required label has a tra
 });
 
 
-import { boundedAIAssistantHistory } from "./ai-assistant-chat.js";
+import {
+  assistantRecordAwaitsDecision,
+  boundedAIAssistantHistory,
+} from "./ai-assistant-chat.js";
+
+test("an executed read is not described as a proposal awaiting a decision", () => {
+  assert.equal(assistantRecordAwaitsDecision("answer", false), false);
+  assert.equal(assistantRecordAwaitsDecision("action_proposal", true), true);
+  // A record that still needs approval is a proposal even if it arrived as an answer.
+  assert.equal(assistantRecordAwaitsDecision("answer", true), true);
+});
 
 test("assistant history skips oversized messages and stays within server bounds", () => {
   const messages = [

@@ -996,6 +996,12 @@ class ProductionRuntime:
             calculation_context_repository=calculation_context_repository,
             leveling_input_resolver=resource_leveling_input_resolver,
         )
+        # One newest-snapshot projection shared by the workspace read, baseline
+        # capture and the assistant's read tools, so no consumer re-resolves the
+        # published snapshot on its own.
+        published_schedule_facts = PublishedScheduleFactsProvider(
+            snapshot_repository, schedule_query_provider
+        )
         # Durable rescheduling jobs and their immutable results. The same
         # PostgreSQL rows back submit/status/result/cancel and the worker tick;
         # the job lifecycle stays one authoritative engine, never a second
@@ -1029,11 +1035,7 @@ class ProductionRuntime:
             activity_repository,
             resource_assignment_repository,
             expense_repository,
-            PublishedScheduleCaptureSource(
-                PublishedScheduleFactsProvider(
-                    snapshot_repository, schedule_query_provider
-                )
-            ),
+            PublishedScheduleCaptureSource(published_schedule_facts),
             transaction_manager,
         )
         baseline_capture_api = P6BaselineCaptureAPI(baseline_capture_service, policy)
@@ -1101,9 +1103,7 @@ class ProductionRuntime:
             field_service=field_service,
             layout_repository=layout_repository,
             formula_column_service=formula_column_service,
-            schedule_facts_provider=PublishedScheduleFactsProvider(
-                snapshot_repository, schedule_query_provider
-            ),
+            schedule_facts_provider=published_schedule_facts,
             wbs_repository=wbs_repository,
             relationship_repository=relationship_repository,
         )
@@ -1256,6 +1256,7 @@ class ProductionRuntime:
                     baseline_repository=baseline_repository,
                     baseline_activity_repository=baseline_activity_repository,
                 ),
+                schedule_facts=published_schedule_facts,
             ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,
