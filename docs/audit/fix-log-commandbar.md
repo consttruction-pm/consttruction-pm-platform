@@ -748,7 +748,7 @@ Help's Level Resources`, and "pressing Shift+F9 opens the Level Resources dialog
 catalogue" with `the host is told to read the leveling catalogue`. The file returns to 72 pass / 0 fail once
 the source is restored.
 
-**Operational witness (code tree under review, `d21c76c69`).** (The first witness attempt on `8af17c94b` ran while two processes held 127.0.0.1:4216 - this session's `kill` stopped only the `py -3` launcher, not its Python child - so the five scenarios were re-taken on `d21c76c69` with exactly one listener: `listeners_before=0`, `listeners_after_start=1`, `listeners_after_kill=0` in `cb18-solo-witness.log`; the artifacts cited below are in `cb18-witness-solo-d21c76c69`.) `apps/web/e2e/level-resources-v26.mjs` gained scenario
+**Operational witness (code tree under review, `d095323e4`).** (Two earlier attempts are superseded by this run: the one on `8af17c94b`, taken while two processes held 127.0.0.1:4216, and the one on the docs-only head `d21c76c69`. This witness is the solo run on the merged tree, and `cb18-final-gates.log` records `listeners_before=0`, `listeners_after_start=1` and `listeners_after_kill=0`.) `apps/web/e2e/level-resources-v26.mjs` gained scenario
 S5, which sends the chord as a genuine browser key event over CDP (`Input.dispatchKeyEvent`, `keyCode 120`,
 Shift bitmask 8) - not a synthetic `KeyboardEvent` - to the local full-stack preview started from this
 worktree (`http://127.0.0.1:4216`, health reports
@@ -757,22 +757,22 @@ requires the dialog to open from nothing, to be titled "Level Resources", and to
 `/p6/level-resources` catalogue read (measured `catalogueReadsBefore 4 -> catalogueReadsAfter 5`). Result:
 **5 scenarios / 5 pass, 0 exceptions, 0 console errors, 0 API failures**, 64 tracked API calls
 (50 `p6/schedule/settings`, 10 `p6/level-resources`, 2 `/api/v1/schedule/query`, 2
-`p6/leveling-log/by-run/c1d95594...`), `capturedAt 2026-12-09T07:58:07Z`, `testedCodeSha d21c76c69`; on this
+`p6/leveling-log/by-run/95942bb7...`), `capturedAt 2026-12-09T08:17:52Z`, `testedCodeSha d095323e4`; on this
 dataset the leveled run moved no activities and reported no conflicts
-(`moveRows 0`, `conflictRows 0`). Gates on `8af17c94b` (`d21c76c69` adds only 2 markdown files): `npm run build` exit 0, web suite **1851 pass / 0 fail** (100.1 s),
-`node --test preview-server.test.mjs` **16 pass / 0 fail** (1.4 s) (`cb18-combined-gates.log`), and the full local suite:
-**6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on `1879156c1` and carried to `8af17c94b` - `cb18-combined-gates.log`; the `PYTEST_EXIT=` marker line is missing because the driver script
+(`moveRows 0`, `conflictRows 0`). Gates on `d095323e4` (`cb18-final-gates.log`): `npm run build` exit 0, web suite **1851 / 1851 pass** (192.5 s),
+`node --test preview-server.test.mjs` **16 / 16 pass** (1.4 s), and the full local suite:
+**6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on `1879156c1` and carried to `d095323e4` - `cb18-final-gates.log`; the `PYTEST_EXIT=` marker line is missing because the driver script
 was edited while it was running, and that summary line reports no failed and no error test) - the red
 `f1f205431` run is the tree-before-`84902bea0` artifact described in the attribution above, not a finding
-about this branch. The whole-suite number is carried from `1879156c1`: `git diff --name-only 1879156c1 8af17c94b` is 17 files (`apps/web/e2e/projects-scenario-e2e.mjs`) and no `.py` file and no file under `src/` or `tests/` differs, so the Python inputs of that run are byte-identical to `8af17c94b`; `ConstructionPM CI` runs the whole suite again on the delivered head. Two earlier
+about this branch. The whole-suite number is carried from `1879156c1`: `git diff --name-only 1879156c1 d095323e4` is 23 files, no file under `src/` or `tests/` differs and the only `.py` among them is `apps/web/e2e/stage-cost-currency.py` - an e2e staging helper that `pyproject.toml`'s `testpaths = ["tests"]` never collects - so the Python inputs of that run are byte-identical to `d095323e4`; `ConstructionPM CI` runs the whole suite again on the delivered head. Two earlier
 attempts on this tree failed while a second line's test suite was loading the host: S5 read the dialog open
 again because a reload still in flight reopens it through `main.ts`'s reopen path, and S3 pressed Run while
-the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `8af17c94b`, whose delivered head `d21c76c69` adds only docs) waits for
+the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `8af17c94b` and by this branch's head `d095323e4`) waits for
 the settled state instead of sleeping - close until the surface stays closed, wait for the enabled Run control
 - and no assertion was relaxed; both failing logs and that run's
 `failure-from-earlier-attempt.png` are kept in the witness directory. Screenshots
 s1-dialog, s3-priority-added, s3-run-result, s4-reload, s5-shift-f9 plus the JSON report and the logs are
-stored outside the repository (`cb18-witness-solo-d21c76c69/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
+stored outside the repository (`cb18-witness-solo-d095323e4/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
 in-app Browser panel screenshot exists for the same reason as CB-16 - the panel gives no visible surface:
 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
 viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,
