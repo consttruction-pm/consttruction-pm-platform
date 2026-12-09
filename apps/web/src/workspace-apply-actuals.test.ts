@@ -105,7 +105,10 @@ const activity = {
 };
 
 const totals = {
-  activities_in_window: 2,
+  // Deliberately unequal: the preview measured a plan whose window membership (0) was not the count
+  // of rows the arithmetic rewrote (11) — `apply-actuals-socket-witness.txt` step 18. The client has
+  // to show both without letting one read as the other.
+  activities_in_window: 0,
   activities_changed: 2,
   activities_started: 1,
   activities_finished: 0,
@@ -405,6 +408,9 @@ test("Plan posts the row's own revision and shows the server's rule, basis and g
   assert.match(host.innerHTML, /<code>PERCENT_COMPLETE_LEFT_AS_ENTERED<\/code>/);
   assert.match(host.innerHTML, /writes: no/);
   assert.match(host.innerHTML, /<td>10<\/td>\s*<td>4<\/td>/, "remaining before and after come from the plan");
+  assert.match(host.innerHTML, /data-apply-plan-totals>rows with actuals in window: 0 · changed: 2/,
+    "each count is labelled for what it measures, in the server's order");
+  assert.doesNotMatch(host.innerHTML, /activities in window:/, "no bare label leaves the two counts interchangeable");
 });
 
 test("Apply confirms first, then runs once per selected project, then re-reads the row", async () => {

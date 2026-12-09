@@ -596,7 +596,7 @@ export function mountWorkspaceApplyActualsPage(
     return `<p data-apply-plan-head>${esc(plan.project.project_id)} · ${esc(
       say("new data date", "تاریخ دادهٔ جدید"),
     )} ${esc(plan.new_data_date)} · ${esc(say("periods", "بازه‌ها"))}: ${plan.window.period_ids.join(", ") || "—"}</p>
-      <p data-apply-plan-totals>${esc(say("rows in window", "ردیف‌های بازه"))}: ${totals.activities_in_window} · ${esc(
+      <p data-apply-plan-totals>${esc(say("rows with actuals in window", "ردیف دارای عملکرد در بازه"))}: ${totals.activities_in_window} · ${esc(
         say("changed", "تغییر"),
       )}: ${totals.activities_changed} · ${esc(say("started", "آغاز"))}: ${totals.activities_started} · ${esc(
         say("finished", "پایان"),

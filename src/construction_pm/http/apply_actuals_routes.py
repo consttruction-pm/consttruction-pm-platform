@@ -242,21 +242,22 @@ class ApplyActualsHttpRoutes:
         assert payload is not None
         try:
             if tail == ["plan"]:
-                plan = self._service.plan(
-                    scope,
-                    mode=_text(payload, "recalculate_mode", RECALCULATE_BY_DURATION_TYPE),
-                    data_date_mode=_text(
-                        payload, "data_date_mode", DATA_DATE_PER_PROJECT
-                    ),
-                    new_data_date=payload.get("new_data_date"),
-                    project_name=_optional_text(payload, "project_name"),
-                )
+                request = {
+                    "mode": _text(payload, "recalculate_mode", RECALCULATE_BY_DURATION_TYPE),
+                    "data_date_mode": _text(payload, "data_date_mode", DATA_DATE_PER_PROJECT),
+                    "new_data_date": payload.get("new_data_date"),
+                    "project_name": _optional_text(payload, "project_name"),
+                }
+                # An envelope that does not name a revision asks for the arithmetic only;
+                # one that does gets the same compare-and-set answer the run would give.
+                revision = _revision(payload)
+                if revision is not None:
+                    request["expected_settings_revision"] = revision
+                plan = self._service.plan(scope, **request)
                 receipt = plan.to_payload()
                 receipt["writes"] = False
             else:
-                revision = payload.get("expected_settings_revision")
-                if isinstance(revision, str) and revision.isdigit():
-                    revision = int(revision)
+                revision = _revision(payload)
                 receipt = self._service.run(
                     scope,
                     mode=_text(payload, "recalculate_mode", RECALCULATE_BY_DURATION_TYPE),
@@ -524,6 +525,19 @@ def _optional_text(payload: Mapping[str, Any], key: str) -> str | None:
     if isinstance(value, str) and value.strip():
         return value.strip()
     return None
+
+
+def _revision(payload: Mapping[str, Any]) -> Any:
+    """The settings revision as the envelope carries it.
+
+    The dialog sends a JSON number; a hand-written body may send the digits as text. Anything
+    else is passed through untouched so the service answers with
+    ``APPLY_ACTUALS_SETTINGS_REVISION_INVALID`` rather than the router inventing a status.
+    """
+    value = payload.get("expected_settings_revision")
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return value
 
 
 def _status_for(code: str) -> int:

@@ -725,6 +725,10 @@ class ApplyActualsPlan:
 
     def totals(self) -> dict[str, Any]:
         return {
+            # Activities whose actuals land inside the window's periods. This is not the number of
+            # rows the run rewrites: moving the data date recomputes remaining duration for
+            # in-progress activities whose actuals predate the window, so `activities_changed` can
+            # be larger. The dialog labels the two apart rather than implying one from the other.
             "activities_in_window": sum(
                 1 for target in self.targets if target.window_period_ids
             ),

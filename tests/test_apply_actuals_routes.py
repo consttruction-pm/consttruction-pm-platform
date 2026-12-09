@@ -590,6 +590,24 @@ def test_the_plan_defaults_are_the_two_switches_help_describes():
     assert kwargs["data_date_mode"] == DATA_DATE_PER_PROJECT
 
 
+def test_the_plan_forwards_the_revision_when_the_envelope_names_one():
+    routes, service, _, _ = _unit_routes()
+    _payload(
+        _call(
+            routes,
+            "POST",
+            f"{AA}/plan",
+            body={"new_data_date": "2026-11-30", "expected_settings_revision": "8"},
+        )
+    )
+    assert service.calls[-1][1]["expected_settings_revision"] == 8
+    # Without the field the preview request stays exactly what it was: digits are coerced,
+    # an absent revision is not invented into a guard the caller never asked for.
+    routes, service, _, _ = _unit_routes()
+    _payload(_call(routes, "POST", f"{AA}/plan", body={"new_data_date": "2026-11-30"}))
+    assert "expected_settings_revision" not in service.calls[-1][1]
+
+
 def test_a_run_is_applied_with_the_sessions_actor_and_is_audited_from_the_receipt():
     routes, service, audit, sessions = _unit_routes()
     result = _payload(

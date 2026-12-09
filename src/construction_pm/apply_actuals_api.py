@@ -244,6 +244,33 @@ class ApplyActualsService:
             raise ApplyActualsError("APPLY_ACTUALS_RUN_NOT_FOUND", {"run_id": run_id})
         return stored
 
+    # -- the compare-and-set guard ----------------------------------------
+    @staticmethod
+    def _check_settings_revision(settings: Any, expected_settings_revision: Any) -> None:
+        """One guard, used by both endpoints that receive the field.
+
+        The revision is the settings row's own ``record_revision`` (``read_settings``), so a
+        window that has not re-read the row since an Admin edit loses here rather than writing
+        against a data date it no longer has.
+        """
+        if isinstance(expected_settings_revision, bool) or not isinstance(
+            expected_settings_revision, int
+        ):
+            raise ApplyActualsError(
+                "APPLY_ACTUALS_SETTINGS_REVISION_INVALID",
+                {"expected_settings_revision": expected_settings_revision},
+            )
+        if expected_settings_revision != settings.record_revision:
+            # The dialog was built on a different revision of the settings row, so its
+            # current data date is not the one the project has now.
+            raise ApplyActualsError(
+                "APPLY_ACTUALS_SETTINGS_STALE",
+                {
+                    "expected_settings_revision": expected_settings_revision,
+                    "record_revision": settings.record_revision,
+                },
+            )
+
     # -- planning ----------------------------------------------------------
     def plan(
         self,
@@ -253,12 +280,18 @@ class ApplyActualsService:
         data_date_mode: str = DATA_DATE_PER_PROJECT,
         new_data_date: Any,
         project_name: str | None = None,
+        expected_settings_revision: Any = None,
     ) -> ApplyActualsPlan:
         settings = self.settings.get(scope)
         if settings is None:
             # Without schedule settings there is no current data date and no planned
             # start, i.e. the two columns the dialog is built from do not exist.
             raise ApplyActualsError("APPLY_ACTUALS_SETTINGS_MISSING")
+        if expected_settings_revision is not None:
+            # The field is in the request envelope, so the preview honours it: a window
+            # built on a settings revision the project no longer has cannot be applied,
+            # and showing its arithmetic first only hides that at the run.
+            self._check_settings_revision(settings, expected_settings_revision)
         current = settings.schedule_options.data_date
         mode, data_date_mode, requested = validate_request(
             mode=mode,
@@ -430,23 +463,7 @@ class ApplyActualsService:
         settings = self.settings.get(scope)
         if settings is None:
             raise ApplyActualsError("APPLY_ACTUALS_SETTINGS_MISSING")
-        if isinstance(expected_settings_revision, bool) or not isinstance(
-            expected_settings_revision, int
-        ):
-            raise ApplyActualsError(
-                "APPLY_ACTUALS_SETTINGS_REVISION_INVALID",
-                {"expected_settings_revision": expected_settings_revision},
-            )
-        if expected_settings_revision != settings.record_revision:
-            # The dialog was built on a different revision of the settings row, so its
-            # current data date is not the one the project has now.
-            raise ApplyActualsError(
-                "APPLY_ACTUALS_SETTINGS_STALE",
-                {
-                    "expected_settings_revision": expected_settings_revision,
-                    "record_revision": settings.record_revision,
-                },
-            )
+        self._check_settings_revision(settings, expected_settings_revision)
         if not plan.window_period_ids:
             raise ApplyActualsError(
                 "APPLY_ACTUALS_WINDOW_EMPTY",

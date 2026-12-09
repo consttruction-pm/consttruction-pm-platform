@@ -364,6 +364,13 @@ def _run(app, new_data_date: str, expected_revision: int, **body):
     )
 
 
+def _plan(app, new_data_date: str, expected_revision: int | None = None, **body):
+    payload = {"new_data_date": new_data_date, **body}
+    if expected_revision is not None:
+        payload["expected_settings_revision"] = expected_revision
+    return _call(app, "POST", f"{AA}/plan", body=payload)
+
+
 def _stored(fixture, activity_id: str) -> ActivityMaster:
     return next(row for row in fixture["activities"].list(SCOPE) if row.activity_id == activity_id)
 
@@ -830,6 +837,51 @@ def test_a_dialog_built_on_an_older_settings_revision_moves_nothing():
         )
         assert status == "400 Bad Request", refused
         assert refused["code"] == "APPLY_ACTUALS_SETTINGS_REVISION_INVALID"
+    finally:
+        fixture["connection"].close()
+
+
+def test_the_preview_honours_the_revision_the_dialog_sends():
+    """Third defect, found by the socket witness and not by the in-process one.
+
+    ``run`` guarded ``expected_settings_revision``; ``plan`` accepted the same envelope and
+    ignored the field, so a window built on a spent revision was shown a full page of
+    arithmetic that its own Apply button could never bank. The preview and the write now
+    answer with the same two codes.
+    """
+
+    fixture = _fixture()
+    app, audits = _app(fixture)
+    try:
+        before = _revisions(fixture)
+        # Somebody else saved the settings row while this dialog was open.
+        fixture["settings"].save(fixture["settings"].get(SCOPE), expected_revision=1)
+        status, refused = _plan(app, "2026-11-30", 1)
+        assert status == "409 Conflict", refused
+        assert refused["code"] == "APPLY_ACTUALS_SETTINGS_STALE"
+        assert refused["details"]["detail"] == {
+            "expected_settings_revision": 1,
+            "record_revision": 2,
+        }
+        # A revision that is not a number stays a bad request on the preview too.
+        status, refused = _plan(app, "2026-11-30", "x")
+        assert status == "400 Bad Request", refused
+        assert refused["code"] == "APPLY_ACTUALS_SETTINGS_REVISION_INVALID"
+        assert _data_date(fixture) == date(2026, 10, 31)
+        assert _revisions(fixture) == before
+        assert _run_rows(fixture) == []
+        # The revision the dialog really holds plans, and an envelope that names no revision
+        # still gets its arithmetic: the field guards the read, it does not gate it.
+        status, planned = _plan(app, "2026-11-30", 2)
+        assert status == "200 OK", planned
+        assert planned["kind"] == "p6_apply_actuals_plan" and planned["writes"] is False
+        status, bare = _plan(app, "2026-11-30")
+        assert status == "200 OK", bare
+        assert [event["action"] for event in audits] == [
+            "apply_actuals.refused",
+            "apply_actuals.plan",
+            "apply_actuals.plan",
+        ]
     finally:
         fixture["connection"].close()
 
