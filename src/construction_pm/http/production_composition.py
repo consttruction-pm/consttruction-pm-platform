@@ -146,6 +146,18 @@ from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
+from construction_pm.apply_actuals_api import ApplyActualsService
+from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
+from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
+from construction_pm.project_schedule_settings_repository import (
+    ProjectScheduleSettingsRepository,
+)
+from construction_pm.p6_activity_period_actual_repository import (
+    P6ActivityPeriodActualRepository,
+)
+from construction_pm.p6_financial_period_repository import (
+    P6FinancialPeriodRepository,
+)
 
 
 def _build_global_change_routes(
@@ -301,6 +313,71 @@ def _build_leveling_log_routes(
     )
 
 
+def _build_apply_actuals_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    settings_repository: ProjectScheduleSettingsRepository | None,
+    financial_periods: P6FinancialPeriodRepository | None,
+    period_actuals: P6ActivityPeriodActualRepository | None,
+    assignments: P6ResourceAssignmentRepository | None,
+    calendar_registry_factory: Callable[[], CalendarResolverRegistry] | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> ApplyActualsHttpRoutes | None:
+    """Mount Apply Actuals, or not at all.
+
+    A run writes activity rows, moves the data date and records an immutable receipt on
+    one transaction, so the family needs the same SQLite connection the Activity Master
+    uses -- like the tracking-layout and leveling-log registers. Anything missing returns
+    ``None`` and the namespace answers 404 through the lifecycle router rather than
+    reporting a plan nobody can apply.
+
+    The calendar is resolved per request through ``calendar_registry_factory``, the way
+    the earned-value surface resolves it: a project whose persisted calendar cannot be
+    built yields ``None`` here and every affected row then carries
+    APPLY_ACTUALS_WORKING_DAY_CALENDAR_UNBOUND, which is the honest answer instead of a
+    silent seven-day week.
+    """
+
+    if activities is None or settings_repository is None:
+        return None
+    if financial_periods is None or period_actuals is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteApplyActualsRunStore(connection)
+    store.initialize()
+
+    def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
+        if calendar_registry_factory is None:
+            return None
+        try:
+            return calendar_registry_factory().resolve(settings.project_calendar)
+        except Exception:  # noqa: BLE001 - an unbound calendar is a stated limitation
+            return None
+
+    return ApplyActualsHttpRoutes(
+        service=ApplyActualsService(
+            settings=settings_repository,
+            activities=activities,
+            periods=financial_periods,
+            actuals=period_actuals,
+            assignments=assignments,
+            runs=store,
+            clock=None if clock is None else clock.now,
+            connection=connection,
+            day_resolver=_day_resolver,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
 def _build_comparisons_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -403,6 +480,12 @@ def build_project_lifecycle_wsgi_app(
     p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
     p6_cash_flow_api: P6CashFlowAPI | None = None,
     p6_activity_period_actual_api: P6ActivityPeriodActualAPI | None = None,
+    # PRO-002 reads the stores under these APIs: the Apply Actuals service needs the
+    # domain rows (period end dates, assignment units) rather than the DTO shape, and it
+    # runs inside one write transaction, so the request's auth context is not its gate.
+    p6_activity_period_actual_repository: P6ActivityPeriodActualRepository | None = None,
+    p6_financial_period_repository: P6FinancialPeriodRepository | None = None,
+    project_schedule_settings_repository: ProjectScheduleSettingsRepository | None = None,
     p6_interchange_api: P6InterchangeAPI | None = None,
     p6_role_api: P6RoleAPI | None = None,
     p6_role_details_api: P6RoleDetailsAPI | None = None,
@@ -722,6 +805,18 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    apply_actuals_routes = _build_apply_actuals_routes(
+        activities=activity_master_repository,
+        settings_repository=project_schedule_settings_repository,
+        financial_periods=p6_financial_period_repository,
+        period_actuals=p6_activity_period_actual_repository,
+        assignments=tracking_resource_assignment_repository,
+        calendar_registry_factory=calendar_registry_factory,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     comparisons_routes = _build_comparisons_routes(
         activities=activity_master_repository,
         wbs=wbs_master_repository,
@@ -812,6 +907,7 @@ def build_project_lifecycle_wsgi_app(
                 global_change_definition_routes,
                 tracking_layout_routes,
                 leveling_log_routes,
+                apply_actuals_routes,
                 comparisons_routes,
             )
             if family is not None

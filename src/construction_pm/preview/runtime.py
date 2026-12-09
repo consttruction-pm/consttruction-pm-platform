@@ -2443,6 +2443,14 @@ def open_preview_runtime(
             ),
             policy,
         ),
+        # PRO-002: Apply Actuals reads the same stores the earned-value and period
+        # surfaces use, but as domain rows and on the activity master's connection, so it
+        # takes the repositories rather than the auth-gated APIs.
+        p6_activity_period_actual_repository=SQLiteP6ActivityPeriodActualRepository(
+            connection
+        ),
+        p6_financial_period_repository=repositories.financial_periods,
+        project_schedule_settings_repository=repositories.settings,
         p6_interchange_api=P6InterchangeAPI(
             mapping_service=repositories.mapping_service,
             authorization_policy=policy,
