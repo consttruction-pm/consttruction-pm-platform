@@ -274,6 +274,7 @@ from ..document_persistence import (
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI
 from ..p6_layout_definition_repository import PostgresP6LayoutRepository
 from ..p6_user_defined_field_values_repository import (
+    P6UserDefinedFieldValueApplicationService,
     PostgresP6UserDefinedFieldValueRepository,
     P6UserDefinedFieldValueApplicationService,
 )
