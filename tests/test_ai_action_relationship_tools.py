@@ -18,7 +18,6 @@ from construction_pm.ai_action_runtime import (
 )
 from construction_pm.application.authorization import (
     AuthorizationContext,
-    Principal,
     default_project_policy,
 )
 from construction_pm.backend_p0.models import BackendScope
@@ -141,7 +140,9 @@ class TestRelationshipCreateTool:
             project_revision_id=str(revision),
         )
         auth = AuthorizationContext(
-            principal=Principal(subject_id="user-1", tenant_id=tenant_id),
+            tenant_id=tenant_id,
+            project_id=project_id,
+            user_id="user-1",
         )
 
         return {
