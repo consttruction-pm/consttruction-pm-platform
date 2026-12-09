@@ -418,6 +418,13 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // resource or expense drive the register would refuse.
   cmd("tools.global-change", { en: "Global Change", fa: "تغییر سراسری" }, "tools", ["tools", "schedule"], run("tools.global-change"), { windows: scheduleOnly, tooltip: { en: "Open the Global Change specification register", fa: "بازکردن دفترچهٔ مشخصات تغییر سراسری" }, disabledReason: whenWindow(scheduleOnly) }),
 
+  // Help v26 Ch.6 (printed "Page 16 of 61"): Tools > Apply Actuals updates progress for every
+  // activity and assignment between the current and the new data date. The dialog reads each
+  // project's own dates from /p6/apply-actuals, so the button sits where a data date exists —
+  // the schedule windows — and a reader of a project without schedule settings is refused by
+  // the server, not by a guess here.
+  cmd("tools.apply-actuals", { en: "Apply Actuals", fa: "ثبت عملکرد" }, "tracking", ["tools", "schedule"], run("tools.apply-actuals"), { windows: scheduleOnly, tooltip: { en: "Apply actuals up to a new data date", fa: "ثبت عملکرد تا تاریخ دادهٔ جدید" }, disabledReason: whenWindow(scheduleOnly) }),
+
   // Right rail — Activity.
   cmd("activity.edit", { en: "Edit Activity", fa: "ویرایش فعالیت" }, "edit", ["activity"], run("project.edit-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("activity.predecessors", { en: "Predecessors", fa: "پیش‌نیازها" }, "link", ["activity"], run("activity.predecessors"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),

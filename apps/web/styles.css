@@ -5219,6 +5219,22 @@ body:has(.cp-vd) .cubi-assistant-launcher { display: none; }
   background: var(--cp-ui-window);
   font-size: 11px;
 }
+/* ---------------------------------------------------------------------------
+   The shared modal scope (line 3 audit, owner decision ب).
+
+   The Global Change specification register, the Comparisons window and the Apply Actuals
+   window each open as a `<dialog>` appended to `document.body`, and line 2's scenario merge
+   dialog uses its own frame class; none of them is a descendant of `.cp-p6`. The register
+   rules in this file therefore carry an alias selector naming the scope below: without it
+   the three windows render as unstyled markup. Only the one inherited token the app shell
+   supplied is restated here - `.cp-p6` also sets `height: 100vh` and `overflow: hidden`,
+   which belong to a window and would size a dialog to the viewport - so the scope
+   deliberately stays small.
+--------------------------------------------------------------------------- */
+.cp-modal-register {
+  font-size: 11px;
+}
+
 /* The preview runtime appends a fixed banner at the viewport bottom. Reserve
    its height so the lowest workspace bar (language, calendar, Details toggle
    and theme) stays visible and clickable instead of sliding under the banner. */
@@ -7827,7 +7843,7 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-calendar-register,.cp-p6 .cp-calendar-editor{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid #cbd5e1;background:#fff}
 .cp-p6 .cp-calendar-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-bottom:1px solid #d8e0e9;background:#f2f5f9;color:#244463;font-size:10px}
 .cp-p6 .cp-calendar-section-head span{color:#718096;font-size:9px}
-.cp-p6 .cp-calendar-empty{display:grid;place-items:center;min-height:100px;padding:12px;color:#77869a;font-size:10px;text-align:center}
+.cp-p6 .cp-calendar-empty,.cp-modal-register .cp-calendar-empty{display:grid;place-items:center;min-height:100px;padding:12px;color:#77869a;font-size:10px;text-align:center}
 .cp-p6 .cp-calendar-editor-tabs{display:flex;flex-wrap:wrap;gap:2px;padding:4px 5px 0;border-bottom:1px solid #bdc9d7;background:#edf1f6}
 .cp-p6 .cp-calendar-editor-tabs button{flex:0 0 auto;border:1px solid transparent;border-bottom:0;background:transparent;white-space:nowrap}
 .cp-p6 .cp-calendar-editor-tabs button.is-active{border-color:#bdc9d7;background:#fff;color:#173d68;font-weight:700}
@@ -7842,7 +7858,7 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-calendar-table-wrap th{background:#f1f4f8;color:#52657a}
 .cp-p6 .cp-calendar-table-wrap input[type=time],.cp-p6 .cp-calendar-table-wrap input[type=text]{width:92px;min-height:24px;border:1px solid #d4dce6;background:#f7f9fc}
 .cp-p6 .cp-calendar-hint{margin:8px 0 0;color:#748399;font-size:9px;line-height:1.5}
-.cp-p6 .cp-calendar-notice{margin:0;padding:7px 9px;border:1px solid #e1d4b8;background:#fffaf0;color:#785a2b;font-size:9px;line-height:1.5}
+.cp-p6 .cp-calendar-notice,.cp-modal-register .cp-calendar-notice{margin:0;padding:7px 9px;border:1px solid #e1d4b8;background:#fffaf0;color:#785a2b;font-size:9px;line-height:1.5}
 .cp-p6 .cp-calendar-register tbody tr[data-calendar-row]{cursor:pointer}
 .cp-p6 .cp-calendar-register tbody tr[data-calendar-row]:hover{background:#f4f8fd}
 .cp-p6 .cp-calendar-register tbody tr[data-calendar-row]:focus-visible{outline:2px solid #173d68;outline-offset:-2px}
@@ -7850,8 +7866,8 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-calendar-panel-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cp-p6 .cp-calendar-dialog{margin-top:8px;padding:8px;border:1px solid #cbd5e1;background:#f7f9fc;display:grid;gap:6px;font-size:10px}
 .cp-p6 .cp-calendar-dialog strong{color:#173d68}
-.cp-p6 .cp-calendar-notice[data-state="ok"]{border-color:#b7d8c2;background:#f2fbf5;color:#1d6b42}
-.cp-p6 .cp-calendar-notice[data-state="error"]{border-color:#e3bcbc;background:#fff5f5;color:#8c2626}
+.cp-p6 .cp-calendar-notice[data-state="ok"],.cp-modal-register .cp-calendar-notice[data-state="ok"]{border-color:#b7d8c2;background:#f2fbf5;color:#1d6b42}
+.cp-p6 .cp-calendar-notice[data-state="error"],.cp-modal-register .cp-calendar-notice[data-state="error"]{border-color:#e3bcbc;background:#fff5f5;color:#8c2626}
 .cp-p6 .cp-calendar-workweek input[type=checkbox]{width:14px;height:14px;margin:0}
 .cp-p6 .cp-calendar-workweek input[type=text]{width:72px}
 .cp-p6 .cp-calendar-workweek td:nth-child(4) input[type=text]{width:100%;min-width:160px}
@@ -7899,10 +7915,10 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 
 /* Roles Register and Tracking window shells. */
 .cp-p6 .cp-register-window,.cp-p6 .cp-tracking-window{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;height:100%}
-.cp-p6 .cp-register-toolbar,.cp-p6 .cp-tracking-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 8px;border:1px solid #cbd5e1;background:#eef2f7;color:#173d68;font-size:10px}
-.cp-p6 .cp-register-toolbar>div{display:flex;gap:5px}
-.cp-p6 .cp-register-toolbar button,.cp-p6 .cp-tracking-toolbar button{min-height:25px;padding:3px 8px;border:1px solid #b9c6d5;border-radius:2px;background:#fff;color:#38536f;font:inherit;font-size:9px}
-.cp-p6 .cp-register-toolbar button:disabled,.cp-p6 .cp-tracking-toolbar button:disabled{opacity:.55;cursor:not-allowed}
+.cp-p6 .cp-register-toolbar,.cp-p6 .cp-tracking-toolbar,.cp-modal-register .cp-register-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 8px;border:1px solid #cbd5e1;background:#eef2f7;color:#173d68;font-size:10px}
+.cp-p6 .cp-register-toolbar>div,.cp-modal-register .cp-register-toolbar>div{display:flex;gap:5px}
+.cp-p6 .cp-register-toolbar button,.cp-p6 .cp-tracking-toolbar button,.cp-modal-register .cp-register-toolbar button{min-height:25px;padding:3px 8px;border:1px solid #b9c6d5;border-radius:2px;background:#fff;color:#38536f;font:inherit;font-size:9px}
+.cp-p6 .cp-register-toolbar button:disabled,.cp-p6 .cp-tracking-toolbar button:disabled,.cp-modal-register .cp-register-toolbar button:disabled{opacity:.55;cursor:not-allowed}
 .cp-p6 .cp-register-table-wrap{min-height:100px;overflow:auto;border:1px solid #cbd5e1;background:#fff}
 .cp-p6 .cp-register-table-wrap table{width:100%;border-collapse:collapse;font-size:9px}
 .cp-p6 .cp-register-table-wrap th,.cp-p6 .cp-register-table-wrap td{padding:7px;border:1px solid #e1e7ee;text-align:start}
@@ -7916,7 +7932,7 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-register-detail-tabs button.is-active{border-color:#bdc9d7;background:#fff;color:#173d68;font-weight:700}
 .cp-p6 .cp-register-detail-content{min-height:80px;padding:8px;overflow:auto}
 .cp-p6 .cp-register-detail-content [hidden]{display:none!important}
-.cp-p6 .cp-register-detail-content p,.cp-p6 .cp-register-notice{margin:0;color:#748399;font-size:9px;line-height:1.55}
+.cp-p6 .cp-register-detail-content p,.cp-p6 .cp-register-notice,.cp-modal-register .cp-register-notice{margin:0;color:#748399;font-size:9px;line-height:1.55}
 .cp-p6 .cp-register-table-wrap tbody tr[data-role-row]{cursor:pointer}
 .cp-p6 .cp-register-table-wrap tbody tr[data-role-row]:hover{background:#f4f8fd}
 .cp-p6 .cp-register-table-wrap tbody tr[data-role-row]:focus-visible{outline:2px solid #173d68;outline-offset:-2px}
@@ -7996,7 +8012,7 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-cost-account-panel,.cp-p6 .cp-cost-panel{display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:10px}
 @media(max-width:900px){.cp-p6 .cp-expense-fields,.cp-p6 .cp-progress-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.cp-p6 .cp-expense-fields,.cp-p6 .cp-progress-fields{grid-template-columns:minmax(0,1fr)}}
-.cp-p6 .cp-register-notice{padding:7px 9px;border:1px solid #e1d4b8;background:#fffaf0;color:#785a2b}
+.cp-p6 .cp-register-notice,.cp-modal-register .cp-register-notice{padding:7px 9px;border:1px solid #e1d4b8;background:#fffaf0;color:#785a2b}
 .cp-p6 .cp-progress-details-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-height:0;flex:0 0 auto;align-items:start}
 .cp-p6 .cp-period-actuals{margin-top:8px}
 .cp-p6 .cp-progress-fields .cp-expense-note{grid-column:1/-1}
@@ -8225,28 +8241,36 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-details-tabs { background: linear-gradient(180deg, #f5f5f5, #e9e9e9); }
 .cp-p6 .cp-details-head { border-bottom: 1px solid #b0b0b0; }
 
-.cp-p6 .cp-desktop-dialog {
+.cp-p6 .cp-desktop-dialog,.cp-modal-register.cp-desktop-dialog,
+  .cp-scenario-dialog.cp-desktop-dialog{
   border: 1px solid #7f9db9;
   border-radius: 0;
   background: #f0f0f0;
   box-shadow: 0 10px 28px rgba(0, 0, 0, .3);
 }
-.cp-p6 .cp-desktop-dialog::backdrop { background: rgba(0, 0, 0, .28); }
+.cp-p6 .cp-desktop-dialog::backdrop,.cp-modal-register.cp-desktop-dialog::backdrop,
+  .cp-scenario-dialog.cp-desktop-dialog::backdrop{ background: rgba(0, 0, 0, .28); }
 .cp-p6 .cp-desktop-dialog select,
 .cp-p6 .cp-desktop-dialog input[type="number"],
-.cp-p6 .cp-desktop-dialog input[type="text"] {
+.cp-p6 .cp-desktop-dialog input[type="text"],.cp-modal-register.cp-desktop-dialog select,
+  .cp-scenario-dialog.cp-desktop-dialog select,
+  .cp-modal-register.cp-desktop-dialog input[type="number"],
+  .cp-scenario-dialog.cp-desktop-dialog input[type="number"],
+  .cp-modal-register.cp-desktop-dialog input[type="text"],
+  .cp-scenario-dialog.cp-desktop-dialog input[type="text"]{
   border: 1px solid #7f9db9;
   border-radius: 0;
   background: #fff;
   color: #111;
 }
-.cp-p6 .cp-dialog-buttons button {
+.cp-p6 .cp-dialog-buttons button,.cp-modal-register .cp-dialog-buttons button,
+  .cp-scenario-dialog .cp-dialog-buttons button{
   border: 1px solid #7f9db9;
   border-radius: 0;
   background: linear-gradient(180deg, #fdfdfd, #e6e6e6);
   color: #111;
 }
-.cp-p6 .cp-dialog-buttons .cp-dialog-primary {
+.cp-p6 .cp-dialog-buttons .cp-dialog-primary,.cp-scenario-dialog .cp-dialog-buttons .cp-dialog-primary{
   border-color: #0b2b4d;
   background: linear-gradient(180deg, #3f7fbf, #1c4f8f);
   color: #fff;
@@ -9580,15 +9604,16 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-administration-window .cp-register-filters label { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: #52657a; font-size: 9px; }
 .cp-p6 .cp-administration-window .cp-register-filters input,.cp-p6 .cp-administration-window .cp-register-filters select { min-height: 26px; min-width: 140px; padding: 3px 6px; border: 1px solid #cbd5e1; background: #fff; color: #31465e; font: inherit; font-size: 9px; }
 .cp-p6 .cp-administration-window .cp-register-filters button { min-height: 26px; padding: 3px 8px; border: 1px solid #b9c6d5; border-radius: 2px; background: #fff; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
-.cp-p6 .cp-register-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; border: 1px solid #dbe3ec; border-bottom: 0; background: #eef2f7; }
-.cp-p6 .cp-register-tabs button { min-height: 26px; padding: 3px 10px; border: 1px solid #c2cfdd; border-radius: 2px 2px 0 0; background: #f8fafc; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
-.cp-p6 .cp-register-tabs button[aria-selected="true"] { background: #fff; color: #173d68; border-color: #173d68; font-weight: 700; }
-.cp-p6 .cp-admin-body { display: grid; gap: 8px; padding: 8px; border: 1px solid #dbe3ec; background: #fff; }
-.cp-p6 .cp-admin-body .cp-table-scroll { max-height: 420px; overflow: auto; border: 1px solid #cbd5e1; background: #fff; }
-.cp-p6 .cp-admin-body .cp-register-table { width: 100%; border-collapse: collapse; font-size: 9px; }
-.cp-p6 .cp-admin-body .cp-register-table th,.cp-p6 .cp-admin-body .cp-register-table td { padding: 5px 7px; border: 1px solid #e1e7ee; text-align: start; }
-.cp-p6 .cp-admin-body .cp-register-table thead th { position: sticky; top: 0; z-index: 1; background: #f1f4f8; color: #52657a; white-space: nowrap; }
-.cp-p6 .cp-admin-body .cp-register-table button { min-height: 22px; padding: 2px 6px; margin-inline-end: 3px; border: 1px solid #b9c6d5; border-radius: 2px; background: #fff; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
+.cp-p6 .cp-register-tabs,.cp-modal-register .cp-register-tabs{ display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; border: 1px solid #dbe3ec; border-bottom: 0; background: #eef2f7; }
+.cp-p6 .cp-register-tabs button,.cp-modal-register .cp-register-tabs button{ min-height: 26px; padding: 3px 10px; border: 1px solid #c2cfdd; border-radius: 2px 2px 0 0; background: #f8fafc; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
+.cp-p6 .cp-register-tabs button[aria-selected="true"],.cp-modal-register .cp-register-tabs button[aria-selected="true"]{ background: #fff; color: #173d68; border-color: #173d68; font-weight: 700; }
+.cp-p6 .cp-admin-body,.cp-modal-register .cp-admin-body{ display: grid; gap: 8px; padding: 8px; border: 1px solid #dbe3ec; background: #fff; }
+.cp-p6 .cp-admin-body .cp-table-scroll,.cp-modal-register .cp-admin-body .cp-table-scroll{ max-height: 420px; overflow: auto; border: 1px solid #cbd5e1; background: #fff; }
+.cp-p6 .cp-admin-body .cp-register-table,.cp-modal-register .cp-admin-body .cp-register-table{ width: 100%; border-collapse: collapse; font-size: 9px; }
+.cp-p6 .cp-admin-body .cp-register-table th,.cp-p6 .cp-admin-body .cp-register-table td,.cp-modal-register .cp-admin-body .cp-register-table th,
+  .cp-modal-register .cp-admin-body .cp-register-table td{ padding: 5px 7px; border: 1px solid #e1e7ee; text-align: start; }
+.cp-p6 .cp-admin-body .cp-register-table thead th,.cp-modal-register .cp-admin-body .cp-register-table thead th{ position: sticky; top: 0; z-index: 1; background: #f1f4f8; color: #52657a; white-space: nowrap; }
+.cp-p6 .cp-admin-body .cp-register-table button,.cp-modal-register .cp-admin-body .cp-register-table button{ min-height: 22px; padding: 2px 6px; margin-inline-end: 3px; border: 1px solid #b9c6d5; border-radius: 2px; background: #fff; color: #38536f; font: inherit; font-size: 9px; cursor: pointer; }
 .cp-p6 .cp-admin-body [data-admin-matrix] td { text-align: center; font-variant-numeric: tabular-nums; }
 .cp-p6 .cp-admin-body [data-admin-matrix] th[scope="row"] { white-space: nowrap; text-align: start; }
 /* Security Profiles dialog (G57530-01 pp. 76-78): profile list beside the

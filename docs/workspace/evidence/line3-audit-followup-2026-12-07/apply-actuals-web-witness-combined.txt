@@ -1,0 +1,101 @@
+bodies: C:/Users/SAAMFF~1/AppData/Local/Temp/aa-bodies-combined.txt
+served contract: p6-apply-actuals.v1  project: P-1 "RPS Plant"
+PASS  loadApplyActualsRow accepts the served row: true
+PASS  row: current data date survives parsing: "2026-10-31"
+PASS  row: planned start survives parsing: "2026-10-01"
+PASS  row: period candidates the arrows may offer: ["2026-11-30","2026-12-31"]
+PASS  row: period count: 3
+PASS  row: settings revision the plan must carry: 1
+PASS  row: settings_present: true
+PASS  row: schedule mode: "DATE_BASED"
+PASS  row: project name and its source: ["RPS Plant","session"]
+PASS  row: recalculate modes keep their served labels: ["by_duration_type/Based on activity duration type","always/Always recalculate (Fixed Units / Fixed Units & Time)"]
+PASS  row: data-date modes keep their served labels: ["per_project/Each project uses its own new data date","shared/The same new data date for all projects"]
+PASS  row: last_run is absent before anything was applied: null
+PASS  row: help citations are kept, not dropped: ["auto_compute","data_date","dialog","job_service","privilege","procedure"]
+      help cites: auto_compute=G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'  data_date=G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a … project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'  dialog=G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'  job_service=G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'  privilege=Admin > Project 'Apply Actuals option … enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489  procedure=G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'
+PASS  loadApplyActualsCatalogue accepts the served catalogue: true
+PASS  catalogue: recalculate modes: ["by_duration_type","always"]
+PASS  catalogue: data-date modes: ["per_project","shared"]
+PASS  catalogue: progress bases: ["BASIS_ASSIGNMENT_UNITS","BASIS_PERCENT_COMPLETE","BASIS_ELAPSED_WORKING_DAYS","BASIS_NO_PROGRESS"]
+PASS  catalogue: limitations the engine may state: ["APPLY_ACTUALS_PROGRESS_BASIS_MISSING","APPLY_ACTUALS_UNITS_PER_TIME_MISSING","APPLY_ACTUALS_WORKING_DAY_CALENDAR_UNBOUND","PERCENT_COMPLETE_LEFT_AS_ENTERED","PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT",...
+PASS  catalogue: duration-type branches: {"units_driven":["Fixed Units","Fixed Units/Time"],"duration_driven":["Fixed Duration & Units","Fixed Duration & Units/Time"],"always_recalculate":"every activity uses the units-driven branch"}
+PASS  catalogue: immutability statement: "apply_actuals_runs has no update and no delete; a period is applied once, and a corrected run is a new run"
+PASS  applyActualsRequestBody builds the request the server accepted: [["data_date_mode","per_project"],["expected_settings_revision",1],["new_data_date","2026-11-30"],["recalculate_mode","by_duration_type"]]
+PASS  planApplyActuals accepts the served plan: true
+PASS  the plan request is the four fields the contract names: ["data_date_mode","expected_settings_revision","new_data_date","recalculate_mode"]
+PASS  the plan request sends the row's own revision: 1
+PASS  the plan request names the date the row offered: "2026-11-30"
+PASS  plan: writes is false on the preview: false
+PASS  plan: activity count: 3
+PASS  plan: per-activity promise preserved (id, formula, changed): ["A1/remaining_is_remaining_units_over_units_per_time/true","A2/remaining_is_duration_minus_actual_duration/true","A3/remaining_is_duration_minus_actual_duration/false"]
+PASS  plan: before/after of every promised row: ["Not Started>In Progress/10>4/null>2026-11-01","In Progress>In Progress/25>4/2026-11-02>2026-11-02","Not Started>Not Started/5>5/null>null"]
+PASS  plan: the window it covers: [["2026-11-01"],["2026-11-01"]]
+PASS  plan: periods carry their served status: ["2026-11-01:CLOSED:2026-11-30"]
+PASS  plan: totals: {"activities_in_window":2,"activities_changed":2,"activities_started":1,"activities_finished":0,"applied_actual_units":"16","applied_actual_cost":"160"}
+PASS  plan: limitations the server states alongside the arithmetic: ["APPLY_ACTUALS_PROGRESS_BASIS_MISSING","PERCENT_COMPLETE_LEFT_AS_ENTERED","PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT","APPLY_ACTUALS_TIMESHEET_ANCHORS_ARE_PERIOD_ENDS","APPLY_ACTUALS_ASSIGNMENT_BUCKETS_...
+PASS  plan: project stamp: {"project_id":"P-1","project_name":"P-1","current_data_date":"2026-10-31","planned_start":"2026-10-01"}
+      plan promises 2 of 2 activities, 16 units / 160 cost from period(s) 2026-11-01
+PASS  runApplyActuals accepts the served receipt: true
+PASS  the window posts the identical body it previewed with: {"new_data_date":"2026-11-30","recalculate_mode":"by_duration_type","data_date_mode":"per_project","expected_settings_revision":1}
+PASS  receipt: run id: "aa-a2259b6ae301e2a2055bf9dc"
+PASS  receipt: dates it moved between: ["2026-10-31","2026-11-30"]
+PASS  receipt: content hash is the 64 hex the register stored: ["48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a",true]
+PASS  receipt: applied periods and updated activities: [["2026-11-01"],["A1","A2"]]
+PASS  receipt: applied summary: {"data_date_moved_to":"2026-11-30","settings_revision":2,"activities_updated":2}
+PASS  receipt: totals: {"activities_in_window":2,"activities_changed":2,"activities_started":1,"activities_finished":0,"applied_actual_units":"16","applied_actual_cost":"160"}
+PASS  receipt: actor and clock: ["witness","2026-12-01T09:00:05+00:00"]
+PASS  receipt: the plan it was built from parses too: ["A1","A2","A3"]
+PASS  receipt: settings revision the run spent: 2
+PASS  listApplyActualsRuns accepts the served page: true
+PASS  register: count and rows: [1,1]
+PASS  register: the row indexes the receipt: ["aa-a2259b6ae301e2a2055bf9dc/2026-11-30/2/48957081d513"]
+PASS  the list request never sends a limit the router refuses: [50,50,50,200,7]
+PASS  openApplyActualsRun accepts the served document: true
+PASS  openApplyActualsRun: same hash as the register row: "48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a"
+PASS  an empty run id is refused before the network is touched: "APPLY_ACTUALS_RUN_ID_REQUIRED"
+PASS  re-applying the same period reaches the window as the refusal the server chose: [false,"APPLY_ACTUALS_DATA_DATE_NOT_FORWARD","error.apply_actuals.data_date_not_forward"]
+      over the composed app the second attempt answers APPLY_ACTUALS_DATA_DATE_NOT_FORWARD: once the run landed, the date is already 2026-11-30, so the walk forward stops before the period table is consulted. APPLY_ACTUALS_PERIOD_ALREADY_APPLIED itself is proven one layer down: tests/test_apply_actuals_persistence.py:178 (the bank refuses a second period row) and tests/test_apply_actuals_routes.py:638 (the router maps it to 409).
+PASS  a spent settings revision surfaces as stale, not as a silent retry: [false,"APPLY_ACTUALS_SETTINGS_STALE",false]
+PASS  a coarse role without the write sees the refusal: [false,"APPLY_ACTUALS_WRITE_NOT_AUTHORIZED",[]]
+PASS  the same role is refused the preview too, so disabling Plan matches the server: [false,"APPLY_ACTUALS_WRITE_NOT_AUTHORIZED"]
+PASS  Admin > Project 'Apply Actuals' off names the privilege that refused: [false,"PRIVILEGE_DENIED","POST|PUT|PATCH|DELETE /api/projects/<id>/p6/apply-actuals[/…]"]
+PASS  the same box gates the preview too: [false,"PRIVILEGE_DENIED"]
+PASS  a reader may still read the row: true
+PASS  the viewer's row is the same document, not a stripped one: ["2026-11-30",2]
+PASS  a foreign contract version is refused: "INVALID_APPLY_ACTUALS_RESPONSE"
+PASS  a body of another kind is refused: "INVALID_APPLY_ACTUALS_RESPONSE"
+PASS  a receipt with no hash of its own is refused: "INVALID_APPLY_ACTUALS_RESPONSE"
+PASS  a receipt that is not a document is refused: "INVALID_APPLY_ACTUALS_RESPONSE"
+      the client's job here is to preserve the hash verbatim (checked above) and refuse a document that does not carry one; re-hashing the register row belongs to the server, which answers APPLY_ACTUALS_RUN_TAMPERED over real HTTP (tests/test_apply_actuals_production_composition.py:1032).
+PASS  the window shows the project's own data date: true
+PASS  the window offers only the dates the server listed: [true,false]
+PASS  the window offers Apply when the Admin box is on: true
+PASS  and Plan, with the served candidates driving the date arrows: [true,true]
+PASS  a profile without the Admin box sees no enabled Apply: false
+PASS  and no enabled Plan either, which is what the two 403s above measured: false
+PASS  the disabled Plan button says why, in the Admin box's own words: [true,true,true]
+PASS  the reader still gets the row: the projects tab lists the served data date: true
+PASS  Plan renders the activities the server promised: [true,true,true]
+PASS  the rendered plan names the date it would move to: true
+PASS  the rendered plan shows the arithmetic it promised (remaining 4 after): true
+PASS  the totals line labels the window count as the rows *with actuals* in it: [true,true,false]
+PASS  and the two counts read back out of the HTML are the JSON's: [2,2]
+PASS  the runs tab lists the receipt the register banked: true
+PASS  the runs tab shows the banked hash: true
+PASS  the Tools menu offers Apply Actuals: true
+PASS  the command has its Alt+T, A mnemonic: true
+PASS  a toolbar row reaches it: true
+PASS  the row carries an icon: true
+PASS  the shortcuts dialog cites Help Ch.6 and the Admin box: true
+PASS  the shell dispatches it to the window: true
+PASS  the mount is handed the Admin box, not a guess: true
+PASS  the dialog frame carries the shared modal scope (owner decision ب): true
+PASS  the stylesheet gives that scope its own base rule: true
+PASS  and each chrome class this window itself emits has a modal alias: ["cp-desktop-dialog=styled","cp-register-toolbar=styled","cp-register-tabs=styled","cp-register-notice=styled","cp-dialog-buttons=styled"]
+PASS  every modal alias in the stylesheet is one a register window's markup can satisfy: 0
+      27 selectors carry the shared scope in apps/web/styles.css, the same text the shipped public/styles.css duplicates byte for byte.
+      modal-register-css-reach.py measured this window at 72 rules naming its classes before the migration (20 reachable as a modal) and 96 after (57 reachable); the two transcripts come from one code path with one metric: modal-register-css-reach-before.txt / -after.txt.
+
+90 checks, 0 failed
+ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served

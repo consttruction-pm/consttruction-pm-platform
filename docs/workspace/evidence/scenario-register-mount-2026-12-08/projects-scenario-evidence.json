@@ -1,8 +1,8 @@
 {
-  "contract": "cubi-scenario-register-mount.v4",
-  "baseUrl": "http://127.0.0.1:52706",
-  "gitHead": "86d41e62689f976cbc15209a5399975835f5224a",
-  "capturedAt": "2026-12-09T06:20:12.161Z",
+  "contract": "cubi-scenario-register-mount.v5",
+  "baseUrl": "http://127.0.0.1:59749",
+  "gitHead": "8a55579eb9ec0f84efb3847e539eee9652baf37b",
+  "capturedAt": "2026-12-09T08:51:48.231Z",
   "fixtures": {
     "sharedReference": {
       "script": "apps/web/e2e/stage-shared-reference.py",
@@ -14,7 +14,7 @@
       "id": "S1",
       "name": "a normal project row's context menu offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-09T06:20:21.186Z",
+      "at": "2026-12-09T08:52:02.668Z",
       "items": [
         {
           "command": "scenario.create-reflection",
@@ -28,7 +28,7 @@
       "id": "S2",
       "name": "Create Reflection copies the source and the register shows the What-If row",
       "status": "pass",
-      "at": "2026-12-09T06:20:23.078Z",
+      "at": "2026-12-09T08:52:06.168Z",
       "notice": {
         "state": "ok",
         "text": "Reflection created: Riverside Pump Station Upgrade - Reflection 1 (preview-rps-01-R1)."
@@ -40,7 +40,7 @@
       "id": "S2b",
       "name": "the reflection's activity is edited over the real PATCH route so it differs from the source",
       "status": "pass",
-      "at": "2026-12-09T06:20:23.125Z",
+      "at": "2026-12-09T08:52:06.749Z",
       "activityId": "A100",
       "durationBefore": "1",
       "durationAfter": 8
@@ -49,7 +49,7 @@
       "id": "S3",
       "name": "the What-If row's context menu offers Preview Changes to Project",
       "status": "pass",
-      "at": "2026-12-09T06:20:23.597Z",
+      "at": "2026-12-09T08:52:07.527Z",
       "items": [
         {
           "command": "scenario.compare-with-source",
@@ -69,7 +69,7 @@
       "id": "S4",
       "name": "Preview Changes opens the merge dialog over the server grid",
       "status": "pass",
-      "at": "2026-12-09T06:20:24.804Z",
+      "at": "2026-12-09T08:52:08.843Z",
       "merge": {
         "disabled": false,
         "text": "Merge Changes"
@@ -84,7 +84,7 @@
       "id": "S4b",
       "name": "the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch",
       "status": "pass",
-      "at": "2026-12-09T06:20:27.613Z",
+      "at": "2026-12-09T08:52:12.817Z",
       "marks": [
         {
           "activityId": "A100",
@@ -120,7 +120,7 @@
       "id": "S5",
       "name": "Merge Changes applies the marked changes to the source project",
       "status": "pass",
-      "at": "2026-12-09T06:20:28.926Z",
+      "at": "2026-12-09T08:52:14.296Z",
       "dialogApplied": true,
       "sourceDuration": "8",
       "appliedMerges": 1
@@ -129,7 +129,7 @@
       "id": "S8",
       "name": "the Prior-to-merging baseline box leaves a real baseline in the source project",
       "status": "pass",
-      "at": "2026-12-09T06:20:40.549Z",
+      "at": "2026-12-09T08:52:31.256Z",
       "secondId": "preview-rps-01-R2",
       "staged": {
         "project_id": "preview-rps-01",
@@ -145,11 +145,25 @@
         "name": "Riverside Pump Station Upgrade - B1",
         "baseline_type": "USER_SELECTED",
         "source_revision": 7,
-        "created_at": "2026-12-09T09:50:40.031597+03:30",
+        "created_at": "2026-12-09T12:22:30.106800+03:30",
         "notes": "Prior to merging reflection preview-rps-01-R2 into preview-rps-01 (G57535-02 p.22)"
       },
+      "editedActivityId": "A100",
       "namesBefore": [],
       "namesAfter": [
+        "Riverside Pump Station Upgrade - B1"
+      ]
+    },
+    {
+      "id": "S9",
+      "name": "a merged reflection refuses a second merge, and the page says so in words",
+      "status": "pass",
+      "at": "2026-12-09T08:52:32.739Z",
+      "notice": "Preview Changes failed: SCENARIO_ALREADY_MERGED: This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes. Nothing was written.",
+      "journalRows": 1,
+      "appliedMerges": 1,
+      "sourceDuration": "12",
+      "baselineNames": [
         "Riverside Pump Station Upgrade - B1"
       ]
     },
@@ -157,7 +171,7 @@
       "id": "S6",
       "name": "a reference-bundle row that stays personal still offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-09T06:20:41.626Z",
+      "at": "2026-12-09T08:52:33.898Z",
       "item": {
         "command": "scenario.create-reflection",
         "text": "Create Reflection",
@@ -169,9 +183,9 @@
       "id": "S7",
       "name": "a staged shared reference row is listed apart and refuses reflection read-only",
       "status": "pass",
-      "at": "2026-12-09T06:20:56.916Z",
+      "at": "2026-12-09T08:52:55.432Z",
       "staged": "shared-reference: CUBI-DAM-001 staged as shared (no membership rows)",
-      "database": "C:\\Users\\SAAMFF~1\\AppData\\Local\\Temp\\cubi-preview-e2e-k0lnWG\\preview-e2e.sqlite3",
+      "database": "C:\\Users\\SAAMFF~1\\AppData\\Local\\Temp\\cubi-preview-e2e-pVtDbF\\preview-e2e.sqlite3",
       "sharedList": [
         "CUBI-DAM-001"
       ],
@@ -207,6 +221,7 @@
     "s4b-dialog-controls.png",
     "s5-merge-outcome.png",
     "s8-baseline-box-ticked.png",
+    "s9-second-merge-refused.png",
     "s6-second-owned-row-menu.png",
     "s7-shared-row-in-register.png",
     "s7-shared-row-menu-disabled.png"
@@ -215,8 +230,13 @@
   "consoleErrors": [],
   "apiFailures": [
     {
+      "status": 409,
+      "url": "http://127.0.0.1:59749/api/projects/preview-rps-01-R2/scenario/merge/preview",
+      "expected": "S9: the no-second-merge refusal (DEC-008) is asserted, not a regression"
+    },
+    {
       "status": 403,
-      "url": "http://127.0.0.1:52706/api/projects/CUBI-DAM-001/scenario/reflections",
+      "url": "http://127.0.0.1:59749/api/projects/CUBI-DAM-001/scenario/reflections",
       "expected": "S7: the shared reference refusal is asserted, not a regression"
     }
   ]

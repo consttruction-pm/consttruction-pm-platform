@@ -153,7 +153,7 @@
    - ✅ Delete relationship (`relationship.delete` tool)
 
 3. **تقویم و Data Date**
-   - ⏳ Calendar assignment
+   - ✅ Calendar assignment (`activity.calendar.assign` tool — روی مرز جدید `P6CalendarAssignmentAPI`)
    - ⏳ Working days configuration
    - ⏳ Data date management
 
@@ -163,14 +163,14 @@
    - ⏳ Change tracking
 
 5. **منابع و ظرفیت**
-   - ⏳ Resource assignment
+   - ✅ Resource assignment (`resource.assignment.create` tool — روی مرز `P6ResourceWriteAPI`)
    - ⏳ Capacity planning
    - ⏳ Resource leveling
 
 6. **هزینه و EVM**
-   - ⏳ Cost loading
-   - ⏳ Earned value calculation
-   - ⏳ Performance indices
+   - ✅ Cost loading (EVM از محل baseline، period actuals و expenseها اندازه‌گیری می‌شود)
+   - ✅ Earned value calculation (`evm.summary` — ابزار خواندنی روی `P6EarnedValueReadModelAPI`)
+   - ✅ Performance indices (CPI/SPI در همان پاسخ خوانده می‌شوند)
 
 7. **تحلیل و گزارش**
    - ⏳ Schedule analysis
@@ -187,17 +187,27 @@
 - `src/construction_pm/ai_action_baseline_tools.py` — baseline.capture tool
 - `tests/test_ai_action_baseline_capture_tools.py` — 6 tests
 - `src/construction_pm/ai_action_tool_registry.py` — ثبت همهٔ ابزارها در runtime تولید و Preview
-- `tests/test_ai_action_tool_registry.py` — 4 tests
+- `tests/test_ai_action_tool_registry.py` — 5 tests
+- `src/construction_pm/p6_calendar_assignment_api.py` — مرز دارای احراز هویت برای تخصیص تقویم به فعالیت
+- `tests/test_p6_calendar_assignment_api.py` — 9 tests
+- `src/construction_pm/ai_action_calendar_tools.py` — activity.calendar.assign tool
+- `tests/test_ai_action_calendar_tools.py` — 9 tests
+- `src/construction_pm/ai_action_resource_tools.py` — resource.assignment.create tool
+- `tests/test_ai_action_resource_assignment_tools.py` — 7 tests
+- `src/construction_pm/ai_action_read_tools.py` — evm.summary (ابزار خواندنی بدون Approval)
+- `tests/test_ai_action_evm_read_tools.py` — 15 tests (از جمله مسیر HTTP دستیار)
 
 **اقدامات بعدی:**
 1. ✅ CI verification — GREEN (relationship.create)
 2. ✅ Add activity update/delete tools
 3. ✅ Add relationship update/delete tools
-4. ⏳ Add calendar assignment tools
-5. ⏳ Add resource assignment tools
+4. ✅ Add calendar assignment tool (`activity.calendar.assign`)
+5. ✅ Add resource assignment tool (`resource.assignment.create`)
 6. ✅ Add baseline tools (baseline.capture)
 7. ✅ ثبت همهٔ ابزارها در runtime تولید و Preview (registry)
-7. ⏳ Add EVM query tools
+8. ✅ Add EVM read tool (`evm.summary` — پاسخ خواندنی یک‌مرحله‌ای در دستیار)
+9. ⏳ Add schedule analysis / critical path read tool
+10. ⏳ Add baseline variance read tool (`compare_from_source` already exists)
 
 ### معیار پذیرش Gate 1
 

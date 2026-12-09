@@ -1,0 +1,48 @@
+==============================================================================
+PRO-002 Apply Actuals - the routes over a socket (preview server, 127.0.0.1)
+generated: 2026-12-09 12:42   base: http://127.0.0.1:4182
+branch head: be038583f
+namespace: /api/projects/preview-rps-01/p6/apply-actuals   project: preview-rps-01
+==============================================================================
+1 unauthenticated GET row                    401 code=SESSION_REQUIRED
+2 POST /login role=admin                     303 cookie=True
+3 GET row                                    200 kind=p6_apply_actuals_row contract=p6-apply-actuals.v1
+  data date / planned start                  2026-10-12 / 2026-09-21
+  settings present / revision                True / 1
+  period candidates offered                  0 periods: []
+  help citations the row carries             ['auto_compute', 'data_date', 'dialog', 'job_service', 'privilege', 'procedure']
+4 GET catalogue                              200 kinds=['by_duration_type', 'always'] dates=['per_project', 'shared']
+  branches / limitations                     {'duration_driven': ['Fixed Duration & Units', 'Fixed Duration & Units/Time'], 'units_driven': ['Fixed Units', 'Fixed Units/Time'], 'always_recalculate': 'every activity uses the units-driven branch'} / 7
+5 POST plan                                  200 kind=p6_apply_actuals_plan for 2099-01-01
+  promised rows                              14 activities, totals={'activities_in_window': 0, 'activities_changed': 11, 'activities_started': 0, 'activities_finished': 0, 'applied_actual_units': '0', 'applied_actual_cost': '0'}
+6 POST plan (date as dd/mm/yyyy)             400 code=APPLY_ACTUALS_NEW_DATA_DATE_INVALID
+7 POST plan (revision far ahead)             409 code=APPLY_ACTUALS_SETTINGS_STALE
+7b POST plan (the revision the row reports)  200 kind=p6_apply_actuals_plan
+7c POST plan (revision as text)              400 code=APPLY_ACTUALS_SETTINGS_REVISION_INVALID
+8 POST run                                   409 kind=APPLY_ACTUALS_WINDOW_EMPTY
+  activities the browser reads differently   none (the run was refused or nothing moved)
+9 GET runs?limit=50                          200 kind=p6_apply_actuals_run_list count=0 code=None
+10 GET runs?limit=5000                       400 code=APPLY_ACTUALS_LIMIT_INVALID
+11 GET runs/<unknown id>                     404 code=APPLY_ACTUALS_RUN_NOT_FOUND
+12 POST runs (wrong method for the tail)     405 code=METHOD_NOT_ALLOWED
+13 POST /login role=viewer                   303 cookie=True
+   GET row as viewer                         200 kind=p6_apply_actuals_row
+   POST plan as viewer                       403 code=APPLY_ACTUALS_WRITE_NOT_AUTHORIZED
+   POST run as viewer                        403 code=APPLY_ACTUALS_WRITE_NOT_AUTHORIZED
+14 POST /login role=admin (write session)    303 cookie=True
+15 GET financial-periods                     200 stored=0
+16 POST financial-periods                    200 code=None for 2026-10-01..2026-10-31
+17 GET row (after the period exists)         200 data date=2026-10-12 revision=1 candidates=['2026-10-31']
+18 POST plan (a real window)                 200 kind=p6_apply_actuals_plan in_window=0 changed=11 writes=False
+19 POST run                                  200 kind=p6_apply_actuals_run run_id=aa-6575b3c5fb89a0ebd4b9bc7d
+   the receipt moves the date                2026-10-12 -> 2026-10-31 hash=50b098246e3c1692
+20 GET row (after the run)                   200 data date=2026-10-31 revision=2 candidates=[] last_run=aa-6575b3c5fb89a0ebd4b9bc7d
+21 GET runs?limit=50                         200 count=1 contains the run=True
+22 GET runs/<id>                             200 hash listed=50b098246e3c1692 hash on the receipt=50b098246e3c1692 agree=True
+   activities the browser now reads differently 11 moved: ['A130', 'A140', 'A145', 'A150', 'A155', 'A160']
+   plan equals the rows over HTTP            8 agree, 0 drift (the repository's own revision counter is not compared)
+23 POST run (same window again)              400 code=APPLY_ACTUALS_DATA_DATE_NOT_FORWARD data date still 2026-10-31
+
+==============================================================================
+recorded lines: 38
+==============================================================================

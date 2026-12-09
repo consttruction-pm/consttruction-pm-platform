@@ -284,6 +284,10 @@ _V26_PAGES: dict[str, int] = {
     # carries "Add Projects option", read out of the committed text at p.488 (footer
     # "Page 34 of 49").
     "project.summarize_projects": 488,
+    # "Apply Actuals option … Determines whether the profile will enable users to apply
+    # actuals to activities in a project", read out of the same committed chunk, right
+    # below the Level Resources box (footer "Page 35 of 49").
+    "project.apply_actuals": 489,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -512,6 +516,16 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "project.summarize_projects",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/summarize[/…]",
+    ),
+    # PRO-002: Tools > Apply Actuals is the only place the data date moves through this
+    # family, and it writes activity rows. Both POSTs (plan and run) answer to the same
+    # box, so a profile without "Apply Actuals" cannot even preview a plan it may not
+    # apply; the dialog's reads stay on the ordinary project read.
+    _rule(
+        "apply-actuals",
+        WRITE_METHODS,
+        "project.apply_actuals",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/apply-actuals[/…]",
     ),
 )
 
