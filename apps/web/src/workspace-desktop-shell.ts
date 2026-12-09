@@ -153,6 +153,12 @@ export type DesktopCommand =
   | "view.bottom-usage-spreadsheet"
   | "view.bottom-usage-profile"
   | "view.bottom-none"
+  // Help v26 Ch.9 opens the tracking-layout register with "Choose Enterprise, Tracking, then
+  // choose View, Layout, Open" (printed "Page 3 of 10"), and the same chapter's Save/Save As,
+  // Export and Import rows work inside that one dialog. CUBI keeps the register as a single
+  // View-menu row because it is one window over the served p6-tracking-layout.v1 routes rather
+  // than four commands; the window itself is workspace-tracking-layouts.ts.
+  | "view.tracking-layouts"
   | "view.theme-classic"
   | "view.theme-modern"
   | "view.theme-graphite"
@@ -689,6 +695,10 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "edit.assign.successors": "s", // Help: Alt+E, I, S
   // View (Alt+V)
   "view.fields": "o", // Help: Layout
+  // Help's own chord for the register is Alt+V, O (View, Layout, Open), but this shell spends 'o'
+  // on the Columns row above, so the register takes the next free letter of "laYouts" rather than
+  // stealing a documented row's key.
+  "view.tracking-layouts": "y", // CUBI: Help Ch.9 View, Layout, Open
   "view.filters": "f", // Help: Filter By
   "view.group-sort": "g", // Help: Group and Sort By
   "view.timescale": "m", // Help: Timescale
@@ -1190,6 +1200,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           disabledReason: layoutScopeOk ? undefined : layoutScopeReason,
         },
         separator("view.sep2"),
+        // Help Ch.9's "View, Layout, Open" register: the tracking layouts themselves (their
+        // columns, bars, profile, filters, group-and-sort and timescale) are the object, so this
+        // row opens that window rather than the CUBI activity-layout chooser above, which stores a
+        // presentation snapshot in the layout document.
+        { id: "view.tracking-layouts", label: { en: "Tracking Layouts…", fa: "چیدمان‌های رهگیری…" }, command: "view.tracking-layouts" },
         { id: "view.calendar", label: { en: "Switch calendar display", fa: "تغییر تقویم نمایش" }, command: "admin.calendar" },
         ...WORKSPACE_TOOLBAR_GROUPS.map((group) => ({
           id: `view.toolbar-${group}`,

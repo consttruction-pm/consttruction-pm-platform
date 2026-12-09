@@ -225,6 +225,13 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // "Apply Actuals" option, read out of G57530-01 at chunk 489 of the committed v26 text.
   "tools.apply-actuals": "Help Ch.6 'Apply actuals' (printed Page 16-17 of 61) with the dialog fields in Ch.14 (printed Page 12 of 187); the option that authorizes the write is Admin > Project 'Apply Actuals' (G57530-01, chunk 489)",
   "workspace.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
+  // Help v26 Ch.9 writes the procedure ("Choose Enterprise, Tracking, then choose View, Layout,
+  // Open", printed "Page 3 of 10", with the Display Options route on the same page) and the
+  // chapter's Save As, Export and Import rows work inside that dialog. The traceability set has no
+  // command topic row for it — ENG-WS-TRACKING is the Tracking window's row, not this register's —
+  // so the shell states the divergence instead of citing a page about another surface. The
+  // register's contract is the served p6-tracking-layout.v1 routes.
+  "view.tracking-layouts": "Help Ch.9 names View > Layout > Open for the tracking-layout register but the traceability set records no command topic for it; the register runs on the served p6-tracking-layout.v1 routes",
 });
 
 const TOPIC_BY_ROW = new Map(HELP_REGISTRY.map((entry) => [entry.id, entry.help]));
