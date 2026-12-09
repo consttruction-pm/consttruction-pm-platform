@@ -161,6 +161,9 @@ from ..p6_resource_capacity_repository import (
 )
 from ..p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from ..p6_resource_master_api import P6ResourceAPI
+from ..p6_code_api import P6CodeAPI, P6CodeAssignmentAPI
+from ..p6_code_repository import PostgresP6CodeRepository, P6CodeApplicationService
+from ..p6_code_assignment_repository import PostgresP6CodeAssignmentRepository, P6CodeAssignmentApplicationService
 from ..p6_role_api import P6RoleAPI
 from ..p6_role_details_api import P6RoleDetailsAPI
 from ..p6_role_dictionary_repository import PostgresP6RoleDictionaryRepository
@@ -272,7 +275,9 @@ from ..p6_layout_definition_api import P6LayoutDefinitionAPI
 from ..p6_layout_definition_repository import PostgresP6LayoutRepository
 from ..p6_user_defined_field_values_repository import (
     PostgresP6UserDefinedFieldValueRepository,
+    P6UserDefinedFieldValueApplicationService,
 )
+from ..p6_udf_value_api import P6UserDefinedFieldValueAPI
 from ..p6_user_defined_fields_repository import (
     P6UserDefinedFieldApplicationService,
     PostgresP6UserDefinedFieldRepository,
@@ -721,6 +726,16 @@ class ProductionRuntime:
         field_repository = PostgresP6FieldRegistryRepository(connection)
         layout_repository = PostgresP6LayoutRepository(connection)
         udf_field_repository = PostgresP6UserDefinedFieldRepository(connection)
+        # The UDF value register stores typed activity-level facts validated
+        # against the stored definition. Without this kwarg the router answers
+        # ROUTE_NOT_FOUND for every /p6/udf-values route even though the
+        # Postgres repository, application service and API all exist.
+        udf_value_repository = PostgresP6UserDefinedFieldValueRepository(connection)
+        # The activity-code dictionary and code assignments are persisted
+        # product surfaces. Without these kwargs the router answers
+        # ROUTE_NOT_FOUND for every /p6/codes and /p6/code-assignments route.
+        code_repository = PostgresP6CodeRepository(connection)
+        code_assignment_repository = PostgresP6CodeAssignmentRepository(connection)
         constraint_repository = PostgresConstraintMasterRepository(connection)
         calendar_assignment_repository = PostgresCalendarAssignmentRepository(connection)
         resource_assignment_repository = PostgresP6ResourceAssignmentRepository(connection)
@@ -891,6 +906,18 @@ class ProductionRuntime:
             repository=udf_field_repository,
             transaction_manager=transaction_manager,
         )
+        udf_value_service = P6UserDefinedFieldValueApplicationService(
+            repository=udf_value_repository,
+            definition_repository=udf_field_repository,
+            transaction_manager=transaction_manager,
+        )
+        p6_udf_value_api = P6UserDefinedFieldValueAPI(udf_value_service, policy)
+        code_service = P6CodeApplicationService(code_repository, transaction_manager)
+        code_assignment_service = P6CodeAssignmentApplicationService(
+            code_assignment_repository, transaction_manager
+        )
+        p6_code_api = P6CodeAPI(code_service, policy, data_limits=data_limits_policy)
+        p6_code_assignment_api = P6CodeAssignmentAPI(code_assignment_service, policy)
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.
         calendar_registry_factory = lambda: build_postgres_calendar_registry(
@@ -1376,6 +1403,16 @@ class ProductionRuntime:
                 udf_service=udf_service,
                 authorization_policy=policy,
             ),
+            # UDF values are typed activity-level facts validated against the
+            # stored definition. Without this kwarg every /p6/udf-values route
+            # answers ROUTE_NOT_FOUND even though the Postgres repository,
+            # application service and API all exist.
+            p6_udf_value_api=p6_udf_value_api,
+            # Activity codes and code assignments are persisted product
+            # surfaces. Without these kwargs every /p6/codes and
+            # /p6/code-assignments route answers ROUTE_NOT_FOUND.
+            p6_code_api=p6_code_api,
+            p6_code_assignment_api=p6_code_assignment_api,
             # The formula editor validates against the shared authority and
             # reads/writes persisted columns; both routers stay unreachable in
             # production without these two kwargs.
