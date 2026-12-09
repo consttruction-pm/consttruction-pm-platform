@@ -126,6 +126,7 @@ from ..p6_baseline_repository import (
 from ..p6_baseline_update import P6BaselineUpdateService
 from ..p6_baseline_update_api import P6BaselineUpdateAPI
 from ..p6_calendar_api import P6CalendarAPI
+from ..p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from ..p6_calendar_day_facts_api import P6CalendarDayFactsAPI
 from ..p6_calendar_read_api import P6CalendarReadAPI
 from ..p6_issue_api import P6IssueAPI
@@ -1432,6 +1433,16 @@ class ProductionRuntime:
                     period_service=resource_period_service,
                     resource_repository=resource_repository,
                     authorization_policy=policy,
+                ),
+                calendar_assignment=P6CalendarAssignmentAPI(
+                    assignment_repository=calendar_assignment_repository,
+                    calendar_repository=calendar_master_repository,
+                    snapshot_repository=calendar_snapshot_repository,
+                    activity_repository=activity_repository,
+                    authorization_policy=policy,
+                    # The AI runtime owns the execution transaction; the
+                    # assignment repository commits only outside one.
+                    transaction_manager=None,
                 ),
             ),
             clock=lambda: datetime.now(timezone.utc),

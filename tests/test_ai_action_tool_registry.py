@@ -32,8 +32,17 @@ from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrat
 from construction_pm.application.authorization import default_project_policy
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.calendar_master_repository import (
+    CalendarMaster,
+    SQLiteCalendarAssignmentRepository,
+    SQLiteCalendarMasterRepository,
+)
+from construction_pm.calendar_snapshot_repository import (
+    SQLiteCalendarSnapshotRepository,
+)
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import ActivityOperationStore
+from construction_pm.p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from construction_pm.p6_baseline_activity_repository import (
     SQLiteP6BaselineActivityRepository,
 )
@@ -52,6 +61,7 @@ from construction_pm.p6_resource_assignment_repository import (
 from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
+from construction_pm.scheduling.calendar import WorkingCalendar
 from construction_pm.scheduling.time_duration import DurationUnit
 from construction_pm.wbs_master_repository import (
     SQLiteWBSMasterRepository,
@@ -68,6 +78,7 @@ EXPECTED_TOOLS = {
     "activity.create",
     "activity.update",
     "activity.delete",
+    "activity.calendar.assign",
     "relationship.create",
     "relationship.update",
     "relationship.delete",
@@ -118,6 +129,14 @@ def _seed(conn: sqlite3.Connection) -> None:
             ),
             expected_revision=0,
         )
+    calendars = SQLiteCalendarMasterRepository(conn)
+    master = calendars.save(
+        CalendarMaster(SCOPE, "CAL-1", "1", "working-day", "Project Calendar")
+    )
+    SQLiteCalendarSnapshotRepository(conn).save(
+        master,
+        WorkingCalendar(working_weekdays=frozenset({0, 1, 2, 3, 4})),
+    )
     conn.commit()
 
 
@@ -165,6 +184,14 @@ def setup(tmp_path):
             relationship_repository, policy, activity_repository
         ),
         baseline_capture_api=baseline_capture_api,
+        calendar_assignment=P6CalendarAssignmentAPI(
+            assignment_repository=SQLiteCalendarAssignmentRepository(conn),
+            calendar_repository=SQLiteCalendarMasterRepository(conn),
+            snapshot_repository=SQLiteCalendarSnapshotRepository(conn),
+            activity_repository=activity_repository,
+            authorization_policy=policy,
+            transaction_manager=None,
+        ),
     )
 
     grants = [
@@ -176,7 +203,16 @@ def setup(tmp_path):
             resource_domain="activities",
             operation="delete",
             tool_name="activity.delete",
-        )
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="activities",
+            operation="update",
+            tool_name="activity.calendar.assign",
+        ),
     ]
     store = SQLiteAIActionRuntimeStore(conn)
     runtime = AIActionRuntime(
@@ -226,6 +262,29 @@ def test_assistant_offers_every_registered_command(setup) -> None:
     assert turn.kind == "clarification"
     for tool_name in EXPECTED_TOOLS:
         assert tool_name in turn.message
+
+
+def test_assistant_turn_executes_calendar_assignment(setup) -> None:
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+
+    turn = orchestrator.turn(
+        setup["context"],
+        user_message='/activity.calendar.assign {"activity_id": "A1000", '
+        '"calendar_id": "CAL-1", "calendar_version": "1"}',
+        language="en",
+    )
+
+    assert turn.kind == "action_proposal"
+    proposal_id = turn.proposal.proposal.proposal_id
+    setup["runtime"].decide(setup["context"], proposal_id, approved=True)
+    executed = setup["runtime"].execute(setup["context"], proposal_id)
+
+    assert executed.status == "executed"
+    stored = setup["conn"].execute(
+        "SELECT calendar_id, calendar_version FROM activity_calendar_assignment "
+        "WHERE activity_id = 'A1000'"
+    ).fetchone()
+    assert stored == ("CAL-1", "1")
 
 
 def test_assistant_turn_proposes_and_executes_activity_delete(setup) -> None:
