@@ -490,3 +490,49 @@ tree (cubi-scenario-register-mount.v5, 11/11 pass records). The branch head `648
 commit plus the bundle itself: `git diff --name-only 8a55579eb..648f62059` lists only files under
 `docs/workspace/evidence/scenario-register-mount-2026-12-08/`, so no source, test or built-client
 file moved between the witnessed tree and the merged tree.
+
+
+### SC-14 — the reflection FAQ's answers are printed p.25, not p.24 (citation sweep, 2026-12-10)
+
+**Why this unit existed.** SC-10's row recorded five user-visible strings that cite the page the FAQ answers
+are *not* on, and deferred the correction to its own unit because a Python file must not move under a running
+full-suite gate. This is that unit, on `line2/scenario-citation-sweep-2026-12-10`, branched from
+`origin/main = b05a76455` so it is independent of SC-12/#2358 and SC-13/#2359 and can merge in any order.
+
+**The measured authority.** In `docs/reference/help/engineering-v26/pages.txt` the `Page 24 of 61` footer sits
+at line 15665 and the `Page 25 of 61` footer at line 15718, so **lines 15666-15717 are printed p.25**. Four
+sentences this area quotes are inside that band: the duplicate-resources answer (15690, "The resources will not
+be updated…"), the failed-merge answer (15694, "The system responds with a message that the merge process
+failed, creating the…"), the scheduling-date answer (15698, "Scheduling related date fields are not shown in the
+preview but may be updated upon merging changes"), and the merge-disable list (15682-15687, including "You do
+not have super user privileges to both the source project and the reflection" at 15687 and "The source project
+has been checked out" at 15684). The genuinely-p.24 content stays p.24 and was left alone: the create-hide
+conditions (15651-15658), several reflections per source (15645-15646), and the source-delete rule
+(15648-15649).
+
+**What moved.** Five strings — `scenario_diff.py:356,1009,1111` and `scenario_merge.py:178,1656` — plus the
+comments and docstrings that quote those same sentences (`scenario_diff.py:14,122,247,268`;
+`scenario_merge.py:6,34,43,368,544,735,1783`) and the tests that assert them: `test_scenario_diff.py:317`
+(`assert "G57535-02 p.24" in planned["note"]` → `p.25`), `:11,299,318`, `test_scenario_merge.py:8,387,426,462,635,911`,
+`test_scenario_http_routes.py:385,399,461`. The assertion was moved, never relaxed: the same note field is still
+checked for the same citation shape, only with the page the corpus actually prints. `scenario_merge.py:6` also
+carried a self-inconsistent range ("corpus lines 15671-15703" labelled p.24); it now reads p.25 with the band's
+own bounds 15666-15717.
+
+**Gates measured on `bbf1116f9`.**
+
+| gate | result |
+| --- | --- |
+| `py -3 -m pytest -q tests/test_scenario_diff.py tests/test_scenario_merge.py` | **69 passed / 0 failed** (66.9 s) |
+| `py -3 -m pytest -q tests/test_scenario_http_routes.py` | **12 passed / 0 failed** (75.2 s) |
+| module attribution | `construction_pm.scenario_diff` / `.scenario_merge` resolve to `cubi-line2-sc14\src\…`; the base clone still says p.24, so these greens are only possible on this tree |
+| EOL | all five files remain CRLF, `bareLF = 0`, 33 lines changed, no line-count drift |
+| full backend suite | pending — host census `free=0.9GB heavy=3 chrome=18` against the 2.6 GB threshold; sibling suites are not killed |
+| CI on this PR | **#2361** against `main`: `ConstructionPM CI` and `Client Typecheck` in progress at 03:19 — the result is recorded here when it lands, and a failure that is Vercel/infra only is recorded as such, not attributed to this diff |
+
+**Recorded, not edited — handed to Line 3.** `apps/web/src/workspace-comparisons.ts:67`
+("Help p.24: a scheduling field is recorded but not displayed, so the grid skips it.") and its test
+`apps/web/src/workspace-comparisons.test.ts:89` (`note: "Help p.24: scheduling values are recorded but not
+displayed"`) cite the same 15698 sentence, which is printed **p.25**. That surface arrived with PR #2296 and is
+outside `scenario/*`, so by the blame rule the sweep stops at this line's files; the correction belongs to the
+line that owns Comparisons and is declared here so the matrix row can carry it.
