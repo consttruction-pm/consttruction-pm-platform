@@ -59,7 +59,10 @@ KIND_DATE = "date"
 KIND_BOOLEAN = "boolean"
 
 FILTER_OPERATORS: dict[str, frozenset[str]] = {
-    KIND_TEXT: frozenset({"equals", "not_equals", "in", "not_in"}),
+    # ``contains``/``not_contains`` exist for Edit > Replace, which Help defines over the text a
+    # search found rather than over whole cell values (pages.txt:3030-3032). Equality alone cannot
+    # express that, and a browser-side per-row write loop would bypass this contract's preview.
+    KIND_TEXT: frozenset({"equals", "not_equals", "in", "not_in", "contains", "not_contains"}),
     KIND_ENUM: frozenset({"equals", "not_equals", "in", "not_in"}),
     KIND_DECIMAL: frozenset({
         "equals", "not_equals", "less_than", "less_or_equal", "greater_than", "greater_or_equal",
@@ -72,7 +75,9 @@ FILTER_OPERATORS: dict[str, frozenset[str]] = {
 }
 
 ASSIGNMENT_OPERATORS: dict[str, frozenset[str]] = {
-    KIND_TEXT: frozenset({"set"}),
+    # ``replace_text`` swaps every occurrence of the searched text inside a text field; it is the
+    # write half of Help's Replace (pages.txt:3030-3032) and pairs with the ``contains`` filter.
+    KIND_TEXT: frozenset({"set", "replace_text"}),
     KIND_ENUM: frozenset({"set"}),
     KIND_DECIMAL: frozenset({"set", "add", "subtract"}),
     KIND_INTEGER: frozenset({"set", "add", "subtract"}),
@@ -246,6 +251,10 @@ def _validate_assignment_value(spec: FieldSpec, operator: str, value: object, *,
     a date would reject every legitimate P6 "shift by N days" statement.
     """
     _reject_expression(value, where=where)
+    if operator == "replace_text":
+        # The pair's two halves are checked on their own, so the expression guard reads the text a
+        # user typed rather than the Python repr of the object that carries it.
+        return _validate_replacement(value, where=where)
     if operator in {"add_days", "subtract_days"}:
         return _as_integer(value, where=f"{where}:days")
     return _validate_scalar(spec, value, where=where)
@@ -291,6 +300,11 @@ def _matches(spec: FieldSpec, stored: Any, operator: str, operand: Any) -> bool:
         members = {str(item) if spec.kind in (KIND_TEXT, KIND_ENUM) else item for item in operand}
         result = stored in members if spec.kind not in (KIND_TEXT, KIND_ENUM) else str(stored) in members
         return result if operator == "in" else not result
+    if operator in {"contains", "not_contains"}:
+        # Case-insensitive because the search that produced these rows is case-insensitive:
+        # the grid's haystack is lowercased, so Replace must answer for the same rows.
+        found = str(operand).casefold() in str(stored).casefold()
+        return found if operator == "contains" else not found
     if operator == "equals":
         return stored == operand
     if operator == "not_equals":
@@ -312,6 +326,44 @@ def _matches(spec: FieldSpec, stored: Any, operator: str, operand: Any) -> bool:
     raise GlobalChangeError("GLOBAL_CHANGE_OPERATOR_UNSUPPORTED", 400, f"filter:{operator}")
 
 
+def _replace_text(text: str, find: str, replace: str) -> str:
+    """Swap every case-insensitive occurrence of ``find`` for ``replace``.
+
+    ``str.replace`` cannot do this without lowering the whole cell, and lowering it would rewrite
+    text the user never searched for. The scan keeps the untouched characters exactly as stored.
+    """
+    if not find:
+        return text
+    needle = find.casefold()
+    haystack = text.casefold()
+    parts: list[str] = []
+    cursor = 0
+    while True:
+        hit = haystack.find(needle, cursor)
+        if hit < 0:
+            parts.append(text[cursor:])
+            return "".join(parts)
+        parts.append(text[cursor:hit])
+        parts.append(replace)
+        cursor = hit + len(find)
+
+
+def _validate_replacement(value: object, *, where: str) -> dict[str, str]:
+    """``replace_text`` carries a pair: the text to find and the text to put in its place."""
+    if not isinstance(value, Mapping) or set(value) != {"find", "replace"}:
+        raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, f"{where}:replace_text")
+    parts: dict[str, str] = {}
+    for name in ("find", "replace"):
+        part = value.get(name)
+        if isinstance(part, bool) or not isinstance(part, str):
+            raise GlobalChangeError("GLOBAL_CHANGE_TYPE_MISMATCH", 400, f"{where}:{name}")
+        _reject_expression(part, where=f"{where}:{name}")
+        parts[name] = part
+    if not parts["find"]:
+        raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, f"{where}:find")
+    return parts
+
+
 def _apply_assignment(spec: FieldSpec, operator: str, stored: Any, operand: Any) -> Any:
     if operator == "set":
         return operand
@@ -323,6 +375,12 @@ def _apply_assignment(spec: FieldSpec, operator: str, stored: Any, operand: Any)
             base = 0 if stored is None else int(stored)
             return base + int(operand) if operator == "add" else base - int(operand)
         raise GlobalChangeError("GLOBAL_CHANGE_OPERATOR_UNSUPPORTED", 400, f"assign:{operator}")
+    if operator == "replace_text":
+        # Every occurrence counts, matched the way the search matched, and the characters the
+        # replacement does not touch keep their own casing (pages.txt:3030-3032).
+        if stored is None:
+            return None
+        return _replace_text(str(stored), str(operand["find"]), str(operand["replace"]))
     if operator in {"add_days", "subtract_days"}:
         base = _as_date(stored, where=spec.name)
         days = _as_integer(operand, where=spec.name)
@@ -370,7 +428,14 @@ class ValidatedPlan:
             "action": {
                 "kind": "assign",
                 "assignments": [
-                    {"field": item.field, "operator": item.operator, "value": _serialize(item.spec, item.value)}
+                    # ``replace_text`` carries a find/replace pair, not a value in the field's own
+                    # domain, so running it through the field serializer would store Python's repr
+                    # of the pair and the revalidation on apply would rightly refuse it.
+                    {
+                        "field": item.field,
+                        "operator": item.operator,
+                        "value": item.value if item.operator == "replace_text" else _serialize(item.spec, item.value),
+                    }
                     for item in self.assignments
                 ],
             },
@@ -428,6 +493,16 @@ def validate_plan(payload: object) -> ValidatedPlan:
             continue
         if operator in {"is_true", "is_false"}:
             conditions.append(ValidatedCondition(field, operator, None, spec))
+            continue
+        if operator in {"contains", "not_contains"}:
+            # A blank search term would make every row a hit and Replace a mass rewrite, so the
+            # condition refuses it here instead of letting the preview stand on an empty needle.
+            if "value" not in item:
+                raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, where)
+            text = _validate_scalar(spec, item.get("value"), where=where)
+            if not text.strip():
+                raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, f"{where}:text")
+            conditions.append(ValidatedCondition(field, operator, text, spec))
             continue
         if "value" not in item:
             raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, where)
