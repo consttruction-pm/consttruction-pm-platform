@@ -389,9 +389,9 @@ const ROW_DISPOSITIONS = new Map([
   ["K023", {
     status: "BLOCKED",
     code: "BLOCKED_WRITE_CONTRACT",
-    cite: `${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + ${DISPOSITIONS.reasons} entry dissolve`,
-    why: "The shipped row states the reason: dissolving a WBS band while keeping its activities has no server contract, and CUBI tells the user to move the activities and delete the band instead.",
-    ask: "Approve a dissolve contract, then lift the gate.",
+    cite: `Help v26 pages.txt:2077 (Alt-E, O Dissolve), 2920-2926 (Edit Toolbar: "Deletes the selected activity and joins its predecessor and successor activities with a finish to start relationship", window column Activities), 4779-4783 (command table, path Edit > Dissolve), 11283-11300 (topic: cannot dissolve without a predecessor and a successor; first half of predecessor->dissolved becomes first half of predecessor->each successor, second half unchanged) + ${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract"`,
+    why: "Help's Dissolve is an activity command: it deletes the selected activity and rejoins its predecessor to its successors, and it is only enabled when the activity has both. The product row is disabled and every shipped string describes something else - dissolving a WBS band while keeping its activities (apps/web/src/workspace-desktop-shell.ts:592 and the toolbar title at :1502, apps/web/src/workspace-view.ts:5285, apps/web/src/workspace-toolbar-registry.ts:133) - and the command is scoped to the schedule/wbs windows instead of Activities, so the disabled reason is not the Help behaviour. The earlier wording of this row inherited that product reading and is corrected here against the pages above.",
+    ask: "None for the register text. Lifting the gate needs the atomic dissolve contract written on feat/eng-cb24-dissolve-filldown (draft PR #2352) plus the Activities-window scope and string fixes in the shell; the precondition refusal is Help's own rule, so the row stays BLOCKED_WRITE_CONTRACT until that contract ships.",
   }],
   ["K026", {
     status: "BLOCKED",
