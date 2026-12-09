@@ -3,7 +3,7 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `84902bea0`  
+**Last verified SHA:** `6c942da62`  
 **Date:** 2026-12-09
 
 ---
@@ -26,7 +26,7 @@
 - Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
 - Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
 - Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
-- Stage 1.5 (Product Capabilities): **IN PROGRESS** — relationship.create tool added
+- Stage 1.5 (Product Capabilities): **IN PROGRESS** — ابزارهای activity.create/update/delete و relationship.create/update/delete اضافه شدند
 - Gate 2-6 Audit: **IN PROGRESS**
 
 ---
@@ -146,9 +146,11 @@
 
 2. **فعالیت‌ها و روابط** ✓
    - ✅ Create activity (`activity.create` tool)
-   - ✅ Create relationship FS/SS/FF/SF (`relationship.create` tool — NEW)
-   - ⏳ Update/delete activities
-   - ⏳ Update/delete relationships
+   - ✅ Create relationship FS/SS/FF/SF (`relationship.create` tool)
+   - ✅ Update activity (`activity.update` tool)
+   - ✅ Delete activity (`activity.delete` tool — روی مرز authoritative عملیات فعالیت)
+   - ✅ Update relationship (`relationship.update` tool)
+   - ✅ Delete relationship (`relationship.delete` tool)
 
 3. **تقویم و Data Date**
    - ⏳ Calendar assignment
@@ -176,16 +178,21 @@
    - ⏳ Management reports
 
 **فایل‌های جدید:**
-- `src/construction_pm/ai_action_relationship_tools.py` — relationship.create tool
+- `src/construction_pm/ai_action_relationship_tools.py` — relationship.create/update/delete tools
 - `tests/test_ai_action_relationship_tools.py` — 6 tests
+- `tests/test_ai_action_relationship_update_delete_tools.py` — 10 tests
+- `src/construction_pm/ai_action_activity_tools.py` — activity.create/update/delete tools
+- `tests/test_ai_action_activity_update_tools.py` — 7 tests
+- `tests/test_ai_action_activity_delete_tools.py` — 6 tests
 
 **اقدامات بعدی:**
-1. ✅ CI verification — GREEN (84902bea0, 7206 passed)
-2. Add activity update/delete tools
-3. Add relationship update/delete tools
-3. Add resource assignment tools
-4. Add baseline tools
-5. Add EVM query tools
+1. ✅ CI verification — GREEN (relationship.create)
+2. ✅ Add activity update/delete tools
+3. ✅ Add relationship update/delete tools
+4. ⏳ Add calendar assignment tools
+5. ⏳ Add resource assignment tools
+6. ⏳ Add baseline tools
+7. ⏳ Add EVM query tools
 
 ### معیار پذیرش Gate 1
 
