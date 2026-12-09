@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 from .p6_activity_operations import P6ActivityOperationAPI
 from .p6_relationship_api import P6RelationshipAPI
-from .relationship_master_repository import RelationshipMaster
+from .relationship_master_repository import RelationshipMaster, RelationshipMasterRepository
 from .scheduling.relationships import RelationshipType
 from .backend_p0.transactions import TransactionManager
 
@@ -69,6 +69,7 @@ class ActivityDissolveAPI:
 
     relationship_api: P6RelationshipAPI
     activity_operation_api: P6ActivityOperationAPI
+    relationship_repository: RelationshipMasterRepository
 
     def dissolve(
         self,
@@ -88,7 +89,7 @@ class ActivityDissolveAPI:
             RelationshipPersistenceError: revision conflict or duplicate relationship.
             ActivityOperationError: the delete fails (blocked dependencies, etc.).
         """
-        # Read all relationships involving this activity.
+        # Read all relationships involving this activity from the repository directly.
         predecessors = self._predecessors(scope, activity_id)
         successors = self._successors(scope, activity_id)
 
@@ -121,7 +122,7 @@ class ActivityDissolveAPI:
                 result = self.relationship_api.create(
                     new_rel,
                     auth_context=auth_context,
-                    expected_revision=expected_revision,
+                    expected_revision=0,  # New relationship, not an update.
                 )
                 created_ids.append(result["relationship"]["relationship_id"])
 
@@ -151,7 +152,7 @@ class ActivityDissolveAPI:
         """Relationships where the activity is the successor (predecessor→activity)."""
         return [
             rel
-            for rel in self.relationship_api.list(scope, auth_context=None)
+            for rel in self.relationship_repository.list(scope)
             if rel.successor_id == activity_id
         ]
 
@@ -159,7 +160,7 @@ class ActivityDissolveAPI:
         """Relationships where the activity is the predecessor (activity→successor)."""
         return [
             rel
-            for rel in self.relationship_api.list(scope, auth_context=None)
+            for rel in self.relationship_repository.list(scope)
             if rel.predecessor_id == activity_id
         ]
 
