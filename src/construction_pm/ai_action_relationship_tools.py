@@ -23,7 +23,12 @@ from .application.authorization import AuthorizationContext, AuthorizationPolicy
 from .backend_p0.idempotency import fingerprint
 from .backend_p0.models import BackendScope
 from .p6_relationship_api import P6RelationshipAPI
-from .relationship_master_repository import RelationshipMaster, RelationshipMasterRepository
+from .relationship_master_repository import (
+    RelationshipMaster,
+    RelationshipMasterRepository,
+    SQLiteRelationshipMasterRepository,
+    PostgresRelationshipMasterRepository,
+)
 from .scheduling.relationships import RelationshipType
 from .scheduling.time_duration import DurationUnit
 
@@ -307,14 +312,14 @@ def build_relationship_create_runtime(
     if connection is None or repository_connection is not connection:
         raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_TOOL_TRANSACTION_CONNECTION_MISMATCH")
 
-    if isinstance(relationship_repository, RelationshipMasterRepository):
-        # Check if it's SQLite or Postgres based on connection type
-        if isinstance(connection, sqlite3.Connection):
-            runtime_store = SQLiteAIActionRuntimeStore(connection)
-            idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
-        else:
-            runtime_store = PostgresAIActionRuntimeStore(connection)
-            idempotency_store = PostgresAIActionExecutionIdempotencyStore(connection)
+    if isinstance(relationship_repository, SQLiteRelationshipMasterRepository):
+        if not isinstance(connection, sqlite3.Connection):
+            raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_TOOL_STORAGE_ADAPTER_MISMATCH")
+        runtime_store = SQLiteAIActionRuntimeStore(connection)
+        idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
+    elif isinstance(relationship_repository, PostgresRelationshipMasterRepository):
+        runtime_store = PostgresAIActionRuntimeStore(connection)
+        idempotency_store = PostgresAIActionExecutionIdempotencyStore(connection)
     else:
         raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_TOOL_STORAGE_ADAPTER_UNSUPPORTED")
 
