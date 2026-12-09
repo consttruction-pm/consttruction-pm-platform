@@ -3,7 +3,7 @@
 **تاریخ:** 2026-12-09
 **کار:** افزودن قدم مهاجرت ۴۷ (`identity-account-type-columns`) که ستون‌های `account_type` را به دیتابیسِ مستقر می‌دهد
 **برنچ:** `fix/identity-account-type-migration`
-**PR:** #2314 → `main`
+**PR:** #2316 → `main`
 **مسیر انتخاب‌شده توسط مالک:** «طبق هلپ عمل کن» + migration واقعی + دیپلوی (بدون کاهش قابلیت)
 **شاهد عینی ۵۰۰:** `C:\Users\SAAM FF\cubi-probe-evidence\cb15-503-fix-verification.md` بخش ۱۲
 
