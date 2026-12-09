@@ -30,7 +30,10 @@ from construction_pm.ai_action_tool_registry import (
     ResourceAssignmentDependencies,
     build_ai_action_tools,
 )
-from construction_pm.ai_action_read_tools import EarnedValueReadDependencies
+from construction_pm.ai_action_read_tools import (
+    BaselineVarianceReadDependencies,
+    EarnedValueReadDependencies,
+)
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
@@ -2206,6 +2209,11 @@ def open_preview_runtime(
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     schedule_facts=facts_provider,
+                    baseline_variance=BaselineVarianceReadDependencies(
+                        baseline_update_api=baseline_update_api,
+                        baseline_repository=repositories.baselines,
+                        baseline_activity_repository=repositories.baseline_activities,
+                    ),
                 ),
                 project_plan_tool,
             ),

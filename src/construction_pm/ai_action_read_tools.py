@@ -30,7 +30,17 @@ from .backend_p0.authoritative_schedule_facts import PublishedScheduleFactsProvi
 from .backend_p0.models import BackendScope
 from .p6_baseline_activity_repository import P6BaselineActivityRepository
 from .p6_baseline_repository import P6BaselineRepository
+from .p6_baseline_update_api import P6BaselineUpdateAPI
 from .p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+
+
+@dataclass(frozen=True)
+class BaselineVarianceReadDependencies:
+    """Everything the baseline-variance read tool needs beyond the shared store."""
+
+    baseline_update_api: P6BaselineUpdateAPI
+    baseline_repository: P6BaselineRepository
+    baseline_activity_repository: P6BaselineActivityRepository
 
 
 @dataclass(frozen=True)
@@ -343,8 +353,139 @@ def build_schedule_critical_path_tool(
     )
 
 
+def build_baseline_variance_tool(
+    *,
+    baseline_variance: BaselineVarianceReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a read tool that measures drift of a captured baseline.
+
+    The variance rows come from the same comparison the Update Baselines screen
+    previews, over the stored current values; nothing here re-implements the
+    ``CURRENT_MINUS_BASELINE`` convention.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    baseline_connection = getattr(
+        baseline_variance.baseline_repository, "connection", None
+    )
+    baseline_activity_connection = getattr(
+        baseline_variance.baseline_activity_repository, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or baseline_connection is not connection
+        or baseline_activity_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_BASELINE_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        # Specific codes rather than the generic payload wrapper, so an audited
+        # refusal says what the caller got wrong.
+        if not isinstance(payload, Mapping) or set(payload) - {
+            "baseline_id",
+            "activity_ids",
+        } or "baseline_id" not in payload:
+            raise AIActionRuntimeError("AI_ACTION_BASELINE_PAYLOAD_INVALID")
+        baseline_id = payload["baseline_id"]
+        if not isinstance(baseline_id, str) or not baseline_id.strip():
+            raise AIActionRuntimeError("AI_ACTION_BASELINE_ID_INVALID")
+        validated: dict[str, object] = {"baseline_id": baseline_id.strip()}
+        activity_ids = payload.get("activity_ids")
+        if activity_ids is not None:
+            if not isinstance(activity_ids, (list, tuple)) or not activity_ids or any(
+                not isinstance(value, str) or not value.strip() or value != value.strip()
+                for value in activity_ids
+            ):
+                raise AIActionRuntimeError("AI_ACTION_BASELINE_ACTIVITY_IDS_INVALID")
+            validated["activity_ids"] = list(dict.fromkeys(activity_ids))
+        return validated
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        """Refuse a comparison the authoritative service would refuse."""
+        revision = _revision(context)
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        baseline_id = str(payload["baseline_id"])
+        if baseline_variance.baseline_repository.get(scope, baseline_id) is None:
+            raise AIActionRuntimeError(f"AI_ACTION_BASELINE_NOT_FOUND:{baseline_id}")
+        if not baseline_variance.baseline_activity_repository.list(scope, baseline_id):
+            raise AIActionRuntimeError(
+                f"AI_ACTION_BASELINE_ACTIVITIES_EMPTY:{baseline_id}"
+            )
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        revision = _revision(context)
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_BASELINE_TOOL_SCOPE_MISMATCH")
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        activity_ids = payload.get("activity_ids")
+        return baseline_variance.baseline_update_api.compare(
+            scope,
+            str(payload["baseline_id"]),
+            expected_revision=revision,
+            auth_context=auth,
+            activity_ids=None if activity_ids is None else tuple(activity_ids),
+        )
+
+    return AIActionToolDefinition(
+        tool_name="baseline.variance",
+        action="read",
+        resource_domain="baselines",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read how the project's current stored state drifts from a captured "
+            "baseline: per activity the planned windows, budgeted cost, WBS "
+            "placement and earned-value technique on both sides, plus start and "
+            "finish variance in days and the added, changed, deleted and "
+            "unchanged counts. Variance is current minus baseline, and a one-"
+            "sided activity reports no variance instead of a fabricated zero."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["baseline_id"],
+            "properties": {
+                "baseline_id": {"type": "string", "minLength": 1},
+                "activity_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {"type": "string", "minLength": 1},
+                },
+            },
+        },
+    )
+
+
 __all__ = [
+    "BaselineVarianceReadDependencies",
     "EarnedValueReadDependencies",
+    "build_baseline_variance_tool",
     "build_evm_summary_tool",
     "build_schedule_critical_path_tool",
 ]

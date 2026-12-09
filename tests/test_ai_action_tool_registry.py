@@ -19,6 +19,7 @@ from construction_pm.ai_action_boundary import (
     UserConfiguredAIActionPermissionAdapter,
 )
 from construction_pm.ai_action_read_tools import (
+    BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
 )
 from construction_pm.ai_action_runtime import (
@@ -64,6 +65,7 @@ from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import ActivityOperationStore
 from construction_pm.p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from construction_pm.p6_baseline_activity_repository import (
+    P6BaselineActivity,
     SQLiteP6BaselineActivityRepository,
 )
 from construction_pm.p6_baseline_capture import (
@@ -72,7 +74,14 @@ from construction_pm.p6_baseline_capture import (
     P6BaselineScheduleSnapshot,
 )
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
-from construction_pm.p6_baseline_repository import SQLiteP6BaselineRepository
+from construction_pm.p6_baseline_repository import P6Baseline, SQLiteP6BaselineRepository
+from construction_pm.p6_baseline_update import P6BaselineUpdateService
+from construction_pm.p6_baseline_update_api import P6BaselineUpdateAPI
+from construction_pm.p6_current_activity_value_repository import (
+    P6CurrentActivityApplicationService,
+    P6CurrentActivityValue,
+    SQLiteP6CurrentActivityRepository,
+)
 from construction_pm.p6_earned_value_read_model import P6EarnedValueReadModelService
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from construction_pm.p6_expense_repository import SQLiteP6ExpenseRepository
@@ -118,6 +127,7 @@ EXPECTED_TOOLS = {
     "baseline.capture",
     "evm.summary",
     "schedule.critical_path",
+    "baseline.variance",
 }
 PUBLISHED_AT = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
 
@@ -292,6 +302,21 @@ def setup(tmp_path):
             baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
         ),
         schedule_facts=schedule_facts,
+        baseline_variance=BaselineVarianceReadDependencies(
+            baseline_update_api=P6BaselineUpdateAPI(
+                P6BaselineUpdateService(
+                    repository=SQLiteP6BaselineActivityRepository(conn),
+                    transaction_manager=transaction_manager,
+                    baseline_repository=SQLiteP6BaselineRepository(conn),
+                    current_source=P6CurrentActivityApplicationService(
+                        SQLiteP6CurrentActivityRepository(conn), transaction_manager
+                    ),
+                ),
+                policy,
+            ),
+            baseline_repository=SQLiteP6BaselineRepository(conn),
+            baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
+        ),
     )
 
     grants = [
@@ -331,6 +356,15 @@ def setup(tmp_path):
             operation="read",
             tool_name="schedule.critical_path",
         ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="baselines",
+            operation="read",
+            tool_name="baseline.variance",
+        ),
     ]
     store = SQLiteAIActionRuntimeStore(conn)
     runtime = AIActionRuntime(
@@ -361,7 +395,7 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path"):
+    for read in ("evm.summary", "schedule.critical_path", "baseline.variance"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture"):
@@ -383,6 +417,63 @@ def test_registry_answers_a_critical_path_question_over_one_connection(setup) ->
     assert result["snapshot_id"] == "SNAP-1"
     assert [row["activity_id"] for row in result["critical_path"]] == ["A", "B"]
     assert result["activity_count"] == 3
+
+
+def test_registry_answers_a_baseline_variance_question_over_one_connection(
+    setup,
+) -> None:
+    """The composed deployment measures drift through the baseline-update authority."""
+    conn = setup["conn"]
+    SQLiteP6BaselineRepository(conn).upsert(
+        P6Baseline(
+            SCOPE, "REG-B", "Registered Baseline", "PRIMARY", REVISION,
+            "2026-11-01T10:00:00Z", None,
+        )
+    )
+    SQLiteP6BaselineActivityRepository(conn).save_many(
+        (
+            P6BaselineActivity(
+                SCOPE, "REG-B", "V1", date(2026, 11, 2), date(2026, 11, 6),
+                Decimal("1000"), "USD", "WBS-1", "ACTIVITY_PERCENT_COMPLETE",
+            ),
+            P6BaselineActivity(
+                SCOPE, "REG-B", "V2", date(2026, 11, 9), date(2026, 11, 13),
+                Decimal("500"), "USD", "WBS-1", "ACTIVITY_PERCENT_COMPLETE",
+            ),
+        )
+    )
+    SQLiteP6CurrentActivityRepository(conn).save_many(
+        (
+            P6CurrentActivityValue(
+                scope=SCOPE,
+                activity_id="V1",
+                planned_start=date(2026, 11, 4),
+                planned_finish=date(2026, 11, 8),
+                budgeted_cost=Decimal("1200"),
+                currency="USD",
+                wbs_id="WBS-1",
+            ),
+        )
+    )
+    conn.commit()
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+
+    turn = orchestrator.turn(
+        setup["context"],
+        user_message='/baseline.variance {"baseline_id": "REG-B"}',
+        language="en",
+    )
+
+    assert turn.kind == "answer"
+    assert turn.proposal.proposal.requires_human_approval is False
+    result = dict(turn.proposal.result)
+    assert result["variance_convention"] == "CURRENT_MINUS_BASELINE"
+    assert result["counts"] == {
+        "added": 0, "changed": 1, "deleted": 1, "unchanged": 0, "total": 2,
+    }
+    rows = {row["activity_id"]: row for row in result["rows"]}
+    assert rows["V1"]["start_variance_days"] == 2
+    assert rows["V1"]["budget_variance"] == "200"
 
 
 def test_registry_refuses_an_empty_composition() -> None:

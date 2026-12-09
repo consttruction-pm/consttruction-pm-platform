@@ -34,6 +34,7 @@ from ..ai_action_activity_tools import (
 )
 from ..ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceAssignmentDependencies,
     build_ai_action_tools,
@@ -1257,6 +1258,11 @@ class ProductionRuntime:
                     baseline_activity_repository=baseline_activity_repository,
                 ),
                 schedule_facts=published_schedule_facts,
+                baseline_variance=BaselineVarianceReadDependencies(
+                    baseline_update_api=p6_baseline_update_api,
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
+                ),
             ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,
