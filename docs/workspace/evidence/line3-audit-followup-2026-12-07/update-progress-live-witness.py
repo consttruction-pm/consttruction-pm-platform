@@ -431,7 +431,13 @@ def main() -> int:
         "recalculate_mode": "by_duration_type",
         "expected_settings_revision": after_selected["settings_revision"],
     })
-    print(f"   a reader with the box off can still preview: status {planned_no_box.get('status')}")
+    print(f"   the box-off profile is refused the preview too: status {planned_no_box.get('status')}"
+          f" code {planned_no_box.get('code')}")
+    # The preview is a POST too, so the same box answers it: p.489 governs the whole family, and the
+    # arithmetic is not run for a profile the matrix refused. This is the sentence in the routes
+    # docstring that the client's own hint text repeats (workspace-update-progress.ts:190-199).
+    assert planned_no_box.get("status") == 403, "the box decides the preview as well as the write"
+    assert planned_no_box.get("code") == "PRIVILEGE_DENIED", planned_no_box.get("code")
     reader_app, reader_audit, _, _ = build_app(stores, write=False, read=False)
     denied_read = request(reader_app, "GET", PATH)
     denied_plan = request(reader_app, "POST", f"{PATH}/plan", body=plan_body)
@@ -439,6 +445,33 @@ def main() -> int:
          {"read": brief(denied_read), "plan": brief(denied_plan)})
     print(f"   read as a stranger: status {denied_read.get('status')} code {denied_read.get('code')}")
     print(f"   plan as a stranger: status {denied_plan.get('status')} code {denied_plan.get('code')}")
+    # 14b. which gate actually answered that stranger. plan_body still names revision 1, so 409
+    #      SETTINGS_STALE is the compare-and-set speaking, not an authorization refusal. Send the same
+    #      profile a forward date with no revision named at all: the box is on for it, and the routes
+    #      precedence (tests/test_update_progress_routes.py:403-421, shared with the merged Apply
+    #      Actuals family) says the coarse role is not consulted once the matrix says yes. So this
+    #      preview answers 200 while the read of the same row answers 403, and the record says so
+    #      instead of leaving a 409 to be read as a denial.
+    stranger_open = request(reader_app, "POST", f"{PATH}/plan", body={
+        "new_data_date": "2026-03-15", "scope_mode": "all_highlighted",
+        "recalculate_mode": "by_duration_type",
+    })
+    show("14b. POST /plan with neither read nor write and no revision named",
+         {"status": stranger_open.get("status"), "kind": stranger_open.get("kind"),
+          "counts": stranger_open.get("counts"), "writes": stranger_open.get("writes"),
+          "body": stranger_open})
+    assert denied_read.get("status") == 403, "a stranger cannot read the dialog row"
+    assert denied_plan.get("code") == "UPDATE_PROGRESS_SETTINGS_STALE", denied_plan.get("code")
+    assert stranger_open.get("status") == 200 and stranger_open.get("writes") is False, (
+        f"the box, not the coarse role, owns this family's POSTs: {stranger_open.get('code')}")
+    print(f"   no revision named: status {stranger_open.get('status')} writes {stranger_open.get('writes')}"
+          f" -> the preview is the box's answer, and the write gate is the box, not the role")
+    after_stranger = stored_state(stores)
+    print(f"   stores after the stranger: data date {after_stranger['data_date']} rev {after_stranger['settings_revision']}"
+          f" register {after_stranger['register_rows']}")
+    assert after_stranger["register_rows"] == after_selected["register_rows"], "a preview banks nothing"
+    assert after_stranger["data_date"] == after_selected["data_date"], "and moves no data date"
+    assert after_stranger["settings_revision"] == after_selected["settings_revision"], "and bumps no revision"
     print(f"   audit actions the family wrote (409 and above only): {reader_audit.actions()}")
     print(f"   audit actions on the box-off route: {no_box_audit.actions()}")
     print(f"   module gate calls: {len(administration.modules)}   mutation gate calls: {len(administration.routes)}")

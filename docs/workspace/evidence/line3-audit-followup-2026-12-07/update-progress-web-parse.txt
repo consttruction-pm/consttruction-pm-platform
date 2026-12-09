@@ -1,0 +1,134 @@
+PRO-001 Update Progress - web client witness over the bodies the live witness recorded
+generated: 2026-12-09 23:07 by  UP_BODIES=$UP_BODIES ./node_modules/.bin/tsx docs/workspace/evidence/line3-audit-followup-2026-12-07/update-progress-web-parse.mts   (cwd apps/web)
+repo head: 30306a6ba
+
+bodies: C:/Users/SAAMFF~1/AppData/Local/Temp/up-live-bodies.json
+served contract: p6-update-progress.v1  project: project-1 "Tower A"
+PASS  loadUpdateProgressRow accepts the served row: true
+PASS  row: current data date survives parsing: "2026-01-15"
+PASS  row: settings revision the preview must carry: 1
+PASS  row: settings_present: true
+PASS  row: activity count: 4
+PASS  row: scope choices keep their served labels: ["all_highlighted/All of the highlighted activities","selected/Only the activities that have been selected"]
+PASS  row: recalculate choices keep their served labels: ["by_duration_type/Based on the activity duration type","always/Always recalculate (Fixed Units / Fixed Units & Time)"]
+PASS  row: last_run is absent before anything was applied: null
+PASS  row: help citations are kept, not dropped: ["at_complete_units","dialog","procedure","promise","shortcut","spotlight","toolbar"]
+      help cites: at_complete_units=Ch. Activity Details Units tab: "At Complete Uni  dialog=Ch.14 "Update Progress dialog box", printed "Pag  procedure=Ch.6 "Update progress for spotlighted activities  promise=Ch.6, printed "Page 18 of 61": "P6 Professional   shortcut=Ch.2 shortcut table: Alt-T, U -> Update Progress  spotlight=Ch.6 Progress Spotlight, printed "Page 13 of 61"  toolbar=Ch.3 toolbar table: "Update Progress - Opens the
+PASS  the row was asked for at the served path: "GET /api/projects/project-1/p6/update-progress?project_name=Tower%20A"
+PASS  loadUpdateProgressCatalogue accepts the served catalogue: true
+PASS  catalogue: formulas arrives verbatim: ["actual_start_is_planned_start_when_earlier","remaining_is_early_finish_minus_new_data_date","actual_duration_is_original_minus_remaining","actual_units_is_percent_complete_times_at_complete","remaining_units_follow_...
+PASS  catalogue: limitations arrives verbatim: ["UPDATE_PROGRESS_NEW_DATA_DATE_MISSING","UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD","UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING","UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND","UPDATE_PROGRESS_SCOPE_EMPTY","UPDATE_PROGRESS_O...
+PASS  catalogue: duration_type_branches arrives verbatim: {"duration_driven":["Fixed Duration & Units","Fixed Duration & Units/Time"],"units_driven":["Fixed Units","Fixed Units/Time"],"always_recalculate":"every activity is treated as Fixed Units or Fixed Units/Time"}
+PASS  catalogue: not_implemented arrives verbatim: ["Progress Spotlight curtain (CUBI has no spotlight display state, so the scope is the server-computed window)","Help's \"spotlighting turns off automatic scheduling\" (CUBI's schedule is not in that mode)","Timesheet...
+PASS  catalogue: immutability arrives verbatim: "update_progress_runs has no update and no delete; each Apply is its own row, and every activity it moved owns a progress event in activity_progress_events"
+PASS  catalogue: help arrives verbatim: {"at_complete_units":"Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"","dialog":"Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and ...
+PASS  catalogue: the switch values the family answers: ["by_duration_type","always"]
+PASS  catalogue: the scope values the family answers: ["all_highlighted","selected"]
+      the live witness sent recalculate_mode "always_recalculate" (the sentence key above) and the family refused it with 400 UPDATE_PROGRESS_RECALCULATE_MODE_INVALID; block 11a below is that refusal.
+PASS  counts: accepted: true
+PASS  counts: highlighted: 2
+PASS  counts: facts: 4
+PASS  counts: refused: 2
+PASS  counts: facts_source: "published-schedule-facts"
+PASS  counts asked for the date the window typed: "GET /api/projects/project-1/p6/update-progress/counts?new_data_date=2026-01-31"
+PASS  counts: the bare refusal branch is still read as data: true
+PASS  counts: the refusal's error code is kept, not zero-filled: "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD"
+PASS  counts: the refusal's own detail is kept: {"current_data_date":"2026-01-15","new_data_date":"2026-01-14"}
+      counts is the one answer with no envelope: no kind, no contract_version (block 3/4 of the witness).
+PASS  planUpdateProgress accepts the served plan: true
+PASS  plan: the preview says it wrote nothing: false
+PASS  plan: scope_basis is the server's sentence: "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)"
+PASS  plan: the whole document, field for field: 4 field(s) differ under the declared-shape rule (4 documented: rows[2].before: null vs {} | rows[2].after: null vs {} | rows[3].before: null vs {}, …)
+PASS  plan: an empty snapshot is null, a filled one is the served snapshot: true
+      2/4 served rows carry an empty before-snapshot and reach the window as null; the rest keep every served value of theirs.
+PASS  plan: rows keep their served order and count: ["A100","A200","A300","A400"]
+PASS  plan: each row keeps the scope truth and the arithmetic it was promised: ["A100/true/requested/true/Not Started/Fixed Units/calendar_days/true/RATIO_FROM_UNITS_PERCENT","A200/true/requested/true/Not Started/Fixed Duration & Units/calendar_days/false/RATIO_MISSING","A300/false/UPDATE_PROGRE...
+PASS  plan: the before/after snapshots arrive with their values: ["[null,10,\"2026-01-05\",null,5,\"40\"]","[null,10,\"2026-01-10\",\"2026-01-20\",0,null]","[null,null,null,null,null,null]","[null,null,null,null,null,null]"]
+PASS  plan: the assignment units the Apply will write: ["RA1/0/20/20/8/12"]
+PASS  plan: counts and totals: [{"considered":4,"in_scope":2,"changed":2,"refused":2},{"changed":2,"days_moved":16,"actual_starts_written":2,"actual_finishes_written":1,"remaining_recomputed":2,"units_recomputed":1,"refused":2}]
+PASS  plan: limitation codes and formula names stay the served lists: [["UPDATE_PROGRESS_NEW_DATA_DATE_MISSING","UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD","UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING","UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND","UPDATE_PROGRESS_SCOPE_EMPTY","UPDATE_PROGRESS_...
+PASS  plan: the digest is handed up verbatim: "695b910f9935d2a9cc2ccdf861f7e1a2a676ee9e8577a4c87933ad50a42159ba"
+PASS  the preview was posted to the served path: "/api/projects/project-1/p6/update-progress/plan"
+PASS  the preview body is the witness's own request: {"expected_settings_revision":1,"new_data_date":"2026-01-31","project_name":"Tower A","recalculate_mode":"by_duration_type","scope_mode":"all_highlighted"}
+      2/4 rows carry the served empty snapshot as null and the rest keep every field the server sent; percent_complete reaches the window as the text it prints. checkSnapshotRule above pins that rule. The transport added Content-Type,X-Project-Id,X-Project-Revision,X-Tenant-Id to the same body.
+PASS  runUpdateProgress accepts the served receipt: true
+PASS  receipt: the whole document, field for field: 5 field(s) differ under the declared-shape rule (5 documented: plan.rows[2].before: null vs {} | plan.rows[2].after: null vs {} | plan.rows[3].before: null vs {}, …)
+PASS  receipt: its nested plan keeps the same snapshot rule: true
+      2/4 served rows carry an empty before-snapshot and reach the window as null; the rest keep every served value of theirs.
+PASS  receipt: the harness service records no progress events, and the client repeats that: [[],[]]
+      an empty list here describes the harness service, not the product: block 15 of the witness mounts the service the deployment wires, where the same apply banks one activity_progress_events row per moved id and the receipt names them.
+PASS  receipt: applied counters: {"activities_updated":2,"assignment_units_updated":1,"progress_events_recorded":0,"data_date_moved_to":"2026-01-31","settings_revision":2}
+PASS  receipt: totals the four effects were scored against: {"changed":2,"days_moved":16,"actual_starts_written":2,"actual_finishes_written":1,"remaining_recomputed":2,"units_recomputed":1,"refused":2}
+PASS  receipt: the plan it was written from: 5 field(s) differ under the declared-shape rule (5 documented: rows[2].before: null vs {} | rows[2].after: null vs {} | rows[3].before: null vs {}, …)
+PASS  the nested plan carries no digest of its own, and the client does not invent one: [true,true]
+      the receipt's own content_sha256 is the hashed fact set (witness block 8 recomputed it from the register's columns); the plan nested inside a receipt is not separately hashed on the wire.
+PASS  receipt: its digest is kept verbatim: "2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8"
+PASS  the apply was posted to the served path: "/api/projects/project-1/p6/update-progress/run"
+PASS  the apply posted the same body as the preview: {"expected_settings_revision":1,"new_data_date":"2026-01-31","project_name":"Tower A","recalculate_mode":"by_duration_type","scope_mode":"all_highlighted"}
+PASS  the limit the router takes is the served one: [200,true]
+PASS  the runs register is accepted: true
+PASS  the list was asked for with the clamped limit: "GET /api/projects/project-1/p6/update-progress/runs?limit=200"
+PASS  the register count: 1
+PASS  register rows keep their counters and digest: ["up-4c588fe095492106a5dc6630/4/2/2/2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8"]
+PASS  a register read-back opens: true
+PASS  read-back: the same run id the Apply answered: "up-4c588fe095492106a5dc6630"
+PASS  read-back: the same plan the register banks: 5 field(s) differ under the declared-shape rule (5 documented: rows[2].before: null vs {} | rows[2].after: null vs {} | rows[3].before: null vs {}, …)
+PASS  read-back: the same digest: "2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8"
+PASS  read-back: the banked counters: [4,2,2]
+PASS  read-back: the register's own verification flag: true
+PASS  the write answer carries no verification flag of its own: null
+      the register said verified=true; the client keeps the row's own hash rather than recomputing it, which is the server's job (witness block 8 recomputed it independently).
+PASS  every recalculate choice the row serves is readable as a mode: [true,true]
+PASS  every scope choice the row serves is readable as a mode: [true,true]
+PASS  the catalogue's sentence key is not a mode: null
+PASS  an invented scope is not a mode: null
+PASS  a spent revision is handed up as SETTINGS_STALE: [false,"UPDATE_PROGRESS_SETTINGS_STALE"]
+PASS  a duplicate instant is handed up as RUN_REFUSED: [false,"UPDATE_PROGRESS_RUN_REFUSED"]
+PASS  the Admin box off is handed up as PRIVILEGE_DENIED: [false,"PRIVILEGE_DENIED"]
+PASS  the sentence key sent as a mode is handed up as RECALCULATE_MODE_INVALID: [false,"UPDATE_PROGRESS_RECALCULATE_MODE_INVALID"]
+PASS  a stranger's read is handed up as AUTHORIZATION_DENIED: [false,"AUTHORIZATION_DENIED"]
+PASS  a preview with neither read nor write is refused for its spent revision first: [false,"UPDATE_PROGRESS_SETTINGS_STALE"]
+      both the message_key and the retryable flag come from the served body untouched (client.ts:225-235). spent-revision message_key=error.update_progress.settings_stale duplicate=error.update_progress.run_refused box=error.privilege.denied
+PASS  a preview asked without a revision is read as the plan the box answered: true
+PASS  and the client says plainly that it wrote nothing: false
+PASS  its counts are the served ones: {"considered":4,"in_scope":1,"changed":1,"refused":3}
+PASS  the window posted no revision for it: null
+      block 14 of the witness: with a spent revision the same profile gets 409 UPDATE_PROGRESS_SETTINGS_STALE, so that refusal is the compare-and-set speaking and not an authorization answer; the read of the very same row is the 403 (AUTHORIZATION_DENIED).
+PASS  the window shows the data date the server read: true
+PASS  the window offers the row's own scope labels, escaped as printed: true
+PASS  the window offers the row's own recalculate labels, escaped as printed: true
+      the second recalculate label is "Always recalculate (Fixed Units / Fixed Units & Time)", which is the one carrying the ampersand; the window still offers only the row's own two values.
+PASS  before any preview a writer is shown the apply but cannot press it: [true,true]
+PASS  the preview the window posted carries the row's mode: "always"
+PASS  the preview the window posted never invents the sentence key: false
+PASS  the preview the window posted names the date the witness used: "2026-01-31"
+PASS  a preview the server answered lets a writer press the apply: false
+PASS  the window drew the served totals line, in the served order: "changed: 2 · days moved: 16 · starts: 2 · finishes: 1 · remaining: 2 · units: 1 · refused: 2 · writes: no"
+PASS  the window drew the preview head with the modes the answer carries: "Tower A · New Data Date 2026-01-31 · all_highlighted · always"
+PASS  the window drew the served digest: "695b910f9935d2a9"
+PASS  the window shows the served scope_basis verbatim: "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)"
+PASS  the window drew the served counts line: "Considered: 4 · In the window: 2 · Refused: 2 · Facts: 4 (published-schedule-facts)"
+PASS  a profile without the p.489 box cannot press the apply: [true,true,true]
+PASS  pressing the inert apply asks the transport for nothing: false
+PASS  but it can still preview: true
+PASS  the register tab renders the columns the register stores: ["Requested","Actor","From","To","Scope","Rule","Considered","Changed","Refused","Revision","Digest"]
+PASS  and the served counters under them: true
+PASS  with the digest column the witness recomputed: true
+PASS  each row is addressable by the run id the Apply answered: true
+PASS  and the register says how many runs it has: "1 runs for project-1"
+PASS  opening a register row asks for that id: true
+PASS  and the opened receipt repeats the register's own verification: true
+PASS  with the counters the register stores, not the write's: true
+PASS  naming the activities it moved: true
+PASS  the wired apply names one event per activity it moved: true
+PASS  each event id is the activity and the revision the register read back: true
+      the receipt names A300@3; the witness read the same ids out of activity_progress_events and out of the banked register row (blocks 15 and 8).
+PASS  the command dispatch opens the real dialog, not a placeholder: true
+PASS  the mount is handed the Admin box, not a guess: true
+PASS  Tools carries its own row with the Help shortcut: true
+PASS  and it is no longer the window that stood in for it: false
+PASS  the dialog frame carries the shared modal scope: true
+      27 selectors carry the shared scope in apps/web/styles.css.
+
+111 checks, 0 failed
+ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
