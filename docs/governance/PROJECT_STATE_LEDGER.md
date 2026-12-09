@@ -2203,7 +2203,8 @@ working trees were not edited.
 
 **Branch / base:** `feat/eng-cb18-key-k133`, cut from `main` at `da262d05c`; `origin/main` was merged into
 the branch each time it moved (`2b0cd4160` (main `84902bea0`), `c09ad9f27` (main `614575d3b`),
-`909499d03` (main `ee3caee30`) and `1879156c1` (main `3eafbad8d`)), so the code tree under review is `1879156c1` - CB-18 on top of current main;
+`909499d03` (main `ee3caee30`),
+`1879156c1` (main `3eafbad8d`) and `8af17c94b` (main `f37d1042c`)), so the code tree under review is `8af17c94b` - CB-18 on top of current main;
 the docs commits after it touch no code. Code commit `0186e7a25`, register commit `9a0b1017b`, PR #2311. No force-push, no reset, no deploy,
 no production or Global Administration touch, no automatic login; the witness ran against the local
 full-stack preview started from this worktree (`http://127.0.0.1:4216`, health reports
@@ -2233,20 +2234,20 @@ full-stack preview started from this worktree (`http://127.0.0.1:4216`, health r
   `each F9 chord has exactly one owner, and <Shift>+<F9> is Help's Level Resources`, and "pressing Shift+F9
   opens the Level Resources dialog and asks the host for its catalogue" with `the host is told to read the
   leveling catalogue`; the file is back to 72/72 after restoring.
-- **Operational witness on `1879156c1`:** `apps/web/e2e/level-resources-v26.mjs` scenario S5 sends the chord
+- **Operational witness on `8af17c94b`:** `apps/web/e2e/level-resources-v26.mjs` scenario S5 sends the chord
   as a real CDP key event (`Input.dispatchKeyEvent`, `keyCode 120`, Shift bitmask 8) and requires the dialog
   to open from nothing, titled "Level Resources", with a `/p6/level-resources` catalogue read (measured `4 ->
   5`). **5/5 scenarios pass, 0 exceptions, 0 console errors, 0 API failures**, 64
   tracked API calls (50 `p6/schedule/settings`, 10 `p6/level-resources`, 2
-  `/api/v1/schedule/query`, 2 `p6/leveling-log/by-run/ddc0e7fa...`), `capturedAt 2026-12-09T07:30:52Z`; the leveled run moved no activities and reported no conflicts
-  on this dataset. Web suite **1851 pass / 0 fail** (78.2 s), `node --test
-  preview-server.test.mjs` **16 pass / 0 fail** (0.6 s), `npm run build` exit 0 (`cb18-combined-gates.log`). Two attempts on the merged
+  `/api/v1/schedule/query`, 2 `p6/leveling-log/by-run/305e1bbb...`), `capturedAt 2026-12-09T07:40:10Z`; the leveled run moved no activities and reported no conflicts
+  on this dataset. Web suite **1851 pass / 0 fail** (100.1 s), `node --test
+  preview-server.test.mjs` **16 pass / 0 fail** (1.4 s), `npm run build` exit 0 - all four taken on `8af17c94b` (`cb18-combined-gates.log`). Two attempts on the merged
   tree failed on fixed sleeps under a second line's load (S5 read the dialog reopened by a reload still in
   flight; S3 pressed Run while `busy` was held), so the harness (stabilized in `f75886351`) now waits for the
   settled state with every assertion kept, and those two logs plus `failure-from-earlier-attempt.png` stay in
   the witness directory.
   Witness JSON + five screenshots + logs live outside the repository in
-  `…\ee9c41d79577471e912998db\cb18-witness-1879156c1\`; `apps/web/e2e/artifacts/` is gitignored.
+  `…\ee9c41d79577471e912998db\cb18-witness-8af17c94b\`; `apps/web/e2e/artifacts/` is gitignored.
 - **No in-app Browser panel screenshot, verbatim reason:**
   `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
   viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,
@@ -2309,6 +2310,7 @@ disposition name its evidence basis, so a future run cannot label a probed chord
   `...:schedule:table-gantt` key in `localStorage`). `main` is therefore green in CI and red here without
   CB-18, so the local stop is not this branch's regression; which assertion trips first under this host's
   load is left open, and both stops sit outside the branch's diff.
+  - **Python inputs unchanged by the last merge:** the whole-suite number is carried from `1879156c1`: `git diff --name-only 1879156c1 8af17c94b` is 17 files (`apps/web/e2e/projects-scenario-e2e.mjs`) and no `.py` file and no file under `src/` or `tests/` differs, so the Python inputs of that run are byte-identical to `8af17c94b`.
   - **Full local `pytest`:** **6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on `1879156c1` (`cb18-combined-gates.log`, exit
     0 - the `PYTEST_EXIT=` marker line is missing because the driver script was edited while it was running, and the summary line above reports no failed and no error test) - the whole-suite run on `f1f205431` showed 2 failed / 6809 passed in
     `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword
