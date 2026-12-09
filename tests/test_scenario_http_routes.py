@@ -232,6 +232,156 @@ def test_the_scenario_read_route_names_the_source_link(runtime) -> None:
     assert body["code"] == "SCENARIO_NOT_A_REFLECTION", body
 
 
+def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> None:
+    """p.24 is about the right-click, so the register asks the service instead of guessing.
+
+    The route is a read: it must answer both row shapes p.24 describes, change nothing,
+    and give the same bytes twice, because a menu that journalled its own refusals would
+    turn opening a right-click into an event nobody asked for.
+    """
+
+    owner = _session(runtime, OWNER)
+    reflection_id, activity_id = _reflection(runtime, owner)
+
+    status, menu = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "menu-state"), cookie=owner
+    )
+    assert status == 200, menu
+    assert menu["contract_version"] == "cubi-scenario-menu-state.v1", menu
+    assert menu["kind"] == "scenario_menu_state", menu
+    assert menu["project_id"] == reflection_id, menu
+    assert menu["what_if_status"] is True, menu
+    assert menu["has_source_link"] is True, menu
+    assert menu["source_project_id"] == SOURCE, menu
+    assert menu["link_status"] == "open", menu
+    merge_entry = menu["merge_reflection"]
+    assert merge_entry["visible"] is True and merge_entry["enabled"] is True, merge_entry
+    assert merge_entry["hidden_reason"] == "", merge_entry
+    assert merge_entry["blockers"] == [], merge_entry
+    # The source half of the answer is the row the merge will write, named as the
+    # register sees it, so a checked-out source is visible before the dialog opens.
+    assert merge_entry["source"]["project_id"] == SOURCE, merge_entry
+    assert merge_entry["source"]["status"] != "what_if", merge_entry
+    assert "checkout_state" in merge_entry["source"], merge_entry
+    assert menu["create_reflection"]["visible"] is True, menu
+    assert {item["code"] for item in menu["divergences"]} == {
+        "MENU_HIDE_GROUP_BAND_NODE",
+        "MENU_HIDE_MULTI_PROJECT_SELECTION",
+        "MENU_CREATE_EPS_NODE_SCOPE",
+        "MENU_DISABLE_EXCLUSIVE_OPEN",
+    }, menu["divergences"]
+
+    # The source row's own answer: the entry is hidden there, and hidden with the reason
+    # p.24 gives for a row that is not a reflection.
+    status, source_menu = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "menu-state"), cookie=owner
+    )
+    assert status == 200, source_menu
+    assert source_menu["what_if_status"] is False, source_menu
+    assert source_menu["has_source_link"] is False, source_menu
+    assert source_menu["merge_reflection"]["visible"] is False, source_menu["merge_reflection"]
+    assert (
+        source_menu["merge_reflection"]["hidden_reason"] == "MENU_MERGE_HIDDEN_NOT_REFLECTION"
+    ), source_menu["merge_reflection"]
+
+    # Read-only in every sense the routes can measure: no merge was journaled, the source
+    # value the reflection differs on is still the source's own, and a second call repeats
+    # the first byte for byte.
+    status, history = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "merge/history"), cookie=owner
+    )
+    assert status == 200, history
+    assert history["merges"] == [], history
+    assert _duration(runtime, SOURCE, activity_id) == Decimal("21"), activity_id
+    status, again = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "menu-state"), cookie=owner
+    )
+    assert status == 200, again
+    assert again == menu, "the menu answer moved between two reads, so it is not a pure read"
+
+    # A GET-only route, and no session never reaches the service.
+    status, body = _request(
+        runtime.app, "POST", _scenario_path(reflection_id, "menu-state"), body={}, cookie=owner
+    )
+    assert status == 405, body
+    assert body["code"] == "METHOD_NOT_ALLOWED", body
+    status, body = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "menu-state"), cookie="not-a-session"
+    )
+    assert status == 401, body
+
+
+def test_the_menu_state_route_agrees_with_what_the_routes_actually_do(runtime) -> None:
+    """The menu may never be more permissive than the merge itself (DEC-010).
+
+    Each claim below is checked against the write it predicts rather than against a second
+    copy of the rule: the planner is told the entry is disabled and really is refused, and
+    the create entry is compared with what the create route does for that same session.
+    """
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    planner_id = f"scenario-menu-planner-{reflection_id}"
+    planner_user = DemoUser(
+        planner_id, PLANNER.label_en, PLANNER.label_fa, "planner", PLANNER.roles
+    )
+    runtime.store.add_members(PREVIEW_TENANT_ID, SOURCE, [planner_id])
+    runtime.store.add_members(PREVIEW_TENANT_ID, reflection_id, [planner_id])
+    planner = _session(runtime, planner_user)
+
+    status, menu = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "menu-state"), cookie=planner
+    )
+    assert status == 200, menu
+    entry = menu["merge_reflection"]
+    assert entry["visible"] is True, entry
+    assert entry["enabled"] is False, entry
+    codes = {blocker["code"] for blocker in entry["blockers"]}
+    assert "SCENARIO_SUPERUSER_REQUIRED" in codes, entry["blockers"]
+
+    # The write the menu just described: refused, with the same code.
+    status, refused = _request(
+        runtime.app, "POST", _scenario_path(reflection_id, "merge/preview"), body={}, cookie=planner
+    )
+    assert status == 403, refused
+    assert refused["code"] == "SCENARIO_SUPERUSER_REQUIRED", refused
+
+    # And the create entry agrees with the create route, whichever way that goes: the menu
+    # is read on the row the register would create from, and the write is attempted there.
+    status, planner_source_menu = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "menu-state"), cookie=planner
+    )
+    assert status == 200, planner_source_menu
+    status, created = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={},
+        cookie=planner,
+    )
+    assert (status == 201) is planner_source_menu["create_reflection"]["enabled"], (
+        status,
+        created,
+        planner_source_menu["create_reflection"],
+    )
+    if not planner_source_menu["create_reflection"]["enabled"]:
+        assert planner_source_menu["create_reflection"]["reason_code"] in {
+            "MENU_CREATE_DENIED_ACCOUNT",
+            "MENU_CREATE_DENIED_PRIVILEGE",
+        }, planner_source_menu["create_reflection"]
+
+    # A reflection whose merge already landed is disabled for the owner too, naming the
+    # journal: measured where a merge can be taken without disturbing the source's other
+    # reflections (the service suite, on a real apply) and on screen by S15, because this
+    # module-scoped runtime is shared with the list-route assertions above.
+    status, merged_menu = _request(
+        runtime.app, "GET", _scenario_path(reflection_id, "menu-state"), cookie=owner
+    )
+    assert status == 200, merged_menu
+    assert merged_menu["link_status"] == "open", merged_menu
+    assert merged_menu["merge_reflection"]["enabled"] is True, merged_menu["merge_reflection"]
+
+
 def test_the_create_route_copies_the_source_and_the_list_route_names_it(runtime) -> None:
     """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
 
