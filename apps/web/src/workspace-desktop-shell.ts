@@ -49,6 +49,15 @@ import {
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+import {
+  defaultSummarizeDraft,
+  readSummarizeAction,
+  readSummarizeForm,
+  type SummarizeAction,
+  type SummarizeActionPayload,
+  type SummarizeDialogState,
+  type SummarizeScope,
+} from "./workspace-summarize.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -218,6 +227,14 @@ export type DesktopCommand =
   // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
   // and runs the authoritative leveled calculation through the settings CAS.
   | "dialog.level-resources"
+  // Help v26 (pages.txt:2179-2181) binds Alt-T, Z to Tools > Summarize and gives
+  // the fly-out two children, Alt-T, Z, O and Alt-T, Z, A. All three reach the
+  // same dialog over `p6-summarize.v1`; the two children carry their scope in the
+  // command id the way `view.toolbar-<group>` carries its family, because a plain
+  // `dialog.<name>` command is opened by the shell's router before the host ever
+  // sees it, so a scope written on it could never reach openSummarize.
+  | "dialog.summarize"
+  | `dialog.summarize.${SummarizeScope}`
   // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
   // this deployment implements no publishing endpoint, so the dialog says so.
   | "dialog.publish-announcement"
@@ -400,6 +417,12 @@ export type DesktopShellState = {
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
   levelResources?: LevelResourcesDialogState | null;
+  /**
+   * Tools > Summarize state over the `p6-summarize.v1` catalogue: the scope the
+   * fly-out chose, the "Summarize to WBS Level" draft and the last roll the
+   * register held. The host owns every read and write; the shell renders.
+   */
+  summarize?: SummarizeDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -458,6 +481,15 @@ export type DesktopShellHandlers = {
    * calculation, and the priority-* actions edit the draft's row list.
    */
   onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
+  /**
+   * Tools > Summarize submit or field change. "scope" stores the fly-out choice
+   * the user just moved (Help: which projects the run addresses), "reload"
+   * re-reads the catalogue, "run" rolls up and saves through the contract, and
+   * "close" keeps the draft for the next open without writing anything. The
+   * "Summarize to WBS Level" field carries no action of its own: it is read with
+   * whichever control submits the form.
+   */
+  onSummarize?: (action: SummarizeAction, payload: SummarizeActionPayload) => void;
   /** A dialog is about to be shown; the host uses this to fetch what it renders. */
   onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
@@ -708,6 +740,15 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.apply-actuals": "a", // Help: Alt+T, A
   "tools.update-progress": "u", // Help: Alt+T, U
   "tools.period-performance": "o", // Help: Alt+T, O
+  // Help's hot-key page binds Alt-T, Z to Tools > Summarize and gives that row a
+  // flyout with its own two letters: Alt-T, Z, O for Open Projects and Alt-T, Z,
+  // A for All Projects (pages.txt:2179-2181, and the same three targets in the
+  // Tools toolbar table at pages.txt:5855-5882). 'z' is unused at the Tools
+  // popup level, and a submenu gets its own letter space, so the children can
+  // keep Help's letters without clashing with Alt-T, O above.
+  "tools.summarize": "z", // Help: Alt-T, Z Summarize
+  "tools.summarize.open-projects": "o", // Help: Alt-T, Z, O Summarize Open Projects
+  "tools.summarize.all-projects": "a", // Help: Alt-T, Z, A Summarize All Projects
   "tools.monitor-thresholds": "m", // Help: Alt+T, M
   "tools.issue-navigation": "i", // Help: Alt+T, I
   // Help's hot-key page binds Alt-T, G to Tools > Global Change; the letter sits under the
@@ -1290,6 +1331,23 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
+        // Help v26 (pages.txt:2179-2181 and the Tools toolbar table at
+        // pages.txt:5855-5882) gives Tools > Summarize a hot key of its own,
+        // Alt-T, Z, and a fly-out whose two children name the project set the
+        // roll-up addresses: Open Projects and All Projects. The row carries the
+        // default command and the children carry theirs, which is how the Reports
+        // and Publish fly-outs above already express a target; the dialog behind
+        // all three is one surface over the `p6-summarize.v1` catalogue and its
+        // Scope control shows whichever row opened it.
+        {
+          id: "tools.summarize",
+          label: { en: "Summarize…", fa: "خلاصه‌سازی…" },
+          command: "dialog.summarize",
+          submenu: [
+            { id: "tools.summarize.open-projects", label: { en: "Open Projects", fa: "پروژه‌های باز" }, command: "dialog.summarize.open_projects" },
+            { id: "tools.summarize.all-projects", label: { en: "All Projects", fa: "همهٔ پروژه‌ها" }, command: "dialog.summarize.all_projects" },
+          ],
+        },
         // Help v26 Ch.11: Tools > Global Change. The register's own read of the catalogue
         // decides which fields, operators and audiences the window offers, and a member
         // without project.run_global_change sees the writes disabled with that privilege
@@ -1548,8 +1606,14 @@ function renderSubmenuItem(item: DesktopMenuItem, locale: string): string {
   const icon = desktopMenuIcon(item.id);
   const label = pick(item.label, locale);
   const access = item.accessKey ? ` data-desktop-item-access="${escapeHtml(item.accessKey)}"` : "";
+  // A fly-out is normally just a folder of rows, but Help has one row that is
+  // both: Tools > Summarize answers Alt-T, Z with its own dialog and its
+  // children answer Alt-T, Z, O / Alt-T, Z, A. Declaring the row's command in
+  // the markup is what lets the chord path run it (see runDesktopCommand); the
+  // pointer keeps expanding the fly-out, so nothing about the other menus moves.
+  const command = item.command ? ` data-desktop-command="${escapeHtml(item.command)}"` : "";
   return `<div class="cp-menubar-submenu" data-desktop-submenu="${escapeHtml(item.id)}">
-    <button type="button" role="menuitem" aria-haspopup="true" aria-expanded="false" class="cp-menubar-item cp-menubar-submenu-trigger" data-desktop-submenu-trigger="${escapeHtml(item.id)}"${access}>
+    <button type="button" role="menuitem" aria-haspopup="true" aria-expanded="false" class="cp-menubar-item cp-menubar-submenu-trigger" data-desktop-submenu-trigger="${escapeHtml(item.id)}"${command}${access}>
       <span class="cp-menubar-item-check" aria-hidden="true"></span>
       <span class="cp-menubar-item-icon" aria-hidden="true">${icon ? workspaceIcon(icon) : ""}</span>
       <span class="cp-menubar-item-label">${escapeHtml(label)}</span>
@@ -1982,6 +2046,7 @@ export function renderDesktopShell(
     reportGroups: state.reportGroups ?? null,
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
+    summarize: state.summarize ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -2147,7 +2212,12 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources" | "publish-announcement";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources"
+  // Help v26 pages.txt:2179-2181: Tools > Summarize (Alt-T, Z, with the fly-out's
+  // Alt-T, Z, O and Alt-T, Z, A). One dialog serves all three chords; the scope
+  // the row names is stored on the state before it opens.
+  | "summarize"
+  | "publish-announcement";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2442,6 +2512,12 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-groups": return "report-groups";
     case "dialog.report-batches": return "report-batches";
     case "dialog.level-resources": return "level-resources";
+    // Tools > Summarize's bare row (Alt-T, Z, and the toolbar icon) opens the
+    // dialog. Help's two fly-out children deliberately fall through to
+    // handlers.onCommand instead: they address the same dialog with a different
+    // project set, and that scope is host state chosen before the catalogue is
+    // read, so mapping them to a second dialog name would be a fiction.
+    case "dialog.summarize": return "summarize";
     case "dialog.publish-announcement": return "publish-announcement";
     default: return null;
   }
@@ -2451,6 +2527,63 @@ function commandForTarget(target: HTMLElement): { command?: string; window?: str
   const command = target.closest<HTMLElement>("[data-desktop-command]")?.dataset.desktopCommand;
   const windowKey = target.closest<HTMLElement>("[data-desktop-window]")?.dataset.desktopWindow;
   return { command, window: windowKey };
+}
+
+/**
+ * Run one menu row's target: its dialog, window or command, in that order.
+ *
+ * Extracted from the click router so the hot-key path can use the very same
+ * activation. Help's menu rows are reached three ways - pointer, the toolbar
+ * icon and the Alt chord - and those routes must not be able to disagree about
+ * what a row does. A row that is both a fly-out and a command (Tools > Summarize
+ * in pages.txt:2179-2181) needs exactly that single route: the chord runs the
+ * row's own dialog while the pointer still opens its children.
+ */
+function runDesktopCommand(host: HTMLElement, runtime: ShellRuntime, target: HTMLElement): void {
+  if (target.hasAttribute("disabled")) return;
+  const { command, window: windowKey } = commandForTarget(target);
+  closeMenus(host);
+  if (command === "help.context") { openContextHelp(host, runtime.state); return; }
+  if (command === "help.shortcuts") { openDialog(host, "shortcuts"); return; }
+  if (command === "help.about") { openDialog(host, "about"); return; }
+  const dialogName = command ? dialogNameForCommand(command) : null;
+  if (dialogName) { openDialog(host, dialogName); return; }
+  if (windowKey) { runtime.handlers.onWindowOpen(windowKey as WorkspaceMenuKey); return; }
+  if (command) runtime.handlers.onCommand(command as DesktopCommand);
+}
+
+/**
+ * Help's third fly-out letter, read from the open Summarize dialog.
+ *
+ * Alt-T, Z opens Tools > Summarize and Alt-T, Z, O / Alt-T, Z, A are its Open
+ * Projects and All Projects choices (pages.txt:2179-2181). The dialog is modal,
+ * so the menus are already closed when the third letter arrives; the two scope
+ * controls carry their fly-out letters in `data-summarize-scope-key`, and the
+ * letter resolves to the scoped command the row itself carries. A bare letter is
+ * only claimed when it names one of those controls and the focus is not a field
+ * the user is typing in, so nothing else about a modal dialog changes.
+ */
+function summarizeScopeLetterCommand(host: HTMLElement, event: KeyboardEvent): DesktopCommand | null {
+  const key = event.key;
+  if (key.length !== 1 || !/\S/.test(key)) return null;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return null;
+  const dialog = host.querySelector<HTMLElement>('dialog[data-desktop-dialog="summarize"]');
+  if (!dialog || !dialog.hasAttribute("open")) return null;
+  const letter = key.toLowerCase();
+  const control = dialog.querySelector<HTMLElement>(`[data-summarize-scope-key="${letter}"]`);
+  const scope = control?.dataset.summarizeScope;
+  if (!summarizeScopeIsKnown(scope)) return null;
+  const focused = event.target as HTMLElement | null;
+  const typing = focused?.closest?.(
+    "input[type=text], input[type=number], input[type=search], input:not([type]), textarea, select, [contenteditable=true]",
+  );
+  if (typing) return null;
+  return `dialog.summarize.${scope}` as DesktopCommand;
+}
+
+/** The scope half of the contract, checked against the parsed vocabulary. */
+function summarizeScopeIsKnown(scope: string | undefined): scope is SummarizeScope {
+  return scope === "open_projects" || scope === "all_projects";
 }
 
 function isFullscreen(): boolean {
@@ -2967,16 +3100,7 @@ function bindHost(host: HTMLElement): void {
     }
     const commandTarget = target.closest<HTMLElement>("[data-desktop-command], [data-desktop-window]");
     if (commandTarget) {
-      if (commandTarget.hasAttribute("disabled")) return;
-      const { command, window: windowKey } = commandForTarget(target);
-      closeMenus(host);
-      if (command === "help.context") { openContextHelp(host, runtime.state); return; }
-      if (command === "help.shortcuts") { openDialog(host, "shortcuts"); return; }
-      if (command === "help.about") { openDialog(host, "about"); return; }
-      const dialogName = command ? dialogNameForCommand(command) : null;
-      if (dialogName) { openDialog(host, dialogName); return; }
-      if (windowKey) { runtime.handlers.onWindowOpen(windowKey as WorkspaceMenuKey); return; }
-      if (command) runtime.handlers.onCommand(command as DesktopCommand);
+      runDesktopCommand(host, runtime, commandTarget);
       return;
     }
     if (host.contains(target)) closeMenus(host);
@@ -3029,6 +3153,22 @@ function bindHost(host: HTMLElement): void {
         updateFilterPreview(host, dialog);
         return;
       }
+    }
+    // Tools > Summarize: moving the scope radio is Help's fly-out choice, so the
+    // dialog re-renders with the scope the user just picked rather than keeping
+    // it hidden until a button is pressed. The table and the projects the run
+    // addresses both follow this control.
+    if (target instanceof HTMLInputElement && target.name === "summarizeScope") {
+      const summarizeDialog = target.closest<HTMLDialogElement>('dialog[data-desktop-dialog="summarize"]');
+      const runtime = summarizeDialog ? runtimeByHost.get(host) : null;
+      if (summarizeDialog && runtime) {
+        const previous = runtime.state.summarize ?? null;
+        const data = new FormData(summarizeDialog.querySelector<HTMLFormElement>("[data-dialog-form]") ?? undefined);
+        data.set("summarizeScope", target.value);
+        const draft = readSummarizeForm(data, previous?.draft ?? defaultSummarizeDraft(previous?.catalogue ?? null));
+        runtime.handlers.onSummarize?.("scope", { draft, scope: draft.scope });
+      }
+      return;
     }
     if (!(target instanceof HTMLSelectElement)) return;
     if (!target.matches("[data-workspace-language]")) return;
@@ -3154,6 +3294,24 @@ function bindHost(host: HTMLElement): void {
         action === "run" ? "run" : "reload",
         { draft },
       );
+      return;
+    }
+    // Tools > Summarize owns the summarize contract, not the layout patch: Run
+    // rolls the values up and saves them through the POST (Help's "saves the new
+    // summary values to the project database", pages.txt:23396-23420), Reload
+    // re-reads the catalogue, and the scope radio and "Summarize to WBS Level"
+    // field report the control the user just moved so the reopened dialog shows
+    // the choice that was made rather than the one the catalogue opened with.
+    if (dialogName === "summarize") {
+      const previous = runtime?.state.summarize ?? null;
+      const draft = readSummarizeForm(
+        data,
+        previous?.draft ?? defaultSummarizeDraft(previous?.catalogue ?? null),
+      );
+      runtime?.handlers.onSummarize?.(readSummarizeAction(data.get("summarizeAction")), {
+        draft,
+        scope: draft.scope,
+      });
       return;
     }
     if (dialogName === "report-groups") {
@@ -3285,6 +3443,19 @@ function bindHost(host: HTMLElement): void {
     }
 
     if (event.key === "Escape") return;
+    // Help's Tools > Summarize is documented with a three-key sequence on a row
+    // that is also a command (pages.txt:2179-2181): Alt-T, Z opens the dialog and
+    // Alt-T, Z, O / Alt-T, Z, A are its fly-out's two scopes. The dialog is modal,
+    // so by the third key the menus are closed and this guard would end the
+    // sequence; the fly-out's letters therefore live on the dialog's own scope
+    // controls, and this is the only bare letter allowed to reach a command while
+    // a dialog owns the keyboard. Text fields keep whatever is typed into them.
+    const scoped = summarizeScopeLetterCommand(host, event);
+    if (scoped) {
+      event.preventDefault();
+      runtime.handlers.onCommand(scoped);
+      return;
+    }
     // A modal dialog owns the keyboard while it is open; application commands
     // must not fire behind it.
     if (host.querySelector("dialog[open]")) return;
@@ -3406,6 +3577,18 @@ function bindHost(host: HTMLElement): void {
       const keyed = items.find((item) => item.dataset.desktopItemAccess === letter);
       if (keyed) {
         event.preventDefault();
+        // A fly-out row that also declares a command answers its own two-key
+        // chord with that command (Help: Alt-T, Z opens Tools > Summarize) while
+        // the pointer still gets the children by expanding it; the three-key
+        // letters of the fly-out keep selecting the scoped rows.
+        const flyoutDefault = keyed.dataset.desktopSubmenuTrigger
+          ? keyed.dataset.desktopCommand
+          : undefined;
+        if (flyoutDefault) {
+          const runtime = runtimeByHost.get(host);
+          if (runtime) runDesktopCommand(host, runtime, keyed);
+          return;
+        }
         keyed.click();
         return;
       }
