@@ -181,13 +181,27 @@ def build_relationship_create_tool(
                 raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_ACTIVITY_INVALID")
 
     def execute(
-        proposal: Any,
         payload: Mapping[str, object],
-        context: AIActionRuntimeContext,
-        auth: AuthorizationContext,
+        proposal: Any,
         idempotency_key: str,
+        context: AIActionRuntimeContext,
     ) -> dict[str, Any]:
         validated = validate_payload(payload)
+
+        context.validate()
+        try:
+            revision = int(context.project_revision_id, 10)
+        except (TypeError, ValueError) as exc:
+            raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_PROJECT_REVISION_INVALID") from exc
+        if revision < 0 or str(revision) != context.project_revision_id:
+            raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_PROJECT_REVISION_INVALID")
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_RELATIONSHIP_TOOL_SCOPE_MISMATCH")
 
         request_fingerprint = fingerprint({
             "operation": "relationship.create",
@@ -200,7 +214,7 @@ def build_relationship_create_tool(
         scope = BackendScope(
             tenant_id=context.tenant_id,
             project_id=context.project_id,
-            project_revision=int(context.project_revision_id),
+            project_revision=revision,
         )
         relationship = RelationshipMaster(
             scope=scope,
@@ -210,6 +224,12 @@ def build_relationship_create_tool(
             relationship_type=RelationshipType(validated["relationship_type"]),
             lag_value=Decimal(validated["lag_value"]),
             lag_unit=DurationUnit(validated["lag_unit"]),
+        )
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
         )
 
         return idempotency_store.execute(
