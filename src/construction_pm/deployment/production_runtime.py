@@ -38,6 +38,7 @@ from ..ai_action_tool_registry import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceAssignmentDependencies,
+    ResourceCapacityReadDependencies,
     WBSReadDependencies,
     build_ai_action_tools,
 )
@@ -1512,6 +1513,11 @@ class ProductionRuntime:
                     baseline_activity_repository=baseline_activity_repository,
                 ),
                 wbs_read=WBSReadDependencies(wbs_api=wbs_api),
+                resource_capacity_read=ResourceCapacityReadDependencies(
+                    capacity_read_api=P6ResourceCapacityReadAPI(
+                        resource_capacity_service, policy
+                    ),
+                ),
             ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,

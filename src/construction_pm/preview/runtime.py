@@ -33,6 +33,7 @@ from construction_pm.ai_action_tool_registry import (
 from construction_pm.ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
+    ResourceCapacityReadDependencies,
     WBSReadDependencies,
 )
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
@@ -2223,6 +2224,12 @@ def open_preview_runtime(
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     wbs_read=WBSReadDependencies(wbs_api=wbs_api),
+                    resource_capacity_read=ResourceCapacityReadDependencies(
+                        capacity_read_api=P6ResourceCapacityReadAPI(
+                            repositories.capacity_service,
+                            policy,
+                        ),
+                    ),
                 ),
                 project_plan_tool,
             ),
