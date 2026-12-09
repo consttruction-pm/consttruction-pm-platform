@@ -9,6 +9,11 @@
  * and the merge dialog must present the server's preview grid with the honest
  * disabled controls (.xer backup, Delete/Replace). Nothing is mocked.
  *
+ * S4b drives the dialog's own controls through the real page — Select All / Clear
+ * All, the per-activity Merge checkbox, the group-by switch and the Display menu —
+ * so DEC-011's page-mounting half is witnessed rather than claimed, and S5 applies
+ * from the state S4b leaves behind.
+ *
  * S7 needs a row the register classifies as Shared, and the preview seeds no such
  * build (its reference bundle projects stay personal), so the probe stages one
  * into its own temporary database through e2e/stage-shared-reference.py — the
@@ -237,6 +242,30 @@ const dialogState = `(() => {
     groupBy: radios("group-by"),
     gridRows: [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) =>
       [...row.querySelectorAll("th,td")].map((cell) => (cell.textContent || "").trim())),
+    // S4b reads the grid's grouping and the Merge column itself: which activity each
+    // group is keyed by, and which marks exist, are checked and are disabled.
+    gridKeys: [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) => row.dataset.scenarioRow ?? null),
+    marks: [...form.querySelectorAll("[data-scenario-mark]")].map((input) => ({
+      activityId: input.dataset.scenarioMark ?? null,
+      checked: input.checked,
+      disabled: input.disabled,
+    })),
+    actions: {
+      selectAll: {
+        disabled: form.querySelector('[data-scenario-action="select-all"]')?.disabled ?? null,
+        text: form.querySelector('[data-scenario-action="select-all"]')?.textContent?.trim() ?? null,
+      },
+      clearAll: {
+        disabled: form.querySelector('[data-scenario-action="clear-all"]')?.disabled ?? null,
+        text: form.querySelector('[data-scenario-action="clear-all"]')?.textContent?.trim() ?? null,
+      },
+    },
+    display: {
+      label: (dialog.querySelector(".cp-scenario-display span")?.textContent || "").trim(),
+      aria: dialog.querySelector("[data-scenario-display]")?.getAttribute("aria-label") ?? null,
+      value: dialog.querySelector("[data-scenario-display]")?.value ?? null,
+      options: [...(dialog.querySelectorAll("[data-scenario-display] option") ?? [])].map((option) => option.textContent.trim()),
+    },
     gridEmpty: Boolean(dialog.querySelector(".cp-scenario-grid-empty")),
     xer: {
       disabled: Boolean(form.querySelector(".cp-scenario-prior-option.is-disabled input[disabled]")),
@@ -290,13 +319,16 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v2",
+      contract: "cubi-scenario-register-mount.v3",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
       // v2 adds S7's staged shared reference fixture: the project row and its
       // cubi_reference_project registry row are written into this runtime's own
       // temporary database through the product's store and SQLite journal.
+      // v3 adds S4b, which drives the dialog's own controls — Select/Clear All, the
+      // per-activity Merge mark, the group-by switch, the Display select and the
+      // Merge-enabled invariant — through the real page, not only the unit tests.
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
       },
@@ -440,6 +472,107 @@ async function main() {
         `after-merging radios: ${JSON.stringify(state.afterMerging)}`);
       await capture(page, "s4-merge-dialog");
       return { merge: state.merge, gridRowCount: state.gridRows.length - 1, xer: state.xer };
+    });
+
+    await scenario("S4b", "the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch", async () => {
+      // The dialog's state machine is unit-tested; this is the same machine driven
+      // through the real page, because the acceptance gate for this line is a
+      // browser witness and not a test count (DEC-011's remaining half).
+      const read = () => page.evaluate(dialogState);
+      const clickAction = async (action) => {
+        const clicked = await page.evaluate(`(() => {
+          const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-action="${action}"]');
+          if (!button || button.disabled) return false;
+          button.click();
+          return true;
+        })()`);
+        assert(clicked, `${action} was not clickable`);
+        await sleep(400);
+        return read();
+      };
+      const toggleMark = async (activityId) => {
+        const toggled = await page.evaluate(`(() => {
+          const input = document.querySelector('[data-scenario-merge-dialog] [data-scenario-mark=${JSON.stringify(activityId)}]');
+          if (!input || input.disabled) return false;
+          input.click();
+          return true;
+        })()`);
+        assert(toggled, `mark for ${activityId} was not clickable`);
+        await sleep(400);
+        return read();
+      };
+      const setGroupBy = async (value) => {
+        const switched = await page.evaluate(`(() => {
+          const input = document.querySelector('[data-scenario-merge-dialog] input[name="group-by"][value="${value}"]');
+          if (!input || input.disabled) return false;
+          input.click();
+          return true;
+        })()`);
+        assert(switched, `group-by ${value} was not selectable`);
+        await sleep(400);
+        return read();
+      };
+
+      const initial = await read();
+      assert(initial.marks.length >= 1, `the grid carries no Merge checkboxes: ${JSON.stringify(initial.marks)}`);
+      assert(initial.marks.every((mark) => mark.checked && !mark.disabled),
+        `Help p.21 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
+      assert(initial.merge.disabled === false, "Merge Changes must be enabled while activities are marked");
+      assert(initial.actions.selectAll.disabled === false && initial.actions.clearAll.disabled === false,
+        `Select/Clear All availability: ${JSON.stringify(initial.actions)}`);
+      assert(initial.actions.selectAll.text === "Select All" && initial.actions.clearAll.text === "Clear All",
+        `grid action labels: ${JSON.stringify(initial.actions)}`);
+      // Help p.113 renders the pair as "Display: Reflection Differences": the span
+      // carries the sentence's colon, the select's accessible name is the bare label.
+      assert(initial.display.label === "Display:" && initial.display.aria === "Display"
+        && initial.display.value === "Reflection Differences",
+        `Display menu: ${JSON.stringify(initial.display)}`);
+      assert(initial.display.options.length === 1 && initial.display.options[0] === "Reflection Differences",
+        `Display options: ${JSON.stringify(initial.display.options)}`);
+
+      const cleared = await clickAction("clear-all");
+      assert(cleared.marks.every((mark) => !mark.checked), `Clear All left marks checked: ${JSON.stringify(cleared.marks)}`);
+      assert(cleared.merge.disabled === true,
+        "Merge Changes must go disabled while nothing is marked, mirroring the server's SCENARIO_SELECTION_EMPTY");
+
+      const selected = await clickAction("select-all");
+      assert(selected.marks.every((mark) => mark.checked), `Select All did not re-mark every activity: ${JSON.stringify(selected.marks)}`);
+      assert(selected.merge.disabled === false, "Merge Changes must return once something is marked");
+
+      const target = initial.marks[0].activityId;
+      const unmarked = await toggleMark(target);
+      assert(unmarked.marks.find((mark) => mark.activityId === target)?.checked === false,
+        `the individual mark for ${target} stayed checked: ${JSON.stringify(unmarked.marks)}`);
+      assert(unmarked.merge.disabled === (unmarked.marks.every((mark) => !mark.checked)),
+        `Merge enabled/disabled must follow the mark set exactly: ${JSON.stringify(unmarked.marks)} / ${JSON.stringify(unmarked.merge)}`);
+      const remarked = await toggleMark(target);
+      assert(remarked.marks.every((mark) => mark.checked) && remarked.merge.disabled === false,
+        `re-marking ${target} did not restore the default: ${JSON.stringify(remarked.marks)}`);
+
+      const byActivity = await read();
+      const bySubject = await setGroupBy("subject_area");
+      assert(bySubject.groupBy.find((radio) => radio.value === "subject_area")?.checked === true,
+        `the subject-area radio did not take: ${JSON.stringify(bySubject.groupBy)}`);
+      assert(bySubject.gridKeys[0] && bySubject.gridKeys[0] !== byActivity.gridKeys[0],
+        `grouping did not change the grid keys: ${JSON.stringify(byActivity.gridKeys)} -> ${JSON.stringify(bySubject.gridKeys)}`);
+      // Regrouping is a presentation change: the draft is keyed by activity, so the
+      // same marks must survive it.
+      assert(JSON.stringify(bySubject.marks) === JSON.stringify(byActivity.marks),
+        `the marks changed when the grouping changed: ${JSON.stringify(byActivity.marks)} -> ${JSON.stringify(bySubject.marks)}`);
+      const backToActivity = await setGroupBy("activity");
+      assert(JSON.stringify(backToActivity.gridKeys) === JSON.stringify(byActivity.gridKeys),
+        `switching back did not restore the activity grouping: ${JSON.stringify(backToActivity.gridKeys)}`);
+      assert(backToActivity.marks.every((mark) => mark.checked) && backToActivity.merge.disabled === false,
+        "the dialog must end where S5 needs it: everything marked, Merge enabled");
+      await capture(page, "s4b-dialog-controls");
+      return {
+        marks: initial.marks,
+        afterClearAll: cleared.marks.map((mark) => mark.checked),
+        afterToggle: unmarked.marks.map((mark) => mark.checked),
+        mergeDisabledWhenEmpty: cleared.merge.disabled,
+        gridKeys: { activity: byActivity.gridKeys, subjectArea: bySubject.gridKeys },
+        display: initial.display,
+      };
     });
 
     await scenario("S5", "Merge Changes applies the marked changes to the source project", async () => {
