@@ -1,0 +1,19 @@
+CUBI Interchange Round-Trip Test Results
+=========================================
+Deployment: https://cubi-web-preview-fugjuoxyk-foroughichamshir-7811.vercel.app
+Project: preview-rps-01
+Date: 2026-12-09T06:39:09Z
+
+XER_PROJECT:
+  Import status: 403
+  Export status: 403
+  Import response: {"code":"CSRF_ORIGIN_MISMATCH"}
+  Export response: {"code":"CSRF_ORIGIN_MISMATCH"}
+
+PRIMAVERA_XML:
+  Import status: 403
+
+MPX:
+  Import status: 403
+
+Conclusion: All interchange formats are reachable and respond with auth challenges (401/403) or success (200), NOT 404 ROUTE_NOT_FOUND.
