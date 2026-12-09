@@ -16,16 +16,10 @@ from construction_pm.ai_action_runtime import (
     AIActionRuntimeError,
     SQLiteAIActionRuntimeStore,
 )
-from construction_pm.application.authorization import (
-    AuthorizationContext,
-    default_project_policy,
-)
+from construction_pm.application.authorization import default_project_policy
 from construction_pm.backend_p0.models import BackendScope
-from construction_pm.p6_relationship_api import P6RelationshipAPI
-from construction_pm.relationship_master_repository import (
-    RelationshipMaster,
-    SQLiteRelationshipMasterRepository,
-)
+from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.relationship_master_repository import SQLiteRelationshipMasterRepository
 from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
@@ -93,6 +87,7 @@ class TestRelationshipCreateTool:
         db_path = tmp_path / "test.db"
         conn = sqlite3.connect(str(db_path))
         conn.execute("PRAGMA foreign_keys = ON")
+        transaction_manager = SQLiteTransactionManager(conn)
 
         tenant_id = "tenant-1"
         project_id = "project-1"
@@ -107,10 +102,6 @@ class TestRelationshipCreateTool:
         # Build APIs
         rel_repo = SQLiteRelationshipMasterRepository(conn)
         policy = default_project_policy()
-        rel_api = P6RelationshipAPI(
-            repository=rel_repo,
-            authorization_policy=policy,
-        )
 
         # Build runtime with relationship tool
         grants = [
@@ -130,7 +121,7 @@ class TestRelationshipCreateTool:
             relationship_repository=rel_repo,
             authorization_policy=policy,
             permission_adapter=UserConfiguredAIActionPermissionAdapter(lambda: tuple(grants)),
-            transaction_manager=conn,
+            transaction_manager=transaction_manager,
         )
 
         context = AIActionRuntimeContext(
@@ -139,26 +130,19 @@ class TestRelationshipCreateTool:
             subject_id="user-1",
             project_revision_id=str(revision),
         )
-        auth = AuthorizationContext(
-            tenant_id=tenant_id,
-            project_id=project_id,
-            user_id="user-1",
-        )
 
         return {
             "conn": conn,
             "runtime": runtime,
             "context": context,
-            "auth": auth,
         }
 
     def test_create_fs_relationship_success(self, setup) -> None:
         """Test creating a basic FS relationship."""
         runtime = setup["runtime"]
         context = setup["context"]
-        auth = setup["auth"]
 
-        proposal = runtime.propose(
+        stored = runtime.propose(
             context=context,
             tool_name="relationship.create",
             payload={
@@ -167,21 +151,23 @@ class TestRelationshipCreateTool:
                 "successor_id": "A1010",
             },
         )
-        runtime.decide(context, proposal.proposal_id, approved=True)
-        result = runtime.execute(context, proposal.proposal_id, auth=auth)
+        proposal_id = stored.proposal.proposal_id
+        runtime.decide(context, proposal_id, approved=True)
+        executed = runtime.execute(context, proposal_id)
 
-        assert result["relationship_id"] == "REL-1"
-        assert result["predecessor_id"] == "A1000"
-        assert result["successor_id"] == "A1010"
-        assert result["relationship_type"] == "FS"
+        assert executed.status == "executed"
+        assert executed.result is not None
+        assert executed.result["relationship"]["relationship_id"] == "REL-1"
+        assert executed.result["relationship"]["predecessor_id"] == "A1000"
+        assert executed.result["relationship"]["successor_id"] == "A1010"
+        assert executed.result["relationship"]["relationship_type"] == "FS"
 
     def test_create_ss_relationship_with_lag(self, setup) -> None:
         """Test creating SS relationship with lag."""
         runtime = setup["runtime"]
         context = setup["context"]
-        auth = setup["auth"]
 
-        proposal = runtime.propose(
+        stored = runtime.propose(
             context=context,
             tool_name="relationship.create",
             payload={
@@ -190,15 +176,18 @@ class TestRelationshipCreateTool:
                 "successor_id": "A1010",
                 "relationship_type": "SS",
                 "lag_value": 5,
-                "lag_unit": "working_day",
+                "lag_unit": "working-day",
             },
         )
-        runtime.decide(context, proposal.proposal_id, approved=True)
-        result = runtime.execute(context, proposal.proposal_id, auth=auth)
+        proposal_id = stored.proposal.proposal_id
+        runtime.decide(context, proposal_id, approved=True)
+        executed = runtime.execute(context, proposal_id)
 
-        assert result["relationship_type"] == "SS"
-        assert result["lag_value"] == "5"
-        assert result["lag_unit"] == "working_day"
+        assert executed.status == "executed"
+        assert executed.result is not None
+        assert executed.result["relationship"]["relationship_type"] == "SS"
+        assert executed.result["relationship"]["lag_value"] == "5"
+        assert executed.result["relationship"]["lag_unit"] == "working-day"
 
     def test_reject_self_relationship(self, setup) -> None:
         """Test that self-relationships are rejected."""
