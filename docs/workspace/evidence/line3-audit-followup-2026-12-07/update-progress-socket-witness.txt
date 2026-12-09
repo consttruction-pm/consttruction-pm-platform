@@ -1,7 +1,7 @@
 ==============================================================================
 PRO-001 Update Progress - the routes over a socket (preview server, 127.0.0.1)
-generated: 2026-12-09 23:54   base: http://127.0.0.1:4185
-branch head: c055bdb8e
+generated: 2026-12-10 00:57   base: http://127.0.0.1:4185
+branch head: 344e9bc58
 namespace: /api/projects/preview-rps-01/p6/update-progress   project: preview-rps-01
 ==============================================================================
 1 unauthenticated GET row                      401 code=SESSION_REQUIRED
@@ -24,17 +24,21 @@ namespace: /api/projects/preview-rps-01/p6/update-progress   project: preview-rp
 7b POST plan (revision as text)                400 code=UPDATE_PROGRESS_SETTINGS_REVISION_INVALID
 7c POST plan (the revision the row reports)    200 kind=p6_update_progress_plan writes=False hash=2e1971926e39ae5e
 8 POST plan (no revision named)                200 kind=p6_update_progress_plan writes=False counts={'considered': 14, 'in_scope': 1, 'changed': 1, 'refused': 13}
+8b POST plan (new date = current date)         400 code=UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD detail={"detail": {"current_data_date": "2026-10-12", "new_data_date": "2026-10-12"}}
+8c POST run (new date = current date)          400 code=UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD data date=2026-10-12
+8d POST plan (scope=selected, recalculate=always) 200 kind=p6_update_progress_plan ids=['A100', 'A110'] counts={'considered': 2, 'in_scope': 2, 'changed': 0, 'refused': 0} writes=False
+   the selected scope answers for its ids only rows=['A100', 'A110'] outside the selection=[]
 9 GET runs?limit=50                            200 kind=p6_update_progress_run_list count=0 code=None
 10 GET runs?limit=5000                         400 code=UPDATE_PROGRESS_LIMIT_INVALID rows=0
 11 GET runs/<unknown id>                       404 code=UPDATE_PROGRESS_RUN_NOT_FOUND
 12 POST runs (wrong method for the tail)       405 code=METHOD_NOT_ALLOWED
 12b PATCH row (the family has no patch verb)   405 code=METHOD_NOT_ALLOWED
-13 POST run                                    200 kind=p6_update_progress_run run_id=up-4be432c03bfa7623f5d9996d
-   the receipt names its writes                hash=a9d68fddde35dce0 updated=['A130'] events=['A130@2']
+13 POST run                                    200 kind=p6_update_progress_run run_id=up-01e7f59684f959cd22ed563c
+   the receipt names its writes                hash=85a33b78c82ff5fa updated=['A130'] events=['A130@2']
    the receipt moves the date                  2026-10-12 -> 2026-10-13 applied={'activities_updated': 1, 'assignment_units_updated': 0, 'progress_events_recorded': 1, 'data_date_moved_to': '2026-10-13', 'settings_revision': 2}
-14 GET row (after the run)                     200 data date=2026-10-13 revision=2 last_run=up-4be432c03bfa7623f5d9996d
+14 GET row (after the run)                     200 data date=2026-10-13 revision=2 last_run=up-01e7f59684f959cd22ed563c
 15 GET runs?limit=50                           200 count=1 contains the run=True
-16 GET runs/<id>                               200 kind=p6_update_progress_run verified=True hash listed=a9d68fddde35dce0 hash receipt=a9d68fddde35dce0 agree=True
+16 GET runs/<id>                               200 kind=p6_update_progress_run verified=True hash listed=85a33b78c82ff5fa hash receipt=85a33b78c82ff5fa agree=True
    the listing keeps the plan out              plan_payload in listing=['run_id', 'requested_at', 'scope_mode', 'recalculate_mode', 'previous_data_date', 'new_data_date', 'settings_revision', 'considered_count', 'changed_count', 'refused_count', 'content_sha256', 'actor_user_id']
 17 GET p6/activities (after the run)           1 activities read differently: ['A130']
    rows the plan promised                      1 of 14 rows (counts={'considered': 14, 'in_scope': 1, 'changed': 1, 'refused': 13})
@@ -50,5 +54,5 @@ namespace: /api/projects/preview-rps-01/p6/update-progress   project: preview-rp
    the reader moved nothing                    data date after the reader's attempts=2026-10-13 (the writer left it at 2026-10-13)
 
 ==============================================================================
-recorded lines: 44
+recorded lines: 48
 ==============================================================================
