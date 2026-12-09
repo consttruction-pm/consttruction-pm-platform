@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { ApiResult, ApiTransport, ClientError, ProjectContext } from "./client.js";
 import {
   extractScheduleCheck,
   filterScheduleReferences,
   renderScheduleCheck,
+  runAuthoritativeSchedule,
   type ScheduleCodeReferenceCatalog,
 } from "./schedule-cycle.js";
 
@@ -196,4 +198,161 @@ test("schedule check markup lists every rule and links a finding to its activity
   assert.match(markup, /data-check-focus="A100"/);
   assert.match(markup, /START_NO_EARLIER_THAN · 2026-10-20/);
   assert.match(markup, />No predecessor</);
+});
+
+/**
+ * SCH-006 on the client: the count the panel carries has to be the server's
+ * count of the authoritative input, and a Read Only account (Help v26 p. 74)
+ * must reach the schedule facts without publishing an input.
+ */
+const runContext: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 7 };
+const SNAPSHOT_COLLECTION = "/api/projects/P-1/p6/schedule/snapshots";
+const SNAPSHOT_LATEST = SNAPSHOT_COLLECTION + "/latest";
+const SESSION_PATH = "/api/session";
+const QUERY_PATH = "/api/v1/schedule/query";
+
+type Call = { method: string; path: string; body?: unknown };
+
+function ok<T>(data: T): ApiResult<T> {
+  return { ok: true, data };
+}
+
+function failure(code: string): ApiResult<never> {
+  const error: ClientError = { code, retryable: false, message_key: "error.authorization.denied", available_actions: [] };
+  return { ok: false, error };
+}
+
+function stubTransport(routes: Record<string, ApiResult<unknown>>): { transport: ApiTransport; calls: Call[] } {
+  const calls: Call[] = [];
+  const lookup = (method: string, path: string, body?: unknown): ApiResult<unknown> => {
+    calls.push({ method, path, body });
+    const result = routes[method + " " + path];
+    if (result === undefined) throw new Error("UNSTUBBED_ROUTE " + method + " " + path);
+    return result;
+  };
+  const transport = {
+    get: async (path: string) => lookup("GET", path),
+    post: async (path: string, body: unknown) => lookup("POST", path, body),
+  };
+  return { transport: transport as unknown as ApiTransport, calls };
+}
+
+/** The `schedule-query-result.v1` answer the authoritative query produces. */
+function queryAnswer(activityCount: number, ids: string[]): ApiResult<unknown> {
+  const activities: Record<string, unknown> = {};
+  for (const id of ids) {
+    activities[id] = {
+      start: "2026-01-01T08:00:00+00:00",
+      finish: "2026-01-04T17:00:00+00:00",
+      duration: 4,
+      critical: true,
+    };
+  }
+  return ok({
+    contract_version: "schedule-query-result.v1",
+    answer: {
+      data: {
+        activities,
+        activity_count: activityCount,
+        project_finish: "2026-01-04T17:00:00+00:00",
+        calculation_run_identity: "e".repeat(64),
+      },
+    },
+  });
+}
+
+const sessionRoute = ok({ session_id: "S-1", user_id: "U-1", tenant_id: "T-1", roles: ["owner"] });
+
+const publishedRoute = ok({
+  contract_version: "p6-schedule-snapshot-api.v1",
+  kind: "schedule_input_snapshot",
+  snapshot_id: "SNAP-9",
+  snapshot_hash: "a".repeat(64),
+  calculation_identity: "b".repeat(64),
+  activities: 180,
+  relationships: 238,
+  activity_id_digest: "c".repeat(64),
+});
+
+function summaryRoute(overrides: Record<string, unknown> = {}): ApiResult<unknown> {
+  return ok({
+    contract_version: "p6-schedule-snapshot-api.v1",
+    kind: "schedule_input_snapshot_summary",
+    snapshot_id: "SNAP-4",
+    snapshot_hash: "d".repeat(64),
+    calculation_identity: "b".repeat(64),
+    scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 7 },
+    activities: 180,
+    relationships: 238,
+    activity_id_digest: "c".repeat(64),
+    ...overrides,
+  });
+}
+
+test("a writer publishes the input and carries the server's activity count", async () => {
+  const { transport, calls } = stubTransport({
+    ["GET " + SESSION_PATH]: sessionRoute,
+    ["POST " + SNAPSHOT_COLLECTION]: publishedRoute,
+    ["POST " + QUERY_PATH]: queryAnswer(7, ["A1"]),
+  });
+  const run = await runAuthoritativeSchedule(transport, runContext, "en");
+
+  // One element in the id map, seven in the payload: the measured input wins,
+  // so the number on screen cannot be a client-side derivation.
+  assert.equal(run.snapshotId, "SNAP-9");
+  assert.equal(run.activityCount, 7);
+  assert.deepEqual(run.snapshotHash, "a".repeat(64));
+  assert.ok(!calls.some((call) => call.method === "GET" && call.path === SNAPSHOT_LATEST));
+  const query = calls.find((call) => call.path === QUERY_PATH);
+  assert.equal((query?.body as { constraints: { snapshot_id: string } }).constraints.snapshot_id, "SNAP-9");
+});
+
+test("a read-only account runs on the published input instead of losing the panel", async () => {
+  const { transport, calls } = stubTransport({
+    ["GET " + SESSION_PATH]: sessionRoute,
+    ["POST " + SNAPSHOT_COLLECTION]: failure("AUTHORIZATION_PERMISSION_DENIED"),
+    ["GET " + SNAPSHOT_LATEST]: summaryRoute(),
+    ["POST " + QUERY_PATH]: queryAnswer(180, ["A1"]),
+  });
+  const run = await runAuthoritativeSchedule(transport, runContext, "en");
+
+  assert.equal(run.snapshotId, "SNAP-4");
+  assert.equal(run.snapshotHash, "d".repeat(64));
+  assert.equal(run.activityCount, 180);
+  assert.ok(calls.some((call) => call.method === "GET" && call.path === SNAPSHOT_LATEST));
+  const query = calls.find((call) => call.path === QUERY_PATH);
+  assert.equal((query?.body as { constraints: { snapshot_id: string } }).constraints.snapshot_id, "SNAP-4");
+});
+
+test("a summary from another project revision is refused before any query", async () => {
+  const { transport, calls } = stubTransport({
+    ["GET " + SESSION_PATH]: sessionRoute,
+    ["POST " + SNAPSHOT_COLLECTION]: failure("AUTHORIZATION_PERMISSION_DENIED"),
+    ["GET " + SNAPSHOT_LATEST]: summaryRoute({ scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 6 } }),
+    ["POST " + QUERY_PATH]: queryAnswer(180, ["A1"]),
+  });
+  await assert.rejects(
+    () => runAuthoritativeSchedule(transport, runContext, "en"),
+    /SCHEDULE_INPUT_NOT_PUBLISHED_FOR_REVISION/,
+  );
+  assert.ok(!calls.some((call) => call.path === QUERY_PATH));
+});
+
+test("a read route failure keeps the publish denial, and a non-permission failure never reads", async () => {
+  const unreadable = stubTransport({
+    ["GET " + SESSION_PATH]: sessionRoute,
+    ["POST " + SNAPSHOT_COLLECTION]: failure("AUTHORIZATION_PERMISSION_DENIED"),
+    ["GET " + SNAPSHOT_LATEST]: failure("P6_SCHEDULE_SNAPSHOT_NOT_FOUND"),
+  });
+  await assert.rejects(
+    () => runAuthoritativeSchedule(unreadable.transport, runContext, "en"),
+    /AUTHORIZATION_PERMISSION_DENIED/,
+  );
+
+  const conflicted = stubTransport({
+    ["GET " + SESSION_PATH]: sessionRoute,
+    ["POST " + SNAPSHOT_COLLECTION]: failure("REVISION_CONFLICT"),
+  });
+  await assert.rejects(() => runAuthoritativeSchedule(conflicted.transport, runContext, "en"), /REVISION_CONFLICT/);
+  assert.ok(!conflicted.calls.some((call) => call.path === SNAPSHOT_LATEST));
 });
