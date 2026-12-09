@@ -1,0 +1,196 @@
+"""The 503 boundary must be attributable and must retry a lost connection.
+
+Production answered 26 requests with ``503 SERVICE_UNAVAILABLE`` between
+08:32:11Z and 08:37:27Z on 2026-12-09 while 217 requests on the same instance
+succeeded. The old boundary printed only ``cubi: request failed
+(OperationalError)``, which cannot distinguish a connection ceiling (53300)
+from a reaped socket (08006) or a server restart (57P01). These tests pin the
+secret-free diagnostic line and the single idempotent retry.
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from typing import Any, Iterator
+
+import pytest
+
+from construction_pm.deployment import production_runtime as pr
+from construction_pm.deployment.production_runtime import (
+    ProductionRuntime,
+    _error_signature,
+    _is_transient_connection_error,
+)
+
+
+class _Operational(Exception):
+    """Stand-in for ``psycopg.OperationalError`` (class name is the signal)."""
+
+    def __init__(self, message: str = "", *, sqlstate: str = "") -> None:
+        super().__init__(message)
+        if sqlstate:
+            self.sqlstate = sqlstate
+
+
+class _Pool:
+    def stats(self) -> dict[str, int]:
+        return {"max": 2, "pooled": 2, "live": 3, "idle": 0}
+
+
+def _runtime(app: Any) -> ProductionRuntime:
+    runtime = ProductionRuntime.__new__(ProductionRuntime)
+    runtime.pool = _Pool()  # type: ignore[assignment]
+    runtime.web_app = app
+
+    @contextmanager
+    def _request() -> Iterator[None]:
+        yield
+
+    runtime._request = _request  # type: ignore[method-assign]
+    return runtime
+
+
+def _start_response_holder():
+    calls: list[tuple[str, list[tuple[str, str]]]] = []
+
+    def start_response(status: str, headers: list[tuple[str, str]]) -> Any:
+        calls.append((status, headers))
+        return lambda data: None
+
+    return start_response, calls
+
+
+@pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept: list[float] = []
+    monkeypatch.setattr(
+        pr.time, "sleep", lambda seconds: slept.append(seconds), raising=True
+    )
+    yield slept
+
+
+def test_signature_reports_sqlstate_without_the_message() -> None:
+    error = _Operational(
+        'connection to server at "db.internal.supabase.co" failed: '
+        "FATAL: sorry, too many clients already",
+        sqlstate="53300",
+    )
+
+    signature = _error_signature(error)
+
+    assert signature == "_Operational:53300"
+    for secret in ("db.internal.supabase.co", "postgres", "password", "too many clients"):
+        assert secret not in signature
+
+
+def test_signature_walks_the_cause_chain() -> None:
+    cause = _Operational("socket closed", sqlstate="08006")
+    error = RuntimeError("request failed")
+    error.__cause__ = cause
+
+    assert _error_signature(error) == "RuntimeError|_Operational:08006"
+
+
+def test_only_connection_class_failures_are_transient() -> None:
+    import psycopg
+
+    assert _is_transient_connection_error(_Operational("ceiling", sqlstate="53300"))
+    assert _is_transient_connection_error(_Operational("shutdown", sqlstate="57P01"))
+    assert _is_transient_connection_error(_Operational("dropped", sqlstate="08006"))
+    # The real psycopg classes carry no SQLSTATE for a socket close or a connect
+    # timeout, so the class itself has to be enough.
+    assert _is_transient_connection_error(psycopg.OperationalError("connection already closed"))
+    assert _is_transient_connection_error(psycopg.InterfaceError("connection not open"))
+    assert not _is_transient_connection_error(_Operational("nope", sqlstate="23505"))
+    assert not _is_transient_connection_error(ValueError("bug"))
+    # A definite non-connection SQLSTATE on the raised error is never retried,
+    # even when an inner cause looks like a connection failure: only idempotent
+    # methods reach the retry, and a 23505 replay would be a second write.
+    mixed = _Operational("constraint", sqlstate="23505")
+    mixed.__cause__ = psycopg.OperationalError("connection already closed")
+    assert _is_transient_connection_error(mixed) is False
+
+
+def test_idempotent_request_is_retried_once_after_a_lost_connection(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    attempts: list[int] = []
+
+    def app(environ: Any, start_response: Any) -> list[bytes]:
+        attempts.append(len(attempts) + 1)
+        if len(attempts) == 1:
+            raise _Operational("connection to server failed", sqlstate="08006")
+        start_response("200 OK", [("Content-Type", "application/json")])
+        return [b"{}"]
+
+    runtime = _runtime(app)
+    start_response, calls = _start_response_holder()
+
+    body = runtime({"REQUEST_METHOD": "GET", "PATH_INFO": "/api/session"}, start_response)
+
+    assert body == [b"{}"]
+    assert len(attempts) == 2
+    assert calls[0][0] == "200 OK"
+    logged = capsys.readouterr().err
+    assert "cubi: request failed (_Operational) signature=_Operational:08006" in logged
+    assert "method=GET path=/api/session" in logged
+    assert "attempt=1 retry=1" in logged
+    assert "live=3 pooled=2 idle=0 max=2" in logged
+    assert "connection to server failed" not in logged
+
+
+def test_write_is_never_retried(capsys: pytest.CaptureFixture[str]) -> None:
+    attempts: list[int] = []
+
+    def app(environ: Any, start_response: Any) -> list[bytes]:
+        attempts.append(1)
+        raise _Operational("peer closed", sqlstate="08006")
+
+    runtime = _runtime(app)
+    start_response, calls = _start_response_holder()
+
+    body = runtime(
+        {"REQUEST_METHOD": "POST", "PATH_INFO": "/api/projects"}, start_response
+    )
+
+    assert body == [b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}']
+    assert len(attempts) == 1
+    assert calls[0][0] == "503 Service Unavailable"
+    assert "attempt=1 retry=0" in capsys.readouterr().err
+
+
+def test_non_transient_failure_is_not_retried(capsys: pytest.CaptureFixture[str]) -> None:
+    attempts: list[int] = []
+
+    def app(environ: Any, start_response: Any) -> list[bytes]:
+        attempts.append(1)
+        raise _Operational("duplicate key", sqlstate="23505")
+
+    runtime = _runtime(app)
+    start_response, calls = _start_response_holder()
+
+    runtime({"REQUEST_METHOD": "GET", "PATH_INFO": "/api/projects"}, start_response)
+
+    assert len(attempts) == 1
+    assert calls[0][0] == "503 Service Unavailable"
+    assert "signature=_Operational:23505" in capsys.readouterr().err
+
+
+def test_request_that_already_started_a_response_is_not_replayed() -> None:
+    attempts: list[int] = []
+
+    def app(environ: Any, start_response: Any) -> list[bytes]:
+        attempts.append(1)
+        start_response("200 OK", [("Content-Type", "application/json")])
+        raise _Operational("commit failed", sqlstate="08006")
+
+    runtime = _runtime(app)
+    start_response, calls = _start_response_holder()
+
+    body = runtime({"REQUEST_METHOD": "GET", "PATH_INFO": "/api/session"}, start_response)
+
+    # The app already put headers on the wire, so replaying it would double the
+    # side effects; the boundary still fails closed with the 503 body.
+    assert len(attempts) == 1
+    assert body == [b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}']
+    assert [status for status, _headers in calls] == ["200 OK", "503 Service Unavailable"]
