@@ -7,7 +7,7 @@ import {
   readPageSetupForm,
   type PageSetup,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addChartBoxRow, addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeChartBoxRow, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, shiftChartBoxRow, sortFilterList, syncChartBoxSample, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -215,6 +215,7 @@ export type DesktopCommand =
   | "dialog.filters"
   | "dialog.timescale"
   | "dialog.bars"
+  | "dialog.chart-box-template"
   | "dialog.font-row"
   | "dialog.user-preferences"
   // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
@@ -364,6 +365,13 @@ export type DesktopShellState = {
   detailsVisible?: boolean;
   /** Activities window: which view owns the top half. */
   activityTopLayout?: "table-only" | "table-gantt" | "activity-network";
+  /**
+   * Whether the active window is painting a chart. Help p.3252 disables View > Chart Box Template
+   * "when you display a table or Gantt Chart in the active window", and the shell has no other way to
+   * know that: the host reports the WBS window's Table/Chart toggle and the Activities window's
+   * Activity Network layout, and every other window and layout reports false.
+   */
+  chartViewActive?: boolean;
   /** Activities window: which view owns the bottom half. */
   activityBottomLayout?: "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
   /** Active workspace skin token set. */
@@ -570,6 +578,9 @@ const REASONS = {
   noAssignmentPeriods: { en: "This project stores no assignment periods to show", fa: "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است" },
   activitiesWindow: { en: "Switch to the Activities window to change its layout", fa: "برای تغییر چیدمان، به پنجرهٔ فعالیت‌ها بروید" },
   noFields: { en: "No saved field layout is available for this project", fa: "چیدمان فیلد ذخیره‌شده‌ای برای این پروژه در دسترس نیست" },
+  // Help p.3252: Chart Box Template "is disabled when you display a table or Gantt Chart in the
+  // active window", so the reason names the view change that enables it.
+  noChartView: { en: "Switch the active window to a chart view - WBS Chart View or Show on Top: Activity Network - to template its boxes", fa: "برای الگودادن به کادرها، پنجرهٔ فعال را به نمای نموداری ببرید: نمای نمودار WBS یا «نمایش در بالا: شبکهٔ فعالیت‌ها»" },
   // Help v26 p.43 lists the last four opened projects under File > Recent Projects.
   // An empty browser preference is not a defect, so the flyout stays visible and
   // carries the reason instead of rendering a dead submenu.
@@ -700,6 +711,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "view.top-table": "w", // Help: Show on Top
   "view.bottom-details": "h", // Help: Show on Bottom
   "view.bars": "b", // CUBI
+  "view.chart-box-template": "x", // Help: Alt-V, X (pages.txt:2119)
   "view.preferences": "u", // CUBI
   "view.line-numbers": "l", // CUBI
   "view.title-bar": "t", // CUBI
@@ -1085,6 +1097,15 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "view.group-sort", label: { en: "Group and Sort…", fa: "گروه‌بندی و ترتیب…" }, command: "dialog.group-sort" },
         { id: "view.timescale", label: { en: "Timescale…", fa: "مقیاس زمانی…" }, command: "dialog.timescale" },
         { id: "view.bars", label: { en: "Bar Styles…", fa: "سبک میله‌ها…" }, command: "dialog.bars" },
+        {
+          id: "view.chart-box-template",
+          label: { en: "Chart Box Template…", fa: "الگوی کادر نمودار…" },
+          command: "dialog.chart-box-template",
+          // Help p.3252: "This command is disabled when you display a table or Gantt Chart in the
+          // active window." CUBI's chart surfaces are the WBS window's Chart View and the Activities
+          // window's Activity Network layout, so the row follows the view actually on screen.
+          disabledReason: state.chartViewActive ? undefined : unavailable(REASONS.noChartView, locale),
+        },
         { id: "view.font-row", label: { en: "Table Font and Row…", fa: "قلم و ردیف جدول…" }, command: "dialog.font-row" },
         { id: "view.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         { id: "view.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, command: "view.line-numbers", checked: presentation.table.lineNumbers },
@@ -1506,6 +1527,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.save-layout", label: { en: "Save", fa: "ذخیره" }, title: { en: "Save layout", fa: "ذخیرهٔ چیدمان" }, command: "layout.save", shortcut: "Ctrl+S", disabledReason: caps.hasLayout ? undefined : why(REASONS.noLayout), icon: "save", group: "layout", windows: ["schedule"] },
     { id: "toolbar.save-as", label: { en: "Save As", fa: "ذخیره با نام" }, title: { en: "Save the layout under a new name", fa: "ذخیرهٔ چیدمان با نام جدید" }, command: "layout.save-as", disabledReason: caps.hasLayout ? undefined : why(REASONS.noLayout), icon: "saveAs", group: "layout", windows: ["schedule"] },
     { id: "toolbar.bars", label: { en: "Bars", fa: "میله‌ها" }, title: { en: "Bar styles", fa: "سبک میله‌ها" }, command: "dialog.bars", icon: "bars", group: "layout", windows: ["schedule", "wbs"] },
+    // Help p.3252 puts Chart Box Template on the Top Layout Toolbar itself, in the Projects,
+    // Resources and Work Breakdown Structure windows, disabled while a table or Gantt Chart is shown.
+    { id: "toolbar.chart-box-template", label: { en: "Chart Box Template", fa: "الگوی کادر نمودار" }, title: { en: "Apply or customize the chart box template", fa: "اعمال یا شخصی‌سازی الگوی کادر نمودار" }, command: "dialog.chart-box-template", disabledReason: state.chartViewActive ? undefined : why(REASONS.noChartView), icon: "chartBox", group: "layout", windows: ["schedule", "wbs"] },
     { id: "toolbar.columns", label: { en: "Columns", fa: "ستون‌ها" }, title: { en: "Activity field layout", fa: "چیدمان فیلدهای فعالیت" }, command: "view.fields", disabledReason: caps.canOpenFieldChooser ? undefined : why(REASONS.noFields), icon: "columns", group: "layout", windows: ["schedule"] },
     { id: "toolbar.timescale", label: { en: "Timescale", fa: "مقیاس زمانی" }, title: { en: "Timescale dialog", fa: "دیالوگ مقیاس زمانی" }, command: "dialog.timescale", icon: "clock", group: "layout", windows: ["schedule", "wbs"] },
     { id: "toolbar.filters", label: { en: "Filters", fa: "فیلترها" }, title: { en: "Filter activities", fa: "پالایش فعالیت‌ها" }, command: "dialog.filters", icon: "filter", group: "layout", windows: ["schedule"] },
@@ -2228,6 +2252,10 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // Alt-T, Z, O and Alt-T, Z, A). One dialog serves all three chords; the scope
   // the row names is stored on the state before it opens.
   | "summarize"
+  // Help v26 pages.txt:29783-29795: View > Chart Box Template (Alt-V, X, pages.txt:2119) opens its
+  // own dialog box, with the Sample Box, the Field Name / Width / Height table and Add, Delete, Shift
+  // Up and Shift Down as its editors.
+  | "chart-box-template"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -2480,6 +2508,9 @@ function openDialog(
   // The preferences dialog previews its Examples and Samples live, so it has to
   // be rendered from the current controls the moment it opens.
   if (name === "user-preferences") syncPreferenceSamples(dialog);
+  // Chart Box Template previews the box it is about to write, so the Sample Box and Total Width are
+  // recomputed from the controls the dialog was rendered with the moment it opens.
+  if (name === "chart-box-template") syncChartBoxSample(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -2515,6 +2546,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.group-sort": return "group-sort";
     case "dialog.timescale": return "timescale";
     case "dialog.bars": return "bars";
+    case "dialog.chart-box-template": return "chart-box-template";
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
     case "dialog.page-setup": return "page-setup";
@@ -2740,6 +2772,20 @@ function bindHost(host: HTMLElement): void {
     const fullscreen = target.closest<HTMLElement>("[data-fullscreen-toggle]");
     if (fullscreen) {
       toggleFullscreen();
+      return;
+    }
+
+    // View > Chart Box Template: Help's Add, Delete, Shift Up and Shift Down edit the box itself
+    // (docs/reference/help/engineering-v26/pages.txt:29792-29795), so the row list changes under the
+    // user's hands and the Sample Box follows. OK still writes the template through the layout patch.
+    const chartBoxAction = target.closest<HTMLElement>("[data-chart-box-action]");
+    const chartBoxDialog = target.closest<HTMLDialogElement>('dialog[data-desktop-dialog="chart-box-template"]');
+    if (chartBoxAction && chartBoxDialog) {
+      const action = chartBoxAction.dataset.chartBoxAction;
+      if (action === "add") addChartBoxRow(chartBoxDialog)?.querySelector<HTMLSelectElement>("select")?.focus();
+      else if (action === "delete") removeChartBoxRow(chartBoxDialog);
+      else if (action === "up") shiftChartBoxRow(chartBoxDialog, "up");
+      else if (action === "down") shiftChartBoxRow(chartBoxDialog, "down");
       return;
     }
 
@@ -3192,6 +3238,15 @@ function bindHost(host: HTMLElement): void {
   // bindings stay disabled while the modal owns the keyboard.
   host.addEventListener("input", (event) => {
     const target = event.target;
+    // Chart Box Template keeps Help's Sample Box and Total Width live: a typed width, a changed
+    // field name or a moved selection all repaint the preview before OK is pressed.
+    const chartBoxDialog = target instanceof HTMLElement
+      ? target.closest<HTMLDialogElement>('dialog[data-desktop-dialog="chart-box-template"]')
+      : null;
+    if (chartBoxDialog) {
+      syncChartBoxSample(chartBoxDialog);
+      return;
+    }
     // Typing an Example on the Time Units tab reformats the preview immediately;
     // a "change" event would only arrive when the field loses focus.
     if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {

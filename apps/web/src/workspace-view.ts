@@ -240,6 +240,15 @@ const activityDetailsVisibleTabsByContainer = new WeakMap<HTMLElement, Set<strin
 const projectDetailsTabByContainer = new WeakMap<HTMLElement, string>();
 const wbsDetailsTabByContainer = new WeakMap<HTMLElement, string>();
 const wbsViewByContainer = new WeakMap<HTMLElement, "table" | "chart">();
+
+/**
+ * Whether the WBS window is showing its Chart View. Surfaces outside this window need the answer -
+ * Help p.3252 disables View > Chart Box Template while a table is displayed - and the toggle is kept
+ * here so there is one source rather than a second flag that can disagree with the painted view.
+ */
+export function wbsChartViewActive(container: HTMLElement): boolean {
+  return (wbsViewByContainer.get(container) ?? "table") === "chart";
+}
 // The Cut/Copy clipboard is page-local, one entry per WBS surface container.
 const wbsClipboardByContainer = new WeakMap<HTMLElement, WorkspaceWbsClipboardEntry>();
 const ACTIVITY_DETAILS_TABS_STORAGE_KEY = "cubi:activity-details-visible-tabs:v2";
@@ -1270,6 +1279,9 @@ function bindWorkspaceEvents(container: HTMLElement): void {
           ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels, options.presentation ?? DEFAULT_PRESENTATION, state.activities)
           : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, labels);
       }
+      // The chrome outside this window has to follow the choice: Help p.3252 disables View > Chart
+      // Box Template while a table is displayed, and the menu is built by the shell, not here.
+      options.onWbsViewChange?.();
       return;
     }
     if (target.dataset.wbsDetailTab) {
@@ -2830,20 +2842,25 @@ function renderWbsChart(
   ].join(";");
   const cards = rows.map(({ node, depth, hasChildren, orphan }) => {
     const selected = selectedWbsId === node.id;
-    const lines = wbs.chartBoxTemplate.map((field) => {
-      switch (field) {
+    // Help's Chart Box Template gives each data element its own Width and Height
+    // (docs/reference/help/engineering-v26/pages.txt:29789-29790), so a box line is painted at the
+    // size the template stores and the order the template shifted it into, not at whatever the
+    // stylesheet happens to give that tag.
+    const lines = wbs.chartBoxTemplate.map((entry) => {
+      const attrs = ` data-wbs-chart-field="${entry.field}" data-wbs-chart-width="${entry.width}" data-wbs-chart-height="${entry.height}" style="${escapeAttribute(`width:${entry.width}px;height:${entry.height}px;line-height:${entry.height}px`)}"`;
+      switch (entry.field) {
         case "code":
-          return `<span class="cp-wbs-chart-code" data-wbs-chart-field="code">${escapeHtml(node.localCode)}</span>`;
+          return `<span class="cp-wbs-chart-code"${attrs}>${escapeHtml(node.localCode)}</span>`;
         case "name":
-          return `<strong data-wbs-chart-field="name">${escapeHtml(node.name)}</strong>`;
+          return `<strong${attrs}>${escapeHtml(node.name)}</strong>`;
         case "activities": {
           const count = counts.get(node.id) ?? 0;
-          return `<small data-wbs-chart-field="activities">${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
+          return `<small${attrs}>${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
         }
         case "sequence":
-          return `<small data-wbs-chart-field="sequence">#${node.sequenceNumber}</small>`;
+          return `<small${attrs}>#${node.sequenceNumber}</small>`;
         case "revision":
-          return `<small data-wbs-chart-field="revision">R${node.recordRevision}</small>`;
+          return `<small${attrs}>R${node.recordRevision}</small>`;
         default:
           return "";
       }
@@ -3131,6 +3148,7 @@ export type WorkspaceRendererOptions = {
   onGanttScaleChange?: (ganttScale: WorkspaceGanttScale) => void;
   onGanttRelationshipsChange?: (visible: boolean) => void;
   /** Persists one Gantt display toggle through the same layout presentation. */
+  onWbsViewChange?: () => void;
   onGanttDisplayToggle?: (kind: "baseline" | "progress-line" | "data-date-line", visible: boolean) => void;
   onGanttCommand?: (command: "bars" | "font-row" | "user-preferences") => void;
   onProjectSettings?: () => void;

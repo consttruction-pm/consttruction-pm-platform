@@ -59,6 +59,7 @@ import {
   renderMainWorkspace,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
+  wbsChartViewActive,
   type ScenarioContextCommand,
 } from "./workspace-view.js";
 import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
@@ -4256,6 +4257,12 @@ function renderApp(
       presentation: visualPreferences.presentation,
       detailsVisible: state.visiblePanels.details && !(state.activeMenu === "schedule" && readWorkspaceBottomLayout(state, activeActivityUsageSource(state.context.project_id)) === "none"),
       activityTopLayout: state.activeMenu === "schedule" ? readWorkspaceTopLayout(state) : undefined,
+      // Help p.3252: Chart Box Template is disabled while the active window shows a table or a Gantt
+      // Chart. CUBI's chart surfaces are the WBS window's Chart View and the Activities window's
+      // Activity Network layout; every other window has no chart box to template.
+      chartViewActive: state.activeMenu === "wbs"
+        ? wbsChartViewActive(workspace)
+        : state.activeMenu === "schedule" && readWorkspaceTopLayout(state) === "activity-network",
       activityBottomLayout: state.activeMenu === "schedule" ? readWorkspaceBottomLayout(state, activeActivityUsageSource(state.context.project_id)) : undefined,
       theme: activeWorkspaceTheme,
       dataAvailability: presentationDataAvailability(state.activities),
@@ -5504,6 +5511,12 @@ function renderApp(
     },
     onGanttRelationshipsChange: (visible) => {
       renderApp(container, setGanttRelationshipsVisible(state, visible), persistence);
+    },
+    onWbsViewChange: () => {
+      // The WBS window paints its table or chart in place, but View > Chart Box Template follows
+      // Help p.3252 and is disabled while a table is displayed - so the chrome is rebuilt from the
+      // same choice, which wbsChartViewActive now reports.
+      renderApp(container, state, persistence);
     },
     onGanttDisplayToggle: (kind, visible) => {
       // Layout Options owns the same presentation block as the Bars dialog, so

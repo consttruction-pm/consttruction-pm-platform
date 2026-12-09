@@ -180,6 +180,47 @@ export type WbsBandLabels = {
 export const WBS_CHART_BOX_FIELDS = ["code", "name", "activities", "sequence", "revision"] as const;
 export type WbsChartBoxField = (typeof WBS_CHART_BOX_FIELDS)[number];
 
+/**
+ * Help v26's Chart Box Template dialog box lists the box as a table of data elements, each with a
+ * Field Name, a Width and a Height, plus a Total Width readout, and Add / Delete / Shift Up / Shift
+ * Down as its editors (docs/reference/help/engineering-v26/pages.txt:29783-29800). So one template
+ * entry is an element of that table: a field drawn at a size, in the order the user shifted it -
+ * the field alone cannot express what the dialog shows or edits.
+ */
+export type WbsChartBoxEntry = { field: WbsChartBoxField; width: number; height: number };
+
+/** Width and height limits the dialog's number fields accept, in CSS pixels. */
+export const CHART_BOX_SIZE_LIMITS = {
+  width: { min: 20, max: 600 },
+  height: { min: 10, max: 60 },
+} as const;
+
+/**
+ * What a data element looks like when Add puts it in the box for the first time. The numbers follow
+ * the content each field renders: a code or a revision tag is short, a name carries the band.
+ * Help defines Width and Height as editable per element (pages.txt:29789-29790) but not their
+ * defaults, so these keep the box the size the surface drew before this dialog existed: the WBS
+ * chart node was capped at 280px with 9px padding each side, and the four default elements stacked
+ * one per line at a 16px/14px line box.
+ */
+export const CHART_BOX_FIELD_SIZES: Record<WbsChartBoxField, { width: number; height: number }> = {
+  code: { width: 90, height: 16 },
+  name: { width: 260, height: 16 },
+  activities: { width: 96, height: 14 },
+  sequence: { width: 64, height: 14 },
+  revision: { width: 56, height: 14 },
+};
+
+/** A box element at its documented default size. */
+export function chartBoxEntry(field: WbsChartBoxField): WbsChartBoxEntry {
+  return { field, ...CHART_BOX_FIELD_SIZES[field] };
+}
+
+/** Total Width in Help's readout: the sum of the element widths, top to bottom of the box. */
+export function chartBoxTotalWidth(entries: readonly WbsChartBoxEntry[]): number {
+  return entries.reduce((total, entry) => total + entry.width, 0);
+}
+
 export type WbsPresentation = {
   /** One colour per WBS depth, level 1 first. The last entry applies to deeper levels. */
   levelColors: string[];
@@ -197,8 +238,8 @@ export type WbsPresentation = {
   chartBackColor: string;
   /** Chart View > Chart Font and Colors > Box Color: the fill of each WBS chart box. */
   chartBoxColor: string;
-  /** Chart View > Chart Box Template: the information types drawn in a box, in order. */
-  chartBoxTemplate: WbsChartBoxField[];
+  /** Chart View > Chart Box Template: the data elements drawn in a box, each at its own size, in order. */
+  chartBoxTemplate: WbsChartBoxEntry[];
 };
 
 export type ChromeVisibility = {
@@ -374,7 +415,7 @@ const DEFAULT_WBS: WbsPresentation = {
   // white box, and the code, name and record facts the WBS core returns.
   chartBackColor: "#ffffff",
   chartBoxColor: "#ffffff",
-  chartBoxTemplate: [...WBS_CHART_BOX_FIELDS].filter((field) => field !== "activities"),
+  chartBoxTemplate: WBS_CHART_BOX_FIELDS.filter((field) => field !== "activities").map(chartBoxEntry),
 };
 
 const DEFAULT_TIMESCALE: GanttTimescale = {
@@ -454,7 +495,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     ...DEFAULT_WBS,
     levelColors: [...DEFAULT_WBS_LEVEL_COLORS],
     labels: { ...DEFAULT_WBS.labels },
-    chartBoxTemplate: [...DEFAULT_WBS.chartBoxTemplate],
+    chartBoxTemplate: DEFAULT_WBS.chartBoxTemplate.map((entry) => ({ ...entry })),
   },
   formats: {
     ...DEFAULT_FORMATS,
@@ -621,18 +662,67 @@ export function normalizeWbs(value: unknown, fallback: WbsPresentation = DEFAULT
 }
 
 /**
- * The template keeps the vocabulary order so two layouts that tick the same
- * information types draw the same box, whatever order they were saved in. An
- * empty selection falls back to the default field list: a chart with no content
- * is never a valid layout.
+ * One template element, clamped into the range the dialog's number fields accept.
+ *
+ * The order of the list is content: Help's Shift Up and Shift Down buttons move an element inside
+ * the box (docs/reference/help/engineering-v26/pages.txt:29794-29795), so unlike the old checkbox
+ * list this keeps the order it was given instead of sorting back to the vocabulary. Sizes are
+ * required by the same dialog (Width and Height, pages.txt:29789-29790), so an element that only
+ * names its field - every layout saved before this dialog existed - gets that field's default.
  */
-function normalizeChartBoxTemplate(value: unknown, fallback: readonly WbsChartBoxField[]): WbsChartBoxField[] {
-  const source = Array.isArray(value) ? value.filter((item): item is WbsChartBoxField =>
-    WBS_CHART_BOX_FIELDS.includes(item as WbsChartBoxField),
-  ) : [];
-  const unique = WBS_CHART_BOX_FIELDS.filter((field) => source.includes(field));
-  if (unique.length) return unique;
-  return WBS_CHART_BOX_FIELDS.filter((field) => fallback.includes(field));
+function normalizeChartBoxEntry(value: unknown): WbsChartBoxEntry | null {
+  if (typeof value === "string") {
+    return WBS_CHART_BOX_FIELDS.includes(value as WbsChartBoxField) ? chartBoxEntry(value as WbsChartBoxField) : null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const raw = value as { field?: unknown; width?: unknown; height?: unknown };
+  if (!WBS_CHART_BOX_FIELDS.includes(raw.field as WbsChartBoxField)) return null;
+  const field = raw.field as WbsChartBoxField;
+  return {
+    field,
+    width: clampInteger(raw.width, CHART_BOX_SIZE_LIMITS.width.min, CHART_BOX_SIZE_LIMITS.width.max, CHART_BOX_FIELD_SIZES[field].width),
+    height: clampInteger(raw.height, CHART_BOX_SIZE_LIMITS.height.min, CHART_BOX_SIZE_LIMITS.height.max, CHART_BOX_FIELD_SIZES[field].height),
+  };
+}
+
+/**
+ * An empty selection falls back to the default template - a chart with no content is never a valid
+ * layout - and a field can only be drawn once, so a repeated row keeps its first size.
+ */
+function normalizeChartBoxTemplate(value: unknown, fallback: readonly WbsChartBoxEntry[]): WbsChartBoxEntry[] {
+  const source = Array.isArray(value) ? value : [];
+  const seen = new Set<WbsChartBoxField>();
+  const entries: WbsChartBoxEntry[] = [];
+  for (const item of source) {
+    const entry = normalizeChartBoxEntry(item);
+    if (!entry || seen.has(entry.field)) continue;
+    seen.add(entry.field);
+    entries.push(entry);
+  }
+  if (entries.length) return entries;
+  return fallback.map((entry) => ({ ...entry }));
+}
+
+/** The fields a template draws, in box order. Lets a field-only surface edit a sized template. */
+export function chartBoxFields(entries: readonly WbsChartBoxEntry[]): WbsChartBoxField[] {
+  return entries.map((entry) => entry.field);
+}
+
+/**
+ * Rebuilds a template from a plain field selection - the information-type checkboxes User
+ * Preferences still shows. Elements the box already had keep their size and their place; types that
+ * were just ticked are appended at their default size, so unticking one never reshuffles the rest.
+ */
+export function withChartBoxFields(
+  fields: readonly WbsChartBoxField[],
+  current: readonly WbsChartBoxEntry[],
+): WbsChartBoxEntry[] {
+  const chosen = new Set(fields);
+  const kept = current.filter((entry) => chosen.has(entry.field)).map((entry) => ({ ...entry }));
+  const added = WBS_CHART_BOX_FIELDS
+    .filter((field) => chosen.has(field) && !kept.some((entry) => entry.field === field))
+    .map(chartBoxEntry);
+  return [...kept, ...added];
 }
 
 /** Colour for a zero-based WBS depth; deeper levels reuse the last colour. */

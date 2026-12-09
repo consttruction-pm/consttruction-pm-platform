@@ -998,8 +998,13 @@ th {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  /* View > Chart Box Template (Help v26 pp.126, 3252) gives every data element its own Width and
+     Height, and the renderer writes them inline. The box therefore sizes to its widest element
+     rather than to a fixed cap; a template wider than the chart column scrolls, like the rest of
+     the chart. The default template still sums to the box the surface drew before this dialog. */
   min-width: 160px;
-  max-width: 280px;
+  width: max-content;
+  max-width: none;
   padding: 6px 9px;
   border: 1px solid var(--cubi-neutral-border);
   border-radius: 6px;
@@ -4060,6 +4065,21 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
   font-size: 12px;
 }
 .cp-filter-row input[type="text"]:disabled { background: #eef2f6; color: #8895a3; }
+/* View > Chart Box Template (Help v26 pp.126, 3252): Sample Box over a table of data elements,
+   each with its own Field Name, Width and Height, edited by Add, Delete, Shift Up and Shift Down. */
+.cp-chart-box-table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 12px; }
+.cp-chart-box-table th { padding: 2px 4px; color: #5a6b7d; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; text-align: start; }
+.cp-chart-box-table td { padding: 2px 4px; }
+.cp-chart-box-table td:first-child { width: 26px; text-align: center; }
+.cp-chart-box-table select { width: 100%; min-width: 0; min-height: 26px; padding: 2px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; }
+.cp-chart-box-table input[type="number"] { width: 64px; min-height: 26px; padding: 2px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; }
+.cp-chart-box-sample { display: flex; flex-direction: column; gap: 1px; align-self: flex-start; margin-top: 4px; padding: 6px 9px; border: 1px solid var(--cubi-neutral-border); border-radius: 6px; background: #fff; }
+.cp-chart-box-sample-line { display: block; overflow: hidden; border-radius: 3px; background: #eef3f8; color: #1f2d3d; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.cp-chart-box-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; margin-top: 8px; }
+.cp-chart-box-actions button { min-height: 26px; padding: 2px 10px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 11.5px; cursor: pointer; }
+.cp-chart-box-actions button:hover:not(:disabled) { background: #eef3f8; }
+.cp-chart-box-actions button:disabled { background: #eef2f6; color: #8895a3; cursor: default; }
+.cp-chart-box-actions output { font-variant-numeric: tabular-nums; }
 .cp-sort-row,
 .cp-group-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-top: 6px; }
 .cp-sort-row label,

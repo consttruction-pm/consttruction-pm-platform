@@ -75,6 +75,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "view.collapse-all": "ENG-WS-GANTT",
   "view.collapse-to": "ENG-WS-GANTT",
   "view.expand-all": "ENG-WS-GANTT",
+  // Help's Chart Box Template dialog is documented on the WBS reference pages (its box content is the
+  // WBS data the chart draws), which is the row ENG-WS-WBS records with the "Defining the WBS" topic.
+  "dialog.chart-box-template": "ENG-WS-WBS",
 
   // Bottom panes.
   "bottom.details": "ENG-WS-DETAILS",
