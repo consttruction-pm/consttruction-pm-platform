@@ -154,7 +154,7 @@ async function dialogState(page) {
     const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
     if (!dialog || !dialog.open) return { open: false };
     const text = (selector) => dialog.querySelector(selector)?.textContent?.trim() ?? "";
-    const scopeInputs = [...dialog.querySelectorAll("[data-summarize-scope]")];
+    const scopeInputs = [...dialog.querySelectorAll("input[data-summarize-scope]")];
     const nodes = [...dialog.querySelectorAll("[data-summarize-node]")];
     const level = dialog.querySelector('[name="summarizeToWbsLevel"]');
     return {
@@ -242,7 +242,7 @@ async function focusDialogChrome(page) {
   const focused = await page.evaluate(`(() => {
     const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
     if (!dialog) return "no dialog";
-    const radio = dialog.querySelector("[data-summarize-scope]");
+    const radio = dialog.querySelector("input[data-summarize-scope]");
     if (!radio) return "no scope control";
     radio.focus();
     return document.activeElement === radio ? "scope radio" : "focus refused";
@@ -251,6 +251,17 @@ async function focusDialogChrome(page) {
 }
 
 async function openDialogByChord(page, letters) {
+  // A modal dialog owns focus while it is open, so the Tools trigger cannot be focused - and
+  // Alt+T would not reach the shell - as long as a dialog raised by an earlier scenario is still
+  // on screen. Settle the page first, the way a user closing the previous dialog would.
+  const leftover = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+    return Boolean(dialog && dialog.open);
+  })()`);
+  if (leftover) {
+    const closed = await closeDialog(page);
+    assert(closed, "the dialog left open by the previous scenario would not close");
+  }
   await focusShell(page);
   await pressKey(page, KEY.altT);
   const menuUp = await page.evaluate(`(() => {
@@ -403,7 +414,21 @@ async function main() {
     });
 
     await scenario("S4", "Alt-T, Z, O selects Open Projects (ENG-KEY-K090)", async () => {
-      const state = await openDialogByChord(page, ["o"]);
+      // The dialog opens on Open Projects, so pressing O there would prove nothing. Move the
+      // pointer to the other scope first, then let the key do the work Help describes.
+      await openDialogByChord(page, []);
+      const primed = await page.evaluate(`(() => {
+        const radio = document.querySelector(${JSON.stringify(dialogSelector)} + ' input[data-summarize-scope="all_projects"]');
+        if (!radio) return "missing";
+        radio.click();
+        return document.querySelector(${JSON.stringify(dialogSelector)} + ' input[data-summarize-scope="all_projects"]').checked
+          ? "all_projects" : "click did not check it";
+      })()`);
+      assert(primed === "all_projects", `priming the scope with the pointer: ${primed}`);
+      await sleep(300);
+      await focusDialogChrome(page);
+      await pressKey(page, KEY.o);
+      const state = await waitSettled(page);
       const checked = state.scopes.filter((scope) => scope.checked).map((scope) => scope.scope);
       assert(checked.join() === "open_projects", `the O letter left scope ${JSON.stringify(checked)}`);
       assert(!state.runError, `selecting the scope reported ${state.runError}`);

@@ -2580,6 +2580,19 @@ function renderApp(
     // command as a dialog name and open nothing.
     const summarizeScope = summarizeScopeOfCommand(command);
     if (summarizeScope) {
+      const shown = desktopHost.querySelector<HTMLElement>(
+        'dialog[data-desktop-dialog="summarize"][open]',
+      );
+      if (shown) {
+        // Alt-T, Z, O / A arrives while the dialog is already showing the register, and the
+        // letter changes only which projects the run addresses. Re-running openSummarize here
+        // would re-read the catalogue and, on the way, let the dialog's own dismissal handler
+        // write the values the closing DOM still held back over the choice the key just made -
+        // the scope stayed where it was. Move the live draft instead, through the same action
+        // the scope control fires, so the key path and the pointer path cannot drift.
+        void applySummarize("scope", { draft: { ...currentSummarizeState().draft, scope: summarizeScope } });
+        return;
+      }
       void openSummarize(summarizeScope);
       return;
     }
