@@ -152,7 +152,7 @@ class TestRelationshipCreateTool:
         context = setup["context"]
         auth = setup["auth"]
 
-        proposal = runtime.propose(
+        stored = runtime.propose(
             context=context,
             tool_name="relationship.create",
             payload={
@@ -161,13 +161,14 @@ class TestRelationshipCreateTool:
                 "successor_id": "A1010",
             },
         )
-        runtime.decide(context, proposal.proposal_id, approved=True)
-        result = runtime.execute(context, proposal.proposal_id, auth=auth)
+        proposal_id = stored.proposal.proposal_id
+        runtime.decide(context, proposal_id, approved=True)
+        result = runtime.execute(context, proposal_id, auth=auth)
 
-        assert result["relationship_id"] == "REL-1"
-        assert result["predecessor_id"] == "A1000"
-        assert result["successor_id"] == "A1010"
-        assert result["relationship_type"] == "FS"
+        assert result["relationship"]["relationship_id"] == "REL-1"
+        assert result["relationship"]["predecessor_id"] == "A1000"
+        assert result["relationship"]["successor_id"] == "A1010"
+        assert result["relationship"]["relationship_type"] == "FS"
 
     def test_create_ss_relationship_with_lag(self, setup) -> None:
         """Test creating SS relationship with lag."""
@@ -175,7 +176,7 @@ class TestRelationshipCreateTool:
         context = setup["context"]
         auth = setup["auth"]
 
-        proposal = runtime.propose(
+        stored = runtime.propose(
             context=context,
             tool_name="relationship.create",
             payload={
@@ -184,15 +185,16 @@ class TestRelationshipCreateTool:
                 "successor_id": "A1010",
                 "relationship_type": "SS",
                 "lag_value": 5,
-                "lag_unit": "working_day",
+                "lag_unit": "working-day",
             },
         )
-        runtime.decide(context, proposal.proposal_id, approved=True)
-        result = runtime.execute(context, proposal.proposal_id, auth=auth)
+        proposal_id = stored.proposal.proposal_id
+        runtime.decide(context, proposal_id, approved=True)
+        result = runtime.execute(context, proposal_id, auth=auth)
 
-        assert result["relationship_type"] == "SS"
-        assert result["lag_value"] == "5"
-        assert result["lag_unit"] == "working_day"
+        assert result["relationship"]["relationship_type"] == "SS"
+        assert result["relationship"]["lag_value"] == "5"
+        assert result["relationship"]["lag_unit"] == "working-day"
 
     def test_reject_self_relationship(self, setup) -> None:
         """Test that self-relationships are rejected."""
