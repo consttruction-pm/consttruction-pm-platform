@@ -271,8 +271,10 @@ from ..document_persistence import (
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI
 from ..p6_layout_definition_repository import PostgresP6LayoutRepository
 from ..p6_user_defined_field_values_repository import (
+    P6UserDefinedFieldValueApplicationService,
     PostgresP6UserDefinedFieldValueRepository,
 )
+from ..p6_udf_value_api import P6UserDefinedFieldValueAPI
 from ..p6_user_defined_fields_repository import (
     P6UserDefinedFieldApplicationService,
     PostgresP6UserDefinedFieldRepository,
@@ -721,6 +723,11 @@ class ProductionRuntime:
         field_repository = PostgresP6FieldRegistryRepository(connection)
         layout_repository = PostgresP6LayoutRepository(connection)
         udf_field_repository = PostgresP6UserDefinedFieldRepository(connection)
+        # The UDF value register stores typed activity-level facts validated
+        # against the stored definition. Without this kwarg the router answers
+        # ROUTE_NOT_FOUND for every /p6/udf-values route even though the
+        # Postgres repository, application service and API all exist.
+        udf_value_repository = PostgresP6UserDefinedFieldValueRepository(connection)
         constraint_repository = PostgresConstraintMasterRepository(connection)
         calendar_assignment_repository = PostgresCalendarAssignmentRepository(connection)
         resource_assignment_repository = PostgresP6ResourceAssignmentRepository(connection)
@@ -891,6 +898,12 @@ class ProductionRuntime:
             repository=udf_field_repository,
             transaction_manager=transaction_manager,
         )
+        udf_value_service = P6UserDefinedFieldValueApplicationService(
+            repository=udf_value_repository,
+            definition_repository=udf_field_repository,
+            transaction_manager=transaction_manager,
+        )
+        p6_udf_value_api = P6UserDefinedFieldValueAPI(udf_value_service, policy)
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.
         calendar_registry_factory = lambda: build_postgres_calendar_registry(
@@ -1376,6 +1389,11 @@ class ProductionRuntime:
                 udf_service=udf_service,
                 authorization_policy=policy,
             ),
+            # UDF values are typed activity-level facts validated against the
+            # stored definition. Without this kwarg every /p6/udf-values route
+            # answers ROUTE_NOT_FOUND even though the Postgres repository,
+            # application service and API all exist.
+            p6_udf_value_api=p6_udf_value_api,
             # The formula editor validates against the shared authority and
             # reads/writes persisted columns; both routers stay unreachable in
             # production without these two kwargs.
