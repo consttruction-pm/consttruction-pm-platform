@@ -26,6 +26,7 @@ from .ai_action_runtime import (
     AIActionToolDefinition,
 )
 from .application.authorization import AuthorizationContext
+from .backend_p0.authoritative_schedule_facts import PublishedScheduleFactsProvider
 from .backend_p0.models import BackendScope
 from .p6_baseline_activity_repository import P6BaselineActivityRepository
 from .p6_baseline_repository import P6BaselineRepository
@@ -207,7 +208,143 @@ def build_evm_summary_tool(
     )
 
 
+CRITICAL_PATH_FIELDS = (
+    "activity_id",
+    "early_start",
+    "early_finish",
+    "late_start",
+    "late_finish",
+    "total_float",
+    "free_float",
+    "float_path",
+    "float_path_order",
+)
+
+
+def build_schedule_critical_path_tool(
+    *,
+    schedule_facts_provider: PublishedScheduleFactsProvider,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a read tool that reports the driving chain of the published schedule.
+
+    Criticality, float and Multiple Float Path membership come from the same
+    Shared Core CPM run the Gantt uses; this tool only selects and orders them.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    snapshot_connection = getattr(
+        schedule_facts_provider.snapshot_repository, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or snapshot_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_SCHEDULE_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or payload:
+            # Raised as a runtime error so the refusal keeps its own code instead
+            # of the generic payload wrapper: a client cannot steer this read.
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_PAYLOAD_INVALID")
+        return {}
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        revision = _revision(context)
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        if schedule_facts_provider.latest_snapshot_id(scope) is None:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_SNAPSHOT_MISSING")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        revision = _revision(context)
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_TOOL_SCOPE_MISMATCH")
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        snapshot_id = schedule_facts_provider.latest_snapshot_id(scope)
+        if snapshot_id is None:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_SNAPSHOT_MISSING")
+        data = schedule_facts_provider(scope, auth)
+        if not isinstance(data, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_FACTS_UNAVAILABLE")
+        activities = data.get("activities")
+        if not isinstance(activities, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_FACTS_UNAVAILABLE")
+
+        critical = [
+            (activity_id, facts)
+            for activity_id, facts in activities.items()
+            if isinstance(facts, Mapping) and facts.get("critical") is True
+        ]
+        # Ordered by early start, which is the direction the driving chain runs
+        # once the backward pass has placed every late date.
+        critical.sort(key=lambda item: (str(item[1]["early_start"]), str(item[0])))
+        return {
+            "contract_version": "ai-schedule-critical-path.v1",
+            "kind": "schedule_critical_path",
+            "scope": {
+                "tenant_id": scope.tenant_id,
+                "project_id": scope.project_id,
+                "project_revision": scope.project_revision,
+            },
+            "snapshot_id": snapshot_id,
+            "calculation_run_identity": data.get("calculation_run_identity"),
+            "project_finish": data.get("project_finish"),
+            "activity_count": data.get("activity_count", len(activities)),
+            "critical_activity_count": len(critical),
+            "critical_path": [
+                {field: facts.get(field) for field in CRITICAL_PATH_FIELDS}
+                for activity_id, facts in critical
+                for facts in (dict(facts, activity_id=activity_id),)
+            ],
+        }
+
+    return AIActionToolDefinition(
+        tool_name="schedule.critical_path",
+        action="read",
+        resource_domain="schedule",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the driving chain of the project's latest published schedule "
+            "calculation: every critical activity with its early and late dates, "
+            "total and free float, and Multiple Float Path membership. Requires a "
+            "published schedule snapshot."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {},
+        },
+    )
+
+
 __all__ = [
     "EarnedValueReadDependencies",
     "build_evm_summary_tool",
+    "build_schedule_critical_path_tool",
 ]

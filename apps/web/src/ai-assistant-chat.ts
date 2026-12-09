@@ -1,5 +1,5 @@
 import type { ApiTransport, ProjectContext } from "./client.js";
-import { AIActionClient, type AIAssistantHistoryMessage } from "./ai-action-client.js";
+import { AIActionClient, type AIAssistantHistoryMessage, type AIAssistantTurn } from "./ai-action-client.js";
 import { getWorkspaceLocaleDefinition, translateWorkspaceText } from "./workspace-localization.js";
 import { cubiAssistantAvatarUrl } from "./cubi-brand-assets.js";
 
@@ -13,6 +13,7 @@ type ChatLabels = {
   you: string;
   assistant: string;
   proposalNotice: string;
+  readNotice: string;
   requestFailed: string;
   serverUnavailable: string;
   staleRevision: string;
@@ -27,6 +28,7 @@ type ChatSession = {
   projectId: string;
   messages: ChatMessage[];
   lastProposalId: string | null;
+  lastRecordAwaitingDecision: boolean;
 };
 
 const sessions = new WeakMap<HTMLElement, ChatSession>();
@@ -63,6 +65,7 @@ const fallbackLabels: Record<"en" | "fa", ChatLabels> = {
     you: "You",
     assistant: "Assistant",
     proposalNotice: "A proposal was saved. Review it in the Actions panel below before approving or executing it.",
+    readNotice: "A read-only measurement was taken and recorded. Nothing in your project was changed.",
     requestFailed: "The request failed. Check the proposal list before sending the same request again.",
     serverUnavailable: "The assistant is not configured or temporarily unavailable. Verify the server-side AI provider and authorized action runtime.",
     staleRevision: "The project changed. Refresh the workspace before sending this request again.",
@@ -80,6 +83,7 @@ const fallbackLabels: Record<"en" | "fa", ChatLabels> = {
     you: "شما",
     assistant: "دستیار",
     proposalNotice: "پیشنهاد ذخیره شد. پیش از تأیید یا اجرا، آن را در پنل اقدامات بررسی کنید.",
+    readNotice: "اندازه‌گیری فقط‌خواندنی انجام و در سابقه ثبت شد. هیچ بخشی از پروژه شما تغییر نکرده است.",
     requestFailed: "درخواست ناموفق بود. پیش از ارسال دوباره، فهرست پیشنهادها را بررسی کنید.",
     serverUnavailable: "دستیار پیکربندی نشده یا موقتاً در دسترس نیست. تنظیمات ارائه‌دهنده هوش مصنوعی و محیط اجرای مجاز عملیات در سرور را بررسی کنید.",
     staleRevision: "پروژه تغییر کرده است. فضای کار را تازه‌سازی کنید و سپس درخواست را دوباره بفرستید.",
@@ -103,6 +107,16 @@ export function isAIAssistantChatLocaleSupported(locale: string): boolean {
     typeof definition.translations[key] === "string" &&
     definition.translations[key].trim().length > 0
   );
+}
+
+/** Whether a returned record still needs the user's decision. */
+export function assistantRecordAwaitsDecision(
+  kind: AIAssistantTurn["kind"],
+  requiresHumanApproval: boolean,
+): boolean {
+  // An executed read is already recorded, so it must not be described as a
+  // proposal the user still has to approve.
+  return !(kind === "answer" && requiresHumanApproval === false);
 }
 
 function chatLabels(locale: string): ChatLabels {
@@ -149,7 +163,12 @@ export function mountAIAssistantChatPanel(
 
   let session = sessions.get(appShell);
   if (!session || session.projectId !== context.project_id) {
-    session = { projectId: context.project_id, messages: [], lastProposalId: null };
+    session = {
+      projectId: context.project_id,
+      messages: [],
+      lastProposalId: null,
+      lastRecordAwaitingDecision: false,
+    };
     sessions.set(appShell, session);
   }
 
@@ -235,7 +254,7 @@ export function mountAIAssistantChatPanel(
       }
     }
     notice.textContent = session!.lastProposalId
-      ? `${t.proposalNotice} ID: ${session!.lastProposalId}`
+      ? `${session!.lastRecordAwaitingDecision ? t.proposalNotice : t.readNotice} ID: ${session!.lastProposalId}`
       : "";
   };
 
@@ -258,6 +277,7 @@ export function mountAIAssistantChatPanel(
     session!.messages.push({ role: "user", content: message });
     if (session!.messages.length > 40) session!.messages.splice(0, session!.messages.length - 40);
     session!.lastProposalId = null;
+    session!.lastRecordAwaitingDecision = false;
     textarea.value = "";
     textarea.disabled = true;
     submit.disabled = true;
@@ -281,8 +301,16 @@ export function mountAIAssistantChatPanel(
     if (session!.messages.length > 40) session!.messages.splice(0, session!.messages.length - 40);
     if (result.data.proposal) {
       session!.lastProposalId = result.data.proposal.proposal_id;
+      // An executed read is already recorded; only a pending approval is a
+      // proposal the user still has to decide on.
+      session!.lastRecordAwaitingDecision = assistantRecordAwaitsDecision(
+        result.data.kind,
+        result.data.proposal.requires_human_approval,
+      );
       onProposalCreated();
-      status.textContent = t.proposalNotice;
+      status.textContent = session!.lastRecordAwaitingDecision
+        ? t.proposalNotice
+        : t.readNotice;
       status.dataset.kind = "success";
     } else {
       status.textContent = "";

@@ -2205,6 +2205,7 @@ def open_preview_runtime(
                         baseline_repository=repositories.baselines,
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
+                    schedule_facts=facts_provider,
                 ),
                 project_plan_tool,
             ),
