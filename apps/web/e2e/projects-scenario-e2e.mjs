@@ -841,6 +841,14 @@ async function main() {
       assert(JSON.stringify(afterAttempt.baselineNames) === JSON.stringify(beforeAttempt.baselineNames),
         `a refused preview changed the baselines: ${JSON.stringify(beforeAttempt.baselineNames)} -> ${JSON.stringify(afterAttempt.baselineNames)}`);
       await capture(page, "s9-second-merge-refused");
+      // The refused preview answers 409 through the page's own fetch. That refusal is this
+      // scenario's subject, not a regression, so it is tagged exactly as S7 tags its 403;
+      // otherwise the bundle reads as an unexplained API failure.
+      for (const failure of apiFailures) {
+        if (failure.status === 409 && failure.url.includes(`/${mergedId}/scenario/merge/preview`)) {
+          failure.expected = "S9: the no-second-merge refusal (DEC-008) is asserted, not a regression";
+        }
+      }
       return {
         notice: shown.text,
         journalRows: afterAttempt.merges.length,

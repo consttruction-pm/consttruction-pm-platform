@@ -453,9 +453,11 @@ conditions at 15684-15687, the merge-failure answer at 15694, the hidden schedul
 procedure's "need superuser access to the source project" at 15468 is genuinely p.21, which is
 what validates the method. DEC-005, DEC-006, DEC-008 and DEC-009 now cite p.25, and DEC-008's
 Help-evidence line quotes the real sentence instead of paraphrasing it as "review the merge
-log". The same off-by-one sits in `src/construction_pm/scenario_merge.py:343`'s comment; it was
-left alone because a Python file must not move under a running full-suite gate, and it is
-recorded here for the next unit that touches that file.
+log". The same off-by-one sits twice in `src/construction_pm/scenario_merge.py` — the
+`p.24:` comment above the `SCENARIO_NOT_A_REFLECTION` guard and the warning string "a
+Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)", whose FAQ answer
+is at line 15690 = p.25. They were left alone because a Python file must not move under a
+running full-suite gate, and are recorded here for the next unit that touches that file.
 
 **A corpus fact that killed a plausible unit.** The v26 corpus never names a *merge log
 screen*: zero matches for "merge log" or "merge report" across all 21 files under
@@ -473,9 +475,10 @@ hidden, and no "merge log" page was built for SC-09 because v26 does not describ
 | apps/web suite | `npm test` | **1851 + 16 passed / 0 failed**, real exit 0 — 1849 was SC-07/SC-08's number, so the two added refusal tests are the whole delta |
 | the two colocated dialog/client files | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | **20 passed / 0 failed**, real exit 0 (DEC-011 cited 18 before this unit) — the two added tests are: a refusal reads as a sentence with the stable code in front, and an unnamed code keeps the server's `details.reason` while a reasonless one keeps the code |
 | this line's backend set | scenario + merge + diff + v26 + preview runtime + relationships + production wiring | runs on this head |
-| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | runs on this head |
-| full backend suite | `py -3 -m pytest -q` | runs to its real exit on this head |
-| browser probe (contract v5) | `node e2e/projects-scenario-e2e.mjs` | S9 added; re-run on this head after `npm run build`, because the preview runtime serves built bundles from `apps/web/dist/` and a stale bundle would witness the old notice |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | **122 passed / 23 passed / 37 passed, 0 failed**, each with real exit 0 (no pipe) |
+| full backend suite | `py -3 -m pytest -q` | runs to its real exit on the rebased head |
+| CI on this PR | `ci.yml` + `client-typecheck.yml` (PR **#2328**) | recorded in the follow-up commit on this PR |
+| browser probe (contract v5) | `node e2e/projects-scenario-e2e.mjs` | S9 added; re-run on this head after `npm run build`, because the preview runtime serves built bundles from `apps/web/dist/` and a stale bundle would witness the old notice. First pass (`c995bf15e`, 06:10:11Z): **11 pass records / 0 fail**, 11 screenshots, 0 exceptions, 0 console errors; S9's record read `notice: "SCENARIO_ALREADY_MERGED: This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes. Nothing was written."`, `journalRows: 1`, `appliedMerges: 1`, `sourceDuration: "12"`, `baselineNames: ["Riverside Pump Station Upgrade - B1"]`. The committed run differs in two known ways, both intended: the lead-in `Preview Changes failed:` is now in front of that sentence (the parked first-pass copy of `main.ts` lacked it), and S9's own `409 …/scenario/merge/preview` is tagged `expected` in the bundle the way S7's 403 is, so the refusal reads as the scenario's subject rather than as an unexplained API failure. |
 
 **Sequencing note (so the evidence is not mistaken for a coincidence).** The build + Chromium
 witness was deliberately held until SC-08's full backend suite reached its real exit: the
