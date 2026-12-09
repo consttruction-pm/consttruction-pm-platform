@@ -3,7 +3,8 @@
  * Version 26 Tools > Level Resources acceptance (CB-16) — DEBUG RUN.
  *
  * Proves in the real preview that the Level Resources dialog is reachable
- * from the Tools menu and the Tools rail, carries Help's eight option
+ * from the Tools menu, the Tools rail and Help's <Shift>+<F9> chord
+ * (ENG-KEY-K133), carries Help's eight option
  * controls, the thirteen Help priority rows (five of them refused by the
  * engine), the project's resource list, edits priorities locally, and that
  * Run writes the controls through the settings CAS, executes the one
@@ -155,6 +156,17 @@ async function submit(page, action) {
     return true;
   })()`);
   assert(clicked, `submit ${action} is missing or disabled`);
+}
+
+/**
+ * A real key event through CDP, not a synthetic KeyboardEvent: the shell's chord
+ * handler is what the acceptance claims, so the browser must deliver the chord.
+ * `modifiers` uses CDP's bitmask (Alt 1, Ctrl 2, Meta 4, Shift 8).
+ */
+async function pressKey(page, event) {
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  await sleep(120);
 }
 
 async function waitForResult(page, timeoutMs = 120000) {
@@ -320,6 +332,28 @@ async function main() {
       assert(state.priorityRows.includes("total_float"), "reload did not restore the run's stored priority");
       await capture(page, "s4-reload");
       return { priorityRows: state.priorityRows };
+    });
+
+    await scenario("S5", "Help's <Shift>+<F9> chord opens the dialog (ENG-KEY-K133)", async () => {
+      // S4 leaves the dialog open on the stored controls, so the scenario starts
+      // by closing the surface: the chord has to raise it from nothing.
+      await page.evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.close()`);
+      await sleep(400);
+      const before = await dialogState(page);
+      assert(!before.open, "the dialog was already open before the chord");
+      const readsBefore = apiCalls.filter((call) => call.url.includes("/p6/level-resources") && call.kind === "request").length;
+      await pressKey(page, { key: "F9", code: "F9", windowsVirtualKeyCode: 120, nativeVirtualKeyCode: 120, modifiers: 8 });
+      await page.waitForSelector(`${dialogSelector}[open]`, "dialog raised by Shift+F9", 15000);
+      await page.waitForSelector(`${dialogSelector} [data-lr-priority-select] option`, "catalogue rows after the chord", 15000);
+      const state = await dialogState(page);
+      assert(state.open, "Shift+F9 did not open the dialog");
+      assert(state.title === "Level Resources", `Shift+F9 raised another surface: ${state.title}`);
+      const readsAfter = apiCalls.filter((call) => call.url.includes("/p6/level-resources") && call.kind === "request").length;
+      assert(readsAfter > readsBefore, `the chord never reached the host's catalogue read (${readsBefore} -> ${readsAfter})`);
+      await capture(page, "s5-shift-f9");
+      await page.evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.close()`);
+      await sleep(250);
+      return { catalogueReadsBefore: readsBefore, catalogueReadsAfter: readsAfter, title: state.title };
     });
   } catch (error) {
     try {
