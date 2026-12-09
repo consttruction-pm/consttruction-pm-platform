@@ -95,6 +95,49 @@ Run against the local dedicated test DSN (`CUBI_E2E_TEST_DSN` in
 `C:\Users\SAAM FF\cubi-e2e-secrets\pg-test.env`, port 5433, a non-production schema per
 run). The suite is wired into CI by three new `postgres-integration.yml` path filters.
 
+Measured on the first pass of this file (`2026-12-09`, 16 tests collected in `291.41s`,
+`13 passed / 3 failed`, the three failures all in the new SCH-006 block):
+
+```
+test_the_write_lands_in_a_disposable_schema_before_sch006_publishes   FAILED -> rewritten
+test_published_input_stored_rows_and_engine_output_agree_on_postgres  FAILED -> split (§7)
+test_read_route_writes_nothing_on_postgres                            PASSED
+test_read_only_role_reads_the_input_but_cannot_publish_on_postgres    PASSED
+test_missing_published_input_fails_closed_on_postgres                 FAILED -> premise corrected
+```
+
+The failures were the tests being wrong, not the route. Everything the route claims on
+PostgreSQL was measured green before the failing line: publish answers 201 with
+`kind: schedule_input_snapshot`, 180 activities and the sha256 of the stored id set;
+`GET .../snapshots/latest` answers 200 and agrees with the publish response on
+`snapshot_id`, `snapshot_hash`, `calculation_identity` and every count key; the browser
+activity list returns exactly the SQL `activity_master` ids; the scope names the live
+project revision. The read-is-write-nothing and Read-Only-role claims passed as written.
+
+Two rewrites followed from what the run exposed:
+
+- The disposable-schema test asserted that only its own schema holds the table, which is
+  false on a cluster shared by several suites. It now reads the guarantee back from the
+  server instead: `current_schema()` equals the fixture schema, that schema is in
+  `search_path`, the unqualified `activity_master` count is `180 * 3` through the bound
+  path, and the same tenant has zero rows in `public`.
+- The fail-closed 404 test assumed CUBI-REF-003 was never published; seeding publishes all
+  three reference projects, so it answered 200. The unpublished state is now created on the
+  test schema itself (§4 of the test, delete of that project's snapshot and context rows)
+  and the test also proves the publish path repairs it without disturbing the other two
+  projects' published inputs.
+
+**Status of the rerun (resource blocker, measured 2026-12-09):** the reworked five-test
+subset has not been re-executed locally yet. The host does not meet the owner's pre-suite
+budget: free physical memory was 1.32 GB against a 2.5 GB floor, with 5 sibling `pytest`
+processes from the other lines running on the same machine (limit is two heavy suites). The
+run is queued (`cubi-park/pg-e2e-2026-12-09/wait_and_run_sch006_pg.sh`, log
+`sch006_pg_rerun.log`, 30-second checks, 60-minute cap) rather than forced, because the
+CB-17 triple-repeat witness came from exactly this kind of starvation. The PR's
+`PostgreSQL Integration` gate executes the same file on a runner, so the claim is gated
+regardless of this host's load; the numbers recorded here are from the run that actually
+executed.
+
 ## 5. Client: 10/10 plus typecheck
 
 `apps/web`: `schedule-cycle.test.ts` → 10 passed (6 pre-existing, 4 new);
