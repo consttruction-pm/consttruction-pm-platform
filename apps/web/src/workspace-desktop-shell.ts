@@ -159,6 +159,12 @@ export type DesktopCommand =
   // opens that canonical surface and moves focus into its period form instead of
   // standing up a second period dialog.
   | "tools.period-performance"
+  // Help v26 Ch.6 gives Tools > Apply Actuals its own dialog box (Alt-T, A on the hot-key
+  // page; printed "Page 16 of 61" lists each project with its current data date and planned
+  // start). CUBI ships that dialog over the p6-apply-actuals.v1 family, so the row runs this
+  // command instead of parking the user on the Tracking window that stood in for it while no
+  // such surface existed.
+  | "tools.apply-actuals"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1277,7 +1283,12 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
         // dialog over the catalogue contract and runs the leveled calculation.
         { id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی منابع…" }, command: "dialog.level-resources" },
-        { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
+        // Help v26 Ch.6: Tools > Apply Actuals. The dialog lists the session's projects with
+        // their own data dates and applies the periods up to the new one, so this row opens
+        // that window (workspace-apply-actuals.ts over p6-apply-actuals.v1) rather than
+        // switching to the Tracking window that stood in for it before the surface existed.
+        // The Persian row matches the dialog's own heading.
+        { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "ثبت عملکرد…" }, command: "tools.apply-actuals" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
         // Help v26 Ch.11: Tools > Global Change. The register's own read of the catalogue

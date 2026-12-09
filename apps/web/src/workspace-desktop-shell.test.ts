@@ -1268,7 +1268,6 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
   assert.equal(item("tools", "tools.schedule")?.command, "tools.run-schedule");
   assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
   for (const [id, letter, target] of [
-    ["tools.apply-actuals", "a", "tracking"],
     ["tools.update-progress", "u", "progress"],
     ["tools.monitor-thresholds", "m", "thresholds"],
     ["tools.issue-navigation", "i", "issues"],
@@ -1278,6 +1277,19 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
     assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
     assert.equal(row?.disabledReason, undefined);
   }
+
+  // Help v26 Ch.6 (printed "Page 16 of 61") gives Tools > Apply Actuals its own dialog box, and
+  // CUBI now ships that dialog over p6-apply-actuals.v1. The row therefore runs a command that
+  // opens the window instead of switching to Tracking, which was only a stand-in while no
+  // surface existed; the Help letter, the absence of a grey-out and the window-less row are the
+  // three facts that changed together.
+  const applyActuals = item("tools", "tools.apply-actuals");
+  assert.equal(applyActuals?.accessKey, "a", "tools.apply-actuals answers Help's Alt+T, A");
+  assert.equal(applyActuals?.command, "tools.apply-actuals");
+  assert.equal(applyActuals?.window, undefined, "Apply Actuals is a dialog, not a window switch");
+  assert.equal(applyActuals?.disabledReason, undefined, "the surface and its endpoints exist, so the row must not be greyed");
+  assert.match(applyActuals?.label.en ?? "", /Apply Actuals/);
+  assert.equal(applyActuals?.label.fa, "ثبت عملکرد…", "the menu row and the dialog heading say the same thing");
 
   // Help v26 (p.45) binds Alt+T, O to Tools > Store Period Performance. CUBI keeps
   // that operation in the Progress window's stored-period section, so the row runs the
