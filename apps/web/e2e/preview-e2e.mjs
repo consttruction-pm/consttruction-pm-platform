@@ -3472,6 +3472,7 @@ async function main() {
     const expectedPersonaRoles = [
       "admin",
       "enterprise",
+      "free",
       "newcomer",
       "planner",
       "viewer",

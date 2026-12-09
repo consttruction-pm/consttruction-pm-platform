@@ -48,6 +48,25 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # answered ROUTE_NOT_FOUND for every /exchange route.
     "exchange_api": "project exchange (dataset catalogue, export, import, run history)",
     "p6_activity_period_actual_api": "activity period actuals (Progress entry / EVM source)",
+    # G57535-02 prints the Assign Baselines dialog box (p.535) with the project,
+    # primary, secondary and tertiary roles, the Maintain Baselines dialog with its
+    # copy/restore path (pp.266-269) and the Baseline Update procedures with their own
+    # privilege (p.490). All three APIs were composed only in the preview runtime, so
+    # the deployed app answered ROUTE_NOT_FOUND for /p6/baselines/summary, the
+    # assign/history routes, /p6/baselines/convert and the update
+    # preview/compare/apply trio even for an account holding those privileges.
+    "p6_baseline_assignment_api": (
+        "baseline role assignment (Assign Baselines dialog, summary and history)"
+    ),
+    "p6_baseline_conversion_api": "baseline copy/convert (Maintain Baselines dialog)",
+    "p6_baseline_update_api": "baseline update workbook (preview, compare, apply)",
+    # The Roles window (Help G57535-02 pp. 182-186) keeps four kinds of facts:
+    # the role definition, resource-proficiency assignments, effective-dated
+    # price/unit rates and effective-dated role limits. Both APIs were composed
+    # only in the preview runtime, so the deployed app answered ROUTE_NOT_FOUND
+    # for every /p6/roles route even though the handler and repositories exist.
+    "p6_role_api": "role register maintenance (Help G57535-02 pp. 182-186)",
+    "p6_role_details_api": "role details (rates, limits, resource assignments)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -97,15 +116,10 @@ KNOWN_UNMOUNTED_SURFACES = {
     "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
     "backup_api": "project backup/restore is preview-only",
     "p6_activity_step_api": "activity step templates are preview-only",
-    "p6_baseline_assignment_api": "baseline assignment inspection is preview-only",
-    "p6_baseline_conversion_api": "baseline conversion is preview-only",
-    "p6_baseline_update_api": "baseline update workbook is preview-only",
     "p6_calendar_usage_api": "calendar usage report is preview-only",
     "p6_code_api": "activity-code dictionary maintenance is preview-only",
     "p6_code_assignment_api": "activity-code assignment sync is preview-only",
     "p6_interchange_api": "P6 interchange import/export is preview-only",
-    "p6_role_api": "role register maintenance is preview-only",
-    "p6_role_details_api": "role details/rate maintenance is preview-only",
     "p6_udf_value_api": "user-defined-field values are preview-only",
 }
 
@@ -293,3 +307,91 @@ def test_activity_period_actual_routes_are_wired_in_production() -> None:
     # ROUTE_NOT_FOUND even though the handler and repository exist.
     keywords = _composition_keywords()
     assert "p6_activity_period_actual_api" in keywords
+
+
+def test_baseline_maintain_assign_update_routes_are_wired_in_production() -> None:
+    """The deployed Baselines window reads the Postgres registers, over one current source.
+
+    A keyword check alone cannot see the two ways this was broken before: an API
+    composed over the preview's SQLite register answers an empty list in the
+    deployed app, and an update or conversion service without a ``current_source``
+    answers BASELINE_UPDATE_CURRENT_SOURCE_REQUIRED (503) for every preview. Both
+    halves are pinned here, along with the requirement that the current state come
+    from the same capture service the stored window was written from, so the
+    comparison cannot disagree with the baseline it was captured against.
+    """
+
+    passed = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    for keyword in (
+        "p6_baseline_assignment_api",
+        "p6_baseline_conversion_api",
+        "p6_baseline_update_api",
+    ):
+        value = passed[keyword]
+        assert isinstance(value, ast.Name), f"{keyword} is not a built object"
+        assert value.id == keyword, f"{keyword} is passed from {value.id}"
+
+    assignment_call = _assigned_call(
+        RUNTIME, "p6_baseline_assignment_api", "P6BaselineAssignmentAPI"
+    )
+    assignment_dump = ast.dump(assignment_call)
+    assert "P6BaselineAssignmentService" in assignment_dump, assignment_dump
+    service = assignment_call.args[0]
+    assert isinstance(service, ast.Call), "the assignment API has no built service"
+    bound = {kw.arg: kw.value for kw in service.keywords if kw.arg}
+    role_repository = bound.get("repository")
+    assert isinstance(role_repository, ast.Name), (
+        "the deployed role register is not a named repository: "
+        f"{ast.dump(service)}"
+    )
+    # Raises unless the bound name is assigned from the Postgres role register.
+    try:
+        _assigned_call(
+            RUNTIME, role_repository.id, "PostgresP6BaselineRoleAssignmentRepository"
+        )
+    except AssertionError as error:
+        raise AssertionError(
+            "the deployed role register must be the Postgres one, not the preview's "
+            f"SQLite table (bound name: {role_repository.id})"
+        ) from error
+
+    for name in ("baseline_repository", "baseline_activity_repository"):
+        assert isinstance(bound.get(name), ast.Name) and bound[name].id == name, (
+            f"the assignment service does not reuse the stored-baseline register: {name}"
+        )
+
+    capture_service = _assigned_call(
+        RUNTIME, "baseline_capture_service", "P6BaselineCaptureService"
+    )
+    assert capture_service.args, "the capture service is built without its repositories"
+    capture_api = ast.dump(
+        _assigned_call(RUNTIME, "baseline_capture_api", "P6BaselineCaptureAPI")
+    )
+    assert "baseline_capture_service" in capture_api, (
+        "the capture route must serve the same service the current source reads"
+    )
+    current_source = _assigned_call(
+        RUNTIME, "baseline_current_source", "CapturedStateBaselineCurrentSource"
+    )
+    assert [arg.id for arg in current_source.args] == ["baseline_capture_service"], (
+        "the current-state source must wrap the very capture service that stores "
+        "the baseline it is compared against"
+    )
+
+    for keyword, constructor in (
+        ("p6_baseline_update_api", "P6BaselineUpdateAPI"),
+        ("p6_baseline_conversion_api", "P6BaselineConversionAPI"),
+    ):
+        call = _assigned_call(RUNTIME, keyword, constructor)
+        service = call.args[0]
+        assert isinstance(service, ast.Call), f"{keyword} has no built service"
+        kwargs = {kw.arg: kw.value for kw in service.keywords if kw.arg}
+        current = kwargs.get("current_source")
+        assert isinstance(current, ast.Name) and current.id == "baseline_current_source", (
+            f"{keyword} composes without the captured-state current source: "
+            f"{ast.dump(service)}"
+        )
+        dumped = ast.dump(service)
+        assert "baseline_activity_repository" in dumped, dumped
+        assert "transaction_manager" in dumped, dumped
+
