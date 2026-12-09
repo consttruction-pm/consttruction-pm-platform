@@ -123,6 +123,30 @@ UPDATE identity_sessions  -- و likewise identity_users
 
 ## ۷. گیت‌ها و دیپلوی
 
-- سوئیت کامل `python -m pytest -q` محلی با PostgreSQL واقعی: (پس از تکمیل در همین‌جا ثبت می‌شود)
-- گیت CI و Vercel روی PR: (ثبت می‌شود)
-- دیپلوی Production و هم‌گرایی ledger تا ۴۷: (ثبت می‌شود)
+درخت ترکیبی (merge با `origin/main` که به #2314 رسیده بود؛ آن PR `migrations.py` را دست نزده بود، پس تصادم شمارهٔ قدم نیست و درخت merge‌شده دقیقاً ۴۷ قدم دارد):
+
+| گیت | نتیجه |
+|---|---|
+| سوئیت کامل محلی `python -m pytest -q` با PostgreSQL زنده | **7224 passed, 33 skipped, 17 subtests passed in 5330.06s (1:28:50)** — بدون هیچ FAILED/ERROR |
+| زیرمجموعۀ هدفمند روی درخت merge‌شده (۹ فایل migration/identity/runtime + route wiring) | 66 passed in 73.99s |
+| CI: ConstructionPM CI (3.11 / 3.12 / 3.13) | هر سه success |
+| CI: PostgreSQL Integration · Client Typecheck | success |
+| `gh pr checks 2316` | ده check، همه pass · `mergeStateStatus = CLEAN` |
+
+**نکتۀ زیست‌محیطی که در طول کار واقعی شد:** اجرای هم‌زمان دو سوئیت روی یک دیتابیس PostgreSQL باعث `psycopg.errors.DeadlockDetected` در تست live شد (تست انباشته، نه کد محصول). با دیتابیس جدا برای هر اجرا برطرف شد. روی این میزبان سوئیت‌های موازی خط‌های دیگر هم اجرا می‌شوند، پس مدت سوئیت (۱:۲۸:۵۰) با حالت تکی (~۴۰ دقیقه) قابل‌مقایسه نیست.
+
+دیپلوی: پس از merge، Vercel یک deployment production جدید ساخت و در نخستین درخواست، `apply_migrations()` همان قدم ۴۷ را روی دیتابیس مستقر اجرا کرد (تأیید از ledger همان دیتابیس، نه از حدس).
+
+## ۸. شواهد production (بدون هیچ مقدار secret)
+
+| شاهد | مقدار |
+|---|---|
+| `/api/health/ready` | 200 · `schema.version = 47` (پیش از آن ۴۶) · `tables = 141` · `structural = []` · drift checksum همان موردِ از قبل موجودِ version 5 (`project-lifecycle`) · `policy = report` |
+| `GET /api/session` با توکن نامعتبر | **401** `{"code":"SESSION_NOT_FOUND"}` — پیش از رفع: 500 با `UndefinedColumn` |
+| `GET /api/projects` با توکن نامعتبر | **401** `SESSION_NOT_FOUND` — پیش از رفع: 500 |
+| خط لاگ همان deployment | `cubi: schema drift {… "current_hash": "3033b2e33fef22cd" …}` در زمان بوت، و `"GET /api/session… HTTP/1.1" 401` / `"GET /api/projects… HTTP/1.1" 401` — هیچ `UndefinedColumn` و هیچ ۵xx در لاگ نیست |
+| تطبیق خواندنی `identity_sessions` | ۹ ستون، شامل `account_type` (پیش از رفع: ۸ ستون) · توزیع: `84/84 = global_admin` · `0` نشست بدون نوع حساب |
+| تطبیق خواندنی `identity_users` | ۱۹ ستون، شامل `account_type` · `total_users = 1` · کاربر مالک: `account_type = global_admin` |
+| ledger همان دیتابیس | ردیف ۴۷ با `applied_at = 2026-12-09T04:37:09Z` و همان checksum محاسبه‌شده در registry · `ledger_max_version = 47` · `ledger_rows = 47` |
+
+مانده: شاهدِ «۲۰۰ با نشستِ واقعیِ مالک». نشستِ浏览器‌ِ مالک در `2026-12-09T06:56:41Z` منقضی شد (پس از دیپلوی، و مستقل از آن)، و در `identity_sessions` هیچ رکورد تازه‌ای از زمان رفع ساخته نشده است؛ بنابراین یک ورود دوباره لازم است تا `/api/session` با ۲۰۰ و کاربر/tenant/نقش‌های واقعی ثبت شود. مسیرِ نوشتنِ نشست (`save_session`، همان INSERT با `account_type`) در تست live پوشش داده شده است.
