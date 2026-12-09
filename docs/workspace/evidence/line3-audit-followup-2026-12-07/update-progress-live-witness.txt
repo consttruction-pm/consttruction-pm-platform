@@ -1,7 +1,7 @@
 ==============================================================================
 PRO-001 Update Progress - live witness over the composed family and the real stores
-generated: 2026-12-09 23:05 by  PYTHONPATH=src UP_BODIES_OUT=$UP_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/update-progress-live-witness.py
-repo head: 30306a6ba
+generated: 2026-12-09 23:31 by  PYTHONPATH=src UP_BODIES_OUT=$UP_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/update-progress-live-witness.py
+repo head: d118481f3
 path: /api/projects/project-1/p6/update-progress   scope: BackendScope(tenant_id='tenant-1', project_id='project-1', project_revision=7)
 ==============================================================================
 
@@ -1866,7 +1866,7 @@ path: /api/projects/project-1/p6/update-progress   scope: BackendScope(tenant_id
    plan counts: {'considered': 4, 'in_scope': 1, 'changed': 1, 'refused': 3}
    applied: {'activities_updated': 1, 'assignment_units_updated': 0, 'progress_events_recorded': 1, 'data_date_moved_to': '2026-03-31', 'settings_revision': 4}
    activities written: ['A300']   progress_event_ids: ['A300@3']
-   activity_progress_events[A300]: 1 last={'scope': {'tenant_id': 'tenant-1', 'project_id': 'project-1', 'project_revision': 7}, 'event_id': 'A300@3', 'activity_id': 'A300', 'recorded_at': datetime.datetime(2026, 12, 9, 19, 35, 40, 46021, tzinfo=datetime.timezon
+   activity_progress_events[A300]: 1 last={'scope': {'tenant_id': 'tenant-1', 'project_id': 'project-1', 'project_revision': 7}, 'event_id': 'A300@3', 'activity_id': 'A300', 'recorded_at': datetime.datetime(2026, 12, 9, 20, 1, 20, 942891, tzinfo=datetime.timezon
    register row for this run carries the same ids: True
    register rows: 2 -> 3   data date 2026-03-31
    audit actions on the wired apply: ['update_progress.plan', 'update_progress.run']
