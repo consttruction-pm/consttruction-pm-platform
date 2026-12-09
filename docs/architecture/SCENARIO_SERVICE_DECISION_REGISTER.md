@@ -437,8 +437,9 @@ boundary drawn honestly?
   own notice line carries `SCENARIO_ALREADY_MERGED` *and* its sentence, and the source
   activity's duration, the merge journal and the baseline list are identical before and
   after the attempt.
-  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (11 pass records,
-  0 exceptions, 0 console errors).
+  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (contract
+  `cubi-scenario-register-mount.v5`, re-run at `gitHead bacbd6b97` after main was merged in,
+  11 pass records, 0 exceptions, 0 console errors).
 - **What DEC-011 does not claim.** The command bar / toolbar / menu surfaces belong to
   the command bar line (`docs/audit/fix-log-commandbar.md`), and the deployed-Preview
   walkthrough is the open SC-06 row in `docs/audit/fix-log-scenario.md`; the mounting
