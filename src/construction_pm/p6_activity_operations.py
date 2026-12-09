@@ -82,6 +82,20 @@ _BLOCKING_TABLES = (
     ("p6_expense", "activity_id", "expense"),
 )
 
+# Dependency counters that are removed together with the activity once the
+# caller confirms the cascade. The delete and any pre-execution refusal share
+# this list, so a refusal can never drift from what the delete would remove.
+CASCADE_DEPENDENCY_KEYS = (
+    "relationships",
+    "lag_calendar_assignments",
+    "assignments",
+    "constraints",
+    "calendar_assignments",
+    "period_actuals",
+    "steps",
+    "progress_events",
+)
+
 # Related rows copied with a new activity id. ``id_column`` rows get a fresh
 # identifier; ``activity_column`` rows are re-pointed at the copied activity.
 _COPY_TABLES = (
@@ -1109,19 +1123,7 @@ class P6ActivityOperationAPI:
             raise ActivityOperationError(
                 "P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES:" + json.dumps(blocking, sort_keys=True)
             )
-        cascading = sum(
-            counts[key]
-            for key in (
-                "relationships",
-                "lag_calendar_assignments",
-                "assignments",
-                "constraints",
-                "calendar_assignments",
-                "period_actuals",
-                "steps",
-                "progress_events",
-            )
-        )
+        cascading = sum(counts[key] for key in CASCADE_DEPENDENCY_KEYS)
         if cascading and not confirm_dependencies:
             raise ActivityOperationError(
                 "P6_ACTIVITY_DELETE_CONFIRMATION_REQUIRED:" + json.dumps(counts, sort_keys=True)
@@ -1163,4 +1165,5 @@ __all__ = [
     "ActivityOperationStore",
     "P6ActivityOperationAPI",
     "P6_ACTIVITY_OPERATIONS_API_VERSION",
+    "CASCADE_DEPENDENCY_KEYS",
 ]
