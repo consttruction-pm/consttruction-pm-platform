@@ -1213,6 +1213,50 @@ def _initialize_global_change_registers(connection: Any) -> None:
     PostgresGlobalChangeDefinitionStore(connection).initialize()
 
 
+# -- tracking and leveling document registers (steps 49, 50) --------------
+def _initialize_tracking_layout_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the two relations the Tracking window saves to.
+
+    Help v26 makes a tracking layout a stored, named, shareable document, not a session
+    setting: G57535-02 ch.8 "Tracking Projects" lists "Save a tracking layout", "Open a
+    tracking layout", "Share a layout with other users", "Export a tracking layout",
+    "Import a tracking layout" and "Delete a tracking layout" as procedures, and the
+    clauses TRK-002 audits -- "Hide or show the top window in a tracking layout", "Hide
+    or show the bottom window in a tracking layout", "Filter a tracking layout", "Group
+    and sort a tracking layout using standard settings", "Change the display timeperiod
+    for a timescaled tracking layout" (printed pp. 3-8 of the chapter) -- are all
+    properties of the document those procedures save and re-open.
+
+    ``SQLiteTrackingLayoutStore.initialize()`` existed and only the SQLite branch of
+    route composition called it, so on the deployment the register was unmounted: every
+    one of those procedures answered 404. The head relation is the current document;
+    the revisions relation is the append-only history that makes "open an older layout"
+    and a deleted register's audit trail possible, so both arrive together.
+    """
+
+    from ..tracking_layout_persistence import PostgresTrackingLayoutStore
+
+    PostgresTrackingLayoutStore(connection).initialize()
+
+
+def _initialize_leveling_log_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the Leveling Log register (SCH-005).
+
+    G57535-02 ch.6 makes leveling output something the product records rather than
+    recomputes ("record your leveling results in a log file", index 301), and the window
+    reads that record back after the schedule has been re-leveled. Without this relation
+    the deployment had no place for the record, so ``_build_leveling_log_service``
+    returned ``None`` and the leveling-log routes were absent.
+
+    The register is append-only by construction -- the store exposes no update or delete
+    -- so this step creates one relation and its three indexes, and never rewrites a row.
+    """
+
+    from ..leveling_log_persistence import PostgresLevelingLogStore
+
+    PostgresLevelingLogStore(connection).initialize()
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1332,6 +1376,8 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         _initialize_identity_account_columns,
     ),
     MigrationStep(48, "global-change-registers", 1, _initialize_global_change_registers),
+    MigrationStep(49, "tracking-layout-register", 1, _initialize_tracking_layout_register),
+    MigrationStep(50, "leveling-log-register", 1, _initialize_leveling_log_register),
 )
 
 

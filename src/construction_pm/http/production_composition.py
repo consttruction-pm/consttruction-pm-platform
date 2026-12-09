@@ -147,10 +147,16 @@ from construction_pm.http.global_change_definition_routes import (
     GlobalChangeDefinitionHttpRoutes,
 )
 from construction_pm.tracking_layout_api import TrackingLayoutService
-from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
+from construction_pm.tracking_layout_persistence import (
+    PostgresTrackingLayoutStore,
+    SQLiteTrackingLayoutStore,
+)
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
-from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.leveling_log_persistence import (
+    PostgresLevelingLogStore,
+    SQLiteLevelingLogStore,
+)
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
@@ -167,10 +173,10 @@ from construction_pm.p6_financial_period_repository import (
 )
 
 
-def _global_change_backend(
+def _register_backend(
     activities: ActivityMasterRepository | None,
 ) -> tuple[str, object] | None:
-    """Which engine can carry the Global Change family, and on which connection.
+    """Which engine can carry a persisted document register, and on which connection.
 
     ``("sqlite", connection)`` for the preview slice, ``("postgres", connection)`` for
     the deployment, ``None`` for anything else. A window that can list activities but
@@ -182,6 +188,12 @@ def _global_change_backend(
     because the deployment hands repositories a request-scoped proxy whose target is
     bound per request, so no ``isinstance`` test on the connection can tell a database
     dialect at composition time.
+
+    This is one rule for four families -- the Global Change engine and its saved
+    specifications, the tracking-layout register (TRK-002) and the leveling-log
+    register (SCH-005) -- because all four store documents on the connection the
+    authoritative Activity Master already uses, and a register that cannot write inside
+    the request transaction is worse than an unmounted one.
     """
 
     if activities is None:
@@ -194,6 +206,20 @@ def _global_change_backend(
     if isinstance(activities, PostgresActivityMasterRepository):
         return ("postgres", connection)
     return None
+
+
+def _global_change_backend(
+    activities: ActivityMasterRepository | None,
+) -> tuple[str, object] | None:
+    """The Global Change family's engine decision; the rule is :func:`_register_backend`.
+
+    Kept as the name UTIL-001's composition tests import, and as the place that
+    family's reasoning is documented. It delegates: no second copy of the decision
+    exists, so a window cannot disagree with the register beside it about which
+    engines are mountable.
+    """
+
+    return _register_backend(activities)
 
 
 def _build_global_change_routes(
@@ -296,20 +322,34 @@ def _build_tracking_layout_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> TrackingLayoutHttpRoutes | None:
-    """Mount the tracking-layout register, or not at all.
+    """Mount the tracking-layout register on whichever engine the deployment runs.
 
-    A saved layout is a persisted document, so the family needs the same
-    transactional SQLite connection the activity master uses. A deployment wired
-    with some other activity repository gets ``None`` here: the routes are absent
-    and answer 404 through the lifecycle router, rather than pretending a layout
-    was saved. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    A saved layout is a persisted document, so the family needs the same transactional
+    connection the activity master uses -- which is what :func:`_register_backend`
+    decides. Both engines now satisfy it: the SQLite repository of the preview slice,
+    and ``PostgresActivityMasterRepository`` on the deployment, where the store joins
+    the request transaction through ``register_transaction.transaction_scope`` and the
+    request boundary stays the only committer.
+
+    A deployment wired with some other activity repository still gets ``None``: the
+    routes are absent and answer 404 through the lifecycle router, rather than
+    pretending a layout was saved. Only the SQLite branch calls ``initialize`` here --
+    boot has to stay DDL-free and the request connection is not even bound at
+    composition time, so the PostgreSQL relations arrive with ``deployment/migrations``
+    step 49.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteTrackingLayoutStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteTrackingLayoutStore | PostgresTrackingLayoutStore = (
+            SQLiteTrackingLayoutStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresTrackingLayoutStore(connection)
     return TrackingLayoutHttpRoutes(
         service=TrackingLayoutService(
             store=store, clock=clock, audit_recorder=audit_recorder
@@ -327,19 +367,28 @@ def _build_leveling_log_service(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> LevelingLogService | None:
-    """The leveling register's service, or ``None`` when the deployment has no SQLite.
+    """The leveling register's service on either engine, or ``None`` when neither is wired.
 
     Like the tracking-layout register, a recorded leveling run is a persisted document,
-    so it joins the same transactional connection the activity master uses. Returning
-    ``None`` is a real answer: the provider then runs with no recorder, the schedule
-    behaves exactly as it did before SCH-005, and the log routes are absent.
+    so it joins the same transactional connection the activity master uses --
+    :func:`_register_backend`'s decision, shared so the two registers cannot disagree
+    about which deployment they mount on. Returning ``None`` is still a real answer for
+    an unrecognised repository: the provider then runs with no recorder, the schedule
+    behaves exactly as it did before SCH-005, and the log routes are absent rather than
+    accepting a record nothing saved.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteLevelingLogStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteLevelingLogStore | PostgresLevelingLogStore = (
+            SQLiteLevelingLogStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresLevelingLogStore(connection)
     return LevelingLogService(
         store=store, clock=clock, audit_recorder=audit_recorder
     )
