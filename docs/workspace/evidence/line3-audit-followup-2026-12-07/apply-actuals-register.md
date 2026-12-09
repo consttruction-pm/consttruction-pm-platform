@@ -3,8 +3,9 @@
 - Line: `feat/line3-pro002-apply-actuals` in `cubi-line3-pro002`, PR #2330
 - Code commits: `fd770ba60` (window and client contract) + `c949b6d4e` (witnesses, transcripts, CSS migration)
   + `4a75e6cad` (the plan compare-and-set guard and the plan-totals label, with their pins)
-- Combined tree gate: `41ffda19b` (branch + `origin/main` at `b16400972`); the earlier pass sits on
-  `8c3c84d58` (`origin/main` `ccc4eb078`)
+- Combined tree gates: `41ffda19b` (branch + `origin/main` at `b16400972`), then `be038583f` (branch +
+  `origin/main` at `3260d2bf9`, the tree proposed for merge); the earliest pass sits on `8c3c84d58`
+  (`origin/main` `ccc4eb078`)
 - Generated on 2026-12-09 on a 2-core / 4-thread host, suites run one at a time
 - Owner policy applied: the CI gates (lint/type-check/tests/witnesses) ran in this environment; GitHub carries the commit and the PR; merge follows local green
 - Scope: **Engineering module only**. Enterprise roles are declared, not implemented.
@@ -200,9 +201,10 @@ Each is a declared limitation the catalogue serves and the dialog renders, not a
 
 Transcripts: `apply-actuals-gates.txt` (sections 1–9, finished `2026-12-09T06:49:39Z`, addendum
 `07:11:54Z`), `apply-actuals-combined-tree.txt` (the same gates after the first `origin/main` merge,
-finished `07:30:29Z`), and `apply-actuals-final-gates.txt` — sections 1–8 on the tree that carries the three
-fixes, sections 9–16 on the tree that carries current `origin/main`. Read the last file for the numbers that
-describe what is proposed for merge.
+finished `07:30:29Z`), `apply-actuals-final-gates.txt` — sections 1–8 on the tree that carries the three
+fixes, sections 9–16 on the tree that carries `origin/main` at the time — and `apply-actuals-gates-round2.txt`
+(sections 17–27), the last full gate run on the tree proposed for merge. Read the round-2 file for the numbers
+that describe what is proposed for merge.
 
 On the branch, before the three fixes:
 
@@ -272,6 +274,42 @@ transcript, sections 9–16, finished `2026-12-09T08:49:57Z`, every exit 0:
    **1 885 / 1 885 pass / 0 fail / 0 cancelled / 0 skipped**, `preview-server.test.mjs` **16/16**.
 8. self-check over the combined sections: **non-zero exits: 0**, CUBI-003 differences: **0**, witness FAIL
    lines: **0**.
+
+`main` moved again while those gates ran, so the merge and the whole gate set were repeated on the newer
+tree — `origin/main` at `3260d2bf9` merged into the branch as `be038583f`, transcript
+`apply-actuals-gates-round2.txt` sections 17–27, closed `2026-12-09T09:21:45Z`, every exit 0:
+
+1. what that merge brought: **11 files, +1 585/−40**, six of them under `src/` —
+   `ai_action_activity_tools.py`, `ai_action_baseline_tools.py`, `ai_action_tool_registry.py`,
+   `p6_activity_operations.py`, `deployment/production_runtime.py`, `preview/runtime.py`. None is a file this
+   unit owns, but three of them are files this unit's composition tests import and the preview server loads,
+   which is why the gates could not be carried over from the previous tree.
+2. the interpreter loads this worktree, not the sibling clone: `construction_pm` is a namespace package whose
+   `__path__` lists `cubi-line3-pro002\src\construction_pm` before `consttruction-pm-platform\…`, and with
+   `PYTHONPATH=src` the four loaded modules resolve inside this worktree
+   (`apply_actuals_api`, `p6_activity_operations`, `preview.server`, `privilege_gates`). The sibling clone has
+   no `apply_actuals*` module at all, so nothing this family measures can come from there.
+3. the three type-checks: exit **0, 0, 0**.
+4. CUBI-003 against the new `origin/main`: **identical on all seven, differences: 0**.
+5. python: 26 + 13 + 31 + 16 + 93 + 67 + 35 + 35 + 6 + 6 = **328, exit 0 each** — the last two suites are the
+   AI tool suites `main` added with this merge, run here to show the combined tree keeps them green.
+6. the family's web files: exit **0** on all eight; the three unit-critical files re-measured at
+   **16/16, 13/13, 7/7**, and their siblings are inside the aggregate of item 8.
+7. all three witnesses again on this tree: live witness exit **0** (908 lines, 13 blocks, 0 red lines,
+   `apply-actuals-live-witness-round2.txt`); web witness exit **0** with **90 PASS / 0 FAIL**
+   (`apply-actuals-web-witness-round2.txt`); socket witness exit **0** against a fresh preview on
+   127.0.0.1:4182 with its own gitignored database (`apply-actuals-socket-witness-round2.txt`) — steps
+   7/7b/7c still `409 APPLY_ACTUALS_SETTINGS_STALE / 200 / 400 APPLY_ACTUALS_SETTINGS_REVISION_INVALID`,
+   step 19 banks `run_id=aa-6575b3c5fb89a0ebd4b9bc7d` moving `2026-10-12 → 2026-10-31` to settings revision 2,
+   the register answers `count=1` and contains that run, the listed hash equals the receipt hash
+   `50b098246e3c1692`, 11 activities read differently, plan-vs-rows **8 agree / 0 drift**, and the repeat
+   window is refused `400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD`.
+8. `npm test`: exit **0** (0 `npm ERR`, 0 `not ok` in 1 943 lines), **1 885 / 1 885 pass / 0 fail / 0
+   cancelled / 0 skipped**, `preview-server.test.mjs` **16/16**.
+9. sections 17, 18 and 22 of that transcript were measured wrongly the first time (a parent-to-parent diff
+   instead of the merge delta, `construction_pm.__file__` on a namespace package, and a grep that missed
+   node's `ℹ` summary prefix). Section 26 carries the corrected numbers above and leaves the original output
+   in place; the verdict in section 27 is stated on the corrected values.
 
 The earlier combined pass, kept for the record — `8c3c84d58`, branch + `origin/main` `ccc4eb078`, 14 commits
 main had added — `apply-actuals-combined-tree.txt`, finished `2026-12-09T07:30:29Z`, every section green:
