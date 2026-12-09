@@ -19,6 +19,11 @@ from .application.authorization import AuthorizationContext, AuthorizationPolicy
 from .backend_p0.idempotency import fingerprint
 from .backend_p0.models import BackendScope
 from .p6_activity_master_api import P6ActivityMasterAPI
+from .p6_activity_operations import (
+    CASCADE_DEPENDENCY_KEYS,
+    ActivityOperationStore,
+    P6ActivityOperationAPI,
+)
 from .project_checkout import ProjectCheckoutLease
 from .activity_master_repository import (
     ActivityMaster,
@@ -26,6 +31,7 @@ from .activity_master_repository import (
     PostgresActivityMasterRepository,
     SQLiteActivityMasterRepository,
 )
+from .wbs_master_repository import WBSMasterRepository
 from .scheduling.activity import (
     ActivityLevelingPriority,
     ActivityStatus,
@@ -716,6 +722,224 @@ def build_activity_update_runtime(
     )
 
 
+def build_activity_delete_tool(
+    *,
+    operation_api: P6ActivityOperationAPI,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a real Activity delete tool over the authoritative cut/copy/paste/delete boundary.
+
+    Deleting an activity is never a single-row delete. Relationships, assignments,
+    constraints, calendars, steps, period actuals and progress events are removed
+    with it once the caller confirms that cascade, while baseline, issue and
+    expense rows block the delete outright. Those refusals run in
+    ``validate_scope`` so a proposal that must not be executed is rejected before
+    the executor starts instead of leaving an uncertain execution outcome.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(operation_api.activity_repository, "connection", None)
+    store_connection = getattr(operation_api.store, "connection", None)
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or repository_connection is not connection
+        or store_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+
+    allowed_keys = {"activity_id", "confirm_dependencies"}
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or not set(payload).issubset(allowed_keys):
+            raise ValueError("ACTIVITY_DELETE_PAYLOAD_INVALID")
+        if "activity_id" not in payload:
+            raise ValueError("ACTIVITY_DELETE_REQUIRED_FIELD_MISSING")
+        if not isinstance(payload.get("activity_id"), str) or not str(payload.get("activity_id")).strip():
+            raise ValueError("ACTIVITY_DELETE_TEXT_FIELD_INVALID")
+        confirm_dependencies = payload.get("confirm_dependencies", False)
+        # The cascade confirmation is a security boundary: only a real boolean
+        # may confirm it, never a truthy string or number.
+        if not isinstance(confirm_dependencies, bool):
+            raise ValueError("ACTIVITY_DELETE_CONFIRM_DEPENDENCIES_INVALID")
+        return {
+            "activity_id": str(payload["activity_id"]).strip(),
+            "confirm_dependencies": confirm_dependencies,
+        }
+
+    def validate_scope(payload: Mapping[str, object], context: AIActionRuntimeContext) -> None:
+        """Refuse a delete that the authoritative boundary would refuse anyway."""
+        context.validate()
+        try:
+            revision = int(context.project_revision_id, 10)
+        except (TypeError, ValueError) as exc:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID") from exc
+        if revision < 0 or str(revision) != context.project_revision_id:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID")
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        activity_id = str(payload["activity_id"])
+        if operation_api.activity_repository.get(scope, activity_id) is None:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_NOT_FOUND")
+        counts = operation_api.store.dependency_counts(scope, (activity_id,))
+        if any(value for key, value in counts.items() if key.startswith("blocking_")):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES")
+        # Fail closed on an unknown counter: a missing key must never read as
+        # "nothing to cascade".
+        cascading = sum(counts[key] for key in CASCADE_DEPENDENCY_KEYS)
+        if cascading and not payload.get("confirm_dependencies", False):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_DELETE_CONFIRMATION_REQUIRED")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        try:
+            revision = int(context.project_revision_id, 10)
+        except (TypeError, ValueError) as exc:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID") from exc
+        if revision < 0 or str(revision) != context.project_revision_id:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID")
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_SCOPE_MISMATCH")
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        activity_id = str(payload["activity_id"])
+        existing = operation_api.activity_repository.get(scope, activity_id)
+        if existing is None:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_NOT_FOUND")
+
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        request_fingerprint = fingerprint({
+            "operation": "activity.delete",
+            "tenant_id": context.tenant_id,
+            "project_id": context.project_id,
+            "project_revision_id": context.project_revision_id,
+            "payload": dict(payload),
+        })
+
+        return idempotency_store.execute(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            tool_name=proposal.tool_name,
+            idempotency_key=idempotency_key,
+            request_fingerprint=request_fingerprint,
+            mutation=lambda: operation_api.execute(
+                scope,
+                "delete",
+                (activity_id,),
+                auth_context=auth,
+                idempotency_key=idempotency_key,
+                confirm_dependencies=bool(payload.get("confirm_dependencies", False)),
+                expected_revisions={activity_id: existing.record_revision},
+            ),
+        )
+
+    return AIActionToolDefinition(
+        tool_name="activity.delete",
+        action="delete",
+        resource_domain="activities",
+        requires_human_approval=True,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Prepare a proposal to delete an existing activity. The user must provide the "
+            "exact activity ID. Related rows (relationships, resource assignments, "
+            "constraints, calendar assignments, steps, period actuals and progress events) "
+            "are removed with the activity only when the user explicitly confirmed that "
+            "cascade; an activity referenced by a baseline, issue or expense is refused."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["activity_id"],
+            "properties": {
+                "activity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The exact ID of the activity to delete.",
+                },
+                "confirm_dependencies": {
+                    "type": "boolean",
+                    "description": (
+                        "True only when the user explicitly confirmed that the activity's "
+                        "relationships, assignments, constraints, calendars, steps, period "
+                        "actuals and progress events may be deleted with it."
+                    ),
+                },
+            },
+        },
+    )
+
+
+def build_activity_delete_runtime(
+    *,
+    activity_master_repository: ActivityMasterRepository,
+    wbs_repository: WBSMasterRepository,
+    authorization_policy: AuthorizationPolicy,
+    permission_adapter: AIToolPermissionAdapter,
+    transaction_manager: object,
+    clock: Callable[[], datetime] | None = None,
+    checkout_lease: ProjectCheckoutLease | None = None,
+) -> AIActionRuntime:
+    """Compose the activity delete tool only when real dependencies are supplied."""
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(activity_master_repository, "connection", None)
+    if connection is None or repository_connection is not connection:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+
+    if isinstance(activity_master_repository, SQLiteActivityMasterRepository):
+        if not isinstance(connection, sqlite3.Connection):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_STORAGE_ADAPTER_MISMATCH")
+        runtime_store = SQLiteAIActionRuntimeStore(connection)
+        idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
+        operation_store = ActivityOperationStore(connection, placeholder="?")
+    elif isinstance(activity_master_repository, PostgresActivityMasterRepository):
+        runtime_store = PostgresAIActionRuntimeStore(connection)
+        idempotency_store = PostgresAIActionExecutionIdempotencyStore(connection)
+        operation_store = ActivityOperationStore(connection, placeholder="%s")
+    else:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_STORAGE_ADAPTER_UNSUPPORTED")
+
+    operation_store.initialize(commit=False)
+    tool = build_activity_delete_tool(
+        operation_api=P6ActivityOperationAPI(
+            activity_repository=activity_master_repository,
+            wbs_repository=wbs_repository,
+            store=operation_store,
+            authorization_policy=authorization_policy,
+            checkout_lease=checkout_lease,
+            # The AI runtime owns the execution transaction; a second boundary
+            # here would nest inside it instead of extending it.
+            transaction_manager=None,
+        ),
+        idempotency_store=idempotency_store,
+        transaction_manager=transaction_manager,
+    )
+    return AIActionRuntime(
+        store=runtime_store,
+        permission_adapter=permission_adapter,
+        audit_sink=runtime_store,
+        tools=(tool,),
+        clock=clock,
+        transaction_manager=transaction_manager,
+    )
+
+
 __all__ = [
     "AIActionExecutionIdempotencyStore",
     "SQLiteAIActionExecutionIdempotencyStore",
@@ -724,4 +948,6 @@ __all__ = [
     "build_activity_create_runtime",
     "build_activity_update_tool",
     "build_activity_update_runtime",
+    "build_activity_delete_tool",
+    "build_activity_delete_runtime",
 ]
