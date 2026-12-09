@@ -48,6 +48,7 @@ in `ci.yml`.
 | SC-04 host-portable v26/vercel test gates | `08147144ca9a58712989d27c9afbddc87d7a59d1` (PR #2293, commit `4561aec50`) | related files 22 passed / 1 warning / 0 failed (55s); full suite **6483 passed, 349 skipped, 0 failed, exit 0** (53:58, Python 3.11) | n/a — test-gate unit; the warning it emits is the recorded limitation |
 | SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1849+16 passed / 0 failed**, `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37; full suite recorded in the SC-05 sections | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2`, re-run on the merged tree at `ca1204c21` (originally `bca217f33`), S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
 | SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **156 passed / 0 failed**; full backend suite **6845 passed, 359 skipped, 0 failed, exit 0** (1:09:16); client-sync 122/122, desktop 23/23, mobile 37/37 — all on the merged tree `ae59d8bc9`/`c995bf15e` | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead ae59d8bc9` after main was merged in: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
+| SC-08 the Prior-to-merging baseline copy witnessed in the page (contract v4) | merged head named below | the v4 journey is e2e-only: no file under `src/` or `apps/web/src/` changes; the gate rows are filled on this branch's own head | **ALL SCENARIOS PASSED** — 10 pass records; **S8** stages one cost row through the product's own `SQLiteP6ResourceAssignmentRepository` (`e2e/stage-cost-currency.py`), ticks the box in the real dialog, applies, and `GET /api/projects/preview-rps-01/p6/baselines` then lists `Riverside Pump Station Upgrade - B1` (`B1`, `USER_SELECTED`, notes citing the guarded reflection and p.22) |
 
 ## Open rows in this boundary
 
@@ -328,3 +329,76 @@ checks report **fail / "Deployment failed."**: `consttruction-pm-platform-public
 DEC-011 is now **CLOSED** for all three halves, with the limit stated in the register: the
 command bar / toolbar surface belongs to `docs/audit/fix-log-commandbar.md`, and the
 deployed-Preview walkthrough stays open as SC-06.
+
+### SC-08 — the Prior-to-merging baseline copy has a browser witness (2026-12-09)
+
+The service half was already pinned in `tests/test_scenario_merge.py`:
+`test_the_prior_to_merge_baseline_is_named_project_name_dash_bx` (Help G57535-02 p.22's
+`<project name> - Bx`, whose second half merges a *second* reflection of the same source to show
+`B1 → B2` incrementing over what the source already holds), `test_a_baseline_currency_override_reaches_the_capture`
+(DEC-012's `[A-Z]{3}` override reaching the capture), and
+`test_a_requested_baseline_without_the_surface_refuses_the_merge` (a requested copy in a
+composition without the capture surface refuses rather than quietly dropping the rollback). What
+no witness covered was the page: nothing proved that ticking **Create a copy of the source project
+as a baseline** in the real dialog and applying leaves a baseline a later visitor can read from the
+source project.
+
+Two wiring facts made that journey worth running rather than assuming. The preview composition
+really does hand the capture surface to the service — `preview/runtime.py:2035` constructs
+`P6BaselineCaptureAPI`, `:2430` passes it as `p6_baseline_api`, `:2704` as `baseline_capture` —
+and `GET /api/projects/<id>/p6/baselines` (`http/project_lifecycle_routes.py:8511`) answers
+`{contract_version: "p6-baseline-api.v1", baselines: [{kind: "p6_baseline", baseline: {...}}]}`
+and 404s when a composition has no baseline API. So the probe can tell "the box does nothing"
+apart from "the box works and the read model shows it".
+
+**The first S8 run refused, and the refusal was the product behaving as documented.** The apply
+came back `SCENARIO_BASELINE_COPY_REFUSED` (HTTP 409) with no baseline written. The reason is the
+capture's own currency rule: `P6BaselineCaptureService._resolve_currency` takes the currency from
+`_rollup_budget`, which reads the project's **assignments and expenses**, and raises
+`BASELINE_CAPTURE_CURRENCY_REQUIRED` when there are none — exactly the case the product's own
+route test documents (`tests/test_scenario_http_routes.py:166` `_seed_cost_currency`, asserting
+`body["detail"]["capture_code"] == "BASELINE_CAPTURE_CURRENCY_REQUIRED"` at line 646). The preview
+fixtures seed resource *rates* for `preview-rps-01`, and rates are explicitly not costs (the
+fixture's own comment: costs "are never derived from assignment demand or from a calendar
+default"). An earlier guess in this unit — that the two USD rate facts would satisfy detection —
+was wrong, and the run is what proved it. The probe therefore stages what the Costs page would
+have written instead of relaxing the assertion: `apps/web/e2e/stage-cost-currency.py`, the
+product's `SQLiteP6ResourceAssignmentRepository.upsert` of one `USD` `planned_cost` row on the
+project's own lowest-id activity and the fixture's own resource, written into the temporary
+database of the runtime the probe started itself (same sanctioned pattern as
+`stage-shared-reference.py` from SC-05, idempotent, never a production database).
+
+**S8** (contract `cubi-scenario-register-mount.v4`) then runs the happy path end to end. DEC-008
+lets one reflection merge once and S5 has already consumed the first, so S8 creates its **own**
+reflection through the source row's menu, waits for the register to list the new row, stages the
+cost row, edits one activity over the live `PATCH …/p6/activities/…` route so the reflection
+genuinely differs, and reads the source's baselines *before* anything opens. The dialog must arrive
+with the box **unticked and enabled** — Help p.22 offers the copy, it does not impose it — labelled
+"Create a copy of the source project as a baseline", with the naming rule stated in the note ("…
+the next available -B number"). The tick is taken by a real click, and `dialogState` proves it
+survives the dialog's own re-render (`apps/web/src/scenario-merge-dialog.ts:529` routes the box
+through `setBaselineCopy` and `render()`; a re-render that dropped the tick would be a
+user-visible bug). *Merge Changes* then runs, the dialog closes, and the same session reads
+`GET /api/projects/preview-rps-01/p6/baselines` again: exactly one new entry, named
+`<source> - B<number>`, with id `B<number>` (or `B<number>.<offset>` when the id is taken),
+`baseline_type: "USER_SELECTED"`, and notes naming the reflection it guards and citing
+G57535-02 p.22. Screenshot `s8-baseline-box-ticked.png`. Against a runtime this probe does not own
+(`CUBI_PREVIEW_URL`, i.e. the SC-06 path) S8 reports a skip rather than a fake pass, because
+staging needs the local database.
+
+| gate | command | result |
+| --- | --- | --- |
+| probe (contract v4) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — **10 pass records** (S1, S2, S2b, S3, S4, S4b, S5, **S8**, S6, S7), 0 exceptions, 0 console errors, the only `/api/` 4xx still S7's asserted `expected` 403. S8's own record: staged row `E2E-SCENARIO-COST` on activity `A100` with `detected_currencies: ["USD"]`; source baselines before `[]`, after `["Riverside Pump Station Upgrade - B1"]`; the created baseline is `{baseline_id: "B1", baseline_type: "USER_SELECTED", source_revision: 7, notes: "Prior to merging reflection preview-rps-01-R2 into preview-rps-01 (G57535-02 p.22)"}`. First v4 run on the stacked tree `c995bf15e` at 2026-12-09T05:32:05Z; the committed bundle below is the same journey re-run on this branch's own head |
+| apps/web surface | `npm run typecheck` then `npm test` | runs on this branch's head after the rebase onto main (SC-08 changes no file under `src/` or `apps/web/src/`) |
+| this line's backend set | scenario + merge + diff + v26 + preview runtime + relationships + production wiring | runs on this branch's head after the rebase onto main |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | runs on this branch's head after the rebase onto main |
+| full backend suite | `py -3 -m pytest -q` | runs to its real exit on this branch's head after the rebase onto main |
+| CI on this PR | `ci.yml` + `client-typecheck.yml` | recorded in the follow-up commit on this PR |
+
+**What this unit found about the product, and what it does not change.** The dialog has no
+currency field: `setBaselineCurrency` and the `[A-Z]{3}` validation exist in the draft and in the
+transport, but nothing in `scenario-merge-dialog.ts` renders an input for them, so a browser user
+on a project with no cost rows can only ever meet the refusal. That is DEC-012's provisional state
+("the capture takes the currency from the source's cost rows") expressed in the UI, and this line
+does not widen the dialog on its own — it is recorded here as the open question for DEC-012 rather
+than silently fixed.
