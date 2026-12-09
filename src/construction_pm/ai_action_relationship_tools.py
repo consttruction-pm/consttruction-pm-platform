@@ -271,9 +271,9 @@ def build_relationship_create_tool(
                 },
                 "lag_unit": {
                     "type": "string",
-                    "enum": ["working_day", "calendar_day", "hour"],
+                    "enum": ["working-day", "working-hour"],
                     "description": "Unit for lag value.",
-                    "default": "working_day",
+                    "default": "working-day",
                 },
             },
         },
