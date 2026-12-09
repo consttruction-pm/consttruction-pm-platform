@@ -1,7 +1,16 @@
 # Interchange Round-Trip Functional Validation — BLOCKER
 
+> **Superseded on 2026-12-09 (§"Missing Test Account" below is stale).** A live
+> read-only probe proves two E2E accounts exist on the deployed runtime and
+> authenticate (`POST /api/session` → 200, roles readable). The blocker is no
+> longer credentials: `GET /api/projects` returns `{"projects":[]}`, so the test
+> tenant has no project to import into or export from, and the owner's
+> 2026-12-09 decision forbids creating one in production. See
+> `evidence/production-blocker-witness-2026-12-09.md` for the transcript. The
+> UNVERIFIED conclusion of this file still stands; only its cause is corrected.
+
 **Date:** 2026-12-09  
-**Status:** ❌ UNVERIFIED — Authentication blocker  
+**Status:** ❌ UNVERIFIED — no project reachable for the authenticated test tenant  
 **Deployment:** https://cubi-web-preview-fugjuoxyk-foroughichamshir-7811.vercel.app
 
 ---
@@ -24,21 +33,31 @@ The interchange API requires:
 - **Valid CSRF token** (cookie `cubi_csrf` + header `X-CSRF-Token`)
 - **Authorized user** with PROJECT_WRITE permission
 
-### Missing Test Account on Production
+### Missing Project On The Test Account (cause corrected 2026-12-09)
 
-Per project memory (`reference-deployed-e2e-requirements.md`):
-> "production URL known (`-*-git-main-*`); **only missing piece is test account on prod**, registered as awaiting owner approval; do not remove from registers"
+This section originally read "No test account exists on the deployed production
+runtime / No credentials have been provided by the owner". The live read-only
+probe recorded in `evidence/production-blocker-witness-2026-12-09.md`
+contradicts that: accounts `test-e2e-20261209` and `test-e2e-20261209b` exist,
+were provisioned through the product's own Admin create path, and log in with
+HTTP 200 (`roles`, `tenant_id`, `user_id` and an expiry all readable from
+`GET /api/session`). What the authenticated tenant is missing is a **project** —
+`GET /api/projects` → `{"projects":[]}` — and creating one in production is not
+authorized by the owner's 2026-12-09 decision.
 
-Per project memory (`cubi-baseline-dialogs-2026-12-09.md`):
-> "E2E harness local only; **deployed-app E2E awaiting owner-provided test account on production**"
+### What This Means (items 1-3 corrected 2026-12-09)
 
-### What This Means
-
-1. **No test account exists** on the deployed production runtime
-2. **No credentials have been provided** by the owner
-3. **Cannot authenticate** without real user credentials
-4. **Cannot obtain CSRF tokens** without an authenticated session
-5. **Cannot execute real import/export** without authentication
+1. ~~**No test account exists** on the deployed production runtime~~ — **false**;
+   two E2E accounts exist and authenticate (probe §1).
+2. ~~**No credentials have been provided** by the owner~~ — **false**; the
+   credentials are held in `%USERPROFILE%/cubi-e2e-secrets`.
+3. ~~**Cannot authenticate** without real user credentials~~ — **false**;
+   `POST /api/session` → 200 with `cp_session` issued.
+4. **No project belongs to the authenticated test tenant**, so there is no
+   scope to import into or export from; creating one in production is
+   unauthorized.
+5. **Cannot execute the real round-trip on production data** for that reason —
+   not for lack of authentication.
 
 ## What Was Actually Proven
 
@@ -60,12 +79,15 @@ This is **route existence proof**, NOT functional validation.
 
 ## What Would Be Needed
 
-To complete functional validation:
+To complete functional validation (item 1 corrected 2026-12-09 — accounts and
+login already work, see `evidence/production-blocker-witness-2026-12-09.md`):
 
-1. **Owner provides test account** on production:
-   - Email address
-   - Password
-   - Tenant/project scope
+1. **Owner grants one project scope** to an existing E2E account, either by
+   giving it read access to an existing project or by approving a project
+   creation inside tenant `test-e2e-20261209b`:
+   - Email address — already provisioned
+   - Password — already held outside the repo
+   - Tenant/project scope — **this is the missing piece**
 
 2. **Authentication flow**:
    - POST to login endpoint with credentials
@@ -94,9 +116,8 @@ To complete functional validation:
 **This band is UNVERIFIED.**
 
 The interchange API routes exist and are reachable (proven by 403 responses), but real functional round-trip validation cannot be completed without:
-- Test account on production (awaiting owner approval)
-- Authentication credentials
-- CSRF token handling
+- A project the authenticated E2E tenant may use (owner approval; accounts and credentials already exist)
+- Nothing else on the authentication side — session and CSRF handling are proven working
 
 **Do not claim "interchange functional validation succeeded"** — it has not been executed.
 

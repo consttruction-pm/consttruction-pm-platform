@@ -210,6 +210,76 @@ export function readonlyReason(locale: string): string {
   );
 }
 
+/**
+ * DEC-008: a reflection merges once. The service refuses the second merge with
+ * `SCENARIO_ALREADY_MERGED` and the detail pair `status`/`merged_at`/`merged_by`,
+ * and `ClientError` (apps/web/src/client.ts) carries no `message` field, so the
+ * sentence the server writes never reaches the screen. Without this table the
+ * dialog shows the bare code.
+ */
+export function alreadyMergedReason(locale: string): string {
+  return t(
+    locale,
+    "This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes.",
+    "این بازتاب پیش‌تر در پروژهٔ مبدأ ادغام شده است. هر بازتاب یک بار ادغام می‌شود؛ برای ادغام تغییرات بعدی بازتاب تازه‌ای بسازید.",
+  );
+}
+
+/** DEC-008/DEC-005: the diff engine answers an identical reflection with this code. */
+export function nothingToMergeReason(locale: string): string {
+  return t(
+    locale,
+    "This reflection holds no change against the source project, so there is nothing to merge.",
+    "این بازتاب در برابر پروژهٔ مبدأ تغییری ندارد، بنابراین چیزی برای ادغام نیست.",
+  );
+}
+
+/**
+ * DEC-006: the checkout gate. The sentence names the lease, because this repository
+ * models an open project only as a checkout lease and cannot see P6's Exclusive mode.
+ */
+export function sourceCheckedOutReason(locale: string): string {
+  return t(
+    locale,
+    "The source project is checked out, so the merge is refused until it is put back.",
+    "پروژهٔ مبدأ وارسی (checkout) شده است، بنابراین ادغام تا بازگرداندن آن رد می‌شود.",
+  );
+}
+
+/** DEC-005: the marked set contains no merge-selectable row. */
+export function emptySelectionReason(locale: string): string {
+  return t(
+    locale,
+    "None of the changes in this set can be merged, so nothing was marked as mergeable.",
+    "هیچ‌یک از تغییرات این مجموعه قابل ادغام نیست، بنابراین چیزی برای ادغام علامت‌گذاری نشده است.",
+  );
+}
+
+const refusalReasons: Readonly<Record<string, (locale: string) => string>> = Object.freeze({
+  SCENARIO_ALREADY_MERGED: alreadyMergedReason,
+  SCENARIO_NOTHING_TO_MERGE: nothingToMergeReason,
+  SCENARIO_SOURCE_CHECKED_OUT: sourceCheckedOutReason,
+  SCENARIO_SELECTION_EMPTY: emptySelectionReason,
+});
+
+/**
+ * The notice line for a refused preview or apply: the stable code first (it is what
+ * the tests, the audit event and the log carry) and the reason second. A code this
+ * table names is read in the interface language; any other code falls back to the
+ * `reason` the service put in its detail, and only a refusal with neither is shown
+ * as the bare code.
+ */
+export function refusalNotice(locale: string, error: { code: string; details?: unknown }): string {
+  const localized = refusalReasons[error.code]?.(locale);
+  const detail = error.details;
+  const serverReason =
+    typeof detail === "object" && detail !== null && "reason" in detail
+      ? String((detail as Record<string, unknown>).reason)
+      : "";
+  const reason = localized ?? (serverReason || "");
+  return reason ? `${error.code}: ${reason}` : error.code;
+}
+
 type DialogUi = {
   dialogTitle: string;
   sourceLabel: string;
@@ -483,7 +553,7 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
       );
       busy = false;
       if (!result.ok) {
-        notice(`${result.error.code}${typeof result.error.details === "object" && result.error.details !== null && "reason" in (result.error.details as Record<string, unknown>) ? `: ${String((result.error.details as Record<string, unknown>).reason)}` : ""}`, true);
+        notice(refusalNotice(options.locale, result.error), true);
         return;
       }
       if (typeof dialog.close === "function" && dialog.open) dialog.close();

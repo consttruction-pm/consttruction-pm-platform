@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
@@ -18,7 +18,11 @@ from construction_pm.ai_action_boundary import (
     AIActionPermissionGrant,
     UserConfiguredAIActionPermissionAdapter,
 )
-from construction_pm.ai_action_read_tools import EarnedValueReadDependencies
+from construction_pm.ai_action_read_tools import (
+    BaselineVarianceReadDependencies,
+    EarnedValueReadDependencies,
+    WBSReadDependencies,
+)
 from construction_pm.ai_action_runtime import (
     AIActionRuntime,
     AIActionRuntimeContext,
@@ -27,10 +31,18 @@ from construction_pm.ai_action_runtime import (
 )
 from construction_pm.ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
     build_ai_action_tools,
 )
 from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import default_project_policy
+from construction_pm.backend_p0.authoritative_schedule_facts import (
+    PublishedScheduleFactsProvider,
+)
+from construction_pm.backend_p0.authoritative_schedule_query import (
+    AuthoritativeScheduleQueryProvider,
+)
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
 from construction_pm.calendar_master_repository import (
@@ -41,13 +53,30 @@ from construction_pm.calendar_master_repository import (
 from construction_pm.calendar_snapshot_repository import (
     SQLiteCalendarSnapshotRepository,
 )
+from construction_pm.schedule_calculation_context_repository import (
+    SQLiteCalculationContextRepository,
+    build_persisted_context,
+)
+from construction_pm.schedule_input_snapshot_repository import (
+    SQLiteScheduleInputSnapshotRepository,
+    build_snapshot,
+)
 from construction_pm.p6_activity_period_actual_repository import (
     SQLiteP6ActivityPeriodActualRepository,
 )
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import ActivityOperationStore
 from construction_pm.p6_calendar_assignment_api import P6CalendarAssignmentAPI
+from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
+from construction_pm.p6_resource_capacity_repository import (
+    P6ResourceCapacityApplicationService,
+    SQLiteP6ResourceCapacityRepository,
+)
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.p6_wbs_master_api import P6WBSMasterAPI
 from construction_pm.p6_baseline_activity_repository import (
+    P6BaselineActivity,
     SQLiteP6BaselineActivityRepository,
 )
 from construction_pm.p6_baseline_capture import (
@@ -56,7 +85,14 @@ from construction_pm.p6_baseline_capture import (
     P6BaselineScheduleSnapshot,
 )
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
-from construction_pm.p6_baseline_repository import SQLiteP6BaselineRepository
+from construction_pm.p6_baseline_repository import P6Baseline, SQLiteP6BaselineRepository
+from construction_pm.p6_baseline_update import P6BaselineUpdateService
+from construction_pm.p6_baseline_update_api import P6BaselineUpdateAPI
+from construction_pm.p6_current_activity_value_repository import (
+    P6CurrentActivityApplicationService,
+    P6CurrentActivityValue,
+    SQLiteP6CurrentActivityRepository,
+)
 from construction_pm.p6_earned_value_read_model import P6EarnedValueReadModelService
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from construction_pm.p6_expense_repository import SQLiteP6ExpenseRepository
@@ -67,7 +103,18 @@ from construction_pm.p6_resource_assignment_repository import (
 from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
+from construction_pm.scheduling.activity import Activity
+from construction_pm.scheduling.authoritative_schedule import (
+    AuthoritativeScheduleInput,
+    AuthoritativeScheduleMode,
+)
 from construction_pm.scheduling.calendar import WorkingCalendar, WorkingTimeResolver
+from construction_pm.scheduling.calendar_context import (
+    CalendarReference,
+    CalendarResolverRegistry,
+)
+from construction_pm.scheduling.calculation_context import CalculationContext
+from construction_pm.scheduling.relationships import Relationship
 from construction_pm.scheduling.time_duration import DurationUnit
 from construction_pm.wbs_master_repository import (
     SQLiteWBSMasterRepository,
@@ -90,7 +137,13 @@ EXPECTED_TOOLS = {
     "relationship.delete",
     "baseline.capture",
     "evm.summary",
+    "schedule.critical_path",
+    "baseline.variance",
+    "wbs.tree",
+    "resource.capacity",
+    "resource.leveling",
 }
+PUBLISHED_AT = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
 
 
 class StaticScheduleSource:
@@ -147,6 +200,50 @@ def _seed(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _publish_schedule(conn: sqlite3.Connection) -> PublishedScheduleFactsProvider:
+    """Publish one Shared Core snapshot so the schedule read has real facts."""
+    snapshots = SQLiteScheduleInputSnapshotRepository(conn)
+    contexts = SQLiteCalculationContextRepository(conn)
+    source = AuthoritativeScheduleInput(
+        snapshot_id="SNAP-1",
+        tenant_id=TENANT_ID,
+        project_id=PROJECT_ID,
+        project_revision=REVISION,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=CalendarReference("CAL-1", "1"),
+        activities=(Activity("A", 2), Activity("B", 3), Activity("C", 1)),
+        relationships=(Relationship("A", "B"), Relationship("A", "C")),
+        activity_calendar_assignments=(),
+        project_start=date(2026, 9, 21),
+    )
+    context = CalculationContext(
+        project_id=PROJECT_ID,
+        project_version=REVISION,
+        calendar_id="CAL-1",
+        calendar_version="1",
+        rules_version="rules-test",
+        engine_version="engine-test",
+        timezone="UTC",
+        calculation_timestamp=PUBLISHED_AT.isoformat(),
+        input_snapshot_id="SNAP-1",
+        tenant_id=TENANT_ID,
+        actor_id="user-1",
+    )
+    snapshots.save(build_snapshot(source, context, PUBLISHED_AT))
+    contexts.save(build_persisted_context(SCOPE, context))
+    conn.commit()
+    return PublishedScheduleFactsProvider(
+        snapshots,
+        AuthoritativeScheduleQueryProvider(
+            snapshot_repository=snapshots,
+            calendar_registry_factory=lambda: CalendarResolverRegistry(
+                day_resolvers={"CAL-1@1": WorkingTimeResolver(WorkingCalendar())}
+            ),
+            calculation_context_repository=contexts,
+        ),
+    )
+
+
 @pytest.fixture
 def setup(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "test.db"))
@@ -162,6 +259,8 @@ def setup(tmp_path):
     operation_store = ActivityOperationStore(conn, placeholder="?")
     operation_store.initialize(commit=False)
     conn.commit()
+
+    schedule_facts = _publish_schedule(conn)
 
     baseline_capture_api = P6BaselineCaptureAPI(
         P6BaselineCaptureService(
@@ -216,6 +315,43 @@ def setup(tmp_path):
             baseline_repository=SQLiteP6BaselineRepository(conn),
             baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
         ),
+        schedule_facts=schedule_facts,
+        baseline_variance=BaselineVarianceReadDependencies(
+            baseline_update_api=P6BaselineUpdateAPI(
+                P6BaselineUpdateService(
+                    repository=SQLiteP6BaselineActivityRepository(conn),
+                    transaction_manager=transaction_manager,
+                    baseline_repository=SQLiteP6BaselineRepository(conn),
+                    current_source=P6CurrentActivityApplicationService(
+                        SQLiteP6CurrentActivityRepository(conn), transaction_manager
+                    ),
+                ),
+                policy,
+            ),
+            baseline_repository=SQLiteP6BaselineRepository(conn),
+            baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
+        ),
+        wbs_read=WBSReadDependencies(
+            wbs_api=P6WBSMasterAPI(
+                wbs_repository,
+                policy,
+            ),
+        ),
+        resource_capacity_read=ResourceCapacityReadDependencies(
+            capacity_read_api=P6ResourceCapacityReadAPI(
+                P6ResourceCapacityApplicationService(
+                    SQLiteP6ResourceCapacityRepository(conn),
+                    transaction_manager,
+                ),
+                policy,
+            ),
+        ),
+        resource_leveling_read=ResourceLevelingReadDependencies(
+            leveling_log_service=LevelingLogService(
+                store=SQLiteLevelingLogStore(conn),
+                clock=lambda: datetime(2026, 11, 7, 12, 0, tzinfo=timezone.utc),
+            ),
+        ),
     )
 
     grants = [
@@ -245,6 +381,33 @@ def setup(tmp_path):
             resource_domain="earned_value",
             operation="read",
             tool_name="evm.summary",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="schedule",
+            operation="read",
+            tool_name="schedule.critical_path",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="baselines",
+            operation="read",
+            tool_name="baseline.variance",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="wbs",
+            operation="read",
+            tool_name="wbs.tree",
         ),
     ]
     store = SQLiteAIActionRuntimeStore(conn)
@@ -276,9 +439,85 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    assert tools["evm.summary"].requires_human_approval is False
+    for read in ("evm.summary", "schedule.critical_path", "baseline.variance", "wbs.tree", "resource.capacity", "resource.leveling"):
+        assert tools[read].requires_human_approval is False
+        assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture"):
         assert tools[mutation].requires_human_approval is True
+
+
+def test_registry_answers_a_critical_path_question_over_one_connection(setup) -> None:
+    """The composed deployment reaches Shared Core facts without a second store."""
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+
+    turn = orchestrator.turn(
+        setup["context"],
+        user_message="/schedule.critical_path",
+        language="en",
+    )
+
+    assert turn.kind == "answer"
+    result = dict(turn.proposal.result)
+    assert result["snapshot_id"] == "SNAP-1"
+    assert [row["activity_id"] for row in result["critical_path"]] == ["A", "B"]
+    assert result["activity_count"] == 3
+
+
+def test_registry_answers_a_baseline_variance_question_over_one_connection(
+    setup,
+) -> None:
+    """The composed deployment measures drift through the baseline-update authority."""
+    conn = setup["conn"]
+    SQLiteP6BaselineRepository(conn).upsert(
+        P6Baseline(
+            SCOPE, "REG-B", "Registered Baseline", "PRIMARY", REVISION,
+            "2026-11-01T10:00:00Z", None,
+        )
+    )
+    SQLiteP6BaselineActivityRepository(conn).save_many(
+        (
+            P6BaselineActivity(
+                SCOPE, "REG-B", "V1", date(2026, 11, 2), date(2026, 11, 6),
+                Decimal("1000"), "USD", "WBS-1", "ACTIVITY_PERCENT_COMPLETE",
+            ),
+            P6BaselineActivity(
+                SCOPE, "REG-B", "V2", date(2026, 11, 9), date(2026, 11, 13),
+                Decimal("500"), "USD", "WBS-1", "ACTIVITY_PERCENT_COMPLETE",
+            ),
+        )
+    )
+    SQLiteP6CurrentActivityRepository(conn).save_many(
+        (
+            P6CurrentActivityValue(
+                scope=SCOPE,
+                activity_id="V1",
+                planned_start=date(2026, 11, 4),
+                planned_finish=date(2026, 11, 8),
+                budgeted_cost=Decimal("1200"),
+                currency="USD",
+                wbs_id="WBS-1",
+            ),
+        )
+    )
+    conn.commit()
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+
+    turn = orchestrator.turn(
+        setup["context"],
+        user_message='/baseline.variance {"baseline_id": "REG-B"}',
+        language="en",
+    )
+
+    assert turn.kind == "answer"
+    assert turn.proposal.proposal.requires_human_approval is False
+    result = dict(turn.proposal.result)
+    assert result["variance_convention"] == "CURRENT_MINUS_BASELINE"
+    assert result["counts"] == {
+        "added": 0, "changed": 1, "deleted": 1, "unchanged": 0, "total": 2,
+    }
+    rows = {row["activity_id"]: row for row in result["rows"]}
+    assert rows["V1"]["start_variance_days"] == 2
+    assert rows["V1"]["budget_variance"] == "200"
 
 
 def test_registry_refuses_an_empty_composition() -> None:

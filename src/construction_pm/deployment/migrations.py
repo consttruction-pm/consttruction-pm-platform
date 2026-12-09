@@ -1186,6 +1186,33 @@ def _harden_public_data_api(connection: Any) -> None:
             """
         )
 
+# -- global change registers (step 48) -------------------------------------
+def _initialize_global_change_registers(connection: Any) -> None:
+    """Give a Postgres-backed deployment the six relations the Global Change window needs.
+
+    Help v26 treats this feature as stored, not ephemeral. "Global change" (User Guide,
+    printed pp. 44-45) says a specification is named, saved and re-opened -- "When you
+    choose Tools, Global Change, the last set of conditions you specified are the only
+    ones available" is a statement about persistence, and printed p. 46 requires that the
+    changes "Commit Changes" applies be reversible to "its original state", which needs
+    the before-values the run entries hold. "Rearrange Global change statements" (printed
+    p. 49) fixes execution order, and that order is only meaningful once stored.
+
+    Both stores already carried idempotent ``initialize()`` methods, and only the SQLite
+    branch of route composition ever called them, so a Postgres-backed deployment had
+    none of these relations -- the window was unmounted, and mounting it without this
+    step would have made every preview fail on a missing table instead.
+    """
+
+    from ..global_change_definition_persistence import (
+        PostgresGlobalChangeDefinitionStore,
+    )
+    from ..global_change_persistence import PostgresGlobalChangeStore
+
+    PostgresGlobalChangeStore(connection).initialize()
+    PostgresGlobalChangeDefinitionStore(connection).initialize()
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1304,6 +1331,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_identity_account_columns,
     ),
+    MigrationStep(48, "global-change-registers", 1, _initialize_global_change_registers),
 )
 
 

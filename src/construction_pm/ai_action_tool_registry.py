@@ -20,8 +20,17 @@ from .ai_action_activity_tools import (
 from .ai_action_baseline_tools import build_baseline_capture_tool
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
 from .ai_action_read_tools import (
+    BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
+    ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
+    WBSReadDependencies,
+    build_baseline_variance_tool,
     build_evm_summary_tool,
+    build_resource_capacity_tool,
+    build_resource_leveling_tool,
+    build_schedule_critical_path_tool,
+    build_wbs_tree_tool,
 )
 from .ai_action_relationship_tools import (
     build_relationship_create_tool,
@@ -34,6 +43,7 @@ from .ai_action_resource_tools import (
 )
 from .ai_action_runtime import AIActionRuntimeError, AIActionToolDefinition
 from .application.authorization import AuthorizationPolicy
+from .backend_p0.authoritative_schedule_facts import PublishedScheduleFactsProvider
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from .p6_baseline_capture_api import P6BaselineCaptureAPI
@@ -81,6 +91,11 @@ def build_ai_action_tools(
     resource_assignment: ResourceAssignmentDependencies | None = None,
     calendar_assignment: P6CalendarAssignmentAPI | None = None,
     earned_value_read: EarnedValueReadDependencies | None = None,
+    schedule_facts: PublishedScheduleFactsProvider | None = None,
+    baseline_variance: BaselineVarianceReadDependencies | None = None,
+    wbs_read: WBSReadDependencies | None = None,
+    resource_capacity_read: ResourceCapacityReadDependencies | None = None,
+    resource_leveling_read: ResourceLevelingReadDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -181,6 +196,51 @@ def build_ai_action_tools(
             )
         )
 
+    if schedule_facts is not None:
+        tools.append(
+            build_schedule_critical_path_tool(
+                schedule_facts_provider=schedule_facts,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if baseline_variance is not None:
+        tools.append(
+            build_baseline_variance_tool(
+                baseline_variance=baseline_variance,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if wbs_read is not None:
+        tools.append(
+            build_wbs_tree_tool(
+                wbs_read=wbs_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if resource_capacity_read is not None:
+        tools.append(
+            build_resource_capacity_tool(
+                resource_capacity_read=resource_capacity_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if resource_leveling_read is not None:
+        tools.append(
+            build_resource_leveling_tool(
+                resource_leveling_read=resource_leveling_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     return tuple(tools)
@@ -188,7 +248,11 @@ def build_ai_action_tools(
 
 __all__ = [
     "ActivityDeleteDependencies",
+    "BaselineVarianceReadDependencies",
     "EarnedValueReadDependencies",
     "ResourceAssignmentDependencies",
+    "ResourceCapacityReadDependencies",
+    "ResourceLevelingReadDependencies",
+    "WBSReadDependencies",
     "build_ai_action_tools",
 ]
