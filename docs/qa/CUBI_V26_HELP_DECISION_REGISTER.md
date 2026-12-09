@@ -168,6 +168,49 @@ the row's label, to decide what a witness bought.
 
 ---
 
+### V-5 (DR-8) — A matrix status change needs its own PR, reviewable evidence and status history (owner ruling, 2026-12-09)
+
+Stated by the owner as a standing rule, verbatim:
+
+> تصمیم مالک ثبت شد و از این به بعد قاعده است: تغییر وضعیت ماتریس فقط با PR مستقل، شاهد قابل بازبینی و حفظ تاریخچهٔ وضعیت‌ها انجام می‌شود؛ صرفِ merge شدن PR پیاده‌سازی ملاک تغییر نیست.
+
+The four items of the current state, exactly as the owner recorded them:
+
+> - ۲ ردیف با شواهد پیاده‌سازی «قابل بستن» ولی «بدون تأیید نهایی» (UTIL-001 و CUBI-003).
+> - ۷ ردیف باز به‌علت نبود شاهد Preview/Browser.
+> - ۳ ردیف Enterprise مسدود به‌علت نبود EPPM Help Corpus.
+> - هیچ ردیفی VERIFIED نشود.
+
+And the instruction that follows from it, verbatim:
+
+> ماتریس مرجع را فعلاً تغییر نده؛ اگر بعداً قرار شد وضعیت دو ردیف نوشته شود، فقط از طریق PR مستقل با شاهد قابل بازبینی و تاریخچهٔ وضعیت.
+
+Named rows, so that no later reader has to guess which ones the counts mean:
+
+- **Closable, without final confirmation (2):** `UTIL-001` (implementation recordable; no
+  Preview-VERIFIED) and `CUBI-003` (implementation recordable; the HTTP feeder for
+  `p6_current_activity_value` is still missing).
+- **Open for want of a Preview/Browser witness (7):** `WS-009`, `WS-010`, `SCH-005`, `SCH-006`,
+  `TRK-002`, `CUBI-001`, `CUBI-002`.
+- **Blocked at the source (3):** the Enterprise rows — Dashboards/portlets, Portfolios/scorecards/KPI,
+  Reports/performance status — because `docs/reference/help/` on `main` carries no P6 EPPM corpus.
+- **No row becomes VERIFIED.** The six VERIFIED rows in the matrix predate this line.
+
+Authority split fixed by the owner at the same time: this register is the official record of the
+decision; the audit folder is the record of the execution evidence — PR numbers, SHAs, check status
+and the limit of each witness. Neither replaces the other.
+
+The reference matrix `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`
+(committed blob `6efd768c80fd273e6b1ff82aaeae8ead25aaf485`, last touched by `376af9e27`, 2026-11-15)
+is not edited by this ruling, and no status is written into it by it.
+
+Status: standing rule. Consequence for every future unit on this line: a merged implementation PR
+is not a status change. A status change is its own PR, carrying its own reviewable witness and its
+own entry in the status history.
+
+---
+---
+
 ## Unit 6 — Options: the Admin Preferences General tab
 
 ### D-601 — Which fields are on the General tab, and what does an unset one mean?
