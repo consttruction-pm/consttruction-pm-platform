@@ -36,7 +36,7 @@ work and PR #2254 are outside this line and are never merged from here.
 | CB-06 | Tools > Summarize, Open Projects, All Projects (K089-K091) - BLOCKED | needs the enterprise multi-project summarize scope decision recorded in `docs/workspace/architecture/workspace-toolbar-inventory.md` line 83 | not taken - owner decision |
 | CB-07 | Tools > Reports submenu (K098-K105: Reports, Report Groups, Batch Reports, Activity Layouts, Tracking Layouts) - BLOCKED `PARENT_NOT_SUBMENU` | no report runner and no layout manager dialog; a submenu whose every row is dead would be decoration | not taken - blocked by the report / layout slices |
 | CB-08 | File hot keys K004, K005, K013, K014 (Page Setup U, Print Setup S, Select Project Portfolio L, Commit Change M) - BLOCKED | CUBI models several Help File rows as one `file.settings`; a second binding for a letter already taken would hijack an existing command | K004 closed by CB-02 (`Alt+F, U`), K005 closed by CB-11 (`Alt+F, S`); the portfolio and commit bindings stay documented divergences |
-| CB-09 | K119 (F10 Commit Changes), K133 (Shift+F9 Level Resources), K134 (Shift+F12 Auto-Reorganization), K106/K107 (Admin users, security profiles), K051 Chart Box Template | no staged-write buffer, leveling dialog, auto-reorganization, Global Administration ownership, Gantt chart-box store | not taken - scheduler / permissions / Gantt boundary |
+| CB-09 | K119 (F10 Commit Changes), K133 (Shift+F9 Level Resources) - closed by CB-18, K134 (Shift+F12 Auto-Reorganization), K106/K107 (Admin users, security profiles), K051 Chart Box Template | no staged-write buffer, leveling dialog, auto-reorganization, Global Administration ownership, Gantt chart-box store | K133 closed by CB-18; the rest not taken - scheduler / permissions / Gantt boundary |
 | CB-10 | Shortcut menu matrix: 9 BLOCKED rows | `DATA_SAFETY_SCOPE` (mutating commands kept off seeded data) and `EMPTY_REGISTER_SCOPE` (no rows in the audit dataset) | not taken - the menus ship and are executed against fixtures by `apps/web/e2e/register-context-menus-v26.mjs`; directive 6 forbids touching real data |
 | CB-11 | Print Toolbar > File > Print Setup (p66) - GAP, with keyboard row K005 (Alt+F, S) | the row did not exist; Help's `S` letter was spent on CUBI's own Save Layout row | **fixed** - File > Print Setup and the Print rail run `file.print`, which opens the browser sheet that *is* P6's printer dialog, and take Help's `S` back; Save Layout moves to `Y` and keeps Ctrl+S |
 | CB-12 | Keyboard row K067, Project > Set Default Project (Alt+P, P) | CB-03 shipped the command but `ITEM_ACCESS_KEYS` still gave Help's `P` to CUBI's own Properties row, and the comment above it said CUBI does not model Set Default Project | **fixed** - `project.set-default` takes `p` and prints `Alt+P, P` on the row; Properties keeps `project.settings` and moves to `J`, so all nine Project letters Help prints (A S W E D T I R P) now run their documented rows |
@@ -699,8 +699,147 @@ rail gate `gated`; the three AUDITED_ROW entries in `help-coverage-matrix.tsv` (
 Leveling resources, Level resources) now read `toolbar:Tools Toolbar:Level Resources=MATCH`.
 `keyboard:ENG-KEY-K086` stays VERIFIED and `keyboard:ENG-KEY-K133` stays BLOCKED: Help's `Shift+F9` is
 still bound to `project.schedule-options` (`workspace-desktop-shell.ts:1685`), so the keyboard half of
-this row is an open sub-gap, not a closed one.
+this row is an open sub-gap, not a closed one. **Superseded by CB-18:** the blocker was CUBI's own chord
+table, not a missing Help reference - `shortcut.leveling` now binds Help's `Shift+F9`, K133 is VERIFIED, and
+the dialog that chord reaches is the CB-16 one.
 
 **Known limitation.** The dialog does not prevent re-adding a priority field that is already stored; the
 engine accepts the duplicate and sorts it, so the result is correct but the row list can show the field
 twice. Chosen deliberately over inventing a dedup rule Help does not state; worth a follow-up ticket.
+
+### CB-18 - Help's `Shift+F9` answered Schedule options, so the shipped leveling dialog had no documented chord
+
+`keyboard:ENG-KEY-K133` was the last BLOCKED row of the Tools keyboard family. The audit had recorded the
+blocker as a missing surface, which was right on 2026-12-01 and wrong after CB-16 shipped the dialog: the
+real defect was CUBI's own chord table. Help v26 gives `<Shift>+<F9>` to Tools > Level Resources in three
+places of the corpus this repository serves - `docs/reference/help/engineering-v26/pages.txt:2261-2263`
+(Tools Menu block: `<F9>` Schedule, `<Shift> + <F9>` Level Resources, `<Shift> + <F12>` Disable
+Auto-Reorganization), the same block again at `docs/reference/help/user-guide-v26/pages.txt:2083-2084`, and
+the Tools toolbar table at `docs/reference/help/engineering-v26/pages.txt:5743` ("Opens the Level Resources
+dialog box... `Shift+F9` ... Tools > Level Resources"). No corpus line pairs "Schedule options" with a
+chord, so `shortcut.schedule-options` (`workspace-desktop-shell.ts:1685` before this change) was a CUBI
+invention that shadowed Help's key, while the leveling row sat on `F7` - which Help owns for Spell Check
+(`K130`). Nothing was missing from the documentation; the requirement was verifiable before any code changed.
+
+**Web (commit `0186e7a25`).** `shortcut.leveling` now carries `keys: "Shift+F9"`,
+`chord: { key: "F9", shift: true }` and `command: "dialog.level-resources"` (`:1708`), gated by
+`caps.hasActivities` with `REASONS.noActivities` - the same precondition the Tools rail uses, so the chord
+refuses honestly on a project whose activities have not loaded. The invented `shortcut.schedule-options` row
+is deleted rather than parked with a placeholder: `shortcutConflicts` compares `keys` strings, so a second
+`"—"` row would collide with `shortcut.about`. `F7` is left unclaimed on purpose - Help binds it to Spell
+Check and CUBI has no spell-check surface (the workspace sets `spellcheck="false"` on its inputs), so
+answering `F7` with any window would be a fake. `project.schedule-options` keeps its Project menu row
+(`:1234`) and the schedule window's Options toolbar button (`:1476`), so dropping the invented key strands no
+command. `project.level` (`:1247`) and `tools.level-resources` (`:1289`) lose the `REASONS.leveling` "not
+available in this workspace yet" text, which contradicted CB-16; the entry itself stays in `REASONS` only
+because the seven translation catalogues carry its strings, annotated as retired so nothing renders it.
+`dialog.level-resources` gains its traceability topic (`workspace-command-help.ts` -> `ENG-WS-LEVELING`), so
+the shortcuts dialog links the chord to Help instead of showing an unmapped row.
+
+**Tests (same commit).** `apps/web/src/workspace-desktop-shell.test.ts` pins the F9 family as exactly
+`[["F9","tools.run-schedule"],["Shift+F9","dialog.level-resources"]]`, asserts no `shortcut.schedule-options`
+row survives, that `matchDesktopShortcut({key:"F7"})` is null and that the catalogue has no conflicts. A
+second test dispatches a real keydown through the shell against a fake host and requires `preventDefault`,
+`openDialog("level-resources")` and the dialog node in the markup, while plain `F9` still dispatches
+`tools.run-schedule` and the no-activities case returns the /Load activities/i gate reason. Teeth check, run
+by pointing the chord back at `project.schedule-options`: 70 pass / 2 fail - "Help's Shift+F9 opens the Level
+Resources dialog instead of Schedule options" with `each F9 chord has exactly one owner, and <Shift>+<F9> is
+Help's Level Resources`, and "pressing Shift+F9 opens the Level Resources dialog and asks the host for its
+catalogue" with `the host is told to read the leveling catalogue`. The file returns to 72 pass / 0 fail once
+the source is restored.
+
+**Operational witness (delivered head `c09ad9f27`).** `apps/web/e2e/level-resources-v26.mjs` gained scenario
+S5, which sends the chord as a genuine browser key event over CDP (`Input.dispatchKeyEvent`, `keyCode 120`,
+Shift bitmask 8) - not a synthetic `KeyboardEvent` - to the local full-stack preview started from this
+worktree (`http://127.0.0.1:4216`, health reports
+`"database": "...\cubi-cb16-level\.preview\cubi-preview.sqlite3"`, `mode: local-full-stack-preview`), and
+requires the dialog to open from nothing, to be titled "Level Resources", and to raise a
+`/p6/level-resources` catalogue read (measured `catalogueReadsBefore 4 -> catalogueReadsAfter 5`). Result:
+**5 scenarios / 5 pass, 0 exceptions, 0 console errors, 0 API failures**, 64 tracked API calls (50
+`p6/schedule/settings`, 10 `p6/level-resources`, 2 `/api/v1/schedule/query`, 2
+`p6/leveling-log/by-run/916de107...`), `capturedAt 2026-12-09T03:55:29Z`, `testedCodeSha c09ad9f27`; on this
+dataset the leveled run moved no activities and reported no conflicts (`moveRows 0` beside the "The run moved
+no activities" note). Gates on the same tree: `npm run build` exit 0, web suite **1851 pass / 0 fail**
+(208.8 s), `node --test preview-server.test.mjs` **16 pass / 0 fail**, and the full local suite:
+**2 failed, 6809 passed, 355 skipped, 12 warnings, 17 subtests passed in 4274.43s (1:11:14)**, measured on `f1f205431` — the two failures are main's `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword argument 'auth'`), repaired on `main` by `84902bea0` and green on the merged tree as a targeted run (`5 passed in 9.58s`); `ConstructionPM CI` runs the whole suite again on the delivered head. Two earlier
+attempts on this tree failed while a second line's test suite was loading the host: S5 read the dialog open
+again because a reload still in flight reopens it through `main.ts`'s reopen path, and S3 pressed Run while
+the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `c09ad9f27`) waits for
+the settled state instead of sleeping - close until the surface stays closed, wait for the enabled Run control
+- and no assertion was relaxed; both failing logs and that run's
+`failure-from-earlier-attempt.png` are kept in the witness directory. Screenshots
+s1-dialog, s3-priority-added, s3-run-result, s4-reload, s5-shift-f9 plus the JSON report and the logs are
+stored outside the repository (`cb18-witness-c09ad9f27/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
+in-app Browser panel screenshot exists for the same reason as CB-16 - the panel gives no visible surface:
+`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
+viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,
+cdpAttached=true, visibilityState=hidden).` and structural evaluation of that tab returns
+`{w:0,h:0,hidden:true}`. The harness is not wired into any workflow
+(`grep -rn level-resources-v26 .github/workflows/` returns nothing), so S5 is local-only evidence; the unit
+tests above are the part CI repeats. The CI-equivalent `node e2e/preview-e2e.mjs` was also run from this worktree. As shipped it stops on this
+host at `preview-e2e.mjs:1303` (`ASSERTION_FAILED: the register must report the server total: 5 از 5 پروژه`):
+the harness launches headless Chrome without `--lang`, this machine reports `navigator.language === "fa"`
+(`…\ee9c41d79577471e912998db\cb18-lang-probe.js` measures `fa | fa,en-US,en`), and
+`readLocalePreference()` (`apps/web/src/enterprise/i18n.ts:1139-1147`) therefore renders the Enterprise
+document in Persian; CI's runner is `en-US`, which is why the same assertion is green there. Repeating the
+run through `node -r …\cb18-chrome-lang.cjs e2e/preview-e2e.mjs` - a `child_process.spawn` shim kept outside
+the repository that appends `--lang=en-US` and nothing else, measured to return `en-US | en-US` - clears
+that step, and then it reaches `preview-e2e.mjs:7393` and stops with `WAIT_TIMEOUT: activity edit form` — twice on this tree, after
+the persisted-WBS reload scenario has already proved `NEW-100` in the grid (`12c-admin-wbs-activity-reload.png`)
+and the harness's `page.click('button[data-activity-edit="NEW-100"]')` has dispatched, so
+`form[data-activity-update-form="NEW-100"]` never mounts within the 20 s wait. CB-18 renders no part of that
+editor: the branch's client diff is `workspace-desktop-shell.ts` plus its test, the leveling harness, the audit
+tooling and the registers, while the editor is built in `workspace-view.ts:5398` and mounted through `main.ts`.
+PR #2311's `ConstructionPM Web CI` check carries CI's own result for the delivered head. What is *not* settled
+here is why the same job is green there and red here; attributing it needs the identical pinned run on a clean
+`origin/main` checkout, recorded below as an open gap rather than written off as host noise. No assertion was edited, narrowed or skipped for either step.
+
+**Registers (commit `9a0b1017b`).** `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv/.md`: K133 -> VERIFIED
+with basis `PROBED (this chord, e2e S5; the chord ships in 0186e7a25)` and divergence `RESOLVED_BY_CB18`; K130 (Help's `<F7>`
+Spell Check) moves DOCUMENTED DIVERGENCE -> BLOCKED / `BLOCKED_MISSING_SURFACE`, because its old text ("CUBI
+binds `<F7>` to `shortcut.leveling`") stopped describing the source once the F7 row was deleted - the
+stage-2 measurement (keydown reaches the page, nothing consumes it, no visible effect) still holds. Tally:
+**VERIFIED 85, BLOCKED 22, DOCUMENTED DIVERGENCE 29** over 136 rows. `help-coverage-matrix.tsv` rows
+485/486/489 now read `keyboard:ENG-KEY-K133=VERIFIED`; `help-toolbar-parity.tsv:120` and
+`toolbar-verdicts.tsv:120` record the chord. `workspace-dialog-inventory.md` row 57, the
+`workspace-navigation-map.md` Tools table and the `workspace-toolbar-inventory.md` Level-resources row leave
+their stale "Missing" / "disabled until leveling UI is wired" wording, and that toolbar row's command id is
+corrected to `tools.level-resources`. CB-16's closing sentence in this file, which predicted the chord would
+stay BLOCKED, is marked superseded below.
+
+**Gaps recorded, not papered over.** (1)
+`docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv` is a stage-2 snapshot
+that no longer matches the shell: `scan-shortcut-catalogue.mjs --check` on this head reports
+**CHECK FAILED with 26 differing rows** (`shortcut.new` source `1672` vs snapshot line `1291`, the
+`close-window` row renamed "Close All" in source, and for the row that matters here source
+`shortcut.leveling 1708 Shift+F9 -> dialog.level-resources` against snapshot
+`shortcut.schedule-options 1312 Shift+F9 -> project.schedule-options`), and
+`DRY=1 node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs` today classifies all 136 rows as
+FAILED 73 / BLOCKED 27 / DIVERGENCE 30 / PARTIAL 5 / VERIFIED 1, because the join reads the stale catalogue
+and only the newest cascade evidence. Regenerating it would re-baseline every row against probes taken on a
+different build - a separate matrix re-audit, not part of this row. The builder therefore carries the two
+F9-family dispositions and a one-line change that lets a disposition name its evidence basis, so a future
+run cannot label a probed chord `STATIC`; the dry run now prints `RESOLVED_BY_CB18` for K133 and the new K130
+text. (2) The PR's `ConstructionPM Web CI` job failed on this branch with
+`ASSERTION_FAILED: the login page must offer exactly the demo personas ["admin","enterprise","newcomer","planner","viewer"], got ["admin","enterprise","free","newcomer","planner","viewer"]`:
+main's `8c5267082` ("Account types: backend-enforced Free User forms, owner-only grants, WBS scope") added a
+sixth persona while `apps/web/e2e/preview-e2e.mjs` still expected five. `main` corrected that list in
+`4006136e7`, which the `c09ad9f27` merge carries; the preview login form renders exactly six `name="role"`
+buttons and the assertion still demands an exact match, so nothing is loosened and CB-18 adds no edit to that
+file. `ConstructionPM CI`'s `test (3.11/3.12/3.13)` jobs had been
+red on `main` itself since `5a99b1819` (`6d5754e85`, `80d1fa9cb`, `f7005f3ba`, `f38d295dd` all failure) with
+`tests/test_ai_action_relationship_tools.py` raising
+`TypeError: AIActionRuntime.execute() got an unexpected keyword argument 'auth'` and then
+`AIActionRuntimeError: AI_ACTION_EXECUTION_OUTCOME_UNCERTAIN` - an AI-tools file CB-18 never touches, repaired
+on main by `69c2be35d`, `f7005f3ba` and finally `84902bea0`, which this branch merged at `2b0cd4160`. Locally
+the same two tests failed on `f1f205431` and pass on the merged tree.
+
+(3) The CI-equivalent web job does not finish on this host. With the runner language pinned as above,
+`node e2e/preview-e2e.mjs` on the delivered head stops at `preview-e2e.mjs:7393` with
+`WAIT_TIMEOUT: activity edit form` (twice, `cb18-managed-e2e-en.log` and
+`cb18-managed-e2e-en2.log`), i.e. after `12c-admin-wbs-activity-reload.png` proves the persisted
+`NEW-100` row is in the grid, the programmatic click on its edit button no longer mounts
+`form[data-activity-update-form="NEW-100"]` inside the 20 s wait. The activity editor is not in this
+branch's diff, and CI's `ConstructionPM Web CI` check carries its own result for the delivered head, but
+the green-there/red-here question is only closed by the same pinned run on a clean `origin/main`
+checkout - recorded as a gap, not written off as host noise.
