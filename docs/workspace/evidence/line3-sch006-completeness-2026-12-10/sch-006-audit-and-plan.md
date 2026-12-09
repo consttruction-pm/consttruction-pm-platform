@@ -1,0 +1,186 @@
+# SCH-006 — every persisted schedule-eligible activity included: audit and build notes
+
+- Line: `feat/line3-sch006-schedule-completeness`, successor unit to PRO-001 on the Line 3 queue; authority
+  is the pass-2 audit row **SCH-006** in
+  `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` (single-author; the row
+  stays the owner's to move).
+- Matrix row, verbatim: `SCH-006 | All persisted schedule-eligible activities included | CUBI owner
+  requirement | Snapshot composer and evaluator | Compare stored activity count to snapshot and output
+  count | NOT_AUDITED`.
+- The audit pass only read files and the committed Help corpus. The build pass that followed is recorded in
+  §6 with its measured numbers.
+
+## 1. What the acceptance criterion demands, and what Help contributes
+
+The row's Help column says *CUBI owner requirement*, so the behaviour authority for the numbers is CUBI's
+own pipeline and the criterion is the count comparison. Its full text is **matrix §5, "High-volume
+Activities and schedule inclusion tests"** (lines 262–283 of the same file): a 250-activity fixture across
+four WBS levels, Schedule run in every display state, comparing *source project revision, persisted
+schedule-eligible activity count, input snapshot activity count, evaluator output activity count, number of
+returned facts, and project finish / critical path / float facts*, with the pass condition stated as
+"no arbitrary constant such as 180, 200 or another UI-rendering threshold truncates the stored dataset,
+query scope, schedule snapshot or exported records". That section is the acceptance text; this unit's
+evidence has to name each of the six compared quantities. Help v26 still decides **how a count is
+expressed**, and it is explicit about naming a population rather than implying one:
+
+| Help location (printed page, footer rule) | Sentence this unit builds on |
+| --- | --- |
+| Schedule Checks, printed "Page 52 of 187" (`pages.txt`, PDF p.573) | "Milestones, WBS Summary activities, and Level of Effort activities are **not included in this analysis**." — a v26 report states its population and its exclusions by name |
+| Schedule Checks, printed "Page 124 of 187" (PDF p.645) | "Started activities and start milestones are not required by this analysis to have predecessors. Completed activities and WBS summary activities are not included in this analysis." — exclusions differ **per analysis**, so one global "eligible" flag is not what Help describes |
+| Data Date, printed "Page 4 of 28" (PDF p.712) | "The date to use as the starting point for schedule calculations." — the calculation the counts describe is the one anchored at the data date |
+| Activity Types, printed "Page 6 of 68" (PDF p.200) | "You cannot apply constraints to Level of Effort and WBS Summary activities." — the classes that a date calculation treats differently are named, not assumed |
+
+The convention this unit follows is therefore: *every* count the product serves carries the name of the
+population it counted, and every activity left out of a population is named with a reason.
+
+## 2. What CUBI had before this branch (measured in the worktree)
+
+- `tests/test_activity_scale_snapshot_completeness.py` — 3 tests. `ACTIVITY_COUNT = 260`;
+  `test_composer_reads_every_persisted_activity_without_a_row_cap` stores 260 activities and asserts the
+  snapshot holds those exact 260 ids; the other two pin determinism across fresh reads and that
+  `compose()` accepts no presentation or selection inputs. **This is the stored→snapshot half of the
+  comparison, at 260 rows, in one test file.**
+- `src/construction_pm/backend_p0/authoritative_schedule_query.py:426,465,478,494` — the served
+  `activity_count` is `len(activities)` of the **output** (date result) or `len(result.time_activities)`
+  (time result). The FILTER projection serves `count = len(selected)` (`:454`) where `selected` comes from
+  `request.constraints["activity_ids"]`, i.e. a caller-chosen subset.
+- `src/construction_pm/schedule_evaluator.py:345,394` — `schedule_check_population` is
+  `{activities: len(source.activities), relationships: len(source.relationships)}`, i.e. the **snapshot**
+  side, and `src/construction_pm/scheduling/schedule_checks.py:236-241` serves it as
+  `schedule_check.population` with the comment "counted from the same input the findings came from so the
+  report never guesses one".
+- `apps/web/src/schedule-cycle.ts:177,189` — the client's `activityCount` is
+  `Object.keys(facts.activities).length`: the **output** count recomputed in the browser; `:514` renders a
+  served `activity_count` when present, and `:580/:611` label it "Activity count"/"تعداد فعالیت".
+- `src/construction_pm/schedule_snapshot_materializer.py` — strict by construction: `_validate_snapshot_integrity`
+  (`:100`) and zero `continue` statements in the file, so a row that reaches the materializer is not dropped
+  silently there. `authoritative_schedule_input_composer.py` iterates every persisted activity and raises on
+  a defect (`ACTIVITY_SCOPE_MISMATCH`, `ACTIVITY_WBS_NOT_FOUND`, …) instead of skipping a row.
+- There is **no `count` method** on `activity_master_repository.py` or `backend_p0/repository.py`
+  (grep `def count` returns nothing), so the *stored* number can only be obtained today by listing rows.
+
+## 3. The gap that row describes, stated once
+
+Three numbers existed in three places and **nothing compared them**: the persisted count (only derivable by
+listing), the snapshot count (inside `schedule_check.population`), and the output count (the served
+`activity_count`, recomputed again client-side). If an activity is dropped anywhere between the master and
+the date result, the served answer simply gets smaller — the product had no field that says *which*
+activities are missing and *why*, and no refusal for an unexplained difference. The row's criterion
+("compare stored activity count to snapshot and output count") was therefore not met by any existing
+surface, and the audit note's second half — "the output side of a real run at production scale, and the
+browser count" — is unevidenced: the only scale test is 260 rows in one file, with no HTTP boundary in it.
+
+## 3a. Line 1's witness, which this unit aligns with and does not rebuild
+
+`docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json` (contract
+`cubi-activity-scale-v26.v1`, `testedCodeSha` `2b9bec96`, 8/8 scenarios, 6 screenshots, zero
+exceptions/console errors/API failures) is the **browser half of §5 already done**, and it is another
+line's evidence: seeded 240 + baseline 14 = **254 persisted**, table draws 254 rows with `lastId A200`,
+Gantt 254 bars, a quick filter narrowing to 240 rows while `snapshotCount` stays 254, collapsing every WBS
+branch leaving `snapshotCount` 254, a hidden column keeping 254 rows, a reload returning 254 from the
+server, and the Persian RTL cell with `overflow 0`. ACT-018/ACT-019 are `VERIFIED` on that bundle.
+
+What that bundle never compares is the fourth number: the **evaluator output count**. Its `snapshotCount`
+is the snapshot side; there is no scenario asserting `activity_count` of the calculated result equals it,
+and no scenario names an activity that left the population. So what this unit supplies is the comparison
+and the exclusion vocabulary — not another 254-row display pass. Line 1's bundle stays as it is and is
+cited, not re-run.
+
+## 4. Plan for the unit
+
+1. A pure **completeness document** module: given (stored ids, snapshot ids, output ids) it produces
+   `{stored, snapshot, output, included, excluded: [{activity_id, reason}], consistent: bool}` with a
+   canonical digest, so a witness can point at the population a number counted. Reasons come from the
+   pipeline's own vocabulary — never from a guess. **Done, §6.**
+2. Serve it where the counts already are: the schedule query FACT/EXPLANATION envelopes gain the block next
+   to `activity_count`, and `schedule_check.population` keeps its meaning (the denominator of the checks)
+   rather than being redefined — two different things, two different names. **Done for FACT, EXPLANATION and
+   FILTER, §6.**
+3. Refuse loudly where silence is possible: a snapshot whose id set differs from the persisted
+   schedule-eligible set **without a stated reason per missing id** answers an explicit error code instead
+   of returning a short list. A FILTER subset is not a completeness failure and must say so (`requested`
+   vs `calculated`). **`require_explained` and the refusal codes exist and are tested; the HTTP boundary
+   still has to call it, and the stored half needs a caller that supplies persisted ids (§6, remaining).**
+4. A stored-count read that does not require listing every row into memory (repository `count`), because a
+   production-scale comparison built on `len(list(...))` is the thing being audited. **Open.**
+5. Scale witness, the half the audit note says is missing: a real run at production scale (≥ 2000
+   activities with WBS, relationships, calendars, milestones, LOE and summary rows) proving
+   stored == snapshot == output == **the count the HTTP route serves** == the count the browser recomputes,
+   over the composed production app; then the same chain through a socket against the preview server, and a
+   web-client witness that feeds the recorded bodies to the real client, as PRO-001/PRO-002 did. **Open.**
+6. Client: show the population where the count already renders (schedule cycle status line and the
+   Schedule Checks surface), en + fa, and make a non-empty `excluded` visible rather than folded away.
+   **Open.**
+7. Gates: this branch's own suites + the schedule suites it can affect
+   (`test_activity_scale_snapshot_completeness`, `test_authoritative_schedule_snapshot_composer`,
+   `test_schedule_snapshot_materializer`, `test_schedule_evaluator`, the schedule-query composition suite),
+   then the full `pytest -q` once on the final head, then `npm test`; must-not-regress: PRO-001, PRO-002,
+   SCH-005, TRK-002, UTIL-001. **Targeted part run, §6; full gate pending the final head.**
+
+## 5. Questions recorded rather than invented
+
+- "Schedule-eligible" is not a stored flag anywhere in CUBI (grep finds no eligibility field). The unit
+  derives it from the same code the composer uses and *states the derivation*: a new boolean column would
+  create a second source of truth about what the schedule contains.
+- Help's exclusions are per-analysis (milestones/summaries/LOE excluded from some Schedule Checks, started
+  activities and start milestones exempt from a predecessor rule), so the completeness document reports the
+  population of *this* calculation and never one global exclusion set.
+- Level of Effort and WBS Summary rows: CUBI's snapshot carries activity types, and the core derives their
+  dates after the regular work is placed while leaving them out of the predecessor-driven network
+  (`scheduling/forward_pass.py::_NON_DRIVING_ACTIVITY_TYPES`). This unit reports membership; it does not
+  change date semantics.
+- Whether the stored count is taken at the project revision the snapshot names (the composer is bound to a
+  `project_revision`); if a write lands mid-calculation the comparison must not be read as a defect. The
+  witness will pin the revision it counted at.
+
+## 6. What landed first, and what it measured
+
+Branch base: `origin/main` at `18f32bd14`.
+
+- `src/construction_pm/schedule_completeness.py` (new, 404 lines) — contract
+  `cubi-schedule-completeness.v1`. Counts `stored / snapshot / output / returned_facts / requested /
+  cpm_network / cpm_network_excluded`, an `equality` triple, `excluded` entries as
+  `{activity_id, stage, reason_code, reason_detail}`, `unexplained_activity_ids`,
+  `unnamed_stored_shortfall`, `consistent`, `stored_count_source`, `identity`, and a canonical `digest`.
+  Reason codes are the pipeline's own: `activity_type_out_of_cpm_network` (the class
+  `_NON_DRIVING_ACTIVITY_TYPES` never drives with), `stated_by_input` (an exclusion the caller supplied),
+  `outside_requested_selection` (a FILTER's narrower question), `activity_outside_snapshot_input` (an id the
+  output invented), and `unexplained_shortfall` — which makes the document `consistent: false` and raises
+  `ScheduleCompletenessError` from `require_explained`, with codes
+  `SCHEDULE_COMPLETENESS_UNEXPLAINED_SHORTFALL` / `SCHEDULE_COMPLETENESS_UNEXPECTED_ACTIVITY`. A stored
+  *count* with no ids still shows the size of the hole (`unnamed_stored_shortfall`) instead of going quiet.
+- `src/construction_pm/schedule_evaluator.py` — `ScheduleEvaluationResult` carries
+  `schedule_completeness` built at the boundary that holds both sides (date-based and time-based paths), and
+  exposes `evaluated_activity_ids` / `evaluated_activity_count`, so the fourth number is a named quantity
+  rather than the length of a payload someone else chose.
+- `src/construction_pm/backend_p0/authoritative_schedule_query.py` — the FACT, EXPLANATION and both
+  time-based envelopes serve `schedule_completeness` beside `activity_count`; the FILTER envelope serves a
+  selection-aware block that keeps `output` at the full calculated population, reports `requested` apart,
+  and adds `requested_not_calculated` for ids the request named that the calculation does not have.
+- `tests/test_schedule_completeness_document.py` — 17 tests: the equal chain, an unexplained drop refused by
+  id, a WBS-Summary-typed drop explained by the network rule, a caller-stated exclusion kept verbatim, an
+  invented output id refused, a selection reported apart from a loss, `returned_facts` as its own stage, the
+  stored-count-without-ids shortfall, stored ids closing the chain, a **1200-id** chain that stays intact
+  with 200 summary rows named out of the CPM network (§5's no-arbitrary-constant condition), digest
+  determinism and sensitivity, plus the real evaluator on a 4-activity snapshot (task, relationship, WBS
+  summary, start milestone): `evaluated_activity_ids == ("A","B","M","S")`, `counts.output ==
+  schedule_check_population["activities"]`, two evaluations agreeing on the digest, and the served
+  `activity_count` equal to the block's own number.
+
+Measured runs on this head (worktree `cubi-line3-sch006`, `PYTHONPATH=src`, import provenance asserted to
+this worktree in the suite itself):
+
+| Suite | Result |
+| --- | --- |
+| `tests/test_schedule_completeness_document.py` | 17 passed |
+| `tests/test_schedule_evaluator.py` + `tests/test_authoritative_schedule_query.py` | 35 passed |
+| scale + composer + materializer + persisted-leveling-resolver | 113 passed |
+| ai schedule tools + tool registry + scheduling-job HTTP + p6 code reference | 50 passed |
+| **branch total so far** | **215 passed, 0 failed** |
+
+Remaining for this unit, in order: the repository-side stored count that does not list rows; the
+`require_explained` call at the HTTP read boundary so a real shortfall cannot be served; the ≥2000-activity
+scale witness (in-process, socket, web-client) that lines the four numbers up against the served and
+browser counts; the en + fa population line in the schedule cycle surface; then the full `pytest -q` and
+`npm test` gates on the final head. No matrix row was edited, and none will be by this line without its
+owner's witness.
