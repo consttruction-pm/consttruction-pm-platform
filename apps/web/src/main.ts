@@ -14,7 +14,7 @@ import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
 import { ScenarioClient } from "./scenario-api.js";
-import { mountScenarioMergeDialog } from "./scenario-merge-dialog.js";
+import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -2232,8 +2232,8 @@ function renderApp(
     const previewed = await client.previewMerge(scenarioContext, projectId, {});
     if (!previewed.ok) {
       scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-        `Preview Changes failed (${previewed.error.code}); nothing was written.`,
-        `پیش‌نمایش تغییرات ناموفق بود (${previewed.error.code})؛ چیزی نوشته نشد.`), "error");
+        `Preview Changes failed: ${refusalNotice(state.locale, previewed.error)} Nothing was written.`,
+        `پیش‌نمایش تغییرات ناموفق بود: ${refusalNotice(state.locale, previewed.error)} چیزی نوشته نشد.`), "error");
       return;
     }
     mountScenarioMergeDialog({
