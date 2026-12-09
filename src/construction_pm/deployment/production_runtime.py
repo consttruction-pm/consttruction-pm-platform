@@ -168,6 +168,7 @@ from ..p6_role_api import P6RoleAPI
 from ..p6_role_details_api import P6RoleDetailsAPI
 from ..p6_role_dictionary_repository import PostgresP6RoleDictionaryRepository
 from ..p6_role_repository import PostgresP6RoleRepository
+from ..p6_calendar_usage_api import P6CalendarUsageAPI
 from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
@@ -919,6 +920,16 @@ class ProductionRuntime:
         )
         p6_code_api = P6CodeAPI(code_service, policy, data_limits=data_limits_policy)
         p6_code_assignment_api = P6CodeAssignmentAPI(code_assignment_service, policy)
+        # Calendar usage aggregates four reference kinds to report which
+        # activities, relationships, resources and resource assignments
+        # reference one exact calendar version.
+        p6_calendar_usage_api = P6CalendarUsageAPI(
+            calendar_master_repository,
+            calendar_assignment_repository,
+            resource_repository,
+            resource_assignment_repository,
+            policy,
+        )
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.
         calendar_registry_factory = lambda: build_postgres_calendar_registry(
@@ -1414,6 +1425,11 @@ class ProductionRuntime:
             # /p6/code-assignments route answers ROUTE_NOT_FOUND.
             p6_code_api=p6_code_api,
             p6_code_assignment_api=p6_code_assignment_api,
+            # Calendar usage reports which activities, relationships,
+            # resources and resource assignments reference one calendar
+            # version. Without this kwarg the calendar uses route answers
+            # ROUTE_NOT_FOUND even though all Postgres repositories exist.
+            p6_calendar_usage_api=p6_calendar_usage_api,
             # The formula editor validates against the shared authority and
             # reads/writes persisted columns; both routers stay unreachable in
             # production without these two kwargs.

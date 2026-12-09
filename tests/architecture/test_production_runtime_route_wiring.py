@@ -78,6 +78,11 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # every /p6/codes and /p6/code-assignments route.
     "p6_code_api": "activity-code dictionary (Help G57535-02 pp. 566-567)",
     "p6_code_assignment_api": "activity-code assignment sync",
+    # Calendar usage aggregates four reference kinds to report which
+    # activities, relationships, resources and resource assignments use
+    # one exact calendar version. The Postgres repositories all existed
+    # but the API was never passed to the composition.
+    "p6_calendar_usage_api": "calendar usage report (calendar uses route)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -127,7 +132,6 @@ KNOWN_UNMOUNTED_SURFACES = {
     "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
     "backup_api": "project backup/restore is preview-only",
     "p6_activity_step_api": "activity step templates are preview-only",
-    "p6_calendar_usage_api": "calendar usage report is preview-only",
     "p6_interchange_api": "P6 interchange import/export is preview-only",
 }
 
