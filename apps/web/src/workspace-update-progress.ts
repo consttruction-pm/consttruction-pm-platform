@@ -40,7 +40,9 @@ import {
   planUpdateProgress,
   runUpdateProgress,
   updateProgressPath,
+  updateProgressRecalculateMode,
   updateProgressRequestBody,
+  updateProgressScopeMode,
 } from "./update-progress-api.js";
 import type {
   UpdateProgressCatalogue,
@@ -738,16 +740,18 @@ export function mountWorkspaceUpdateProgressPage(host: HTMLElement, options: Upd
       return;
     }
     if (target.matches("[data-up-scope-mode]")) {
-      state.scopeMode = (target as HTMLInputElement).value === "selected" ? "selected" : "all_highlighted";
+      const mode = updateProgressScopeMode((target as HTMLInputElement).value);
+      if (mode === null) return;
+      state.scopeMode = mode;
       state.confirming = false;
       state.plan = null;
       render();
       return;
     }
     if (target.matches("[data-up-recalculate]")) {
-      state.recalculateMode = (target as HTMLSelectElement).value === "always_recalculate"
-        ? "always_recalculate"
-        : "by_duration_type";
+      const mode = updateProgressRecalculateMode((target as HTMLSelectElement).value);
+      if (mode === null) return;
+      state.recalculateMode = mode;
       state.confirming = false;
       state.plan = null;
       render();

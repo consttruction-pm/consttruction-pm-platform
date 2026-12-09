@@ -41,7 +41,11 @@ export const UPDATE_PROGRESS_LIST_LIMIT_DEFAULT = 50;
 export const UPDATE_PROGRESS_LIST_LIMIT_MAX = 200;
 
 export type UpdateProgressScopeMode = "all_highlighted" | "selected";
-export type UpdateProgressRecalculateMode = "by_duration_type" | "always_recalculate";
+// The live register answers this pair, and the row's own choices carry the same values:
+// `by_duration_type` and `always`. `always` is not `always_recalculate` — that string is the
+// catalogue's sentence key for what the switch does, and sending it as a mode is refused with
+// UPDATE_PROGRESS_RECALCULATE_MODE_INVALID. The live witness records both facts.
+export type UpdateProgressRecalculateMode = "by_duration_type" | "always";
 
 /** Every code this family can put on the wire, transport refusals included. */
 export type UpdateProgressErrorCode =
@@ -433,7 +437,22 @@ function parseScopeMode(value: unknown): UpdateProgressScopeMode | null {
 }
 
 function parseRecalculateMode(value: unknown): UpdateProgressRecalculateMode | null {
-  return value === "by_duration_type" || value === "always_recalculate" ? value : null;
+  return value === "by_duration_type" || value === "always" ? value : null;
+}
+
+/**
+ * The two switch readers the window uses to decide what it may send.
+ *
+ * Both POST bodies carry one of these values, and the server refuses anything outside the pair it
+ * advertised on the row. Reading the control through these functions instead of comparing strings in
+ * the dialog is what keeps the window from ever inventing a mode the family never answered.
+ */
+export function updateProgressScopeMode(value: unknown): UpdateProgressScopeMode | null {
+  return parseScopeMode(value);
+}
+
+export function updateProgressRecalculateMode(value: unknown): UpdateProgressRecalculateMode | null {
+  return parseRecalculateMode(value);
 }
 
 function parseModeChoices(value: unknown): readonly UpdateProgressModeChoice[] | null {

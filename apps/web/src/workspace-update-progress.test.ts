@@ -225,7 +225,7 @@ function rowDocument(overrides: Record<string, unknown> = {}) {
     ],
     recalculate_modes: [
       { value: "by_duration_type", label_en: "Based on the activity duration type" },
-      { value: "always_recalculate", label_en: "Always recalculate" },
+      { value: "always", label_en: "Always recalculate (Fixed Units / Fixed Units & Time)" },
     ],
     help,
     ...overrides,
@@ -236,7 +236,7 @@ const CATALOGUE = {
   kind: "p6_update_progress_catalogue",
   contract_version: UPDATE_PROGRESS_API_VERSION,
   scope_modes: ["all_highlighted", "selected"],
-  recalculate_modes: ["by_duration_type", "always_recalculate"],
+  recalculate_modes: ["by_duration_type", "always"],
   formulas: ROW_A100.formulas,
   limitations: PLAN.limitation_codes,
   duration_type_branches: {
@@ -373,7 +373,7 @@ test("a preview stops being applyable the moment the controls move away from it"
   assert.equal(updateProgressPlanIsCurrent(PLAN as never, "2026-01-31", "all_highlighted", "by_duration_type"), true);
   assert.equal(updateProgressPlanIsCurrent(PLAN as never, "2026-02-28", "all_highlighted", "by_duration_type"), false);
   assert.equal(updateProgressPlanIsCurrent(PLAN as never, "2026-01-31", "selected", "by_duration_type"), false);
-  assert.equal(updateProgressPlanIsCurrent(PLAN as never, "2026-01-31", "all_highlighted", "always_recalculate"), false);
+  assert.equal(updateProgressPlanIsCurrent(PLAN as never, "2026-01-31", "all_highlighted", "always"), false);
   assert.equal(updateProgressPlanIsCurrent(null, "2026-01-31", "all_highlighted", "by_duration_type"), false);
 });
 
@@ -533,12 +533,41 @@ test("an apply without a current preview writes nothing and asks for a new previ
   await settle();
   click({ dataset: { upAction: "plan" } });
   await settle();
-  change({ matches: ["[data-up-recalculate]"], value: "always_recalculate" });
+  change({ matches: ["[data-up-recalculate]"], value: "always" });
   await settle();
   click({ dataset: { upAction: "apply" } });
   await settle();
   assert.equal(stub.calls.some((call) => call.path.endsWith("/run")), false, "the switch moved after the preview");
   assert.match(host.innerHTML, /preview it again|No preview is open/, "and the window says what it needs");
+});
+
+test("the switch and the scope control post the values the register answers, never a name of their own", async () => {
+  const stub = fixtureTransport();
+  const { host, click, change } = mountHost();
+  mountWorkspaceUpdateProgressPage(host, { transport: stub.transport, context, locale: "en", canRecord: true });
+  await settle();
+  change({ matches: ["[data-up-date]"], value: "2026-01-31" });
+  await settle();
+  click({ dataset: { upAction: "plan" } });
+  await settle();
+  change({ matches: ["[data-up-recalculate]"], value: "always" });
+  await settle();
+  click({ dataset: { upAction: "plan" } });
+  await settle();
+  const plans = stub.calls.filter((call) => call.path.endsWith("/plan"));
+  assert.equal(plans.length, 2);
+  assert.equal(plans[1]?.body?.recalculate_mode, "always", "Help's second switch reaches the wire as the value the row advertises");
+  assert.equal(plans[1]?.body?.scope_mode, "all_highlighted");
+
+  // The catalogue's sentence key is not a mode; the live register refused it with
+  // UPDATE_PROGRESS_RECALCULATE_MODE_INVALID, so the window must never send it.
+  change({ matches: ["[data-up-recalculate]"], value: "always_recalculate" });
+  await settle();
+  click({ dataset: { upAction: "plan" } });
+  await settle();
+  const third = stub.calls.filter((call) => call.path.endsWith("/plan"))[2];
+  assert.equal(third?.body?.recalculate_mode, "always", "an unknown value leaves the mode the register answered alone");
+  assert.match(host.innerHTML, /data-up-recalculate/, "and the control is still on the page");
 });
 
 test("a refused write keeps its code and re-reads the row a stale revision was refused for", async () => {

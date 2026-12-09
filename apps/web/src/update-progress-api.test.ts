@@ -26,7 +26,9 @@ import {
   runUpdateProgress,
   updateProgressListLimit,
   updateProgressPath,
+  updateProgressRecalculateMode,
   updateProgressRequestBody,
+  updateProgressScopeMode,
 } from "./update-progress-api.js";
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 7 };
@@ -276,7 +278,7 @@ const DIALOG_ROW = {
   ],
   recalculate_modes: [
     { value: "by_duration_type", label_en: "Based on the activity duration type" },
-    { value: "always_recalculate", label_en: "Always recalculate" },
+    { value: "always", label_en: "Always recalculate (Fixed Units / Fixed Units & Time)" },
   ],
   help,
 };
@@ -285,7 +287,7 @@ const CATALOGUE = {
   kind: "p6_update_progress_catalogue",
   contract_version: UPDATE_PROGRESS_API_VERSION,
   scope_modes: ["all_highlighted", "selected"],
-  recalculate_modes: ["by_duration_type", "always_recalculate"],
+  recalculate_modes: ["by_duration_type", "always"],
   formulas: PLAN.formula_names,
   limitations: PLAN.limitation_codes,
   duration_type_branches: {
@@ -413,7 +415,7 @@ test("a plan inside a receipt carries no writes flag, and the client does not in
 });
 
 test("the same body is posted to run, and the receipt keeps both the plan and the counters", async () => {
-  const body = updateProgressRequestBody(DIALOG_ROW, "2026-01-31", "selected", "always_recalculate", ["A100"]);
+  const body = updateProgressRequestBody(DIALOG_ROW, "2026-01-31", "selected", "always", ["A100"]);
   const { transport: api, calls } = transport(() => ok(RECEIPT));
   const result = await runUpdateProgress(api, context, body);
   assert.equal(result.ok, true);
@@ -422,7 +424,7 @@ test("the same body is posted to run, and the receipt keeps both the plan and th
   assert.deepEqual(calls[0].body, {
     new_data_date: "2026-01-31",
     scope_mode: "selected",
-    recalculate_mode: "always_recalculate",
+    recalculate_mode: "always",
     expected_settings_revision: 1,
     selected_activity_ids: ["A100"],
   });
@@ -575,7 +577,7 @@ test("a request body ties the preview to a revision only when the project has on
     { settings_revision: null },
     "2026-01-31",
     "selected",
-    "always_recalculate",
+    "always",
     ["A100", "A200"],
     "Tower A",
   );
@@ -591,4 +593,20 @@ test("a New Data Date has to move forward, which is what Help's step 2 asks for"
   assert.equal(isForwardDataDate("2026-01-15", ""), false);
   assert.equal(isForwardDataDate(null, "2026-01-31"), true);
   assert.equal(isForwardDataDate(null, null), false);
+});
+
+// The live register answers this pair and nothing else: the witness over the real SQLite stores
+// posted recalculate_mode "always_recalculate" once and got 400
+// UPDATE_PROGRESS_RECALCULATE_MODE_INVALID back, which is how the client learned that the
+// catalogue's sentence key (duration_type_branches.always_recalculate) is not a mode. These
+// assertions keep that lesson on the wire instead of in a comment.
+test("only the values the register itself answers are readable as modes", () => {
+  assert.equal(updateProgressScopeMode("all_highlighted"), "all_highlighted");
+  assert.equal(updateProgressScopeMode("selected"), "selected");
+  assert.equal(updateProgressScopeMode("all_activities"), null);
+  assert.equal(updateProgressScopeMode(null), null);
+  assert.equal(updateProgressRecalculateMode("by_duration_type"), "by_duration_type");
+  assert.equal(updateProgressRecalculateMode("always"), "always");
+  assert.equal(updateProgressRecalculateMode("always_recalculate"), null);
+  assert.equal(updateProgressRecalculateMode("Always"), null);
 });
