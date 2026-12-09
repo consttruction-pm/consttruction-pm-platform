@@ -748,28 +748,32 @@ Help's Level Resources`, and "pressing Shift+F9 opens the Level Resources dialog
 catalogue" with `the host is told to read the leveling catalogue`. The file returns to 72 pass / 0 fail once
 the source is restored.
 
-**Operational witness (delivered head `c09ad9f27`).** `apps/web/e2e/level-resources-v26.mjs` gained scenario
+**Operational witness (code tree under review, `1879156c1`).** `apps/web/e2e/level-resources-v26.mjs` gained scenario
 S5, which sends the chord as a genuine browser key event over CDP (`Input.dispatchKeyEvent`, `keyCode 120`,
 Shift bitmask 8) - not a synthetic `KeyboardEvent` - to the local full-stack preview started from this
 worktree (`http://127.0.0.1:4216`, health reports
 `"database": "...\cubi-cb16-level\.preview\cubi-preview.sqlite3"`, `mode: local-full-stack-preview`), and
 requires the dialog to open from nothing, to be titled "Level Resources", and to raise a
 `/p6/level-resources` catalogue read (measured `catalogueReadsBefore 4 -> catalogueReadsAfter 5`). Result:
-**5 scenarios / 5 pass, 0 exceptions, 0 console errors, 0 API failures**, 64 tracked API calls (50
-`p6/schedule/settings`, 10 `p6/level-resources`, 2 `/api/v1/schedule/query`, 2
-`p6/leveling-log/by-run/916de107...`), `capturedAt 2026-12-09T03:55:29Z`, `testedCodeSha c09ad9f27`; on this
-dataset the leveled run moved no activities and reported no conflicts (`moveRows 0` beside the "The run moved
-no activities" note). Gates on the same tree: `npm run build` exit 0, web suite **1851 pass / 0 fail**
-(208.8 s), `node --test preview-server.test.mjs` **16 pass / 0 fail**, and the full local suite:
-**2 failed, 6809 passed, 355 skipped, 12 warnings, 17 subtests passed in 4274.43s (1:11:14)**, measured on `f1f205431` — the two failures are main's `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword argument 'auth'`), repaired on `main` by `84902bea0` and green on the merged tree as a targeted run (`5 passed in 9.58s`); `ConstructionPM CI` runs the whole suite again on the delivered head. Two earlier
+**5 scenarios / 5 pass, 0 exceptions, 0 console errors, 0 API failures**, 64 tracked API calls
+(50 `p6/schedule/settings`, 10 `p6/level-resources`, 2 `/api/v1/schedule/query`, 2
+`p6/leveling-log/by-run/ddc0e7fa...`), `capturedAt 2026-12-09T07:30:52Z`, `testedCodeSha 1879156c1`; on this
+dataset the leveled run moved no activities and reported no conflicts
+(`moveRows 0`, `conflictRows 0`). Gates on the same tree `1879156c1`: `npm run build` exit 0, web suite **1851 pass / 0 fail** (78.2 s),
+`node --test preview-server.test.mjs` **16 pass / 0 fail** (0.6 s), and the full local suite:
+**6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on
+`1879156c1` (`cb18-combined-gates.log`; the `PYTEST_EXIT=` marker line is missing because the driver script
+was edited while it was running, and that summary line reports no failed and no error test) - the red
+`f1f205431` run is the tree-before-`84902bea0` artifact described in the attribution above, not a finding
+about this branch; `ConstructionPM CI` runs the whole suite again on the delivered head. Two earlier
 attempts on this tree failed while a second line's test suite was loading the host: S5 read the dialog open
 again because a reload still in flight reopens it through `main.ts`'s reopen path, and S3 pressed Run while
-the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `c09ad9f27`) waits for
+the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `1879156c1`) waits for
 the settled state instead of sleeping - close until the surface stays closed, wait for the enabled Run control
 - and no assertion was relaxed; both failing logs and that run's
 `failure-from-earlier-attempt.png` are kept in the witness directory. Screenshots
 s1-dialog, s3-priority-added, s3-run-result, s4-reload, s5-shift-f9 plus the JSON report and the logs are
-stored outside the repository (`cb18-witness-c09ad9f27/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
+stored outside the repository (`cb18-witness-1879156c1/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
 in-app Browser panel screenshot exists for the same reason as CB-16 - the panel gives no visible surface:
 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
 viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,
