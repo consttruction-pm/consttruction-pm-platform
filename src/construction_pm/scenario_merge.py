@@ -1762,6 +1762,15 @@ class ScenarioMergeService:
         One line per changed field, tagged with the band it belongs to and whether this
         plan applies it, so the grid never shows a tick that has no write behind it
         (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+
+        Three of the four statuses p.113 of 187 names describe a whole record rather than a
+        field -- *Added*, *Not in Reflection*, *Duplicate Record* -- and ``scenario_diff``
+        gives those rows no field details at all, so the field loop alone could never show
+        them: the dialog would only ever speak Updated fields while the plan created, deleted
+        and refused records the user could not see. Such a row gets one line for the record
+        itself, with the status, the checkbox the plan can honour and the refusal sentence
+        beside it. A row that *does* carry details and hides them all -- p.24 scheduling
+        dates, DEC-009 -- stays out of the grid, which is what that ruling asks for.
         """
 
         reasons: dict[tuple[str, str], str] = {}
@@ -1778,7 +1787,10 @@ class ScenarioMergeService:
             selectable = bool(row["merge_selectable"])
             will_apply = key in applied
             reason = reasons.get(key)
-            for detail in row["fields"]:
+            # An empty ``fields`` tuple means the row *is* the change (added, removed,
+            # duplicated); it gets one line of its own. Hidden details are filtered below.
+            details = row["fields"] or [_record_detail(row)]
+            for detail in details:
                 if not detail.get("shown", True):
                     # p.24: "Scheduling related date fields are not shown in the preview
                     # but may be updated upon merging changes" — the grid stays silent and
@@ -1859,6 +1871,37 @@ class ScenarioMergeService:
             )
         except Exception:
             return
+
+
+RECORD_FIELD = "record"
+
+
+def _record_detail(row: Mapping[str, Any]) -> dict[str, Any]:
+    """The grid's line for a difference row that describes a whole record.
+
+    ``scenario_diff`` gives an Added, Not-in-Reflection or Duplicate Record row no field
+    differences -- the record itself is the change -- so the before/after columns carry the
+    record's own title on the side it exists: after merging for an addition, before merging
+    for a record the reflection no longer has, and on both sides for a duplicate, which is
+    precisely the state Help p.24 says a merge leaves to the user. The Merge column comes from
+    the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
+    """
+
+    title = str(row.get("title") or row.get("entity_id") or "")
+    status = str(row.get("status") or "")
+    if status == STATUS_ADDED:
+        before, after = "", title
+    elif status == STATUS_NOT_IN_REFLECTION:
+        before, after = title, ""
+    else:
+        before, after = title, title
+    return {
+        "field": RECORD_FIELD,
+        "label": RECORD_FIELD,
+        "value_before_merging": before,
+        "value_after_merging": after,
+        "shown": True,
+    }
 
 
 def _grid_fingerprint(rows: Sequence[Mapping[str, Any]]) -> tuple[tuple[Any, ...], ...]:

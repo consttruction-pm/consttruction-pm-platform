@@ -392,6 +392,21 @@ function groupRows(
   return [...groups.values()];
 }
 
+/**
+ * Whether this grid row is the one that carries its band's Merge check box (p.20, p.24).
+ *
+ * `boxed` holds the activities that already have a box in the group being rendered, so the
+ * answer is yes for the first selectable row of each activity and no for the rest. A row the
+ * plan cannot write (a Duplicate Record, or a project/WBS band the Merge column refuses) never
+ * takes the box, which is the point: it is still displayed, with its own refusal sentence.
+ */
+export function carriesCheckBox(
+  row: ScenarioMergeResponse["grid"][number],
+  boxed: ReadonlySet<string>,
+): boolean {
+  return row.merge_selectable && Boolean(row.activity_id) && !boxed.has(row.activity_id);
+}
+
 function renderGridBody(
   response: ScenarioMergeResponse,
   draft: ScenarioMergeDraft,
@@ -402,9 +417,17 @@ function renderGridBody(
   }
   const parts: string[] = [];
   for (const group of groupRows(response, draft.group_by)) {
-    const checked = Boolean(draft.marked[group.activityId]);
-    group.rows.forEach((row, index) => {
-      const showCheckbox = index === 0 && row.merge_selectable;
+    // The Merge column marks a band, not a row, so the box belongs to one row per activity
+    // inside the group: that activity's first merge-selectable row. Anchoring it to index 0 let
+    // a whole-record row the user cannot mark -- a Duplicate Record, p.24 -- swallow the box of a
+    // record the merge can apply, and subject-area grouping left every activity after the first
+    // one in the group without a box at all. mergeRequest sends explicit ids the moment a box is
+    // cleared, so an unmarkable row is a silently dropped record.
+    const boxed = new Set<string>();
+    group.rows.forEach((row) => {
+      const showCheckbox = carriesCheckBox(row, boxed);
+      if (showCheckbox) boxed.add(row.activity_id);
+      const checked = Boolean(draft.marked[row.activity_id]);
       parts.push(`<tr data-scenario-row="${esc(group.key)}">
         <td>${esc(row.status)}${row.will_apply ? "" : ` <small class="cp-scenario-not-applied">(${esc(ui.notApplied)})</small>`}</td>
         <td>${esc(row.label || row.field)}</td>
