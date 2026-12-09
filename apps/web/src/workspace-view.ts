@@ -2435,7 +2435,7 @@ const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "م�
  * not reflected. main.ts owns the ScenarioClient and the merge dialog; this
  * view only classifies the row and dispatches the stable command id.
  *
- * SC-12 adds the p.24 states to the same classification: the merge entry is
+ * SC-12 adds the pp.24-25 states to the same classification: the merge entry is
  * hidden for the row shapes the FAQ names and disabled for the authority rules,
  * and both halves arrive from the service as one read (`scenarioMenuState`)
  * rather than being re-derived here — a menu that computes permission on its own
@@ -2473,7 +2473,7 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
       contextItem(state, "scenario.compare-with-source", SCENARIO_COMPARE_WITH_SOURCE_LABEL, "compare"),
     ];
     if (mergeEntry && !mergeEntry.visible) {
-      // p.24's hidden shapes: a what-if row with no source link has nothing to merge.
+      // p.25's hidden shapes: a what-if row with no source link has nothing to merge.
       return items;
     }
     if (mergeEntry && !mergeEntry.enabled) {
@@ -2557,7 +2557,7 @@ function openWorkspaceContextMenu(
   const record = workspaceRenderRecords.get(container);
   if (!record) return;
   if (context.kind === "project-row" && context.projectId) {
-    // The p.24 answer this menu is built from is a read of the service: taken when the
+    // The pp.24-25 answer this menu is built from is a read of the service: taken when the
     // register rendered and refreshed on every right-click, so the row that just merged
     // is disabled the next time without anyone reloading the page. The menu itself stays
     // synchronous and shows the answer it has.
@@ -3200,7 +3200,7 @@ export type WorkspaceRendererOptions = {
    */
   onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
   /**
-   * The service's answer for one register row (Help v26 p.24, SC-12), read from the
+   * The service's answer for one register row (Help v26 pp.24-25, SC-12), read from the
    * cache main.ts keeps: which scenario entries are visible, which are disabled, and the
    * code the write would refuse with. Synchronous on purpose — building a context menu
    * cannot await — and one-directional: a cached answer can only take an entry away.

@@ -111,17 +111,17 @@ from .wbs_master_repository import WBSMasterRepository
 
 MERGE_SERVICE_VERSION = "scenario-merge.v1"
 
-# The menu-state read (G57535-02 printed p.24 of 61). Its own contract version keeps a
+# The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
 # register that understands one shape from a server that answers another.
 MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
 
 # "Q. What happens if the merge fails? A. The system responds with a message that the
 # merge process failed, creating the prmReflectionMerge.log file in the temporary
-# directory, and notifying of log file's location" (G57535-02 printed p.24 of 61). The
+# directory, and notifying of log file's location" (G57535-02 printed p.25 of 61). The
 # name is the Help's, verbatim, because an operator is told to look for that file.
 MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"
 
-# p.24's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+# p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
 # reasons, not HTTP refusals, so they never enter ``_STATUS_BY_CODE``.
 MENU_MERGE_HIDDEN_NOT_REFLECTION = "MENU_MERGE_HIDDEN_NOT_REFLECTION"
 MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF = "MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF"
@@ -325,7 +325,7 @@ class ScenarioMergeService:
         self._clock = clock
         self._audit = audit
         # Empty means "the operating system's temporary directory, read when the
-        # failure happens" — which is what p.24 describes. A deployment that keeps its
+        # failure happens" — which is what p.25 describes. A deployment that keeps its
         # temp area elsewhere passes the directory here; the file name never changes.
         self._merge_log_dir = merge_log_dir
 
@@ -512,9 +512,9 @@ class ScenarioMergeService:
     def menu_state(
         self, session_id: str, project_id: str, *, now: datetime | None = None
     ) -> dict[str, Any]:
-        """Answer the Projects register's right-click for one row (G57535-02 p.24).
+        """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
 
-        p.24 lists five reasons the *Merge Reflection into Source Project* entry is
+        p.25 lists five reasons the *Merge Reflection into Source Project* entry is
         hidden and three it is disabled. The hidden half is state the row already
         carries; the disabled half is authority the client must never derive for itself,
         so each blocker below is the *same* predicate the merge applies to this session
@@ -530,7 +530,7 @@ class ScenarioMergeService:
         has_link = record is not None and bool(record.source_project_id)
         what_if = reflection.status == "what_if"
 
-        # Three of p.24's five hide reasons are this row's own state. The other two name
+        # Three of p.25's five hide reasons are this row's own state. The other two name
         # a group band node and a multi-selection, which the register cannot express
         # (DEC-011), and are reported under ``divergences`` rather than invented here.
         hidden_reason = ""
@@ -666,12 +666,12 @@ class ScenarioMergeService:
             "divergences": [
                 {
                     "code": "MENU_HIDE_GROUP_BAND_NODE",
-                    "clause": "G57535-02 p.24: hidden when a group band node is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
                     "note": "DEC-011: the Projects register has no group band node to select.",
                 },
                 {
                     "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
-                    "clause": "G57535-02 p.24: hidden when more than one project is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
                     "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises.",
                 },
                 {
@@ -681,7 +681,7 @@ class ScenarioMergeService:
                 },
                 {
                     "code": "MENU_DISABLE_EXCLUSIVE_OPEN",
-                    "clause": "G57535-02 p.24: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+                    "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
                     "note": "DEC-006: the platform models the checkout lease only; an exclusive open by another session is not observable here, and the lease holder is reported in its place.",
                 },
             ],
@@ -770,7 +770,7 @@ class ScenarioMergeService:
             return holders
         source_holder = self._lease.checked_out_by(source_scope)
         if source_holder is not None:
-            # Any holder blocks a merge, including the actor's own session (p.24).
+            # Any holder blocks a merge, including the actor's own session (p.25).
             holders["source"] = source_holder
         reflection_holder = self._lease.checked_out_by(reflection_scope)
         if reflection_holder is not None and reflection_holder != actor:
@@ -1446,7 +1446,7 @@ class ScenarioMergeService:
                 actor=source_auth.user_id, run_id=marked_run_id, detail=detail,
                 moment=moment,
             )
-            # p.24 notifies of the log file's location, so the refusal the caller
+            # p.25 notifies of the log file's location, so the refusal the caller
             # receives names the file instead of leaving the operator to find it.
             exc.with_detail(failure_log=log)
             raise
@@ -1664,7 +1664,7 @@ class ScenarioMergeService:
         detail: Mapping[str, Any],
         moment: datetime,
     ) -> dict[str, Any]:
-        """Journal a rolled-back attempt, write p.24's log, then let the caller see it.
+        """Journal a rolled-back attempt, write p.25's log, then let the caller see it.
 
         Written outside the failed transaction so it survives the rollback; the source
         itself keeps no partial change.
@@ -1705,7 +1705,7 @@ class ScenarioMergeService:
                 "reason": detail.get("failure", {}),
             },
         )
-        # The journal answers "what was attempted"; p.24 promises the operator a file
+        # The journal answers "what was attempted"; p.25 promises the operator a file
         # they can open. Both are written, and neither one is allowed to hide the
         # failure: a log that cannot be written is reported inside its own descriptor.
         return self._write_failure_log(
@@ -1731,11 +1731,11 @@ class ScenarioMergeService:
         detail: Mapping[str, Any],
         moment: datetime,
     ) -> dict[str, Any]:
-        """Append the failed attempt to ``prmReflectionMerge.log`` (G57535-02 p.24).
+        """Append the failed attempt to ``prmReflectionMerge.log`` (G57535-02 p.25).
 
         The Help names one file in the temporary directory rather than one file per
         attempt, so sections append and the newest failure is the last one. The
-        descriptor is returned to the caller because p.24 also requires *notifying of
+        descriptor is returned to the caller because p.25 also requires *notifying of
         the log file's location* — the dialog cannot say where it is unless the service
         hands the path back.
         """
@@ -1748,7 +1748,7 @@ class ScenarioMergeService:
         section = "\n".join(
             (
                 "=" * 78,
-                f"prmReflectionMerge.log - reflection merge failure (G57535-02 p.24)",
+                f"prmReflectionMerge.log - reflection merge failure (G57535-02 p.25)",
                 f"written_at: {moment.isoformat()}",
                 f"tenant_id: {record.tenant_id}",
                 f"reflection_project_id: {reflection.project_id}",

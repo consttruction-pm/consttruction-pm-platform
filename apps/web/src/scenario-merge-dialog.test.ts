@@ -293,7 +293,7 @@ test("subject-area grouping gives every activity in the group its own box", () =
   assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
 });
 
-test("a failed merge notice names the location of prmReflectionMerge.log (p.24)", () => {
+test("a failed merge notice names the location of prmReflectionMerge.log (p.25)", () => {
   const details = {
     failure_log: {
       name: "prmReflectionMerge.log",
@@ -305,7 +305,7 @@ test("a failed merge notice names the location of prmReflectionMerge.log (p.24)"
   const english = refusalNotice("en", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
   assert.match(english, /^SCENARIO_MERGE_APPLY_FAILED/);
   assert.ok(english.includes("/tmp/cubi/prmReflectionMerge.log"), english);
-  // p.24 promises a *message* that the merge process failed, before it promises the file.
+  // p.25 promises a *message* that the merge process failed, before it promises the file.
   // A code alone satisfies the tests and the journal and nothing else.
   assert.ok(english.includes(mergeFailedReason("en")), english);
   assert.match(english, /The merge process failed/);
@@ -342,7 +342,7 @@ test("a failed merge notice names the location of prmReflectionMerge.log (p.24)"
   assert.equal(failureLogNotice("en", undefined), "");
 });
 
-test("the register's disabled scenario entries carry the service's own reason (p.24)", () => {
+test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => {
   // Every code menu_state can report has a sentence in both interface languages, so a
   // disabled item is never a silent one.
   for (const code of [

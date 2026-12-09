@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Browser E2E for the Projects register's p.24 menu state (SC-12, DEC-010).
+ * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-010).
  *
- * G57535-02 printed p.24 of 61 lists five reasons the *Merge Reflection into Source
+ * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
  * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
  * merge service* instead of judging for itself, so this probe's subject is the agreement
  * between three doors that must never disagree: the row's context menu, the
@@ -17,7 +17,7 @@
  * A greyed item whose sentence did not come from the service fails here.
  *
  * S6 of the register-mount probe (projects-scenario-e2e.mjs) witnesses the same screen
- * before this unit's wiring; this file exists because that probe cannot see the p.24
+ * before this unit's wiring; this file exists because that probe cannot see the p.25
  * *disabled* shapes, which are the half SC-12 adds.
  *
  * Usage:
@@ -280,10 +280,10 @@ async function main() {
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
       },
-      // The p.24 merge-failure notification (``prmReflectionMerge.log`` and its location in
+      // The p.25 merge-failure notification (``prmReflectionMerge.log`` and its location in
       // the refusal) is not reachable through the browser on this composition: every
       // refusal the UI can drive is a guard refusal raised *before* the transaction, and
-      // p.24's clause covers a merge that began and rolled back. It is pinned instead by
+      // p.25's clause covers a merge that began and rolled back. It is pinned instead by
       // tests/test_scenario_merge.py (the file is written, named and handed to the caller)
       // and apps/web/src/scenario-merge-dialog.test.ts (the notice names the path, and
       // prints the reason instead when the temp area refused the write). Saying so here is
@@ -317,7 +317,7 @@ async function main() {
       assert(payload.contract_version === "cubi-scenario-menu-state.v1", `contract: ${payload.contract_version}`);
       assert(payload.kind === "scenario_menu_state", `kind: ${payload.kind}`);
       assert(payload.project_id === SOURCE && payload.tenant_id, `identity: ${JSON.stringify(payload).slice(0, 160)}`);
-      // p.24's first hide reason: an ordinary project is not a reflection, so the merge
+      // p.25's first hide reason: an ordinary project is not a reflection, so the merge
       // entry does not exist for it — and the menu must not offer one either.
       assert(payload.what_if_status === false, `what_if_status: ${payload.what_if_status}`);
       assert(payload.has_source_link === false, `has_source_link: ${payload.has_source_link}`);
@@ -329,7 +329,7 @@ async function main() {
         `create entry: ${JSON.stringify(payload.create_reflection)}`);
       const divergenceCodes = (payload.divergences ?? []).map((entry) => entry.code);
       for (const code of ["MENU_HIDE_GROUP_BAND_NODE", "MENU_HIDE_MULTI_PROJECT_SELECTION", "MENU_CREATE_EPS_NODE_SCOPE", "MENU_DISABLE_EXCLUSIVE_OPEN"]) {
-        assert(divergenceCodes.includes(code), `p.24 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`);
+        assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`);
       }
       const repeat = await readMenuState(page, SOURCE);
       assert(JSON.stringify(repeat.payload) === JSON.stringify(payload), "two menu reads of one row answered differently");
@@ -572,7 +572,7 @@ async function main() {
       assert(sharedRow?.sharedBadge, `the staged shared row is missing or unbadged: ${JSON.stringify(reloaded.rows.map((row) => row.id))}`);
 
       const answer = await readMenuState(page, SHARED_PROJECT);
-      // p.24's hide/disable rules cannot invent an entry the register would not otherwise
+      // pp.24-25's hide/disable rules cannot invent an entry the register would not otherwise
       // show: either the service refuses the row outright, or it answers with a create it
       // does not enable. Anything else would widen the menu beyond the read-only rule.
       const widened = answer.status === 200

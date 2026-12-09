@@ -233,9 +233,9 @@ def test_the_scenario_read_route_names_the_source_link(runtime) -> None:
 
 
 def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> None:
-    """p.24 is about the right-click, so the register asks the service instead of guessing.
+    """pp.24-25 are about the right-click, so the register asks the service, not a guess.
 
-    The route is a read: it must answer both row shapes p.24 describes, change nothing,
+    The route is a read: it must answer both row shapes p.25 describes, change nothing,
     and give the same bytes twice, because a menu that journalled its own refusals would
     turn opening a right-click into an event nobody asked for.
     """
@@ -272,7 +272,7 @@ def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> N
     }, menu["divergences"]
 
     # The source row's own answer: the entry is hidden there, and hidden with the reason
-    # p.24 gives for a row that is not a reflection.
+    # p.25 gives for a row that is not a reflection.
     status, source_menu = _request(
         runtime.app, "GET", _scenario_path(SOURCE, "menu-state"), cookie=owner
     )

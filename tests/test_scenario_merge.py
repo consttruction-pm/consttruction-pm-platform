@@ -1134,17 +1134,17 @@ def test_a_row_with_only_hidden_fields_still_has_no_grid_line(stack: Harness) ->
     assert result["scheduling_fields_applied"], result
 
 
-# ------------------------------------------------------- p.24: the row's right-click
+# --------------------------------------------- pp.24-25: the row's right-click
 
 
 def _blocker_codes(state: dict) -> list[str]:
     return [item["code"] for item in state["merge_reflection"]["blockers"]]
 
 
-def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p24_names(
+def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names(
     stack: Harness,
 ) -> None:
-    """p.24 hides *Merge Reflection into Source Project* for a project with no source
+    """p.25 hides *Merge Reflection into Source Project* for a project with no source
     value, for a source value without a what-if status, and for a what-if status without
     a source value. Each row shape is answered with its own reason, because a menu that
     simply shortens itself leaves the operator guessing."""
@@ -1215,7 +1215,7 @@ def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p24_names(
     assert stack.audit.events == [], "an enabled menu read writes nothing"
 
     # "You do not have super user privileges to both the source project and the
-    # reflection" (p.24) — the same account and projects as p.21's refusal test.
+    # reflection" (p.25) — the same account and projects as p.21's refusal test.
     stack.store.add_members(PREVIEW_TENANT_ID, SOURCE, ("planner-1",))
     stack.store.add_members(PREVIEW_TENANT_ID, reflection_id, ("planner-1",))
     planner = stack.sign_in("planner-1", ("planner",))
@@ -1231,7 +1231,7 @@ def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p24_names(
         "the menu reports the refusal the merge would raise, without journalling it"
     )
 
-    # "The source project has been checked out" (p.24): any holder blocks, including the
+    # "The source project has been checked out" (p.25): any holder blocks, including the
     # actor's own session.
     leased = _merge_service(
         stack, checkout_lease=_Lease({SOURCE: "author-1"})
@@ -1264,7 +1264,7 @@ def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p24_names(
 def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     stack: Harness,
 ) -> None:
-    """p.24's band-node, multi-selection and EPS-node halves have no CUBI state to read.
+    """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
     They are returned as divergence records citing the clause and the DEC entry, so the
     clause is visibly accounted for rather than quietly dropped."""
 
@@ -1277,13 +1277,21 @@ def test_menu_state_names_the_help_rules_this_product_cannot_observe(
         "MENU_CREATE_EPS_NODE_SCOPE",
         "MENU_DISABLE_EXCLUSIVE_OPEN",
     } <= codes
-    assert all(item["clause"].startswith("G57535-02 p.24") for item in state["divergences"])
+    assert all(item["clause"].startswith("G57535-02 p") for item in state["divergences"])
+    # The corpus splits this FAQ across a page boundary: the create halves are printed
+    # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+    # both. A clause that loses its page cannot be audited, so the page is asserted here.
+    clauses = {item["code"]: item["clause"] for item in state["divergences"]}
+    assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+    assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
+    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
 
 
 def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(
     stack: Harness, tmp_path
 ) -> None:
-    """p.24: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
+    """p.25: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
     file in the temporary directory, notifying the caller where that file is."""
 
     session_id, reflection_id = _edited(stack)

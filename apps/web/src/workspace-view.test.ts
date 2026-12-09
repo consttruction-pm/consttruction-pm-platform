@@ -3826,7 +3826,7 @@ test("without scenario wiring the register row menu is honest instead of dead", 
 });
 
 /**
- * One register row's answer from the scenario service (Help v26 p.24, SC-12), varied by
+ * One register row's answer from the scenario service (Help v26 pp.24-25, SC-12), varied by
  * each test below. Defaults are the enabled shape: an entry is present and clickable.
  */
 function menuAnswer(
@@ -3884,7 +3884,7 @@ function registerMenu(
 }
 
 test("the register hides Preview Changes when the service says the row has no source", () => {
-  // p.24: "hidden when ... a what-if status but no source project field value". The row is
+  // p.25: "hidden when ... a what-if status but no source project field value". The row is
   // still a reflection the user can compare, so only the merge entry disappears.
   const hidden = menuAnswer({
     what_if: true,

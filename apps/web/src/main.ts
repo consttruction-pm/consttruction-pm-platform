@@ -297,7 +297,7 @@ function getDetailsTransport(): FetchApiTransport {
 let currentWorkspaceState: WorkspaceState | null = null;
 let currentBootstrap: ProjectBootstrap | null = null;
 /**
- * The Projects register's scenario menu answers (Help v26 p.24, SC-12).
+ * The Projects register's scenario menu answers (Help v26 pp.24-25, SC-12).
  *
  * A context menu is built synchronously, so the answer cannot be awaited at the click;
  * main.ts reads it when the register loads and again on every right-click, and the view
@@ -2256,7 +2256,7 @@ function renderApp(
       // what-if row is visible, then repaint without disturbing open dialogs.
       await currentBootstrap?.refreshProjects();
       // The new row has no menu answer yet, and its source's link did not change; ask for
-      // both so the first right-click on either row is the service's own answer (p.24).
+      // both so the first right-click on either row is the service's own answer (pp.24-25).
       void prefetchScenarioMenuStates();
       const current = currentWorkspaceState;
       if (current) renderAppPreservingDrafts(container, current, persistence);
@@ -2286,7 +2286,7 @@ function renderApp(
           void refreshWorkspaceAfterWbsMutation(null);
         }
         // DEC-008: this reflection merges once, so its own row's merge entry has to go
-        // disabled on the register without the user reloading the page (p.24).
+        // disabled on the register without the user reloading the page (p.25).
         void prefetchScenarioMenuStates();
       },
     });
@@ -4843,7 +4843,7 @@ function renderApp(
     onScenarioContextCommand: (command, projectId) => {
       void runScenarioContextCommand(command, projectId);
     },
-    // The p.24 menu states: the view reads the cached answer for the row it is painting,
+    // The pp.24-25 menu states: the view reads the cached answer for the row it is painting,
     // and a right-click asks for a fresh one so the next menu is current (the merge that
     // just landed, the checkout that just happened) without a page reload.
     scenarioMenuState: (projectId) => scenarioMenuStates.get(projectId),
@@ -6321,7 +6321,7 @@ function renderBootstrapState(
     // reopen the same project and menu after a refresh.
     currentBootstrap = bootstrap;
     // The Projects register can be right-clicked before anything else in the session
-    // happens, so p.24's menu answers are read as soon as the server confirms the context.
+    // happens, so pp.24-25's menu answers are read as soon as the server confirms the context.
     void prefetchScenarioMenuStates();
     activeWorkspaceUserId = state.userId;
     activeWorkspaceRoles = state.roles;

@@ -220,7 +220,7 @@ class ScenarioHttpMiddleware:
                 ),
             )
         if tail == ["menu-state"]:
-            # p.24's hide/disable rules are read here so the register states the same
+            # p.25's hide/disable rules are read here so the register states the same
             # answer the merge applies. It is a pure read: no refusal is audited, and no
             # code in this payload is an HTTP status (the menu codes are menu reasons).
             if method != "GET":
@@ -340,7 +340,7 @@ def _scenario_error(exc: ScenarioError) -> tuple[str, list[tuple[str, str]], byt
         # ``ClientError`` (apps/web/src/client.ts) forwards ``payload.details`` and nothing
         # else, and every other route module in this product names the field that way;
         # the scenario routes were the one exception, so a refusal's own reason - and,
-        # from SC-12 on, the ``prmReflectionMerge.log`` location p.24 promises to notify -
+        # from SC-12 on, the ``prmReflectionMerge.log`` location p.25 promises to notify -
         # died in the payload instead of reaching the screen. Same object, both keys.
         payload["details"] = detail
     return _json(status, payload)

@@ -256,7 +256,7 @@ export function emptySelectionReason(locale: string): string {
 }
 
 /**
- * p.24's failure answer begins with "The system responds with a message that the merge
+ * p.25's failure answer begins with "The system responds with a message that the merge
  * process failed". An apply that began and rolled back therefore has to arrive as a
  * sentence, not as the code alone — the code is what the journal and the tests name, but
  * the operator is promised words.
@@ -303,14 +303,14 @@ export function refusalNotice(locale: string, error: { code: string; details?: u
       : "";
   const reason = localized ?? (serverReason || "");
   const base = reason ? `${error.code}: ${reason}` : error.code;
-  // p.24 does not let a failed merge end as a bare sentence: the notification carries the
+  // p.25 does not let a failed merge end as a bare sentence: the notification carries the
   // log file too, and the service put that file's location in the same detail object.
   const log = failureLogNotice(locale, detail);
   return log ? `${base} ${log}` : base;
 }
 
 /**
- * p.24: "If the merge fails, P6 displays a message and writes prmReflectionMerge.log in
+ * p.25: "If the merge fails, P6 displays a message and writes prmReflectionMerge.log in
  * the temporary directory, notifying of the log file's location." The service returns the
  * descriptor its own write produced (`details.failure_log`), so this sentence names the
  * path the operator is meant to open — and says plainly when nothing was written, because
@@ -339,7 +339,7 @@ export function failureLogNotice(locale: string, details: unknown): string {
 }
 
 /**
- * The sentence a disabled register menu item carries (Help v26 p.24: the entry is
+ * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
  * *disabled* when the source is checked out, when a side is opened by another user, or
  * when the account lacks the privilege). One table for both surfaces on purpose: the
  * menu and the dialog must never tell the user two different things about the same rule,

@@ -327,7 +327,7 @@ test("the apply answer without the preview-only would_create field parses", asyn
 });
 
 /**
- * One register row as the service answers for it (Help v26 p.24, SC-12): the merge entry
+ * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
  * visible but disabled, with the same code the write refuses with.
  */
 const menuState = {
@@ -349,7 +349,7 @@ const menuState = {
   },
   divergences: [{
     code: "MENU_DISABLE_EXCLUSIVE_OPEN",
-    clause: "G57535-02 p.24: disabled when the source is opened in Exclusive mode by another user",
+    clause: "G57535-02 p.25: disabled when the source is opened in Exclusive mode by another user",
     note: "DEC-006: the lease holder is reported in its place.",
   }],
 };
