@@ -427,34 +427,39 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: ... no Hint Help toggle"`,
     why: "CUBI decided not to ship a hint-help pick mode, and Help's Alt+V, H letter is already owned by View > Show on Bottom (K042), which the probe measures.",
   }],
-  /* Tools > Summarize (Alt-T, Z) and its two children. The cascade probe measured the
-     truth - no row answers Z, and the third key either did nothing or leaked to another
-     surface - so the row was left FAILED. It is dispositioned here rather than left as an
-     unexplained inactive key (section 3), because the repository already records the
-     capability as Missing and the workspace has no multi-project display scope to bind:
-     CUBI plans one project per workspace session, and "summarize open / all projects" is a
-     P6 enterprise-scope toggle. Section 4 forbids inventing a scope model to make a letter
-     answer, and forbids pointing Z at an unrelated command the way O currently does. */
+  /* Tools > Summarize (Alt-T, Z) and its two children were dispositioned BLOCKED here for one
+     reason: the repository had no summarize surface, the toolbar inventory recorded the row as
+     Missing, and CUBI plans one project per workspace session, so "summarize open / all projects"
+     looked like a P6 enterprise-scope toggle with nothing to bind. CB-17 closed the first two
+     clauses by building the row, the fly-out and the dialog, and settled the third by reading the
+     scope as Help's own toolbar page states it - which projects the register is rolled up for,
+     taken from the session's project list - rather than as an EPS switch. The keys are now bound
+     to the command they name, so the three rows are VERIFIED off the operational witness; a plain
+     re-join against the stage-2 catalogue would still say otherwise, which is CB-19's re-baseline,
+     not a reason to keep these rows blocked. */
   ["K089", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize | command:tools.summarize | - | Action | Missing"`,
-    why: 'Help\'s Tools > Summarize family is recorded Missing in the committed toolbar inventory, and CUBI has no enterprise display scope: the workspace is project-scoped, so "Open Projects" / "All Projects" have nothing to switch. Z stays unbound instead of being wired to an unrelated command.',
-    ask: "Decide whether CUBI adopts a multi-project summarize scope; until then the row has no honest target.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB17",
+    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Implemented (dialog + scope CB-17 / ENG-KEY-K089-K091)"; apps/web/e2e/summarize-v26.mjs scenario S3`,
+    why: 'CB-17 built the surface Help documents: Alt-T opens Tools, Z executes the tools.summarize fly-out row and opens the Summarize dialog, which reads the project summary register. The earlier blocker - no row answers Z, and the workspace has no multi-project scope - is gone: the row exists, the dialog carries the scope pair, and the letter is answered by the command it names instead of by an unrelated command.',
+    ask: "None for this row. Separate gap: the stage-2 cubi-shortcut-catalogue.tsv is stale against the current shell, so the matrix needs the CB-19 re-baseline (regenerate + re-probe), not a row edit.",
+    basis: "PROBED (this chord, apps/web/e2e/summarize-v26.mjs scenario S3; the surface ships in c556d6ebd)",
   }],
   ["K090", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Missing"`,
-    why: 'Second binding of the same decision as K089: "Open Projects" needs the summarize scope model the inventory records as Missing.',
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB17",
+    cite: `${DISPOSITIONS.toolbarInventory} line 83; apps/web/e2e/summarize-v26.mjs scenarios S1 + S4`,
+    why: 'Second binding of the same decision as K089: the fly-out child tools.summarize.open-projects carries data-desktop-item-access=o and command dialog.summarize.open_projects, and with the dialog already open the letter moves the checked scope to open_projects. S4 primes the dialog to All Projects with the pointer first, so the letter has to change something to pass.',
     ask: "Same decision as K089.",
+    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S4)",
   }],
   ["K091", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Missing"`,
-    why: 'Third binding of the same decision as K089: "All Projects" needs the summarize scope model the inventory records as Missing. The measurement showed the unbound A key falling through to another surface, which is why the row was scored FAILED before this disposition.',
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB17",
+    cite: `${DISPOSITIONS.toolbarInventory} line 83; apps/web/e2e/summarize-v26.mjs scenarios S1 + S5 + S6`,
+    why: 'Third binding of the same decision as K089: the fly-out child tools.summarize.all-projects carries data-desktop-item-access=a, the letter moves the checked scope to all_projects, and a run of that scope writes the register (S6 posts then re-reads it). The earlier FAILED verdict came from the unbound A leaking to another surface; the row now owns the letter.',
     ask: "Same decision as K089.",
+    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S5)",
   }],
   ["K102", {
     status: "DOCUMENTED DIVERGENCE",
