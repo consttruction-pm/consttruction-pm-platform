@@ -119,6 +119,34 @@ class _SummaryColumns:
 
 SUMMARY_COLUMNS = _SummaryColumns()
 
+#: Every column of the register, in the order ``get`` selects them. A read-back is assembled by
+#: zipping these names, exactly the way ``apply_actuals_persistence`` does it, so the register never
+#: has to change the *shared* connection's ``row_factory``: the deployment hands one SQLite
+#: connection to every P6 family, and the families that read plain tuples would start receiving
+#: ``sqlite3.Row`` objects the moment this store was constructed.
+PAYLOAD_COLUMNS: tuple[str, ...] = (
+    "run_id",
+    "tenant_id",
+    "project_id",
+    "project_revision",
+    "actor_user_id",
+    "requested_at",
+    "scope_mode",
+    "recalculate_mode",
+    "previous_data_date",
+    "new_data_date",
+    "settings_revision",
+    "considered_count",
+    "changed_count",
+    "refused_count",
+    "updated_activity_ids",
+    "progress_event_ids",
+    "totals",
+    "plan_payload",
+    "content_sha256",
+    "recorded_at",
+)
+
 
 def _row_to_summary(row: sqlite3.Row | tuple[Any, ...]) -> dict[str, Any]:
     values = dict(zip(SUMMARY_COLUMNS.names, tuple(row)))
@@ -130,7 +158,6 @@ class SQLiteUpdateProgressRunStore:
 
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
-        self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("PRAGMA busy_timeout = 5000")
 
@@ -185,15 +212,15 @@ class SQLiteUpdateProgressRunStore:
         return payload
 
     def get(self, scope: BackendScope, run_id: str) -> dict[str, Any] | None:
-        cursor = self.connection.execute(
-            "SELECT * FROM " + UPDATE_PROGRESS_RUNS_TABLE
+        columns = ", ".join(PAYLOAD_COLUMNS)
+        row = self.connection.execute(
+            f"SELECT {columns} FROM " + UPDATE_PROGRESS_RUNS_TABLE
             + " WHERE tenant_id = ? AND project_id = ? AND run_id = ?",
             (scope.tenant_id, scope.project_id, run_id),
-        )
-        row = cursor.fetchone()
+        ).fetchone()
         if row is None:
             return None
-        payload = dict(row)
+        payload = dict(zip(PAYLOAD_COLUMNS, tuple(row)))
         payload["scope"] = {
             "tenant_id": payload.pop("tenant_id"),
             "project_id": payload.pop("project_id"),
@@ -215,7 +242,7 @@ class SQLiteUpdateProgressRunStore:
             " WHERE tenant_id = ? AND project_id = ? ORDER BY requested_at DESC LIMIT ?",
             (scope.tenant_id, scope.project_id, int(limit)),
         )
-        return [dict(zip(SUMMARY_COLUMNS.names, tuple(row))) for row in cursor.fetchall()]
+        return [_row_to_summary(row) for row in cursor.fetchall()]
 
 
 __all__ = [

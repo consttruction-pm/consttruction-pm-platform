@@ -453,6 +453,44 @@ def test_a_tampered_receipt_stops_verifying() -> None:
     assert stores.runs.get(SCOPE, receipt["run_id"])["verified"] is False
 
 
+def test_the_register_leaves_the_shared_connection_reading_plain_tuples() -> None:
+    """One SQLite connection is handed to every P6 family, so no family may rewire it.
+
+    The register used to set ``connection.row_factory = sqlite3.Row`` in its constructor so its own
+    read-back could select by name. The deployment shares that one connection with Apply Actuals,
+    Activity Master and the assignment store, and those families compare raw ``fetchall()`` rows
+    against tuples — so merely *constructing* the register changed what a sibling suite's SELECT
+    returned. ``test_a_period_applied_once_is_never_applied_again`` in the Apply Actuals composition
+    suite is the witness: it failed with ``<sqlite3.Row object> != ('aa-…', …)`` on a tree where
+    nothing but PRO-001 had changed. The register now names its own columns instead.
+    """
+
+    stores = _Stores()
+    assert stores.connection.row_factory is None
+    assert stores.connection.execute("SELECT 1, 'x'").fetchone() == (1, "x")
+    receipt = stores.service.run(
+        SCOPE,
+        new_data_date="2026-01-31",
+        expected_settings_revision=stores.revision,
+        actor_user_id="user-1",
+    )
+    assert stores.connection.row_factory is None, "banking a receipt does not rewire the connection"
+    rows = stores.connection.execute(
+        "SELECT run_id, content_sha256, changed_count FROM update_progress_runs"
+        " WHERE tenant_id = ? AND project_id = ?",
+        (SCOPE.tenant_id, SCOPE.project_id),
+    ).fetchall()
+    assert rows == [(receipt["run_id"], receipt["content_sha256"], 2)], rows
+    assert all(type(row) is tuple for row in rows), "a sibling family's SELECT still returns tuples"
+    opened = stores.runs.get(SCOPE, receipt["run_id"])
+    assert opened["verified"] is True, "and the register still reads its own receipt back by name"
+    assert opened["plan"]["counts"]["changed"] == 2
+    listed = stores.runs.list_rows(SCOPE, limit=5)
+    assert [(row["run_id"], row["changed_count"]) for row in listed] == [
+        (receipt["run_id"], 2)
+    ]
+
+
 def test_a_refused_receipt_rolls_the_data_date_back_with_the_rows() -> None:
     """Nothing is half-applied: the rows, the units and the data date all go back together."""
     stores = _Stores(fail_run_insert=True)
