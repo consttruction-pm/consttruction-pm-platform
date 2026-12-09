@@ -214,6 +214,7 @@ import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
+import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
@@ -2737,6 +2738,21 @@ function renderApp(
         pendingDesktopFocusSelector = "[data-activity-filter]";
         activateWindow("schedule");
         return;
+      case "edit.replace": {
+        // Help v26 pages.txt:3030-3032: Replace takes the text found in the search results and
+        // writes new text. The search box's current text is the starting point, and the writes go
+        // through the global-change engine's preview/apply pair so a replace is previewed,
+        // revision-checked and audited exactly like a statement the register drives.
+        mountWorkspaceReplaceDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          findText: state.activityFilter,
+          canWrite: canWriteProject(activeWorkspaceRoles),
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
       case "tools.activity-codes": {
         // Help's right-rail "Activity Codes" dictionary. CUBI reads the code
         // dictionary through the project code service and shows it in the

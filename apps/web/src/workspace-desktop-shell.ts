@@ -101,6 +101,9 @@ export type DesktopCommand =
   | "edit.redo"
   | "edit.find"
   | "edit.find-next"
+  // Help v26 pages.txt:5074-5076 gives Edit > Replace the chord Ctrl+R, and pages.txt:3030-3032
+  // puts the same command on the Find Toolbar. CUBI reaches it by Alt+E, R (register K037).
+  | "edit.replace"
   | "edit.export-excel"
   | "edit.group-wbs"
   | "edit.sort-toggle"
@@ -675,7 +678,8 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "edit.fill-down": "w", // Help: Fill Down
   "edit.dissolve": "o", // Help: Dissolve
   "edit.undo": "u", // CUBI
-  "edit.redo": "r", // CUBI
+  "edit.redo": "e", // CUBI: Help gives R to Replace (pages.txt:5074), so Redo takes a free letter
+  "edit.replace": "r", // Help: Edit > Replace is Alt+E, R (register K037)
   "edit.group-wbs": "g", // CUBI
   "edit.sort-toggle": "d", // CUBI
   // Help's Edit ▸ Add and Edit ▸ Assign are flyouts (Alt+E, A / Alt+E, I), and
@@ -1042,6 +1046,15 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // the caret in the activity filter, Find Next steps through the filtered
         // result set the grid is showing.
         { id: "edit.find-next", label: { en: "Find Next", fa: "یافتن مورد بعدی" }, command: "edit.find-next", shortcut: "F3" },
+        // Help v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find: it replaces the text
+        // found in the search results, so it is disabled on a surface with no rows to search.
+        {
+          id: "edit.replace",
+          label: { en: "Replace…", fa: "جایگزینی…" },
+          command: "edit.replace",
+          shortcut: "Ctrl+R",
+          disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.replace, locale),
+        },
         { id: "edit.group-wbs", label: { en: "Group by WBS", fa: "گروه‌بندی بر اساس WBS" }, command: "edit.group-wbs", checked: caps.groupByWbs },
         { id: "edit.sort-toggle", label: { en: "Reverse sort direction", fa: "معکوس کردن جهت ترتیب" }, command: "edit.sort-toggle" },
         separator("edit.sep3"),
@@ -1495,6 +1508,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.paste", label: { en: "Paste", fa: "چسباندن" }, title: { en: "Paste the clipboard into the selected WBS", fa: "چسباندن کلیپ‌بورد در WBS انتخاب‌شده" }, command: "edit.paste", shortcut: "Ctrl+V", disabledReason: pasteReason, icon: "paste", group: "edit", windows: ["schedule"] },
     { id: "toolbar.delete", label: { en: "Delete", fa: "حذف" }, title: { en: "Delete the selected activities", fa: "حذف فعالیت‌های انتخاب‌شده" }, command: "edit.delete", shortcut: "Del", disabledReason: editSelectionReason, icon: "delete", group: "edit", windows: ["schedule"] },
     { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
+    // Help v26 pages.txt:3030 puts Replace on the Find Toolbar, available in all windows, so it
+    // follows Find here rather than the row-selection buttons that only make sense in a schedule.
+    { id: "toolbar.replace", label: { en: "Replace", fa: "جایگزینی" }, title: { en: "Replace text found in the search results", fa: "جایگزینی متن یافت‌شده در نتایج جست‌وجو" }, command: "edit.replace", shortcut: "Ctrl+R", icon: "replace", group: "edit", disabledReason: caps.hasActivities ? undefined : why(REASONS.replace) },
     { id: "toolbar.select-all", label: { en: "Select All", fa: "انتخاب همه" }, title: { en: "Select every visible activity row", fa: "انتخاب همهٔ ردیف‌های نمایان فعالیت" }, command: "edit.select-all", shortcut: "Ctrl+A", disabledReason: caps.hasActivities ? undefined : why(REASONS.noActivities), icon: "check", group: "edit", windows: ["schedule"] },
     { id: "toolbar.link", label: { en: "Link", fa: "پیوند" }, title: { en: "Link the selected activities", fa: "پیوند فعالیت‌های انتخاب‌شده" }, command: "edit.link", disabledReason: caps.hasSelectedActivity ? undefined : why(REASONS.noSelection), icon: "link", group: "edit", windows: ["schedule"] },
     { id: "toolbar.unlink", label: { en: "Unlink", fa: "قطع پیوند" }, title: { en: "Remove relationships between the selected activities", fa: "حذف روابط میان فعالیت‌های انتخاب‌شده" }, command: "edit.unlink", disabledReason: !caps.hasMultiSelection ? why(REASONS.noMultiSelection) : caps.hasRelationships ? undefined : why(REASONS.noRelationships), icon: "unlink", group: "edit", windows: ["schedule"] },
