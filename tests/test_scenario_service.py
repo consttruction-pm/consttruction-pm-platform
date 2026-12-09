@@ -26,6 +26,7 @@ from construction_pm.application.project_lifecycle import (
     ProjectSummary,
 )
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.importing.reference_journal import SQLiteReferenceJournal
 from construction_pm.p6_baseline_activity_repository import P6BaselineActivity
 from construction_pm.p6_baseline_assignment import P6BaselineRoleAssignment
 from construction_pm.p6_baseline_repository import P6Baseline
@@ -760,6 +761,117 @@ def test_the_platform_owner_reflects_a_project_they_do_not_belong_to(
     assert result["scenario"]["source_project_id"] == SOURCE
     assert result["reflection"]["status"] == "what_if"
     assert harness.scenarios.get(PREVIEW_TENANT_ID, result["scenario"]["project_id"]) is not None
+
+
+SHARED = "CUBI-DAM-001"
+
+
+def _stage_shared_reference(stack: Harness, session_id: str) -> None:
+    """Register a shared reference build the way the reference importer does.
+
+    The project is created through the lifecycle so it holds a real WBS root, its
+    membership rows are then removed, and the registry row is written through the
+    product's own SQLite journal. What is left is the exact shape the Projects
+    register renders with the *Shared* badge: reachable through
+    ``GET /api/shared-projects``, absent from the personal list, and reported by
+    ``is_shared_reference_project``.
+    """
+
+    stack.create_project(session_id, SHARED, "Dam Reference Build")
+    stack.connection.execute(
+        "DELETE FROM preview_project_member WHERE tenant_id=? AND project_id=?",
+        (PREVIEW_TENANT_ID, SHARED),
+    )
+    journal = SQLiteReferenceJournal(stack.connection)
+    journal.prepare()
+    journal.register_reference(PREVIEW_TENANT_ID, SHARED, "0" * 64, 3)
+    journal.commit()
+
+
+def test_a_shared_reference_project_is_listed_apart_and_not_in_the_personal_list(
+    harness: Harness,
+) -> None:
+    """The read model both the menu and the service consult (DEC-013's premise)."""
+
+    author = harness.sign_in("author-1", ("project_admin",))
+    _stage_shared_reference(harness, author)
+    planner = harness.sign_in("planner-1", ("planner",))
+
+    shared = harness.lifecycle.list_shared_reference_projects(planner, now=harness.clock())
+    assert [item.project_id for item in shared] == [SHARED]
+    listed = harness.lifecycle.list_projects(planner, now=harness.clock())
+    assert SHARED not in [item.project_id for item in listed]
+
+
+def test_a_shared_reference_project_cannot_be_reflected(harness: Harness) -> None:
+    """The disabled menu and the service have to agree (DEC-010, DEC-013)."""
+
+    author = harness.sign_in("author-1", ("project_admin",))
+    _stage_shared_reference(harness, author)
+    planner = harness.sign_in("planner-1", ("planner",))
+
+    with pytest.raises(ScenarioError) as refused:
+        harness.service.create_reflection(planner, SHARED, now=harness.clock())
+
+    assert refused.value.code == "SCENARIO_SHARED_REFERENCE_READ_ONLY"
+    assert refused.value.detail["source_project_id"] == SHARED
+    # Refused before anything was written: no reflection row, no link.
+    assert harness.store.get_for_tenant(PREVIEW_TENANT_ID, f"{SHARED}-R1") is None
+    assert list(harness.scenarios.list_for_source(PREVIEW_TENANT_ID, SHARED)) == []
+
+
+def test_project_authority_does_not_unlock_a_shared_reference_source(
+    harness: Harness,
+) -> None:
+    """No grant unlocks it, which is why the answer names the data and not a role.
+
+    Before this gate the same request answered 400 ``authorization denied for
+    permission=project.admin`` for a planner and created the reflection for a
+    project admin — an incidental membership grant deciding a rule the register
+    states as absolute.
+    """
+
+    author = harness.sign_in("author-1", ("project_admin",))
+    _stage_shared_reference(harness, author)
+    admin = harness.sign_in("admin-2", ("project_admin",))
+
+    with pytest.raises(ScenarioError) as refused:
+        harness.service.create_reflection(admin, SHARED, now=harness.clock())
+
+    assert refused.value.code == "SCENARIO_SHARED_REFERENCE_READ_ONLY"
+    assert "project.admin" not in str(refused.value)
+
+
+def test_the_global_admin_still_reflects_a_shared_reference_project(
+    harness: Harness,
+) -> None:
+    """Invariant 1: the account the authorization model never caps keeps its reach."""
+
+    author = harness.sign_in("author-1", ("project_admin",))
+    _stage_shared_reference(harness, author)
+    owner = harness.sign_in("owner-1", ("global_admin",))
+
+    result = harness.service.create_reflection(owner, SHARED, now=harness.clock())
+
+    assert result["scenario"]["source_project_id"] == SHARED
+    assert result["reflection"]["status"] == "what_if"
+
+
+def test_a_personal_project_is_still_reflectable_after_the_shared_build_exists(
+    harness: Harness,
+) -> None:
+    """The gate reads the shared list, so it must not spill onto owned projects."""
+
+    author = harness.sign_in("author-1", ("project_admin",))
+    _stage_shared_reference(harness, author)
+    _seed_source(harness, author)
+    builder = harness.sign_in("builder-1", ("project_admin",))
+    harness.store.add_members(PREVIEW_TENANT_ID, SOURCE, ("builder-1",))
+
+    result = harness.service.create_reflection(builder, SOURCE, now=harness.clock())
+
+    assert result["scenario"]["source_project_id"] == SOURCE
+    assert harness.store.get_for_tenant(PREVIEW_TENANT_ID, f"{SOURCE}-R1") is not None
 
 
 def test_listing_reflections_requires_read_on_the_source(harness: Harness) -> None:

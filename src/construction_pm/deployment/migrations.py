@@ -745,6 +745,129 @@ def _initialize_baseline_registers(connection: Any) -> None:
     PostgresP6BaselineRoleAssignmentRepository(connection).initialize()
 
 
+# -- identity account-type columns (step 47) --------------------------------
+_IDENTITY_ACCOUNT_TYPE_CASE = """CASE
+                     WHEN roles_json LIKE '%"global_admin%' THEN 'global_admin'
+                     WHEN roles_json LIKE '%"free_user%' THEN 'free_user'
+                     ELSE 'pro_user'
+                   END"""
+# A ``roles_json`` that actually carries a token: ``[]`` (or NULL/empty) must stay
+# unclassified, because ``account_type_for_roles`` returns "" for an account with
+# no role token and inventing ``pro_user`` there would be a claim the code does not
+# make. ``left(...) = '['`` keeps a malformed value out of the sweep too.
+_IDENTITY_HAS_ROLE_TOKEN = (
+    "left(btrim(coalesce(roles_json, '')), 1) = '[' "
+    "AND length(btrim(coalesce(roles_json, ''))) > 2"
+)
+
+
+def _table_present(connection: Any, table: str) -> bool:
+    """True when ``table`` exists in the current schema (read-only catalog probe)."""
+
+    row = connection.execute(
+        "SELECT to_regclass(current_schema() || '.' || %s)", (table,)
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def _initialize_identity_account_columns(connection: Any) -> None:
+    """Give a deployed database the ``account_type`` columns the login path reads.
+
+    What Version 26 requires of an account and a login, and what it stays silent
+    about:
+
+    * G57530-01 ch.8 "Managing User Security (P6 Professional Only)", printed
+      pp. 1-3 of 21: an account exists so a person can sign in, but "a user
+      account alone isn't sufficient" - it needs module access and a security
+      profile, login names are 1-255 characters, and "Only an Admin Superuser can
+      add, edit, or delete Admin Superusers". G57535-02 ch.12 "Setting up user
+      security", printed p. 25 of 49, and ch.14 "Login to Primavera P6
+      Professional dialog box", printed p. 97 of 187, add the login behaviour
+      itself: the login name and password are entered at every sign-in and are
+      case-sensitive, up to 255 characters.
+    * No v26 document names a database column, a session token, or a session
+      expiry; the licensing manual (G57533-01, printed p. 1 of 1) is entitled
+      identity only. So the *behaviour* - sign in with a case-sensitive login
+      name, keep the sign-in durable, decide as Pro User / Global Admin / Free
+      User - is the Help requirement, and the columns are the technical shape the
+      product's own decision takes: the account-type decision in
+      ``docs/audits/ACCOUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md`` ("Session
+      و احراز هویت: ``SessionUser.account_type`` + ستون ``identity_sessions.account_type``")
+      and ``docs/architecture/CUBI_CANONICAL_DATABASE.md`` ("The versioned
+      registry in ``src/construction_pm/deployment/migrations.py`` is the
+      application schema authority").
+
+    Why it has to be a new step instead of a repaired one: ``identity_users`` and
+    ``identity_sessions`` were created by ``PostgresIdentityStore.initialize()``
+    before the registry existed, and step 44 only *classifies* behind
+    ``if {"account_type", "roles_json"} <= columns:`` - on a database without the
+    column it records success and changes nothing, and ``apply_migrations`` never
+    replays a recorded version. ``identity_sessions`` was in that state on
+    Production, so ``PostgresIdentityStore.load_session`` raised
+    ``column "account_type" does not exist`` and every authenticated call -
+    ``GET /api/session``, ``GET /api/projects`` - answered 500 while readiness
+    reported ``ready``. Step 44's own comment defers exactly this: "Such a
+    database is classified by the identity store that adds the column."
+
+    Everything here is additive and idempotent, matching the shape of
+    ``PostgresIdentityStore.initialize()`` column-for-column: no ``DROP``, no
+    rewrite, and the classification sweeps only rows that carry no account type
+    yet, so an owner's stated classification is never overwritten. A row that
+    stays empty is also safe by construction: ``AuthorizationContext`` and
+    ``ProjectContext`` both fall back to ``account_type_for_roles(roles)``, which
+    is the same mapping this CASE implements.
+    """
+
+    connection.execute(
+        "ALTER TABLE IF EXISTS identity_users ADD COLUMN IF NOT EXISTS "
+        "account_type TEXT NOT NULL DEFAULT ''"
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS identity_sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            tenant_id TEXT NOT NULL,
+            roles_json TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            last_seen_at TIMESTAMPTZ NOT NULL,
+            expires_at TIMESTAMPTZ NOT NULL,
+            revoked_at TIMESTAMPTZ,
+            account_type TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    connection.execute(
+        "ALTER TABLE IF EXISTS identity_sessions ADD COLUMN IF NOT EXISTS "
+        "account_type TEXT NOT NULL DEFAULT ''"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS identity_sessions_user "
+        "ON identity_sessions (user_id)"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS identity_sessions_expiry "
+        "ON identity_sessions (expires_at)"
+    )
+    # A session register created here is created after step 16 ran, so it needs
+    # the same direct-API lock every later table gets.
+    _harden_tables(connection, ("identity_sessions",))
+    if _table_present(connection, "identity_users"):
+        connection.execute(
+            "UPDATE identity_users SET account_type = "
+            + _IDENTITY_ACCOUNT_TYPE_CASE
+            + " WHERE (account_type IS NULL OR account_type = '') AND "
+            + _IDENTITY_HAS_ROLE_TOKEN
+        )
+    # ``identity_sessions`` cannot be missing here: this step just created it.
+    connection.execute(
+        "UPDATE identity_sessions SET account_type = "
+        + _IDENTITY_ACCOUNT_TYPE_CASE
+        + " WHERE (account_type IS NULL OR account_type = '') AND "
+        + _IDENTITY_HAS_ROLE_TOKEN
+    )
+
+
 def _initialize_consent_notices(connection: Any) -> None:
     """Create the consent notice register and the acceptance rows above it.
 
@@ -1175,6 +1298,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     ),
     MigrationStep(45, "universal-ai-gateway-registry", 1, _initialize_ai_gateway),
     MigrationStep(46, "baseline-registers", 1, _initialize_baseline_registers),
+    MigrationStep(
+        47,
+        "identity-account-type-columns",
+        1,
+        _initialize_identity_account_columns,
+    ),
 )
 
 

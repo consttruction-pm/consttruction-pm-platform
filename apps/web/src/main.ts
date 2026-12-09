@@ -2204,6 +2204,15 @@ function renderApp(
     if (command === "scenario.create-reflection") {
       const created = await client.createReflection(scenarioContext, projectId);
       if (!created.ok) {
+        if (created.error.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY") {
+          // The register already disables this row's menu item; a caller that reaches
+          // the service directly gets the sentence the menu shows, because the
+          // refusal is about the data's nature and not a missing grant (DEC-013).
+          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+            "Shared reference projects are read-only and cannot be reflected.",
+            "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
+          return;
+        }
         scenarioOperationNotice(translateWorkspaceUiText(state.locale,
           `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
           `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");

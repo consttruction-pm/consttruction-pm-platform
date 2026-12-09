@@ -114,7 +114,8 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
     # Online Help pair), step 42 (the Industry-tab choice), step 43 (the report
     # group and batch registers), step 44 (the account types and the
     # collaboration grant columns), step 45 (the universal AI gateway
-    # registry) and step 46 (the stored-baseline registers), so a boot recorded
+    # registry), step 46 (the stored-baseline registers) and step 47 (the identity
+    # account-type columns), so a boot recorded
     # through the currency step converges on the whole tail.
     assert [step["version"] for step in report.applied] == [
         35,
@@ -129,6 +130,7 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
         44,
         45,
         46,
+        47,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 35))
