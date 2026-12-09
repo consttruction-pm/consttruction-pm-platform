@@ -18,6 +18,7 @@ from construction_pm.control_intelligence.graph import ControlDomain
 from construction_pm.control_intelligence.scenario import ScenarioChange
 from construction_pm.control_intelligence.query import ScheduleQueryAnswer, ScheduleQueryKind, ScheduleQueryRequest
 from construction_pm.leveling_log import LevelingRunFacts, LevelingSink
+from construction_pm.schedule_completeness import build_completeness_document
 from construction_pm.schedule_evaluator import (
     ScheduleEvaluationError,
     ScheduleEvaluationResult,
@@ -403,6 +404,38 @@ def _schedule_check_payload(
     )
 
 
+def _completeness_block(
+    result: ScheduleEvaluationResult,
+    request: ScheduleQueryRequest,
+    *,
+    selected_ids: set[str] | None = None,
+) -> dict[str, object]:
+    """Serve SCH-006's population comparison beside the count it counted.
+
+    The full projections answer for every calculated activity, so their completeness
+    document is the one the evaluator built at the boundary that owns both sides. A
+    FILTER answer deliberately names fewer activities: that is a narrower question,
+    not a lost activity, so it is reported as a selection over the evaluator's own
+    output and carries the ids the request named that the calculation does not have.
+    """
+    document = result.schedule_completeness
+    if document is None:
+        return {}
+    if selected_ids is None:
+        return dict(document)
+    calculated = result.evaluated_activity_ids
+    projection = build_completeness_document(
+        snapshot_ids=calculated,
+        output_ids=calculated,
+        requested_ids=tuple(sorted(selected_ids & set(calculated))),
+        identity=dict(document.get("identity") or {}),
+    )
+    projection["requested_not_calculated"] = sorted(
+        str(item) for item in selected_ids if str(item) not in set(calculated)
+    )
+    return projection
+
+
 def _project_result(
     request: ScheduleQueryRequest,
     result: ScheduleEvaluationResult | None,
@@ -424,6 +457,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(activities),
+                "schedule_completeness": _completeness_block(result, request),
                 "activities": {
                     key: _date_activity_fact(value, result.date_result.floats[key])
                     for key, value in sorted(activities.items())
@@ -452,6 +486,9 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "activities": selected,
                 "count": len(selected),
+                "schedule_completeness": _completeness_block(
+                    result, request, selected_ids=selected_ids
+                ),
                 "diagnostics": _diagnostic_payload(result, selected_ids),
             }
             if placement is not None:
@@ -463,6 +500,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(activities),
+                "schedule_completeness": _completeness_block(result, request),
                 "explanation_key": "schedule.query.explanation.calculated_from_snapshot",
                 "diagnostics": _diagnostic_payload(result),
                 "schedule_check": _schedule_check_payload(result, request),
@@ -476,6 +514,7 @@ def _project_result(
             return {
                 "calculation_run_identity": result.calculation_run_identity,
                 "activity_count": len(result.time_activities),
+                "schedule_completeness": _completeness_block(result, request),
                 "project_finish": result.project_finish.isoformat(),
                 "activities": {
                     key: {
@@ -492,6 +531,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(result.time_activities),
+                "schedule_completeness": _completeness_block(result, request),
                 "schedule_check": _schedule_check_payload(result, request),
                 "explanation_key": "schedule.query.explanation.calculated_from_snapshot",
             }
