@@ -30,6 +30,7 @@ from construction_pm.ai_action_tool_registry import (
     ResourceAssignmentDependencies,
     build_ai_action_tools,
 )
+from construction_pm.ai_action_read_tools import EarnedValueReadDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
@@ -2199,6 +2200,11 @@ def open_preview_runtime(
                         # assignment repository commits only on its own.
                         transaction_manager=None,
                     ),
+                    earned_value_read=EarnedValueReadDependencies(
+                        earned_value_read_api=earned_value_read_api,
+                        baseline_repository=repositories.baselines,
+                        baseline_activity_repository=repositories.baseline_activities,
+                    ),
                 ),
                 project_plan_tool,
             ),
@@ -2476,6 +2482,14 @@ def open_preview_runtime(
             ),
             policy,
         ),
+        # PRO-002: Apply Actuals reads the same stores the earned-value and period
+        # surfaces use, but as domain rows and on the activity master's connection, so it
+        # takes the repositories rather than the auth-gated APIs.
+        p6_activity_period_actual_repository=SQLiteP6ActivityPeriodActualRepository(
+            connection
+        ),
+        p6_financial_period_repository=repositories.financial_periods,
+        project_schedule_settings_repository=repositories.settings,
         p6_interchange_api=P6InterchangeAPI(
             mapping_service=repositories.mapping_service,
             authorization_policy=policy,

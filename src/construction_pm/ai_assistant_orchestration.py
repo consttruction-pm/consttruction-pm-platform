@@ -24,6 +24,29 @@ def is_valid_language_tag(value: object) -> bool:
     return isinstance(value, str) and _LANGUAGE_TAG.fullmatch(value.strip()) is not None
 
 
+def _render_answer(command_name: str, result: Mapping[str, object] | None) -> str:
+    """Render a read result as the assistant's reply text.
+
+    The structured payload travels with the turn untouched; this string only
+    has to be readable, so an oversized measurement is truncated rather than
+    dropped.
+    """
+    if not isinstance(result, Mapping):
+        return f"{command_name} returned no data."
+    try:
+        body = json.dumps(
+            dict(result), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
+    except (TypeError, ValueError, RecursionError):
+        return f"{command_name} returned data that could not be rendered."
+    # The reply limit is a client-facing contract, so the rendered message is
+    # clipped to fit it rather than cut at the payload boundary.
+    message = f"{command_name}: {body}"
+    if len(message) > MAX_ASSISTANT_REPLY_CHARS:
+        message = message[: MAX_ASSISTANT_REPLY_CHARS - 3] + "..."
+    return message
+
+
 class AIAssistantProviderError(RuntimeError):
     """Safe, stable error code for orchestration failures."""
 
@@ -72,7 +95,9 @@ class DeterministicCommandParser:
                     message=f"Unknown command: {command_name}. Available commands: {', '.join(self._action_runtime.tools.keys())}",
                 )
 
-            if not allow_mutations:
+            # A read carries no mutation, so a read-only session may still ask it.
+            definition = self._action_runtime.tools[command_name]
+            if not allow_mutations and definition.requires_human_approval:
                 return AIAssistantTurnResult(
                     kind="clarification",
                     message="Mutations not allowed in this context.",
@@ -110,11 +135,15 @@ class DeterministicCommandParser:
                     message="Payload too large.",
                 )
 
-            # Return action proposal (will be created by orchestrator)
+            # Return the parsed request (the orchestrator creates the record).
             return AIAssistantTurnResult(
-                kind="action_proposal",
-                message=f"Command {command_name} parsed. Awaiting approval.",
-                proposal=None,  # Orchestrator will create the proposal
+                kind="action_proposal" if definition.requires_human_approval else "query",
+                message=(
+                    f"Command {command_name} parsed. Awaiting approval."
+                    if definition.requires_human_approval
+                    else f"Command {command_name} parsed. Reading project data."
+                ),
+                proposal=None,  # Orchestrator creates the record
             )
 
         # No structured command detected — return clarification
@@ -161,8 +190,8 @@ class AIAssistantTurnOrchestrator:
             allow_mutations=allow_mutations,
         )
 
-        # If not an action proposal, return the parse result directly
-        if parse_result.kind != "action_proposal":
+        # If the turn needs no record, return the parse result directly
+        if parse_result.kind not in {"action_proposal", "query"}:
             return parse_result
 
         # Extract command name and payload from the message
@@ -180,7 +209,11 @@ class AIAssistantTurnOrchestrator:
             raise AIAssistantProviderError("AI_ASSISTANT_TOOL_NOT_REGISTERED")
 
         if not definition.requires_human_approval:
-            raise AIAssistantProviderError("AI_ASSISTANT_ACTION_APPROVAL_POLICY_INVALID")
+            return self._answer(
+                context,
+                command_name=command_name,
+                payload=payload,
+            )
 
         # Create the proposal
         try:
@@ -202,6 +235,43 @@ class AIAssistantTurnOrchestrator:
             kind="action_proposal",
             message=f"Command {command_name} parsed. Awaiting approval.",
             proposal=proposal,
+        )
+
+    def _answer(
+        self,
+        context: AIActionRuntimeContext,
+        *,
+        command_name: str,
+        payload: Mapping[str, object],
+    ) -> AIAssistantTurnResult:
+        """Answer a read command in one turn, still through grant checks and audit.
+
+        A read is registered with ``requires_human_approval=False``, so the
+        runtime approves it while creating the record. The record is what makes
+        the answer attributable: the same permission adapter and audit sink
+        that guard a write guard a query, and revoking a subject's grant
+        silences the measurement too.
+        """
+        try:
+            proposal = self._action_runtime.propose(
+                context,
+                tool_name=command_name,
+                payload=payload,
+                evidence_refs=(),
+            )
+        except AIActionRuntimeError as exc:
+            if str(exc) in {"AI_ACTION_TOOL_NOT_REGISTERED", "AI_ACTION_TOOL_PAYLOAD_INVALID"}:
+                raise AIAssistantProviderError("AI_ASSISTANT_PROPOSAL_INVALID") from exc
+            raise
+
+        if proposal.status != "approved" or proposal.proposal.requires_human_approval:
+            raise AIAssistantProviderError("AI_ASSISTANT_ACTION_APPROVAL_POLICY_INVALID")
+
+        executed = self._action_runtime.execute(context, proposal.proposal.proposal_id)
+        return AIAssistantTurnResult(
+            kind="answer",
+            message=_render_answer(command_name, executed.result),
+            proposal=executed,
         )
 
 

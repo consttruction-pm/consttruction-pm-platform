@@ -3,14 +3,19 @@ import test from "node:test";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
 import {
   afterMergingUnavailableReason,
+  alreadyMergedReason,
   canMerge,
+  emptySelectionReason,
   clearAllActivities,
   createScenarioMergeDraft,
   markedActivities,
   mergeRequest,
+  nothingToMergeReason,
   readonlyReason,
+  refusalNotice,
   selectableActivities,
   selectAllActivities,
+  sourceCheckedOutReason,
   setAfterMerging,
   setBaselineCopy,
   setBaselineCurrency,
@@ -198,4 +203,43 @@ test("an empty grid cannot merge and Select All has nothing to mark", () => {
   assert.deepEqual(markedActivities(empty, draft), []);
   assert.equal(canMerge(empty, draft), false);
   assert.deepEqual(mergeRequest(empty, draft).selection, { activity_ids: [] });
+});
+
+test("a refused merge reads as a sentence, with the stable code in front of it (DEC-008)", () => {
+  // The route answers SCENARIO_ALREADY_MERGED with its own sentence, but ClientError
+  // carries code/message_key/available_actions/details and no message, so without this
+  // table the dialog showed a bare code (apps/web/src/client.ts).
+  const en = refusalNotice("en", { code: "SCENARIO_ALREADY_MERGED", details: { status: "merged" } });
+  const fa = refusalNotice("fa", { code: "SCENARIO_ALREADY_MERGED", details: { status: "merged" } });
+
+  assert.match(en, /^SCENARIO_ALREADY_MERGED: /);
+  assert.match(en, /already been merged into its source project/);
+  assert.match(en, /merges once/);
+  assert.match(fa, /^SCENARIO_ALREADY_MERGED: /);
+  assert.match(fa, /پیش‌تر در پروژهٔ مبدأ ادغام شده/);
+  assert.match(alreadyMergedReason("en"), /new reflection/);
+  assert.match(alreadyMergedReason("fa"), /بازتاب تازه/);
+  assert.match(nothingToMergeReason("en"), /no change against the source project/);
+  assert.match(nothingToMergeReason("fa"), /تغییری ندارد/);
+});
+
+test("an unnamed code keeps the server's own reason, and a reasonless one keeps the code", () => {
+  // The notice must never invent a reason for a code this line does not own, and it must
+  // never drop the one the service sent. SCENARIO_SELECTION_EMPTY carries a detail
+  // "reason" in the default and all branches of scenario_merge._resolve_selection and is
+  // also in this table, so its own interface sentence is what the reader gets.
+  const server = refusalNotice("en", { code: "SCENARIO_OPTION_INVALID", details: { reason: "after_merging must be keep" } });
+  const bare = refusalNotice("en", { code: "SCENARIO_BASELINE_COPY_FAILED", details: { merge_id: "M-1" } });
+  const noDetails = refusalNotice("en", { code: "SESSION_REQUIRED" });
+  const empty = refusalNotice("en", { code: "SCENARIO_SELECTION_EMPTY", details: { reason: "no merge-selectable row was found" } });
+
+  assert.equal(server, "SCENARIO_OPTION_INVALID: after_merging must be keep");
+  assert.equal(bare, "SCENARIO_BASELINE_COPY_FAILED");
+  assert.equal(noDetails, "SESSION_REQUIRED");
+  assert.equal(empty, "SCENARIO_SELECTION_EMPTY: " + emptySelectionReason("en"));
+  assert.match(emptySelectionReason("fa"), /قابل ادغام نیست/);
+  assert.match(sourceCheckedOutReason("en"), /checked out/);
+  assert.match(sourceCheckedOutReason("fa"), /وارسی/);
+  // A named code wins over a detail reason, because the table is the interface language.
+  assert.match(refusalNotice("fa", { code: "SCENARIO_ALREADY_MERGED", details: { reason: "already merged" } }), /ادغام شده است/);
 });

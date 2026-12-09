@@ -214,6 +214,11 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // the served endpoints, the catalogue bounds and the drive — is recorded in
   // docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-register.md.
   "tools.global-change": "Help Ch.11 names Tools > Global Change but the traceability set records no command topic for it; the register is evidenced in the line 3 global-change witness",
+  // Help v26 Ch.6 writes the procedure ("Choose Tools, Apply Actuals", printed "Page 16 of 61"
+  // and "Page 17 of 61" for the recalculation switch) and Ch.14 describes the dialog box
+  // itself (printed "Page 12 of 187"). The write itself is gated by the Admin > Project
+  // "Apply Actuals" option, read out of G57530-01 at chunk 489 of the committed v26 text.
+  "tools.apply-actuals": "Help Ch.6 'Apply actuals' (printed Page 16-17 of 61) with the dialog fields in Ch.14 (printed Page 12 of 187); the option that authorizes the write is Admin > Project 'Apply Actuals' (G57530-01, chunk 489)",
   "workspace.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
 });
 

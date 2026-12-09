@@ -35,6 +35,7 @@ from ..ai_action_activity_tools import (
 )
 from ..ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    EarnedValueReadDependencies,
     ResourceAssignmentDependencies,
     build_ai_action_tools,
 )
@@ -1395,6 +1396,52 @@ class ProductionRuntime:
             transaction_manager=transaction_manager,
         )
 
+        def _evm_resolver(scope):
+            """Resolve the persisted project calendar for one measurement."""
+
+            settings = schedule_settings_repository.get(scope)
+            if settings is None:
+                raise P6EarnedValueReadModelError(
+                    "EVM_PROJECT_CALENDAR_REQUIRED"
+                )
+            try:
+                registry = calendar_registry_factory()
+                return registry.resolve(settings.project_calendar)
+            except (CalendarRegistryError, KeyError, TypeError, ValueError) as exc:
+                raise P6EarnedValueReadModelError(
+                    "EVM_PROJECT_CALENDAR_UNRESOLVED"
+                ) from exc
+
+        # Earned value is measured from persisted facts only: the captured
+        # baseline window, current progress, period actuals, expenses and the
+        # stored project calendar. Assignment decomposition stays disabled
+        # because a baseline activity budget is not a priced assignment split.
+        activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
+        # Period actuals are a first-class stored fact the Activities/Progress
+        # entry path writes and Earned Value measures against. The handler,
+        # repository and table (reference-engineering step) existed, but the API
+        # never reached the router, so POST/GET /p6/activity-period-actuals
+        # answered ROUTE_NOT_FOUND. The same repository backs the API and EVM.
+        p6_activity_period_actual_api = P6ActivityPeriodActualAPI(
+            P6ActivityPeriodActualApplicationService(
+                activity_period_actuals, transaction_manager
+            ),
+            policy,
+        )
+        earned_value_service = P6EarnedValueReadModelService(
+            baseline_activities=baseline_activity_repository,
+            activities=activity_repository,
+            actuals=activity_period_actuals,
+            expenses=expense_repository,
+            resolver_provider=_evm_resolver,
+            wbs_repository=wbs_repository,
+            resource_assignments=None,
+        )
+        earned_value_read_api = P6EarnedValueReadModelAPI(
+            earned_value_service,
+            policy,
+        )
+
         # Workbench decision studio: the canonical proposal runtime over the
         # durable store. Tables come from the migration registry, so the store
         # is constructed without re-running DDL inside the request connection.
@@ -1443,6 +1490,11 @@ class ProductionRuntime:
                     # The AI runtime owns the execution transaction; the
                     # assignment repository commits only outside one.
                     transaction_manager=None,
+                ),
+                earned_value_read=EarnedValueReadDependencies(
+                    earned_value_read_api=earned_value_read_api,
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
                 ),
             ),
             clock=lambda: datetime.now(timezone.utc),
@@ -1557,51 +1609,6 @@ class ProductionRuntime:
         central_audit_api = CentralAuditAPI(central_audit_store, policy)
         central_audit_recorder = CentralAuditRecorder(central_audit_store)
 
-        def _evm_resolver(scope):
-            """Resolve the persisted project calendar for one measurement."""
-
-            settings = schedule_settings_repository.get(scope)
-            if settings is None:
-                raise P6EarnedValueReadModelError(
-                    "EVM_PROJECT_CALENDAR_REQUIRED"
-                )
-            try:
-                registry = calendar_registry_factory()
-                return registry.resolve(settings.project_calendar)
-            except (CalendarRegistryError, KeyError, TypeError, ValueError) as exc:
-                raise P6EarnedValueReadModelError(
-                    "EVM_PROJECT_CALENDAR_UNRESOLVED"
-                ) from exc
-
-        # Earned value is measured from persisted facts only: the captured
-        # baseline window, current progress, period actuals, expenses and the
-        # stored project calendar. Assignment decomposition stays disabled
-        # because a baseline activity budget is not a priced assignment split.
-        activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
-        # Period actuals are a first-class stored fact the Activities/Progress
-        # entry path writes and Earned Value measures against. The handler,
-        # repository and table (reference-engineering step) existed, but the API
-        # never reached the router, so POST/GET /p6/activity-period-actuals
-        # answered ROUTE_NOT_FOUND. The same repository backs the API and EVM.
-        p6_activity_period_actual_api = P6ActivityPeriodActualAPI(
-            P6ActivityPeriodActualApplicationService(
-                activity_period_actuals, transaction_manager
-            ),
-            policy,
-        )
-        earned_value_service = P6EarnedValueReadModelService(
-            baseline_activities=baseline_activity_repository,
-            activities=activity_repository,
-            actuals=activity_period_actuals,
-            expenses=expense_repository,
-            resolver_provider=_evm_resolver,
-            wbs_repository=wbs_repository,
-            resource_assignments=None,
-        )
-        earned_value_read_api = P6EarnedValueReadModelAPI(
-            earned_value_service,
-            policy,
-        )
         # The financial-period register is a product surface in its own right:
         # the Administration window lists and creates periods and the profile
         # Earned Value series measures against them. One repository instance
@@ -1851,6 +1858,13 @@ class ProductionRuntime:
             # the same facts Earned Value measures; without this kwarg the
             # /p6/activity-period-actuals routes answer ROUTE_NOT_FOUND.
             p6_activity_period_actual_api=p6_activity_period_actual_api,
+            # PRO-002 supplies its stores here too. The register mounts only on a
+            # SQLite connection today (the write transaction is issued on it), so a
+            # Postgres deployment answers 404 for /p6/apply-actuals until that
+            # transaction path is taken through the deployment's transaction manager.
+            p6_activity_period_actual_repository=activity_period_actuals,
+            p6_financial_period_repository=financial_period_repository,
+            project_schedule_settings_repository=schedule_settings_repository,
             # The Administration window's Periods tab and the profile Earned
             # Value series share the persistent period register; the same
             # repository backs both APIs above.
