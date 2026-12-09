@@ -355,7 +355,7 @@ block), so it is kept as the record of the third pass:
 
 `main` moved a fourth time before the merge could run, so the whole set ran again on that tree — `origin/main`
 at `62b219836` merged into the branch as `1f73c44a2`, transcript `apply-actuals-gates-round4.txt` sections 1–9,
-one writer, closed `2026-12-09T13:19:22Z`, **every exit 0**. This is the tree that gets squashed:
+one writer, closed `2026-12-09T13:19:22Z`, **every exit 0**. This was the tree slated for the squash until `main` moved once more (next block):
 
 1. what that merge brought: **8 files, +922/−1**, five under `src/` — the calendar-assignment boundary
    (`p6_calendar_assignment_api.py`), its AI tool (`ai_action_calendar_tools.py`), the registry entry, and the
@@ -386,6 +386,32 @@ one writer, closed `2026-12-09T13:19:22Z`, **every exit 0**. This is the tree th
 9. the progress watcher announced sections 5 and 6 before the file contained them, so nothing here rests on it:
    every number above was read out of the transcript after the driver printed `ROUND4_COMPLETE non-zero=0`, and
    the transcript's own section 9 confirms the head did not move during the run.
+
+`main` moved a fifth time in the same window. `origin/main` at `53c5ad653` merged into the branch as
+`d2804ec1b` and the full set ran again — transcript `apply-actuals-gates-round5.txt`, closed
+`2026-12-09T13:56:44Z`, **every exit 0**. That merge brought **2 files, +495/−0**: an evidence note and
+`tests/e2e_baseline_inactivation_witness.py`. **Nothing under `src/` or `apps/web/src/`, nothing this unit
+edits, no conflict**, and no suite in sections 5–8 imports or collects either file — so this round exists to
+make the claim unconditional rather than because anything could have broken. It is the tree the unit merged
+on:
+
+1. the three type-checks: exit **0, 0, 0**.
+2. CUBI-003 against `origin/main` `53c5ad653`: **identical on all seven, differences: 0**.
+3. python: **14 suites, 14 of 14 exit 0, 358 passed / 0 failed** — the same twelve this family owns plus
+   main's calendar suites; the totals are identical to round 4, which is the expected result when the delta is
+   documentation.
+4. web: **8 files, 8 of 8 exit 0, 159 passed / 0 failed**.
+5. witnesses: live exit **0** (908 lines, 13 blocks, 33 523 body bytes, 0 red lines, same stored
+   `content_sha256` `48957081d513f84b…ff464a`, `plan equals the stored row: True`); web exit **0** with
+   **90 PASS / 0 FAIL**; socket exit **0** against a fresh preview on 127.0.0.1:4188 with its own gitignored
+   database — `run_id=aa-b6453b7ad5137da1be2f5ac7` moving `2026-10-12 → 2026-10-31` to settings revision 2,
+   `count=1` containing the run, listed hash `065f5e4949b65a2d` equal to the receipt hash, 11 activities read
+   differently, **8 agree / 0 drift**, repeat window refused `400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD`.
+6. `npm test`: exit **0** (0 `npm ERR`, 0 `not ok` in 1 945 lines), **1 887 / 1 887 pass / 0 fail**, and
+   `preview-server.test.mjs` **16/16**.
+7. the suites ran slower than in round 4 (the same 14 suites took roughly three times as long) because
+   another line was executing on this 2-core host at the same time. No suite was stopped, deselected or
+   retried; the counts are unchanged.
 
 The earlier combined pass, kept for the record — `8c3c84d58`, branch + `origin/main` `ccc4eb078`, 14 commits
 main had added — `apply-actuals-combined-tree.txt`, finished `2026-12-09T07:30:29Z`, every section green:

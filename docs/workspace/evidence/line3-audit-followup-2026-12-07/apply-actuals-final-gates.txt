@@ -167,6 +167,7 @@ npm test: exit 0, 0 'npm ERR' lines, 0 'not ok' lines in 1 945 lines; tests 1887
 verdict: every local CI gate is green on 80a9ccf4c, the tree that carries the merge of origin/main
   2d42e8728; this is the tree to squash-merge.
   (superseded: main moved a fourth time before the merge could run.)
+finished: 2026-12-09T12:51:37Z
 
 ==============================================================================
 ### 18. the fourth combined tree, which is the tree this unit merges on
@@ -202,4 +203,31 @@ npm test: exit 0, 0 'npm ERR' lines, 0 'not ok' lines in 1 945 lines; tests 1887
 self-check over the transcript: non-zero exits 0; head at the end 1f73c44a2; origin/main at the end 62b219836
 verdict: green on 1f73c44a2 - this is the tree squashed into main.
 finished: 2026-12-09T13:19:22Z
-finished: 2026-12-09T12:51:37Z
+  (superseded: main moved a fifth time, with two documentation files.)
+
+==============================================================================
+### 19. the fifth combined tree, which is the tree this unit actually merged on
+branch: feat/line3-pro002-apply-actuals  head: d2804ec1b0c038cffce1982dd1c07cbf8eb5028c
+merged origin/main: 53c5ad6530f6b5caeff2bafbebc4ef2b8df63af7
+full transcript: apply-actuals-gates-round5.txt (sections 1-9, one writer, closed 2026-12-09T13:56:44Z)
+==============================================================================
+merge delta (62b219836..53c5ad653): 2 files changed, 495 insertions(+) - the baseline-inactivation closing
+  note and tests/e2e_baseline_inactivation_witness.py. 0 files under src/ or apps/web/src/, 0 files this unit
+  edits, no conflict, and no suite in sections 5-8 imports or collects either file.
+type-checks: tsc --noEmit / -p tsconfig.test.json / -p tsconfig.build.json -> exit 0, exit 0, exit 0
+CUBI-003: seven frozen blobs identical to origin/main 53c5ad653, differences 0
+python: 14 suites, one at a time, 358 passed / 0 failed, 14 of 14 exit 0
+web: 8 files, one at a time, 159 passed / 0 failed, 8 of 8 exit 0
+live witness: exit 0, 908 lines, 13 blocks, 33523 body bytes, 0 red lines, stored content_sha256
+  48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a (unchanged in every round), plan equals the
+  stored row: True
+web witness: exit 0, 90 PASS lines, 0 FAIL lines
+socket witness: exit 0, 48 recorded lines, head d2804ec1b, port 4188, fresh .preview/aa-socket7.sqlite3;
+  7/7b/7c = 409/200/400 as before; run aa-b6453b7ad5137da1be2f5ac7; 2026-10-12 -> 2026-10-31, revision 2;
+  register count=1 contains the run; listed hash 065f5e4949b65a2d == receipt hash; 11 activities moved;
+  8 agree / 0 drift; repeat window 400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD
+npm test: exit 0, 0 'npm ERR', 0 'not ok' in 1 945 lines; 1887 / pass 1887 / fail 0 / cancelled 0 /
+  skipped 0, then preview-server.test.mjs 16 / 16
+self-check: non-zero exits 0; head at the end d2804ec1b; origin/main at the end 53c5ad653
+verdict: green on d2804ec1b - merged into main by squash on the strength of this run.
+finished: 2026-12-09T13:56:44Z
