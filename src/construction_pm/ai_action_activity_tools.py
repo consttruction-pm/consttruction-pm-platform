@@ -405,10 +405,323 @@ def build_activity_create_tool(
     )
 
 
+def build_activity_update_tool(
+    *,
+    activity_api: P6ActivityMasterAPI,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a real Activity Master update tool over the authoritative authenticated API.
+
+    The activity repository, idempotency store, AI proposal/audit store and transaction
+    manager must share one connection. This factory rejects split-connection wiring
+    instead of silently offering a false atomicity guarantee.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(activity_api.repository, "connection", None)
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if connection is None or repository_connection is not connection or idempotency_connection is not connection:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+    placeholder = "?" if isinstance(connection, sqlite3.Connection) else "%s"
+
+    allowed_keys = {
+        "activity_id", "name", "duration_value", "duration_unit", "wbs_id",
+        "activity_type", "status", "status_code",
+        "percent_complete_type", "leveling_priority",
+    }
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or not set(payload).issubset(allowed_keys):
+            raise ValueError("ACTIVITY_UPDATE_PAYLOAD_INVALID")
+        if "activity_id" not in payload:
+            raise ValueError("ACTIVITY_UPDATE_REQUIRED_FIELD_MISSING")
+        if not isinstance(payload.get("activity_id"), str) or not str(payload.get("activity_id")).strip():
+            raise ValueError("ACTIVITY_UPDATE_TEXT_FIELD_INVALID")
+        if len(payload) < 2:
+            raise ValueError("ACTIVITY_UPDATE_NO_CHANGES")
+
+        result: dict[str, object] = {"activity_id": str(payload["activity_id"]).strip()}
+
+        if "name" in payload:
+            if not isinstance(payload["name"], str) or not str(payload["name"]).strip():
+                raise ValueError("ACTIVITY_UPDATE_TEXT_FIELD_INVALID")
+            result["name"] = str(payload["name"]).strip()
+
+        if "duration_value" in payload:
+            raw_duration = payload.get("duration_value")
+            if isinstance(raw_duration, bool):
+                raise ValueError("ACTIVITY_UPDATE_DURATION_INVALID")
+            try:
+                duration = Decimal(str(raw_duration))
+            except (InvalidOperation, TypeError, ValueError) as exc:
+                raise ValueError("ACTIVITY_UPDATE_DURATION_INVALID") from exc
+            if not duration.is_finite() or duration < 0:
+                raise ValueError("ACTIVITY_UPDATE_DURATION_INVALID")
+            result["duration_value"] = str(duration)
+
+        if "duration_unit" in payload:
+            result["duration_unit"] = DurationUnit(str(payload["duration_unit"])).value
+
+        if "wbs_id" in payload:
+            if not isinstance(payload["wbs_id"], str) or not str(payload["wbs_id"]).strip():
+                raise ValueError("ACTIVITY_UPDATE_TEXT_FIELD_INVALID")
+            result["wbs_id"] = str(payload["wbs_id"]).strip()
+
+        if "activity_type" in payload:
+            result["activity_type"] = ActivityType.from_p6_value(str(payload["activity_type"])).value
+
+        if "status" in payload:
+            result["status"] = ActivityStatus.from_p6_value(str(payload["status"])).value
+
+        if "status_code" in payload:
+            result["status_code"] = ActivityStatusCode.from_p6_value(str(payload["status_code"])).value
+
+        if "percent_complete_type" in payload:
+            result["percent_complete_type"] = PercentCompleteType(
+                str(payload["percent_complete_type"])
+            ).value
+
+        if "leveling_priority" in payload:
+            result["leveling_priority"] = ActivityLevelingPriority.from_p6_value(
+                str(payload["leveling_priority"])
+            ).value
+
+        return result
+
+    def validate_scope(payload: Mapping[str, object], context: AIActionRuntimeContext) -> None:
+        """Reject an activity reference that is missing or belongs to another scope."""
+        context.validate()
+        try:
+            revision = int(context.project_revision_id, 10)
+        except (TypeError, ValueError) as exc:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID") from exc
+        if revision < 0 or str(revision) != context.project_revision_id:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID")
+        row = connection.execute(
+            "SELECT project_revision FROM activity_master WHERE tenant_id=" + placeholder
+            + " AND project_id=" + placeholder + " AND activity_id=" + placeholder,
+            (context.tenant_id, context.project_id, str(payload["activity_id"])),
+        ).fetchone()
+        if row is None or int(row[0]) != revision:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_NOT_FOUND")
+        if "wbs_id" in payload:
+            wbs_row = connection.execute(
+                "SELECT project_revision FROM wbs_master WHERE tenant_id=" + placeholder
+                + " AND project_id=" + placeholder + " AND wbs_id=" + placeholder,
+                (context.tenant_id, context.project_id, str(payload["wbs_id"])),
+            ).fetchone()
+            if wbs_row is None or int(wbs_row[0]) != revision:
+                raise AIActionRuntimeError("AI_ACTION_ACTIVITY_WBS_INVALID")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        try:
+            revision = int(context.project_revision_id, 10)
+        except (TypeError, ValueError) as exc:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID") from exc
+        if revision < 0 or str(revision) != context.project_revision_id:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_PROJECT_REVISION_INVALID")
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_SCOPE_MISMATCH")
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        existing = activity_api.repository.get(scope, str(payload["activity_id"]))
+        if existing is None:
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_NOT_FOUND")
+
+        updated = ActivityMaster(
+            scope=scope,
+            activity_id=existing.activity_id,
+            duration_value=Decimal(str(payload.get("duration_value", existing.duration_value))),
+            duration_unit=DurationUnit(str(payload.get("duration_unit", existing.duration_unit.value))),
+            name=str(payload.get("name", existing.name)),
+            wbs_id=str(payload.get("wbs_id", existing.wbs_id or "")),
+            activity_type=ActivityType.from_p6_value(
+                str(payload.get("activity_type", existing.activity_type.value))
+            ),
+            status=ActivityStatus.from_p6_value(str(payload.get("status", existing.status.value))),
+            status_code=ActivityStatusCode.from_p6_value(
+                str(payload.get("status_code", existing.status_code.value))
+            ),
+            percent_complete_type=PercentCompleteType(
+                str(payload.get("percent_complete_type", existing.percent_complete_type.value))
+            ),
+            leveling_priority=ActivityLevelingPriority.from_p6_value(
+                str(payload.get("leveling_priority", existing.leveling_priority.value))
+            ),
+            actual_start=existing.actual_start,
+            record_revision=existing.record_revision,
+            expected_finish=existing.expected_finish,
+            actual_finish=existing.actual_finish,
+            remaining_duration=existing.remaining_duration,
+            remaining_start=existing.remaining_start,
+            percent_complete=existing.percent_complete,
+            planned_finish=existing.planned_finish,
+            original_duration=existing.original_duration,
+            short_name=existing.short_name,
+            duration_type=existing.duration_type,
+            cost_account_id=existing.cost_account_id,
+        )
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        request_fingerprint = fingerprint({
+            "operation": "activity.update",
+            "tenant_id": context.tenant_id,
+            "project_id": context.project_id,
+            "project_revision_id": context.project_revision_id,
+            "payload": dict(payload),
+        })
+
+        return idempotency_store.execute(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            tool_name=proposal.tool_name,
+            idempotency_key=idempotency_key,
+            request_fingerprint=request_fingerprint,
+            mutation=lambda: activity_api.update(
+                updated,
+                expected_revision=existing.record_revision,
+                auth_context=auth,
+            ),
+        )
+
+    return AIActionToolDefinition(
+        tool_name="activity.update",
+        action="update",
+        resource_domain="activities",
+        requires_human_approval=True,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Prepare a proposal to update an existing activity. The user must provide the "
+            "exact activity ID and at least one field to change (name, duration, duration "
+            "unit, WBS, activity type, status, status code, percent complete type, or "
+            "leveling priority). Never invent missing project values."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["activity_id"],
+            "properties": {
+                "activity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The exact ID of the activity to update.",
+                },
+                "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "New activity name.",
+                },
+                "duration_value": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "New non-negative duration value.",
+                },
+                "duration_unit": {
+                    "type": "string",
+                    "enum": ["working-day", "working-hour"],
+                    "description": "New duration unit.",
+                },
+                "wbs_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": (
+                        "New WBS node ID from this project's persisted WBS tree. "
+                        "The server rejects a missing or foreign WBS."
+                    ),
+                },
+                "activity_type": {
+                    "type": "string",
+                    "description": "New activity type.",
+                },
+                "status": {
+                    "type": "string",
+                    "description": "New activity status.",
+                },
+                "status_code": {
+                    "type": "string",
+                    "description": "New activity status code.",
+                },
+                "percent_complete_type": {
+                    "type": "string",
+                    "description": "New percent complete type.",
+                },
+                "leveling_priority": {
+                    "type": "string",
+                    "description": "New leveling priority.",
+                },
+            },
+        },
+    )
+
+
+def build_activity_update_runtime(
+    *,
+    activity_master_repository: ActivityMasterRepository,
+    authorization_policy: AuthorizationPolicy,
+    permission_adapter: AIToolPermissionAdapter,
+    transaction_manager: object,
+    clock: Callable[[], datetime] | None = None,
+    checkout_lease: ProjectCheckoutLease | None = None,
+) -> AIActionRuntime:
+    """Compose the activity update tool only when real dependencies are supplied."""
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(activity_master_repository, "connection", None)
+    if connection is None or repository_connection is not connection:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+
+    if isinstance(activity_master_repository, SQLiteActivityMasterRepository):
+        if not isinstance(connection, sqlite3.Connection):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_STORAGE_ADAPTER_MISMATCH")
+        runtime_store = SQLiteAIActionRuntimeStore(connection)
+        idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
+    elif isinstance(activity_master_repository, PostgresActivityMasterRepository):
+        runtime_store = PostgresAIActionRuntimeStore(connection)
+        idempotency_store = PostgresAIActionExecutionIdempotencyStore(connection)
+    else:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_STORAGE_ADAPTER_UNSUPPORTED")
+
+    tool = build_activity_update_tool(
+        activity_api=P6ActivityMasterAPI(
+            activity_master_repository,
+            authorization_policy,
+            checkout_lease=checkout_lease,
+        ),
+        idempotency_store=idempotency_store,
+        transaction_manager=transaction_manager,
+    )
+    return AIActionRuntime(
+        store=runtime_store,
+        permission_adapter=permission_adapter,
+        audit_sink=runtime_store,
+        tools=(tool,),
+        clock=clock,
+        transaction_manager=transaction_manager,
+    )
+
+
 __all__ = [
     "AIActionExecutionIdempotencyStore",
     "SQLiteAIActionExecutionIdempotencyStore",
     "PostgresAIActionExecutionIdempotencyStore",
     "build_activity_create_tool",
     "build_activity_create_runtime",
+    "build_activity_update_tool",
+    "build_activity_update_runtime",
 ]
