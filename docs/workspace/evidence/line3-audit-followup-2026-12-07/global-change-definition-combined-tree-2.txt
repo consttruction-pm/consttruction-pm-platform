@@ -1,0 +1,256 @@
+==============================================================================
+CUBI Line 3 - specifications register: combined-tree gates, second pass
+why: the first pass (global-change-definition-combined-tree.txt, head 7867af6c9)
+     had two measured defects: 11 POSIX-ignored suites that no longer need
+     ignoring, and a second writer merging origin/main into this branch at
+     2026-12-09T00:38:08Z, i.e. 26 min into its full-repository run. This pass
+     re-runs everything on one head with no exclusions.
+repo: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-impl
+branch: feat/line3-help-parity-2026-12-07  head at start: c1ffd9cb3af16806f9c9d7f60a0ab3233d32b0e5
+node: v26.10.0  typescript: Version 5.9.3
+python: Python 3.11.4  pytest 9.1.1
+start: 2026-12-09T00:08:28Z
+host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 0. tree state at the boundary
+   commits on top of the first pass: 77
+   files changed since the first pass:
+       tests/test_migrations_report_organizations.py      |   7 +-
+       tests/test_stage1_ai_security.py                   | 460 ++++++++++++++
+       15 files changed, 2964 insertions(+), 112 deletions(-)
+   this unit's files, changed since the first pass (want: none):
+      src/construction_pm/global_change_definition.py: unchanged vs working tree
+      src/construction_pm/global_change_definition_api.py: unchanged vs working tree
+      src/construction_pm/global_change_definition_persistence.py: unchanged vs working tree
+      src/construction_pm/http/global_change_definition_routes.py: unchanged vs working tree
+      src/construction_pm/privilege_gates.py: unchanged vs working tree
+      src/construction_pm/http/production_composition.py: unchanged vs working tree
+      apps/web/src/workspace-global-changes.ts: unchanged vs working tree
+      apps/web/src/global-change-api.ts: unchanged vs working tree
+      apps/web/src/global-change-contract.ts: unchanged vs working tree
+   guarded POSIX import that made the old --ignore list stale:
+      try:  # POSIX already reports the peak RSS high-water mark through getrusage.
+          import resource
+      except ModuleNotFoundError:  # Windows ships no POSIX resource module; PSAPI is used instead.
+          resource = None  # type: ignore[assignment]
+      
+
+### 1. apps/web type-checks
+$ npx tsc --noEmit
+clean (exit 0)
+$ npx tsc -p tsconfig.test.json --noEmit
+clean (exit 0)
+
+### 2. apps/web test files, one at a time
+$ npx tsx --test src/global-change-api.test.ts
+ℹ tests 29
+ℹ pass 29
+ℹ fail 0
+$ npx tsx --test src/workspace-global-changes.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-command-help.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/help-registry.test.ts
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-shell.test.ts
+ℹ tests 70
+ℹ pass 70
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-hotkeys.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbar-rails.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbars.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/workspace-engineering-shells.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/workspace-shortcut-preferences.test.ts
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+$ npx tsx --test src/workspace-register-context-menu.test.ts
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+$ npx tsx --test src/workspace-view-submenu-navigation.test.ts
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+$ npx tsx --test src/shell-labels.test.ts
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+$ npx tsx --test src/global-admin.test.ts
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+$ npx tsx --test src/workspace-level-resources.test.ts
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+$ npx tsx --test src/workspace-report-organizations.test.ts
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+$ npx tsx --test src/workspace-dialogs.test.ts
+ℹ tests 56
+ℹ pass 56
+ℹ fail 0
+$ npx tsx --test src/workspace-comparisons.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/scenario-merge-dialog.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+$ npx tsx --test src/entry-routing.test.ts
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+$ npx tsx --test src/workspace-module-routes.test.ts
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+
+### 3. python suites: this family, the merged-in neighbours, and the new AI units
+$ python -m pytest tests/test_global_change_definition.py -q
+....................                                                     [100%]
+20 passed in 3.02s
+$ python -m pytest tests/test_global_change_definition_persistence.py -q
+...............                                                          [100%]
+15 passed in 2.82s
+$ python -m pytest tests/test_global_change_definition_api.py -q
+........................                                                 [100%]
+24 passed in 4.11s
+$ python -m pytest tests/test_global_change_definition_routes.py -q
+...................................................................      [100%]
+67 passed in 4.35s
+$ python -m pytest tests/test_global_change_definition_production_composition.py -q
+..........                                                               [100%]
+10 passed in 25.35s
+$ python -m pytest tests/test_global_change_api.py -q
+...................................                                      [100%]
+35 passed in 7.91s
+$ python -m pytest tests/test_global_change_routes.py -q
+...................................                                      [100%]
+35 passed in 37.54s
+$ python -m pytest tests/test_privilege_gates_v26.py -q
+.....................                                                    [100%]
+93 passed in 2.33s
+$ python -m pytest tests/test_level_resources.py -q
+.....                                                                    [100%]
+5 passed in 23.90s
+$ python -m pytest tests/test_report_organizations.py -q
+.....                                                                    [100%]
+5 passed in 19.35s
+$ python -m pytest tests/test_administration_api.py -q
+....                                                                     [100%]
+4 passed in 60.78s (0:01:00)
+$ python -m pytest tests/test_account_types_project_collaboration.py -q
+...........                                                              [100%]
+11 passed in 31.45s
+$ python -m pytest tests/test_privilege_gates_http.py -q
+...........                                                              [100%]
+11 passed in 133.69s (0:02:13)
+$ python -m pytest tests/test_production_runtime_construction.py -q
+....                                                                     [100%]
+4 passed in 3.63s
+$ python -m pytest tests/test_production_web_app.py -q
+.................................................                        [100%]
+49 passed in 16.07s
+$ python -m pytest tests/knowledge/test_architecture.py -q
+.........                                                                [100%]
+9 passed in 1.16s
+$ python -m pytest tests/test_role_architecture_guards_v26.py -q
+...............                                                          [100%]
+15 passed in 4.49s
+$ python -m pytest tests/test_ai_assistant_orchestration.py -q
+.........                                                                [100%]
+9 passed in 3.80s
+$ python -m pytest tests/test_ai_gateway.py -q
+....................................                                     [100%]
+36 passed in 3.78s
+$ python -m pytest tests/test_stage1_ai_security.py -q
+............                                                             [100%]
+12 passed in 1.28s
+
+### 4. witnesses re-run on this tree (real runtime, not fixtures)
+$ PYTHONPATH=src GCD_BODIES_OUT=C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/10aea2de1b73362993a64764/gcd-bodies-combined-2.json python docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-live-witness.py
+   -> live-witness-combined-2.txt: numbered blocks 15
+   head stamped by the harness: c1ffd9cb3af16806f9c9d7f60a0ab3233d32b0e5
+   verdicts inside the drive: PASS 0  FAIL 0
+$ GCD_BODIES=C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/10aea2de1b73362993a64764/gcd-bodies-combined-2.json ./node_modules/.bin/tsx ../../docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-web-parse.mts
+   -> web-witness-combined-2.txt: PASS 33  FAIL 0  GAP 0
+   final line: ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
+$ python docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-css-reach.py
+   stylesheets identical: identical=True
+   register window:      total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+   comparisons window:    total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+   scenario-merge:       total rules for this window: 22, of which 4 need a .cp-p6 ancestor
+   (these are the numbers the next unit's .cp-modal-register scope has to move; owner ruling 2026-12-09)
+
+### 5. whole-repository pytest, no exclusions (the CI gate itself)
+     command: python -m pytest -q
+     raw transcript: full-pytest-line3-combined-2.txt
+     exit code: 0
+6806 passed, 355 skipped, 12 warnings, 17 subtests passed in 4305.91s (1:11:45)
+     FAILED-ERROR lines: 0
+     skipped-because-POSIX note: none; benchmark_fixtures guards 'import resource', so
+     tests/scheduling/ is collected on this host (the first pass ignored 11 such files).
+
+### 6. self-check over this transcript
+   web files run: 21 | pass-lines: 21 | non-zero fail lines: 0
+   python suites run: 20 | summary lines: 21 | failed/error/no-tests lines: 0
+   type-checks clean: 2 of 2
+   head at start: c1ffd9cb3af16806f9c9d7f60a0ab3233d32b0e5
+   head at finish: c1ffd9cb3af16806f9c9d7f60a0ab3233d32b0e5  (identical means nothing moved the tree mid-run: YES)
+   finished: 2026-12-09T01:37:22Z
+### 7. end
+
+### 9. appendices, measured after the run (2026-12-09)
+
+9a. one §4 line in this transcript does not mean what it looks like. "verdicts inside the drive:
+    PASS 0  FAIL 0" is a grep for verdict markers the live witness does not emit: that artifact
+    records HTTP status lines and JSON bodies per numbered block, not PASS/FAIL words. The
+    authoritative reading of the same file is the block count (15, all against the head stamped in
+    the file) together with the web witness, which does emit verdict lines and shows PASS 33 /
+    FAIL 0 / GAP 0 and the closing "ALL WEB-CLIENT CHECKS PASSED against the bodies the composition
+    served". Nothing was re-measured by hand; the pass-1 appendix 8a carries the same correction.
+
+9b. SCH-005 (leveling log register) re-checked on this exact tree, since main moved through
+    CB-16 "Tools > Level Resources" (#2305) after SCH-005 merged.
+    $ git log --oneline --all -- src/construction_pm/leveling_log.py \
+        src/construction_pm/leveling_log_api.py src/construction_pm/http/leveling_log_routes.py
+      bdea5d414 Line 3: Global Change v1 routes, tracking-layout register, leveling log register (#2291)
+      d290b0ff6 feat(leveling): record what each leveling run did in an immutable register
+    -> no commit after SCH-005's own package touches the family; the four files are present at the
+       line counts the register documents (1129 / 279 / 362 / 478).
+    $ python -m pytest tests/test_leveling_log_model.py -q                  -> 22 passed in 2.49s
+    $ python -m pytest tests/test_leveling_log_persistence.py -q            -> 23 passed in 3.37s
+    $ python -m pytest tests/test_leveling_log_routes.py -q                  -> 41 passed in 9.97s
+    $ python -m pytest tests/test_leveling_log_production_composition.py -q   -> 6 passed in 15.00s
+    92 leveling-log tests green, and CB-16's own tests/test_level_resources.py 5 passed (§3), so the
+    two units coexist. SCH-005 status: merged (#2291, d290b0ff6), green on the combined tree, no
+    open gap; its "no client-facing write" property is unchanged by CB-16 because CB-16 only mounts
+    the dialog that triggers leveling, while the register is written from the evaluation seam.
+
+9c. after this pass finished, origin/main moved again (14 commits: #2312 baseline dialogs, #2313
+    Roles window, AI relationship/activity tools). 26 files, +5831/-117; none is a file this unit
+    registers, but the gate is re-run on the new merged head rather than quoted forward, per the
+    rule that a green on an older tree does not certify a tree that does not exist yet.

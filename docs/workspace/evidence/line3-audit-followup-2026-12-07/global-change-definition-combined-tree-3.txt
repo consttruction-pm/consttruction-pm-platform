@@ -1,0 +1,308 @@
+==============================================================================
+CUBI Line 3 - specifications register: combined-tree gates, third pass
+why: origin/main moved after the second pass (head c1ffd9cb3): #2312 baseline
+     dialogs, #2313 Roles window, AI relationship/activity tools. A clean
+     textual merge is not semantic proof, so every gate runs on the merged
+     tree, whole-repository pytest included, with no exclusions.
+repo: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-impl
+branch: feat/line3-help-parity-2026-12-07  head at start: 01ac56fd6b7294a2a541c3bb4b2e0c15a958fc98
+node: v26.10.0  typescript: Version 5.9.3
+python: Python 3.11.4  pytest 9.1.1
+start: 2026-12-09T03:25:35Z
+host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 0. tree state at the boundary
+   commits merged since the second pass: 16
+    28 files changed, 6329 insertions(+), 117 deletions(-)
+   this unit's files, changed by the merge (want: none):
+      src/construction_pm/global_change_definition.py: unchanged
+      src/construction_pm/global_change_definition_api.py: unchanged
+      src/construction_pm/global_change_definition_persistence.py: unchanged
+      src/construction_pm/http/global_change_definition_routes.py: unchanged
+      src/construction_pm/privilege_gates.py: unchanged
+      src/construction_pm/http/production_composition.py: unchanged
+      apps/web/src/workspace-global-changes.ts: unchanged
+      apps/web/src/global-change-api.ts: unchanged
+      apps/web/src/global-change-contract.ts: unchanged
+   shared wiring files the merged-in units also edit:
+      apps/web/src/main.ts: unchanged
+      apps/web/src/workspace-desktop-shell.ts: unchanged
+      apps/web/src/workspace-toolbar-registry.ts: unchanged
+      apps/web/src/workspace-command-icons.ts: unchanged
+      apps/web/src/workspace-command-help.ts: unchanged
+      apps/web/styles.css: unchanged
+   commands the shell wires on this tree (apply-actuals must end up with a command):
+      tools.global-change x 3 lines in workspace-desktop-shell.ts
+      tools.apply-actuals x 2 lines in workspace-desktop-shell.ts
+      tools.level-resources x 1 lines in workspace-desktop-shell.ts
+
+### 1. apps/web type-checks
+$ npx tsc --noEmit
+clean (exit 0)
+$ npx tsc -p tsconfig.test.json --noEmit
+clean (exit 0)
+
+### 2. apps/web test files, one at a time
+$ npx tsx --test src/global-change-api.test.ts
+ℹ tests 29
+ℹ pass 29
+ℹ fail 0
+$ npx tsx --test src/workspace-global-changes.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-command-help.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/help-registry.test.ts
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-shell.test.ts
+ℹ tests 70
+ℹ pass 70
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-hotkeys.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbar-rails.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbars.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/workspace-engineering-shells.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/workspace-shortcut-preferences.test.ts
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+$ npx tsx --test src/workspace-register-context-menu.test.ts
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+$ npx tsx --test src/workspace-view-submenu-navigation.test.ts
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+$ npx tsx --test src/shell-labels.test.ts
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+$ npx tsx --test src/global-admin.test.ts
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+$ npx tsx --test src/workspace-level-resources.test.ts
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+$ npx tsx --test src/workspace-report-organizations.test.ts
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+$ npx tsx --test src/workspace-dialogs.test.ts
+ℹ tests 56
+ℹ pass 56
+ℹ fail 0
+$ npx tsx --test src/workspace-comparisons.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/scenario-merge-dialog.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+$ npx tsx --test src/entry-routing.test.ts
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+$ npx tsx --test src/workspace-module-routes.test.ts
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+$ npx tsx --test src/baseline-dialogs.test.ts
+ℹ tests 18
+ℹ pass 18
+ℹ fail 0
+$ npx tsx --test src/baseline-maintain.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+
+### 3. python suites: this family, then the merged-in neighbours
+$ python -m pytest tests/test_global_change_definition.py -q
+....................                                                     [100%]
+20 passed in 3.34s
+$ python -m pytest tests/test_global_change_definition_persistence.py -q
+...............                                                          [100%]
+15 passed in 4.59s
+$ python -m pytest tests/test_global_change_definition_api.py -q
+........................                                                 [100%]
+24 passed in 6.82s
+$ python -m pytest tests/test_global_change_definition_routes.py -q
+...................................................................      [100%]
+67 passed in 13.95s
+$ python -m pytest tests/test_global_change_definition_production_composition.py -q
+..........                                                               [100%]
+10 passed in 31.53s
+$ python -m pytest tests/test_global_change_api.py -q
+...................................                                      [100%]
+35 passed in 20.22s
+$ python -m pytest tests/test_global_change_routes.py -q
+...................................                                      [100%]
+35 passed in 39.73s
+$ python -m pytest tests/test_privilege_gates_v26.py -q
+.....................                                                    [100%]
+93 passed in 2.20s
+$ python -m pytest tests/test_level_resources.py -q
+.....                                                                    [100%]
+5 passed in 23.39s
+$ python -m pytest tests/test_report_organizations.py -q
+.....                                                                    [100%]
+5 passed in 33.64s
+$ python -m pytest tests/test_administration_api.py -q
+....                                                                     [100%]
+4 passed in 86.64s (0:01:26)
+$ python -m pytest tests/test_account_types_project_collaboration.py -q
+...........                                                              [100%]
+11 passed in 56.80s
+$ python -m pytest tests/test_privilege_gates_http.py -q
+...........                                                              [100%]
+11 passed in 211.55s (0:03:31)
+$ python -m pytest tests/test_production_runtime_construction.py -q
+....                                                                     [100%]
+4 passed in 37.99s
+$ python -m pytest tests/test_production_web_app.py -q
+.................................................                        [100%]
+49 passed in 42.32s
+$ python -m pytest tests/knowledge/test_architecture.py -q
+.........                                                                [100%]
+9 passed in 4.39s
+$ python -m pytest tests/test_role_architecture_guards_v26.py -q
+...............                                                          [100%]
+15 passed in 39.04s
+$ python -m pytest tests/test_ai_assistant_orchestration.py -q
+.........                                                                [100%]
+9 passed in 1.14s
+$ python -m pytest tests/test_ai_gateway.py -q
+....................................                                     [100%]
+36 passed in 1.35s
+$ python -m pytest tests/test_stage1_ai_security.py -q
+............                                                             [100%]
+12 passed in 1.30s
+$ python -m pytest tests/test_ai_action_activity_update_tools.py -q
+.......                                                                  [100%]
+7 passed in 16.19s
+$ python -m pytest tests/test_ai_action_relationship_tools.py -q
+.....                                                                    [100%]
+5 passed in 18.77s
+$ python -m pytest tests/test_ai_action_relationship_update_delete_tools.py -q
+..........                                                               [100%]
+10 passed in 16.64s
+$ python -m pytest tests/test_migrations_baseline_registers.py -q
+....                                                                     [100%]
+4 passed in 11.35s
+$ python -m pytest tests/architecture/test_production_runtime_route_wiring.py -q
+.........                                                                [100%]
+9 passed in 3.82s
+$ python -m pytest tests/test_p6_role_dictionary.py -q
+............                                                             [100%]
+12 passed in 1.43s
+$ python -m pytest tests/test_preview_roles.py -q
+...                                                                      [100%]
+3 passed in 90.61s (0:01:30)
+$ python -m pytest tests/test_p6_baseline_capture.py -q
+................                                                         [100%]
+16 passed in 50.53s
+$ python -m pytest tests/test_p6_baseline_update.py -q
+.............                                                            [100%]
+13 passed in 11.00s
+$ python -m pytest tests/test_p6_baseline_assignment_and_conversion.py -q
+...........                                                              [100%]
+11 passed in 9.97s
+$ python -m pytest tests/test_leveling_log_model.py -q
+......................                                                   [100%]
+22 passed in 7.57s
+$ python -m pytest tests/test_leveling_log_persistence.py -q
+.......................                                                  [100%]
+23 passed in 8.44s
+$ python -m pytest tests/test_leveling_log_routes.py -q
+.........................................                                [100%]
+41 passed in 16.13s
+$ python -m pytest tests/test_leveling_log_production_composition.py -q
+......                                                                   [100%]
+6 passed in 21.33s
+
+### 4. witnesses re-run on this tree (real runtime, not fixtures)
+$ python docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-live-witness.py   GCD_BODIES_OUT=C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/10aea2de1b73362993a64764/gcd-bodies-combined-3.json
+   -> live-witness-combined-3.txt: numbered blocks 15
+   head stamped by the harness: 01ac56fd6b7294a2a541c3bb4b2e0c15a958fc98
+   reading note: the live drive prints status lines and JSON bodies per block, not
+   PASS/FAIL words, so its verdict count is not a measure (pass-2 appendix 9a).
+$ ./node_modules/.bin/tsx ../../docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-web-parse.mts   GCD_BODIES=C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/10aea2de1b73362993a64764/gcd-bodies-combined-3.json
+   -> web-witness-combined-3.txt: PASS 33  FAIL 0  GAP 0
+   final line: ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
+$ python docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-css-reach.py
+   stylesheets identical: identical=True
+   register window:      total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+   comparisons window:    total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+   scenario-merge:       total rules for this window: 22, of which 4 need a .cp-p6 ancestor
+   (these are the numbers the next unit's .cp-modal-register scope has to move)
+
+### 5. whole-repository pytest, no exclusions (the CI gate itself)
+     command: python -m pytest -q
+     raw transcript: full-pytest-line3-combined-3.txt
+     exit code: 127
+     FAILED-ERROR lines: 0
+
+### 6. self-check over this transcript
+   web files run: 23 | pass-lines: 23 | non-zero fail lines: 0
+   python suites run: 34 | summary lines: 34 | failed/error/no-tests lines: 0
+   type-checks clean: 2 of 2
+   head at start: 01ac56fd6b7294a2a541c3bb4b2e0c15a958fc98
+   head at finish: 01ac56fd6b7294a2a541c3bb4b2e0c15a958fc98  (one tree all run: YES)
+   finished: 2026-12-09T04:02:45Z
+### 7. end
+
+### 5b. whole-repository pytest re-taken, no exclusions
+   why: pass 3's section 5 exited 127 after ten dots (the interpreter died before
+        collection); a dead run is not a green run, so it is re-taken rather than
+        quoted forward. Sections 1-4 of pass 3 stand: same head, no red.
+   head at start: 01ac56fd6b7294a2a541c3bb4b2e0c15a958fc98
+   python: Python 3.11.4  pytest 9.1.1
+   start: 2026-12-09T04:05:30Z
+   command: python -m pytest -q
+   raw transcript: C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/
+        sessions/ab035c3893eaa42ed689ffd7eed8f502/10aea2de1b73362993a64764/full-pytest-line3-combined-3b.txt
+        (session scratch, not committed, same convention as pass 1; 20,869 bytes, last line is
+        the summary quoted below, so the numbers can be re-read from the file it names)
+   exit code: 0
+   summary line: 6833 passed, 358 skipped, 12 warnings, 17 subtests passed in 4937.16s (1:22:17)
+   FAILED-ERROR lines: 0
+   raw bytes: 20869
+   head at finish: 01ac56fd6b7294a2a541c3bb4b2e0c15a958fc98  (same tree: YES)
+   finished: 2026-12-09T05:27:56Z
+   the 12 warnings, all read from the transcript above, none of them red:
+     - 5 x PytestUnknownMarkWarning: the `postgres` mark is used but not registered in
+       pyproject.toml (test_p6_code_assignment_postgres, test_p6_layout_definition_postgres,
+       test_p6_activity_step_postgres, test_scheduling_job_postgres,
+       tests/scheduling/test_p0n_postgres_adapter) - pre-existing, unrelated to this unit.
+     - 6 x PytestUnhandledThreadExceptionWarning, every one of them the same traceback from
+       tests/test_scheduling_job_postgres.py:33: a concurrent-submission worker thread raises
+       `Skipped: P6_TEST_POSTGRES_DSN is not configured`, which is how those tests bow out on
+       this host (no external DSN). It is a skip arriving on a thread, not a failure.
+     - 1 x UserWarning from tests/test_reference_help_corpus.py (unittest/case.py:579):
+       "pages.txt reproduction is limited to xpdf 4.06 on POSIX; installed build is xpdf 4.06
+       on win32. Different bytes: engineering-v26: d2b6bfffa0928547 != 6977137f4b20a76d" - the
+       known platform caveat on the P6 v26 reference corpus, where the footer rule (not the
+       byte hash) decides printed page numbers.
+   conclusion: the combined tree - this line's Help-parity work merged over main - passes the
+   whole-repository gate with no exclusions, and the register unit's local CI is closed here.
