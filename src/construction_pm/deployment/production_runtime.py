@@ -161,6 +161,10 @@ from ..p6_resource_capacity_repository import (
 )
 from ..p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from ..p6_resource_master_api import P6ResourceAPI
+from ..p6_role_api import P6RoleAPI
+from ..p6_role_details_api import P6RoleDetailsAPI
+from ..p6_role_dictionary_repository import PostgresP6RoleDictionaryRepository
+from ..p6_role_repository import PostgresP6RoleRepository
 from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
@@ -797,6 +801,26 @@ class ProductionRuntime:
         # from the product surface is the input of the next calculation; there
         # is no second resource store and no preview-only adapter here.
         resource_repository = PostgresP6ResourceRepository(connection)
+        # The Roles window (Help G57535-02 pp. 182-186) keeps four kinds of
+        # facts: the role definition, resource-proficiency assignments,
+        # effective-dated price/unit rates and effective-dated role limits.
+        # Without these kwargs the router answers ROUTE_NOT_FOUND for every
+        # /p6/roles route even though the repository, API and HTTP handler
+        # all exist and the preview runtime already mounts them.
+        role_repository = PostgresP6RoleRepository(connection)
+        role_dictionary_repository = PostgresP6RoleDictionaryRepository(connection)
+        p6_role_api = P6RoleAPI(
+            role_repository,
+            policy,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        )
+        p6_role_details_api = P6RoleDetailsAPI(
+            role_repository,
+            resource_repository,
+            role_dictionary_repository,
+            policy,
+        )
         resource_capacity_repository = PostgresP6ResourceCapacityRepository(connection)
         resource_rate_repository = PostgresP6ResourceRateRepository(connection)
         resource_spread_repository = PostgresP6ResourceSpreadRepository(connection)
@@ -1376,6 +1400,12 @@ class ProductionRuntime:
             p6_calendar_api=calendar_api,
             p6_calendar_read_api=calendar_read_api,
             p6_calendar_day_facts_api=calendar_day_facts_api,
+            # The Roles window (Help G57535-02 pp. 182-186) is a first-class
+            # production surface: without these kwargs every /p6/roles route
+            # answers ROUTE_NOT_FOUND even though the handler, repository and
+            # API exist and the preview runtime already mounts them.
+            p6_role_api=p6_role_api,
+            p6_role_details_api=p6_role_details_api,
             # Resources and Activity Resource Assignments are first-class
             # production surfaces: without these kwargs the router answers
             # ROUTE_NOT_FOUND and the workspace cannot persist or read work

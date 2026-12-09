@@ -60,6 +60,13 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     ),
     "p6_baseline_conversion_api": "baseline copy/convert (Maintain Baselines dialog)",
     "p6_baseline_update_api": "baseline update workbook (preview, compare, apply)",
+    # The Roles window (Help G57535-02 pp. 182-186) keeps four kinds of facts:
+    # the role definition, resource-proficiency assignments, effective-dated
+    # price/unit rates and effective-dated role limits. Both APIs were composed
+    # only in the preview runtime, so the deployed app answered ROUTE_NOT_FOUND
+    # for every /p6/roles route even though the handler and repositories exist.
+    "p6_role_api": "role register maintenance (Help G57535-02 pp. 182-186)",
+    "p6_role_details_api": "role details (rates, limits, resource assignments)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -113,8 +120,6 @@ KNOWN_UNMOUNTED_SURFACES = {
     "p6_code_api": "activity-code dictionary maintenance is preview-only",
     "p6_code_assignment_api": "activity-code assignment sync is preview-only",
     "p6_interchange_api": "P6 interchange import/export is preview-only",
-    "p6_role_api": "role register maintenance is preview-only",
-    "p6_role_details_api": "role details/rate maintenance is preview-only",
     "p6_udf_value_api": "user-defined-field values are preview-only",
 }
 
