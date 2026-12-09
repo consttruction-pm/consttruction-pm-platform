@@ -6,14 +6,18 @@ import {
   carriesCheckBox,
   alreadyMergedReason,
   canMerge,
+  displayMenuItems,
   emptySelectionReason,
   clearAllActivities,
   createScenarioMergeDraft,
+  EMPTY_DISPLAY_STATE,
   markedActivities,
   mergeRequest,
   nothingToMergeReason,
   readonlyReason,
   refusalNotice,
+  renderDisplayMenu,
+  scenarioDialogLabels,
   selectableActivities,
   selectAllActivities,
   sourceCheckedOutReason,
@@ -23,6 +27,7 @@ import {
   setGroupBy,
   toggleActivityMark,
   xerBackupReason,
+  type ScenarioDisplayState,
 } from "./scenario-merge-dialog.js";
 
 function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {}): ScenarioMergeResponse["grid"][number] {
@@ -287,4 +292,68 @@ test("subject-area grouping gives every activity in the group its own box", () =
   // The marked set the dialog can reach is the set the plan carries: no band is displayable but
   // unmarkable, which is the class of bug that let a merge drop a record nobody could see.
   assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
+});
+
+// SC-11: the p.113 Display menu is the same seven commands in the reference's order, and the
+// ones that cannot act say why instead of doing nothing.
+const ui = scenarioDialogLabels("en");
+const shown: ScenarioDisplayState = {
+  ...EMPTY_DISPLAY_STATE,
+  hasRows: true,
+  hasSelectable: true,
+  visibleRows: 4,
+};
+
+test("Display menu carries p.113's seven operations in the reference order", () => {
+  assert.deepEqual(
+    displayMenuItems(ui, shown).map((item) => item.command),
+    ["copy", "select-all", "find", "find-next", "print-preview", "expand-all", "collapse-all"],
+  );
+  assert.deepEqual(
+    displayMenuItems(ui, shown).filter((item) => !item.enabled).map((item) => item.command),
+    ["find-next", "expand-all"],
+    "with nothing collapsed and no search running, only those two are idle",
+  );
+});
+
+test("an idle Display item states its reason in the interface language", () => {
+  const reasons = Object.fromEntries(
+    displayMenuItems(ui, shown).map((item) => [item.command, item.reason]),
+  );
+  assert.equal(reasons["find-next"], ui.searchFirst);
+  assert.equal(reasons["expand-all"], ui.alreadyExpanded);
+
+  const persian = scenarioDialogLabels("fa");
+  const searched = displayMenuItems(persian, {
+    ...shown,
+    collapsed: new Set(["A-1"]),
+    findNeedle: "nothing",
+    findings: [],
+  });
+  const found = Object.fromEntries(searched.map((item) => [item.command, item.reason]));
+  assert.equal(found["find-next"], "هیچ مورد دیده‌شدنی مطابق نیست.");
+  assert.equal(found["collapse-all"], "", "collapse-all acts while any node is open");
+});
+
+test("an empty grid and a fully collapsed grid refuse copy and print", () => {
+  const empty = displayMenuItems(ui, { ...shown, hasRows: false, visibleRows: 0 });
+  const byName = Object.fromEntries(empty.map((item) => [item.command, item]));
+  assert.equal(byName["print-preview"].enabled, false);
+  assert.equal(byName["print-preview"].reason, ui.nothingToPrint);
+  assert.equal(byName["copy"].reason, ui.copyEmpty);
+
+  const collapsed = displayMenuItems(ui, { ...shown, visibleRows: 0, collapsed: new Set(["A-1", "A-2"]) });
+  const collapsedByName = Object.fromEntries(collapsed.map((item) => [item.command, item]));
+  assert.equal(collapsedByName["copy"].enabled, false);
+  assert.equal(collapsedByName["collapse-all"].reason, ui.alreadyCollapsed);
+  assert.equal(collapsedByName["expand-all"].enabled, true);
+});
+
+test("the menu markup is a menu, and each item names its command and reason", () => {
+  const markup = renderDisplayMenu(ui, { ...shown, menuOpen: true, menuAnchor: { x: 12, y: 30 } });
+  assert.ok(markup.includes('role="menu"'));
+  assert.ok(markup.includes('data-scenario-display-item="print-preview"'));
+  assert.ok(markup.includes("position:absolute;left:12px;top:30px"), "the right-click path anchors to the pointer");
+  assert.ok(markup.includes('data-scenario-display-item="expand-all" disabled title="Every node is already expanded."'));
+  assert.equal(renderDisplayMenu(ui, { ...shown, menuOpen: false }), "");
 });
