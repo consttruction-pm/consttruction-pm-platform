@@ -1,6 +1,6 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
-Measured on `bffc68361` at the time this register was cut, straight from
+Measured on `012c7beb8` at the time this register was cut, straight from
 `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`: **136 rows** -
 **88 VERIFIED**, **19 BLOCKED**, **29 DOCUMENTED DIVERGENCE**.
 
