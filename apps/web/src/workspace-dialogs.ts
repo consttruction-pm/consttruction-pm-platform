@@ -2197,7 +2197,10 @@ export function selectPortfolioDialogMarkup(optionsInput: DialogOptions): string
   return shell(
     locale,
     "select-portfolio",
-    t(locale, "Select Project Portfolio", "انتخاب پورتفوی پروژه"),
+    // Help names the surface, not just the menu row: "Opens the Select a Portfolio dialog box"
+    // (pages.txt:4081), and its reference page is titled "Select a Portfolio dialog box"
+    // (pages.txt:35522). The File row keeps Help's command name; the dialog carries the dialog name.
+    t(locale, "Select a Portfolio", "انتخاب یک پورتفوی"),
     `<input type="hidden" name="portfolioCurrent" value="${esc(selection?.current ?? ALL_PORTFOLIO_KEY)}" data-portfolio-current="${esc(selection?.current ?? ALL_PORTFOLIO_KEY)}">
       ${state?.error ? `<p class="cp-dialog-error" data-portfolio-error>${esc(state.error)}</p>` : ""}
       ${selection && !selection.persisted

@@ -442,8 +442,11 @@ async function main() {
       assert(model.command === "dialog.select-portfolio", `row command is ${JSON.stringify(model.command)}`);
       assert(/Alt\+F, ?L/i.test(model.shortcut), `row shortcut is ${JSON.stringify(model.shortcut)}`);
       assert(model.visible, "the File row is not rendered");
+      assert(/Select Project Portfolio/.test(model.label), `row label is ${JSON.stringify(model.label)}`);
       const state = await openDialogByMenu(page);
-      assert(state.title === "Select Project Portfolio", `dialog title is ${JSON.stringify(state.title)}`);
+      // The File row is Help's command name; the surface it raises is Help's dialog name,
+      // "Select a Portfolio" (pages.txt:4081, 35522).
+      assert(state.title === "Select a Portfolio", `dialog title is ${JSON.stringify(state.title)}`);
       assert(state.rows.length > 0, "the dialog has no portfolio rows and did not report why");
       assert(state.rows.some((row) => row.key === "all"), "the dialog is missing Help's unfiltered row");
       assert(state.rows.filter((row) => row.checked).length === 1, `radios: ${JSON.stringify(state.rows)}`);
@@ -486,7 +489,7 @@ async function main() {
       const state = await openDialogByChord(page);
       const readsAfter = countCalls("GET", PORTFOLIO_PATH);
       assert(state.open, "the chord did not raise the dialog");
-      assert(state.title === "Select Project Portfolio", `the chord raised another surface: ${JSON.stringify(state.title)}`);
+      assert(state.title === "Select a Portfolio", `the chord raised another surface: ${JSON.stringify(state.title)}`);
       assert(readsAfter > readsBefore, `the chord never reached the session read (${readsBefore} -> ${readsAfter})`);
       await capture(page, "s3-alt-f-l");
       await closeDialog(page);
