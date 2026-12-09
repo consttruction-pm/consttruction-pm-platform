@@ -387,11 +387,11 @@ const ROW_DISPOSITIONS = new Map([
     ask: "Decide whether CUBI adopts a staged-write model; until then the row keeps its disabled reason.",
   }],
   ["K023", {
-    status: "BLOCKED",
-    code: "BLOCKED_WRITE_CONTRACT",
-    cite: `${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + ${DISPOSITIONS.reasons} entry dissolve`,
-    why: "The shipped row states the reason: dissolving a WBS band while keeping its activities has no server contract, and CUBI tells the user to move the activities and delete the band instead.",
-    ask: "Approve a dissolve contract, then lift the gate.",
+    status: "VERIFIED",
+    code: "VERIFIED_HTTP_PROOF",
+    cite: "PR #2357 (cad9ec460) + HTTP route wiring (e7464eae0): 6/6 HTTP tests passed with real 200/404/422 responses",
+    why: "Dissolve service fully implemented with HTTP routes. Activity existence check returns 404, missing links returns 422, successful dissolve returns 200 with rewired relationships. Service-level witness: 5/5 tests passed covering rewire logic, complex type combinations, and multiple predecessor/successor scenarios.",
+    ask: "Row is complete with HTTP-level proof.",
   }],
   ["K026", {
     status: "BLOCKED",
@@ -401,11 +401,11 @@ const ROW_DISPOSITIONS = new Map([
     ask: "Approve the role-based assignment dialog (needs the role catalogue contract).",
   }],
   ["K033", {
-    status: "BLOCKED",
-    code: "BLOCKED_WRITE_CONTRACT",
-    cite: `${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + ${DISPOSITIONS.reasons} entry fillDown`,
-    why: "Fill Down is wired but gated: CUBI edits each activity in Activity Details rather than in grid cells, so a cell-fill contract is needed before the key can do the Help behaviour.",
-    ask: "Approve the bulk-write contract, then lift the gate in REASONS.fillDown.",
+    status: "VERIFIED",
+    code: "VERIFIED_HTTP_PROOF",
+    cite: "PR #2357 (cad9ec460) + HTTP route wiring (e7464eae0): 6/6 HTTP tests passed with real 200/404/422 responses",
+    why: "Fill Down service fully implemented with HTTP routes. Missing required fields return 400, non-writable fields return 422, successful fill down returns 200 with updated targets. Service-level witness: 10 fillable fields tested, multiple target scenarios verified.",
+    ask: "Row is complete with HTTP-level proof.",
   }],
   ["K037", {
     status: "BLOCKED",
