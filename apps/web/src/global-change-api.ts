@@ -319,8 +319,18 @@ const FILTER_OPERATORS: readonly string[] = [
   "equals", "not_equals", "in", "not_in",
   "less_than", "less_or_equal", "greater_than", "greater_or_equal",
   "before", "on_or_before", "after", "on_or_after", "is_true", "is_false",
+  "contains", "not_contains",
 ];
-const ASSIGNMENT_OPERATORS: readonly string[] = ["set", "add", "subtract", "add_days", "subtract_days"];
+const ASSIGNMENT_OPERATORS: readonly string[] = ["set", "add", "subtract", "add_days", "subtract_days", "replace_text"];
+
+/** The find/replace pair `replace_text` carries, validated the way the server validates it. */
+function replacementValue(value: unknown): { find: string; replace: string } | null {
+  if (!isRecord(value)) return null;
+  const keys = Object.keys(value).sort();
+  if (keys.join(",") !== "find,replace") return null;
+  if (typeof value.find !== "string" || typeof value.replace !== "string") return null;
+  return { find: value.find, replace: value.replace };
+}
 
 function parseCondition(value: unknown): GlobalChangeCondition | null {
   if (!isRecord(value)) return null;
@@ -342,6 +352,18 @@ function parseAssignment(value: unknown): GlobalChangeAssignment | null {
   const operator = text(value.operator);
   if (field === null || operator === null || !ASSIGNMENT_OPERATORS.includes(operator)) return null;
   const raw = value.value;
+  if (operator === "replace_text") {
+    // The find/replace pair is the only assignment operand that is not a value in the field's own
+    // domain, so it is held in `replacement` and the row's scalar `value` stays empty.
+    const pair = replacementValue(raw);
+    if (pair === null) return null;
+    return Object.freeze({
+      field,
+      operator: operator as GlobalChangeAssignmentOperator,
+      value: null,
+      replacement: Object.freeze(pair),
+    });
+  }
   if (raw !== null && raw !== undefined && scalarValue(raw) === null) return null;
   return Object.freeze({
     field,
