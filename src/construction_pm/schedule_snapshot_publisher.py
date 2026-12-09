@@ -163,6 +163,61 @@ class AuthoritativeScheduleSnapshotPublisher:
                 f"PUBLISHED_SNAPSHOT_FRESH_READ_FAILED:{exc}"
             ) from exc
 
+    def record(self, scope: BackendScope, snapshot_id: str) -> ScheduleInputSnapshot:
+        """Read back one published snapshot record, writing nothing."""
+
+        scope.validate()
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise ScheduleSnapshotPublicationError("SNAPSHOT_ID_FACTORY_RETURNED_INVALID_ID")
+        snapshot = self.snapshot_repository.get(scope, snapshot_id)
+        if snapshot is None:
+            raise ScheduleSnapshotPublicationError("PUBLISHED_SNAPSHOT_NOT_READABLE")
+        return snapshot
+
+    def latest_records(
+        self,
+        scope: BackendScope,
+    ) -> tuple[ScheduleInputSnapshot, PersistedCalculationContext]:
+        """Return the newest *usable* published pair for a scope, writing nothing.
+
+        SCH-006 is a count-parity claim about the authoritative schedule input,
+        and the schedule query resolves its input strictly from
+        ``constraints["snapshot_id"]`` (see
+        :meth:`construction_pm.backend_p0.authoritative_schedule_query.AuthoritativeScheduleQueryExecutor._resolve_snapshot_id`).
+        Before this method the only way for any client to learn that id was to
+        publish — i.e. to insert a snapshot row — so a read-only account could
+        never even name the input the numbers it is shown were computed from.
+        This reads the same two immutable records that the post-commit
+        verification in :meth:`publish` re-reads, so a summary obtained here is
+        identical to the one publication returns.
+
+        A snapshot whose persisted context cannot be read back under its own
+        calculation identity is not a calculation input, so it is skipped and
+        the next newest record wins; that keeps the answer honest when a partial
+        historical publication exists.
+        """
+
+        scope.validate()
+        stored = self.snapshot_repository.list(scope)
+        for snapshot in sorted(stored, key=lambda item: item.created_at, reverse=True):
+            context = self.calculation_context_repository.get(
+                scope,
+                snapshot.snapshot_id,
+                expected_calculation_identity=snapshot.calculation_identity,
+            )
+            if context is None:
+                continue
+            return snapshot, context
+        if stored:
+            raise ScheduleSnapshotPublicationError("PUBLISHED_CONTEXT_NOT_READABLE")
+        raise ScheduleSnapshotPublicationError("PUBLISHED_SNAPSHOT_NOT_FOUND")
+
+    def latest(self, scope: BackendScope) -> PublishedScheduleSnapshot:
+        """Identity of the newest published snapshot for ``scope`` (read-only)."""
+
+        snapshot, context = self.latest_records(scope)
+        return PublishedScheduleSnapshot.from_records(snapshot, context)
+
 
 __all__ = [
     "AuthoritativeScheduleSnapshotPublisher",

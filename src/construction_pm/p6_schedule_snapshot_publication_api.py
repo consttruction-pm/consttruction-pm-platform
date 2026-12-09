@@ -2,6 +2,8 @@ from __future__ import annotations
 
 """Authenticated API boundary for publishing authoritative schedule snapshots."""
 
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -22,8 +24,10 @@ from .project_schedule_settings_repository import (
     ProjectScheduleSettingsRepository,
     _schedule_options_payload,
 )
+from .schedule_input_snapshot_repository import ScheduleInputSnapshot
 from .schedule_snapshot_publisher import (
     AuthoritativeScheduleSnapshotPublisher,
+    PublishedScheduleSnapshot,
     ScheduleSnapshotPublicationError,
 )
 
@@ -43,6 +47,91 @@ class ProjectCheckoutLease(Protocol):
     """Read the exclusive checkout holder for one project scope, if any."""
 
     def checked_out_by(self, scope: BackendScope) -> str | None: ...
+
+
+SNAPSHOT_COLLECTION_FIELDS = (
+    "activities",
+    "relationships",
+    "activity_calendar_assignments",
+    "relationship_lag_calendar_assignments",
+    "constraints",
+)
+
+
+def snapshot_input_counts(snapshot: ScheduleInputSnapshot) -> dict[str, int]:
+    """Count what the published input actually carries, from the stored bytes.
+
+    The numbers come out of ``canonical_payload`` — the exact string the snapshot
+    hash was taken over — rather than from a fresh compose. A compose would
+    report the repository's current state and silently break the parity claim
+    this exists to support: the whole point of a snapshot is that the count a
+    client is shown belongs to the input the engine ran on.
+    """
+
+    payload = json.loads(snapshot.canonical_payload)
+    if not isinstance(payload, dict):
+        raise ScheduleSnapshotPublicationError("SNAPSHOT_PAYLOAD_NOT_A_MAPPING")
+    counts: dict[str, int] = {}
+    for field in SNAPSHOT_COLLECTION_FIELDS:
+        value = payload.get(field, [])
+        if not isinstance(value, list):
+            raise ScheduleSnapshotPublicationError(
+                f"SNAPSHOT_PAYLOAD_COLLECTION_INVALID:{field}"
+            )
+        counts[field] = len(value)
+    return counts
+
+
+def activity_id_digest(snapshot: ScheduleInputSnapshot) -> str:
+    """Digest of the sorted activity-id set published inside ``snapshot``.
+
+    Lets a read-only client check *which* activities the count covers, not just
+    how many, without shipping 180+ ids per request: the same digest recomputed
+    over the stored activity records or over a FACT query's ``activities`` map is
+    an id-set equality check.
+    """
+
+    payload = json.loads(snapshot.canonical_payload)
+    activities = payload.get("activities") if isinstance(payload, dict) else None
+    if not isinstance(activities, list):
+        raise ScheduleSnapshotPublicationError("SNAPSHOT_PAYLOAD_COLLECTION_INVALID:activities")
+    ids: list[str] = []
+    for activity in activities:
+        # ``AuthoritativeScheduleInput.__post_init__`` builds its identity set
+        # from ``activity.id`` (authoritative_schedule.py:173), so the canonical
+        # payload carries the id under "id".
+        activity_id = activity.get("id") if isinstance(activity, dict) else None
+        if not isinstance(activity_id, str) or not activity_id:
+            raise ScheduleSnapshotPublicationError("SNAPSHOT_ACTIVITY_IDENTITY_INVALID")
+        ids.append(activity_id)
+    if len(set(ids)) != len(ids):
+        raise ScheduleSnapshotPublicationError("SNAPSHOT_ACTIVITY_ID_DUPLICATED")
+    return hashlib.sha256("\n".join(sorted(ids)).encode("utf-8")).hexdigest()
+
+
+def _snapshot_dto(
+    published: PublishedScheduleSnapshot,
+    snapshot: ScheduleInputSnapshot,
+    *,
+    kind: str,
+) -> dict[str, Any]:
+    return {
+        "contract_version": P6_SCHEDULE_SNAPSHOT_API_VERSION,
+        "kind": kind,
+        "scope": {
+            "tenant_id": published.scope.tenant_id,
+            "project_id": published.scope.project_id,
+            "project_revision": published.scope.project_revision,
+        },
+        "snapshot_id": published.snapshot_id,
+        "snapshot_hash": published.snapshot_hash,
+        "calculation_identity": published.calculation_identity,
+        "created_at": published.created_at.isoformat(),
+        "record_revision": snapshot.record_revision,
+        "calculation_identity_version": snapshot.calculation_identity_version,
+        "activity_id_digest": activity_id_digest(snapshot),
+        **snapshot_input_counts(snapshot),
+    }
 
 
 @dataclass(frozen=True)
@@ -189,23 +278,41 @@ class P6ScheduleSnapshotPublicationAPI:
             )
         except (ScheduleSnapshotPublicationError, ScheduleInputCompositionError):
             raise
-        return {
-            "contract_version": P6_SCHEDULE_SNAPSHOT_API_VERSION,
-            "kind": "schedule_input_snapshot",
-            "scope": {
-                "tenant_id": result.scope.tenant_id,
-                "project_id": result.scope.project_id,
-                "project_revision": result.scope.project_revision,
-            },
-            "snapshot_id": result.snapshot_id,
-            "snapshot_hash": result.snapshot_hash,
-            "calculation_identity": result.calculation_identity,
-            "created_at": result.created_at.isoformat(),
-        }
+        return _snapshot_dto(
+            result,
+            self.publisher.record(scope, result.snapshot_id),
+            kind="schedule_input_snapshot",
+        )
+
+    def latest(
+        self,
+        scope: BackendScope,
+        *,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Read the newest published snapshot summary for ``scope``.
+
+        Read-only by construction: it needs PROJECT_READ, the same bar Help v26
+        p. 74 gives the Read Only profile for the Schedule windows, and it takes
+        its numbers from records that are already stored. This is the surface a
+        viewer - or the schedule panel's cache - uses to learn which authoritative
+        input a count came from without publishing one.
+        """
+
+        self._require_schedule_permission(scope, auth_context, minimum=Permission.PROJECT_READ)
+        snapshot, context = self.publisher.latest_records(scope)
+        return _snapshot_dto(
+            PublishedScheduleSnapshot.from_records(snapshot, context),
+            snapshot,
+            kind="schedule_input_snapshot_summary",
+        )
 
 
 __all__ = [
     "P6_SCHEDULE_SNAPSHOT_API_VERSION",
     "P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION",
+    "SNAPSHOT_COLLECTION_FIELDS",
     "P6ScheduleSnapshotPublicationAPI",
+    "activity_id_digest",
+    "snapshot_input_counts",
 ]
