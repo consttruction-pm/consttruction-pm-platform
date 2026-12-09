@@ -40,6 +40,7 @@ from .global_change_persistence import (
     canonical_json,
     new_preview_token,
     plan_fingerprint,
+    transaction_scope,
 )
 from .scheduling.activity import (
     ActivityLevelingPriority,
@@ -672,62 +673,59 @@ class GlobalChangeService:
 
         entries: list[GlobalChangeRunEntry] = []
         owner = getattr(self._activities, "connection", None)
-        owns_transaction = owner is not None and not getattr(owner, "in_transaction", False)
-        if owns_transaction:
-            owner.execute("BEGIN IMMEDIATE")
+        # One transaction for the whole batch: either every activity the preview
+        # showed is written and the run recorded, or none of it is. The scope is
+        # dialect-aware because the connection is: ``BEGIN IMMEDIATE`` on SQLite, and
+        # a savepoint inside the request's own transaction on the Postgres
+        # deployment, where psycopg has no ``in_transaction`` to ask.
         try:
-            for activity, updates in result.changed:
-                previous_revision = activity.record_revision
-                merged = activity
-                for field, value in updates.items():
-                    merged = _replace_field(merged, field, value)
-                saved = self._activities.save(
-                    merged, expected_revision=previous_revision
-                )
-                entries.append(
-                    GlobalChangeRunEntry(
-                        activity_id=saved.activity_id,
-                        before={field: _serialize(ASSIGNABLE_FIELDS[field], _stored_value(activity, field)) for field in updates},
-                        after={field: _serialize(ASSIGNABLE_FIELDS[field], _stored_value(saved, field)) for field in updates},
-                        previous_record_revision=previous_revision,
-                        new_record_revision=saved.record_revision,
+            with transaction_scope(owner):
+                for activity, updates in result.changed:
+                    previous_revision = activity.record_revision
+                    merged = activity
+                    for field, value in updates.items():
+                        merged = _replace_field(merged, field, value)
+                    saved = self._activities.save(
+                        merged, expected_revision=previous_revision
                     )
+                    entries.append(
+                        GlobalChangeRunEntry(
+                            activity_id=saved.activity_id,
+                            before={field: _serialize(ASSIGNABLE_FIELDS[field], _stored_value(activity, field)) for field in updates},
+                            after={field: _serialize(ASSIGNABLE_FIELDS[field], _stored_value(saved, field)) for field in updates},
+                            previous_record_revision=previous_revision,
+                            new_record_revision=saved.record_revision,
+                        )
+                    )
+                run = GlobalChangeRun(
+                    run_id="",
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    status="applied",
+                    actor_id=actor_id,
+                    applied_at=self._clock.now(),
+                    project_revision_before=preview.project_revision,
+                    # No authoritative project revision counter exists to advance; the
+                    # contract's "equivalent project-level change token" is recorded
+                    # instead and is reported honestly as unchanged.
+                    project_revision_after=preview.project_revision,
+                    plan_sha256=preview.plan_sha256,
+                    plan_json=preview.plan_json,
+                    matched_count=preview.matched_count,
+                    unchanged_count=preview.unchanged_count,
+                    affected_count=len(entries),
+                    entries=tuple(entries),
+                    idempotency_key=idempotency_key,
                 )
-            run = GlobalChangeRun(
-                run_id="",
-                tenant_id=tenant_id,
-                project_id=project_id,
-                status="applied",
-                actor_id=actor_id,
-                applied_at=self._clock.now(),
-                project_revision_before=preview.project_revision,
-                # No authoritative project revision counter exists to advance; the
-                # contract's "equivalent project-level change token" is recorded
-                # instead and is reported honestly as unchanged.
-                project_revision_after=preview.project_revision,
-                plan_sha256=preview.plan_sha256,
-                plan_json=preview.plan_json,
-                matched_count=preview.matched_count,
-                unchanged_count=preview.unchanged_count,
-                affected_count=len(entries),
-                entries=tuple(entries),
-                idempotency_key=idempotency_key,
-            )
-            stored_run = self._store.save_run(run)
-            self._store.mark_preview_applied(tenant_id, project_id, preview_token, stored_run.run_id)
-            if hasattr(self._store, "record_project_change_token"):
-                self._store.record_project_change_token(
-                    tenant_id, project_id, stored_run.project_revision_after, stored_run.run_id
-                )
-            if owns_transaction:
-                owner.commit()
+                stored_run = self._store.save_run(run)
+                self._store.mark_preview_applied(tenant_id, project_id, preview_token, stored_run.run_id)
+                if hasattr(self._store, "record_project_change_token"):
+                    self._store.record_project_change_token(
+                        tenant_id, project_id, stored_run.project_revision_after, stored_run.run_id
+                    )
         except GlobalChangeError:
-            if owns_transaction:
-                owner.rollback()
             raise
         except Exception as exc:  # any storage failure rolls the whole batch back
-            if owns_transaction:
-                owner.rollback()
             raise GlobalChangeError("GLOBAL_CHANGE_APPLY_FAILED", 500, type(exc).__name__) from exc
         return stored_run.as_dict()
 
