@@ -1,14 +1,20 @@
 {
-  "contract": "cubi-scenario-register-mount.v1",
-  "baseUrl": "http://127.0.0.1:58008",
-  "gitHead": "d2384a6d8228185e1c339017716aefe4913ec915",
-  "capturedAt": "2026-12-08T03:23:43.228Z",
+  "contract": "cubi-scenario-register-mount.v2",
+  "baseUrl": "http://127.0.0.1:59678",
+  "gitHead": "bca217f33110649f78c949791e380ec82765d5d9",
+  "capturedAt": "2026-12-09T00:38:09.718Z",
+  "fixtures": {
+    "sharedReference": {
+      "script": "apps/web/e2e/stage-shared-reference.py",
+      "projectId": "CUBI-DAM-001"
+    }
+  },
   "scenarios": [
     {
       "id": "S1",
       "name": "a normal project row's context menu offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-08T03:23:59.186Z",
+      "at": "2026-12-09T00:38:21.481Z",
       "items": [
         {
           "command": "scenario.create-reflection",
@@ -22,7 +28,7 @@
       "id": "S2",
       "name": "Create Reflection copies the source and the register shows the What-If row",
       "status": "pass",
-      "at": "2026-12-08T03:24:03.209Z",
+      "at": "2026-12-09T00:38:23.947Z",
       "notice": {
         "state": "ok",
         "text": "Reflection created: Riverside Pump Station Upgrade - Reflection 1 (preview-rps-01-R1)."
@@ -34,7 +40,7 @@
       "id": "S2b",
       "name": "the reflection's activity is edited over the real PATCH route so it differs from the source",
       "status": "pass",
-      "at": "2026-12-08T03:24:03.250Z",
+      "at": "2026-12-09T00:38:24.149Z",
       "activityId": "A100",
       "durationBefore": "1",
       "durationAfter": 8
@@ -43,8 +49,14 @@
       "id": "S3",
       "name": "the What-If row's context menu offers Preview Changes to Project",
       "status": "pass",
-      "at": "2026-12-08T03:24:03.713Z",
+      "at": "2026-12-09T00:38:24.869Z",
       "items": [
+        {
+          "command": "scenario.compare-with-source",
+          "text": "Compare with Source",
+          "disabled": false,
+          "reason": null
+        },
         {
           "command": "scenario.preview-changes",
           "text": "Preview Changes to Project",
@@ -57,7 +69,7 @@
       "id": "S4",
       "name": "Preview Changes opens the merge dialog over the server grid",
       "status": "pass",
-      "at": "2026-12-08T03:24:04.818Z",
+      "at": "2026-12-09T00:38:26.250Z",
       "merge": {
         "disabled": false,
         "text": "Merge Changes"
@@ -72,28 +84,54 @@
       "id": "S5",
       "name": "Merge Changes applies the marked changes to the source project",
       "status": "pass",
-      "at": "2026-12-08T03:24:06.130Z",
+      "at": "2026-12-09T00:38:27.397Z",
       "dialogApplied": true,
       "sourceDuration": "8",
       "appliedMerges": 1
     },
     {
-      "id": "S7",
-      "name": "a shared reference row refuses reflection with the read-only reason",
-      "status": "skipped",
-      "at": "2026-12-08T03:24:07.298Z",
-      "reason": "the preview runtime seeds no shared reference project (cubi_reference_project is never populated), so the branch is covered by the unit test, not by a browser witness"
-    },
-    {
       "id": "S6",
-      "name": "another owned row still offers Create Reflection; the shared refusal is noted honestly",
+      "name": "a reference-bundle row that stays personal still offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-08T03:24:07.298Z",
+      "at": "2026-12-09T00:38:28.961Z",
       "item": {
         "command": "scenario.create-reflection",
         "text": "Create Reflection",
         "disabled": false,
         "reason": null
+      }
+    },
+    {
+      "id": "S7",
+      "name": "a staged shared reference row is listed apart and refuses reflection read-only",
+      "status": "pass",
+      "at": "2026-12-09T00:38:50.626Z",
+      "staged": "shared-reference: CUBI-DAM-001 staged as shared (no membership rows)",
+      "database": "C:\\Users\\SAAMFF~1\\AppData\\Local\\Temp\\cubi-preview-e2e-2LUG7n\\preview-e2e.sqlite3",
+      "sharedList": [
+        "CUBI-DAM-001"
+      ],
+      "menuItems": [
+        {
+          "command": "scenario.create-reflection",
+          "text": "Create Reflection",
+          "disabled": true,
+          "reason": "Shared reference projects are read-only and cannot be reflected."
+        }
+      ],
+      "service": {
+        "status": 403,
+        "code": "SCENARIO_SHARED_REFERENCE_READ_ONLY",
+        "message": "shared reference projects are read-only and cannot be reflected",
+        "detail": {
+          "source_tenant_id": "cubi-preview-tenant",
+          "source_project_id": "CUBI-DAM-001"
+        }
+      },
+      "reflectionsAfter": [],
+      "registerRows": {
+        "before": 7,
+        "after": 7
       }
     }
   ],
@@ -103,9 +141,17 @@
     "s3-reflection-row-menu.png",
     "s4-merge-dialog.png",
     "s5-merge-outcome.png",
-    "s6-second-owned-row-menu.png"
+    "s6-second-owned-row-menu.png",
+    "s7-shared-row-in-register.png",
+    "s7-shared-row-menu-disabled.png"
   ],
   "exceptions": [],
   "consoleErrors": [],
-  "apiFailures": []
+  "apiFailures": [
+    {
+      "status": 403,
+      "url": "http://127.0.0.1:59678/api/projects/CUBI-DAM-001/scenario/reflections",
+      "expected": "S7: the shared reference refusal is asserted, not a regression"
+    }
+  ]
 }

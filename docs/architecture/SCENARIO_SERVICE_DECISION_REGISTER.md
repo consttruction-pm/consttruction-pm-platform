@@ -31,6 +31,11 @@ The client half (`apps/web/src/scenario-api.ts`,
 web suite run of 2026-12-08 (1601 + 16 tests, `tsc` clean). The full backend suite
 was deliberately not run while Line 3 works on WS-010; the scoped families above are
 the evidence cited here.
+Refreshed for DEC-013 on 2026-12-09, on a tree that carries current `main`:
+`tests/test_scenario_http_routes.py` 12 passed, `tests/test_scenario_service.py`
+39 passed, and the four-file scenario family 120 passed / 0 failed. The browser
+half of DEC-013 is scenario **S7** of `apps/web/e2e/projects-scenario-e2e.mjs`; its
+numbers and screenshots are recorded in `docs/audit/fix-log-scenario.md`.
 
 ---
 
@@ -433,6 +438,10 @@ the data's nature, not a missing grant:
   shows (`main.ts` renders the same text in both UI languages).
 - The gate is read before any write, so a refused create leaves no half-created
   reflection project, no source link, and no `-R1` row in the register.
+- The merge side needs no second gate: `scenario_merge.py` resolves the project it
+  writes from the stored link (`record.source_project_id`, line 350), never from a
+  caller-supplied target, so a shared build can only be reached through the create
+  this decision closes.
 - No grant on that project unlocks it. Per CUBI-ARCH-ROLE-001/D-44 the answer is a
   capability refusal rather than a role denial: the planner, the project administrator
   and the enterprise persona all receive the same code, and the message never names a
