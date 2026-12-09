@@ -530,7 +530,11 @@ class ProductionWebApp:
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
         if not isinstance(payload, dict):
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
-        email = payload.get("username", payload.get("email"))
+        # ``dict.get(key, default)`` only consults the default when the key is
+        # *absent*, so a body that carries "username": null (an empty form field
+        # serialized by a JSON client) used to reject an account that does have an
+        # email. Admin-created E2E accounts on production have no username at all.
+        email = payload.get("username") or payload.get("email")
         password = payload.get("password")
         if not isinstance(email, str) or not isinstance(password, str):
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
