@@ -40,7 +40,11 @@ Also refreshed on 2026-12-09 for DEC-011: the two colocated client test files ar
 **18 tests, 18 passed / 0 failed** (the "17 tests" above is the pre-SC-03 count), and
 the probe contract is `cubi-scenario-register-mount.v4`, whose scenarios **S4b** and
 **S8** drive the dialog's controls and its Prior-to-merging baseline copy in the page
-rather than only through the pure functions.
+rather than only through the pure functions; the contract is **v5** from SC-09 onward, and
+its **S9** is listed below.
+Refreshed again the same day for DEC-008: the contract is
+`cubi-scenario-register-mount.v5`, whose **S9** is the first witness that the
+no-second-merge refusal is *readable* in the page and not only correct over HTTP.
 
 ---
 
@@ -168,7 +172,7 @@ of why the box stays a refusal rather than a stub.
 
 ## DEC-005 — duplicate records and merge selectability
 
-**Question.** Help p.113 lists "Duplicate Record" as a status, and p.24 states that
+**Question.** Help p.113 lists "Duplicate Record" as a status, and p.25 states that
 duplicates are not resolved automatically by a merge (and that resources will not be
 updated for a duplicate activity id).
 
@@ -190,7 +194,7 @@ source project" (printed p.21 of 61) and the FAQ disables *Merge Reflection Chan
 when "You do not have super user privileges to both the source project and the
 reflection", plus two state conditions: "The source project has been checked out" and
 "The reflection project has been opened in Exclusive mode by another user" (printed
-p.24 of 61).
+p.25 of 61).
 
 **Decision (CLOSED for the permission half, OPEN for the mode half).**
 
@@ -204,8 +208,8 @@ p.24 of 61).
   and the refusal path by `...::test_a_planner_without_project_superuser_is_refused`
   (which also asserts the `scenario.merge.refused` audit event, not just the error).
 - The checkout gate keeps Help's asymmetry: **any** lease on the source blocks the merge,
-  including the actor's own (p.24 states the condition without a qualifier), while the
-  reflection blocks only when the holder is another user (p.24 says "by another user").
+  including the actor's own (p.25 states the condition without a qualifier), while the
+  reflection blocks only when the holder is another user (p.25 says "by another user").
   Pinned by `...::test_a_checked_out_source_blocks_the_merge_even_for_its_holder` and
   `...::test_a_reflection_held_by_another_user_blocks_and_the_actors_own_does_not`.
 - **Disclosed gap:** this repository models an open project only as
@@ -255,10 +259,11 @@ mitigation.
 **Question.** What happens when a merge write fails part-way through, and what happens
 when the user merges the same reflection again?
 
-**Help evidence.** p.24 answers a failed merge with "the merge process failed" and tells
-the user to review the merge log; nowhere does the corpus describe a partially merged
-source project. Nothing in the Reflection chapter describes merging the same reflection
-twice.
+**Help evidence.** p.25 answers a failed merge with "the system responds with a message
+that the merge process failed, creating the prmReflectionMerge.log file in the temporary
+directory, and notifying of log file's location"; nowhere does the corpus describe a
+partially merged source project. Nothing in the Reflection chapter describes merging the
+same reflection twice.
 
 **Decision (CLOSED for this repository).** Every record write of one merge, plus the
 link-status change, runs inside a single `TransactionManager.transaction()`
@@ -270,6 +275,31 @@ a link already `SCENARIO_MERGED` is refused (`SCENARIO_ALREADY_MERGED`) rather t
 re-derived, so the journal stays the record of what was applied instead of being
 overwritten by a second interpretation. All-or-nothing is the closest implementable
 reading of the Help wording, not a documented rule.
+
+**Disclosed deviation (verified 2026-12-09, not fixed here).** Help's failure answer names
+a file — `prmReflectionMerge.log` written to the temporary directory, whose location the
+message announces. This repository has no such writer: `scenario_merge.py` opens no
+temporary file (no `tempfile`, no `gettempdir`, no `.log` writer), so the durable record of
+an attempt is the append-only `scenario_merge` journal row, reachable through
+`GET /api/projects/<id>/scenario/merge/history`, and the refusal message names the code
+instead of a path. The behaviour is Help-*equivalent* in what it guarantees (nothing
+half-applied, the attempt recorded, the user told where to look) but it is not Help-*literal*
+in the artifact. Inventing a `.log` file to match the sentence would add a second, weaker
+copy of the same truth, so the deviation is recorded rather than papered over.
+
+**The refusal is now readable, not just correct (SC-09, 2026-12-09).** The second-merge
+refusal was pinned over HTTP (`tests/test_scenario_http_routes.py`) long before anything
+showed what a user sees, and what they saw was the bare code: `ClientError`
+(`apps/web/src/client.ts`) carries `code`, `retryable`, `message_key`, `available_actions`
+and `details` but **no `message`**, so the sentence the route writes never arrives, and
+`_already_merged` puts `status`/`merged_at`/`merged_by` in its detail without a `reason`.
+`refusalNotice` in `apps/web/src/scenario-merge-dialog.ts` closes that gap in the dialog's
+existing `*Reason(locale)` convention: the stable code stays in front (it is what the
+journal, the audit event and the tests name) and a localized sentence follows, falling back
+to the server's own `detail.reason` for codes this line does not own. Scenario **S9** of
+the v5 probe witnesses it in Chromium and proves the "nothing was written" half by
+comparison rather than by wording — the source activity's duration, the merge journal and
+the baseline list are identical before and after the refused preview, and no dialog opens.
 
 **Repository defect found while pinning this (fixed here, in line with the activity
 repository).** `SQLiteRelationshipMasterRepository.save`/`delete` called
@@ -285,11 +315,27 @@ the scenario suites) pin that no existing caller depended on the old commit. The
 outcome itself is pinned by
 `tests/test_scenario_merge.py::test_a_failed_write_leaves_no_partial_change_and_journals_the_attempt`.
 
+**What the page said about the refusal (SC-09, 2026-12-09).** The refusal was always
+correct over HTTP and always silent on screen. `_scenario_error` in
+`http/scenario_routes.py` writes `{code, message_key, message, detail}`, but
+`ClientError` in `apps/web/src/client.ts` keeps `code`, `retryable`, `message_key`,
+`available_actions` and `details` — there is no `message` field, so the server's sentence
+could not reach the browser, and `_already_merged` sends no `reason` in its detail either.
+The register therefore answered *Preview Changes failed (SCENARIO_ALREADY_MERGED)*, a bare
+code. `refusalNotice` in `apps/web/src/scenario-merge-dialog.ts` now keys the codes this
+line owns to a localized sentence in the same `*Reason(locale)` convention as the dialog's
+other disclosures, keeps the stable code in front of the sentence, and falls back to the
+server's own `detail.reason` for a code it does not own. **S9** of the v5 probe witnesses
+the whole claim in Chromium: the refused preview opens no dialog, the notice carries both
+the code and the sentence, and the source activity's duration, the merge journal and the
+baseline list are identical before and after the attempt — so "Nothing was written" is
+measured, not asserted in prose.
+
 ---
 
 ## DEC-009 — hidden scheduling date fields are applied and named
 
-**Question.** p.24 states "Scheduling related date fields are not shown in the preview
+**Question.** p.25 states "Scheduling related date fields are not shown in the preview
 but may be updated upon merging changes". "May" is not "must", and the user cannot see
 the values being merged.
 
@@ -298,7 +344,7 @@ the reflection is the value the user edited, and refusing to write it would sile
 discard a real edit from the only surface that can carry it. Because the grid hides the
 change, the merge does not — each applied field is listed in `scheduling_fields_applied`
 (e.g. `A100.planned_finish`), repeated in the journal detail, and called out in
-`warnings` with the p.24 sentence. Pinned by
+`warnings` with the p.25 sentence. Pinned by
 `tests/test_scenario_merge.py::test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded`.
 
 Identity is the other half of the same question: a changed **Activity ID** cannot be an
@@ -325,7 +371,8 @@ Help reading.**
 **Decision (CLOSED for this repository).** The scenario surfaces ride the product's
 existing authenticated HTTP layer, exactly like the rest of the workspace: one
 middleware (`src/construction_pm/http/scenario_routes.py`) serves
-`/api/projects/{id}/scenario` (the stored link, p.24's visibility rule),
+`/api/projects/{id}/scenario` (the stored link, p.24-25's visibility rule: the Create
+Reflection conditions are printed on p.24, the Merge Reflection ones on p.25),
 `.../scenario/reflections` (the source-scoped Create/List of p.19-20, POST answered
 201) and `.../scenario/merge[/preview|/history]` (the dialog of p.21-22/p.112-114).
 The middleware is mounted inside the *deployed* preview composition
@@ -372,7 +419,7 @@ boundary drawn honestly?
   session register so the new What-If row appears without navigation. That is exactly
   the mounting surface Help describes (printed p.19-24), and it is witnessed in a real
   Chromium over the managed preview runtime, not only in unit tests:
-  `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v4`
+  `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v5`
   — S1 the source row's **Create Reflection**, S2/S2b the reflection row in the register
   and made genuinely different through the live `PATCH …/p6/activities/…` route, S3 the
   What-If row's **Preview Changes to Project**, S4 the dialog opened over the server grid,
@@ -385,8 +432,12 @@ boundary drawn honestly?
   unticked and enabled, a real click survives the dialog's re-render, the apply closes the
   dialog, and `GET /api/projects/preview-rps-01/p6/baselines` afterwards lists exactly one new
   baseline named `<source> - B<number>` with id `B<number>`, `baseline_type: "USER_SELECTED"`
-  and notes citing the reflection it guards (G57535-02 p.22).
-  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (10 pass records,
+  and notes citing the reflection it guards (G57535-02 p.22), and S9 the refusal of a
+  second merge on that same merged reflection: the row menu opens no dialog, the register's
+  own notice line carries `SCENARIO_ALREADY_MERGED` *and* its sentence, and the source
+  activity's duration, the merge journal and the baseline list are identical before and
+  after the attempt.
+  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (11 pass records,
   0 exceptions, 0 console errors).
 - **What DEC-011 does not claim.** The command bar / toolbar / menu surfaces belong to
   the command bar line (`docs/audit/fix-log-commandbar.md`), and the deployed-Preview

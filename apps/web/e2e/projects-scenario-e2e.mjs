@@ -349,7 +349,7 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v4",
+      contract: "cubi-scenario-register-mount.v5",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
@@ -646,7 +646,7 @@ async function main() {
       return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length };
     });
 
-    await scenario("S8", "the Prior-to-merging baseline box leaves a real baseline in the source project", async () => {
+    const s8 = await scenario("S8", "the Prior-to-merging baseline box leaves a real baseline in the source project", async () => {
       // DEC-008 lets one reflection merge once, and S5 has already merged the first,
       // so the baseline journey needs its own reflection and its own difference.
       await openRowMenu(page, "preview-rps-01");
@@ -772,7 +772,82 @@ async function main() {
       assert(created.baseline_type === "USER_SELECTED", `baseline type: ${JSON.stringify(created.baseline_type)}`);
       assert(String(created.notes ?? "").includes(secondId) && String(created.notes ?? "").includes("p.22"),
         `the baseline must name the reflection it was taken for: ${JSON.stringify(created.notes)}`);
-      return { secondId, staged, baseline: created, namesBefore: before.names, namesAfter: names };
+      return { secondId, staged, baseline: created, editedActivityId: edited.activityId, namesBefore: before.names, namesAfter: names };
+    });
+
+    await scenario("S9", "a merged reflection refuses a second merge, and the page says so in words", async () => {
+      // DEC-008 lets one reflection merge once. The rule is pinned over HTTP by
+      // tests/test_scenario_http_routes.py (a second merge answers SCENARIO_ALREADY_MERGED
+      // rather than re-deriving the diff); what has never been witnessed is what the
+      // register *says* when a user does it. ClientError (apps/web/src/client.ts) carries
+      // code / message_key / available_actions / details and no message, so the server's
+      // own sentence never reached the screen and the notice was a bare code.
+      if (s8.skipped) {
+        return { __skipped: "S8 skipped its merge on this runtime, so there is no merged reflection to re-merge" };
+      }
+      const mergedId = s8.secondId;
+      assert(typeof mergedId === "string" && mergedId, "S8 returned no second reflection id");
+      const activityId = s8.editedActivityId;
+      assert(typeof activityId === "string" && activityId, "S8 returned no edited activity id");
+
+      const readSource = () => page.evaluate(`(async () => {
+        const list = await fetch("/api/projects/preview-rps-01/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        const activity = items.find((item) => item.activity_id === ${JSON.stringify(activityId)});
+        const history = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(mergedId)}) + "/scenario/merge/history").then((r) => r.json());
+        const baselines = await fetch("/api/projects/preview-rps-01/p6/baselines").then((r) => r.json());
+        return {
+          duration: activity?.duration_value ?? null,
+          merges: (history.merges ?? []).map((entry) => ({ outcome: entry.outcome, merge_id: entry.merge_id })),
+          baselineNames: (baselines.baselines ?? []).map((entry) => entry.baseline?.name ?? null),
+        };
+      })()`, { awaitPromise: true });
+
+      const beforeAttempt = await readSource();
+      assert(beforeAttempt.merges.filter((entry) => entry.outcome === "applied").length === 1,
+        `S8 must leave exactly one applied row before S9: ${JSON.stringify(beforeAttempt.merges)}`);
+
+      await closeMenu(page);
+      await openRowMenu(page, mergedId);
+      await clickMenuItem(page, "scenario.preview-changes");
+      // The refusal belongs to the preview door, so no dialog opens and the register's own
+      // notice line carries the sentence. Poll for it instead of sleeping a fixed amount.
+      let shown = null;
+      for (let attempt = 0; attempt < 40 && !shown; attempt += 1) {
+        await sleep(250);
+        const state = await page.evaluate(registerState);
+        if (state.notice && state.notice.state === "error") shown = state.notice;
+      }
+      assert(shown, `no error notice appeared for the second preview: ${JSON.stringify(await page.evaluate(registerState))}`);
+      const dialogOpen = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-scenario-merge-dialog]");
+        return Boolean(dialog && dialog.open);
+      })()`);
+      assert(dialogOpen === false, "a merged reflection must not get a merge dialog");
+      // The stable code stays in the sentence: it is what the journal, the audit event and
+      // the tests name, and a localized reason must not paper over it (DEC-008).
+      assert(shown.text.includes("SCENARIO_ALREADY_MERGED"), `notice lost the stable code: ${shown.text}`);
+      assert(/already been merged/i.test(shown.text), `the refusal is a bare code, not a sentence: ${shown.text}`);
+      assert(/Nothing was written/i.test(shown.text), `the notice must still say nothing was written: ${shown.text}`);
+
+      // "Nothing was written" has to be true rather than claimed: the source keeps the
+      // duration the first merge applied, the journal gains no row for the refused
+      // attempt, and the baseline list is byte-for-byte what S8 left.
+      const afterAttempt = await readSource();
+      assert(String(afterAttempt.duration) === String(beforeAttempt.duration),
+        `the refused preview changed the source activity: ${JSON.stringify(beforeAttempt.duration)} -> ${JSON.stringify(afterAttempt.duration)}`);
+      assert(JSON.stringify(afterAttempt.merges) === JSON.stringify(beforeAttempt.merges),
+        `a refused preview journalled something: ${JSON.stringify(beforeAttempt.merges)} -> ${JSON.stringify(afterAttempt.merges)}`);
+      assert(JSON.stringify(afterAttempt.baselineNames) === JSON.stringify(beforeAttempt.baselineNames),
+        `a refused preview changed the baselines: ${JSON.stringify(beforeAttempt.baselineNames)} -> ${JSON.stringify(afterAttempt.baselineNames)}`);
+      await capture(page, "s9-second-merge-refused");
+      return {
+        notice: shown.text,
+        journalRows: afterAttempt.merges.length,
+        appliedMerges: afterAttempt.merges.filter((entry) => entry.outcome === "applied").length,
+        sourceDuration: afterAttempt.duration,
+        baselineNames: afterAttempt.baselineNames,
+      };
     });
 
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {

@@ -49,6 +49,7 @@ in `ci.yml`.
 | SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1849+16 passed / 0 failed**, `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37; full suite recorded in the SC-05 sections | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2`, re-run on the merged tree at `ca1204c21` (originally `bca217f33`), S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
 | SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **156 passed / 0 failed**; full backend suite **6845 passed, 359 skipped, 0 failed, exit 0** (1:09:16); client-sync 122/122, desktop 23/23, mobile 37/37 — all on the merged tree `ae59d8bc9`/`c995bf15e` | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead ae59d8bc9` after main was merged in: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
 | SC-08 the Prior-to-merging baseline copy witnessed in the page (contract v4) | merged head named below | the v4 journey is e2e-only: no file under `src/` or `apps/web/src/` changes; the gate rows are filled on this branch's own head | **ALL SCENARIOS PASSED** — 10 pass records; **S8** stages one cost row through the product's own `SQLiteP6ResourceAssignmentRepository` (`e2e/stage-cost-currency.py`), ticks the box in the real dialog, applies, and `GET /api/projects/preview-rps-01/p6/baselines` then lists `Riverside Pump Station Upgrade - B1` (`B1`, `USER_SELECTED`, notes citing the guarded reflection and p.22) |
+| SC-09 a second-merge refusal reads as a sentence in the page (contract v5) | merged head named below | apps/web `tsc --noEmit` clean (real exit 0), **1851 + 16 passed / 0 failed**; the two colocated client files **20 passed / 0 failed**; backend rows filled on this head | new **S9** clicks *Preview Changes to Project* on the reflection S8 already merged: no dialog opens, the register's notice carries `SCENARIO_ALREADY_MERGED` **and** its sentence, and the source duration, merge journal and baseline list are identical before and after, so “Nothing was written” is measured. First v5 pass **11 records / 0 fail** on `c995bf15e`; the committed bundle is the same journey re-run on this head |
 
 ## Open rows in this boundary
 
@@ -402,3 +403,83 @@ on a project with no cost rows can only ever meet the refusal. That is DEC-012's
 ("the capture takes the currency from the source's cost rows") expressed in the UI, and this line
 does not widen the dialog on its own — it is recorded here as the open question for DEC-012 rather
 than silently fixed.
+
+
+### SC-09 — a refused merge reads as a sentence in the page (contract v5, 2026-12-09)
+
+**What the unit is.** Not a new capability: the first unit on this line that fixes what the
+user *sees* when the service is right. DEC-008's no-second-merge rule has been pinned over
+HTTP since SC-01 (`tests/test_scenario_http_routes.py`), and the probe had walked
+Create → Preview → Merge → baselines since then, but nothing had ever clicked *Preview
+Changes to Project* on an already-merged reflection. When I did, the register answered
+`Preview Changes failed (SCENARIO_ALREADY_MERGED); nothing was written.` — a code, not an
+explanation.
+
+**Measured root cause (not inferred).** `_scenario_error` in `http/scenario_routes.py`
+builds `{code, message_key, message, detail?}`, so the server does write a sentence —
+`_already_merged` passes "this reflection has already been merged into its source project".
+But `ClientError` in `apps/web/src/client.ts` is typed `code / retryable / message_key /
+available_actions / details` with **no `message` field**, so the sentence is dropped at the
+transport edge and the page can only show the code. `_already_merged` adds
+`status`/`merged_at`/`merged_by` to its detail and no `reason`, unlike
+`SCENARIO_OPTION_INVALID`, `SCENARIO_SELECTION_EMPTY` and the .xer/delete refusals, which do
+carry `reason` — so a `details.reason` fallback alone would still have shown a bare code for
+this refusal.
+
+**The change (dialog convention, no invented UI).** `apps/web/src/scenario-merge-dialog.ts`
+gains four exported reason functions — `alreadyMergedReason`, `nothingToMergeReason`,
+`sourceCheckedOutReason`, `emptySelectionReason` — in the same `*Reason(locale)` shape the
+file already uses for `xerBackupReason`, `afterMergingUnavailableReason` and `readonlyReason`,
+and a `refusalNotice(locale, error)` that puts the **stable code first** and the reason after.
+The code stays because it is what the journal, the audit event and the tests name; the reason
+comes from this table for the codes this line owns and falls back to the server's
+`details.reason` for any other code, with a bare code only when the service sent neither.
+`main.ts` routes its preview refusal through the same function instead of formatting the code
+inline, and keeps its "Nothing was written" clause. No new screen, no new field, no product
+decision.
+
+**Why these four codes.** They are the refusals this repository can actually answer from the
+dialog's own inputs: DEC-008's already-merged, DEC-005/DEC-008's nothing-to-merge, DEC-006's
+checked-out source (Help p.25: "The source project has been checked out"), and DEC-005's empty
+selection. All four strings exist in `src/construction_pm/` today; none was coined here.
+
+**Help v26 citation audit done while writing this (register corrected, docs only).**
+Recomputed against the footer rule in `docs/reference/help/engineering-v26/pages.txt`
+(a printed page ends at its own `Page N of 61` footer; the next page starts with the running
+`Chapter …` header): the Reflection FAQ answers the register cited as p.24 are on printed
+**p.25** — duplicate resources at line 15690, the checkout/Exclusive-mode/super-user
+conditions at 15684-15687, the merge-failure answer at 15694, the hidden scheduling dates at
+15698. The Create-Reflection visibility bullets at 15652 are genuinely p.24, and the merge
+procedure's "need superuser access to the source project" at 15468 is genuinely p.21, which is
+what validates the method. DEC-005, DEC-006, DEC-008 and DEC-009 now cite p.25, and DEC-008's
+Help-evidence line quotes the real sentence instead of paraphrasing it as "review the merge
+log". The same off-by-one sits in `src/construction_pm/scenario_merge.py:343`'s comment; it was
+left alone because a Python file must not move under a running full-suite gate, and it is
+recorded here for the next unit that touches that file.
+
+**A corpus fact that killed a plausible unit.** The v26 corpus never names a *merge log
+screen*: zero matches for "merge log" or "merge report" across all 21 files under
+`docs/reference/help/`, and the only merge-failure artifact Help names is the
+`prmReflectionMerge.log` **file** in the temporary directory (p.25). This repository writes no
+such file (verified: `scenario_merge.py` has no `tempfile`/`gettempdir`/`.log` writer), and the
+journal row is the durable record instead. That deviation is now stated in DEC-008 rather than
+hidden, and no "merge log" page was built for SC-09 because v26 does not describe one.
+
+**Gates on this branch's head.**
+
+| gate | command | result |
+| --- | --- | --- |
+| apps/web typecheck | `npm run typecheck` (`tsc --noEmit`) | clean, **real exit 0** (run without a pipe; the earlier piped run only proved tail's exit) |
+| apps/web suite | `npm test` | **1851 + 16 passed / 0 failed**, real exit 0 — 1849 was SC-07/SC-08's number, so the two added refusal tests are the whole delta |
+| the two colocated dialog/client files | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | **20 passed / 0 failed**, real exit 0 (DEC-011 cited 18 before this unit) — the two added tests are: a refusal reads as a sentence with the stable code in front, and an unnamed code keeps the server's `details.reason` while a reasonless one keeps the code |
+| this line's backend set | scenario + merge + diff + v26 + preview runtime + relationships + production wiring | runs on this head |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | runs on this head |
+| full backend suite | `py -3 -m pytest -q` | runs to its real exit on this head |
+| browser probe (contract v5) | `node e2e/projects-scenario-e2e.mjs` | S9 added; re-run on this head after `npm run build`, because the preview runtime serves built bundles from `apps/web/dist/` and a stale bundle would witness the old notice |
+
+**Sequencing note (so the evidence is not mistaken for a coincidence).** The build + Chromium
+witness was deliberately held until SC-08's full backend suite reached its real exit: the
+preview-runtime tests read `apps/web/dist/**`, so rebuilding under a running gate can produce a
+red that belongs to nobody. The first v5 pass was taken on the stacked tree `c995bf15e`
+(11 pass records, `gitHead c995bf15e`) to prove the assertions are satisfiable; the committed
+bundle is the same journey re-run on this branch's head.
