@@ -32,6 +32,7 @@ from .p6_baseline_activity_repository import P6BaselineActivityRepository
 from .p6_baseline_repository import P6BaselineRepository
 from .p6_baseline_update_api import P6BaselineUpdateAPI
 from .p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from .p6_wbs_master_api import P6WBSMasterAPI
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,13 @@ class EarnedValueReadDependencies:
     earned_value_read_api: P6EarnedValueReadModelAPI
     baseline_repository: P6BaselineRepository
     baseline_activity_repository: P6BaselineActivityRepository
+
+
+@dataclass(frozen=True)
+class WBSReadDependencies:
+    """Everything the WBS tree read tool needs beyond the shared store."""
+
+    wbs_api: P6WBSMasterAPI
 
 
 def _revision(context: AIActionRuntimeContext) -> int:
@@ -482,10 +490,97 @@ def build_baseline_variance_tool(
     )
 
 
+def build_wbs_tree_tool(
+    *,
+    wbs_read: WBSReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a read tool that returns the project's WBS hierarchy.
+
+    The tool delegates to ``P6WBSMasterAPI.list``, which already enforces Limited
+    WBS Read: a caller with a narrowed scope sees only the branches their grant
+    permits. The assistant therefore cannot bypass the authorization boundary.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    wbs_connection = getattr(wbs_read.wbs_api.repository, "connection", None)
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or wbs_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError("AI_ACTION_WBS_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or payload:
+            raise AIActionRuntimeError("AI_ACTION_WBS_PAYLOAD_INVALID")
+        return {}
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        # No preconditions: every project has a WBS (at minimum the root node).
+        pass
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        revision = _revision(context)
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_WBS_TOOL_SCOPE_MISMATCH")
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        nodes = wbs_read.wbs_api.list(scope, auth_context=auth)
+        return {
+            "kind": "wbs_tree",
+            "node_count": len(nodes),
+            "nodes": nodes,
+        }
+
+    return AIActionToolDefinition(
+        tool_name="wbs.tree",
+        action="read",
+        resource_domain="wbs",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the project's Work Breakdown Structure hierarchy: every WBS "
+            "node with its code, name, parent, sequence, status, percent-complete "
+            "technique and milestones. The response respects Limited WBS Read: a "
+            "caller with a narrowed scope sees only the branches their grant "
+            "permits."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {},
+        },
+    )
+
+
 __all__ = [
     "BaselineVarianceReadDependencies",
     "EarnedValueReadDependencies",
+    "WBSReadDependencies",
     "build_baseline_variance_tool",
     "build_evm_summary_tool",
     "build_schedule_critical_path_tool",
+    "build_wbs_tree_tool",
 ]
