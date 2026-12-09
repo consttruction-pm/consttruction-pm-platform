@@ -4,8 +4,9 @@
 - Code commits: `fd770ba60` (window and client contract) + `c949b6d4e` (witnesses, transcripts, CSS migration)
   + `4a75e6cad` (the plan compare-and-set guard and the plan-totals label, with their pins)
 - Combined tree gates: `41ffda19b` (branch + `origin/main` at `b16400972`), then `be038583f` (branch +
-  `origin/main` at `3260d2bf9`), then `80a9ccf4c` (branch + `origin/main` at `2d42e8728`, the tree proposed for
-  merge); the earliest pass sits on `8c3c84d58` (`origin/main` `ccc4eb078`)
+  `origin/main` at `3260d2bf9`), then `80a9ccf4c` (branch + `origin/main` at `2d42e8728`), then `1f73c44a2`
+  (branch + `origin/main` at `62b219836`, the tree proposed for merge); the earliest pass sits on `8c3c84d58`
+  (`origin/main` `ccc4eb078`)
 - Generated on 2026-12-09 on a 2-core / 4-thread host, suites run one at a time
 - Owner policy applied: the CI gates (lint/type-check/tests/witnesses) ran in this environment; GitHub carries the commit and the PR; merge follows local green
 - Scope: **Engineering module only**. Enterprise roles are declared, not implemented.
@@ -203,8 +204,9 @@ Transcripts: `apply-actuals-gates.txt` (sections 1–9, finished `2026-12-09T06:
 `07:11:54Z`), `apply-actuals-combined-tree.txt` (the same gates after the first `origin/main` merge,
 finished `07:30:29Z`), `apply-actuals-final-gates.txt` — sections 1–8 on the tree that carries the three
 fixes, sections 9–16 on the tree that carries `origin/main` at the time, its section 17 summarising the last
-tree — and `apply-actuals-gates-round2.txt` (sections 17–27) and `apply-actuals-gates-round3.txt` (sections
-1–9), round 3 being the last full gate run and the one that describes what is proposed for merge.
+tree — and `apply-actuals-gates-round2.txt` (sections 17–27), `apply-actuals-gates-round3.txt` (sections 1–9)
+and `apply-actuals-gates-round4.txt` (sections 1–9), round 4 being the last full gate run and the one that
+describes what is proposed for merge.
 
 On the branch, before the three fixes:
 
@@ -313,7 +315,8 @@ tree — `origin/main` at `3260d2bf9` merged into the branch as `be038583f`, tra
 
 `main` moved a third time. `origin/main` at `2d42e8728` merged into the branch as `80a9ccf4c`, and the whole
 gate set ran on that tree — transcript `apply-actuals-gates-round3.txt` sections 1–9, closed
-`2026-12-09T12:51:37Z`, every exit 0. This is the tree proposed for merge:
+`2026-12-09T12:51:37Z`, every exit 0. This tree was the merge candidate until `main` moved once more (next
+block), so it is kept as the record of the third pass:
 
 1. what that merge brought: **25 files, +1 779/−220**, seven of them under `src/` or `apps/web/src/` —
    `workspace-command-help.ts`, `workspace-desktop-shell.ts` and its test, `ai_action_resource_tools.py`,
@@ -349,6 +352,40 @@ gate set ran on that tree — transcript `apply-actuals-gates-round3.txt` sectio
    rest was resumed by a second script on the same head after confirming `origin/main` had not moved again, so
    no further merge was needed. Because the two scripts appended to one file concurrently, their blocks landed
    interleaved; the transcript was re-ordered by line pattern afterwards, verbatim, and says so at its foot.
+
+`main` moved a fourth time before the merge could run, so the whole set ran again on that tree — `origin/main`
+at `62b219836` merged into the branch as `1f73c44a2`, transcript `apply-actuals-gates-round4.txt` sections 1–9,
+one writer, closed `2026-12-09T13:19:22Z`, **every exit 0**. This is the tree that gets squashed:
+
+1. what that merge brought: **8 files, +922/−1**, five under `src/` — the calendar-assignment boundary
+   (`p6_calendar_assignment_api.py`), its AI tool (`ai_action_calendar_tools.py`), the registry entry, and the
+   same two composition files as last round (`deployment/production_runtime.py`, `preview/runtime.py`).
+   **Zero** of them a file this unit edits, and the merge reported no conflict; the round-3 conflict
+   resolution in `workspace-desktop-shell.ts` carried through untouched.
+2. the interpreter-load probe now includes main's new module: `apply_actuals_api`, `p6_activity_operations`,
+   `preview.server`, `privilege_gates` and `p6_calendar_assignment_api` all resolve inside this worktree.
+3. the three type-checks: exit **0, 0, 0**.
+4. CUBI-003 against the new `origin/main`: **identical on all seven, differences: 0**.
+5. python: 26 + 13 + 31 + 16 + 93 + 67 + 35 + 35 + 5 + 7 + 6 + 6 + 9 + 9 = **358, exit 0 each**, fourteen
+   suites run one at a time. The registry suite is 5 where it was 4 (main widened it), and the two calendar
+   suites are main's own, run here to prove the combined tree keeps them green.
+6. the family's web files: exit **0** on all eight, **16 + 13 + 7 + 16 + 8 + 72 + 16 + 11 = 159**, 0 failed,
+   0 cancelled, 0 skipped.
+7. all three witnesses: live witness exit **0** (908 lines, 13 blocks, 33 523 body bytes, 0 red lines,
+   `apply-actuals-live-witness-round4.txt`) with the unchanged stored `content_sha256`
+   `48957081d513f84b…ff464a` and `plan equals the stored row: True`; web witness exit **0** with
+   **90 PASS / 0 FAIL** (`apply-actuals-web-witness-round4.txt`); socket witness exit **0** against a fresh
+   preview on 127.0.0.1:4186 with its own gitignored database (`apply-actuals-socket-witness-round4.txt`) —
+   steps 7/7b/7c `409 APPLY_ACTUALS_SETTINGS_STALE / 200 / 400 APPLY_ACTUALS_SETTINGS_REVISION_INVALID`,
+   step 19 banks `run_id=aa-94578f776cb61d0b6db8295c` moving `2026-10-12 → 2026-10-31` to settings revision 2,
+   the register answers `count=1` and contains that run, listed hash `c9352caf453ed844` equals the receipt hash,
+   11 activities read differently, plan-vs-rows **8 agree / 0 drift**, repeat window refused
+   `400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD`.
+8. `npm test`: exit **0** (0 `npm ERR`, 0 `not ok` in 1 945 lines), **1 887 / 1 887 pass / 0 fail / 0
+   cancelled / 0 skipped**, `preview-server.test.mjs` **16/16**.
+9. the progress watcher announced sections 5 and 6 before the file contained them, so nothing here rests on it:
+   every number above was read out of the transcript after the driver printed `ROUND4_COMPLETE non-zero=0`, and
+   the transcript's own section 9 confirms the head did not move during the run.
 
 The earlier combined pass, kept for the record — `8c3c84d58`, branch + `origin/main` `ccc4eb078`, 14 commits
 main had added — `apply-actuals-combined-tree.txt`, finished `2026-12-09T07:30:29Z`, every section green:
