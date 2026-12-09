@@ -104,6 +104,17 @@ async function openLevelResources(page, via = "rail") {
   // The host loads the catalogue asynchronously and re-renders the dialog with
   // the priority editor once it arrives; wait for that second render.
   await page.waitForSelector(`${dialogSelector} [data-lr-priority-select] option`, "leveling priority options", 15000);
+  // The catalogue load keeps `busy` set until it lands, and Run stays disabled
+  // while busy, so wait for the enabled control rather than a fixed sleep: on a
+  // loaded machine a 250ms nap reads a dialog that is still settling.
+  for (let waited = 0; waited < 20000; waited += 250) {
+    const ready = await page.evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(dialogSelector)} + ' [name="levelResourcesAction"][value="run"]');
+      return Boolean(button) && !button.disabled;
+    })()`);
+    if (ready) return;
+    await sleep(250);
+  }
   await sleep(250);
 }
 
@@ -196,6 +207,32 @@ async function setPriority(page, field, order) {
   assert(added === "added", `priority add: ${added}`);
 }
 
+async function closeDialog(page) {
+  // Closing is not instantaneous from the host's point of view: an action that
+  // is still in flight (S4's reload) reopens the dialog through
+  // main.ts's reopen path when it lands, so the surface must be closed until it
+  // stays closed rather than closed once and hoped for.
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const state = await dialogState(page);
+    if (!state.open) {
+      // Only settled when it stays closed: a reload still in flight reopens the
+      // surface when it lands, which is the behaviour this helper waits out.
+      await sleep(400);
+      if (!(await dialogState(page)).open) return true;
+      continue;
+    }
+    await page.evaluate(`(() => {
+      const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+      if (!dialog) return;
+      const cancel = dialog.querySelector("[data-dialog-cancel]");
+      if (cancel) cancel.click();
+      else dialog.close();
+    })()`);
+    await sleep(200);
+  }
+  return false;
+}
+
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
@@ -281,7 +318,7 @@ async function main() {
       assert(state.resources.length >= 1, "resource list is empty");
       assert(!state.runDisabled, "Run must be enabled once the catalogue loads");
       await capture(page, "s1-dialog");
-      await page.evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.close()`);
+      await closeDialog(page);
       await sleep(250);
       return { enabled, disabled, resources: state.resources.length, source: state.source };
     });
@@ -290,7 +327,7 @@ async function main() {
       await openLevelResources(page, "rail");
       const state = await dialogState(page);
       assert(state.open, "dialog did not open from the rail");
-      await page.evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.close()`);
+      await closeDialog(page);
       await sleep(250);
       return {};
     });
@@ -337,7 +374,7 @@ async function main() {
     await scenario("S5", "Help's <Shift>+<F9> chord opens the dialog (ENG-KEY-K133)", async () => {
       // S4 leaves the dialog open on the stored controls, so the scenario starts
       // by closing the surface: the chord has to raise it from nothing.
-      await page.evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.close()`);
+      await closeDialog(page);
       await sleep(400);
       const before = await dialogState(page);
       assert(!before.open, "the dialog was already open before the chord");
@@ -351,7 +388,7 @@ async function main() {
       const readsAfter = apiCalls.filter((call) => call.url.includes("/p6/level-resources") && call.kind === "request").length;
       assert(readsAfter > readsBefore, `the chord never reached the host's catalogue read (${readsBefore} -> ${readsAfter})`);
       await capture(page, "s5-shift-f9");
-      await page.evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.close()`);
+      await closeDialog(page);
       await sleep(250);
       return { catalogueReadsBefore: readsBefore, catalogueReadsAfter: readsAfter, title: state.title };
     });
