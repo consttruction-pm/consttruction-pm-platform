@@ -250,6 +250,34 @@ async function focusDialogChrome(page) {
   assert(focused !== "no dialog" && focused !== "no scope control", `dialog focus: ${focused}`);
 }
 
+/**
+ * Watch what the shell itself does with a bare letter. A document-level listener registered after
+ * the shell's reports `event.defaultPrevented` as the shell left it, so `prevented: true` means the
+ * scope resolver matched the letter and dispatched a command (the fault would then be downstream),
+ * while `prevented: false` means the letter never reached a command at all. `target` is the element
+ * the key landed on, which is what the resolver's typing guard reads.
+ */
+async function installKeyProbe(page) {
+  await page.evaluate(`(() => {
+    window.__keyProbe = [];
+    document.addEventListener("keydown", (event) => {
+      const node = event.target;
+      window.__keyProbe.push({
+        key: event.key,
+        prevented: event.defaultPrevented,
+        target: ((node && node.tagName) || "none")
+          + (node && node.dataset && node.dataset.summarizeScope ? ":" + node.dataset.summarizeScope : ""),
+        active: (document.activeElement && document.activeElement.tagName) || "none",
+      });
+    });
+    return "installed";
+  })()`);
+}
+
+async function readKeyProbe(page) {
+  return page.evaluate(`(() => window.__keyProbe || [])()`);
+}
+
 async function openDialogByChord(page, letters) {
   // A modal dialog owns focus while it is open, so the Tools trigger cannot be focused - and
   // Alt+T would not reach the shell - as long as a dialog raised by an earlier scenario is still
@@ -426,14 +454,16 @@ async function main() {
       })()`);
       assert(primed === "all_projects", `priming the scope with the pointer: ${primed}`);
       await sleep(300);
+      await installKeyProbe(page);
       await focusDialogChrome(page);
       await pressKey(page, KEY.o);
       const state = await waitSettled(page);
+      const keys = await readKeyProbe(page);
       const checked = state.scopes.filter((scope) => scope.checked).map((scope) => scope.scope);
-      assert(checked.join() === "open_projects", `the O letter left scope ${JSON.stringify(checked)}`);
+      assert(checked.join() === "open_projects", `the O letter left scope ${JSON.stringify(checked)} | keydown ${JSON.stringify(keys)}`);
       assert(!state.runError, `selecting the scope reported ${state.runError}`);
       await capture(page, "s4-open-projects");
-      return { scopes: state.scopes };
+      return { scopes: state.scopes, keys };
     });
 
     await scenario("S5", "Alt-T, Z, A selects All Projects (ENG-KEY-K091)", async () => {

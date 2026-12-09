@@ -1847,6 +1847,10 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // render would revive a subject the user has already switched away from.
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    // Summarize's scope pair mirrors the dialog's own draft, not a typed value: the fly-out command
+    // and Help's third letter (Alt-T, Z, O / A) move it, and a render that follows such a command
+    // would otherwise restore the choice the DOM still held over the one the key just made.
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1867,6 +1871,7 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
