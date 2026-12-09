@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import time
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -34,8 +35,10 @@ from ..ai_action_activity_tools import (
 )
 from ..ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceAssignmentDependencies,
+    WBSReadDependencies,
     build_ai_action_tools,
 )
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
@@ -485,6 +488,12 @@ class PostgresProjectCheckoutLease:
         return str(holder)
 
 
+# Marks which connection budget a pooled object was charged to: "pooled" counts
+# against ``max_size``, "overflow" is a burst connection released with its
+# request. Attribute-based so a fake connection works in tests.
+_POOL_SLOT_ATTRIBUTE = "_cubi_pool_slot"
+
+
 class PostgresConnectionPool:
     """Small, bounded pool. Vercel reuses a warm instance across requests.
 
@@ -503,6 +512,20 @@ class PostgresConnectionPool:
     # One round trip on a reused connection is far cheaper than a 503, and a
     # fresh connection pays it only once.
     _VALIDATION_SQL = "SELECT 1"
+    # A Vercel instance receives the browser's parallel report fan-out as
+    # simultaneous requests. Without a budget, every request past ``max_size``
+    # opened its own server connection, so one warm instance could hold dozens
+    # and the fleet could push PostgreSQL past ``max_connections``. New
+    # connections are then refused (SQLSTATE 53300/08004) while already-open
+    # ones keep working — the signature of the 08:32-08:37Z production window,
+    # where 15 requests failed inside nine seconds on an instance that had
+    # served 210 successfully. The pool therefore waits briefly for a peer
+    # request to release a connection before it opens a counted overflow one.
+    _OVERFLOW_BUDGET_FACTOR = 1
+    # Long enough for a report query to finish, short enough that the damping
+    # never approaches the platform's request budget.
+    _SLOT_WAIT_SECONDS = 0.4
+    _SLOT_POLL_SECONDS = 0.01
 
     def __init__(
         self, dsn: str, *, max_size: int, connect_timeout: int, schema: str = ""
@@ -514,6 +537,23 @@ class PostgresConnectionPool:
         self._lock = threading.Lock()
         self._idle: list[Any] = []
         self._created = 0
+        # Every connection this process still holds, pooled or overflow.
+        # ``_created`` only counts the pooled budget; the overflow branch used
+        # to be untracked, so the pool could not state how many server
+        # connections it was responsible for.
+        self._live = 0
+        self._overflow_budget = max(1, max_size) * self._OVERFLOW_BUDGET_FACTOR
+
+    def stats(self) -> dict[str, int]:
+        """Connection counters for the failure log; never a credential."""
+
+        with self._lock:
+            return {
+                "max": self._max_size,
+                "pooled": self._created,
+                "live": self._live,
+                "idle": len(self._idle),
+            }
 
     def _connect(self) -> Any:
         import psycopg
@@ -532,6 +572,28 @@ class PostgresConnectionPool:
             # server-side prepared statements.
             prepare_threshold=None,
         )
+
+    def _open(self, slot: str) -> Any:
+        """Create a connection and tag which budget it was charged to."""
+
+        connection = self._connect()
+        try:
+            setattr(connection, _POOL_SLOT_ATTRIBUTE, slot)
+        except Exception:  # pragma: no cover - exotic connection objects
+            pass
+        return connection
+
+    @staticmethod
+    def _slot(connection: Any) -> str:
+        # Untagged connections are the pool's own budget: an idle connection can
+        # only have come from a pooled slot.
+        return str(getattr(connection, _POOL_SLOT_ATTRIBUTE, "pooled"))
+
+    def _forget(self, connection: Any) -> None:
+        with self._lock:
+            self._live = max(0, self._live - 1)
+            if self._slot(connection) == "pooled":
+                self._created = max(0, self._created - 1)
 
     @classmethod
     def _is_usable(cls, connection: Any) -> bool:
@@ -558,50 +620,72 @@ class PostgresConnectionPool:
     def acquire(self) -> Any:
         # The liveness probe is network I/O, so it runs outside the pool lock:
         # a hung peer must not serialize unrelated requests.
+        deadline = time.monotonic() + self._SLOT_WAIT_SECONDS
         while True:
             spawn = False
+            overflow = False
             with self._lock:
                 connection = self._idle.pop() if self._idle else None
                 if connection is None and self._created < self._max_size:
                     self._created += 1
+                    self._live += 1
                     spawn = True
+                elif connection is None and self._live - self._created < self._overflow_budget:
+                    self._live += 1
+                    overflow = True
             if connection is not None:
                 if self._is_usable(connection):
                     return connection
                 # The peer closed this socket while it sat idle: drop it and
                 # free its slot so the request gets a live connection.
                 self._close_quietly(connection)
-                with self._lock:
-                    self._created = max(0, self._created - 1)
+                self._forget(connection)
                 continue
-            if spawn:
+            if spawn or overflow:
                 try:
-                    return self._connect()
+                    return self._open("pooled" if spawn else "overflow")
                 except Exception:
                     with self._lock:
-                        self._created -= 1
+                        self._live = max(0, self._live - 1)
+                        if spawn:
+                            self._created = max(0, self._created - 1)
                     raise
-            # The pool is bounded by the number of concurrent requests the
-            # platform sends to one instance; a cold fallback keeps the request
-            # from failing.
-            return self._connect()
+            # The pool and its overflow budget are checked out. Opening another
+            # server connection here would add to the very pressure that caused
+            # the outage, so wait briefly for a peer request to release one.
+            if time.monotonic() >= deadline:
+                # Past the wait, a cold connection still beats a 503: never
+                # fail a request purely because the budget is busy.
+                with self._lock:
+                    self._live += 1
+                try:
+                    return self._open("overflow")
+                except Exception:
+                    with self._lock:
+                        self._live = max(0, self._live - 1)
+                    raise
+            time.sleep(self._SLOT_POLL_SECONDS)
 
     def release(self, connection: Any, *, healthy: bool) -> None:
         try:
             if not healthy or getattr(connection, "closed", False):
                 connection.close()
-                with self._lock:
-                    self._created = max(0, self._created - 1)
+                self._forget(connection)
                 return
             if getattr(connection, "info", None) is not None and connection.info.transaction_status.name != "IDLE":
                 connection.rollback()
             with self._lock:
-                if len(self._idle) < self._max_size:
+                if (
+                    self._slot(connection) == "pooled"
+                    and len(self._idle) < self._max_size
+                ):
                     self._idle.append(connection)
                     return
+            # An overflow connection ends with the request that borrowed it:
+            # parking it would keep a server connection slot open that the
+            # pooled budget already counts.
             connection.close()
-            with self._lock:
-                self._created = max(0, self._created - 1)
+            self._forget(connection)
         except Exception:  # pragma: no cover - release must never raise
             try:
                 connection.close()
@@ -611,6 +695,8 @@ class PostgresConnectionPool:
     def close_all(self) -> None:
         with self._lock:
             idle, self._idle = self._idle, []
+            self._created = max(0, self._created - len(idle))
+            self._live = max(0, self._live - len(idle))
         for connection in idle:
             try:
                 connection.close()
@@ -663,8 +749,164 @@ class PostgresAIPermissionAdapter:
         return False
 
 
+# SQLSTATE families that mean "the connection failed", not "the request
+# failed": 08xxx connection exception, 53300 too_many_connections,
+# 57P01/57P02/57P03 server shutdown, crash or "cannot connect now", and
+# 58000/58030 operator-triggered system failure with an unknown outcome. Only
+# these are retried, so a constraint or authorization error never runs twice.
+_TRANSIENT_SQLSTATE_PREFIX = "08"
+_TRANSIENT_SQLSTATES = frozenset({"53300", "57P01", "57P02", "57P03", "58000", "58030"})
+_TRANSIENT_ERROR_NAMES = frozenset({"OperationalError", "InterfaceError"})
+_IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_PSYCOPG_TRANSIENT_TYPES: tuple[type, ...] | None = None
+
+
+def _psycopg_transient_types() -> tuple[type, ...]:
+    """``psycopg.OperationalError``/``InterfaceError`` without importing psycopg early.
+
+    psycopg raises these for a connect timeout or a peer close with no SQLSTATE
+    at all, so the class is the only discriminator in that case.
+    """
+
+    global _PSYCOPG_TRANSIENT_TYPES
+    if _PSYCOPG_TRANSIENT_TYPES is None:
+        types: list[type] = []
+        try:
+            import psycopg
+
+            for name in ("OperationalError", "InterfaceError"):
+                candidate = getattr(psycopg, name, None)
+                if isinstance(candidate, type):
+                    types.append(candidate)
+        except Exception:  # pragma: no cover - psycopg is a deployment dependency
+            types = []
+        _PSYCOPG_TRANSIENT_TYPES = tuple(types)
+    return _PSYCOPG_TRANSIENT_TYPES
+
+
+def _error_chain(error: BaseException, *, depth: int = 4) -> list[BaseException]:
+    """``error`` plus its causes, bounded and cycle-safe."""
+
+    chain: list[BaseException] = []
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and len(chain) < depth and id(current) not in seen:
+        seen.add(id(current))
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    return chain
+
+
+def _sqlstate(error: BaseException) -> str:
+    for attribute in ("sqlstate", "pgcode"):
+        value = getattr(error, attribute, "")
+        if value:
+            return str(value)
+    return ""
+
+
+# A connection-time failure never carries a SQLSTATE object: libpq raises it from
+# ``PQerrorMessage`` with no PGresult behind it, which is precisely why the
+# 08:32Z production window could be counted but not attributed. These fixed
+# PostgreSQL/libpq phrases map such a message back onto its documented SQLSTATE
+# plus a short reason token. Only the constant is logged — never the message,
+# which embeds the database host, port and user.
+_CONNECT_MESSAGE_TOKENS: tuple[tuple[str, str], ...] = (
+    # Verbatim PostgreSQL 16 wording, reproduced against a local cluster with
+    # ``CREATE ROLE … CONNECTION LIMIT 2``: FATAL: too many connections for role.
+    ("too many connections for role", "53300:role-connection-limit"),
+    ("too many connections for database", "53300:database-connection-limit"),
+    ("sorry, too many clients already", "53300:server-connection-limit"),
+    ("remaining connection slots are reserved", "53300:connection-slots-reserved"),
+    ("the database system is starting up", "57P03:server-starting"),
+    ("the database system is in recovery mode", "57P03:server-recovering"),
+    ("the database system is shutting down", "57P01:server-shutting-down"),
+    (
+        "terminating connection due to administrator command",
+        "57P01:backend-terminated",
+    ),
+    (
+        "terminating connection due to idle-in-transaction timeout",
+        "57P01:idle-in-transaction-timeout",
+    ),
+    ("server closed the connection unexpectedly", "08006:peer-closed"),
+    ("could not receive data from server", "08006:read-interrupted"),
+    ("could not send data to server", "08006:write-interrupted"),
+    ("password authentication failed", "28P01:authentication-failed"),
+    ("connection refused", "08001:connect-refused"),
+    ("connection timed out", "08001:connect-timeout"),
+    ("timeout expired", "08001:connect-timeout"),
+    ("no route to host", "08001:no-route-to-host"),
+    ("network is unreachable", "08001:network-unreachable"),
+    ("could not translate host name", "08001:host-name-unresolved"),
+    ("could not create socket", "08001:socket-creation-failed"),
+)
+
+
+def _refusal_token(error: BaseException) -> str:
+    """Recover ``SQLSTATE:reason`` from a connection message, leaking nothing."""
+
+    try:
+        text = str(error).lower()[:400]
+    except Exception:  # pragma: no cover - a broken __str__ must not mask the error
+        return ""
+    if not text:
+        return ""
+    if "does not exist" in text:
+        if "database" in text:
+            return "3D000:database-unknown"
+        if "role" in text or "user" in text:
+            return "28000:role-unknown"
+    for needle, token in _CONNECT_MESSAGE_TOKENS:
+        if needle in text:
+            return token
+    return ""
+
+
+def _is_transient_connection_error(error: BaseException) -> bool:
+    for item in _error_chain(error):
+        code = (_sqlstate(item) or _refusal_token(item)).split(":", 1)[0]
+        if code:
+            # The first exception that states a SQLSTATE decides: a 23505 on top
+            # of an older socket error is a data failure and must not replay,
+            # while 08xxx/53300/57P0x is the connection itself. A recovered
+            # authentication or unknown-database code is configuration, so it is
+            # never replayed either.
+            return code.startswith(_TRANSIENT_SQLSTATE_PREFIX) or code in _TRANSIENT_SQLSTATES
+        if (
+            type(item).__name__ in _TRANSIENT_ERROR_NAMES
+            or isinstance(item, _psycopg_transient_types())
+        ):
+            # psycopg reports a connect timeout or a peer close without a
+            # SQLSTATE; the class is the safe discriminator then.
+            return True
+        # An unclassified wrapper carries no information; its cause might.
+    return False
+
+
+def _error_signature(error: BaseException) -> str:
+    """Class names and SQLSTATEs only — never the message.
+
+    A psycopg connection failure embeds the database host, port and user in its
+    message, so the message cannot reach a log line. The SQLSTATE alone already
+    attributes the outage: ``53300`` is a connection ceiling, ``08006`` a socket
+    closed mid-request, ``57P01`` a server restart. A connect-time failure states
+    no SQLSTATE at all, so its reason token is recovered from the fixed message
+    patterns above and the signature reads ``53300:role-connection-limit``.
+    """
+
+    parts = []
+    for item in _error_chain(error):
+        state = _sqlstate(item) or _refusal_token(item)
+        parts.append(f"{type(item).__name__}:{state}" if state else type(item).__name__)
+    return "|".join(parts)
+
+
 class ProductionRuntime:
     """Composed WSGI application plus its request-scoped connection boundary."""
+
+    # A request that lost its connection is retried once after this pause.
+    _RETRY_BACKOFF_SECONDS = 0.25
 
     def __init__(self, settings: ProductionSettings) -> None:
         self.settings = settings
@@ -996,6 +1238,12 @@ class ProductionRuntime:
             calculation_context_repository=calculation_context_repository,
             leveling_input_resolver=resource_leveling_input_resolver,
         )
+        # One newest-snapshot projection shared by the workspace read, baseline
+        # capture and the assistant's read tools, so no consumer re-resolves the
+        # published snapshot on its own.
+        published_schedule_facts = PublishedScheduleFactsProvider(
+            snapshot_repository, schedule_query_provider
+        )
         # Durable rescheduling jobs and their immutable results. The same
         # PostgreSQL rows back submit/status/result/cancel and the worker tick;
         # the job lifecycle stays one authoritative engine, never a second
@@ -1029,11 +1277,7 @@ class ProductionRuntime:
             activity_repository,
             resource_assignment_repository,
             expense_repository,
-            PublishedScheduleCaptureSource(
-                PublishedScheduleFactsProvider(
-                    snapshot_repository, schedule_query_provider
-                )
-            ),
+            PublishedScheduleCaptureSource(published_schedule_facts),
             transaction_manager,
         )
         baseline_capture_api = P6BaselineCaptureAPI(baseline_capture_service, policy)
@@ -1101,9 +1345,7 @@ class ProductionRuntime:
             field_service=field_service,
             layout_repository=layout_repository,
             formula_column_service=formula_column_service,
-            schedule_facts_provider=PublishedScheduleFactsProvider(
-                snapshot_repository, schedule_query_provider
-            ),
+            schedule_facts_provider=published_schedule_facts,
             wbs_repository=wbs_repository,
             relationship_repository=relationship_repository,
         )
@@ -1201,6 +1443,13 @@ class ProductionRuntime:
             earned_value_service,
             policy,
         )
+        wbs_api = P6WBSMasterAPI(
+            wbs_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        )
 
         # Workbench decision studio: the canonical proposal runtime over the
         # durable store. Tables come from the migration registry, so the store
@@ -1256,6 +1505,13 @@ class ProductionRuntime:
                     baseline_repository=baseline_repository,
                     baseline_activity_repository=baseline_activity_repository,
                 ),
+                schedule_facts=published_schedule_facts,
+                baseline_variance=BaselineVarianceReadDependencies(
+                    baseline_update_api=p6_baseline_update_api,
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
+                ),
+                wbs_read=WBSReadDependencies(wbs_api=wbs_api),
             ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,
@@ -1273,13 +1529,6 @@ class ProductionRuntime:
         # writes, so an export is a stored query and an import round-trips
         # through the identical application services. Without this API the
         # router answers ROUTE_NOT_FOUND for every /exchange route.
-        wbs_api = P6WBSMasterAPI(
-            wbs_repository,
-            policy,
-            checkout_lease=checkout_lease,
-            id_lengths=id_lengths_policy,
-            data_limits=data_limits_policy,
-        )
         exchange_api = ExchangeAPI(
             ExchangeService(
                 PostgresExchangeStore(connection),
@@ -1756,7 +2005,8 @@ class ProductionRuntime:
             self._initialize()
         except Exception as error:  # noqa: BLE001 - health boundary must fail closed
             print(
-                f"cubi: readiness initialization failed ({type(error).__name__})",
+                f"cubi: readiness initialization failed "
+                f"({type(error).__name__}) signature={_error_signature(error)}",
                 file=sys.stderr,
             )
             return {
@@ -1766,13 +2016,27 @@ class ProductionRuntime:
             }
         try:
             connection = self.pool.acquire()
-        except Exception:
+        except Exception as error:
+            # Silent not_ready made the 08:32-08:37Z window unattributable from
+            # the logs: readiness was failing for the same connection reason as
+            # the API, and nothing said so.
+            print(
+                f"cubi: readiness acquire failed "
+                f"({type(error).__name__}) signature={_error_signature(error)} "
+                f"stats={self.pool.stats()}",
+                file=sys.stderr,
+            )
             return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
         try:
             row = connection.execute("SELECT 1").fetchone()
             connection.rollback()
             healthy = bool(row and row[0] == 1)
-        except Exception:
+        except Exception as error:
+            print(
+                f"cubi: readiness probe failed "
+                f"({type(error).__name__}) signature={_error_signature(error)}",
+                file=sys.stderr,
+            )
             self.pool.release(connection, healthy=False)
             return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
         self.pool.release(connection, healthy=True)
@@ -1810,30 +2074,86 @@ class ProductionRuntime:
             RequestConnection._current.reset(token)
             self.pool.release(connection, healthy=healthy)
 
+    def _log_request_failure(
+        self,
+        error: BaseException,
+        *,
+        method: str,
+        path: str,
+        attempt: int,
+        retried: bool,
+    ) -> None:
+        """One secret-free line that is enough to attribute the outage.
+
+        The boundary used to print only the exception class, so the 08:32-08:37Z
+        window could be described but not attributed: a connection ceiling and a
+        reaped socket both look like ``OperationalError``. The SQLSTATE and the
+        pool counters separate them, and the query string is deliberately absent
+        because it can carry a token.
+        """
+
+        try:
+            stats = self.pool.stats()
+            counters = (
+                f" live={stats['live']} pooled={stats['pooled']}"
+                f" idle={stats['idle']} max={stats['max']}"
+            )
+        except Exception:  # pragma: no cover - diagnostics never mask the error
+            counters = ""
+        print(
+            f"cubi: request failed ({type(error).__name__})"
+            f" signature={_error_signature(error)}"
+            f" method={method} path={path}"
+            f" attempt={attempt}{' retry=1' if retried else ' retry=0'}"
+            f"{counters}",
+            file=sys.stderr,
+        )
+
     def __call__(self, environ: dict[str, object], start_response: Any) -> Any:
         if _is_health_probe(environ):
             # Liveness is process-only and readiness performs its own probe; a
             # database outage must never turn either endpoint into a 500.
             return self.web_app(environ, start_response)
-        try:
-            with self._request():
-                return self.web_app(environ, start_response)
-        except Exception as error:  # noqa: BLE001 - boundary: never leak details
-            print(
-                f"cubi: request failed ({type(error).__name__})",
-                file=sys.stderr,
-            )
-            body = b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}'
-            start_response(
-                "503 Service Unavailable",
-                [
-                    ("Content-Type", "application/json; charset=utf-8"),
-                    ("Content-Length", str(len(body))),
-                    ("Cache-Control", "no-store"),
-                    ("X-Content-Type-Options", "nosniff"),
-                ],
-            )
-            return [body]
+        method = str(environ.get("REQUEST_METHOD", "GET") or "GET").upper()
+        path = str(environ.get("PATH_INFO", "/") or "/")
+        attempts = 2 if method in _IDEMPOTENT_METHODS else 1
+        for attempt in range(1, attempts + 1):
+            started = {"response": False}
+
+            def tracked_start_response(
+                status: str, headers: Any, *args: Any, _real: Any = start_response
+            ) -> Any:
+                # Once headers are on the wire the request cannot be replayed.
+                started["response"] = True
+                return _real(status, headers, *args)
+
+            try:
+                with self._request():
+                    return self.web_app(environ, tracked_start_response)
+            except Exception as error:  # noqa: BLE001 - boundary: never leak details
+                retry = (
+                    attempt < attempts
+                    and not started["response"]
+                    and _is_transient_connection_error(error)
+                )
+                self._log_request_failure(
+                    error, method=method, path=path, attempt=attempt, retried=retry
+                )
+                if retry:
+                    time.sleep(self._RETRY_BACKOFF_SECONDS)
+                    continue
+                body = b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}'
+                start_response(
+                    "503 Service Unavailable",
+                    [
+                        ("Content-Type", "application/json; charset=utf-8"),
+                        ("Content-Length", str(len(body))),
+                        ("Cache-Control", "no-store"),
+                        ("X-Content-Type-Options", "nosniff"),
+                    ],
+                )
+                return [body]
+        raise AssertionError("unreachable: the loop always returns or continues")
 
     def close(self) -> None:
         self.pool.close_all()
