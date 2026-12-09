@@ -18,7 +18,7 @@ import { createWorkspaceState, setP6Presentation, withActivities, withRelationsh
 import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
 import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
-import type { ScenarioMenuState } from "./scenario-api.js";
+import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 
 type RenderContainer = {
@@ -3990,3 +3990,67 @@ test("right-clicking a register row asks the service for that row's answer", () 
   assert.deepEqual(probed, ["p-src"]);
 });
 
+
+/**
+ * p.24's Source Project field as the register paints it (SC-13): the source's Project ID,
+ * read-only, on the reflection's row. The assertions read the table the browser would
+ * show rather than a second copy of the rule, and they count the header against the body so
+ * a column cannot arrive in one and not the other.
+ */
+function registerHtml(
+  links: Record<string, ScenarioSourceLink>,
+  locale: "en" | "fa" = "en",
+): string {
+  const state = {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-1", revision: 3 }, locale),
+    activeMenu: "project" as const,
+  };
+  const listed: ProjectSummary[] = [
+    { project_id: "p-1", tenant_id: "tenant-1", name: "Reflection North", revision: 3 },
+    { project_id: "p-2", tenant_id: "tenant-1", name: "Depot", revision: 2 },
+  ];
+  const container = { innerHTML: "", querySelectorAll: () => [], addEventListener: () => {} };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    projects: listed,
+    scenarioSourceLink: (projectId) => links[projectId],
+  });
+  const html = container.innerHTML;
+  const start = html.indexOf("cp-project-register-table");
+  const end = html.indexOf("</table>", start);
+  return html.slice(start, end);
+}
+
+test("the register paints the Source Project field as a read-only label", () => {
+  const table = registerHtml({
+    "p-1": {
+      project_id: "p-1",
+      source_project_id: "p-0",
+      source_revision: 7,
+      status: "open",
+      created_at: "2026-12-08T00:00:00+00:00",
+    },
+  });
+
+  assert.match(table, /<th>Source Project<\/th>/);
+  assert.match(table, /<code data-project-source-link="p-1">p-0<\/code>/);
+  // A row the service did not name gets an empty field, not a guess and not its own id.
+  assert.match(table, /data-project-source-link-empty="p-2"/);
+
+  const headerCells = (table.match(/<th>/g) ?? []).length;
+  const bodyStart = table.indexOf("<tbody>");
+  const firstRow = table.slice(bodyStart, table.indexOf("</tr>", bodyStart));
+  const bodyCells = (firstRow.match(/<td/g) ?? []).length;
+  assert.equal(headerCells, 9, "the header gained a column the body does not have");
+  assert.equal(bodyCells, headerCells, "the row gained a cell the header does not name");
+
+  const cell = table.slice(table.indexOf('data-project-source-link="p-1"'));
+  const cellHtml = cell.slice(0, cell.indexOf("</td>"));
+  // p.24: "Note that this field is read-only." No control may appear inside it, and no
+  // handler may be wired to it (DEC-014: the link is written by create and by the merge).
+  assert.doesNotMatch(cellHtml, /<input|<select|<button|<textarea|contenteditable|data-project-source-set/);
+});
+
+test("the Source Project column is named in both register languages", () => {
+  assert.match(registerHtml({}), /<th>Source Project<\/th>/);
+  assert.match(registerHtml({}, "fa"), /<th>پروژهٔ مبدأ<\/th>/);
+});

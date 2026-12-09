@@ -6,7 +6,11 @@ dialog when the source holds baselines) and *Merge Reflection into Source Projec
 which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
 p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
 the create/list routes for the source project, and the grid, the apply and the merge
-log for the reflection.
+log for the reflection. The one route that is not about a single project —
+``/api/scenario/source-links``, the Projects register's Source Project column
+(printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+one project id to hang a path on. Both shapes share this module's session
+resolution, so neither can be reached without the cookie.
 
 Like :mod:`construction_pm.knowledge.http_routes`, it is a middleware in front of
 the lifecycle application rather than an edit to the shared route table: it answers
@@ -25,7 +29,7 @@ import json
 from datetime import datetime, timezone
 from http.cookies import SimpleCookie
 from typing import Any, Callable, Mapping
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
 from construction_pm.application.project_lifecycle import SessionError
 from construction_pm.scenario_api import ScenarioError
@@ -147,6 +151,10 @@ class ScenarioHttpMiddleware:
     @staticmethod
     def _owns(path: str) -> bool:
         parts = [part for part in path.split("?")[0].strip("/").split("/") if part]
+        if parts[:2] == ["api", "scenario"]:
+            # The register-wide reads are named here rather than under a project id,
+            # because the column answers a page of rows at once (p.24).
+            return len(parts) == 3 and parts[2] == "source-links"
         return (
             len(parts) >= 4
             and parts[0] == "api"
@@ -166,6 +174,18 @@ class ScenarioHttpMiddleware:
         # session never reaches a scenario service call.
         self._lifecycle.get_session(session_id, now=self._clock.now())  # type: ignore[attr-defined]
         parts = [unquote(part) for part in path.split("?")[0].strip("/").split("/") if part]
+        if parts[1] == "scenario":
+            # GET /api/scenario/source-links?projects=a,b,c — the register's Source
+            # Project column (p.24). A pure read like menu-state: nothing is audited,
+            # and the link is carried exactly as the repository stores it (DEC-014).
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            return _json(
+                200,
+                self._scenarios.source_links(  # type: ignore[attr-defined]
+                    session_id, _query_project_ids(environ)
+                ),
+            )
         project_id = parts[2]
         tail = parts[4:]
 
@@ -306,6 +326,24 @@ class ScenarioHttpMiddleware:
             return None
         morsel = jar.get(_SESSION_COOKIE)
         return None if morsel is None else morsel.value
+
+
+def _query_project_ids(environ: Mapping[str, object]) -> tuple[str, ...]:
+    """The rows the register is asking about: ``?projects=a,b`` or repeated keys.
+
+    Order is kept and duplicates dropped, so the caller can zip the answer against its
+    own page without a second parse. An empty list is a valid question with an empty
+    answer; the service decides what the rows mean.
+    """
+
+    query = parse_qs(str(environ.get("QUERY_STRING", "") or ""), keep_blank_values=False)
+    ids: list[str] = []
+    for value in query.get("projects", ()):
+        for part in value.split(","):
+            stripped = unquote(part).strip()
+            if stripped and stripped not in ids:
+                ids.append(stripped)
+    return tuple(ids)
 
 
 def _body(environ: Mapping[str, object]) -> dict[str, Any]:

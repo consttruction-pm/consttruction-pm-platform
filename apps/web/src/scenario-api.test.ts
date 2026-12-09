@@ -389,3 +389,90 @@ test("the menu-state read is checked against its contract before a menu is paint
     if (!refused.ok) assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
   }
 });
+
+
+/**
+ * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+ * Source Project field is a read-only label of the source's Project ID, so the batch has
+ * to arrive whole or not at all.
+ */
+const sourceLinks = {
+  contract_version: "cubi-scenario-source-links.v1",
+  kind: "scenario_source_links",
+  requested: 3,
+  unlinked: ["preview-rps-01"],
+  orphaned: [] as string[],
+  links: {
+    "preview-rps-01-R1": {
+      project_id: "preview-rps-01-R1",
+      source_project_id: "preview-rps-01",
+      source_revision: 7,
+      status: "open",
+      created_at: "2026-12-08T00:00:00+00:00",
+    },
+    "preview-rps-01-R2": {
+      project_id: "preview-rps-01-R2",
+      source_project_id: "preview-rps-01",
+      source_revision: 7,
+      status: "merged",
+      created_at: "2026-12-08T00:05:00+00:00",
+    },
+  },
+};
+
+test("the Source Project column is one contract-checked batch read, not a row lookup", async () => {
+  const transport = new FakeTransport();
+  transport.responses = [
+    { ok: true, data: sourceLinks },
+    // Another contract version is another answer; the column must not be painted from it.
+    { ok: true, data: { ...sourceLinks, contract_version: "cubi-scenario-source-links.v0" } },
+    // A link filed under one row while naming another would put a source on the wrong
+    // project, which is exactly the failure the read-only field must not inherit.
+    { ok: true, data: { ...sourceLinks, links: { ...sourceLinks.links, "preview-rps-01-R1": { ...sourceLinks.links["preview-rps-01-R1"], project_id: "preview-rps-01-R9" } } } },
+    // The buckets are part of the answer: a field that cannot tell "not a reflection" from
+    // "no answer read" would be a guess.
+    { ok: true, data: { ...sourceLinks, unlinked: "preview-rps-01" } },
+    // A revision the client cannot compare against is not the stored link.
+    { ok: true, data: { ...sourceLinks, links: { ...sourceLinks.links, "preview-rps-01-R1": { project_id: "preview-rps-01-R1", source_project_id: "preview-rps-01", status: "open", created_at: "2026-12-08T00:00:00+00:00" } } } },
+  ];
+  const client = new ScenarioClient(transport);
+
+  const answered = await client.getSourceLinks(context, [
+    "preview-rps-01",
+    "preview-rps-01-R1",
+    "preview-rps-01-R2",
+  ]);
+  assert.equal(answered.ok, true);
+  if (answered.ok) {
+    assert.deepEqual(Object.keys(answered.data.links).sort(), ["preview-rps-01-R1", "preview-rps-01-R2"]);
+    assert.equal(answered.data.links["preview-rps-01-R1"]?.source_project_id, "preview-rps-01");
+    assert.equal(answered.data.links["preview-rps-01-R2"]?.status, "merged");
+    assert.deepEqual(answered.data.unlinked, ["preview-rps-01"]);
+    assert.equal(Object.isFrozen(answered.data), true);
+  }
+  assert.deepEqual(transport.calls[0], {
+    method: "GET",
+    path: "/api/scenario/source-links?projects=preview-rps-01%2Cpreview-rps-01-R1%2Cpreview-rps-01-R2",
+  });
+
+  for (const label of ["contract version", "link keyed to another row", "unlinked shape", "missing revision"]) {
+    const refused = await client.getSourceLinks(context, ["preview-rps-01", "preview-rps-01-R1"]);
+    assert.equal(refused.ok, false, `${label} must not reach the register as a column answer`);
+    if (!refused.ok) assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+  }
+});
+
+test("an empty register page asks the server nothing and still paints empty fields", async () => {
+  const transport = new FakeTransport();
+  const client = new ScenarioClient(transport);
+
+  const empty = await client.getSourceLinks(context, ["", "  ", ""]);
+
+  assert.equal(empty.ok, true);
+  if (empty.ok) {
+    assert.equal(empty.data.requested, 0);
+    assert.deepEqual(empty.data.links, {});
+    assert.equal(empty.data.contract_version, "cubi-scenario-source-links.v1");
+  }
+  assert.deepEqual(transport.calls, []);
+});

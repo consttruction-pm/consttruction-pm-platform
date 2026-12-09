@@ -2,7 +2,7 @@ import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalend
 import { computeNextActivityId } from "./activity-id.js";
 import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
 import type { ProjectSummary } from "./session-api.js";
-import type { ScenarioMenuState } from "./scenario-api.js";
+import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { menuEntryReason } from "./scenario-merge-dialog.js";
 import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
@@ -3206,6 +3206,13 @@ export type WorkspaceRendererOptions = {
    * cannot await — and one-directional: a cached answer can only take an entry away.
    */
   scenarioMenuState?: (projectId: string) => ScenarioMenuState | undefined;
+  /**
+   * The row's Source Project answer (Help v26 p.24, SC-13), read from the batch main.ts
+   * prefetches for the visible page. One-directional like the menu answer: a row with no
+   * cached link yet shows an empty field, never a guessed one, and the field is a label —
+   * the product has no surface that writes the link from the register (DEC-014).
+   */
+  scenarioSourceLink?: (projectId: string) => ScenarioSourceLink | undefined;
   /** Ask main.ts to refresh that answer, because the row was just right-clicked. */
   onScenarioMenuProbe?: (projectId: string) => void;
   onActivityFilterChange?: (filterText: string) => void;
@@ -3998,13 +4005,25 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
   const dateSystemLabel = (row: ProjectSummary): string => row.date_system === "jalali"
     ? uiText(locale, "Jalali", "شمسی")
     : row.date_system === "gregorian" ? uiText(locale, "Gregorian", "میلادی") : "—";
+  /**
+   * p.24: "The system responds by displaying the name of the Project ID in the Source
+   * Project field of reflection projects. Note that this field is read-only." So the cell
+   * is the source's Project ID in the same label form the register already uses for ids,
+   * and never a control: the link belongs to Create Reflection and the merge stamp.
+   */
+  const sourceCell = (projectId: string): string => {
+    const link = options.scenarioSourceLink?.(projectId);
+    return link
+      ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escapeHtml(link.source_project_id)}</code>`
+      : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;
+  };
   const tableRows = visibleRows.length
     ? visibleRows.map((row) => {
       const current = row.project_id === currentId;
       const active = row.project_id === selectedId;
-      return `<tr data-project-row="${escapeAttribute(row.project_id)}"${current ? ' aria-current="true"' : ""} data-project-domain="${escapeAttribute(row.business_domain ?? "")}" data-project-selected="${active}" tabindex="0" aria-selected="${active}"><td><code>${escapeHtml(row.project_id)}</code></td><td>${escapeHtml(row.name || row.project_id)}${sharedBadge(row)}</td><td>${escapeHtml(businessDomainLabel(locale, row.business_domain))}</td><td>${escapeHtml(row.start_date || "—")}</td><td>${escapeHtml(dateSystemLabel(row))}</td><td>${escapeHtml(row.primary_calendar_id || "—")}</td><td>${escapeHtml(projectStatusLabel(locale, row.status))}</td><td>${current ? `<span class="cp-project-current">${escapeHtml(uiText(locale, "Open", "باز"))}</span>` : `<button type="button" data-project-open="${escapeAttribute(row.project_id)}">${escapeHtml(uiText(locale, "Open", "بازکردن"))}</button>`}</td></tr>`;
+      return `<tr data-project-row="${escapeAttribute(row.project_id)}"${current ? ' aria-current="true"' : ""} data-project-domain="${escapeAttribute(row.business_domain ?? "")}" data-project-selected="${active}" tabindex="0" aria-selected="${active}"><td><code>${escapeHtml(row.project_id)}</code></td><td>${escapeHtml(row.name || row.project_id)}${sharedBadge(row)}</td><td>${sourceCell(row.project_id)}</td><td>${escapeHtml(businessDomainLabel(locale, row.business_domain))}</td><td>${escapeHtml(row.start_date || "—")}</td><td>${escapeHtml(dateSystemLabel(row))}</td><td>${escapeHtml(row.primary_calendar_id || "—")}</td><td>${escapeHtml(projectStatusLabel(locale, row.status))}</td><td>${current ? `<span class="cp-project-current">${escapeHtml(uiText(locale, "Open", "باز"))}</span>` : `<button type="button" data-project-open="${escapeAttribute(row.project_id)}">${escapeHtml(uiText(locale, "Open", "بازکردن"))}</button>`}</td></tr>`;
     }).join("")
-    : `<tr><td colspan="8">${escapeHtml(rows.length ? uiText(locale, "No projects match the current search, business domain or project status filter.", "هیچ پروژه‌ای با جست‌وجو، حوزهٔ کاری یا فیلتر وضعیت پروژهٔ فعلی مطابقت ندارد.") : uiText(locale, "The session service returned no projects.", "سرویس نشست هیچ پروژه‌ای برنگرداند."))}</td></tr>`;
+    : `<tr><td colspan="9">${escapeHtml(rows.length ? uiText(locale, "No projects match the current search, business domain or project status filter.", "هیچ پروژه‌ای با جست‌وجو، حوزهٔ کاری یا فیلتر وضعیت پروژهٔ فعلی مطابقت ندارد.") : uiText(locale, "The session service returned no projects.", "سرویس نشست هیچ پروژه‌ای برنگرداند."))}</td></tr>`;
 
   const selection = selected
     ? `<section class="cp-project-selection" data-project-selection aria-live="polite" aria-label="${escapeAttribute(uiText(locale, "Selected project", "پروژهٔ انتخاب‌شده"))}">
@@ -4051,7 +4070,7 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
         <div class="cp-project-register-heading"><h3>${escapeHtml(uiText(locale, "Project Table", "جدول پروژه‌ها"))}</h3><span>${escapeHtml(uiText(locale, "Server project list", "فهرست پروژه‌های سرور"))}</span></div>
         <div class="cp-project-table-wrap">
           <table class="cp-project-register-table cp-project-table">
-            <thead><tr><th>${escapeHtml(uiText(locale, "Project ID", "شناسه پروژه"))}</th><th>${escapeHtml(uiText(locale, "Project Name", "نام پروژه"))}</th><th>${escapeHtml(uiText(locale, "Business Domain", "حوزهٔ کاری"))}</th><th>${escapeHtml(uiText(locale, "Start Date", "تاریخ شروع"))}</th><th>${escapeHtml(uiText(locale, "Date System", "تقویم"))}</th><th>${escapeHtml(uiText(locale, "Primary Calendar", "تقویم اصلی"))}</th><th>${escapeHtml(uiText(locale, "Status", "وضعیت"))}</th><th>${escapeHtml(uiText(locale, "Open", "بازکردن"))}</th></tr></thead>
+            <thead><tr><th>${escapeHtml(uiText(locale, "Project ID", "شناسه پروژه"))}</th><th>${escapeHtml(uiText(locale, "Project Name", "نام پروژه"))}</th><th>${escapeHtml(uiText(locale, "Source Project", "پروژهٔ مبدأ"))}</th><th>${escapeHtml(uiText(locale, "Business Domain", "حوزهٔ کاری"))}</th><th>${escapeHtml(uiText(locale, "Start Date", "تاریخ شروع"))}</th><th>${escapeHtml(uiText(locale, "Date System", "تقویم"))}</th><th>${escapeHtml(uiText(locale, "Primary Calendar", "تقویم اصلی"))}</th><th>${escapeHtml(uiText(locale, "Status", "وضعیت"))}</th><th>${escapeHtml(uiText(locale, "Open", "بازکردن"))}</th></tr></thead>
             <tbody>${tableRows}</tbody>
           </table>
         </div>
@@ -4061,7 +4080,10 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
   </section>`;
 }
 
-function refreshProjectRegister(container: HTMLElement): void {
+/** Repaints only the Projects register section, keeping its filters and focus.
+ * Exported for the async column reads (p.24 Source Project), which land after the
+ * register was painted and must not disturb anything else on the page. */
+export function refreshProjectRegister(container: HTMLElement): void {
   const record = workspaceRenderRecords.get(container);
   const section = container.querySelector<HTMLElement>("[data-project-register]");
   if (!record || !section) return;

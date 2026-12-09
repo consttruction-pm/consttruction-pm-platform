@@ -178,8 +178,36 @@ export type ScenarioMenuState = Readonly<{
   divergences: readonly ScenarioMenuDivergence[];
 }>;
 
-export type ScenarioCreateReflectionRequest = Readonly<{
-  name?: string;
+export const SCENARIO_SOURCE_LINKS_CONTRACT_VERSION = "cubi-scenario-source-links.v1" as const;
+
+/**
+ * One register row's Source Project answer (Help G57535-02 p.24).
+ *
+ * The field shows the source's Project ID and is read-only, so this carries only what
+ * the repository stores for the link — the same row :meth:`require_reflection` reads when
+ * a merge resolves its source (DEC-014). Nothing here may be edited: the link is written
+ * by Create Reflection and stamped by the merge, never by the column.
+ */
+export type ScenarioSourceLink = Readonly<{
+  project_id: string;
+  source_project_id: string;
+  source_revision: number;
+  status: string;
+  created_at: string;
+}>;
+
+export type ScenarioSourceLinks = Readonly<{
+  contract_version: typeof SCENARIO_SOURCE_LINKS_CONTRACT_VERSION;
+  kind: "scenario_source_links";
+  requested: number;
+  /** Readable rows that are not reflections: the field is empty for them. */
+  unlinked: readonly string[];
+  /** Reflections whose stored source no longer resolves for this session (p.24's delete rule). */
+  orphaned: readonly string[];
+  links: Readonly<Record<string, ScenarioSourceLink>>;
+}>;
+
+export type ScenarioCreateReflectionRequest = Readonly<{  name?: string;
   reflection_project_id?: string;
   options?: Readonly<{ copy_baselines?: boolean }>;
 }>;
@@ -522,6 +550,57 @@ function parseMenuState(value: unknown): ScenarioMenuState | null {
   });
 }
 
+function emptySourceLinks(): ScenarioSourceLinks {
+  return Object.freeze({
+    contract_version: SCENARIO_SOURCE_LINKS_CONTRACT_VERSION,
+    kind: "scenario_source_links",
+    requested: 0,
+    unlinked: Object.freeze([]) as readonly string[],
+    orphaned: Object.freeze([]) as readonly string[],
+    links: Object.freeze({}) as Readonly<Record<string, ScenarioSourceLink>>,
+  });
+}
+
+function parseSourceLinks(value: unknown): ScenarioSourceLinks | null {
+  if (!isRecord(value)) return null;
+  if (value.contract_version !== SCENARIO_SOURCE_LINKS_CONTRACT_VERSION) return null;
+  if (value.kind !== "scenario_source_links") return null;
+  const requested = parseNumber(value.requested);
+  if (requested === null) return null;
+  const lists = {} as Record<"unlinked" | "orphaned", string[]>;
+  for (const key of ["unlinked", "orphaned"] as const) {
+    const entries = value[key];
+    if (!Array.isArray(entries) || entries.some((entry) => requireText(entry) === null)) return null;
+    lists[key] = entries as string[];
+  }
+  if (!isRecord(value.links)) return null;
+  const links: Record<string, ScenarioSourceLink> = {};
+  for (const [projectId, entry] of Object.entries(value.links)) {
+    if (!isRecord(entry)) return null;
+    // A link stored under one row and naming another would put a source on the wrong
+    // project, so the key and the payload have to agree before anything is rendered.
+    if (requireText(entry.project_id) !== projectId) return null;
+    const fields = ["source_project_id", "status", "created_at"] as const;
+    if (fields.some((key) => requireText(entry[key]) === null)) return null;
+    if (parseNumber(entry.source_revision) === null) return null;
+    links[projectId] = Object.freeze({
+      project_id: projectId,
+      source_project_id: entry.source_project_id as string,
+      source_revision: entry.source_revision as number,
+      status: entry.status as string,
+      created_at: entry.created_at as string,
+    });
+  }
+  return Object.freeze({
+    contract_version: SCENARIO_SOURCE_LINKS_CONTRACT_VERSION,
+    kind: "scenario_source_links",
+    requested,
+    unlinked: Object.freeze(lists.unlinked),
+    orphaned: Object.freeze(lists.orphaned),
+    links: Object.freeze(links),
+  });
+}
+
 function projectScenarioPath(projectId: string, tail = ""): string {
   const base = `/api/projects/${encodeURIComponent(projectId)}/scenario`;
   return tail ? `${base}/${tail}` : base;
@@ -580,6 +659,32 @@ export class ScenarioClient {
     if (!result.ok) return result;
     const parsed = parseMenuState(result.data);
     return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioMenuState>();
+  }
+
+  /**
+   * p.24: the Source Project field for a page of register rows, in one read.
+   *
+   * The register renders many rows at once, so the column is asked for as a batch instead
+   * of one request per row. An empty page of rows is answered locally: there is nothing
+   * for the server to look up, and a request would only produce an empty answer.
+   */
+  async getSourceLinks(
+    context: ProjectContext,
+    projectIds: readonly string[],
+  ): Promise<ApiResult<ScenarioSourceLinks>> {
+    const ids: string[] = [];
+    for (const projectId of projectIds) {
+      const trimmed = projectId.trim();
+      if (trimmed && !ids.includes(trimmed)) ids.push(trimmed);
+    }
+    if (!ids.length) return { ok: true, data: emptySourceLinks() };
+    const result = await this.transport.get<unknown>(
+      `/api/scenario/source-links?projects=${encodeURIComponent(ids.join(","))}`,
+      context,
+    );
+    if (!result.ok) return result;
+    const parsed = parseSourceLinks(result.data);
+    return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioSourceLinks>();
   }
 
   /** p.21/p.112: preview the grid; the server writes nothing in this call. */

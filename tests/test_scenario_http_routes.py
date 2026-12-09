@@ -910,3 +910,141 @@ def test_a_shared_reference_source_is_refused_with_the_read_only_code(runtime) -
     assert body.get("code") != "SCENARIO_SHARED_REFERENCE_READ_ONLY", body
     assert status == 201, body
     assert body["scenario"]["source_project_id"] == SHARED, body
+
+
+# ------------------------------------------------------- SC-13: Source Project column
+# G57535-02 p.24 (printed) ends the "Can I view the link in the reflection to the source
+# project?" answer with "The system responds by displaying the name of the Project ID in
+# the Source Project field of reflection projects. Note that this field is read-only."
+# The register paints a page of rows, so the column is served in batch. The route owns no
+# rules: it hands the requested ids to ScenarioService.source_links and returns the answer
+# (DEC-014 keeps the repository the single authority for the link).
+
+
+def _source_links_path(*project_ids: str) -> str:
+    joined = ",".join(project_ids)
+    return f"/api/scenario/source-links?projects={joined}"
+
+
+def test_the_source_links_route_answers_a_page_of_rows(runtime) -> None:
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    status, body = _request(
+        runtime.app, "GET", _source_links_path(SOURCE, reflection_id), cookie=owner
+    )
+
+    assert status == 200, body
+    assert body["contract_version"] == "cubi-scenario-source-links.v1", body
+    assert body["kind"] == "scenario_source_links", body
+    assert body["requested"] == 2, body
+    assert body["links"][reflection_id]["source_project_id"] == SOURCE, body
+    # The source row itself is readable but not a reflection: the field is empty there,
+    # and the payload says so instead of leaving the client to guess.
+    assert body["unlinked"] == [SOURCE], body
+    assert body["orphaned"] == [], body
+
+
+def test_the_source_links_route_agrees_with_the_per_row_reflection_read(runtime) -> None:
+    """One link, two shapes: the page and the row must never disagree."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    status, page = _request(
+        runtime.app, "GET", _source_links_path(reflection_id), cookie=owner
+    )
+    assert status == 200, page
+    status, row = _request(runtime.app, "GET", _scenario_path(reflection_id), cookie=owner)
+    assert status == 200, row
+
+    assert page["links"][reflection_id] == row["scenario"], (page["links"], row["scenario"])
+
+
+def test_the_source_links_route_applies_the_row_authority_to_the_page(runtime) -> None:
+    """The page never answers a row the per-row read refuses, for either session.
+
+    Membership decides, not the link row (the preview's own identity rule), so the batch
+    route is checked against the single-project route for a member and an outsider in the
+    same assertion instead of against a second copy of the rule.
+    """
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    outsider_user = DemoUser(
+        f"scenario-links-outsider-{reflection_id}",
+        "Outsider",
+        "بی‌عضویت",
+        "viewer",
+        frozenset({"viewer"}),
+    )
+    outsider = _session(runtime, outsider_user)
+
+    for session_id in (owner, outsider):
+        status, page = _request(
+            runtime.app, "GET", _source_links_path(SOURCE, reflection_id), cookie=session_id
+        )
+        assert status == 200, page
+        row_status, row = _request(
+            runtime.app, "GET", _scenario_path(reflection_id), cookie=session_id
+        )
+        # A row this session may not read is simply not on the page: no link, and not
+        # even an "unlinked" entry that would confirm the id exists.
+        assert (reflection_id in page["links"]) is (row_status == 200), (
+            session_id,
+            page,
+            row_status,
+            row,
+        )
+        if row_status == 200:
+            assert page["links"][reflection_id] == row["scenario"], page
+
+
+def test_the_source_links_route_needs_a_session(runtime) -> None:
+    status, body = _request(
+        runtime.app, "GET", _source_links_path(SOURCE)
+    )
+    assert status == 401, body
+    assert body["code"] == "SESSION_REQUIRED", body
+
+    status, body = _request(
+        runtime.app, "GET", _source_links_path(SOURCE), cookie="not-a-session"
+    )
+    assert status == 401, body
+
+
+def test_the_source_links_route_is_read_only(runtime) -> None:
+    """The column cannot be written through this route, and it is not a merge surface."""
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _source_links_path(reflection_id),
+        body={"source_project_id": SOURCE},
+        cookie=owner,
+    )
+    assert status == 405, body
+    assert body["code"] == "METHOD_NOT_ALLOWED", body
+
+    # Only this one batch path is owned; an invented sibling must not be answered here.
+    status, body = _request(runtime.app, "GET", "/api/scenario/source-flags", cookie=owner)
+    assert status == 404, body
+
+
+def test_the_source_links_route_answers_the_same_twice_and_writes_nothing(runtime) -> None:
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+    path = _source_links_path(SOURCE, reflection_id)
+
+    first_status, first = _request(runtime.app, "GET", path, cookie=owner)
+    revision_after_first = _request(
+        runtime.app, "GET", _scenario_path(reflection_id), cookie=owner
+    )[1]["scenario"]
+    second_status, second = _request(runtime.app, "GET", path, cookie=owner)
+
+    assert (first_status, second_status) == (200, 200), (first, second)
+    assert first == second, (first, second)
+    assert revision_after_first["source_project_id"] == SOURCE, revision_after_first

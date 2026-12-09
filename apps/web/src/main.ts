@@ -13,7 +13,7 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
-import { ScenarioClient, type ScenarioMenuState } from "./scenario-api.js";
+import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
 import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
@@ -50,6 +50,7 @@ import {
 } from "./workspace-model.js";
 import {
   beginWorkspaceRepaint,
+  refreshProjectRegister,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
@@ -329,6 +330,51 @@ async function prefetchScenarioMenuStates(only?: string): Promise<void> {
     }
   }));
 }
+/**
+ * The Projects register's Source Project column (Help v26 p.24, SC-13).
+ *
+ * One batch read answers every row the session's list contains, because p.24 makes the
+ * link a field of the row rather than a dialog lookup. Like the menu cache above, it is
+ * only ever cleared and refilled from the service's own answer: a row whose link the
+ * server did not name shows an empty field, so a stale read can remove the value but can
+ * never invent one (DEC-014).
+ */
+const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
+let scenarioSourceLinksClient: ScenarioClient | null = null;
+let scenarioSourceLinksInflight: Promise<void> | null = null;
+
+function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
+  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  const run = (async () => {
+    const bootstrap = currentBootstrap;
+    if (!bootstrap) return;
+    const rows = bootstrap.openableProjects();
+    if (!rows.length) {
+      scenarioSourceLinks.clear();
+      return;
+    }
+    scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+    const first = rows[0];
+    const result = await scenarioSourceLinksClient.getSourceLinks(
+      { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
+      rows.map((row) => row.project_id),
+    );
+    if (!result.ok) return;
+    scenarioSourceLinks.clear();
+    for (const [projectId, link] of Object.entries(result.data.links)) {
+      scenarioSourceLinks.set(projectId, link);
+    }
+    // The register was painted before this answer existed, so the column is repainted
+    // here; a refusal leaves the cells that are already shown rather than guessing.
+    if (host) refreshProjectRegister(host);
+  })();
+  scenarioSourceLinksInflight = run;
+  run.finally(() => {
+    if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+  });
+  return run;
+}
+
 /** Authoritative metadata of the open project, read from the session service. */
 let activeProjectSummary: ProjectSummary | null = null;
 let activeProjectSummaryProjectId: string | null = null;
@@ -2258,6 +2304,9 @@ function renderApp(
       // The new row has no menu answer yet, and its source's link did not change; ask for
       // both so the first right-click on either row is the service's own answer (pp.24-25).
       void prefetchScenarioMenuStates();
+      // The new row is a reflection the moment it exists, so its Source Project cell has to
+      // be re-read with the list rather than waiting for a page reload (p.24).
+      void prefetchScenarioSourceLinks(container);
       const current = currentWorkspaceState;
       if (current) renderAppPreservingDrafts(container, current, persistence);
       scenarioOperationNotice(translateWorkspaceUiText(state.locale,
@@ -2288,6 +2337,9 @@ function renderApp(
         // DEC-008: this reflection merges once, so its own row's merge entry has to go
         // disabled on the register without the user reloading the page (p.25).
         void prefetchScenarioMenuStates();
+        // The merge stamps the link rather than removing it, and the column shows the
+        // source either way; re-reading it keeps the cell the service's answer (p.24).
+        void prefetchScenarioSourceLinks(container);
       },
     });
   };
@@ -4847,6 +4899,8 @@ function renderApp(
     // and a right-click asks for a fresh one so the next menu is current (the merge that
     // just landed, the checkout that just happened) without a page reload.
     scenarioMenuState: (projectId) => scenarioMenuStates.get(projectId),
+    // p.24's Source Project field, painted from the batch this session's row list asked for.
+    scenarioSourceLink: (projectId) => scenarioSourceLinks.get(projectId),
     onScenarioMenuProbe: (projectId) => {
       void prefetchScenarioMenuStates(projectId);
     },
@@ -6323,6 +6377,7 @@ function renderBootstrapState(
     // The Projects register can be right-clicked before anything else in the session
     // happens, so pp.24-25's menu answers are read as soon as the server confirms the context.
     void prefetchScenarioMenuStates();
+    void prefetchScenarioSourceLinks(container);
     activeWorkspaceUserId = state.userId;
     activeWorkspaceRoles = state.roles;
     if (!state.sharedReference) {
