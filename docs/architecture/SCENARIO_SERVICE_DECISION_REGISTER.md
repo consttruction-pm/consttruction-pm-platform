@@ -588,3 +588,74 @@ that they are strictly canonical and never reflected (the reading here, which ke
 merge path pointed at owned data), or that a read-only *copy* of one is allowed — in
 which case the register needs a distinct command for it, not the existing Create
 Reflection, and the 403 becomes a different code with its own reason.
+
+---
+
+## DEC-014 — the register's scenario menu is the merge service's own answer, not a second opinion
+
+**Question.** Help G57535-02 prints the conditions a row's right-click must respect —
+Create Reflection hidden for a group band node or a multi-selection and disabled without
+access to create projects within the EPS node (printed **p.24** of 61, corpus lines
+15651-15658), Merge Reflection into Source Project hidden for five row shapes and
+disabled for three (printed **p.25**, corpus lines 15671-15687). It never says *which
+layer* evaluates them. Should the web client derive the state from the row data it
+already has, or ask the service?
+
+**Help evidence.** The FAQ states conditions, not architecture: "The right click option is
+hidden when any of the following is true" and "The right click option is disabled when any
+of the following is true" (p.24/p.25). The three disable reasons on p.25 are the *same*
+facts the merge itself refuses on (p.21's superuser requirement, the checkout, the
+exclusive open), which means a client-side copy would be a second implementation of a
+guard that already exists. **Help v26 states no rule about which layer decides; what
+follows is a repository decision.**
+
+**Decision (CLOSED — one authority, read-only, widening forbidden).**
+
+- `ScenarioService.menu_state()` in `src/construction_pm/scenario_merge.py` is the only
+  place a scenario menu state is computed. It reports the merge service's *own*
+  predicates — `_superuser_missing` (the guard `_require_superuser_on_both` raises
+  with), the checkout holders, the stored link's status — instead of a paraphrase of them,
+  so a menu and the merge it previews cannot disagree. Contract
+  `cubi-scenario-menu-state.v1`, carried over HTTP by `GET
+  /api/projects/{id}/scenario/menu-state` (DEC-010's transport).
+- **The read is an observation.** The route is GET-only, the service writes nothing on
+  this path, and the tests assert `stack.audit.events == []` after a hidden, a blocked and
+  an enabled read. Opening a right-click never journals a refusal, because a refusal the
+  user never attempted is not an event.
+- **The client may be stale, never wider.** `apps/web/src/main.ts` prefetches the answer
+  per row and `projectRowMenuItems` in `apps/web/src/workspace-view.ts` renders from that
+  payload only; it can hide or disable an entry, and it can never add one the service did
+  not confirm. After an apply the row's answer is re-read, so the merged reflection's merge
+  entry goes disabled without a page reload.
+- **Unobservable clauses stay visible.** `menu_state` returns `divergences`:
+  the band-node and multi-selection hides (`MENU_HIDE_GROUP_BAND_NODE`,
+  `MENU_HIDE_MULTI_PROJECT_SELECTION`, listed on both pages, cited `pp.24-25`), the EPS-node
+  create scope (`MENU_CREATE_EPS_NODE_SCOPE`, p.24) and the exclusive open
+  (`MENU_DISABLE_EXCLUSIVE_OPEN`, p.25), each with its clause text and the DEC that explains
+  why CUBI has no state for it. A rule that cannot be implemented is accounted for, not
+  dropped.
+- **Reasons come from the same table as the dialog's notices.** The disabled entry's sentence
+  and the refused merge's sentence are produced from one code-keyed table
+  (`refusalReasons` in `apps/web/src/scenario-merge-dialog.ts`), in both interface languages,
+  prefixed with the stable code (DEC-008).
+
+**Evidence.** `tests/test_scenario_merge.py` (the menu-state family, including
+`test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names` and
+`test_menu_state_names_the_help_rules_this_product_cannot_observe`, which now asserts the
+printed page per divergence code) and
+`tests/test_scenario_http_routes.py::test_the_menu_state_route_agrees_with_what_the_routes_actually_do`
+("The menu may never be more permissive than the merge itself", checked against the write
+each claim predicts rather than against a second copy of the rule). Client half:
+`npx tsx --test src/scenario-merge-dialog.test.ts
+src/scenario-api.test.ts` — **25 tests, 25 passed / 0 failed** at `677b76c8e` (17 dialog,
+8 api). The browser witness is its own probe,
+`apps/web/e2e/projects-scenario-menu-state-e2e.mjs` (contract
+`cubi-scenario-register-menu-state.v1`, P1 route-vs-DOM agreement, P2 the created
+reflection's row, P3 a real checkout through `POST /api/projects/{id}/checkout`, P4 the
+merged row, P5 the shared reference), whose pass counts and screenshots are recorded in
+the SC-12 row of `docs/audit/fix-log-scenario.md`.
+
+**What would settle it.** A product statement that the menu may be computed locally from
+row state. If that is the intended design, this read becomes an optimisation the client
+may skip — and the no-widening rule above is the only thing keeping the two surfaces in
+agreement, so it would need its own guard instead.

@@ -2439,7 +2439,7 @@ const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "م�
  * hidden for the row shapes the FAQ names and disabled for the authority rules,
  * and both halves arrive from the service as one read (`scenarioMenuState`)
  * rather than being re-derived here — a menu that computes permission on its own
- * is a menu that can disagree with the write it launches (DEC-010). With no
+ * is a menu that can disagree with the write it launches (DEC-014). With no
  * answer cached yet the row keeps the shape it always had: the cache can only
  * take an entry away, and the service still refuses by name.
  */

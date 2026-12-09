@@ -312,7 +312,7 @@ def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> N
 
 
 def test_the_menu_state_route_agrees_with_what_the_routes_actually_do(runtime) -> None:
-    """The menu may never be more permissive than the merge itself (DEC-010).
+    """The menu may never be more permissive than the merge itself (DEC-014).
 
     Each claim below is checked against the write it predicts rather than against a second
     copy of the rule: the planner is told the entry is disabled and really is refused, and

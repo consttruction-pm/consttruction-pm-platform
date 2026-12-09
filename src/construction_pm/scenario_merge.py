@@ -709,7 +709,7 @@ class ScenarioMergeService:
 
         One predicate serves both callers: :meth:`_require_superuser_on_both` raises on
         it, and :meth:`menu_state` reports it. A menu computed from a second copy of the
-        rule could disagree with the merge it previews, which DEC-010 forbids.
+        rule could disagree with the merge it previews, which DEC-014 forbids.
         """
 
         missing = [

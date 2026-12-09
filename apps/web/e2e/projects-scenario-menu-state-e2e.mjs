@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-010).
+ * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-014).
  *
  * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
  * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
@@ -174,7 +174,7 @@ async function readMenuState(page, projectId) {
  * The menu item as the screen renders it. The register refreshes the cached answer when a
  * row is opened and when the register re-renders, so a state change that arrived outside
  * the page needs one close/open pair to land: the cache is the only thing the menu reads,
- * and DEC-010 lets it be briefly stale but never wrong in the widening direction.
+ * and DEC-014 lets it be briefly stale but never wrong in the widening direction.
  */
 async function menuAfterChange(page, projectId) {
   await closeMenu(page);
@@ -528,7 +528,7 @@ async function main() {
       assert(preview.reason === ALREADY_MERGED_SENTENCE, `the once-only sentence: ${JSON.stringify(preview.reason)}`);
       await capture(page, "p4-merged-menu-disabled");
 
-      // DEC-010's other half: a menu read is an observation, not an event. Three reads of
+      // DEC-014's other half: a menu read is an observation, not an event. Three reads of
       // a row whose answer is a refusal must add no journal row and change no source cell.
       const before = await page.evaluate(`(async () => {
         const history = await fetch("/api/projects/${reflectionId}/scenario/merge/history").then((r) => r.json());

@@ -343,7 +343,7 @@ export function failureLogNotice(locale: string, details: unknown): string {
  * *disabled* when the source is checked out, when a side is opened by another user, or
  * when the account lacks the privilege). One table for both surfaces on purpose: the
  * menu and the dialog must never tell the user two different things about the same rule,
- * and the code itself is what the service refused with (DEC-010).
+ * and the code itself is what the service refused with (DEC-014).
  */
 export function menuEntryReason(locale: string, code: string): string {
   switch (code) {

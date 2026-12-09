@@ -303,7 +303,7 @@ let currentBootstrap: ProjectBootstrap | null = null;
  * main.ts reads it when the register loads and again on every right-click, and the view
  * renders only what is cached here. A row with no answer yet keeps the shape it always
  * had, which is the one direction a stale read is allowed to be wrong in: the cache can
- * take an entry away, and can never grant one the service would refuse (DEC-010).
+ * take an entry away, and can never grant one the service would refuse (DEC-014).
  */
 const scenarioMenuStates = new Map<string, ScenarioMenuState>();
 const scenarioMenuPending = new Set<string>();
