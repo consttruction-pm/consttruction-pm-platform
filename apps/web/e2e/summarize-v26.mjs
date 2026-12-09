@@ -538,6 +538,10 @@ async function main() {
 
     await scenario("S8", "A WBS level outside the contract never leaves the browser", async () => {
       const postsBefore = countCalls("POST", "/p6/summarize");
+      // S6 left a real run result in the dialog, so the honest claim is not that nothing is
+      // displayed - it is that the refused attempt changes nothing: the register verdict and its
+      // timestamp are the ones the earlier run wrote, and no request leaves the browser.
+      const before = await dialogState(page);
       const refused = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
         const level = dialog.querySelector('[name="summarizeToWbsLevel"]');
@@ -549,16 +553,24 @@ async function main() {
         return { valid: level.checkValidity(), blocked };
       })()`);
       assert(!refused.valid, "the level field accepted 0 as a valid whole number of levels");
-      let state = null;
+      let state = before;
       for (let waited = 0; waited < 6000; waited += 250) {
         state = await dialogState(page);
-        if (state.result || state.runError) break;
+        if (state.runError || JSON.stringify(state.result) !== JSON.stringify(before.result)) break;
         await sleep(250);
       }
       assert(countCalls("POST", "/p6/summarize") === postsBefore, "an out-of-contract level still reached the server");
-      assert(!state?.result, "a refused run reported a result");
+      assert(JSON.stringify(state?.result ?? null) === JSON.stringify(before.result ?? null), `a refused run changed the reported result ${JSON.stringify([before.result, state?.result])}`);
+      assert((state?.lastRun ?? "") === (before.lastRun ?? ""), `a refused run moved the register timestamp ${JSON.stringify([before.lastRun, state?.lastRun])}`);
       await capture(page, "s8-refused");
-      return { valid: refused.valid, blocked: refused.blocked, runError: state?.runError ?? "" };
+      return {
+        valid: refused.valid,
+        blocked: refused.blocked,
+        runError: state?.runError ?? "",
+        posts: [postsBefore, countCalls("POST", "/p6/summarize")],
+        result: state?.result ?? "",
+        lastRun: state?.lastRun ?? "",
+      };
     });
   } catch (error) {
     try {
