@@ -1284,6 +1284,9 @@ test("the toolbar follows the Version 26 family order and owns each command once
     "toolbar.save-layout",
     "toolbar.save-as",
     "toolbar.bars",
+    // Help puts the Chart Box Template button on the layout toolbar next to the bar editor
+    // (docs/reference/help/engineering-v26/pages.txt:29783, 3252).
+    "toolbar.chart-box-template",
     "toolbar.columns",
     "toolbar.timescale",
     "toolbar.filters",

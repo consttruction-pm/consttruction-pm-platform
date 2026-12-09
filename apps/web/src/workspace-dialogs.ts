@@ -68,6 +68,10 @@ import {
   GANTT_TIMESCALE_INTERVALS,
   TABLE_FONT_FAMILIES,
   WBS_CHART_BOX_FIELDS,
+  CHART_BOX_SIZE_LIMITS,
+  chartBoxEntry,
+  chartBoxFields,
+  chartBoxTotalWidth,
   isHexColor,
   isIsoDate,
   normalizeBarStyle,
@@ -75,12 +79,15 @@ import {
   normalizePresentation,
   normalizeTimescale,
   normalizeWbs,
+  withChartBoxFields,
   type GanttBarKind,
   type GanttBarStyle,
   type GanttBarStyleSet,
   type GanttTimescale,
   type TableFontFamily,
   type TablePresentation,
+  type WbsChartBoxEntry,
+  type WbsChartBoxField,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 import { timescaleTickScale } from "./workspace-gantt.js";
@@ -1132,6 +1139,223 @@ function parseCalendarFactors(editor: HTMLElement): CalendarFactorSet | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Help names the five data elements a chart box can draw on its WBS pages, and the Chart Box
+ * Template dialog calls them its Field Name list
+ * (docs/reference/help/engineering-v26/pages.txt:29788).
+ */
+const CHART_BOX_FIELD_LABELS: Record<WbsChartBoxField, [string, string]> = {
+  code: ["WBS Code", "کد WBS"],
+  name: ["WBS Name", "نام WBS"],
+  activities: ["Activities", "فعالیت‌ها"],
+  sequence: ["Sequence", "ترتیب"],
+  revision: ["Revision", "بازنگری"],
+};
+
+function chartBoxFieldLabel(field: WbsChartBoxField, locale: string): string {
+  return t(locale, CHART_BOX_FIELD_LABELS[field][0], CHART_BOX_FIELD_LABELS[field][1]);
+}
+
+function clampChartBoxNumber(raw: string | undefined, limit: { min: number; max: number }, fallback: number): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(limit.min, Math.min(limit.max, Math.round(value)));
+}
+
+/** One row of Help's Chart Box Template table: Field Name, Width and Height, in box order. */
+export function chartBoxRowMarkup(index: number, locale: string, entry: WbsChartBoxEntry): string {
+  const limits = CHART_BOX_SIZE_LIMITS;
+  return `<tr class="cp-chart-box-row" data-chart-row="${index}">
+      <td><input type="radio" name="chartBoxSelected" value="${index}" aria-label="${esc(t(locale, "Selected data element", "عنصر دادهٔ انتخاب‌شده"))}"${index === 0 ? " checked" : ""}></td>
+      <td><select name="chartEntry.${index}.field" aria-label="${esc(t(locale, "Field name", "نام فیلد"))}">
+        ${WBS_CHART_BOX_FIELDS.map((field) => `<option value="${field}"${field === entry.field ? " selected" : ""}>${esc(chartBoxFieldLabel(field, locale))}</option>`).join("")}
+      </select></td>
+      <td><input type="number" name="chartEntry.${index}.width" min="${limits.width.min}" max="${limits.width.max}" step="1" value="${entry.width}" aria-label="${esc(t(locale, "Width", "پهنا"))}"></td>
+      <td><input type="number" name="chartEntry.${index}.height" min="${limits.height.min}" max="${limits.height.max}" step="1" value="${entry.height}" aria-label="${esc(t(locale, "Height", "بلندی"))}"></td>
+    </tr>`;
+}
+
+/** The rows as the dialog holds them right now, which is what the sample and Total Width show. */
+export function chartBoxReadRows(dialog: HTMLElement): WbsChartBoxEntry[] {
+  const rows = Array.from(dialog.querySelectorAll<HTMLElement>("[data-chart-box-rows] .cp-chart-box-row"));
+  return rows.reduce<WbsChartBoxEntry[]>((entries, row) => {
+    const field = row.querySelector<HTMLSelectElement>("select[name^='chartEntry.']")?.value as WbsChartBoxField;
+    if (!WBS_CHART_BOX_FIELDS.includes(field)) return entries;
+    const sizes = CHART_BOX_SIZE_LIMITS;
+    entries.push({
+      field,
+      width: clampChartBoxNumber(row.querySelector<HTMLInputElement>("input[name$='.width']")?.value, sizes.width, chartBoxEntry(field).width),
+      height: clampChartBoxNumber(row.querySelector<HTMLInputElement>("input[name$='.height']")?.value, sizes.height, chartBoxEntry(field).height),
+    });
+    return entries;
+  }, []);
+}
+
+function chartBoxSampleMarkup(entries: readonly WbsChartBoxEntry[], locale: string): string {
+  return entries.map((entry) => `<span class="cp-chart-box-sample-line" data-wbs-chart-field="${entry.field}" style="${esc(`width:${entry.width}px;height:${entry.height}px;line-height:${entry.height}px`)}">${esc(chartBoxFieldLabel(entry.field, locale))}</span>`).join("");
+}
+
+/** The row Help's Delete and Shift Up/Shift Down act on: the selected data element. */
+function selectedChartBoxRow(dialog: HTMLElement): HTMLElement | null {
+  const rows = Array.from(dialog.querySelectorAll<HTMLElement>("[data-chart-box-rows] .cp-chart-box-row"));
+  const picked = rows.find((row) => row.querySelector<HTMLInputElement>("input[name='chartBoxSelected']")?.checked);
+  return picked ?? rows[0] ?? null;
+}
+
+function chartBoxNote(dialog: HTMLElement, message: string): void {
+  const note = dialog.querySelector<HTMLElement>("[data-chart-box-note]");
+  if (!note) return;
+  note.textContent = message;
+  note.hidden = false;
+}
+
+/**
+ * Renumbers the rows after an add, delete or shift so every control keeps a contiguous
+ * `chartEntry.<i>.*` name, then repaints the sample. Without the renumber a delete would leave a gap
+ * and OK would write the wrong element into the wrong slot.
+ */
+export function renumberChartBoxRows(dialog: HTMLElement): void {
+  const body = dialog.querySelector<HTMLElement>("[data-chart-box-rows]");
+  if (!body) return;
+  const rows = Array.from(body.querySelectorAll<HTMLElement>(".cp-chart-box-row"));
+  rows.forEach((row, index) => {
+    row.dataset.chartRow = String(index);
+    const pick = row.querySelector<HTMLInputElement>("input[name='chartBoxSelected']");
+    if (pick) pick.value = String(index);
+    row.querySelector<HTMLSelectElement>("select[name^='chartEntry.']")?.setAttribute("name", `chartEntry.${index}.field`);
+    row.querySelector<HTMLInputElement>("input[name$='.width']")?.setAttribute("name", `chartEntry.${index}.width`);
+    row.querySelector<HTMLInputElement>("input[name$='.height']")?.setAttribute("name", `chartEntry.${index}.height`);
+  });
+  syncChartBoxSample(dialog);
+}
+
+/**
+ * Help's Add "Adds a data element to the box" (pages.txt:29792). CUBI adds the first element the box
+ * does not draw yet: the renderer paints one line per field, so a field cannot usefully appear twice,
+ * and once every element the WBS read model returns is in the box the dialog says so instead of
+ * pretending to add a sixth one.
+ */
+export function addChartBoxRow(dialog: HTMLElement): HTMLElement | null {
+  const body = dialog.querySelector<HTMLElement>("[data-chart-box-rows]");
+  if (!body) return null;
+  const locale = dialog.dataset.locale ?? "en";
+  const used = new Set(chartBoxReadRows(dialog).map((entry) => entry.field));
+  const next = WBS_CHART_BOX_FIELDS.find((field) => !used.has(field));
+  if (!next) {
+    chartBoxNote(dialog, t(locale, "Every data element the WBS read model returns is already in the box.", "همهٔ عناصر داده‌ای که مدل خواندنی WBS برمی‌گرداند از پیش در کادر است."));
+    return null;
+  }
+  const index = body.querySelectorAll(".cp-chart-box-row").length;
+  body.insertAdjacentHTML("beforeend", chartBoxRowMarkup(index, locale, chartBoxEntry(next)));
+  renumberChartBoxRows(dialog);
+  return body.querySelector<HTMLElement>(`.cp-chart-box-row[data-chart-row="${index}"]`);
+}
+
+/** Help's Delete removes the selected element; the last one stays, because an empty box is not a layout. */
+export function removeChartBoxRow(dialog: HTMLElement): boolean {
+  const body = dialog.querySelector<HTMLElement>("[data-chart-box-rows]");
+  if (!body) return false;
+  const locale = dialog.dataset.locale ?? "en";
+  const rows = Array.from(body.querySelectorAll<HTMLElement>(".cp-chart-box-row"));
+  if (rows.length <= 1) {
+    chartBoxNote(dialog, t(locale, "The box keeps at least one data element; a chart box with no content is not a layout.", "کادر دست‌کم یک عنصر داده نگه می‌دارد؛ کادر نمودار بدون محتوا یک چیدمان نیست."));
+    return false;
+  }
+  const row = selectedChartBoxRow(dialog);
+  if (!row) return false;
+  row.remove();
+  const kept = Array.from(body.querySelectorAll<HTMLElement>(".cp-chart-box-row"));
+  if (!kept.some((candidate) => candidate.querySelector<HTMLInputElement>("input[name='chartBoxSelected']")?.checked)) {
+    const pick = kept[0]?.querySelector<HTMLInputElement>("input[name='chartBoxSelected']");
+    if (pick) pick.checked = true;
+  }
+  renumberChartBoxRows(dialog);
+  return true;
+}
+
+/** Help's Shift Up / Shift Down move the selected element one place in the box (pages.txt:29794-29795). */
+export function shiftChartBoxRow(dialog: HTMLElement, direction: "up" | "down"): boolean {
+  const row = selectedChartBoxRow(dialog);
+  if (!row) return false;
+  const sibling = direction === "up" ? row.previousElementSibling : row.nextElementSibling;
+  if (!sibling || !sibling.classList.contains("cp-chart-box-row")) return false;
+  if (direction === "up") row.parentElement?.insertBefore(row, sibling);
+  else row.parentElement?.insertBefore(sibling, row);
+  renumberChartBoxRows(dialog);
+  const pick = row.querySelector<HTMLInputElement>("input[name='chartBoxSelected']");
+  if (pick) pick.checked = true;
+  return true;
+}
+
+/**
+ * Recomputes Help's Sample Box and Total Width readout from the controls as they stand
+ * (pages.txt:29786-29787, 29791). The reference keeps both live, so a sample that only showed the
+ * last saved template would be a stale claim about what OK applies. Shift and Delete buttons also
+ * report whether they have anything to act on.
+ */
+export function syncChartBoxSample(dialog: HTMLElement): void {
+  const sample = dialog.querySelector<HTMLElement>("[data-chart-box-sample]");
+  if (!sample) return;
+  const locale = dialog.dataset.locale ?? "en";
+  const entries = chartBoxReadRows(dialog);
+  sample.innerHTML = chartBoxSampleMarkup(entries, locale);
+  const total = dialog.querySelector<HTMLElement>("[data-chart-box-total]");
+  if (total) total.textContent = String(chartBoxTotalWidth(entries));
+  const row = selectedChartBoxRow(dialog);
+  const set = (action: string, disabled: boolean): void => {
+    const button = dialog.querySelector<HTMLButtonElement>(`[data-chart-box-action='${action}']`);
+    if (button) button.disabled = disabled;
+  };
+  set("delete", entries.length <= 1);
+  set("up", !row || row.parentElement?.firstElementChild === row);
+  set("down", !row || row.parentElement?.lastElementChild === row);
+  const used = new Set(entries.map((entry) => entry.field));
+  set("add", WBS_CHART_BOX_FIELDS.every((field) => used.has(field)));
+}
+
+function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const entries = optionsInput.presentation.wbs.chartBoxTemplate;
+  const limits = CHART_BOX_SIZE_LIMITS;
+  const rows = entries.map((entry, index) => chartBoxRowMarkup(index, locale, entry)).join("");
+  const body = `<fieldset class="cp-dialog-group" data-chart-box-editor>
+      <legend>${esc(t(locale, "Chart box data elements", "عناصر دادهٔ کادر نمودار"))}</legend>
+      <input type="hidden" name="chartBoxTemplate" value="1">
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "The Chart Box Template dialog box customizes chart box content and appearance when you view information in the Activity Network and the WBS chart. Each row is one data element of the box, with the width and height it is drawn at, and Add, Delete, Shift Up and Shift Down edit the box itself - OK saves the template into this layout's presentation and the chart repaints from it. Nothing here changes schedule data.",
+        "دیالوگ Chart Box Template محتوا و ظاهر کادر نمودار را هنگام مشاهدهٔ اطلاعات در شبکهٔ فعالیت‌ها و نمودار WBS شخصی‌سازی می‌کند. هر سطر یک عنصر دادهٔ کادر است با پهنا و بلندی رسم آن، و Add، Delete، Shift Up و Shift Down خودِ کادر را ویرایش می‌کنند؛ OK الگو را در نمایش همین چیدمان ذخیره می‌کند و نمودار از همان دوباره رسم می‌شود. هیچ‌یک از این‌ها دادهٔ زمان‌بندی را تغییر نمی‌دهد.",
+      ))}</p>
+      <p class="cp-dialog-note" data-chart-box-note role="status" hidden></p>
+      <p class="cp-dialog-row"><span>${esc(t(locale, "Sample Box", "کادر نمونه"))}</span></p>
+      <div class="cp-chart-box-sample" data-chart-box-sample>${chartBoxSampleMarkup(entries, locale)}</div>
+      <table class="cp-chart-box-table">
+        <thead><tr>
+          <th scope="col">${esc(t(locale, "Selected", "انتخاب‌شده"))}</th>
+          <th scope="col">${esc(t(locale, "Field Name", "نام فیلد"))}</th>
+          <th scope="col">${esc(t(locale, "Width", "پهنا"))}</th>
+          <th scope="col">${esc(t(locale, "Height", "بلندی"))}</th>
+        </tr></thead>
+        <tbody data-chart-box-rows>${rows}</tbody>
+      </table>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Total Width", "مجموع پهنا"))}</span>
+        <output data-chart-box-total>${chartBoxTotalWidth(entries)}</output>
+      </label>
+      <div class="cp-chart-box-actions">
+        <button type="button" data-chart-box-action="add">${esc(t(locale, "Add", "افزودن"))}</button>
+        <button type="button" data-chart-box-action="delete"${entries.length <= 1 ? " disabled" : ""}>${esc(t(locale, "Delete", "حذف"))}</button>
+        <button type="button" data-chart-box-action="up"${entries.length <= 1 ? " disabled" : ""}>${esc(t(locale, "Shift Up", "انتقال به بالا"))}</button>
+        <button type="button" data-chart-box-action="down"${entries.length <= 1 ? " disabled" : ""}>${esc(t(locale, "Shift Down", "انتقال به پایین"))}</button>
+      </div>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        `Width is accepted between ${limits.width.min} and ${limits.width.max} pixels and height between ${limits.height.min} and ${limits.height.max}; a value outside that range is clamped when the layout is saved. The five field names are the WBS data the surface already returns, so the box can never be asked to draw data CUBI does not have.`,
+        `پهنا بین ${limits.width.min} و ${limits.width.max} پیکسل و بلندی بین ${limits.height.min} و ${limits.height.max} پذیرفته می‌شود و مقدار بیرون از این بازه هنگام ذخیرهٔ چیدمان اصلاح می‌شود. پنج نام فیلد همان داده‌های WBS است که سطح برنامه از پیش برمی‌گرداند، بنابراین هیچ‌گاه از کادر خواسته نمی‌شود داده‌ای را بکشد که CUBI ندارد.`,
+      ))}</p>
+    </fieldset>`;
+  return shell(locale, "chart-box-template", t(locale, "Chart Box Template", "الگوی کادر نمودار"), body);
 }
 
 function ganttChartEditor(optionsInput: DialogOptions): string {
@@ -2269,17 +2493,11 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   // chart view owns a background colour, a box colour and the information types
   // drawn inside each box. All three are presentation-only and saved with the
   // layout, and an old layout keeps the box it draws today.
-  const chartFieldLabels: Record<(typeof WBS_CHART_BOX_FIELDS)[number], [string, string]> = {
-    code: ["WBS Code", "کد WBS"],
-    name: ["WBS Name", "نام WBS"],
-    activities: ["Activities", "فعالیت‌ها"],
-    sequence: ["Sequence", "ترتیب"],
-    revision: ["Revision", "بازنگری"],
-  };
+  const chartFields = chartBoxFields(wbs.chartBoxTemplate);
   const wbsChart = `<fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "WBS chart format", "قالب نمودار WBS"))}</legend>
       <input type="hidden" name="wbsChartFields" value="1">
-      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows. Ticking a type here adds or removes it at its default size; View > Chart Box Template edits the size of each element and the order they appear in the box.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد. انتخاب یک نوع در اینجا آن را با اندازهٔ پیش‌فرض اضافه یا حذف می‌کند؛ View > Chart Box Template اندازه و ترتیب هر عنصر در کادر را ویرایش می‌کند."))}</p>
       <label class="cp-dialog-row"><span>${esc(t(locale, "Chart back color", "رنگ پس‌زمینهٔ نمودار"))}</span>
         <input type="color" name="wbs.chartBackColor" value="${esc(wbs.chartBackColor)}" aria-label="${esc(t(locale, "WBS chart back colour", "رنگ پس‌زمینهٔ نمودار WBS"))}">
       </label>
@@ -2287,7 +2505,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
         <input type="color" name="wbs.chartBoxColor" value="${esc(wbs.chartBoxColor)}" aria-label="${esc(t(locale, "WBS chart box colour", "رنگ کادر نمودار WBS"))}">
       </label>
       <div class="cp-dialog-radios" role="group" aria-label="${esc(t(locale, "Chart box template", "الگو کادر نمودار"))}">
-        ${WBS_CHART_BOX_FIELDS.map((field) => `<label><input type="checkbox" name="wbs.chartField.${field}"${wbs.chartBoxTemplate.includes(field) ? " checked" : ""}> ${esc(t(locale, chartFieldLabels[field][0], chartFieldLabels[field][1]))}</label>`).join("")}
+        ${WBS_CHART_BOX_FIELDS.map((field) => `<label><input type="checkbox" name="wbs.chartField.${field}"${chartFields.includes(field) ? " checked" : ""}> ${esc(chartBoxFieldLabel(field, locale))}</label>`).join("")}
       </div>
     </fieldset>`;
   const preferences = `${formatsEditor(optionsInput)}${tableEditor(optionsInput, true)}${wbsColors}${wbsChart}
@@ -2332,6 +2550,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     shell(locale, "bars", t(locale, "Bar Styles", "سبک میله‌ها"), bars),
     shell(locale, "font-row", t(locale, "Table Font and Row", "قلم و ردیف جدول"), fontRow),
     shell(locale, "user-preferences", t(locale, "User Preferences", "ترجیحات کاربر"), preferences, true),
+    chartBoxTemplateDialogMarkup(optionsInput),
     shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true),
     scheduleCheckDialogMarkup(optionsInput),
     reportWizardDialogMarkup(optionsInput),
@@ -2563,11 +2782,39 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       chartBoxColor: data.get("wbs.chartBoxColor"),
       // The same rule for the chart box template: the marker says the fieldset
       // was submitted, so an unticked information type is removed rather ignored.
+      // Ticking keeps the elements the box already had, in their order and size.
       chartBoxTemplate: data.has("wbsChartFields")
-        ? WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on")
+        ? withChartBoxFields(WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on"), presentation.wbs.chartBoxTemplate)
         : undefined,
     }, presentation.wbs);
     presentationChanged = true;
+  }
+
+  // View > Chart Box Template (docs/reference/help/engineering-v26/pages.txt:29783-29795): the
+  // dialog submits one numbered row per data element, in the box order the user shifted it into,
+  // each carrying its own width and height. The marker says the dialog was submitted, so a row that
+  // Delete removed really disappears instead of being merged back over the saved template.
+  if (data.has("chartBoxTemplate")) {
+    const rows = Array.from(data.entries())
+      .map(([key]) => /^chartEntry\.(\d+)\.field$/.exec(key)?.[1])
+      .filter((index): index is string => index !== undefined)
+      .map(Number)
+      .sort((left, right) => left - right);
+    const entries: WbsChartBoxEntry[] = [];
+    for (const index of rows) {
+      const field = data.get(`chartEntry.${index}.field`) as WbsChartBoxField | null;
+      if (!field || !WBS_CHART_BOX_FIELDS.includes(field)) continue;
+      const size = chartBoxEntry(field);
+      entries.push({
+        field,
+        width: clampChartBoxNumber(String(data.get(`chartEntry.${index}.width`) ?? ""), CHART_BOX_SIZE_LIMITS.width, size.width),
+        height: clampChartBoxNumber(String(data.get(`chartEntry.${index}.height`) ?? ""), CHART_BOX_SIZE_LIMITS.height, size.height),
+      });
+    }
+    if (entries.length) {
+      presentation.wbs = normalizeWbs({ ...presentation.wbs, chartBoxTemplate: entries }, presentation.wbs);
+      presentationChanged = true;
+    }
   }
 
   if (data.get("wbsReset") === "1") {
@@ -2578,7 +2825,7 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       ...DEFAULT_PRESENTATION.wbs,
       levelColors: [...DEFAULT_PRESENTATION.wbs.levelColors],
       labels: { ...DEFAULT_PRESENTATION.wbs.labels },
-      chartBoxTemplate: [...DEFAULT_PRESENTATION.wbs.chartBoxTemplate],
+      chartBoxTemplate: DEFAULT_PRESENTATION.wbs.chartBoxTemplate.map((entry) => ({ ...entry })),
     };
     presentationChanged = true;
   }

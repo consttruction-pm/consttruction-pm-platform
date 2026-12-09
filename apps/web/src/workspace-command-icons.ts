@@ -86,6 +86,7 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.group-sort": "sort",
   "view.timescale": "clock",
   "view.bars": "bars",
+  "view.chart-box-template": "chartBox",
   "view.font-row": "font",
   "view.preferences": "settings",
   "view.line-numbers": "lineNumbers",

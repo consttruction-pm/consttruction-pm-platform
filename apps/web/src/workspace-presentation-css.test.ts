@@ -68,6 +68,35 @@ test("the WBS chart paints its back and box colours from the presentation", () =
   assert.match(selected[1], /border-color: var\(--cp-blue\)/);
 });
 
+test("the chart box stops capping the sizes its dialog writes", () => {
+  // Help gives every data element its own Width and Height (pages.txt:29789-29790, pp.126 and 3252)
+  // and the renderer emits them inline, so a fixed cap on the box would silently drop what the user
+  // typed. The box now sizes to its widest element, and the chart column scrolls when it is wider.
+  const node = /\.cp-wbs-chart-node \{([^}]*)\}/.exec(sourceCss);
+  assert.ok(node, "the chart box rule must exist");
+  assert.match(node[1], /width: max-content/);
+  assert.match(node[1], /max-width: none/);
+  assert.doesNotMatch(node[1], /max-width: 280px/);
+  const chart = /\.cp-wbs-chart \{([^}]*)\}/.exec(sourceCss);
+  assert.ok(chart && /overflow: auto/.test(chart[1]), "a wide chart box must stay reachable by scrolling");
+});
+
+test("the Chart Box Template dialog is styled where both stylesheet copies serve it", () => {
+  for (const css of [sourceCss, publicCss]) {
+    assert.match(css, /\.cp-chart-box-table \{[^}]*border-collapse: collapse/);
+    const sample = /\.cp-chart-box-sample \{([^}]*)\}/.exec(css);
+    assert.ok(sample, "Help's Sample Box needs its own rule");
+    assert.match(sample[1], /flex-direction: column/);
+    // Each sample line is drawn at the stored width and height, so it clips instead of reflowing.
+    const line = /\.cp-chart-box-sample-line \{([^}]*)\}/.exec(css);
+    assert.ok(line, "the sample line rule must exist");
+    assert.match(line[1], /overflow: hidden/);
+    const actions = /\.cp-chart-box-actions button:disabled \{([^}]*)\}/.exec(css);
+    assert.ok(actions, "Add, Delete and Shift need a disabled state the user can see");
+    assert.match(actions[1], /cursor: default/);
+  }
+});
+
 test("activity grid headers stay sticky while the rows scroll", () => {
   const headerRule = /\.cp-p6 #cp-activity-grid thead th \{([^}]*)\}/.exec(sourceCss);
   assert.ok(headerRule, "the activity grid header rule must exist");

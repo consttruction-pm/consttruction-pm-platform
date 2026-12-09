@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  CHART_BOX_FIELD_SIZES,
+  CHART_BOX_SIZE_LIMITS,
   DEFAULT_PRESENTATION,
   DEFAULT_WBS_LEVEL_COLORS,
   activityBarFacts,
   barKindMatchesFilter,
   barLabelText,
+  chartBoxEntry,
+  chartBoxFields,
+  chartBoxTotalWidth,
   hasActualDates,
   hasBaselineDates,
   normalizeBarStyle,
@@ -17,6 +22,7 @@ import {
   selectPrimaryBarKind,
   wbsBandInk,
   wbsLevelColor,
+  withChartBoxFields,
   WBS_CHART_BOX_FIELDS,
   type GanttBarFacts,
 } from "./workspace-presentation.js";
@@ -124,9 +130,16 @@ test("WBS chart colours and box template normalise and persist with the layout",
   // layout saved before these switches exists keeps its appearance.
   assert.equal(DEFAULT_PRESENTATION.wbs.chartBackColor, "#ffffff");
   assert.equal(DEFAULT_PRESENTATION.wbs.chartBoxColor, "#ffffff");
-  assert.deepEqual(DEFAULT_PRESENTATION.wbs.chartBoxTemplate, ["code", "name", "sequence", "revision"]);
+  // Help's Chart Box Template is a table of data elements, each with a Field Name, a Width and a
+  // Height (docs/reference/help/engineering-v26/pages.txt:29788-29790), so the default box is the
+  // same four elements the surface drew before, each at its documented default size.
+  assert.deepEqual(chartBoxFields(DEFAULT_PRESENTATION.wbs.chartBoxTemplate), ["code", "name", "sequence", "revision"]);
   assert.deepEqual(
-    DEFAULT_PRESENTATION.wbs.chartBoxTemplate.filter((field) => field === "activities"),
+    DEFAULT_PRESENTATION.wbs.chartBoxTemplate,
+    ["code", "name", "sequence", "revision"].map((field) => ({ ...CHART_BOX_FIELD_SIZES[field as keyof typeof CHART_BOX_FIELD_SIZES], field })),
+  );
+  assert.deepEqual(
+    DEFAULT_PRESENTATION.wbs.chartBoxTemplate.filter((entry) => entry.field === "activities"),
     [],
   );
 
@@ -139,9 +152,29 @@ test("WBS chart colours and box template normalise and persist with the layout",
   });
   assert.equal(stored.wbs.chartBackColor, "#102030");
   assert.equal(stored.wbs.chartBoxColor, "#ff0000");
-  // The template keeps the vocabulary order so two layouts that tick the same
-  // information types draw the same box, and an unknown type is dropped.
-  assert.deepEqual(stored.wbs.chartBoxTemplate, [...WBS_CHART_BOX_FIELDS]);
+  // The order is content, because Help's Shift Up and Shift Down move an element inside the box
+  // (pages.txt:29794-29795): the template keeps the order it was stored in instead of sorting back
+  // to the vocabulary. An unknown type is dropped and a field cannot occupy the box twice, so the
+  // repeat "code" loses to the one that is already placed. A layout that only names its fields -
+  // every layout saved before this dialog existed - gets each field's default size.
+  assert.deepEqual(stored.wbs.chartBoxTemplate, (["revision", "code", "name", "activities", "sequence"] as const).map(chartBoxEntry));
+
+  // A row edited in the dialog carries its own size, clamped into the range the dialog accepts.
+  const sized = normalizePresentation({
+    wbs: {
+      chartBoxTemplate: [
+        { field: "name", width: CHART_BOX_SIZE_LIMITS.width.max + 500, height: 30 },
+        { field: "code", width: 40, height: 1 },
+        { field: "nope", width: 100, height: 20 },
+        { field: "name", width: 300, height: 20 },
+      ],
+    },
+  });
+  assert.deepEqual(sized.wbs.chartBoxTemplate, [
+    { field: "name", width: CHART_BOX_SIZE_LIMITS.width.max, height: 30 },
+    { field: "code", width: 40, height: CHART_BOX_SIZE_LIMITS.height.min },
+  ]);
+  assert.equal(chartBoxTotalWidth(sized.wbs.chartBoxTemplate), CHART_BOX_SIZE_LIMITS.width.max + 40);
 
   // A junk colour falls back, and a template with nothing left in it keeps the
   // stored one rather than rendering an empty box.
@@ -151,7 +184,7 @@ test("WBS chart colours and box template normalise and persist with the layout",
   assert.deepEqual(junk.wbs.chartBoxTemplate, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
   assert.deepEqual(
     normalizePresentation({ wbs: { chartBoxTemplate: ["activities"] } }).wbs.chartBoxTemplate,
-    ["activities"],
+    [chartBoxEntry("activities")],
   );
   // An empty selection is not a usable chart, so the stored template survives.
   assert.deepEqual(
@@ -160,6 +193,16 @@ test("WBS chart colours and box template normalise and persist with the layout",
   );
   // The defaults must not share one mutable array between layouts.
   assert.notEqual(DEFAULT_PRESENTATION.wbs.chartBoxTemplate, normalizePresentation({}).wbs.chartBoxTemplate);
+
+  // User Preferences still offers the information types as a checkbox list. Ticking there must not
+  // undo the dialog's work: elements the box already draws keep their place and their size, and a
+  // type that was just ticked is appended at its default size.
+  const arranged = ["sequence", "name"].map((field) => chartBoxEntry(field as (typeof WBS_CHART_BOX_FIELDS)[number]));
+  assert.deepEqual(
+    withChartBoxFields(["name", "code", "sequence"], arranged),
+    [arranged[0], arranged[1], chartBoxEntry("code")],
+  );
+  assert.deepEqual(withChartBoxFields(["name"], arranged), [arranged[1]]);
 });
 
 test("WBS band ink uses the level contrast colour unless a custom ink is chosen", () => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
-import { DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";
+import { CHART_BOX_FIELD_SIZES, CHART_BOX_SIZE_LIMITS, DEFAULT_PRESENTATION, WBS_CHART_BOX_FIELDS, chartBoxEntry, chartBoxFields, normalizePresentation, withChartBoxFields, type WbsChartBoxEntry, type WbsChartBoxField } from "./workspace-presentation.js";
 import type { ReportWizardCatalogue } from "./workspace-report-wizard.js";
 
 function form(entries: Record<string, string | string[]>): FormData {
@@ -259,20 +259,26 @@ test("WBS chart colours and box template are read from the chart fieldset", () =
   const wbs = patch.presentation?.wbs;
   assert.equal(wbs?.chartBackColor, "#0a1a2a");
   assert.equal(wbs?.chartBoxColor, "#f0f0f0");
-  // The stored order is the vocabulary order, so the box stays predictable.
-  assert.deepEqual(wbs?.chartBoxTemplate, ["code", "name", "revision"]);
+  // The checkbox list is the vocabulary's own order, and elements the box already drew keep their
+  // size: the order and the per-element widths are the Chart Box Template dialog's business.
+  assert.deepEqual(chartBoxFields(wbs?.chartBoxTemplate ?? []), ["code", "name", "revision"]);
+  assert.deepEqual(
+    wbs?.chartBoxTemplate,
+    ["code", "name", "revision"].map((field) => chartBoxEntry(field as WbsChartBoxField)),
+  );
   // A chart-only change leaves the band format and the table alone.
   assert.deepEqual(wbs?.labels, DEFAULT_PRESENTATION.wbs.labels);
   assert.deepEqual(wbs?.levelColors, DEFAULT_PRESENTATION.wbs.levelColors);
   assert.equal(patch.presentation?.table.fontFamily, DEFAULT_PRESENTATION.table.fontFamily);
 
   // Unchecking every information type cannot blank the box: the stored template
-  // survives, because a chart with no content is not a layout P6 can show.
+  // survives, because a chart with no content is not a layout P6 can show. It
+  // survives in its own order - Shift Up and Shift Down made that order content.
   const emptied = readLayoutPatch(form({ wbsChartFields: "1" }), {
     ...DEFAULT_PRESENTATION,
-    wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: ["activities", "code"] },
+    wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: [chartBoxEntry("activities"), chartBoxEntry("code")] },
   });
-  assert.deepEqual(emptied.presentation?.wbs.chartBoxTemplate, ["code", "activities"]);
+  assert.deepEqual(chartBoxFields(emptied.presentation?.wbs.chartBoxTemplate ?? []), ["activities", "code"]);
 
   // A colour submitted without its fieldset still writes, and the template keeps
   // the stored value because no checkbox was reported.
@@ -351,7 +357,7 @@ test("the WBS chart fieldset renders the colours and the box template P6 offers"
         ...DEFAULT_PRESENTATION.wbs,
         chartBackColor: "#102030",
         chartBoxColor: "#abcdef",
-        chartBoxTemplate: ["name", "activities"],
+        chartBoxTemplate: [chartBoxEntry("name"), chartBoxEntry("activities")],
       },
     },
   }));
@@ -360,6 +366,108 @@ test("the WBS chart fieldset renders the colours and the box template P6 offers"
   assert.match(stored, /name="wbs\.chartField\.name" checked/);
   assert.match(stored, /name="wbs\.chartField\.activities" checked/);
   assert.match(stored, /name="wbs\.chartField\.code"(?! checked)/);
+});
+
+// Help v26 devotes a dialog box to this command: Sample Box, Field Name, Width, Height, Total Width
+// and Add / Delete / Shift Up / Shift Down (docs/reference/help/engineering-v26/pages.txt:29783-29795).
+function chartBoxDialog(optionsInput: DialogOptions): string {
+  const html = renderLayoutDialogs(optionsInput);
+  const start = html.indexOf('data-desktop-dialog="chart-box-template"');
+  assert.ok(start >= 0, "View > Chart Box Template must render its own dialog");
+  return html.slice(start, html.indexOf("</dialog>", start));
+}
+
+test("the Chart Box Template dialog renders Help's sample, table and editors", () => {
+  const box = chartBoxDialog(dialogOptions());
+  assert.match(box, /<h2 id="cp-dialog-chart-box-template-heading">Chart Box Template<\/h2>/);
+  assert.match(box, /name="chartBoxTemplate" value="1"/);
+  for (const control of ["Sample Box", "Field Name", "Width", "Height", "Total Width", "Add", "Delete", "Shift Up", "Shift Down"]) {
+    assert.ok(box.includes(control), `Help names ${control} in the Chart Box Template dialog box`);
+  }
+  for (const action of ["add", "delete", "up", "down"]) {
+    assert.match(box, new RegExp(`data-chart-box-action="${action}"`));
+  }
+  // Every data element the WBS read model returns can be chosen for a row, so the dialog can never
+  // be asked to draw data CUBI does not have.
+  for (const field of WBS_CHART_BOX_FIELDS) {
+    assert.match(box, new RegExp(`<option value="${field}"`));
+  }
+  // The default template is the four elements the surface painted before, each at its default size.
+  for (const field of chartBoxFields(DEFAULT_PRESENTATION.wbs.chartBoxTemplate)) {
+    assert.match(box, new RegExp(`<option value="${field}" selected>`));
+  }
+
+  const template: WbsChartBoxEntry[] = [chartBoxEntry("name"), { field: "code", width: 120, height: 20 }];
+  const stored = chartBoxDialog(dialogOptions({
+    presentation: { ...DEFAULT_PRESENTATION, wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: template } },
+  }));
+  // One numbered row per element, in the order the template stores them.
+  assert.match(stored, /<tr class="cp-chart-box-row" data-chart-row="0">/);
+  assert.match(stored, /<tr class="cp-chart-box-row" data-chart-row="1">/);
+  assert.doesNotMatch(stored, /data-chart-row="2"/);
+  assert.match(stored, /name="chartEntry\.0\.field"[\s\S]{0,600}?<option value="name" selected>/);
+  assert.match(stored, /name="chartEntry\.1\.field"[\s\S]{0,600}?<option value="code" selected>/);
+  assert.match(stored, new RegExp(`name="chartEntry\\.0\\.width" min="${CHART_BOX_SIZE_LIMITS.width.min}" max="${CHART_BOX_SIZE_LIMITS.width.max}" step="1" value="${CHART_BOX_FIELD_SIZES.name.width}"`));
+  assert.match(stored, /name="chartEntry\.1\.height" min="10" max="60" step="1" value="20"/);
+  // Total Width is Help's readout over these rows, and the Sample Box shows them in box order.
+  assert.match(stored, new RegExp(`<output data-chart-box-total>${CHART_BOX_FIELD_SIZES.name.width + 120}</output>`));
+  assert.match(stored, new RegExp(`<div class="cp-chart-box-sample" data-chart-box-sample><span class="cp-chart-box-sample-line" data-wbs-chart-field="name" style="width:${CHART_BOX_FIELD_SIZES.name.width}px;height:${CHART_BOX_FIELD_SIZES.name.height}px;line-height:${CHART_BOX_FIELD_SIZES.name.height}px">WBS Name</span><span class="cp-chart-box-sample-line" data-wbs-chart-field="code" style="width:120px;height:20px;line-height:20px">WBS Code</span></div>`));
+  // A single-element box has nothing to shift or delete, so those buttons say so.
+  const single = chartBoxDialog(dialogOptions({
+    presentation: { ...DEFAULT_PRESENTATION, wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: [chartBoxEntry("code")] } },
+  }));
+  assert.match(single, /data-chart-box-action="delete" disabled/);
+  assert.match(single, /data-chart-box-action="up" disabled/);
+});
+
+test("the Chart Box Template dialog writes the template it shows", () => {
+  const patch = readLayoutPatch(form({
+    chartBoxTemplate: "1",
+    "chartEntry.0.field": "sequence",
+    "chartEntry.0.width": "40",
+    "chartEntry.0.height": "12",
+    "chartEntry.1.field": "name",
+    "chartEntry.1.width": "300",
+    "chartEntry.1.height": "18",
+  }), DEFAULT_PRESENTATION);
+  // The rows arrive in box order, each with its own size, and nothing else in the layout moves.
+  assert.deepEqual(patch.presentation?.wbs.chartBoxTemplate, [
+    { field: "sequence", width: 40, height: 12 },
+    { field: "name", width: 300, height: 18 },
+  ]);
+  assert.deepEqual(patch.presentation?.wbs.levelColors, DEFAULT_PRESENTATION.wbs.levelColors);
+  assert.equal(patch.presentation?.table.fontFamily, DEFAULT_PRESENTATION.table.fontFamily);
+
+  // A size outside the dialog's range is clamped instead of dropped, a field the WBS surface does
+  // not return is dropped, and a field cannot take the box twice.
+  const clamped = readLayoutPatch(form({
+    chartBoxTemplate: "1",
+    "chartEntry.0.field": "code",
+    "chartEntry.0.width": "99999",
+    "chartEntry.0.height": "0",
+    "chartEntry.1.field": "not-a-field",
+    "chartEntry.1.width": "50",
+    "chartEntry.1.height": "20",
+    "chartEntry.2.field": "code",
+    "chartEntry.2.width": "80",
+    "chartEntry.2.height": "20",
+  }), DEFAULT_PRESENTATION);
+  assert.deepEqual(clamped.presentation?.wbs.chartBoxTemplate, [
+    { field: "code", width: CHART_BOX_SIZE_LIMITS.width.max, height: CHART_BOX_SIZE_LIMITS.height.min },
+  ]);
+
+  // Delete keeps at least one row in the dialog, and a submission with no row at all leaves the
+  // saved template alone rather than writing an empty box.
+  const emptied = readLayoutPatch(form({ chartBoxTemplate: "1", chartBoxSelected: "0" }), DEFAULT_PRESENTATION);
+  assert.equal(emptied.presentation, undefined);
+
+  // The band-format reset still restores the chart box to its defaults, as entries.
+  const reset = readLayoutPatch(form({ wbsReset: "1" }), {
+    ...DEFAULT_PRESENTATION,
+    wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: [{ field: "name", width: 400, height: 40 }] },
+  });
+  assert.deepEqual(reset.presentation?.wbs.chartBoxTemplate, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
+  assert.notEqual(reset.presentation?.wbs.chartBoxTemplate, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
 });
 
 

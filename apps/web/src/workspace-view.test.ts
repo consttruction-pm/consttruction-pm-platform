@@ -2840,7 +2840,7 @@ test("WBS chart format paints the back and box colours and the box template", ()
   // a white box, and the chart's own typeface.
   assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
   // The default template shows code, name and the two record facts, in order.
-  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code">1\.1<\/span><strong data-wbs-chart-field="name">Civil<\/strong><small data-wbs-chart-field="sequence">#10<\/small><small data-wbs-chart-field="revision">R1<\/small>/);
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code" data-wbs-chart-width="90" data-wbs-chart-height="16" style="width:90px;height:16px;line-height:16px">1\.1<\/span><strong data-wbs-chart-field="name" data-wbs-chart-width="260" data-wbs-chart-height="16" style="width:260px;height:16px;line-height:16px">Civil<\/strong><small data-wbs-chart-field="sequence" data-wbs-chart-width="64" data-wbs-chart-height="14" style="width:64px;height:14px;line-height:14px">#10<\/small><small data-wbs-chart-field="revision" data-wbs-chart-width="56" data-wbs-chart-height="14" style="width:56px;height:14px;line-height:14px">R1<\/small>/);
   assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
 
   const custom = wbsChartHtml({
@@ -2849,14 +2849,16 @@ test("WBS chart format paints the back and box colours and the box template", ()
       ...DEFAULT_PRESENTATION.wbs,
       chartBackColor: "#102030",
       chartBoxColor: "#ffcc00",
-      chartBoxTemplate: ["name", "activities"],
+      chartBoxTemplate: [{ field: "name", width: 180, height: 18 }, { field: "activities", width: 70, height: 12 }],
     },
   });
   assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
   // Only the ticked information types appear, and the count is the loaded
   // activity count, singular or plural as in the rest of the shell.
-  assert.match(custom, /<strong data-wbs-chart-field="name">Earthwork<\/strong><small data-wbs-chart-field="activities">2 activities<\/small>/);
-  assert.match(custom, /<strong data-wbs-chart-field="name">Structure<\/strong><small data-wbs-chart-field="activities">1 activity<\/small>/);
+  // Each line is drawn at the size its Chart Box Template row stores, in template order
+  // (docs/reference/help/engineering-v26/pages.txt:29789-29790).
+  assert.match(custom, /<strong data-wbs-chart-field="name" data-wbs-chart-width="180" data-wbs-chart-height="18" style="width:180px;height:18px;line-height:18px">Earthwork<\/strong><small data-wbs-chart-field="activities" data-wbs-chart-width="70" data-wbs-chart-height="12" style="width:70px;height:12px;line-height:12px">2 activities<\/small>/);
+  assert.match(custom, /<strong data-wbs-chart-field="name" data-wbs-chart-width="180" data-wbs-chart-height="18" style="width:180px;height:18px;line-height:18px">Structure<\/strong><small data-wbs-chart-field="activities" data-wbs-chart-width="70" data-wbs-chart-height="12" style="width:70px;height:12px;line-height:12px">1 activity<\/small>/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
