@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
@@ -18,7 +18,9 @@ from construction_pm.ai_action_boundary import (
     AIActionPermissionGrant,
     UserConfiguredAIActionPermissionAdapter,
 )
-from construction_pm.ai_action_read_tools import EarnedValueReadDependencies
+from construction_pm.ai_action_read_tools import (
+    EarnedValueReadDependencies,
+)
 from construction_pm.ai_action_runtime import (
     AIActionRuntime,
     AIActionRuntimeContext,
@@ -31,6 +33,12 @@ from construction_pm.ai_action_tool_registry import (
 )
 from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import default_project_policy
+from construction_pm.backend_p0.authoritative_schedule_facts import (
+    PublishedScheduleFactsProvider,
+)
+from construction_pm.backend_p0.authoritative_schedule_query import (
+    AuthoritativeScheduleQueryProvider,
+)
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
 from construction_pm.calendar_master_repository import (
@@ -40,6 +48,14 @@ from construction_pm.calendar_master_repository import (
 )
 from construction_pm.calendar_snapshot_repository import (
     SQLiteCalendarSnapshotRepository,
+)
+from construction_pm.schedule_calculation_context_repository import (
+    SQLiteCalculationContextRepository,
+    build_persisted_context,
+)
+from construction_pm.schedule_input_snapshot_repository import (
+    SQLiteScheduleInputSnapshotRepository,
+    build_snapshot,
 )
 from construction_pm.p6_activity_period_actual_repository import (
     SQLiteP6ActivityPeriodActualRepository,
@@ -67,7 +83,18 @@ from construction_pm.p6_resource_assignment_repository import (
 from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
+from construction_pm.scheduling.activity import Activity
+from construction_pm.scheduling.authoritative_schedule import (
+    AuthoritativeScheduleInput,
+    AuthoritativeScheduleMode,
+)
 from construction_pm.scheduling.calendar import WorkingCalendar, WorkingTimeResolver
+from construction_pm.scheduling.calendar_context import (
+    CalendarReference,
+    CalendarResolverRegistry,
+)
+from construction_pm.scheduling.calculation_context import CalculationContext
+from construction_pm.scheduling.relationships import Relationship
 from construction_pm.scheduling.time_duration import DurationUnit
 from construction_pm.wbs_master_repository import (
     SQLiteWBSMasterRepository,
@@ -90,7 +117,9 @@ EXPECTED_TOOLS = {
     "relationship.delete",
     "baseline.capture",
     "evm.summary",
+    "schedule.critical_path",
 }
+PUBLISHED_AT = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
 
 
 class StaticScheduleSource:
@@ -147,6 +176,50 @@ def _seed(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _publish_schedule(conn: sqlite3.Connection) -> PublishedScheduleFactsProvider:
+    """Publish one Shared Core snapshot so the schedule read has real facts."""
+    snapshots = SQLiteScheduleInputSnapshotRepository(conn)
+    contexts = SQLiteCalculationContextRepository(conn)
+    source = AuthoritativeScheduleInput(
+        snapshot_id="SNAP-1",
+        tenant_id=TENANT_ID,
+        project_id=PROJECT_ID,
+        project_revision=REVISION,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=CalendarReference("CAL-1", "1"),
+        activities=(Activity("A", 2), Activity("B", 3), Activity("C", 1)),
+        relationships=(Relationship("A", "B"), Relationship("A", "C")),
+        activity_calendar_assignments=(),
+        project_start=date(2026, 9, 21),
+    )
+    context = CalculationContext(
+        project_id=PROJECT_ID,
+        project_version=REVISION,
+        calendar_id="CAL-1",
+        calendar_version="1",
+        rules_version="rules-test",
+        engine_version="engine-test",
+        timezone="UTC",
+        calculation_timestamp=PUBLISHED_AT.isoformat(),
+        input_snapshot_id="SNAP-1",
+        tenant_id=TENANT_ID,
+        actor_id="user-1",
+    )
+    snapshots.save(build_snapshot(source, context, PUBLISHED_AT))
+    contexts.save(build_persisted_context(SCOPE, context))
+    conn.commit()
+    return PublishedScheduleFactsProvider(
+        snapshots,
+        AuthoritativeScheduleQueryProvider(
+            snapshot_repository=snapshots,
+            calendar_registry_factory=lambda: CalendarResolverRegistry(
+                day_resolvers={"CAL-1@1": WorkingTimeResolver(WorkingCalendar())}
+            ),
+            calculation_context_repository=contexts,
+        ),
+    )
+
+
 @pytest.fixture
 def setup(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "test.db"))
@@ -162,6 +235,8 @@ def setup(tmp_path):
     operation_store = ActivityOperationStore(conn, placeholder="?")
     operation_store.initialize(commit=False)
     conn.commit()
+
+    schedule_facts = _publish_schedule(conn)
 
     baseline_capture_api = P6BaselineCaptureAPI(
         P6BaselineCaptureService(
@@ -216,6 +291,7 @@ def setup(tmp_path):
             baseline_repository=SQLiteP6BaselineRepository(conn),
             baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
         ),
+        schedule_facts=schedule_facts,
     )
 
     grants = [
@@ -245,6 +321,15 @@ def setup(tmp_path):
             resource_domain="earned_value",
             operation="read",
             tool_name="evm.summary",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="schedule",
+            operation="read",
+            tool_name="schedule.critical_path",
         ),
     ]
     store = SQLiteAIActionRuntimeStore(conn)
@@ -276,9 +361,28 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    assert tools["evm.summary"].requires_human_approval is False
+    for read in ("evm.summary", "schedule.critical_path"):
+        assert tools[read].requires_human_approval is False
+        assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture"):
         assert tools[mutation].requires_human_approval is True
+
+
+def test_registry_answers_a_critical_path_question_over_one_connection(setup) -> None:
+    """The composed deployment reaches Shared Core facts without a second store."""
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+
+    turn = orchestrator.turn(
+        setup["context"],
+        user_message="/schedule.critical_path",
+        language="en",
+    )
+
+    assert turn.kind == "answer"
+    result = dict(turn.proposal.result)
+    assert result["snapshot_id"] == "SNAP-1"
+    assert [row["activity_id"] for row in result["critical_path"]] == ["A", "B"]
+    assert result["activity_count"] == 3
 
 
 def test_registry_refuses_an_empty_composition() -> None:
