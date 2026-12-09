@@ -24,10 +24,20 @@ export type GlobalChangeFilterOperator =
   | "equals" | "not_equals" | "in" | "not_in"
   | "less_than" | "less_or_equal" | "greater_than" | "greater_or_equal"
   | "before" | "on_or_before" | "after" | "on_or_after"
-  | "is_true" | "is_false";
-export type GlobalChangeAssignmentOperator = "set" | "add" | "subtract" | "add_days" | "subtract_days";
+  | "is_true" | "is_false"
+  // Text only: the substring pair Edit > Replace needs, because Help replaces the text a search
+  // found (pages.txt:3030-3032) and equality cannot name a partial hit.
+  | "contains" | "not_contains";
+export type GlobalChangeAssignmentOperator =
+  | "set" | "add" | "subtract" | "add_days" | "subtract_days" | "replace_text";
 
 export type GlobalChangeScalar = string | number | boolean;
+/**
+ * The pair `replace_text` carries: the text to find and the text to put in its place. It is the
+ * only assignment operand that is not a value in the field's own domain, which is why it travels
+ * as an object and why the server keeps it out of the field serializer.
+ */
+export type GlobalChangeReplacement = Readonly<{ find: string; replace: string }>;
 /** `in` / `not_in` carry a list; `is_true` / `is_false` carry nothing. */
 export type GlobalChangeConditionValue = GlobalChangeScalar | readonly GlobalChangeScalar[] | null;
 export type GlobalChangeAssignmentValue = GlobalChangeScalar | null;
@@ -42,6 +52,8 @@ export type GlobalChangeAssignment = Readonly<{
   field: string;
   operator: GlobalChangeAssignmentOperator;
   value: GlobalChangeAssignmentValue;
+  /** Only `replace_text` carries this; every other operator keeps its operand in `value`. */
+  replacement?: GlobalChangeReplacement;
 }>;
 
 /** One stored If/Then statement. `position` is the run order, not cosmetics. */
@@ -286,6 +298,15 @@ export function conditionDocument(condition: GlobalChangeCondition): Record<stri
 }
 
 export function assignmentDocument(assignment: GlobalChangeAssignment): Record<string, unknown> {
+  // `replace_text` puts the find/replace pair on the wire where the engine reads its operand, so
+  // the pair never has to masquerade as a value in the field's own domain.
+  if (assignment.operator === "replace_text") {
+    return {
+      field: assignment.field,
+      operator: assignment.operator,
+      value: assignment.replacement ?? { find: "", replace: "" },
+    };
+  }
   return { field: assignment.field, operator: assignment.operator, value: assignment.value ?? "" };
 }
 

@@ -10846,3 +10846,21 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-wizard-binding { display: grid; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eef2f7; }
 .cp-wizard-definition { margin: 0; padding-inline-start: 16px; color: #33465e; font-size: 11.5px; line-height: 1.5; }
 @media (max-width: 720px) { .cp-wizard-columns { grid-template-columns: 1fr; } }
+
+/* Edit > Replace (Help v26 pages.txt:3030-3032, 5074-5076). The window is mounted on document.body
+   beside the Global Change register, so its rules sit with the other modal-register styles instead
+   of under .cp-p6; the fieldset holds the fields the published catalogue says accept contains and
+   replace_text, and the row table is the engine's own preview, never a client-side guess. */
+.cp-replace-form { display: grid; gap: 8px; padding: 10px 12px; }
+.cp-replace-form > label { display: grid; gap: 4px; font-size: 12px; color: var(--cp-text, #1f2937); }
+.cp-replace-form input[type="text"] { min-width: 260px; padding: 4px 6px; border: 1px solid var(--cp-border, #cbd5e1); border-radius: 4px; }
+.cp-replace-fields { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 0; padding: 8px 10px; border: 1px solid var(--cp-border, #cbd5e1); border-radius: 6px; }
+.cp-replace-fields legend { padding: 0 4px; font-size: 11px; color: var(--cp-muted, #64748b); }
+.cp-replace-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.cp-replace-result { padding: 0 12px 10px; }
+.cp-replace-counts { margin: 6px 0; font-size: 12px; color: var(--cp-muted, #64748b); }
+.cp-replace-note, .cp-replace-applied { margin: 6px 0; font-size: 12px; }
+.cp-replace-error { margin: 6px 12px; font-size: 12px; color: var(--cp-danger, #b45309); }
+.cp-replace-rows { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cp-replace-rows th, .cp-replace-rows td { padding: 3px 6px; border: 1px solid var(--cp-border, #cbd5e1); text-align: start; }
+.cp-replace-rows th { color: var(--cp-muted, #64748b); font-weight: 600; }
