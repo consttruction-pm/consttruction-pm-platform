@@ -700,3 +700,82 @@ are left untouched here because a Python file must not move under a running full
 because changing them would invalidate the tests that quote their text; the correction is queued as
 its own small unit with the tests that quote them.
 
+
+### SC-13 — printed p.24's three open clauses: the Source Project column, the OBS assignment, and the Contributor module note (2026-12-10)
+
+**What the unit was.** Help G57535-02, printed p.24 of 61 (corpus `docs/reference/help/engineering-v26/pages.txt`,
+`Page 24 of 61` footer at line 15665, the next footer at 15718) holds three clauses no earlier unit had closed:
+the *Source Project* field of the Projects register (15633-15643), the create procedure's "assigning it to the
+appropriate OBS" (15621), and the Contributor-module note that says module access blocks WBS and activity writes
+(15624-15629). Two more sentences on the same page are part of the first clause and are enforced here: several
+reflections may point at one source (15645-15646) and deleting the source project empties the field
+(15648-15649).
+
+**Clause 2a — the column is a batch read of the stored link, not a second answer.** `ScenarioService.source_links`
+(scenario_api.py) takes the page of row ids the register is rendering and returns `{requested, unlinked, orphaned,
+links}`. It reuses the repository methods that already exist — one `list_for_tenant` per distinct tenant, no new
+store method — and applies the same per-row authority the register's own read uses (`_readable_project`), so a row
+the session cannot read gets no answer in any bucket. A stored link whose `source_tenant_id` differs from the row's
+tenant is *not* served: that shape is a defect, and p.24's field never promises to display it. The same rule holds
+across the transport: `GET /api/scenario/source-links?projects=a,b` (scenario_routes.py) is registered under
+`/api/scenario` because a page of rows has no single project id, it answers GET only (POST is 405, an unknown
+sibling path is 404), and it audits nothing, because reading a column is not an event.
+
+The cell and the merge read the *same* stored record, which is what DEC-014's single authority means in practice:
+`test_the_column_never_names_a_source_the_merge_would_not_resolve` compares the page entry against
+`require_reflection` field by field, and `test_the_source_links_route_agrees_with_the_per_row_reflection_read`
+compares the HTTP payload's entry against `GET /api/projects/{id}/scenario`'s `["scenario"]` object.
+
+**The orphan bucket stands in for a surface CUBI does not have.** There is no delete-project path in this product
+(`grep -rn "delete_project" src/` returns nothing), so p.24's "The link is deleted from the source project field in
+the reflection" cannot be produced by a user action yet. Rather than leave the sentence unenforced, the column
+resolves each link's source and separates *stored link, vanished source* (`orphaned`) from *never a reflection*
+(`unlinked`). `test_deleting_the_source_project_empties_the_field` deletes the source row the way the store would
+and asserts the field goes empty with `orphaned == (reflection,)`. When a delete surface arrives, it lands on an
+answer that is already correct.
+
+**Clause 2c was already implemented and is now pinned.** `create_reflection` passes `obs_id=source.obs_id` through
+`lifecycle.create_project`, which validates the node, so the reflection inherits the source's OBS assignment — that
+is CUBI's reading of "the appropriate OBS" when the dialog asks the user for no node.
+`test_the_reflection_is_created_assigned_to_the_sources_obs` seeds a real `P6OBSNode` (`OBS-CIVIL`), creates the
+source with it, and asserts the reflection record carries the same `obs_id` and the same
+`obs_responsible_manager`.
+
+**Clause 2b is a documented divergence, and the divergence is pinned too.** The Contributor note gates WBS and
+activity writes on a P6 module. CUBI's module inventory is the account's right to enter an environment
+(`security_privileges.MODULES`), and it holds `engineering` and `enterprise` only — there is no Contributor module
+to gate against, so those writes travel the gates the product does have (project membership, then the privilege
+matrix). DEC-016 records that as a divergence with the clause cited, and
+`test_the_contributor_module_note_has_no_module_to_gate_yet` asserts `MODULE_KEYS == ("engineering", "enterprise")`
+so the day a Contributor module is added the suite fails and p.24's sentence has to be read again instead of quietly
+becoming unenforced. DEC-015 records the other half: the *value* is Line 2's, the *visibility* of the column comes
+from the View ▸ Columns ▸ Customize dialog, which DEC-011 assigns to another line.
+
+**Gates measured on this head (`7da8620b2`, chained on SC-12's `a7d8db1d4`).**
+
+| gate | command | result |
+| --- | --- | --- |
+| the column's own suite | `py -3 -m pytest -q -c pyproject.toml --rootdir . tests/test_scenario_source_links.py` | **10 passed, 0 failed** (21.6 s) |
+| the route half | `py -3 -m pytest -q -c pyproject.toml --rootdir . tests/test_scenario_http_routes.py -k source_links` | **6 passed, 0 failed, 14 deselected** (44.1 s) |
+| apps/web typecheck | `npx tsc --noEmit -p tsconfig.json` | clean (0 errors) |
+| the client parser | `npx tsx --test src/scenario-api.test.ts` | **10 passed, 0 failed** |
+| the rendered cell | `npx tsx --test src/workspace-view.test.ts` | **138 passed, 0 failed** |
+| full backend suite | `py -3 -m pytest -q` | pending — queued behind the resource gate, see below |
+| browser witness | register paints the Source Project cell from the route, and the cell matches `GET /api/projects/{id}/scenario` | pending — queued |
+
+The two heavy rows are queued through `queue-stage.ps1 -MinFreeGB 2.6 -MaxSiblingSuites 0` because this host has not
+been able to run them honestly: the watcher's census for the SC-10 chain read `free=1.06GB heavy=1 chrome=18 node=1`
+at now+157m, against the 2.6 GB threshold, with sibling suites that must not be killed. Nothing in the pending rows
+is claimed as green until its own number exists.
+
+**A stacked PR gets no CI, and that is a fact about the workflows, not this branch.** Every workflow in
+`.github/workflows` triggers `pull_request` with `branches: ["main"]` (ci.yml:9-10, client-typecheck.yml:10-11,
+web.yml, postgres-integration.yml). #2359 was opened against SC-12's branch so its diff stays reviewable, which
+means `gh run list --branch line2/scenario-source-project-column-2026-12-10` returns nothing and
+`gh pr checks 2359` reports one check only — `Vercel – cubi-web-preview`, failing with *Deployment rate limited*
+from the account's build quota, unrelated to this code and not re-chased. The PR is therefore retargeted to `main`
+once SC-12 merges, so the merge gate runs on a tree that CI has actually seen, and `mergeable` is `MERGEABLE` at
+that point rather than assumed.
+
+**Ordering note.** SC-12's row is written when its queued gates produce numbers; it belongs above this section and
+is inserted there rather than appended, so the unit log stays numbered in the order the work ships.
