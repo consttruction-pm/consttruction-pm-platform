@@ -19,7 +19,9 @@ Where the preview fixture cannot satisfy a request, the refusal *is* the result:
 status and the code the router answered instead of asserting the happy path the in-process witness
 already proved. The plan/run pair is asked both ways — with a compare-and-set revision and without one —
 because those are the two envelopes the dialog actually posts (``update-progress-api.ts`` omits the field
-when the project has no settings record).
+when the project has no settings record). It is also asked with a data date that is not forward and with
+the *selected* scope under the *always* recalculate switch, so both of Help's scope radios and both halves
+of its recalculate checkbox appear on the wire and not only in the in-process witness.
 
 SCOPE: Engineering module only; read-only apart from the preview's own demo login and the demo project's
 own data date, which the witness moves forward exactly once and never back.
@@ -251,6 +253,34 @@ def main() -> int:
     open_plan = payload or {}
     record("8 POST plan (no revision named)", f"{status} kind={open_plan.get('kind') or code_of(open_plan)} "
                                               f"writes={open_plan.get('writes')} counts={open_plan.get('counts')}")
+
+    # 8b. Help's precondition that the window moves the data date *forward*: a date at or before the
+    #     current one is refused on both writes. These two calls run before step 9, so the register
+    #     count that step reports is the proof that a refusal wrote no row.
+    flat = {"new_data_date": row.get("current_data_date"), "scope_mode": "all_highlighted",
+            "recalculate_mode": "by_duration_type",
+            "expected_settings_revision": row.get("settings_revision")}
+    status, payload, _ = call("POST", f"{UP}/plan", body=flat)
+    record("8b POST plan (new date = current date)", f"{status} code={code_of(payload)} "
+                                                    f"detail={json.dumps((payload or {}).get('details') or {}, sort_keys=True)[:110]}")
+    status, payload, _ = call("POST", f"{UP}/run", body=flat)
+    record("8c POST run (new date = current date)", f"{status} code={code_of(payload)} data date="
+                                                    f"{(call('GET', UP)[1] or {}).get('current_data_date')}")
+
+    # 8d. the other half of Help's two scopes and the other half of its recalculate switch, on the
+    #     wire: the operator-selected ids, treated always as Fixed Units / Fixed Units/Time.
+    seed = activities(call("GET", f"{P6}/activities")[1] or {})
+    picked = sorted(seed)[:2]
+    sel = {"new_data_date": asked, "scope_mode": "selected", "recalculate_mode": "always",
+           "selected_activity_ids": picked, "expected_settings_revision": row.get("settings_revision")}
+    status, payload, _ = call("POST", f"{UP}/plan", body=sel)
+    sel_plan = payload or {}
+    record("8d POST plan (scope=selected, recalculate=always)",
+           f"{status} kind={sel_plan.get('kind') or code_of(sel_plan)} ids={picked} "
+           f"counts={sel_plan.get('counts')} writes={sel_plan.get('writes')}")
+    record("   the selected scope answers for its ids only",
+           f"rows={[r.get('activity_id') for r in (sel_plan.get('rows') or [])][:6]} "
+           f"outside the selection={sorted({str(r.get('activity_id')) for r in (sel_plan.get('rows') or []) if isinstance(r, dict)} - set(picked))}")
 
     # 9. the register's read surface before anything was applied
     status, payload, _ = call("GET", f"{UP}/runs?limit=50")
