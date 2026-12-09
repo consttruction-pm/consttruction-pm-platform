@@ -19,6 +19,10 @@ from .ai_action_activity_tools import (
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
+from .ai_action_read_tools import (
+    EarnedValueReadDependencies,
+    build_evm_summary_tool,
+)
 from .ai_action_relationship_tools import (
     build_relationship_create_tool,
     build_relationship_delete_tool,
@@ -76,8 +80,14 @@ def build_ai_action_tools(
     baseline_capture_api: P6BaselineCaptureAPI | None = None,
     resource_assignment: ResourceAssignmentDependencies | None = None,
     calendar_assignment: P6CalendarAssignmentAPI | None = None,
+    earned_value_read: EarnedValueReadDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
-    """Build every tool whose authoritative boundary this deployment supplies."""
+    """Build every tool whose authoritative boundary this deployment supplies.
+
+    Read tools belong in the same registry as the mutations: they reach the
+    assistant through the same discovery list, the same per-subject grant and
+    the same audit trail, and differ only in not waiting for an approval.
+    """
     tools: list[AIActionToolDefinition] = []
 
     if activity_api is not None:
@@ -162,6 +172,15 @@ def build_ai_action_tools(
             )
         )
 
+    if earned_value_read is not None:
+        tools.append(
+            build_evm_summary_tool(
+                earned_value_read=earned_value_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     return tuple(tools)
@@ -169,6 +188,7 @@ def build_ai_action_tools(
 
 __all__ = [
     "ActivityDeleteDependencies",
+    "EarnedValueReadDependencies",
     "ResourceAssignmentDependencies",
     "build_ai_action_tools",
 ]

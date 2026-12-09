@@ -18,6 +18,7 @@ from construction_pm.ai_action_boundary import (
     AIActionPermissionGrant,
     UserConfiguredAIActionPermissionAdapter,
 )
+from construction_pm.ai_action_read_tools import EarnedValueReadDependencies
 from construction_pm.ai_action_runtime import (
     AIActionRuntime,
     AIActionRuntimeContext,
@@ -40,6 +41,9 @@ from construction_pm.calendar_master_repository import (
 from construction_pm.calendar_snapshot_repository import (
     SQLiteCalendarSnapshotRepository,
 )
+from construction_pm.p6_activity_period_actual_repository import (
+    SQLiteP6ActivityPeriodActualRepository,
+)
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import ActivityOperationStore
 from construction_pm.p6_calendar_assignment_api import P6CalendarAssignmentAPI
@@ -53,6 +57,8 @@ from construction_pm.p6_baseline_capture import (
 )
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_baseline_repository import SQLiteP6BaselineRepository
+from construction_pm.p6_earned_value_read_model import P6EarnedValueReadModelService
+from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from construction_pm.p6_expense_repository import SQLiteP6ExpenseRepository
 from construction_pm.p6_relationship_api import P6RelationshipAPI
 from construction_pm.p6_resource_assignment_repository import (
@@ -61,7 +67,7 @@ from construction_pm.p6_resource_assignment_repository import (
 from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
-from construction_pm.scheduling.calendar import WorkingCalendar
+from construction_pm.scheduling.calendar import WorkingCalendar, WorkingTimeResolver
 from construction_pm.scheduling.time_duration import DurationUnit
 from construction_pm.wbs_master_repository import (
     SQLiteWBSMasterRepository,
@@ -83,6 +89,7 @@ EXPECTED_TOOLS = {
     "relationship.update",
     "relationship.delete",
     "baseline.capture",
+    "evm.summary",
 }
 
 
@@ -192,6 +199,23 @@ def setup(tmp_path):
             authorization_policy=policy,
             transaction_manager=None,
         ),
+        earned_value_read=EarnedValueReadDependencies(
+            earned_value_read_api=P6EarnedValueReadModelAPI(
+                P6EarnedValueReadModelService(
+                    baseline_activities=SQLiteP6BaselineActivityRepository(conn),
+                    activities=activity_repository,
+                    actuals=SQLiteP6ActivityPeriodActualRepository(conn),
+                    expenses=SQLiteP6ExpenseRepository(conn),
+                    resolver=WorkingTimeResolver(
+                        WorkingCalendar(working_weekdays=frozenset({0, 1, 2, 3, 4}))
+                    ),
+                    wbs_repository=wbs_repository,
+                ),
+                policy,
+            ),
+            baseline_repository=SQLiteP6BaselineRepository(conn),
+            baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
+        ),
     )
 
     grants = [
@@ -212,6 +236,15 @@ def setup(tmp_path):
             resource_domain="activities",
             operation="update",
             tool_name="activity.calendar.assign",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="earned_value",
+            operation="read",
+            tool_name="evm.summary",
         ),
     ]
     store = SQLiteAIActionRuntimeStore(conn)
@@ -239,6 +272,13 @@ def setup(tmp_path):
 
 def test_registry_registers_every_stage_1_5_tool(setup) -> None:
     assert set(setup["runtime"].tools) == EXPECTED_TOOLS
+
+
+def test_registry_carries_reads_and_mutations_apart(setup) -> None:
+    tools = setup["runtime"].tools
+    assert tools["evm.summary"].requires_human_approval is False
+    for mutation in ("activity.create", "activity.delete", "baseline.capture"):
+        assert tools[mutation].requires_human_approval is True
 
 
 def test_registry_refuses_an_empty_composition() -> None:
