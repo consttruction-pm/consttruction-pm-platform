@@ -365,6 +365,18 @@ check("Plan renders the activities the server promised",
 check("the rendered plan names the date it would move to", planHtml.includes(plan.new_data_date), true);
 check("the rendered plan shows the arithmetic it promised (remaining 4 after)",
   planHtml.includes(">4<") || planHtml.includes("4 "), true);
+// The two counts in the totals line measure different things (window membership vs rows rewritten),
+// so the line has to say which is which. Before this unit's fix the first label read
+// "activities in window" next to a second count, which is how the ambiguity surfaced on the preview.
+const planTotals = /<p data-apply-plan-totals>([\s\S]*?)<\/p>/.exec(planHtml)?.[1] ?? "";
+check("the totals line labels the window count as the rows *with actuals* in it",
+  [planTotals.includes(`rows with actuals in window: ${plan.totals.activities_in_window}`),
+   planTotals.includes(`changed: ${plan.totals.activities_changed}`),
+   planTotals.includes("activities in window")],
+  [true, true, false]);
+check("and the two counts read back out of the HTML are the JSON's",
+  [...planTotals.matchAll(/: (\d+)/g)].slice(0, 2).map((m) => Number(m[1])),
+  [plan.totals.activities_in_window, plan.totals.activities_changed]);
 planner.click("click", { applyTab: "runs" });
 await settle();
 await settle();

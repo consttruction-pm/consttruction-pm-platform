@@ -1,0 +1,136 @@
+==============================================================================
+CUBI Line 3 - PRO-002 Apply Actuals: gates on the tree that carries the defect fixes
+scope: POST /plan compare-and-set guard (server), plan-totals label (client), their pins, witnesses
+branch: feat/line3-pro002-apply-actuals  head: 8c3c84d58b77b113b56f43db8de5320f0c1f0a31
+node: v26.10.0  python: Python 3.13.9  pytest: pytest 9.2.0
+start: 2026-12-09T08:08:06Z   host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 1. the delta this run measures, against the merged tree it sits on (git diff --stat)
+ apps/web/src/workspace-apply-actuals.test.ts       |   8 +-
+ apps/web/src/workspace-apply-actuals.ts            |   2 +-
+ .../apply-actuals-live-witness.txt                 | 908 ---------------------
+ .../apply-actuals-web-parse.mts                    |  12 +
+ .../apply-actuals-web-witness.txt                  |  17 +-
+ src/construction_pm/apply_actuals.py               |   4 +
+ src/construction_pm/apply_actuals_api.py           |  51 +-
+ src/construction_pm/http/apply_actuals_routes.py   |  38 +-
+ tests/test_apply_actuals_production_composition.py |  52 ++
+ tests/test_apply_actuals_routes.py                 |  18 +
+ 10 files changed, 158 insertions(+), 952 deletions(-)
+
+### 2. apps/web type-checks
+npx tsc --noEmit -> exit 0
+npx tsc -p tsconfig.test.json --noEmit -> exit 0
+npx tsc -p tsconfig.build.json --noEmit -> exit 0
+
+### 3. the family's web test files, one at a time
+$ npx tsx --test src/apply-actuals-api.test.ts -> exit 0  tests16 pass16 fail0 
+$ npx tsx --test src/workspace-apply-actuals.test.ts -> exit 0  tests13 pass13 fail0 
+$ npx tsx --test src/workspace-modal-register-css.test.ts -> exit 0  tests7 pass7 fail0 
+$ npx tsx --test src/workspace-global-changes.test.ts -> exit 0  tests16 pass16 fail0 
+$ npx tsx --test src/workspace-comparisons.test.ts -> exit 0  tests8 pass8 fail0 
+$ npx tsx --test src/workspace-desktop-shell.test.ts -> exit 0  tests70 pass70 fail0 
+$ npx tsx --test src/workspace-toolbar-rails.test.ts -> exit 0  tests16 pass16 fail0 
+$ npx tsx --test src/scenario-merge-dialog.test.ts -> exit 0  tests11 pass11 fail0 
+
+### 4. python suites, one at a time
+$ py -3 -m pytest tests/test_apply_actuals.py -q -> exit 0  26 passed in 10.50s
+$ py -3 -m pytest tests/test_apply_actuals_persistence.py -q -> exit 0  13 passed in 12.06s
+$ py -3 -m pytest tests/test_apply_actuals_routes.py -q -> exit 0  31 passed in 15.65s
+$ py -3 -m pytest tests/test_apply_actuals_production_composition.py -q -> exit 0  16 passed in 15.20s
+$ py -3 -m pytest tests/test_privilege_gates_v26.py -q -> exit 0  93 passed in 1.45s
+$ py -3 -m pytest tests/test_global_change_definition_routes.py -q -> exit 0  67 passed in 25.95s
+$ py -3 -m pytest tests/test_global_change_api.py -q -> exit 0  35 passed, 9 warnings in 17.24s
+$ py -3 -m pytest tests/test_scenario_merge.py -q -> exit 0  35 passed in 14.48s
+
+### 5. CUBI-003 on this tree: the seven files vs origin/main (564d882e261775c1e89dbe742fbc7a689403fd69), blob for blob
+src/construction_pm/scenario_diff.py           head:9a464bead origin/main:9a464bead  identical
+src/construction_pm/scenario_merge.py          head:18c492eb6 origin/main:18c492eb6  identical
+src/construction_pm/scenario_api.py            head:4eec3539c origin/main:4eec3539c  identical
+src/construction_pm/scenario_repository.py     head:3b1544bd6 origin/main:3b1544bd6  identical
+src/construction_pm/http/scenario_routes.py    head:6b666acad origin/main:6b666acad  identical
+apps/web/src/scenario-api.ts                   head:325becfa4 origin/main:325becfa4  identical
+apps/web/src/scenario-merge-dialog.ts          head:7ca201cbd origin/main:7ca201cbd  identical
+
+### 6. the witnesses re-run on this tree
+live witness -> exit 0, bodies 33523 bytes, transcript 908 lines, blocks 13, numbered "--- 1" .. "--- 13", red lines 0
+live witness block 6 -> 400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD; block 7 -> 409 APPLY_ACTUALS_SETTINGS_STALE {expected_settings_revision:1, record_revision:2}
+live witness block 4 -> data date 2026-11-30, revisions {A1:2,A2:2,A3:1}, applied periods ['2026-11-01'], plan equals the stored row for A1/A2/A3; block 5 -> stored == recomputed == served hash
+web witness -> exit 0, 90 checks, 0 failed (88 before the label fix; the two new checks read the totals line back out of the rendered HTML)
+socket witness -> apply-actuals-socket-witness.txt, exit 0, 38 recorded lines, 23 numbered steps, head 8c3c84d58, fresh .preview database, bundle rebuilt after the label change
+modal-register reach -> exit 0; apply-actuals: rules naming its classes 96, reachable as a modal 57, classes with no reachable rule 0; global change 135/71/1; comparisons 135/71/1; scenario 56/30/0; 24 rules carry .cp-modal-register. Full output copied to modal-register-css-reach-final-gates.txt
+note: .cp-apply-actuals-dialog carries 0 rules of its own by design - the element is classed 'cp-desktop-dialog cp-apply-actuals-dialog cp-modal-register' (workspace-apply-actuals.ts:806), so the frame comes from the two styled scopes and the third is a test hook
+
+### 7. full web suite (npm test) on this tree
+$ npm test   # tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+npm exit: 0
+  tests 1885 / pass 1885 / fail 0 / cancelled 0 / skipped 0
+  preview-server.test.mjs: tests 16 / pass 16 / fail 0
+  'not ok' lines in the whole run: 0
+
+### 8. self-check over this transcript
+non-zero exits recorded above: 0
+CUBI-003 differences: 0
+live witness red lines: 0
+finished: 2026-12-09T08:27:15Z
+
+==============================================================================
+### 9. COMBINED TREE - origin/main merged in, gates re-run here
+branch head before the merge: 4a75e6cad (the two defect fixes)   merged origin/main: b16400972f9276b75a8052acebf8a4f04135c18c
+combined head: 41ffda19b   started: 2026-12-09T08:29:23Z
+what the merge brought: 13 files,  13 files changed, 1030 insertions(+), 27 deletions(-)
+files of it under src/ or apps/web/src/: 0  (the rest is docs, evidence and apps/web/e2e)
+
+### 10. apps/web type-checks on the combined tree
+npx tsc --noEmit -> exit 0
+npx tsc -p tsconfig.test.json --noEmit -> exit 0
+npx tsc -p tsconfig.build.json --noEmit -> exit 0
+
+### 11. CUBI-003 on the combined tree, blob for blob vs origin/main
+src/construction_pm/scenario_diff.py           head:9a464bead origin/main:9a464bead  identical
+src/construction_pm/scenario_merge.py          head:18c492eb6 origin/main:18c492eb6  identical
+src/construction_pm/scenario_api.py            head:4eec3539c origin/main:4eec3539c  identical
+src/construction_pm/scenario_repository.py     head:3b1544bd6 origin/main:3b1544bd6  identical
+src/construction_pm/http/scenario_routes.py    head:6b666acad origin/main:6b666acad  identical
+apps/web/src/scenario-api.ts                   head:325becfa4 origin/main:325becfa4  identical
+apps/web/src/scenario-merge-dialog.ts          head:7ca201cbd origin/main:7ca201cbd  identical
+CUBI-003 differences on the combined tree: 0
+
+### 12. python suites on the combined tree, one at a time
+$ py -3 -m pytest tests/test_apply_actuals.py -q -> exit 0  26 passed in 5.01s
+$ py -3 -m pytest tests/test_apply_actuals_persistence.py -q -> exit 0  13 passed in 10.40s
+$ py -3 -m pytest tests/test_apply_actuals_routes.py -q -> exit 0  31 passed in 19.20s
+$ py -3 -m pytest tests/test_apply_actuals_production_composition.py -q -> exit 0  16 passed in 10.61s
+$ py -3 -m pytest tests/test_privilege_gates_v26.py -q -> exit 0  93 passed in 1.78s
+$ py -3 -m pytest tests/test_global_change_definition_routes.py -q -> exit 0  67 passed in 12.58s
+$ py -3 -m pytest tests/test_global_change_api.py -q -> exit 0  35 passed, 9 warnings in 6.95s
+$ py -3 -m pytest tests/test_scenario_merge.py -q -> exit 0  35 passed in 20.62s
+
+### 13. the family's web test files on the combined tree, one at a time
+$ npx tsx --test src/apply-actuals-api.test.ts -> exit 0  tests16 pass16 fail0 
+$ npx tsx --test src/workspace-apply-actuals.test.ts -> exit 0  tests13 pass13 fail0 
+$ npx tsx --test src/workspace-modal-register-css.test.ts -> exit 0  tests7 pass7 fail0 
+$ npx tsx --test src/workspace-global-changes.test.ts -> exit 0  tests16 pass16 fail0 
+$ npx tsx --test src/workspace-comparisons.test.ts -> exit 0  tests8 pass8 fail0 
+$ npx tsx --test src/workspace-desktop-shell.test.ts -> exit 0  tests70 pass70 fail0 
+$ npx tsx --test src/workspace-toolbar-rails.test.ts -> exit 0  tests16 pass16 fail0 
+$ npx tsx --test src/scenario-merge-dialog.test.ts -> exit 0  tests11 pass11 fail0 
+
+### 14. the witnesses re-run on the combined tree
+live witness (combined) -> exit 0, bodies 33523 bytes, transcript 908 lines, blocks 13, red lines 0
+web witness (combined) -> exit 0, ALL WEB-CLIENT CHECKS PASSED against the bodies the composit, FAIL lines 0
+socket witness (combined) -> apply-actuals-socket-witness-combined.txt, exit 0, 38 recorded lines, head 41ffda19b, port 4181, fresh .preview/aa-socket3.sqlite3; step 7/7b/7c = 409/200/400; step 19 banks run_id=aa-533da6ae4ccd06f589e084ee, data date 2026-10-12 -> 2026-10-31, hash b75c41dee3bd0baa listed == receipt; 11 activities moved; plan-vs-stored 8 agree / 0 drift; step 23 repeat window 400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD
+
+### 15. full web suite (npm test) on the combined tree
+$ npm test   # tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+npm exit: 0 (0 'npm ERR' lines, 0 'not ok' lines in 1 943 lines of output)
+  tests 1885 / pass 1885 / fail 0 / cancelled 0 / skipped 0
+  preview-server.test.mjs: tests 16 / pass 16 / fail 0 / cancelled 0 / skipped 0
+  'not ok' lines in the whole run: 0
+
+### 16. self-check over the combined tree
+non-zero exits recorded in sections 9-15: 0
+CUBI-003 differences (combined): 0
+live witness red lines (combined): 0   web witness FAIL lines (combined): 0   socket witness exit: 0
+finished: 2026-12-09T08:49:57Z

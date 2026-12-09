@@ -1,15 +1,4 @@
-==============================================================================
-CUBI Line 3 - Apply Actuals (PRO-002): web-client witness
-timestamp: 2026-12-09T07:10:43Z
-repo: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-pro002
-branch: feat/line3-pro002-apply-actuals  head: b447a8e0c05050e22efe0df976c2854e15fc2ee8
-dirty paths at run time: 23
-input: the JSON body dump of apply-actuals-live-witness.py (AA_BODIES)
-command (from apps/web): AA_BODIES=<dump.json> ./node_modules/.bin/tsx \
-    ../../docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-web-parse.mts
-==============================================================================
-
-bodies: $TEMP/aa-bodies.json
+bodies: C:/Users/SAAMFF~1/AppData/Local/Temp/aa-bodies-final.txt
 served contract: p6-apply-actuals.v1  project: P-1 "RPS Plant"
 PASS  loadApplyActualsRow accepts the served row: true
 PASS  row: current data date survives parsing: "2026-10-31"
@@ -90,6 +79,8 @@ PASS  the reader still gets the row: the projects tab lists the served data date
 PASS  Plan renders the activities the server promised: [true,true,true]
 PASS  the rendered plan names the date it would move to: true
 PASS  the rendered plan shows the arithmetic it promised (remaining 4 after): true
+PASS  the totals line labels the window count as the rows *with actuals* in it: [true,true,false]
+PASS  and the two counts read back out of the HTML are the JSON's: [2,2]
 PASS  the runs tab lists the receipt the register banked: true
 PASS  the runs tab shows the banked hash: true
 PASS  the Tools menu offers Apply Actuals: true
@@ -106,5 +97,5 @@ PASS  every modal alias in the stylesheet is one a register window's markup can 
       27 selectors carry the shared scope in apps/web/styles.css, the same text the shipped public/styles.css duplicates byte for byte.
       modal-register-css-reach.py measured this window at 72 rules naming its classes before the migration (20 reachable as a modal) and 96 after (57 reachable); the two transcripts come from one code path with one metric: modal-register-css-reach-before.txt / -after.txt.
 
-88 checks, 0 failed
+90 checks, 0 failed
 ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served

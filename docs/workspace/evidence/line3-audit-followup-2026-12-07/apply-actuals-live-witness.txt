@@ -1,7 +1,7 @@
 ==============================================================================
 PRO-002 Apply Actuals - live witness over the composed application
-generated: 2026-12-09 10:19 by  PYTHONPATH=src AA_BODIES_OUT=$AA_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness.py
-repo head: b447a8e0c
+generated: 2026-12-09 11:51 by  PYTHONPATH=src AA_BODIES_OUT=$AA_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness.py
+repo head: 8c3c84d58
 namespace: /api/projects/P-1/p6/apply-actuals   project: P-1   tenant: T-1
 ==============================================================================
 
