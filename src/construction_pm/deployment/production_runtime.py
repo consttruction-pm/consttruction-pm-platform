@@ -1618,6 +1618,13 @@ class ProductionRuntime:
             # the same facts Earned Value measures; without this kwarg the
             # /p6/activity-period-actuals routes answer ROUTE_NOT_FOUND.
             p6_activity_period_actual_api=p6_activity_period_actual_api,
+            # PRO-002 supplies its stores here too. The register mounts only on a
+            # SQLite connection today (the write transaction is issued on it), so a
+            # Postgres deployment answers 404 for /p6/apply-actuals until that
+            # transaction path is taken through the deployment's transaction manager.
+            p6_activity_period_actual_repository=activity_period_actuals,
+            p6_financial_period_repository=financial_period_repository,
+            project_schedule_settings_repository=schedule_settings_repository,
             # The Administration window's Periods tab and the profile Earned
             # Value series share the persistent period register; the same
             # repository backs both APIs above.

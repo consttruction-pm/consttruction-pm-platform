@@ -199,6 +199,7 @@ import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
+import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
@@ -3333,6 +3334,26 @@ function renderApp(
         // up a second period dialog.
         pendingDesktopFocusSelector = "[data-progress-period-actuals] select, [data-progress-period-actuals] input, [data-progress-period-actuals] button";
         activateWindow("progress");
+        return;
+      }
+      case "tools.apply-actuals": {
+        // Help v26 Ch.6 (printed "Page 16 of 61"): Tools > Apply Actuals is a dialog box that
+        // lists the session's projects with each one's current data date and planned start,
+        // then applies the periods between that date and the new one. So the window takes the
+        // session's own list rather than only the open project, and it reads the dates from
+        // /p6/apply-actuals instead of guessing them here. `canRecord` mirrors the Admin >
+        // Project "Apply Actuals" box (G57530-01, chunk 489) that gates both POSTs; the server
+        // stays the authority. A run rewrites activity rows and moves the data date, so the
+        // workspace is re-read as each project answers and again when the dialog closes.
+        mountWorkspaceApplyActualsDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
         return;
       }
       case "tools.global-change": {

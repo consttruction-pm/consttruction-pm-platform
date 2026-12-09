@@ -1072,7 +1072,10 @@ export function mountWorkspaceComparisonsDialog(
 ): void {
   document.querySelectorAll<HTMLElement>("[data-comparisons-dialog]").forEach((element) => element.remove());
   const dialog = document.createElement("dialog");
-  dialog.className = "cp-desktop-dialog cp-comparisons-dialog";
+  // Same shared modal scope as the Global Change register (line 3 audit, owner decision ب):
+  // mounted on `document.body`, this window is outside `.cp-p6`, and the register aliases in
+  // `apps/web/styles.css` key off this class instead.
+  dialog.className = "cp-desktop-dialog cp-comparisons-dialog cp-modal-register";
   dialog.dataset.comparisonsDialog = "";
   const body = document.createElement("div");
   body.dataset.comparisonsHost = "";

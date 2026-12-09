@@ -1652,7 +1652,10 @@ export function mountWorkspaceGlobalChangesPage(
 export function mountWorkspaceGlobalChangesDialog(options: GlobalChangesWindowOptions): void {
   document.querySelectorAll<HTMLElement>("[data-gchange-dialog]").forEach((element) => element.remove());
   const dialog = document.createElement("dialog");
-  dialog.className = "cp-desktop-dialog cp-gchange-dialog";
+  // The shared modal scope (line 3 audit, owner decision ب): the register is appended to
+  // `document.body`, so it is not a descendant of `.cp-p6` and none of its dense register
+  // rules would reach this markup without the class the aliases in `apps/web/styles.css` name.
+  dialog.className = "cp-desktop-dialog cp-gchange-dialog cp-modal-register";
   dialog.dataset.gchangeDialog = "";
   dialog.setAttribute("dir", getWorkspaceLocaleDirection(options.locale as never));
   const body = document.createElement("div");

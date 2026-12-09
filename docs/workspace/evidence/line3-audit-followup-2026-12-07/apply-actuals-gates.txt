@@ -1,0 +1,178 @@
+==============================================================================
+CUBI Line 3 - PRO-002 Apply Actuals (web half + shared modal scope): local CI gates
+owner policy: the CI gates run in this environment; GitHub carries commits and the PR
+repo: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-pro002
+branch: feat/line3-pro002-apply-actuals  head: b447a8e0c05050e22efe0df976c2854e15fc2ee8
+node: v26.10.0  typescript: Version 5.9.3
+python: Python 3.13.9  pytest: pytest 9.2.0
+start: 2026-12-09T06:34:57Z
+host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 1. apps/web type-checks (whole project, both configs)
+$ npx tsc --noEmit
+exit: 0
+$ npx tsc -p tsconfig.test.json --noEmit
+exit: 0
+
+### 2. apps/web test files, one at a time (host is 2C/4T; no jsdom, node:test only)
+$ npx tsx --test src/apply-actuals-api.test.ts
+â„¹ tests 16
+â„¹ pass 16
+â„¹ fail 0
+$ npx tsx --test src/workspace-apply-actuals.test.ts
+â„¹ tests 13
+â„¹ pass 13
+â„¹ fail 0
+$ npx tsx --test src/workspace-modal-register-css.test.ts
+â„¹ tests 7
+â„¹ pass 7
+â„¹ fail 0
+$ npx tsx --test src/workspace-global-changes.test.ts
+â„¹ tests 16
+â„¹ pass 16
+â„¹ fail 0
+$ npx tsx --test src/workspace-comparisons.test.ts
+â„¹ tests 8
+â„¹ pass 8
+â„¹ fail 0
+$ npx tsx --test src/workspace-desktop-shell.test.ts
+â„¹ tests 70
+â„¹ pass 70
+â„¹ fail 0
+$ npx tsx --test src/workspace-desktop-hotkeys.test.ts
+â„¹ tests 11
+â„¹ pass 11
+â„¹ fail 0
+$ npx tsx --test src/workspace-toolbar-rails.test.ts
+â„¹ tests 16
+â„¹ pass 16
+â„¹ fail 0
+skipped: src/workspace-toolbar-registry.test.ts does not exist in this tree
+$ npx tsx --test src/workspace-command-help.test.ts
+â„¹ tests 4
+â„¹ pass 4
+â„¹ fail 0
+$ npx tsx --test src/workspace-presentation-css.test.ts
+â„¹ tests 6
+â„¹ pass 6
+â„¹ fail 0
+$ npx tsx --test src/workspace-contrast.test.ts
+â„¹ tests 21
+â„¹ pass 21
+â„¹ fail 0
+$ npx tsx --test src/cubi-visual-system.test.ts
+â„¹ tests 4
+â„¹ pass 4
+â„¹ fail 0
+$ npx tsx --test src/help-registry.test.ts
+â„¹ tests 13
+â„¹ pass 13
+â„¹ fail 0
+
+### 3. python suites for this family, one at a time
+$ python -m pytest tests/test_apply_actuals.py -q
+..........................                                               [100%]
+26 passed in 11.66s
+$ python -m pytest tests/test_apply_actuals_persistence.py -q
+.............                                                            [100%]
+13 passed in 11.06s
+$ python -m pytest tests/test_apply_actuals_routes.py -q
+..............................                                           [100%]
+30 passed in 18.42s
+$ python -m pytest tests/test_apply_actuals_production_composition.py -q
+...............                                                          [100%]
+15 passed in 22.03s
+$ python -m pytest tests/test_privilege_gates_v26.py -q
+........................................................................ [ 77%]
+.....................                                                    [100%]
+93 passed in 1.80s
+$ python -m pytest tests/test_global_change_definition_routes.py -q
+...................................................................      [100%]
+67 passed in 9.56s
+$ python -m pytest tests/test_global_change_api.py -q
+tests/test_global_change_api.py::test_applied_run_is_readable_from_another_connection
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\global_change_persistence.py:574: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    (tenant_id, project_id, revision_after, run_id, _iso(datetime.utcnow())),
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+35 passed, 9 warnings in 5.96s
+$ python -m pytest tests/test_scenario_merge.py -q
+...................................                                      [100%]
+35 passed in 16.63s
+
+### 4. CUBI-003: the seven files this line may not change, blob hashes on both sides
+src/construction_pm/scenario_diff.py                       worktree:9a464bead565 origin/main:9a464bead565
+src/construction_pm/scenario_merge.py                      worktree:18c492eb6044 origin/main:18c492eb6044
+src/construction_pm/scenario_api.py                        worktree:4eec3539c257 origin/main:4eec3539c257
+src/construction_pm/scenario_repository.py                 worktree:3b1544bd62e8 origin/main:3b1544bd62e8
+src/construction_pm/http/scenario_routes.py                worktree:6b666acadbe5 origin/main:6b666acadbe5
+apps/web/src/scenario-api.ts                               worktree:325becfa46cd origin/main:325becfa46cd
+apps/web/src/scenario-merge-dialog.ts                      worktree:7ca201cbd291 origin/main:7ca201cbd291
+
+### 5. modal-register CSS reach, same metric on both trees
+--- before: the pristine stylesheet at b447a8e0c ---
+copies checked: $TEMP\styles-pristine-pro002.css  identical=True  rules=3995
+   rules naming these classes: 111  reachable as a modal: 19  classes with no reachable rule: 9
+   still without modal styling: .cp-admin-body, .cp-calendar-empty, .cp-calendar-notice, .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-filters, .cp-register-notice, .cp-register-table, .cp-register-tabs, .cp-register-toolbar, .cp-table-scroll
+   rules naming these classes: 111  reachable as a modal: 19  classes with no reachable rule: 9
+   still without modal styling: .cp-admin-body, .cp-calendar-empty, .cp-calendar-notice, .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-filters, .cp-register-notice, .cp-register-table, .cp-register-tabs, .cp-register-toolbar, .cp-table-scroll
+   rules naming these classes: 72  reachable as a modal: 20  classes with no reachable rule: 6
+   still without modal styling: .cp-admin-body, .cp-calendar-empty, .cp-calendar-notice, .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-notice, .cp-register-tabs, .cp-register-toolbar
+   rules naming these classes: 51  reachable as a modal: 19  classes with no reachable rule: 0
+   still without modal styling: .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-dialog-note (partial), .cp-dialog-primary (partial)
+--- after: the migrated stylesheet in the working tree ---
+copies checked: apps\web\public\styles.css, apps\web\styles.css  identical=True  rules=3996
+   rules naming these classes: 135  reachable as a modal: 71  classes with no reachable rule: 1
+   still without modal styling: .cp-admin-body (partial), .cp-calendar-notice (partial), .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-filters, .cp-register-notice (partial), .cp-register-table (partial), .cp-table-scroll (partial)
+   rules naming these classes: 135  reachable as a modal: 71  classes with no reachable rule: 1
+   still without modal styling: .cp-admin-body (partial), .cp-calendar-notice (partial), .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-filters, .cp-register-notice (partial), .cp-register-table (partial), .cp-table-scroll (partial)
+   rules naming these classes: 96  reachable as a modal: 57  classes with no reachable rule: 0
+   still without modal styling: .cp-admin-body (partial), .cp-calendar-notice (partial), .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-modal-register (partial), .cp-register-notice (partial)
+   rules naming these classes: 56  reachable as a modal: 30  classes with no reachable rule: 0
+   still without modal styling: .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-dialog-note (partial), .cp-dialog-primary (partial)
+   .cp-scenario-parties    rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-prior      rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-prior-option rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-readonly   rules   0  behind .cp-p6   0  no rule
+   .cp-scenario-scheduling rules   0  behind .cp-p6   0  no rule
+   .is-disabled            rules   4  behind .cp-p6   1  partly reachable
+   total rules for this window: 22, of which 4 need a .cp-p6 ancestor
+
+== rules naming the modal frame itself (.cp-gchange-dialog): 0
+== bare .cp-p6 rules — this is why the scope class cannot simply be added to a dialog:
+   line 5213: { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; background: var(--cp-ui-window); font-size: 11px; }
+   line 6782: { height: auto; overflow: visible; }
+
+### 6. the migration re-derived from the sources (dry run, writes nothing)
+$ py -3 docs/.../modal-register-css-migrate.py   # re-run against the migrated tree
+tokens each scope can carry: .cp-modal-register 158, .cp-scenario-dialog 35
+frame classes folded into the scope compound: .cp-modal-register ['cp-apply-actuals-dialog', 'cp-comparisons-dialog', 'cp-desktop-dialog', 'cp-gchange-dialog'], .cp-scenario-dialog ['cp-desktop-dialog']
+rules in the stylesheet: 4106; rules widened: 0; alias selectors added: 0; p6 alternatives left alone (window-nested): 1481
+
+### 7. self-check over this transcript
+web pass-lines: 13  web fail-lines: 13
+failing web lines: 0  (0 expected)
+pytest summaries: 8
+finished: 2026-12-09T06:49:39Z
+
+### 8. full web suite on the final tree (npm test)
+$ cd apps/web && npm test          # tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+   npm exit: 0
+   â„¹ tests 1885
+   â„¹ pass 1885
+   â„¹ fail 0
+   â„¹ cancelled 0
+   â„¹ skipped 0
+   â„¹ tests 16
+   'not ok' lines in the run: 0; the three files this package adds are in the aggregate (e.g. âœ” "line 2's scenario merge dialog is not edited for the shared scope")
+
+### 9. the two witnesses, in the order they ran
+$ PYTHONPATH=src AA_BODIES_OUT=$AA_BODIES py -3 docs/.../apply-actuals-live-witness.py    -> apply-actuals-live-witness.txt
+$ cd apps/web && AA_BODIES=$AA_BODIES ./node_modules/.bin/tsx docs/.../apply-actuals-web-parse.mts -> apply-actuals-web-witness.txt
+   live witness: 13 numbered blocks, exit 0; plan equals the stored row for A1, A2 and A3; content_sha256 recomputed == stored == the endpoint's answer
+   
+   88 checks, 0 failed
+   ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
+
+addendum finished: 2026-12-09T07:11:54Z
