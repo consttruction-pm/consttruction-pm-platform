@@ -444,6 +444,253 @@ class SQLiteP6RoleDictionaryRepository:
         self.connection.commit()
 
 
+class PostgresP6RoleDictionaryRepository:
+    """Postgres-backed role dictionary repository.
+
+    Mirrors SQLiteP6RoleDictionaryRepository but uses Postgres placeholders,
+    BIGINT/BOOLEAN column types, RETURNING for optimistic concurrency, and
+    delegates transaction boundaries to the request-scoped connection proxy.
+    """
+
+    def __init__(self, connection: object) -> None:
+        self.connection = connection
+
+    def initialize(self) -> None:
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS p6_role_rate (
+              tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+              project_revision BIGINT NOT NULL, role_id TEXT NOT NULL,
+              effective_from TEXT NOT NULL, rate_type TEXT NOT NULL,
+              rate TEXT NOT NULL, unit TEXT NOT NULL, currency TEXT NOT NULL,
+              source TEXT NOT NULL, record_revision BIGINT NOT NULL DEFAULT 0,
+              PRIMARY KEY (tenant_id, project_id, role_id, effective_from, rate_type)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS p6_role_limit (
+              tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+              project_revision BIGINT NOT NULL, role_id TEXT NOT NULL,
+              effective_from TEXT NOT NULL, max_units TEXT NOT NULL,
+              unit_basis TEXT NOT NULL, record_revision BIGINT NOT NULL DEFAULT 0,
+              PRIMARY KEY (tenant_id, project_id, role_id, effective_from)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS p6_role_resource (
+              tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+              project_revision BIGINT NOT NULL, role_id TEXT NOT NULL,
+              resource_id TEXT NOT NULL, proficiency TEXT NOT NULL,
+              is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+              record_revision BIGINT NOT NULL DEFAULT 0,
+              PRIMARY KEY (tenant_id, project_id, role_id, resource_id)
+            )"""
+        )
+
+    def list_rates(self, tenant_id: str, project_id: str, project_revision: int, role_id: str) -> tuple[P6RoleRate, ...]:
+        rows = self.connection.execute(
+            f"SELECT {_RATE_COLUMNS} FROM p6_role_rate "
+            "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s AND role_id=%s "
+            "ORDER BY effective_from,rate_type",
+            (tenant_id, project_id, project_revision, role_id),
+        ).fetchall()
+        return tuple(_rate_from_row(row) for row in rows)
+
+    def save_rate(self, rate: P6RoleRate, *, expected_revision: int | None = None) -> P6RoleRate:
+        rate.validate()
+        row = self.connection.execute(
+            "SELECT record_revision FROM p6_role_rate WHERE tenant_id=%s AND project_id=%s "
+            "AND role_id=%s AND effective_from=%s AND rate_type=%s",
+            (rate.tenant_id, rate.project_id, rate.role_id, rate.effective_from, rate.rate_type),
+        ).fetchone()
+        if row is None:
+            if expected_revision not in (None, 0):
+                raise ValueError("REVISION_CONFLICT")
+            existing = self.connection.execute(
+                "SELECT COUNT(*) FROM p6_role_rate WHERE tenant_id=%s AND project_id=%s "
+                "AND role_id=%s AND effective_from=%s",
+                (rate.tenant_id, rate.project_id, rate.role_id, rate.effective_from),
+            ).fetchone()
+            if existing is not None and int(existing[0]) >= 5:
+                raise ValueError("ROLE_RATE_LIMIT_EXCEEDED")
+            stored = P6RoleRate(
+                rate.tenant_id, rate.project_id, rate.project_revision, rate.role_id,
+                rate.effective_from, rate.rate_type, rate.rate, rate.unit,
+                rate.currency, rate.source, 1,
+            )
+            self.connection.execute(
+                f"INSERT INTO p6_role_rate ({_RATE_COLUMNS}) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    stored.tenant_id, stored.project_id, stored.project_revision,
+                    stored.role_id, stored.effective_from, stored.rate_type,
+                    stored.rate, stored.unit, stored.currency, stored.source,
+                    stored.record_revision,
+                ),
+            )
+            return stored
+        current = int(row[0])
+        if expected_revision is None:
+            raise ValueError("ROLE_RATE_ALREADY_EXISTS")
+        if expected_revision != current:
+            raise ValueError("REVISION_CONFLICT")
+        stored = P6RoleRate(
+            rate.tenant_id, rate.project_id, rate.project_revision, rate.role_id,
+            rate.effective_from, rate.rate_type, rate.rate, rate.unit,
+            rate.currency, rate.source, current + 1,
+        )
+        updated = self.connection.execute(
+            "UPDATE p6_role_rate SET rate=%s,unit=%s,currency=%s,source=%s,"
+            "project_revision=%s,record_revision=%s WHERE tenant_id=%s AND project_id=%s "
+            "AND role_id=%s AND effective_from=%s AND rate_type=%s AND record_revision=%s "
+            "RETURNING record_revision",
+            (
+                stored.rate, stored.unit, stored.currency, stored.source,
+                stored.project_revision, stored.record_revision, stored.tenant_id,
+                stored.project_id, stored.role_id, stored.effective_from,
+                stored.rate_type, current,
+            ),
+        ).fetchone()
+        if updated is None:
+            raise ValueError("REVISION_CONFLICT")
+        return stored
+
+    def list_limits(self, tenant_id: str, project_id: str, project_revision: int, role_id: str) -> tuple[P6RoleLimit, ...]:
+        rows = self.connection.execute(
+            f"SELECT {_LIMIT_COLUMNS} FROM p6_role_limit "
+            "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s AND role_id=%s "
+            "ORDER BY effective_from",
+            (tenant_id, project_id, project_revision, role_id),
+        ).fetchall()
+        return tuple(_limit_from_row(row) for row in rows)
+
+    def save_limit(self, limit: P6RoleLimit, *, expected_revision: int | None = None) -> P6RoleLimit:
+        limit.validate()
+        row = self.connection.execute(
+            "SELECT record_revision FROM p6_role_limit WHERE tenant_id=%s AND project_id=%s "
+            "AND role_id=%s AND effective_from=%s",
+            (limit.tenant_id, limit.project_id, limit.role_id, limit.effective_from),
+        ).fetchone()
+        if row is None:
+            if expected_revision not in (None, 0):
+                raise ValueError("REVISION_CONFLICT")
+            stored = P6RoleLimit(
+                limit.tenant_id, limit.project_id, limit.project_revision, limit.role_id,
+                limit.effective_from, limit.max_units, limit.unit_basis, 1,
+            )
+            self.connection.execute(
+                f"INSERT INTO p6_role_limit ({_LIMIT_COLUMNS}) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    stored.tenant_id, stored.project_id, stored.project_revision,
+                    stored.role_id, stored.effective_from, stored.max_units,
+                    stored.unit_basis, stored.record_revision,
+                ),
+            )
+            return stored
+        current = int(row[0])
+        if expected_revision is None:
+            raise ValueError("ROLE_LIMIT_ALREADY_EXISTS")
+        if expected_revision != current:
+            raise ValueError("REVISION_CONFLICT")
+        stored = P6RoleLimit(
+            limit.tenant_id, limit.project_id, limit.project_revision, limit.role_id,
+            limit.effective_from, limit.max_units, limit.unit_basis, current + 1,
+        )
+        updated = self.connection.execute(
+            "UPDATE p6_role_limit SET max_units=%s,unit_basis=%s,project_revision=%s,"
+            "record_revision=%s WHERE tenant_id=%s AND project_id=%s AND role_id=%s "
+            "AND effective_from=%s AND record_revision=%s RETURNING record_revision",
+            (
+                stored.max_units, stored.unit_basis, stored.project_revision,
+                stored.record_revision, stored.tenant_id, stored.project_id,
+                stored.role_id, stored.effective_from, current,
+            ),
+        ).fetchone()
+        if updated is None:
+            raise ValueError("REVISION_CONFLICT")
+        return stored
+
+    def list_role_resources(self, tenant_id: str, project_id: str, project_revision: int, role_id: str) -> tuple[P6RoleResource, ...]:
+        rows = self.connection.execute(
+            f"SELECT {_ROLE_RESOURCE_COLUMNS} FROM p6_role_resource "
+            "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s AND role_id=%s "
+            "ORDER BY resource_id",
+            (tenant_id, project_id, project_revision, role_id),
+        ).fetchall()
+        return tuple(_role_resource_from_row(row) for row in rows)
+
+    def save_role_resource(self, mapping: P6RoleResource, *, expected_revision: int | None = None) -> P6RoleResource:
+        mapping.validate()
+        row = self.connection.execute(
+            "SELECT record_revision,is_primary FROM p6_role_resource "
+            "WHERE tenant_id=%s AND project_id=%s AND role_id=%s AND resource_id=%s",
+            (mapping.tenant_id, mapping.project_id, mapping.role_id, mapping.resource_id),
+        ).fetchone()
+        if row is None:
+            if expected_revision not in (None, 0):
+                raise ValueError("REVISION_CONFLICT")
+            stored = P6RoleResource(
+                mapping.tenant_id, mapping.project_id, mapping.project_revision,
+                mapping.role_id, mapping.resource_id, mapping.proficiency,
+                mapping.is_primary, 1,
+            )
+            if stored.is_primary:
+                self.connection.execute(
+                    "UPDATE p6_role_resource SET is_primary=FALSE,record_revision=record_revision+1 "
+                    "WHERE tenant_id=%s AND project_id=%s AND resource_id=%s AND is_primary=TRUE",
+                    (stored.tenant_id, stored.project_id, stored.resource_id),
+                )
+            self.connection.execute(
+                f"INSERT INTO p6_role_resource ({_ROLE_RESOURCE_COLUMNS}) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    stored.tenant_id, stored.project_id, stored.project_revision,
+                    stored.role_id, stored.resource_id, stored.proficiency,
+                    stored.is_primary, stored.record_revision,
+                ),
+            )
+            return stored
+        current = int(row[0])
+        if expected_revision is None:
+            raise ValueError("ROLE_RESOURCE_ALREADY_ASSIGNED")
+        if expected_revision != current:
+            raise ValueError("REVISION_CONFLICT")
+        stored = P6RoleResource(
+            mapping.tenant_id, mapping.project_id, mapping.project_revision,
+            mapping.role_id, mapping.resource_id, mapping.proficiency,
+            mapping.is_primary, current + 1,
+        )
+        if stored.is_primary:
+            self.connection.execute(
+                "UPDATE p6_role_resource SET is_primary=FALSE,record_revision=record_revision+1 "
+                "WHERE tenant_id=%s AND project_id=%s AND resource_id=%s AND is_primary=TRUE "
+                "AND NOT (role_id=%s AND resource_id=%s)",
+                (
+                    stored.tenant_id, stored.project_id, stored.resource_id,
+                    stored.role_id, stored.resource_id,
+                ),
+            )
+        updated = self.connection.execute(
+            "UPDATE p6_role_resource SET proficiency=%s,is_primary=%s,project_revision=%s,"
+            "record_revision=%s WHERE tenant_id=%s AND project_id=%s AND role_id=%s "
+            "AND resource_id=%s AND record_revision=%s RETURNING record_revision",
+            (
+                stored.proficiency, stored.is_primary, stored.project_revision,
+                stored.record_revision, stored.tenant_id, stored.project_id,
+                stored.role_id, stored.resource_id, current,
+            ),
+        ).fetchone()
+        if updated is None:
+            raise ValueError("REVISION_CONFLICT")
+        return stored
+
+    def remove_role_resource(self, tenant_id: str, project_id: str, project_revision: int, role_id: str, resource_id: str, *, expected_revision: int) -> None:
+        deleted = self.connection.execute(
+            "DELETE FROM p6_role_resource WHERE tenant_id=%s AND project_id=%s "
+            "AND project_revision=%s AND role_id=%s AND resource_id=%s AND record_revision=%s",
+            (tenant_id, project_id, project_revision, role_id, resource_id, expected_revision),
+        )
+        if deleted.rowcount != 1:
+            raise ValueError("REVISION_CONFLICT")
+
+
 __all__ = [
     "LIMIT_BASES",
     "P6RoleDictionaryRepository",
@@ -452,6 +699,7 @@ __all__ = [
     "P6RoleResource",
     "PROFICIENCIES",
     "RATE_UNITS",
+    "PostgresP6RoleDictionaryRepository",
     "SQLiteP6RoleDictionaryRepository",
     "normalize_proficiency",
 ]
