@@ -1,0 +1,110 @@
+{
+  "test": "E2E baseline dialogs",
+  "startedAt": "2026-12-09T02:00:07.605Z",
+  "steps": [
+    {
+      "step": "load_summary",
+      "status": "ok",
+      "summary": {
+        "PROJECT": null,
+        "PRIMARY": {
+          "role": "PRIMARY",
+          "baselineId": "BL-1",
+          "name": "Primary baseline",
+          "baselineType": "PRIMARY",
+          "assignedAt": "2026-10-01T00:00:00Z",
+          "assignedBy": "user-1"
+        },
+        "SECONDARY": null,
+        "TERTIARY": null
+      }
+    },
+    {
+      "step": "open_assign_dialog",
+      "status": "ok",
+      "role": "SECONDARY",
+      "selectedBaselineId": "BL-2",
+      "htmlIncludes": {
+        "hasDialog": true,
+        "hasRoleLabel": true,
+        "hasBaselineOption": true,
+        "noWarning": true
+      }
+    },
+    {
+      "step": "assign_baseline",
+      "status": "ok",
+      "success": true,
+      "error": null,
+      "apiCall": {
+        "method": "POST",
+        "path": "/api/projects/project-1/p6/baselines/BL-2/assign",
+        "request": {
+          "contract_version": "p6-baseline-assignment-api.v1",
+          "role": "SECONDARY",
+          "expected_revision": 7,
+          "replace": false
+        },
+        "timestamp": "2026-12-09T02:00:07.610Z"
+      }
+    },
+    {
+      "step": "open_history_dialog",
+      "status": "error",
+      "role": "PRIMARY",
+      "historyEntries": 0,
+      "htmlIncludes": {
+        "hasDialog": true,
+        "hasRoleLabel": true,
+        "hasBaselineId": false,
+        "hasAction": false
+      }
+    },
+    {
+      "step": "open_update_dialog_select",
+      "status": "ok",
+      "sourceBaselineId": "BL-1",
+      "targetBaselineId": "BL-2",
+      "htmlIncludes": {
+        "hasDialog": true,
+        "hasSourceSelect": true,
+        "hasTargetSelect": true,
+        "hasCheckboxes": true
+      }
+    },
+    {
+      "step": "preview",
+      "status": "ok",
+      "preview": {
+        "added": 2,
+        "updated": 1,
+        "removed": 0,
+        "unchanged": 2
+      },
+      "htmlIncludes": {
+        "hasPreviewSection": true,
+        "hasAddedCount": true,
+        "hasUpdatedCount": true
+      }
+    },
+    {
+      "step": "apply",
+      "status": "ok",
+      "result": {
+        "baselineId": "BL-2",
+        "name": "Updated baseline",
+        "added": 2,
+        "updated": 1,
+        "removed": 0
+      },
+      "htmlIncludes": {
+        "hasResultSection": true,
+        "hasBaselineId": true,
+        "hasName": true
+      }
+    }
+  ],
+  "completedAt": "2026-12-09T02:00:07.615Z",
+  "totalApiCalls": 4,
+  "allStepsOk": false
+}

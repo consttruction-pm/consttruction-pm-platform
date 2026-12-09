@@ -129,6 +129,7 @@ class TestRelationshipCreateTool:
             project_id=project_id,
             subject_id="user-1",
             project_revision_id=str(revision),
+            roles=frozenset({"project_admin"}),
         )
 
         return {
