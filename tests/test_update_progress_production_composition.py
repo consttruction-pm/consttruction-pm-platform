@@ -62,7 +62,11 @@ from construction_pm.update_progress import (
     SCOPE_SELECTED,
     UpdateProgressError,
 )
-from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
+from construction_pm.update_progress_api import (
+    P6_UPDATE_PROGRESS_CONTRACT,
+    UpdateProgressService,
+    facts_from_schedule_data,
+)
 from construction_pm.update_progress_persistence import (
     SQLiteUpdateProgressRunStore,
     UpdateProgressPersistenceError,
@@ -401,6 +405,36 @@ def test_the_receipt_is_stored_and_verifies_against_its_own_hash() -> None:
     listed = stores.runs.list_rows(SCOPE, limit=10)
     assert [r["run_id"] for r in listed] == [receipt["run_id"]]
     assert "plan_payload" not in listed[0]
+
+
+def test_a_register_read_back_is_the_same_document_the_apply_answered() -> None:
+    """Opening a past run answers with the receipt document, not with the bare register row.
+
+    The register stores the columns the digest covers and no envelope, so the service stamps
+    ``kind``, ``contract_version`` and ``help`` on the way out; that is what lets the dialog read a
+    stored run with the same parser it used for the answer it had just been given. ``applied``
+    counted the writes as they happened, so it is deliberately absent and the read-back carries the
+    register's own ``*_count`` columns instead.
+    """
+
+    stores = _Stores()
+    answered = stores.service.run(
+        SCOPE,
+        new_data_date="2026-01-31",
+        expected_settings_revision=stores.revision,
+        actor_user_id="user-1",
+    )
+    opened = stores.service.open_run(SCOPE, answered["run_id"])
+    assert opened["kind"] == answered["kind"] == "p6_update_progress_run"
+    assert opened["contract_version"] == answered["contract_version"] == P6_UPDATE_PROGRESS_CONTRACT
+    assert opened["help"] == answered["help"]
+    assert opened["content_sha256"] == answered["content_sha256"]
+    assert opened["totals"] == answered["totals"]
+    assert opened["verified"] is True
+    assert "applied" not in opened
+    assert (opened["considered_count"], opened["changed_count"], opened["refused_count"]) == (4, 2, 2)
+    refused_row = [row for row in opened["plan"]["rows"] if row["activity_id"] == "A300"][0]
+    assert refused_row["before"] == {} and refused_row["in_scope"] is False
 
 
 def test_a_tampered_receipt_stops_verifying() -> None:

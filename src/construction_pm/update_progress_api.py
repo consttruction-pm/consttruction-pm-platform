@@ -316,10 +316,24 @@ class UpdateProgressService:
         }
 
     def open_run(self, scope: BackendScope, run_id: str) -> dict[str, Any]:
+        """One receipt from the register, as this family's own document.
+
+        The register stores the columns the digest covers, so ``kind``, ``contract_version`` and
+        ``help`` are the service's stamp rather than stored columns — the envelope every other read
+        in the family already answers with, and what lets the dialog tell a receipt from a refusal.
+        ``verified`` is the store's own re-derivation of the digest. ``applied`` is not recoverable:
+        it counted the writes as they happened, so a past run is read through the register's
+        ``*_count`` columns instead, and the client is told so rather than being handed a guess.
+        """
+
         stored = self.runs.get(scope, run_id)
         if stored is None:
             raise UpdateProgressError("UPDATE_PROGRESS_RUN_NOT_FOUND", {"run_id": run_id})
-        return stored
+        document = dict(stored)
+        document.setdefault("kind", "p6_update_progress_run")
+        document.setdefault("contract_version", P6_UPDATE_PROGRESS_CONTRACT)
+        document.setdefault("help", dict(HELP_CITATIONS))
+        return document
 
     # -- the compare-and-set guard ----------------------------------------
     @staticmethod

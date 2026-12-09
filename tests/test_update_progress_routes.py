@@ -143,11 +143,14 @@ class _StubService:
     def counts(self, scope, *, new_data_date, auth_context=None) -> dict:
         self._refuse_if("counts")
         self.calls.append(("counts", {"new_data_date": new_data_date}))
+        # The real service answers this read bare, with no ``kind`` and no ``contract_version``
+        # (see the wire capture of ``UpdateProgressService.counts``), so the stub does too. The
+        # client therefore reads the four counters by field type instead of by envelope.
         return {
-            "contract_version": P6_UPDATE_PROGRESS_CONTRACT,
-            "kind": "p6_update_progress_counts",
             "highlighted": 2,
             "refused": 2,
+            "facts": 4,
+            "facts_source": "published-schedule-facts",
         }
 
     def list_runs(self, scope, *, limit=DEFAULT_LIST_LIMIT) -> dict:
@@ -492,6 +495,10 @@ def test_counts_pass_the_date_the_dialog_is_still_previewing() -> None:
     result = _payload(_call(routes, "GET", f"{UP}/counts?new_data_date=2026-01-31"))
     assert result["status"] == 200
     assert result["highlighted"] == 2 and result["refused"] == 2
+    assert result["facts"] == 4 and result["facts_source"] == "published-schedule-facts"
+    # The one read the client parses by field type instead of by envelope: a bare answer, so the
+    # document carries no ``kind`` and no ``contract_version`` key at all.
+    assert "kind" not in result and "contract_version" not in result
     assert service.calls == [("counts", {"new_data_date": "2026-01-31"})]
 
 
@@ -735,7 +742,7 @@ def test_the_wsgi_adapter_carries_this_family_query_string_to_the_dialog() -> No
     # Counts and the register both live in the query string; neither is answered by the row.
     counts = _request(app, "GET", f"{UP}/counts", query="new_data_date=2026-01-31")
     assert counts["status"] == 200
-    assert counts["kind"] == "p6_update_progress_counts"
+    assert counts["highlighted"] == 2 and "kind" not in counts
     assert service.calls[-1] == ("counts", {"new_data_date": "2026-01-31"})
     listed = _request(app, "GET", f"{UP}/runs", query="limit=7")
     assert listed["status"] == 200
