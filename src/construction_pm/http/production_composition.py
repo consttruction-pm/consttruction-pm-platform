@@ -15,7 +15,10 @@ from construction_pm.ai_action_activity_tools import build_activity_create_runti
 from construction_pm.backend_p0.api import BackendP0API
 from construction_pm.backend_p0.authoritative_schedule_query import AuthoritativeScheduleQueryProvider
 from construction_pm.backend_p0.schedule_query import ScheduleQueryAPI, ScheduleQueryApplicationService
-from construction_pm.activity_master_repository import ActivityMasterRepository
+from construction_pm.activity_master_repository import (
+    ActivityMasterRepository,
+    PostgresActivityMasterRepository,
+)
 from construction_pm.activity_progress_history import ActivityProgressHistoryRepository
 from construction_pm.backend_p0.transactions import TransactionManager
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
@@ -130,11 +133,14 @@ from construction_pm.scheduling_job_runner import SchedulingEngineJobRunner
 from construction_pm.global_change_api import GlobalChangeService
 from construction_pm.global_change_persistence import (
     ActivityMasterProjectRevisionSource,
+    PostgresActivityMasterProjectRevisionSource,
+    PostgresGlobalChangeStore,
     SQLiteGlobalChangeStore,
 )
 from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
 from construction_pm.global_change_definition_api import GlobalChangeDefinitionService
 from construction_pm.global_change_definition_persistence import (
+    PostgresGlobalChangeDefinitionStore,
     SQLiteGlobalChangeDefinitionStore,
 )
 from construction_pm.http.global_change_definition_routes import (
@@ -161,6 +167,35 @@ from construction_pm.p6_financial_period_repository import (
 )
 
 
+def _global_change_backend(
+    activities: ActivityMasterRepository | None,
+) -> tuple[str, object] | None:
+    """Which engine can carry the Global Change family, and on which connection.
+
+    ``("sqlite", connection)`` for the preview slice, ``("postgres", connection)`` for
+    the deployment, ``None`` for anything else. A window that can list activities but
+    cannot write them inside one transaction is worse than no window: the caller would
+    get a preview count and then an apply that silently skipped rows, so an unrecognised
+    repository still has to answer ``ROUTE_NOT_FOUND`` rather than half-work.
+
+    The PostgreSQL case is keyed on the repository class rather than on the connection
+    because the deployment hands repositories a request-scoped proxy whose target is
+    bound per request, so no ``isinstance`` test on the connection can tell a database
+    dialect at composition time.
+    """
+
+    if activities is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if connection is None:
+        return None
+    if isinstance(connection, sqlite3.Connection):
+        return ("sqlite", connection)
+    if isinstance(activities, PostgresActivityMasterRepository):
+        return ("postgres", connection)
+    return None
+
+
 def _build_global_change_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -169,29 +204,38 @@ def _build_global_change_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> GlobalChangeHttpRoutes | None:
-    """Mount the Global Change window, or not at all.
+    """Mount the Global Change window on whichever authoritative store is wired.
 
-    The preview/apply service needs the authoritative Activity Master store and
-    a transactional preview/run store on the same connection. Only the SQLite
-    repository of this slice provides that, so a deployment wired with some other
-    activity repository gets ``None`` here: the routes are absent and answer 404
-    through the lifecycle router, instead of a window that pretends a bulk change
-    was applied. The PostgreSQL store is a separate package and is not claimed.
+    The preview/apply service needs the authoritative Activity Master store and a
+    transactional preview/run store on the same connection, which is what
+    :func:`_global_change_backend` decides. Both engines now satisfy it: the SQLite
+    repository of the preview slice, and ``PostgresActivityMasterRepository`` on the
+    deployment, where the store joins the request transaction
+    (``global_change_persistence.transaction_scope``) and the request boundary remains
+    the only committer.
 
-    Creating the tables at composition time mirrors ``SQLiteActivityMasterRepository``,
-    which also builds its own schema; ``initialize`` is ``IF NOT EXISTS``, so a
-    restart is a no-op.
+    Unlike the SQLite branch, the PostgreSQL branch creates no table here. Boot has to
+    stay DDL-free, and the request connection is not even bound until a request arrives,
+    so the register arrives through ``deployment/migrations.py`` step 48 instead.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _global_change_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteGlobalChangeStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteGlobalChangeStore | PostgresGlobalChangeStore = SQLiteGlobalChangeStore(connection)  # type: ignore[arg-type]
+        store.initialize()
+        revisions: ActivityMasterProjectRevisionSource | PostgresActivityMasterProjectRevisionSource = (
+            ActivityMasterProjectRevisionSource(connection)  # type: ignore[arg-type]
+        )
+    else:
+        store = PostgresGlobalChangeStore(connection)
+        revisions = PostgresActivityMasterProjectRevisionSource(connection)
     service = GlobalChangeService(
         activities=activities,
         store=store,
-        revisions=ActivityMasterProjectRevisionSource(connection),
+        revisions=revisions,
         clock=clock,
     )
     return GlobalChangeHttpRoutes(
@@ -211,22 +255,28 @@ def _build_global_change_definition_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> GlobalChangeDefinitionHttpRoutes | None:
-    """Mount the saved-specification register, or not at all.
+    """Mount the saved-specification register beside the engine it expands into.
 
-    A specification is a persisted document, so it joins the same transactional
-    SQLite connection the activity master and the v1 preview/run tables use -- one
-    connection, so a run-plan and the rows it later touches cannot disagree about
-    which tenant they belong to. A deployment wired with some other activity
-    repository gets ``None`` here: the routes are absent and answer 404 through the
-    lifecycle router, rather than a Tools window that appears to save a specification
-    it then forgets. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    A specification is a persisted document, so it joins the same connection the activity
+    master and the v1 preview/run tables use -- one connection, so a run-plan and the
+    rows it later touches cannot disagree about which tenant they belong to. The engine
+    decision is :func:`_global_change_backend`'s, shared with the v1 family for exactly
+    that reason; an unsupported repository still answers 404 rather than letting a Tools
+    window save a specification it then forgets. SQLite creates its table here; the
+    PostgreSQL table arrives with migration step 48.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _global_change_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteGlobalChangeDefinitionStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteGlobalChangeDefinitionStore | PostgresGlobalChangeDefinitionStore = (
+            SQLiteGlobalChangeDefinitionStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresGlobalChangeDefinitionStore(connection)
     return GlobalChangeDefinitionHttpRoutes(
         service=GlobalChangeDefinitionService(
             store=store, clock=clock, audit_recorder=audit_recorder

@@ -34,6 +34,7 @@ from .p6_baseline_update_api import P6BaselineUpdateAPI
 from .p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from .p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from .p6_wbs_master_api import P6WBSMasterAPI
+from .leveling_log_api import LevelingLogService
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,13 @@ class ResourceCapacityReadDependencies:
     """Everything the resource capacity read tool needs beyond the shared store."""
 
     capacity_read_api: P6ResourceCapacityReadAPI
+
+
+@dataclass(frozen=True)
+class ResourceLevelingReadDependencies:
+    """Everything the resource leveling read tool needs beyond the shared store."""
+
+    leveling_log_service: LevelingLogService
 
 
 def _revision(context: AIActionRuntimeContext) -> int:
@@ -703,14 +711,114 @@ def build_resource_capacity_tool(
     )
 
 
+def build_resource_leveling_tool(
+    *,
+    resource_leveling_read: ResourceLevelingReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a read tool that reports the project's leveling log history.
+
+    The tool delegates to ``LevelingLogService.list_logs``, which returns the
+    history of leveling runs recorded for the project. Each log entry contains
+    the feasibility verdict, conflict counts, and moved activity counts.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    leveling_connection = getattr(
+        resource_leveling_read.leveling_log_service._store, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or leveling_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_RESOURCE_LEVELING_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or set(payload) - {"verdict", "limit"}:
+            raise AIActionRuntimeError("AI_ACTION_RESOURCE_LEVELING_PAYLOAD_INVALID")
+        validated: dict[str, object] = {}
+        verdict = payload.get("verdict")
+        if verdict is not None:
+            if not isinstance(verdict, str) or not verdict.strip():
+                raise AIActionRuntimeError("AI_ACTION_RESOURCE_LEVELING_VERDICT_INVALID")
+            validated["verdict"] = verdict.strip()
+        limit = payload.get("limit")
+        if limit is not None:
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                raise AIActionRuntimeError("AI_ACTION_RESOURCE_LEVELING_LIMIT_INVALID")
+            validated["limit"] = limit
+        return validated
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        # No preconditions: every project has a leveling log (possibly empty).
+        pass
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError(
+                "AI_ACTION_RESOURCE_LEVELING_TOOL_SCOPE_MISMATCH"
+            )
+
+        return resource_leveling_read.leveling_log_service.list_logs(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=context.subject_id,
+            verdict=payload.get("verdict"),
+            limit=payload.get("limit", 50) if isinstance(payload.get("limit"), int) else 50,
+        )
+
+    return AIActionToolDefinition(
+        tool_name="resource.leveling",
+        action="read",
+        resource_domain="resource",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the project's resource leveling history: every recorded "
+            "leveling run with its feasibility verdict, conflict counts, and "
+            "moved activity counts. Optionally filter by verdict or limit the "
+            "number of results."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "verdict": {"type": "string", "minLength": 1},
+                "limit": {"type": "integer", "minimum": 1},
+            },
+        },
+    )
+
+
 __all__ = [
     "BaselineVarianceReadDependencies",
     "EarnedValueReadDependencies",
     "ResourceCapacityReadDependencies",
+    "ResourceLevelingReadDependencies",
     "WBSReadDependencies",
     "build_baseline_variance_tool",
     "build_evm_summary_tool",
     "build_resource_capacity_tool",
+    "build_resource_leveling_tool",
     "build_schedule_critical_path_tool",
     "build_wbs_tree_tool",
 ]
