@@ -5,7 +5,9 @@
   Snapshot composer and evaluator | Compare stored activity count to snapshot and output count | NOT_AUDITED |`
 - Branch: `evidence/sch006-activity-count-parity-verified`, base `11c6a99d91ae3e9a3f0eaf0cdd33c47cbc564b12`
 - Commits: `ad2147076` (server read route + SQLite witness), `a79aaab7a` (merge of
-  `origin/main`), `75795430a` (client half), `43074be43` (PostgreSQL mirror + CI path filters),
+  `origin/main`), `75795430a` (client half), `43074be43` (PostgreSQL mirror; the three
+  `postgres-integration.yml` path-filter lines it added are reverted on this branch — §4
+  explains why they were unnecessary),
   `a4cddfea2` (per-project isolation witnesses), `61ca73b9b`/`02b46c49f` (this evidence),
   `01cff66e7` (second merge of `origin/main`, immediately before the final witness round)
 - Test files: `tests/e2e_sch006_activity_count_witness.py` (8 tests),
@@ -95,7 +97,14 @@ route — both inside the preview store, after isolation is proven.
 
 Run against the local dedicated test DSN (`CUBI_E2E_TEST_DSN` in
 `C:\Users\SAAM FF\cubi-e2e-secrets\pg-test.env`, port 5433, a non-production schema per
-run). The suite is wired into CI by three new `postgres-integration.yml` path filters.
+run). CI coverage needs no workflow change: `postgres-integration.yml` already triggers on
+`tests/integration/test_postgres_*.py` for both `push` (`:56`) and `pull_request` (`:184`),
+and this file matches that glob. (Three extra path entries for the two publication modules
+were written here first, then dropped: the push token has scopes
+`gist, read:org, repo` and GitHub rejects a workflow edit from an OAuth App without the
+`workflow` scope. They would only matter for a future change to those modules that does not
+touch a `test_postgres_*.py` file, so they are listed as a follow-up rather than blocking the
+PR.)
 
 Measured on the first pass of this file (`2026-12-09`, 16 tests collected in `291.41s`,
 `13 passed / 3 failed`, the three failures all in the new SCH-006 block):
