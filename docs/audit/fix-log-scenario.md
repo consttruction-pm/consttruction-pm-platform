@@ -8,7 +8,7 @@ PR per unit, `origin/main` merged into the branch before each squash-merge.
 This file is the line's own log. The shared audit ledgers under `docs/qa/` and the other
 lines' logs (`docs/audit/fix-log-commandbar.md`, `docs/audit/fix-log-structure.md`) are
 **read-only** here. The line's decision authority is
-`docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md` (DEC-001..DEC-012 as of this
+`docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md` (DEC-001..DEC-013 as of this
 writing); every row below carries the DEC reference instead of restating it.
 
 ## Boundary
@@ -46,12 +46,12 @@ in `ci.yml`.
 | SC-02 register journey mount (menu, dialog, apply) | `13a1626ef73fdce7d9b9f241ad17914d41cdc15b` (PR #2289) | apps/web 1730+16 passed / 0 failed + `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37, typechecks clean | **ALL SCENARIOS PASSED** — `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v1`, evidence `docs/workspace/evidence/scenario-register-mount-2026-12-08/`, zero exceptions/consoleErrors |
 | SC-03 apply-answer parser fix (`would_create` is preview-only) | inside `13a1626ef` (PR #2289, commit `8dbba9ca1`) | scenario-api 7/7 incl. the pinning test; full web gate re-run green | found **by** the probe at S5 and closed **in** the probe: S5 now asserts the dialog applies and the source carries the merged duration |
 | SC-04 host-portable v26/vercel test gates | `08147144ca9a58712989d27c9afbddc87d7a59d1` (PR #2293, commit `4561aec50`) | related files 22 passed / 1 warning / 0 failed (55s); full suite **6483 passed, 349 skipped, 0 failed, exit 0** (53:58, Python 3.11) | n/a — test-gate unit; the warning it emits is the recorded limitation |
+| SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1823+16 passed / 0 failed**, `tsc --noEmit` clean; full suite recorded in the SC-05 section | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2` at head `bca217f33`, S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
 
 ## Open rows in this boundary
 
 | id | what blocks it | disposition |
 | --- | --- | --- |
-| SC-05 shared-reference refusal | the preview runtime never seeds `cubi_reference_project` (no INSERT exists), so no shared row is browser-witnessable; probe S7 records this honestly as skipped | covered by the unit test (`workspace-view.test.ts`, /read-only/ reason); stays open for a witness until a shared fixture is staged by the owner |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
 
 ## Unit log
@@ -116,3 +116,124 @@ fix survives the move:
 | the two fixed files | `py -3 -m pytest tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py -q` | **22 passed, 1 warning, 0 failed** (42.5s) — the warning is the recorded mingw64 limitation |
 | this line's backend family | `py -3 -m pytest tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_service.py tests/test_scenario_diff.py -q` | **114 passed, 0 failed** (41.3s) |
 | apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1823 passed / 0 failed** (`src/*.test.ts`, incl. the SC-03 pinning test) and **16 passed / 0 failed** (`preview-server.test.mjs`) |
+
+### SC-05 — the shared reference row now has a browser surface, and the service agrees with the menu (2026-12-09)
+
+**The recorded root cause was wrong, and it is corrected here.** The open row said
+`cubi_reference_project` is never populated ("no INSERT exists"). It is populated: the
+INSERT is built as an f-string over `REGISTRY_TABLE` in
+`importing/reference_journal.py:203` (`register_reference`), which a literal
+`INSERT[^;]*cubi_reference_project` grep cannot see, and `preview/runtime.py` calls
+`ensure_reference_projects(...)` at seed (line 1429) and at open (line 1823). The real
+cause is the identity pin: both read models answer "shared" only for `CUBI-DAM-001`
+(`preview/storage.py:806,825,864,874` and `postgres_project_lifecycle.py:230,272`), while
+the preview seeds the frozen bundle's `CUBI-REF-001..003` — registered, but excluded by
+the pin, so they land in the *personal* list and classify as ordinary reflectable rows.
+No browser could ever show a Shared row, which is why probe S7 honestly recorded a skip.
+
+**What the service actually answered before this change** (live in-process HTTP against
+a managed runtime, staged through the product's own paths, membership rows deleted):
+
+| session | `POST /api/projects/CUBI-DAM-001/scenario/reflections` |
+| --- | --- |
+| planner | 400 `authorization denied for permission=project.admin` — a role denial for a capability question |
+| project administrator | **201** — a reflection of the shared build was really created |
+
+So the register's "read-only" badge and disabled menu item were a UI promise the service
+did not keep (D-44/CUBI-ARCH-ROLE-001 says the answer should name the capability gap, and
+DEC-010 says a surface may never be more permissive than the service).
+
+**The change.** `ScenarioService.create_reflection` consults the same read model
+(`list_shared_reference_projects`) through `_refuse_shared_reference_source`, before any
+write, and raises `SCENARIO_SHARED_REFERENCE_READ_ONLY`, mapped to **403** in
+`http/scenario_routes.py`, with `detail.source_project_id`. `global_admin` and the
+platform owner are exempt (Invariant 1). `apps/web/src/main.ts` renders the menu's own
+sentence for a caller that reaches the service directly. `scenario_merge.py` needed no
+second gate: it resolves the write target from the stored link
+(`record.source_project_id`, line 350), never from a caller-supplied target. Decided in
+**DEC-013** of `docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md`.
+
+The sentence exists twice on purpose (`workspace-view.ts:2464-2465` for the menu reason,
+`main.ts:2212-2213` for the notice) rather than as a new cross-module export, because
+`apps/web/src/workspace-view.ts` is shared with the other lines; S7 asserts the exact
+English string, so a drift between the two would fail the probe instead of passing
+silently. Both Persian copies are byte-identical.
+
+**The fixture (probe-owned, no Preview-line file touched).**
+`apps/web/e2e/stage-shared-reference.py` writes the build into the temporary database of
+the managed runtime the probe itself started, through `PreviewStore.insert_project` plus
+`SQLiteReferenceJournal.prepare/register_reference/commit`, and deletes membership rows
+so a grant cannot be the explanation. It is idempotent, and `fixtures.py`/`runtime.py`
+are untouched. S6 keeps asserting that `CUBI-REF-001` is still reflectable, which is what
+proves the classification is the registry's answer and not a project-id pattern.
+
+**The witness.** `apps/web/e2e/projects-scenario-e2e.mjs`, contract
+`cubi-scenario-register-mount.v2`, head `bca217f33110649f78c949791e380ec82765d5d9`
+(the merged tree), signed in as `preview-admin` (a project administrator, not the owner):
+
+| scenario | result |
+| --- | --- |
+| S1–S5 (source menu → create → edit → reflection menu → dialog → apply) | **pass** |
+| S6 `CUBI-REF-001` stays personal and reflectable | **pass** |
+| S7 staged row renders with `.cp-project-shared-badge`; `CUBI-REF-001` renders without it | **pass** |
+| S7 `GET /api/shared-projects` = `["CUBI-DAM-001"]`; `GET /api/projects` excludes it | **pass** |
+| S7 row menu: one item, `disabled: true`, reason `Shared reference projects are read-only and cannot be reflected.` | **pass** |
+| S7 a forced click on that disabled control changes nothing (7 rows before, 7 after, no `-R1`, no ok notice) | **pass** |
+| S7 direct `POST` over the same session cookie → **403** `SCENARIO_SHARED_REFERENCE_READ_ONLY`, `message_key=error.scenario_shared_reference_read_only`, `detail.source_project_id=CUBI-DAM-001`; source lists no reflections | **pass** |
+| exceptions / console errors | **0 / 0**; the single recorded `/api/` 4xx is S7's own asserted refusal, tagged `expected` in the evidence |
+
+Screenshots: `s7-shared-row-in-register.png` (the Shared badge in both the tree and the
+table) and `s7-shared-row-menu-disabled.png` (the greyed item over that row).
+
+**S3 also had to change, and the reason is a finding.** The committed v1 evidence
+(`gitHead d2384a6d8`, 2026-12-08) asserted a one-item reflection menu; on current `main`
+that row carries two commands because CUBI-003 added *Compare with Source*
+(`workspace-view.ts:2456`). The probe was re-run rather than trusted, so the drift
+surfaced; S3 now asserts both items by command, label and enabled state instead of a
+count of one. No assertion was relaxed.
+
+**Gates on the merged tree.**
+
+| gate | command | result |
+| --- | --- | --- |
+| the two changed backend files | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py -q` | **51 passed, 0 failed** (39 + 12) |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py -q` | **120 passed, 0 failed** (62.6s) — 114 before the six new tests |
+| apps/web surface | `npm run build` → `npm run typecheck` → `npm test` | `tsc --noEmit` clean; **1823 passed / 0 failed** and **16 passed / 0 failed** |
+| the other `client-typecheck.yml` packages | `npm run typecheck` then `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | all three `tsc --noEmit` clean; **122 / 122**, **23 / 23**, **37 / 37** passed, 0 failed |
+| browser probe | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0, 8 scenario records, 0 exceptions, 0 console errors |
+| full backend suite | `py -3 -m pytest -q --deselect tests/test_ai_action_relationship_tools.py::TestRelationshipCreateTool::test_create_fs_relationship_success --deselect tests/test_ai_action_relationship_tools.py::TestRelationshipCreateTool::test_create_ss_relationship_with_lag` | **6815 passed, 355 skipped, 2 deselected, 27 warnings, 17 subtests passed, 0 failed, exit 0** in 4221.41s (1:10:21) — the witness rows below |
+
+**The full suite, and the red that is not this line's.** The first complete run on the
+merged tree `bca217f33` (main at `6d5754e85`) ended **6812 passed, 355 skipped,
+27 warnings, 5 errors, 17 subtests passed in 4587.30s (1:16:27), exit 1**. All five
+errors are one file: `tests/test_ai_action_relationship_tools.py::TestRelationshipCreateTool`,
+setup-raised `AI_ACTION_RELATIONSHIP_TOOL_TRANSACTION_CONNECTION_MISMATCH`
+(`src/construction_pm/ai_action_relationship_tools.py:308`), which is the AI gateway
+line's own composition, not this boundary. Witness that it is not this line's: a clean
+worktree of `6d5754e85` carrying no line-2 commit reproduces the same five errors in
+11.73s.
+
+`main` then advanced five commits that fix exactly that file (`80d1fa9cb` …
+`f38d295dd`), merged here as `653108527`. On that tree the file is **2 failed / 3
+passed** — still red, still not this line's: a clean worktree of `f38d295dd` reproduces
+the same **2 failed / 3 passed** in 10.01s, and GitHub's own CI for `f7005f3ba`, a commit
+already on `main`, is a **failure**. This line therefore records its full-suite gate as
+the complete run with those two pre-existing failures deselected, and runs the two
+deselected tests separately so the red is stated with its witness instead of hidden:
+
+| run | command | result |
+| --- | --- | --- |
+| this line's full-suite gate | `py -3 -m pytest -q --deselect …::test_create_fs_relationship_success --deselect …::test_create_ss_relationship_with_lag` | **6815 passed, 355 skipped, 2 deselected, 27 warnings, 17 subtests passed, exit 0** in 4221.41s (1:10:21) on head `653108527` — the only warnings are the recorded ones, incl. the mingw64 `pages.txt` limitation and the `P6_TEST_POSTGRES_DSN` skips |
+| the pre-existing red, on this tree | `py -3 -m pytest tests/test_ai_action_relationship_tools.py -q` | **2 failed, 3 passed** (42.7s with the scenario family) |
+| the same red, without this line | clean worktree at `f38d295dd` | **2 failed, 3 passed** (10.01s) |
+| the same red, before the fix chain | clean worktree at `6d5754e85` | **5 errors** (11.73s) |
+
+Nothing in this line's family is skipped or deselected: the scenario files run whole,
+and the only exclusions are the two tests that `main` already fails.
+
+The probe exercised `bca217f33`. The only code that reached this tree afterwards is the
+AI gateway pair (`git diff --name-only bca217f33..HEAD` returns
+`src/construction_pm/ai_action_relationship_tools.py`,
+`tests/test_ai_action_relationship_tools.py` and this line's own docs/evidence), so no
+file the browser run touches changed under it; SC-07 re-runs the probe on the final
+tree and its witness is recorded there.
