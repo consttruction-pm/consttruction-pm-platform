@@ -93,6 +93,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "tools.check-schedule": "ENG-WS-SCHEDULE",
   // Help v26 ch.6's Level Resources dialog is the "Leveling Resources" topic.
   "tools.level-resources": "ENG-WS-LEVELING",
+  // The same dialog reached through its command id, which is how the shortcut
+  // catalogue (Help's <Shift>+<F9> chord, ENG-KEY-K133) dispatches it.
+  "dialog.level-resources": "ENG-WS-LEVELING",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.

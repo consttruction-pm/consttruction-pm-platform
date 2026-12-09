@@ -75,7 +75,7 @@ The reference product exposes 18 toolbars. CUBI does not need 18 visible strips 
 | Button | Command | Shortcut | Target | Status |
 | --- | --- | --- | --- | --- |
 | Schedule | `command:tools.schedule` | F9 | Schedule dialog | Implemented |
-| Level resources | `command:tools.level` | Shift+F9 | Level Resources dialog | Missing (backend adapter exists) |
+| Level resources | `command:tools.level-resources` | Shift+F9 | Level Resources dialog | Implemented (dialog CB-16, chord CB-18 / ENG-KEY-K133) |
 | Apply actuals | `command:tools.apply-actuals` | — | Apply Actuals dialog | Missing |
 | Update progress | `command:tools.update-progress` | — | Update Progress dialog | Missing |
 | Reports | `command:tools.reports` | — | Reports window | Preview |

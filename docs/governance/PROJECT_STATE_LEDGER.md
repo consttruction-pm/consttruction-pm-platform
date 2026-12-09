@@ -2199,3 +2199,122 @@ working trees were not edited.
   `industry_type` after `online_help_f1_enabled`, so cherry-pick it onto the owner's Online
   Help commit rather than merging it into `main` first.
 
+## 2026-12-09 — CB-18: Help's `Shift+F9` returns to Level Resources (ENG-KEY-K133 closed)
+
+**Branch / base:** `feat/eng-cb18-key-k133`, cut from `main` at `da262d05c`; `origin/main` was merged into
+the branch each time it moved (`2b0cd4160` (main `84902bea0`), `c09ad9f27` (main `614575d3b`),
+`909499d03` (main `ee3caee30`),
+`1879156c1` (main `3eafbad8d`), `8af17c94b` (main `f37d1042c`), `d095323e4` (main `689f84ded`) and `a30e2f8a7` (main `00a30a479`)), so the code tree under review is
+`a30e2f8a7` - everything this branch adds after that merge is documentation, this ledger and the fix log included - CB-18 on top of current main;
+the docs commits after it touch no code. Code commit `0186e7a25`, register commit `9a0b1017b`, PR #2311. No force-push, no reset, no deploy,
+no production or Global Administration touch, no automatic login; the witness ran against the local
+full-stack preview started from this worktree with `PYTHONPATH` pinned to its `src/` (`http://127.0.0.1:4216`, health reports
+`"database": "...\cubi-cb16-level\.preview\cubi-preview.sqlite3"`), never a Vercel deployment.
+
+- **The blocker was CUBI's chord table, not a missing Help reference.** Help v26 gives `<Shift>+<F9>` to
+  Tools > Level Resources in three places of the served corpus:
+  `docs/reference/help/engineering-v26/pages.txt:2261-2263` (Tools Menu block), the same block at
+  `docs/reference/help/user-guide-v26/pages.txt:2083-2084`, and the Tools toolbar table at
+  `docs/reference/help/engineering-v26/pages.txt:5743` ("Opens the Level Resources dialog box... `Shift+F9`
+  ... Tools > Level Resources"). No corpus line pairs "Schedule options" with any chord, so
+  `shortcut.schedule-options` was an invented binding that shadowed the documented key (`KEY_REASSIGNED`)
+  and the leveling row sat on `F7`, which Help owns for Spell Check (`K130`).
+- **Shipped:** `shortcut.leveling` now binds `Shift+F9` -> `dialog.level-resources` with the same
+  `caps.hasActivities` gate as the Tools rail (`workspace-desktop-shell.ts:1708`); the invented
+  `shortcut.schedule-options` catalogue row is deleted (a `"—"` placeholder would collide with
+  `shortcut.about` under `shortcutConflicts`); `F7` is left unclaimed; `REASONS.leveling` is retired from
+  both menu rows (`:1247`, `:1289`) and annotated in place because the seven translation catalogues still
+  carry its strings; `project.schedule-options` keeps its menu row (`:1234`) and the schedule window's
+  Options toolbar button (`:1476`); `dialog.level-resources` gets its Help topic `ENG-WS-LEVELING`.
+- **Tests:** `apps/web/src/workspace-desktop-shell.test.ts` pins the F9 family to exactly
+  `F9 -> tools.run-schedule`, `Shift+F9 -> dialog.level-resources`, asserts no `shortcut.schedule-options`
+  row survives, that `matchDesktopShortcut({key:"F7"})` is null and that the catalogue is conflict-free; a
+  second test dispatches a real keydown against a fake host and requires the dialog to open plus the
+  catalogue read to be requested. Teeth check (chord pointed back at `project.schedule-options`): 70 pass /
+  2 fail — "Help's Shift+F9 opens the Level Resources dialog instead of Schedule options" with
+  `each F9 chord has exactly one owner, and <Shift>+<F9> is Help's Level Resources`, and "pressing Shift+F9
+  opens the Level Resources dialog and asks the host for its catalogue" with `the host is told to read the
+  leveling catalogue`; the file is back to 72/72 after restoring.
+- **Operational witness on `a30e2f8a7`:** (Four earlier attempts are superseded by this run: `8af17c94b`, taken while two processes held 127.0.0.1:4216; the docs-only head `d21c76c69`; the solo run on `d095323e4`; and every run before it whose preview server was started without a `PYTHONPATH` pin - `py -3 -m construction_pm.preview` then imports `construction_pm` from the machine's editable install at `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\preview\server.py` (`3260d2bf9`) instead of from this branch. This run pins the interpreter to the reviewed tree, and `cb18-close-gates.log` prints `pinned_module=C:\Users\SAAM FF\Documents\cubi-cb16-level\src\construction_pm\preview\server.py` next to the unpinned resolution to prove it. It is the close-out on the merged tree, with `listeners_before=0`, `listeners_after_start=1` and `listeners_after_kill=0`.) `apps/web/e2e/level-resources-v26.mjs` scenario S5 sends the chord
+  as a real CDP key event (`Input.dispatchKeyEvent`, `keyCode 120`, Shift bitmask 8) and requires the dialog
+  to open from nothing, titled "Level Resources", with a `/p6/level-resources` catalogue read (measured `4 ->
+  5`). **5/5 scenarios pass, 0 exceptions, 0 console errors, 0 API failures**, 32
+  tracked API calls (25 `p6/schedule/settings`, 5 `p6/level-resources`, 1 `/api/v1/schedule/query`, 1 `p6/leveling-log/by-run/fa9dee9a...`), `capturedAt 2026-12-09T08:51:40Z` on `a30e2f8a7`; the leveled run moved no activities and reported no conflicts
+  on this dataset. Web suite **1851 / 1851 pass** (136.0 s), `node --test
+  preview-server.test.mjs` **16 / 16 pass** (1.1 s), `npm run build` exit 0 (92 s) - all four taken on `a30e2f8a7` (`cb18-close-gates.log`). Two attempts on the merged
+  tree failed on fixed sleeps under a second line's load (S5 read the dialog reopened by a reload still in
+  flight; S3 pressed Run while `busy` was held), so the harness (stabilized in `f75886351`) now waits for the
+  settled state with every assertion kept, and those two logs plus `failure-from-earlier-attempt.png` stay in
+  the witness directory.
+  Witness JSON + five screenshots + logs live outside the repository in
+  `…\ee9c41d79577471e912998db\cb18-witness-a30e2f8a7\`; `apps/web/e2e/artifacts/` is gitignored.
+**Determination (CB-18):** CLOSED - VERIFIED with witness, not BLOCKED. Help's `<Shift>+<F9>` chord is implemented, unit-tested and observed opening the real Level Resources dialog on `a30e2f8a7` with the backend resolved from this branch and exactly one process holding the port: build exit 0, web suite 1851/1851, preview-server suite 16/16 and 5/5 witness scenarios, all in `cb18-close-gates.log` and `cb18-witness-a30e2f8a7`.
+- **No in-app Browser panel screenshot, verbatim reason:**
+  `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
+  viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,
+  cdpAttached=true, visibilityState=hidden).` Structural evaluation of the same tab returns
+  `{w:0,h:0,hidden:true}`. The scratch tab used for that probe was closed; no other chat tab was touched.
+- **Registers:** `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv/.md` — K133 VERIFIED (basis `PROBED (this
+  chord, e2e S5; the chord ships in 0186e7a25)`, divergence `RESOLVED_BY_CB18`); K130 moves DOCUMENTED DIVERGENCE -> BLOCKED /
+  `BLOCKED_MISSING_SURFACE` because its old text ("CUBI binds `<F7>` to `shortcut.leveling`") stopped
+  describing the source once the F7 row was deleted, while the stage-2 measurement (keydown reaches the page,
+  nothing consumes it, no visible effect) still holds. Tally over 136 rows: **VERIFIED 85, BLOCKED 22,
+  DOCUMENTED DIVERGENCE 29**. `help-coverage-matrix.tsv` rows 485/486/489 read
+  `keyboard:ENG-KEY-K133=VERIFIED`; `help-toolbar-parity.tsv:120` and `toolbar-verdicts.tsv:120` record the
+  chord; `workspace-dialog-inventory.md:57`, `workspace-navigation-map.md` Tools table and
+  `workspace-toolbar-inventory.md` Level-resources row leave their stale "Missing"/"disabled until leveling
+  UI is wired" wording, and the toolbar row's command id is corrected to `tools.level-resources`.
+- **Two gaps recorded instead of quietly fixed.** (1)
+  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv` is a stale stage-2
+  snapshot: `scan-shortcut-catalogue.mjs --check` on this head reports **CHECK FAILED with 26 differing
+  rows** - including source `shortcut.leveling 1708 Shift+F9 -> dialog.level-resources` against snapshot
+  `shortcut.schedule-options 1312 Shift+F9 -> project.schedule-options`, and
+  `shortcut.new` source `1672` vs snapshot line `1291`. And
+  `DRY=1 node build-key-matrix.mjs` classifies all 136 rows as FAILED 73 / BLOCKED 27 / DIVERGENCE 30 /
+  PARTIAL 5 / VERIFIED 1 because the join reads that snapshot and only the newest cascade evidence.
+  Regenerating it re-baselines every row against probes from a different build — a separate matrix re-audit.
+  `build-key-matrix.mjs` therefore carries the two F9-family dispositions plus a one-line change that lets a
+disposition name its evidence basis, so a future run cannot label a probed chord `STATIC`. (2) CI:
+  `ConstructionPM Web CI` failed on this PR's first head (`593767c49`) with
+  `ASSERTION_FAILED: the login page must offer exactly the demo personas ["admin","enterprise","newcomer","planner","viewer"], got ["admin","enterprise","free","newcomer","planner","viewer"]`:
+  the sixth persona came from main's `8c5267082` ("Account types: backend-enforced Free User forms…")
+  while `apps/web/e2e/preview-e2e.mjs` still expected five. `main` corrected that list in `4006136e7`, which
+  the `c09ad9f27` merge carries, so the delivered head feeds that job the six-persona expectation, and CB-18
+  adds no edit to `preview-e2e.mjs`. The job runs only `node e2e/preview-e2e.mjs`; it never runs the CB-18
+  harness, and `level-resources-v26.mjs` is wired into no workflow
+  (`grep -rn level-resources-v26 .github/workflows/` is empty), so S5's witness is local-only by design.
+  `ConstructionPM CI`'s `test (3.11/3.12/3.13)` jobs have been red on `main` itself since `5a99b1819`
+  (`6d5754e85`, `80d1fa9cb`, `f7005f3ba`, `f38d295dd` all failure), so no PR of this week could show an
+  all-green CI until main repaired it in `84902bea0` ("fix(test): add project_admin role to relationship
+  tool test context"), which this branch merged at `2b0cd4160`. Locally the same two tests failed on
+  `f1f205431` and pass on the merged tree (`5 passed in 9.58s`).
+  Repeating the web job locally needs the runner language pinned: this host's headless Chrome reports
+  `navigator.language === "fa"` (`cb18-lang-probe.js` measures `fa | fa,en-US,en`), so
+  `readLocalePreference()` (`apps/web/src/enterprise/i18n.ts:1139-1147`) renders the Enterprise document in
+  Persian and `preview-e2e.mjs:1303` (`the register must report the server total`) reads the Persian
+  "5 از 5 پروژه" instead of the English copy the assertion names. CI's runner is `en-US`, which is why the
+  same job is green there. `cb18-chrome-lang.cjs` (kept outside the repository) appends `--lang=en-US` to the
+  harness's Chrome launches and nothing else, and the probe confirms it returns `en-US | en-US`; no
+  assertion was edited, narrowed or skipped for this.
+  With the language pinned the job clears the register assertion and stops at
+  `preview-e2e.mjs:7393` (`WAIT_TIMEOUT: activity edit form`), twice on this tree, in the persisted-WBS
+  scenario after `NEW-100` is already rendered in the grid (`12c-admin-wbs-activity-reload.png`): the
+  harness's programmatic click on `button[data-activity-edit="NEW-100"]` dispatches and
+  `form[data-activity-update-form="NEW-100"]` never mounts within the 20 s wait. CB-18 builds no part of
+  that editor - the branch's client diff is `workspace-desktop-shell.ts` plus its test, the leveling
+  harness, the audit tooling and the registers, while the editor comes from `workspace-view.ts:5398` and
+  `main.ts` - and PR #2311's `ConstructionPM Web CI` check carries CI's own result for the delivered head.
+  Attribution is now measured, not assumed: the identical pinned run on a clean `origin/main` checkout
+  (`614575d3b`, `cb18-main-attribution-e2e.log`) is red on this host too - 77 `ok` steps in, past the
+  register step, stopping earlier at `preview-e2e.mjs:4416` (`ASSERTION_FAILED: pane splitter preferences
+  must be stored per project and workspace window`, where the details drag leaves only the
+  `...:schedule:table-gantt` key in `localStorage`). `main` is therefore green in CI and red here without
+  CB-18, so the local stop is not this branch's regression; which assertion trips first under this host's
+  load is left open, and both stops sit outside the branch's diff.
+  - **Python inputs of the last merge:** the whole-suite number is measured on `1879156c1`. Since that run `git diff --name-only 1879156c1 a30e2f8a7` is 29 files and 3 of them sit under `src/` or `tests/` (`src/construction_pm/ai_action_activity_tools.py`, `src/construction_pm/p6_activity_operations.py`, `tests/test_ai_action_activity_delete_tools.py`). All 3 are main's own commits, each merged with its own green CI, and none of them is touched by this branch, so this is no longer a byte-identity claim: the full Python suite on the combined tree is what `ConstructionPM CI`'s `test (3.11)`, `test (3.12)` and `test (3.13)` jobs run on this PR's head, and those jobs are a gate CB-18 merges on.
+  - **Full local `pytest`:** **6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on `1879156c1` (`cb18-combined-gates.log`, exit
+    0 - the `PYTEST_EXIT=` marker line is missing because the driver script was edited while it was running, and the summary line above reports no failed and no error test) - the whole-suite run on `f1f205431` showed 2 failed / 6809 passed in
+    `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword
+    argument 'auth'`), repaired on `main` by `84902bea0`; this run was restarted when `origin/main` moved
+    again (`a6661f02e`, a backend route mount), because a suite that does not contain the tree being merged
+    is not a gate. `ConstructionPM CI` runs the whole suite again on the delivered head

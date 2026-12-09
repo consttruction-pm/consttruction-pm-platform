@@ -886,7 +886,7 @@ test("the shortcut matcher honours every modifier and the availability gate", ()
   assert.equal(match({ key: "n", ctrlKey: true }), "shortcut.new");
   assert.equal(match({ key: "n" }), undefined, "an unmodified letter is typing, not a command");
   assert.equal(match({ key: "n", ctrlKey: true, shiftKey: true }), undefined);
-  assert.equal(match({ key: "F9", shiftKey: true }), "shortcut.schedule-options");
+  assert.equal(match({ key: "F9", shiftKey: true }), "shortcut.leveling");
   assert.equal(match({ key: "1", altKey: true }), "shortcut.window.schedule");
   assert.equal(match({ key: "NumpadAdd", code: "NumpadAdd", ctrlKey: true }), "shortcut.expand-all");
 
@@ -911,6 +911,105 @@ test("the shortcut matcher honours every modifier and the availability gate", ()
     shortcutUnavailableReason(cut, { ...capable, hasSelectedActivity: false })?.en ?? "",
     /Select an activity/i,
   );
+});
+
+/**
+ * ENG-KEY-K133. Help v26 (Using Shortcut Keys, PDF p.46 / printed p.17) gives the Tools
+ * menu exactly three chords - <F9> Schedule, <Shift>+<F9> Level Resources, <Shift>+<F12>
+ * Disable Auto-Reorganization - and no chord at all to Schedule options. The audit reported
+ * the Level Resources chord as BLOCKED (KEY_REASSIGNED + BLOCKED_MISSING_SURFACE) while the
+ * shell answered Shift+F9 with project.schedule-options and parked the leveling row as
+ * "not available yet". CB-16 shipped the dialog, so the chord now has its documented target.
+ */
+test("Help's Shift+F9 opens the Level Resources dialog instead of Schedule options", () => {
+  const shortcuts = getDesktopShortcuts(["schedule"]);
+  const f9 = shortcuts
+    .filter((entry) => /f9/i.test(entry.chord.key ?? ""))
+    .map((entry) => [entry.keys, entry.command] as const);
+  assert.deepEqual(
+    f9,
+    [["F9", "tools.run-schedule"], ["Shift+F9", "dialog.level-resources"]],
+    "each F9 chord has exactly one owner, and <Shift>+<F9> is Help's Level Resources",
+  );
+  assert.equal(matchDesktopShortcut({ key: "F9", shiftKey: true }, shortcuts)?.id, "shortcut.leveling");
+  assert.equal(matchDesktopShortcut({ key: "F7" }, shortcuts), null, "Help binds <F7> to Spell Check, so CUBI must not answer it");
+  assert.equal(
+    shortcuts.some((entry) => entry.id === "shortcut.schedule-options"),
+    false,
+    "the invented Schedule-options chord is gone; the command keeps its menu and toolbar rows",
+  );
+  assert.deepEqual(shortcutConflicts(shortcuts), []);
+
+  // The Tools menu row Help documents (Alt+T, L) names the same chord, so the menu and the
+  // keyboard cannot drift apart.
+  const toolsItem = getDesktopMenus(shellState({ hasActivities: true }))
+    .find((menu) => menu.id === "tools")
+    ?.items.find((item) => item.id === "tools.level-resources");
+  assert.equal(toolsItem?.command, "dialog.level-resources");
+  assert.equal(toolsItem?.shortcut, "Shift+F9");
+  assert.equal(toolsItem?.disabledReason, undefined, "the dialog ships, so the row must not sit disabled");
+
+  // Schedule options stays reachable without a chord: its Project menu row and the schedule
+  // window's Options toolbar button are the shipped paths.
+  const menus = getDesktopMenus(shellState({ hasActivities: true }));
+  assert.ok(
+    menus.find((menu) => menu.id === "project")?.items.some((item) => item.id === "project.schedule-options"),
+    "Schedule options keeps a menu row",
+  );
+  assert.ok(
+    getDesktopToolbar(shellState({ hasActivities: true })).some((entry) => entry.command === "project.schedule-options"),
+    "Schedule options keeps a toolbar button",
+  );
+});
+
+/** The chord must actually raise the dialog, not merely match a catalogue row. */
+test("pressing Shift+F9 opens the Level Resources dialog and asks the host for its catalogue", () => {
+  const opens: string[] = [];
+  let shown = 0;
+  const dialog = { showModal: () => { shown += 1; }, setAttribute: () => { shown += 1; } };
+  const keydown: Array<(event: Event) => void> = [];
+  const shellHost = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "keydown") keydown.push(listener);
+    },
+    querySelectorAll: () => [],
+    querySelector: (selector: string) =>
+      selector === '[data-desktop-dialog="level-resources"]' ? (dialog as unknown as HTMLDialogElement) : null,
+    contains: () => true,
+  };
+  const host = shellHost as unknown as HTMLElement;
+  const commands: string[] = [];
+  renderDesktopShell(host, shellState({ hasActivities: true }), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: (command) => { commands.push(command); },
+    onDialogOpen: (name) => { opens.push(name); },
+  });
+  assert.match(String(shellHost.innerHTML), /data-desktop-dialog="level-resources"/, "the render must put the dialog node on the host or the chord silently does nothing");
+
+  let prevented = 0;
+  const press = (event: Record<string, unknown>) => {
+    for (const listener of keydown) listener(event as unknown as Event);
+  };
+  press({ key: "F9", shiftKey: true, target: null, preventDefault: () => { prevented += 1; } });
+  assert.equal(prevented, 1, "the shell claims Help's chord");
+  assert.deepEqual(opens, ["level-resources"], "the host is told to read the leveling catalogue");
+  assert.equal(shown, 1, "the dialog reaches the screen");
+  assert.deepEqual(commands, [], "the chord opens the dialog rather than dispatching a different command");
+
+  // The same chord in a project with no activity rows explains itself instead of opening an
+  // empty dialog or silently doing nothing.
+  press({ key: "F9", target: null, preventDefault: () => { prevented += 1; } });
+  assert.deepEqual(commands, ["tools.run-schedule"], "plain <F9> stays Help's Schedule row");
+  assert.deepEqual(opens, ["level-resources"], "Shift+F9 opened once");
+  const levelingRow = getDesktopShortcuts(["schedule"]).find((entry) => entry.id === "shortcut.leveling");
+  assert.match(
+    shortcutUnavailableReason(levelingRow!, shellState({ hasActivities: false }).capabilities)?.en ?? "",
+    /Load activities/i,
+    "the gate reuses the reason the toolbar already shows",
+  );
+  assert.equal(shortcutUnavailableReason(levelingRow!, shellState({ hasActivities: true }).capabilities), null);
 });
 
 test("documented but unserviced shortcuts never dispatch a command", () => {

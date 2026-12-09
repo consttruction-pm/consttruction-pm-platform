@@ -26,7 +26,7 @@
 - Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
 - Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
 - Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
-- Stage 1.5 (Product Capabilities): **IN PROGRESS** — ابزارهای activity.create/update/delete و relationship.create/update/delete اضافه شدند
+- Stage 1.5 (Product Capabilities): **IN PROGRESS** — ابزارهای activity.create/update/delete، relationship.create/update/delete و baseline.capture اضافه و در runtime تولید و Preview ثبت شدند
 - Gate 2-6 Audit: **IN PROGRESS**
 
 ---
@@ -158,7 +158,7 @@
    - ⏳ Data date management
 
 4. **Baseline و تغییرات**
-   - ⏳ Baseline creation
+   - ✅ Baseline creation (`baseline.capture` tool — روی مرز authoritative ثبت baseline)
    - ⏳ Variance analysis
    - ⏳ Change tracking
 
@@ -184,6 +184,10 @@
 - `src/construction_pm/ai_action_activity_tools.py` — activity.create/update/delete tools
 - `tests/test_ai_action_activity_update_tools.py` — 7 tests
 - `tests/test_ai_action_activity_delete_tools.py` — 6 tests
+- `src/construction_pm/ai_action_baseline_tools.py` — baseline.capture tool
+- `tests/test_ai_action_baseline_capture_tools.py` — 6 tests
+- `src/construction_pm/ai_action_tool_registry.py` — ثبت همهٔ ابزارها در runtime تولید و Preview
+- `tests/test_ai_action_tool_registry.py` — 4 tests
 
 **اقدامات بعدی:**
 1. ✅ CI verification — GREEN (relationship.create)
@@ -191,7 +195,8 @@
 3. ✅ Add relationship update/delete tools
 4. ⏳ Add calendar assignment tools
 5. ⏳ Add resource assignment tools
-6. ⏳ Add baseline tools
+6. ✅ Add baseline tools (baseline.capture)
+7. ✅ ثبت همهٔ ابزارها در runtime تولید و Preview (registry)
 7. ⏳ Add EVM query tools
 
 ### معیار پذیرش Gate 1

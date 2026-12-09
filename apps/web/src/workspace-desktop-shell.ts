@@ -551,6 +551,9 @@ const REASONS = {
   browserReload: { en: "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command", fa: "Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید" },
   commit: { en: "There is no staged edit to commit", fa: "ویرایش آماده‌ای برای ثبت وجود ندارد" },
   replace: { en: "Replace is not available in this workspace yet", fa: "جایگزینی هنوز در این محیط کار در دسترس نیست" },
+  // Retired by CB-18 (ENG-KEY-K133): the Level Resources dialog shipped with CB-16, so no
+  // surface may still claim leveling is unavailable. The entry stays only because the seven
+  // translation catalogs carry its strings; nothing in the shell renders it.
   leveling: { en: "Resource leveling is not available in this workspace yet", fa: "تسطیح منابع هنوز در این محیط کار در دسترس نیست" },
   autoReorg: { en: "Automatic WBS reorganization is not available in this workspace yet", fa: "بازآرایی خودکار ساختار شکست هنوز در این محیط کار در دسترس نیست" },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
@@ -1241,7 +1244,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "project.assign-resources", label: { en: "Assign resources…", fa: "تخصیص منابع…" }, command: "activity.assign-resources" },
         { id: "project.predecessors", label: { en: "Assign predecessors…", fa: "تخصیص پیش‌نیاز…" }, command: "activity.predecessors" },
         { id: "project.successors", label: { en: "Assign successors…", fa: "تخصیص پس‌نیاز…" }, command: "activity.successors" },
-        { id: "project.level", label: { en: "Level resources…", fa: "تسطیح منابع…" }, disabledReason: unavailable(REASONS.leveling, locale) },
+        // This row used to be parked with REASONS.leveling ("not available in this
+        // workspace yet"). CB-16 shipped the dialog, so the reason contradicted the
+        // product and made the Help chord look unbindable; the row now runs the same
+        // command as Tools > Level Resources and is disabled only for what really
+        // blocks it - a project whose activities have not loaded. The documented chord
+        // stays on the Tools row (Help binds <Shift>+<F9> under Tools, not Project).
+        { id: "project.level", label: { en: "Level resources…", fa: "تسطیح منابع…" }, command: "dialog.level-resources", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.noActivities, locale) },
         // Baselines and Update Progress ship on canonical pages (the Cost page holds
         // the stored baselines plus the capture form; the Progress window holds the
         // progress entry), so these rows open those pages instead of sitting disabled.
@@ -1282,7 +1291,8 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
         // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
         // dialog over the catalogue contract and runs the leveled calculation.
-        { id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی منابع…" }, command: "dialog.level-resources" },
+        // The chord is Help's own (Using Shortcut Keys, PDF p.46): <Shift>+<F9>.
+        { id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی منابع…" }, command: "dialog.level-resources", shortcut: "Shift+F9", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.noActivities, locale) },
         // Help v26 Ch.6: Tools > Apply Actuals. The dialog lists the session's projects with
         // their own data dates and applies the periods up to the new one, so this row opens
         // that window (workspace-apply-actuals.ts over p6-apply-actuals.v1) rather than
@@ -1693,8 +1703,20 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   // instead of silently hijacking the user's reload.
   { id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", fa: "به‌روزرسانی داده‌های پروژه (Ctrl+R)" }, keys: "Ctrl+R", chord: { key: "r", ctrlOrMeta: true }, unavailable: REASONS.browserReload },
   { id: "shortcut.schedule", label: { en: "Schedule activities", fa: "زمان‌بندی فعالیت‌ها" }, keys: "F9", chord: { key: "F9" }, command: "tools.run-schedule" },
-  { id: "shortcut.schedule-options", label: { en: "Schedule options", fa: "تنظیمات زمان‌بندی" }, keys: "Shift+F9", chord: { key: "F9", shift: true }, command: "project.schedule-options" },
-  { id: "shortcut.leveling", label: { en: "Level resources", fa: "تسطیح منابع" }, keys: "F7", chord: { key: "F7" }, unavailable: REASONS.leveling },
+  // Help v26 (Using Shortcut Keys, PDF p.46 / printed p.17) lists exactly three Tools
+  // chords - <F9> Schedule, <Shift>+<F9> Level Resources, <Shift>+<F12> Disable
+  // Auto-Reorganization - and gives Schedule options no key at all (no register row in
+  // help-key-register.tsv and no line in the corpus pairs "Options" with a chord). The
+  // Shift+F9 row below was CUBI's own invention and shadowed Help's documented chord
+  // (ENG-KEY-K133 reported it as KEY_REASSIGNED). Schedule options keeps its Project menu
+  // row and the schedule window's Options toolbar button, so dropping the invented key
+  // strands no command.
+  //
+  // F7 went the same way: Help binds <F7> to Spell Check, so CUBI must not answer it with
+  // a different window. The catalog keeps no F7 row; the leveling command lives on the
+  // chord Help documents, and since CB-16 shipped the dialog that chord has a real target
+  // (the earlier "leveling is not available yet" reason is gone with the row).
+  { id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" }, keys: "Shift+F9", chord: { key: "F9", shift: true }, command: "dialog.level-resources", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
   { id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, keys: "F10", chord: { key: "F10" }, unavailable: REASONS.commit },
   { id: "shortcut.expand-all", label: { en: "Expand all WBS bands", fa: "بازکردن همهٔ باندهای WBS" }, keys: "Ctrl+Num +", chord: { code: "NumpadAdd", ctrlOrMeta: true }, command: "view.expand-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
   { id: "shortcut.collapse-all", label: { en: "Collapse all WBS bands", fa: "بستن همهٔ باندهای WBS" }, keys: "Ctrl+Num -", chord: { code: "NumpadSubtract", ctrlOrMeta: true }, command: "view.collapse-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },

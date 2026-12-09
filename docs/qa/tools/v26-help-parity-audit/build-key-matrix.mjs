@@ -336,7 +336,7 @@ const DISPOSITIONS = {
   globalChangeRequest: "docs/workspace/architecture/p6-global-change-contract-request.md",
   helpMenu: "apps/web/src/workspace-desktop-shell.ts (Help menu block)",
   reasons: "apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason)",
-  inventoryLines: "docs/workspace/architecture/workspace-dialog-inventory.md rows: 16 Print/Page Setup Missing, 34 Find / Replace Missing, 42 Assign Resources by Role Missing, 57 Level Resources Missing, 64 Reports runner Missing, 29 Bar Chart Options Partial, 32 Layout Manager Partial",
+  inventoryLines: "docs/workspace/architecture/workspace-dialog-inventory.md rows: 16 Print/Page Setup Missing, 34 Find / Replace Missing, 42 Assign Resources by Role Missing, 57 Level Resources Implemented (CB-16), 64 Reports runner Missing, 29 Bar Chart Options Partial, 32 Layout Manager Partial",
 };
 
 const ROW_DISPOSITIONS = new Map([
@@ -562,12 +562,32 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: ... no Hint Help toggle"`,
     why: "Same decision as K053: CUBI ships no hint-help pick mode, so Alt+F1 stays on the shortcut catalogue and Ctrl+F1 on Local Help.",
   }],
-  ["K133", {
+  /* CB-18 decided both F9-family rows, so they are recorded here rather than left to a
+     join against the stage-2 catalogue snapshot. That snapshot
+     (docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv)
+     still describes the pre-CB-18 shell - it lists shortcut.schedule-options on Shift+F9,
+     shortcut.leveling on F7 and line numbers roughly 370 rows early - so a plain re-join
+     would report K133 as CHORD_CLAIMED_NO_COMMAND and K130 as KEY_NOT_BOUND against a
+     source table that no longer exists. Regenerating it (scan-shortcut-catalogue.mjs)
+     re-baselines all 136 rows against stage-2 probes taken on a different build, which is
+     a separate matrix re-audit, not part of this row; --check reports 26 differing rows against
+     this shell (shortcut.new source line 1672 vs catalogue line 1291, and shortcut.leveling
+     Shift+F9 here vs shortcut.schedule-options Shift+F9 there). */
+  ["K130", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 57 "Level Resources" - Missing + ${DISPOSITIONS.reasons} entry leveling`,
-    why: "The leveling dialog is recorded Missing and the Project menu row ships disabled with its reason; the chord therefore has no target to run.",
-    ask: "Approve the level-resources surface (the scheduling engine already has leveling phases).",
+    cite: `${DISPOSITIONS.inventory} + commit 0186e7a25 (CB-18) deletes the F7 row`,
+    why: "CUBI ships no Spell Check surface - the workspace has only spellcheck=\"false\" inputs - and CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row the stage-2 catalogue recorded. The stage-2 measurement (keydown reaches the page, the shell consumes nothing, no visible effect) still describes the runtime.",
+    ask: "Approve a spell-check surface, or accept Edit > Spell Check as out of scope for v26 parity (it is the browser's own spellchecker in a web build).",
+    basis: "PROBED (this chord, stage-2 reach/context probes; unchanged by CB-18, which only removes the stale catalogue row)",
+  }],
+  ["K133", {
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB18",
+    cite: `${DISPOSITIONS.inventory} row 57 "Level Resources" - Implemented (CB-16); apps/web/e2e/level-resources-v26.mjs scenario S5`,
+    why: "CB-18 moved the documented chord from CUBI's invented shortcut.schedule-options to shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped, so pressing Help's <Shift>+<F9> now raises the Level Resources dialog and reaches its catalogue read.",
+    ask: "None for this row. Separate gap: the stage-2 cubi-shortcut-catalogue.tsv is stale against the current shell, so the matrix needs a full re-baseline (regenerate + re-probe), not a row edit.",
+    basis: "PROBED (this chord, apps/web/e2e/level-resources-v26.mjs scenario S5; the chord ships in 0186e7a25)",
   }],
   ["K134", {
     status: "BLOCKED",
@@ -592,7 +612,10 @@ function applyDisposition(row) {
   if (row.actual) carry.push(`measured ${JSON.stringify(row.actual)}`);
   if (row.divergence) carry.push(row.divergence);
   row.status = decision.status;
-  row.evidence_basis = "STATIC";
+  // A disposition may name the basis it rests on. CB-18 needs this: the chord's verdict
+  // comes from a runtime witness taken after the stage-2 catalogue snapshot was cut, and
+  // labelling that "STATIC" would understate it as strongly as a forced VERIFIED would.
+  row.evidence_basis = decision.basis ?? "STATIC";
   row.divergence = [
     decision.code,
     decision.why,

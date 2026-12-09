@@ -24,7 +24,11 @@ from construction_pm.activity_master_repository import (
 )
 from construction_pm.ai_action_activity_tools import (
     SQLiteAIActionExecutionIdempotencyStore,
-    build_activity_create_tool,
+)
+from construction_pm.ai_action_tool_registry import (
+    ActivityDeleteDependencies,
+    ResourceAssignmentDependencies,
+    build_ai_action_tools,
 )
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2146,11 +2150,6 @@ def open_preview_runtime(
             repositories.activities,
             checkout_lease=checkout_lease,
         )
-        activity_tool = build_activity_create_tool(
-            activity_api=activity_api,
-            idempotency_store=idempotency_store,
-            transaction_manager=repositories.transaction_manager,
-        )
         project_plan_tool = build_project_plan_create_tool(
             lifecycle_api=lifecycle_api,
             get_active_session_for_user=sessions.active_for_user,
@@ -2168,14 +2167,37 @@ def open_preview_runtime(
             store=action_store,
             permission_adapter=permission_adapter,
             audit_sink=action_store,
-            tools=(activity_tool, project_plan_tool),
+            tools=(
+                *build_ai_action_tools(
+                    idempotency_store=idempotency_store,
+                    transaction_manager=repositories.transaction_manager,
+                    activity_api=activity_api,
+                    activity_delete=ActivityDeleteDependencies(
+                        activity_repository=repositories.activities,
+                        wbs_repository=repositories.wbs,
+                        store=ActivityOperationStore(connection, placeholder="?"),
+                        authorization_policy=policy,
+                        checkout_lease=checkout_lease,
+                    ),
+                    relationship_api=relationship_api,
+                    baseline_capture_api=baseline_capture_api,
+                    resource_assignment=ResourceAssignmentDependencies(
+                        activity_repository=repositories.activities,
+                        assignment_repository=repositories.resource_assignments,
+                        period_service=repositories.resource_period_service,
+                        resource_repository=repositories.resources,
+                        authorization_policy=policy,
+                    ),
+                ),
+                project_plan_tool,
+            ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=repositories.transaction_manager,
             approval_policy=AIActionApprovalPolicy(
                 allow_self_approval=not ai_require_distinct_approver
             ),
         )
-        ai_tool_names = ("activity.create", "project.plan.create")
+        ai_tool_names = tuple(ai_action_runtime.tools)
 
     issue_api = P6IssueAPI(repositories.issues, policy, repositories.transaction_manager)
 
