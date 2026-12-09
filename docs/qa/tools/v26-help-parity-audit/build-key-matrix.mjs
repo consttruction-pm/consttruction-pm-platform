@@ -570,8 +570,9 @@ const ROW_DISPOSITIONS = new Map([
      would report K133 as CHORD_CLAIMED_NO_COMMAND and K130 as KEY_NOT_BOUND against a
      source table that no longer exists. Regenerating it (scan-shortcut-catalogue.mjs)
      re-baselines all 136 rows against stage-2 probes taken on a different build, which is
-     a separate matrix re-audit, not part of this row; --check already fails on main for
-     that reason (apps/web/src/workspace-desktop-shell.ts:1662 vs catalogue line 1291). */
+     a separate matrix re-audit, not part of this row; --check reports 26 differing rows against
+     this shell (shortcut.new source line 1672 vs catalogue line 1291, and shortcut.leveling
+     Shift+F9 here vs shortcut.schedule-options Shift+F9 there). */
   ["K130", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
@@ -586,7 +587,7 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.inventory} row 57 "Level Resources" - Implemented (CB-16); apps/web/e2e/level-resources-v26.mjs scenario S5`,
     why: "CB-18 moved the documented chord from CUBI's invented shortcut.schedule-options to shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped, so pressing Help's <Shift>+<F9> now raises the Level Resources dialog and reaches its catalogue read.",
     ask: "None for this row. Separate gap: the stage-2 cubi-shortcut-catalogue.tsv is stale against the current shell, so the matrix needs a full re-baseline (regenerate + re-probe), not a row edit.",
-    basis: "PROBED (this chord, apps/web/e2e/level-resources-v26.mjs scenario S5 on 0186e7a25)",
+    basis: "PROBED (this chord, apps/web/e2e/level-resources-v26.mjs scenario S5; the chord ships in 0186e7a25)",
   }],
   ["K134", {
     status: "BLOCKED",
