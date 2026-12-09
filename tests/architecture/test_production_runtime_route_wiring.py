@@ -89,6 +89,10 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # one exact calendar version. The Postgres repositories all existed
     # but the API was never passed to the composition.
     "p6_calendar_usage_api": "calendar usage report (calendar uses route)",
+    # Interchange import/export is documented in Help G57535-02 (XER/XML/MPX
+    # formats). The Postgres mapping registry repository, application service
+    # and API all existed but the API was never passed to the composition.
+    "p6_interchange_api": "interchange import/export (Help G57535-02 XER/XML/MPX)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -143,12 +147,6 @@ KNOWN_UNMOUNTED_SURFACES = {
     # Help v26 does not document CUBI's snapshot/restore endpoints (only
     # generic P6 database backup text in the administration guide).
     "backup_api": "project backup/restore is preview-only; no Postgres repo, Help v26 does not document CUBI backup",
-    # P6InterchangeAPI has Postgres repos and codecs, but Help v26 does
-    # not document the interchange/import/export feature (the word
-    # "interchange" appears only in the generic sense of
-    # "interchangeably" in financial contexts). Preview wires only one
-    # codec (PRIMAVERA_XML); production would need a codec map decision.
-    "p6_interchange_api": "P6 interchange import/export is preview-only; Help v26 does not document, codec map undecided",
 }
 
 def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
