@@ -3,7 +3,7 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `878d7e467`  
+**Last verified SHA:** `84902bea0`  
 **Date:** 2026-12-09
 
 ---
@@ -180,8 +180,9 @@
 - `tests/test_ai_action_relationship_tools.py` — 6 tests
 
 **اقدامات بعدی:**
-1. CI verification
+1. ✅ CI verification — GREEN (84902bea0, 7206 passed)
 2. Add activity update/delete tools
+3. Add relationship update/delete tools
 3. Add resource assignment tools
 4. Add baseline tools
 5. Add EVM query tools
