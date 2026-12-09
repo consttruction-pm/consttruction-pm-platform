@@ -660,3 +660,110 @@ the SC-12 row of `docs/audit/fix-log-scenario.md`.
 row state. If that is the intended design, this read becomes an optimisation the client
 may skip — and the no-widening rule above is the only thing keeping the two surfaces in
 agreement, so it would need its own guard instead.
+
+---
+
+## DEC-015 — the register's Source Project column is answered by the scenario service; the Columns ▸ Customize dialog is not this line's surface
+
+**Question.** Help G57535-02 (printed **p.24** of 61, corpus lines 15633-15643) answers
+"Can I view the link in the reflection to the source project?" with a five-step procedure whose
+payload sentence is: "Click OK. The system responds by displaying the name of the Project ID in the
+Source Project field of reflection projects. Note that this field is read-only." Two surfaces are
+involved: the dialog that decides which fields the register shows, and the register that shows the
+value. Which one does Line 2 own?
+
+**Help evidence.** The procedure routes the *visibility* through the View menu — "From the View menu,
+select Columns, then select Customize" (15636), "In the General section of the Available Options
+column, select Source Project and click to move the Source Project field into the Selected Options
+column" (15638-15639), "Use the ... buttons to move the field's position" (15641) — and the *value*
+through the row (15642-15643). The same FAQ adds the two facts that govern the value: several
+reflections may point at one source (15645-15646), and "What happens to the reflection when I delete
+the source project? A. The link is deleted from the source project field in the reflection."
+(15648-15649).
+
+**Decision.**
+
+- **The value is this line's.** `ScenarioService.source_links()` answers a page of rows from
+  `ScenarioRepository.list_for_tenant()` — the repository `require_reflection()` consults when a
+  merge resolves its source — so there is one authority for the link (DEC-014) and no new store
+  method was invented for a column. `GET /api/scenario/source-links` is a read: it audits nothing,
+  accepts no write, and returns the stored link verbatim.
+- **The field is read-only in the strict sense.** `apps/web/src/workspace-view.ts` renders it as a
+  `<code>` label (`data-project-source-link`), never a control, and `workspace-view.test.ts` asserts
+  that no `input`/`select`/`button`/`textarea`/`contenteditable` appears inside the cell. A row the
+  service did not name renders an empty field (`data-project-source-link-empty`), so a stale or
+  missing read can remove the value but can never supply one.
+- **The visibility dialog is a DOCUMENTED DIVERGENCE.** Per **DEC-011**, the command bar, toolbar and
+  menu surfaces — including *View ▸ Columns ▸ Customize* with its Available/Selected Options lists
+  and its field-ordering buttons (15636-15641) — belong to the command-bar line, not here. This unit
+  therefore ships the column **always present** in the Projects register's fixed table and records
+  the divergence as *column visibility is not user-customisable yet*: no user can move or hide the
+  field, and no per-user column preference is stored.
+- **Deleting the source has no product surface yet**, so p.24's delete answer is implemented as the
+  observable half: a stored link whose source no longer resolves for the session is returned in
+  `orphaned` and the cell is emptied, which is what "the link is deleted from the source project
+  field" means to a reader. When a delete-project surface lands, it has to leave this column empty
+  through the same read — not by clearing the link row, which the merge history still needs.
+
+**Evidence.** `tests/test_scenario_source_links.py` — **10 passed / 0 failed** at `5a44d9a55`,
+including `test_the_column_answers_a_whole_page_from_one_store_read`,
+`test_the_column_is_one_batched_read_per_tenant_not_one_per_row` (one tenant read for a four-row
+page), `test_the_column_never_names_a_source_the_merge_would_not_resolve`,
+`test_a_row_the_session_cannot_read_gets_no_answer`, `test_a_link_that_crosses_tenants_is_not_served`,
+`test_deleting_the_source_project_empties_the_field`,
+`test_reading_the_column_writes_nothing_and_audits_nothing`.
+Route half: `tests/test_scenario_http_routes.py -k source_links` — **6 passed / 0 failed** (14
+deselected), including
+`test_the_source_links_route_applies_the_row_authority_to_the_page` (the page never answers a row the
+per-row read refuses, checked for a member and for an outsider) and
+`test_the_source_links_route_is_read_only` (POST → 405, and an invented sibling path is not owned).
+Client half: `npx tsx --test src/scenario-api.test.ts src/workspace-view.test.ts` — **148 passed / 0
+failed** (10 api, 138 view) with `npx tsc --noEmit` clean at the same head.
+
+**What would settle it.** A product statement that the Projects register's columns are user-variant.
+That moves the divergence out of this unit and into the columns surface, and this line's answer
+shrinks to the batch route plus a column id the dialog can list.
+
+---
+
+## DEC-016 — p.24's Contributor module note has no module to gate against (DOCUMENTED DIVERGENCE), and the reflection's OBS is the source's own assignment
+
+**Question.** The same printed page carries two sentences that name surfaces outside the scenario
+journey: "Regardless of security privilege settings, users with Contributor module access (assigned
+using P6) can not add, delete, or edit WBS elements and they can not add or delete activities or
+delete resource assignments." (corpus lines 15624-15629) and the create-procedure bullet "Create the
+Reflection project, assigning it to the appropriate OBS." (15621). Does CUBI enforce the first, and
+what is "the appropriate OBS" for a copy?
+
+**Help evidence.** Both sentences are printed on p.24 (footer at corpus line 15665), inside the
+reflection FAQ's lead-in, and neither names a CUBI object. **Help v26 states no rule about which
+module keys an installation has; what follows is a repository decision grounded in the code.**
+
+**Decision.**
+
+- **Contributor module access — DOCUMENTED DIVERGENCE.** CUBI's module inventory is the account's
+  right to enter an environment: `construction_pm.security_privileges.MODULES` defines exactly
+  `engineering` and `enterprise`, and `MODULE_KEYS` is derived from it. There is no Contributor
+  module, so the sentence's precondition cannot be evaluated, and the restriction it states is
+  enforced today only through the gates the product does have — project membership and the privilege
+  matrix (`privilege_gates.py`), which already govern every WBS/activity write a reflection makes.
+  This register records the clause as unobservable-rather-than-unimplemented, and
+  `tests/test_scenario_source_links.py::test_the_contributor_module_note_has_no_module_to_gate_yet`
+  pins `MODULE_KEYS == ("engineering", "enterprise")` so that adding a Contributor module fails the
+  suite and forces p.24's sentence to be read again instead of quietly going unenforced.
+- **The appropriate OBS is the source's own assignment.** `ProjectSummary.obs_id` is a validated node
+  (`normalize_obs_id` and `obs_node_exists` in `application/project_lifecycle.py`), and
+  `create_reflection` passes `obs_id=source.obs_id` through `create_project` rather than writing the
+  column afterwards, so the reflection is assigned to an OBS the tenant actually has and the node
+  check still applies. CUBI asks the user for no OBS during Create Reflection — the Help's own create
+  dialog (p.19-20) has no OBS field — so inheriting the source is the only assignment the documented
+  flow can mean. `test_the_reflection_is_created_assigned_to_the_sources_obs` proves it against a real
+  `p6_obs_node` row and the stored project record.
+
+**Evidence.** `tests/test_scenario_source_links.py` (the OBS and Contributor cases named above) and
+`tests/test_scenario_service.py::test_copied_records_keep_every_schedule_field` for the copy itself.
+Pass counts are as recorded in DEC-015's evidence block, all at head `5a44d9a55`.
+
+**What would settle it.** An enterprise module list that includes a Contributor (or Team Member)
+module key. Then p.24's sentence becomes enforceable per module, this divergence closes, and the pin
+test turns into a real gate on the WBS and activity routes.
