@@ -73,6 +73,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "edit.delete": "delete",
   "edit.find": "find",
   "edit.find-next": "right",
+  // Help v26 pages.txt:3030-3032 puts Replace on the Find Toolbar with Find and Find Next.
+  "edit.replace": "replace",
   "edit.group-wbs": "group",
   "edit.sort-toggle": "sort",
   "edit.select-all": "check",

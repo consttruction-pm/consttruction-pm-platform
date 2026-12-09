@@ -36,12 +36,28 @@ from ..ai_action_activity_tools import (
 from ..ai_action_tool_registry import (
     ActivityDeleteDependencies,
     BaselineVarianceReadDependencies,
+    DataDateReadDependencies,
+    DataDateUpdateDependencies,
     EarnedValueReadDependencies,
     ResourceAssignmentDependencies,
     ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
     WBSReadDependencies,
     build_ai_action_tools,
 )
+from ..ai_action_data_date_tools import (
+    DataDateReadDependencies,
+    DataDateUpdateDependencies,
+)
+from ..ai_action_calendar_working_days_tools import (
+    CalendarReadDependencies,
+    CalendarWorkingDaysUpdateDependencies,
+)
+from ..ai_action_global_change_tools import (
+    GlobalChangeExecuteDependencies,
+    GlobalChangeReadDependencies,
+)
+from ..ai_action_management_report_tools import ManagementReportDependencies
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
 from ..ai_action_runtime import AIActionRuntime, PostgresAIActionRuntimeStore
 from ..ai_workbench.http import AIWorkbenchHttpMiddleware
@@ -63,6 +79,10 @@ from ..calendar_master_repository import PostgresCalendarAssignmentRepository
 from ..calendar_master_repository import PostgresCalendarMasterRepository
 from ..calendar_snapshot_repository import PostgresCalendarSnapshotRepository
 from ..calendar_work_hours_repository import PostgresCalendarWorkHourRepository
+from ..leveling_log_api import LevelingLogService
+from ..leveling_log_postgres import PostgresLevelingLogStore
+from ..global_change_api import GlobalChangeService
+from ..global_change_postgres import PostgresGlobalChangeStore, PostgresActivityMasterProjectRevisionSource
 from ..p6_persisted_resource_leveling_resolver import (
     build_persisted_resource_leveling_input_resolver,
 )
@@ -1462,6 +1482,13 @@ class ProductionRuntime:
         ai_permission_adapter = PostgresAIPermissionAdapter(
             self.identity.store, PostgresProjectRepository(connection)
         )
+        global_change_store = PostgresGlobalChangeStore(connection)
+        global_change_store.initialize()
+        global_change_service = GlobalChangeService(
+            activities=activity_repository,
+            store=global_change_store,
+            revisions=PostgresActivityMasterProjectRevisionSource(connection),
+        )
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
@@ -1517,6 +1544,58 @@ class ProductionRuntime:
                     capacity_read_api=P6ResourceCapacityReadAPI(
                         resource_capacity_service, policy
                     ),
+                ),
+                resource_leveling_read=ResourceLevelingReadDependencies(
+                    leveling_log_service=LevelingLogService(
+                        store=PostgresLevelingLogStore(connection),
+                        clock=lambda: datetime.now(timezone.utc),
+                    ),
+                ),
+                data_date_read=DataDateReadDependencies(
+                    schedule_publication_api=schedule_snapshot_publication_api,
+                ),
+                data_date_update=DataDateUpdateDependencies(
+                    schedule_publication_api=schedule_snapshot_publication_api,
+                ),
+                calendar_read=CalendarReadDependencies(
+                    calendar_api=P6CalendarAPI(
+                        calendar_master_repository,
+                        calendar_snapshot_repository,
+                        calendar_exception_repository,
+                        policy,
+                        work_hours_repository=calendar_work_hour_repository,
+                        transaction_manager=transaction_manager,
+                    ),
+                ),
+                calendar_working_days_update=CalendarWorkingDaysUpdateDependencies(
+                    calendar_api=P6CalendarAPI(
+                        calendar_master_repository,
+                        calendar_snapshot_repository,
+                        calendar_exception_repository,
+                        policy,
+                        work_hours_repository=calendar_work_hour_repository,
+                        transaction_manager=transaction_manager,
+                    ),
+                ),
+                global_change_read=GlobalChangeReadDependencies(
+                    service=global_change_service,
+                ),
+                global_change_execute=GlobalChangeExecuteDependencies(
+                    service=global_change_service,
+                ),
+                management_report=ManagementReportDependencies(
+                    earned_value_read_api=earned_value_read_api,
+                    wbs_api=wbs_api,
+                    capacity_read_api=P6ResourceCapacityReadAPI(
+                        resource_capacity_service, policy
+                    ),
+                    leveling_log_service=LevelingLogService(
+                        store=PostgresLevelingLogStore(connection),
+                        clock=lambda: datetime.now(timezone.utc),
+                    ),
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
+                    baseline_update_api=p6_baseline_update_api,
                 ),
             ),
             clock=lambda: datetime.now(timezone.utc),
