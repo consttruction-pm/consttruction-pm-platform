@@ -145,6 +145,9 @@ from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStor
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.portfolio_selection_persistence import (
+    SQLitePortfolioSelectionStore,
+)
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
@@ -268,6 +271,26 @@ def _build_tracking_layout_routes(
         audit_recorder=audit_recorder,
         clock=clock,
     )
+
+
+def _build_portfolio_selection_store(
+    *, activities: ActivityMasterRepository | None
+) -> SQLitePortfolioSelectionStore | None:
+    """Where a session's current portfolio is remembered, or ``None`` without SQLite.
+
+    ENG-KEY-K013 (File > Select Project Portfolio) stores one preference row per session, so
+    it joins the same transactional connection the activity master uses; a portfolio that one
+    worker remembers and the next forgets would narrow ``GET /api/projects`` unpredictably.
+    ``None`` is a real answer: the picker still lists the derived portfolios, the read says
+    ``persisted=false``, and the write refuses instead of pretending.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLitePortfolioSelectionStore(connection)
+    store.initialize()
+    return store
 
 
 def _build_leveling_log_service(
@@ -895,6 +918,11 @@ def build_project_lifecycle_wsgi_app(
         ai_action_runtime=ai_action_runtime,
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
+        # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
+        # session's stored choice, so the route needs the one-row-per-session store.
+        portfolio_store=_build_portfolio_selection_store(
+            activities=activity_master_repository
+        ),
     )
     app: object = ProjectLifecycleWsgiApp(
         routes,

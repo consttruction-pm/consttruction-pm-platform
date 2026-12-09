@@ -335,6 +335,17 @@ from ..p6_layout_definition_repository import (
     P6LayoutPersistenceError,
     layout_column_from_mapping,
 )
+# File > Select Project Portfolio (Help v26 pages.txt:2062, ENG-KEY-K013): the picker's rows and
+# the session's current choice. See ``portfolio_selection_persistence`` for why the portfolios are
+# derived and only the choice is stored.
+from ..portfolio_selection_persistence import (
+    ALL_PORTFOLIO_KEY,
+    PortfolioSelectionError,
+    derive_portfolios,
+    filter_projects,
+    is_known_portfolio,
+    portfolio_payload,
+)
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -503,6 +514,7 @@ class ProjectLifecycleHttpRoutes:
         ai_action_runtime: AIActionRuntime | None = None,
         ai_assistant_orchestrator: AIAssistantTurnOrchestrator | None = None,
         form_builder_api: object | None = None,
+        portfolio_store: object | None = None,
     ) -> None:
         self._api = api
         self._clock = clock or UtcClock()
@@ -580,6 +592,11 @@ class ProjectLifecycleHttpRoutes:
             if form_builder_api is not None
             else None
         )
+        # File > Select Project Portfolio (ENG-KEY-K013). ``None`` is a composed answer, not a
+        # missing one: the picker still lists the portfolios its project register implies, it
+        # reports ``persisted=false``, and setting one is refused instead of remembered in a way
+        # the next request forgets. See ``portfolio_selection_persistence``.
+        self._portfolio_store = portfolio_store
 
     def _check_module_gate(
         self,
@@ -997,9 +1014,25 @@ class ProjectLifecycleHttpRoutes:
                     )
             if method == "GET" and path == "/api/projects":
                 response = self._api.list_projects(session_id, now=now)
+                # Help's portfolio is a filter on this list, not a different database: "Only
+                # projects in the selected portfolio are available in the Open Project table"
+                # (pages.txt:33562). The session's current choice narrows the rows the account may
+                # already read; with no store, or with the default key, every readable project
+                # answers exactly as it did before this row existed.
+                visible = self._portfolio_visible(session_id, response.projects)
                 return self._json(200, {
-                    "projects": [asdict(project) for project in response.projects]
+                    "projects": [asdict(project) for project in visible]
                 })
+            if path == "/api/session/portfolio" and method in ("GET", "PUT", "POST"):
+                # PUT is the canonical write for a session preference; POST answers the same
+                # write because the client transport guarantees post() and only optionally
+                # put(). Both verbs set one value, so neither can half-apply.
+                return self._handle_session_portfolio(
+                    "PUT" if method in ("PUT", "POST") else method,
+                    session_id,
+                    now=now,
+                    body=body,
+                )
             if method == "GET" and path == "/api/shared-projects":
                 response = self._api.list_shared_reference_projects(session_id, now=now)
                 return self._json(200, {
@@ -9897,6 +9930,102 @@ class ProjectLifecycleHttpRoutes:
             )
         except TypeError:
             return self._error(500, "INTERNAL_ERROR", "error.internal")
+
+    # ------------------------------------------------------------------
+    # ENG-KEY-K013: File > Select Project Portfolio (Alt-F, L)
+    #
+    # Help describes the portfolio as a filter over the projects the account can already
+    # open ("Only projects in the selected portfolio are available in the Open Project
+    # table", pages.txt:33562; the procedure is pages.txt:6750-6759), and CUBI has no
+    # per-portfolio grant model - the authoring side is settled as MENU_ABSENT_BY_PRODUCT_
+    # DECISION on K071 - so this family stores one session preference and invents no
+    # privilege page. The read rides the ordinary project read it narrows.
+    # ------------------------------------------------------------------
+
+    def _portfolio_key(self, session_id: str) -> str:
+        """The session's current portfolio, defaulting to Help's unfiltered row."""
+
+        if self._portfolio_store is None:
+            return ALL_PORTFOLIO_KEY
+        try:
+            key = self._portfolio_store.get(session_id=session_id)
+        except PortfolioSelectionError:
+            return ALL_PORTFOLIO_KEY
+        return str(key or ALL_PORTFOLIO_KEY)
+
+    def _portfolio_visible(self, session_id: str, projects: object) -> list[object]:
+        """``projects`` narrowed by the session's choice.
+
+        A stored key that no longer names a real bucket - the domain was renamed or the
+        last project in it deleted - answers as :data:`ALL_PORTFOLIO_KEY`, which is exactly
+        what ``GET /api/session/portfolio`` reports as ``current``. The list and the
+        picker can therefore never disagree about what is being shown.
+        """
+
+        listed = list(projects or ())
+        key = self._portfolio_key(session_id)
+        if key == ALL_PORTFOLIO_KEY:
+            return listed
+        if not is_known_portfolio(derive_portfolios(listed), key):
+            return listed
+        return list(filter_projects(listed, key))
+
+    def _handle_session_portfolio(
+        self,
+        method: str,
+        session_id: str,
+        *,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, object], bytes]:
+        listing = self._api.list_projects(session_id, now=now)
+        projects = list(listing.projects)
+        if method == "GET":
+            return self._json(
+                200,
+                portfolio_payload(
+                    projects=projects,
+                    current_key=self._portfolio_key(session_id),
+                    persisted=self._portfolio_store is not None,
+                ),
+            )
+        if self._portfolio_store is None:
+            # Refusing beats remembering the choice only inside this worker: a picker that
+            # narrows the list for one request and forgets it on the next is worse than an
+            # unavailable one, and the client says so instead of showing a stale filter.
+            return self._error(
+                503, "PORTFOLIO_STORE_UNAVAILABLE", "error.portfolio.unavailable"
+            )
+        try:
+            payload = json.loads(body.decode("utf-8")) if body else {}
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._error(400, "PORTFOLIO_REQUEST_INVALID", "error.request.invalid")
+        requested = payload.get("portfolio_key") if isinstance(payload, dict) else None
+        if not isinstance(requested, str) or not requested.strip():
+            return self._error(400, "PORTFOLIO_REQUEST_INVALID", "error.request.invalid")
+        key = requested.strip()
+        options = derive_portfolios(projects)
+        if not is_known_portfolio(options, key):
+            # Only a portfolio this session can actually open is storable, so the write
+            # cannot park the session on an empty project list.
+            return self._error(
+                400,
+                "PORTFOLIO_KEY_UNKNOWN",
+                "error.portfolio.unknown",
+                {"portfolio_key": key, "known": [option.key for option in options]},
+            )
+        try:
+            stored = self._portfolio_store.set(
+                session_id=session_id, portfolio_key=key, now=now
+            )
+        except PortfolioSelectionError as exc:
+            return self._error(400, str(exc), "error.request.invalid")
+        return self._json(
+            200,
+            portfolio_payload(
+                projects=projects, current_key=str(stored), persisted=True
+            ),
+        )
 
     # The owner-facing project-collaboration contract. One membership row is the
     # whole answer to "who is on this project and at which level", so this family

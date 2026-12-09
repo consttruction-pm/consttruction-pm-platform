@@ -49,6 +49,10 @@ import {
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+import {
+  readPortfolioForm,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -227,6 +231,10 @@ export type DesktopCommand =
   // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
   // this deployment implements no publishing endpoint, so the dialog says so.
   | "dialog.publish-announcement"
+  // Help v26 "Using Hot Keys" binds Alt-F, L to File > Select Project Portfolio
+  // (pages.txt:2062) and the action table describes the dialog it opens
+  // (pages.txt:2853-2862).
+  | "dialog.select-portfolio"
   | "help.shortcuts"
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
@@ -406,6 +414,11 @@ export type DesktopShellState = {
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
   levelResources?: LevelResourcesDialogState | null;
+  /**
+   * File > Select Project Portfolio: the session's portfolio list and current choice, read
+   * and stored by the host. Absent means the dialog has not been opened this session.
+   */
+  portfolio?: PortfolioSelectionDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -464,6 +477,12 @@ export type DesktopShellHandlers = {
    * calculation, and the priority-* actions edit the draft's row list.
    */
   onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
+  /**
+   * File > Select Project Portfolio submit. "select" stores the session's current portfolio
+   * and applies Help's consequence (close the open projects, then show that portfolio's
+   * list); "reload" only re-reads. The shell never fetches or writes.
+   */
+  onPortfolio?: (action: "select" | "reload", payload: { portfolioKey: string }) => void;
   /** A dialog is about to be shown; the host uses this to fetch what it renders. */
   onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
@@ -618,7 +637,13 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "file.print-setup": "s", // Help: Alt+F, S Print Setup
   "file.refresh": "r", // Help: Refresh Data
   "workspace.close-all": "c", // Help: Close All
-  "file.open-layout": "l", // CUBI: Layout commands are not in Help's File menu
+  // Help v26 "Using Hot Keys" (pages.txt:2062) binds Alt-F, L to File > Select
+  // Project Portfolio, so L belongs to that row. CUBI's Open Layout row is not a Help
+  // File row at all - Help puts Layout under View - so it keeps a keyboard path on T,
+  // a letter no File row claims on either side (Help's block uses n, o, c, u, s, v, p,
+  // i, e, d, h, k, l, m, r, j, x; CUBI's uses n, o, j, i, p, u, s, r, c, y, a, e, v, x).
+  "file.select-portfolio": "l", // Help: Alt+F, L
+  "file.open-layout": "t", // CUBI: Layout commands are not in Help's File menu
   "file.save-layout": "y", // CUBI: Help's S belongs to Print Setup
   "file.save-layout-as": "a", // CUBI
   "file.settings": "e", // CUBI
@@ -875,6 +900,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "file.save-layout", label: { en: "Save Layout", fa: "ذخیرهٔ چیدمان" }, command: "layout.save", shortcut: "Ctrl+S", disabledReason: layoutReason },
         { id: "file.save-layout-as", label: { en: "Save Layout As…", fa: "ذخیرهٔ چیدمان با نام…" }, command: "layout.save-as", disabledReason: layoutReason },
         separator("workspace.sep2"),
+        {
+          // Help v26: File > Select Project Portfolio (Alt-F, L) "Opens the Select a
+          // Portfolio dialog box… When you open a portfolio, the module closes all open
+          // projects, then displays the projects contained in the selected portfolio in the
+          // Projects window" (pages.txt:2853-2862; procedure 6750-6759).
+          id: "file.select-portfolio",
+          label: { en: "Select Project Portfolio…", fa: "انتخاب پورتفوی پروژه…" },
+          command: "dialog.select-portfolio",
+          shortcut: "Alt+F, L",
+        },
         { id: "file.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
         { id: "file.interchange", label: { en: "Import / Export…", fa: "ورود / خروجی…" }, command: "project.interchange" },
         separator("workspace.sep3"),
@@ -1993,6 +2028,7 @@ export function renderDesktopShell(
     reportGroups: state.reportGroups ?? null,
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
+    portfolio: state.portfolio ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -2158,7 +2194,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources" | "publish-announcement";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources" | "publish-announcement" | "select-portfolio";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2454,6 +2490,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-batches": return "report-batches";
     case "dialog.level-resources": return "level-resources";
     case "dialog.publish-announcement": return "publish-announcement";
+    case "dialog.select-portfolio": return "select-portfolio";
     default: return null;
   }
 }
@@ -3165,6 +3202,17 @@ function bindHost(host: HTMLElement): void {
         action === "run" ? "run" : "reload",
         { draft },
       );
+      return;
+    }
+    if (dialogName === "select-portfolio") {
+      // Help's OK (pages.txt:6750-6759): the radio decides the session's portfolio and the
+      // host re-reads the contract, so nothing here is remembered only in the form.
+      const previous = runtime?.state.portfolio ?? null;
+      const fallback = previous?.draftKey
+        ?? previous?.selection?.current
+        ?? "all";
+      const read = readPortfolioForm(data, fallback);
+      runtime?.handlers.onPortfolio?.(read.action, { portfolioKey: read.portfolioKey });
       return;
     }
     if (dialogName === "report-groups") {
