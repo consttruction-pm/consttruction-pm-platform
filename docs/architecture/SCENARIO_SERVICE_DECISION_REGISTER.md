@@ -38,8 +38,9 @@ half of DEC-013 is scenario **S7** of `apps/web/e2e/projects-scenario-e2e.mjs`; 
 numbers and screenshots are recorded in `docs/audit/fix-log-scenario.md`.
 Also refreshed on 2026-12-09 for DEC-011: the two colocated client test files are
 **18 tests, 18 passed / 0 failed** (the "17 tests" above is the pre-SC-03 count), and
-the probe contract is `cubi-scenario-register-mount.v3`, whose new scenario **S4b**
-drives the dialog's controls in the page rather than only through the pure functions.
+the probe contract is `cubi-scenario-register-mount.v4`, whose scenarios **S4b** and
+**S8** drive the dialog's controls and its Prior-to-merging baseline copy in the page
+rather than only through the pure functions.
 
 ---
 
@@ -371,7 +372,7 @@ boundary drawn honestly?
   session register so the new What-If row appears without navigation. That is exactly
   the mounting surface Help describes (printed p.19-24), and it is witnessed in a real
   Chromium over the managed preview runtime, not only in unit tests:
-  `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v3`
+  `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v4`
   — S1 the source row's **Create Reflection**, S2/S2b the reflection row in the register
   and made genuinely different through the live `PATCH …/p6/activities/…` route, S3 the
   What-If row's **Preview Changes to Project**, S4 the dialog opened over the server grid,
@@ -379,8 +380,13 @@ boundary drawn honestly?
   → Merge Changes disabled, Select All → enabled again, an individual mark moving the
   Merge state, the Activity/Subject-Area switch changing the grid keys while preserving the
   marks, and the Display pair rendering Help's own "Display: Reflection Differences"),
-  S5 Merge Changes applied to the source, S6/S7 the shared/personal classification.
-  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (9 pass records,
+  S5 Merge Changes applied to the source, S6/S7 the shared/personal classification, and S8 the
+  **baseline copy the dialog promises actually landing in the source project**: the box arrives
+  unticked and enabled, a real click survives the dialog's re-render, the apply closes the
+  dialog, and `GET /api/projects/preview-rps-01/p6/baselines` afterwards lists exactly one new
+  baseline named `<source> - B<number>` with id `B<number>`, `baseline_type: "USER_SELECTED"`
+  and notes citing the reflection it guards (G57535-02 p.22).
+  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (10 pass records,
   0 exceptions, 0 console errors).
 - **What DEC-011 does not claim.** The command bar / toolbar / menu surfaces belong to
   the command bar line (`docs/audit/fix-log-commandbar.md`), and the deployed-Preview
