@@ -978,6 +978,20 @@ def build_project_lifecycle_wsgi_app(
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
     )
+    # Zero-intersection mount: dissolve and fill down routes (Help v26 K023/K033).
+    # Builders return None fail-closed if dependencies are missing.
+    from .dissolve_routes import build_dissolve_routes
+    from .fill_down_routes import build_fill_down_routes
+
+    dissolve_routes = build_dissolve_routes(
+        lifecycle_api=lifecycle_api,
+        authorization_policy=authorization_policy,
+    )
+    fill_down_routes = build_fill_down_routes(
+        lifecycle_api=lifecycle_api,
+        authorization_policy=authorization_policy,
+    )
+
     app: object = ProjectLifecycleWsgiApp(
         routes,
         # Additive mount: each family answers only its own namespace, so every
@@ -991,6 +1005,8 @@ def build_project_lifecycle_wsgi_app(
                 leveling_log_routes,
                 apply_actuals_routes,
                 comparisons_routes,
+                dissolve_routes,
+                fill_down_routes,
             )
             if family is not None
         ),
