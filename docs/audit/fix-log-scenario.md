@@ -47,6 +47,7 @@ in `ci.yml`.
 | SC-03 apply-answer parser fix (`would_create` is preview-only) | inside `13a1626ef` (PR #2289, commit `8dbba9ca1`) | scenario-api 7/7 incl. the pinning test; full web gate re-run green | found **by** the probe at S5 and closed **in** the probe: S5 now asserts the dialog applies and the source carries the merged duration |
 | SC-04 host-portable v26/vercel test gates | `08147144ca9a58712989d27c9afbddc87d7a59d1` (PR #2293, commit `4561aec50`) | related files 22 passed / 1 warning / 0 failed (55s); full suite **6483 passed, 349 skipped, 0 failed, exit 0** (53:58, Python 3.11) | n/a — test-gate unit; the warning it emits is the recorded limitation |
 | SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1849+16 passed / 0 failed**, `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37; full suite recorded in the SC-05 sections | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2`, re-run on the merged tree at `ca1204c21` (originally `bca217f33`), S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
+| SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **147 passed / 0 failed**; client-sync 122/122, desktop 23/23, mobile 37/37 | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead 74cf70e10`: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
 
 ## Open rows in this boundary
 
@@ -261,3 +262,40 @@ below runs with **no deselection at all**.
 | the other `client-typecheck.yml` packages | `npm run typecheck` then `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | all three `tsc --noEmit` clean; **122 / 122**, **23 / 23**, **37 / 37** passed, 0 failed |
 | browser probe (contract v2, re-run) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — `gitHead ca1204c21`, 8 pass records (S1, S2, S2b, S3, S4, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx is S7's own asserted 403 tagged `expected`; evidence + screenshots rewritten under `docs/workspace/evidence/scenario-register-mount-2026-12-08/` |
 | full backend suite | `py -3 -m pytest -q` (no deselect) | **6839 passed, 358 skipped, 27 warnings, 17 subtests passed, 0 failed, 0 errors, exit 0** in 4570.81s (1:16:10) on `ca1204c21` - the shell echoed its own `EXIT=0` rather than a pipe's; the warnings are the recorded ones (mingw64 `pages.txt`, `P6_TEST_POSTGRES_DSN` skips, resource warnings) |
+
+### SC-07 — the dialog's controls have a browser witness, and DEC-011's mounting half closes (2026-12-09)
+
+DEC-011 carried **page mounting** as OPEN while the dialog state machine was proven only
+by pure-function tests. The mount itself landed in SC-02 (`apps/web/src/main.ts` owns the
+`ScenarioClient`, `workspace-view.ts` offers the `project-row` menu), and the journeys S1–S5
+walk it in a real browser — but nothing drove the dialog's own controls through the page.
+**S4b** does: the default state marks every mergeable activity (printed p.21), Clear All
+empties the marks and disables *Merge Changes* (the client-side mirror of the server's
+`SCENARIO_SELECTION_EMPTY`), Select All restores both, an individual `[data-scenario-mark]`
+toggle moves the Merge state exactly with the mark set, the Activity/Subject-Area switch
+changes `gridKeys` while preserving the marks (regrouping is presentation, the draft is
+keyed by activity), switching back restores the activity grouping, and the run ends
+all-marked with Merge enabled so S5 applies from that state. The Display pair is pinned as
+Help p.113 words it. Screenshot `s4b-dialog-controls.png`.
+
+**The first S4b run was red, and it was the probe that was wrong.** The assertion required
+the Display label to read `Display`, and the page answered `Display:`. The product is right:
+`apps/web/src/scenario-merge-dialog.ts:425` renders `<span>${esc(ui.display)}:</span>` from
+the copy key `display: t(locale, "Display", "نمایش")` (line 272), which is Help's own
+"Display: Reflection Differences". The assertion was strengthened rather than relaxed — it
+now pins the rendered `Display:`, the select's accessible name `Display`, and the single
+option `Reflection Differences` by value instead of by count; `dialogState` gained the
+`aria` field for that. Re-run: **PASS**.
+
+| gate | command | result |
+| --- | --- | --- |
+| probe (contract v3) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — re-run on this branch, `gitHead 74cf70e1083c51bc9b74c3741b3ba0b53b201a92`, **9 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx still S7's asserted `expected` 403; evidence captured 2026-12-09T04:47:21Z |
+| the two colocated scenario client files | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | **18 passed / 0 failed** — DEC-011 cited "17 tests", the pre-SC-03 count; corrected in the register |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1849 + 16 passed / 0 failed** measured on this tree |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py tests/test_ai_action_relationship_tools.py -q` | **147 passed, 1 warning in 138.01s, 0 failed** — the probe is the only thing SC-07 changes on the product side: no file under `src/` or `apps/web/src/` is touched, so the wider family (merge + diff + the v26 reference reproduction + the preview runtime + the relationship file that SC-05 re-verified) is run as the invariant check |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | **122 passed / 23 passed / 37 passed, 0 failed**, shell exit 0 |
+| full backend suite | `py -3 -m pytest -q` on this tree | running as of this commit; the count lands in the follow-up commit **on this same PR** before merge, per the merge-gate rule |
+
+DEC-011 is now **CLOSED** for all three halves, with the limit stated in the register: the
+command bar / toolbar surface belongs to `docs/audit/fix-log-commandbar.md`, and the
+deployed-Preview walkthrough stays open as SC-06.
