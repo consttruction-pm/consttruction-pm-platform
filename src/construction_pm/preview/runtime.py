@@ -33,6 +33,7 @@ from construction_pm.ai_action_tool_registry import (
 from construction_pm.ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
+    WBSReadDependencies,
 )
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2155,6 +2156,13 @@ def open_preview_runtime(
             repositories.activities,
             checkout_lease=checkout_lease,
         )
+        wbs_api = P6WBSMasterAPI(
+            repositories.wbs,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        )
         project_plan_tool = build_project_plan_create_tool(
             lifecycle_api=lifecycle_api,
             get_active_session_for_user=sessions.active_for_user,
@@ -2214,6 +2222,7 @@ def open_preview_runtime(
                         baseline_repository=repositories.baselines,
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
+                    wbs_read=WBSReadDependencies(wbs_api=wbs_api),
                 ),
                 project_plan_tool,
             ),

@@ -38,6 +38,7 @@ from ..ai_action_tool_registry import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceAssignmentDependencies,
+    WBSReadDependencies,
     build_ai_action_tools,
 )
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
@@ -1442,6 +1443,13 @@ class ProductionRuntime:
             earned_value_service,
             policy,
         )
+        wbs_api = P6WBSMasterAPI(
+            wbs_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        )
 
         # Workbench decision studio: the canonical proposal runtime over the
         # durable store. Tables come from the migration registry, so the store
@@ -1503,6 +1511,7 @@ class ProductionRuntime:
                     baseline_repository=baseline_repository,
                     baseline_activity_repository=baseline_activity_repository,
                 ),
+                wbs_read=WBSReadDependencies(wbs_api=wbs_api),
             ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,
@@ -1520,13 +1529,6 @@ class ProductionRuntime:
         # writes, so an export is a stored query and an import round-trips
         # through the identical application services. Without this API the
         # router answers ROUTE_NOT_FOUND for every /exchange route.
-        wbs_api = P6WBSMasterAPI(
-            wbs_repository,
-            policy,
-            checkout_lease=checkout_lease,
-            id_lengths=id_lengths_policy,
-            data_limits=data_limits_policy,
-        )
         exchange_api = ExchangeAPI(
             ExchangeService(
                 PostgresExchangeStore(connection),
