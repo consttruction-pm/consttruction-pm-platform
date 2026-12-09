@@ -27,6 +27,7 @@ from construction_pm.ai_action_activity_tools import (
 )
 from construction_pm.ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    ResourceAssignmentDependencies,
     build_ai_action_tools,
 )
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
@@ -2180,6 +2181,13 @@ def open_preview_runtime(
                     ),
                     relationship_api=relationship_api,
                     baseline_capture_api=baseline_capture_api,
+                    resource_assignment=ResourceAssignmentDependencies(
+                        activity_repository=repositories.activities,
+                        assignment_repository=repositories.resource_assignments,
+                        period_service=repositories.resource_period_service,
+                        resource_repository=repositories.resources,
+                        authorization_policy=policy,
+                    ),
                 ),
                 project_plan_tool,
             ),

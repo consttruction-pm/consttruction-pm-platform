@@ -34,6 +34,7 @@ from ..ai_action_activity_tools import (
 )
 from ..ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    ResourceAssignmentDependencies,
     build_ai_action_tools,
 )
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
@@ -1185,6 +1186,13 @@ class ProductionRuntime:
                     checkout_lease=checkout_lease,
                 ),
                 baseline_capture_api=baseline_capture_api,
+                resource_assignment=ResourceAssignmentDependencies(
+                    activity_repository=activity_repository,
+                    assignment_repository=resource_assignment_repository,
+                    period_service=resource_period_service,
+                    resource_repository=resource_repository,
+                    authorization_policy=policy,
+                ),
             ),
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,

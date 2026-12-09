@@ -23,12 +23,21 @@ from .ai_action_relationship_tools import (
     build_relationship_delete_tool,
     build_relationship_update_tool,
 )
+from .ai_action_resource_tools import (
+    build_resource_assignment_create_tool,
+    build_resource_assignment_write_api,
+)
 from .ai_action_runtime import AIActionRuntimeError, AIActionToolDefinition
 from .application.authorization import AuthorizationPolicy
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from .p6_baseline_capture_api import P6BaselineCaptureAPI
 from .p6_relationship_api import P6RelationshipAPI
+from .p6_resource_assignment_repository import (
+    P6ResourceAssignmentPeriodApplicationService,
+    P6ResourceAssignmentRepository,
+)
+from .p6_resource_master_repository import P6ResourceRepository
 from .project_checkout import ProjectCheckoutLease
 from .wbs_master_repository import WBSMasterRepository
 
@@ -44,6 +53,17 @@ class ActivityDeleteDependencies:
     checkout_lease: ProjectCheckoutLease | None = None
 
 
+@dataclass(frozen=True)
+class ResourceAssignmentDependencies:
+    """Everything the resource assignment tool needs beyond the shared store."""
+
+    activity_repository: ActivityMasterRepository
+    assignment_repository: P6ResourceAssignmentRepository
+    period_service: P6ResourceAssignmentPeriodApplicationService
+    resource_repository: P6ResourceRepository
+    authorization_policy: AuthorizationPolicy
+
+
 def build_ai_action_tools(
     *,
     idempotency_store: AIActionExecutionIdempotencyStore,
@@ -52,6 +72,7 @@ def build_ai_action_tools(
     activity_delete: ActivityDeleteDependencies | None = None,
     relationship_api: P6RelationshipAPI | None = None,
     baseline_capture_api: P6BaselineCaptureAPI | None = None,
+    resource_assignment: ResourceAssignmentDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies."""
     tools: list[AIActionToolDefinition] = []
@@ -113,9 +134,29 @@ def build_ai_action_tools(
             )
         )
 
+    if resource_assignment is not None:
+        tools.append(
+            build_resource_assignment_create_tool(
+                resource_write_api=build_resource_assignment_write_api(
+                    assignment_repository=resource_assignment.assignment_repository,
+                    period_service=resource_assignment.period_service,
+                    resource_repository=resource_assignment.resource_repository,
+                    authorization_policy=resource_assignment.authorization_policy,
+                ),
+                activity_repository=resource_assignment.activity_repository,
+                assignment_repository=resource_assignment.assignment_repository,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     return tuple(tools)
 
 
-__all__ = ["ActivityDeleteDependencies", "build_ai_action_tools"]
+__all__ = [
+    "ActivityDeleteDependencies",
+    "ResourceAssignmentDependencies",
+    "build_ai_action_tools",
+]
