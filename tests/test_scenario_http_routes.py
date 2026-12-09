@@ -31,6 +31,7 @@ import pytest
 
 from construction_pm.activity_master_repository import SQLiteActivityMasterRepository
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.importing.reference_journal import SQLiteReferenceJournal
 from construction_pm.p6_resource_assignment_repository import (
     P6ResourceAssignment,
     SQLiteP6ResourceAssignmentRepository,
@@ -43,6 +44,11 @@ from construction_pm.preview.storage import (
 )
 
 SOURCE = "preview-rps-01"
+
+# The shared reference identity the register and the storage queries both name; the
+# preview seeds the three CUBI-REF builds but never this one, so the tests below stage
+# it the way the reference importer leaves it (project rows plus the registry row).
+SHARED = "CUBI-DAM-001"
 
 # The preview has no global_admin persona; the platform owner is composed here the way
 # the other owner-level tests do it, because Invariant 1 is about that account.
@@ -675,3 +681,82 @@ def test_the_middleware_leaves_every_other_route_untouched(runtime) -> None:
     )
     assert status == 404, body
     assert body["code"] == "ROUTE_NOT_FOUND", body
+
+
+def _stage_shared_reference(runtime) -> str:
+    """Leave a shared reference build in the preview database, idempotently.
+
+    Created through the lifecycle so it holds a real WBS root like an imported
+    build, then stripped of membership rows and registered in
+    ``cubi_reference_project`` through the product's own SQLite journal. The result
+    is the shape the Projects register renders with the *Shared* badge.
+    """
+
+    owner = _session(runtime, OWNER)
+    registered = runtime.connection.execute(
+        "SELECT 1 FROM cubi_reference_project WHERE tenant_id=? AND project_id=?",
+        (PREVIEW_TENANT_ID, SHARED),
+    ).fetchone()
+    if registered is None:
+        try:
+            runtime.lifecycle_api.create_project(
+                owner, SHARED, "Dam Reference Build", now=datetime.now(timezone.utc)
+            )
+        except Exception:  # already staged by another test in this module
+            pass
+        runtime.connection.execute(
+            "DELETE FROM preview_project_member WHERE tenant_id=? AND project_id=?",
+            (PREVIEW_TENANT_ID, SHARED),
+        )
+        journal = SQLiteReferenceJournal(runtime.connection)
+        journal.prepare()
+        journal.register_reference(PREVIEW_TENANT_ID, SHARED, "0" * 64, 3)
+        journal.commit()
+    return owner
+
+
+def test_a_shared_reference_source_is_refused_with_the_read_only_code(runtime) -> None:
+    """The register disables *Create Reflection* on that row; the route says the same.
+
+    Before DEC-013 the answer was whichever membership accident produced it: 400
+    ``authorization denied for permission=project.admin`` for the planner and a
+    created reflection for the project admin. Both are now one capability refusal
+    that no grant unlocks, and the platform owner's reach is untouched (Invariant 1).
+    """
+
+    _stage_shared_reference(runtime)
+    planner = _session(runtime, PLANNER)
+    admin = _session(runtime, next(user for user in DEMO_USERS if user.user_id == "preview-admin"))
+
+    # The shared list is the read model both the menu and this gate consult.
+    status, body = _request(runtime.app, "GET", "/api/shared-projects", cookie=planner)
+    assert status == 200, body
+    assert SHARED in [project["project_id"] for project in body["projects"]], body
+    status, body = _request(runtime.app, "GET", "/api/projects", cookie=planner)
+    assert SHARED not in [project["project_id"] for project in body["projects"]], body
+
+    for session_id in (planner, admin):
+        status, body = _request(
+            runtime.app, "POST", _scenario_path(SHARED, "reflections"),
+            body={}, cookie=session_id,
+        )
+        assert status == 403, body
+        assert body["code"] == "SCENARIO_SHARED_REFERENCE_READ_ONLY", body
+        assert body["message_key"] == "error.scenario_shared_reference_read_only", body
+        assert body["detail"]["source_project_id"] == SHARED, body
+
+    # Nothing was written for either refusal.
+    status, body = _request(
+        runtime.app, "GET", _scenario_path(SHARED, "reflections"), cookie=planner
+    )
+    assert status == 200, body
+    assert body["reflections"] == [], body
+
+    # Invariant 1: the global administrator is not capped by the read-only gate.
+    owner = _session(runtime, OWNER)
+    status, body = _request(
+        runtime.app, "POST", _scenario_path(SHARED, "reflections"), body={}, cookie=owner
+    )
+    assert body.get("code") != "SCENARIO_SHARED_REFERENCE_READ_ONLY", body
+    assert status == 201, body
+    assert body["scenario"]["source_project_id"] == SHARED, body

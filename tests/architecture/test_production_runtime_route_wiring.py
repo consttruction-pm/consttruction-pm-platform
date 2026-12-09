@@ -72,6 +72,23 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # existed but the API was never passed to the composition, so every
     # /p6/udf-values route answered ROUTE_NOT_FOUND in the deployed app.
     "p6_udf_value_api": "user-defined-field value read/write (activity UDF tab)",
+    # Activity codes and code assignments are persisted product surfaces
+    # (Help G57535-02 pp. 566-567). Both APIs were composed only in the
+    # preview runtime, so the deployed app answered ROUTE_NOT_FOUND for
+    # every /p6/codes and /p6/code-assignments route.
+    "p6_code_api": "activity-code dictionary (Help G57535-02 pp. 566-567)",
+    "p6_code_assignment_api": "activity-code assignment sync",
+    # Activity steps are persisted facts attached to activities (Help
+    # G57535-02 Ch. 6 user guide, Ch. 5 engineering guide). The Postgres
+    # repository, application service and API all exist but the API was
+    # never passed to the composition, so the activity steps route
+    # answered ROUTE_NOT_FOUND in the deployed app.
+    "p6_activity_step_api": "activity step read (Help G57535-02 Ch. 6)",
+    # Calendar usage aggregates four reference kinds to report which
+    # activities, relationships, resources and resource assignments use
+    # one exact calendar version. The Postgres repositories all existed
+    # but the API was never passed to the composition.
+    "p6_calendar_usage_api": "calendar usage report (calendar uses route)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -118,13 +135,20 @@ NO_COMPOSITION_KEYWORD = frozenset(
 # a documented gap, not an accident: mounting one of these is a product change
 # and must remove its entry here in the same PR.
 KNOWN_UNMOUNTED_SURFACES = {
-    "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
-    "backup_api": "project backup/restore is preview-only",
-    "p6_activity_step_api": "activity step templates are preview-only",
-    "p6_calendar_usage_api": "calendar usage report is preview-only",
-    "p6_code_api": "activity-code dictionary maintenance is preview-only",
-    "p6_code_assignment_api": "activity-code assignment sync is preview-only",
-    "p6_interchange_api": "P6 interchange import/export is preview-only",
+    # BackendP0API has no Postgres repository (only InMemory and SQLite)
+    # and Help v26 does not document it. The v2 workspace route uses a
+    # separate service; only the v1 control-room read hangs off this API.
+    "backend_p0_api": "legacy backend P0 surface; no Postgres repo, Help v26 does not document",
+    # BackupAPI has no Postgres repository (only SQLiteBackupStore) and
+    # Help v26 does not document CUBI's snapshot/restore endpoints (only
+    # generic P6 database backup text in the administration guide).
+    "backup_api": "project backup/restore is preview-only; no Postgres repo, Help v26 does not document CUBI backup",
+    # P6InterchangeAPI has Postgres repos and codecs, but Help v26 does
+    # not document the interchange/import/export feature (the word
+    # "interchange" appears only in the generic sense of
+    # "interchangeably" in financial contexts). Preview wires only one
+    # codec (PRIMAVERA_XML); production would need a codec map decision.
+    "p6_interchange_api": "P6 interchange import/export is preview-only; Help v26 does not document, codec map undecided",
 }
 
 def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
