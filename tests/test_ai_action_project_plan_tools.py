@@ -338,6 +338,10 @@ def test_preview_actions_enable_propose_approve_execute_without_chat_provider(
         assert assistant_health["actions_enabled"] is True
         assert assistant_health["enabled"] is False
         assert "activity.create" in assistant_health["available_tools"]
+        # The deployed preview, not only the unit fixtures, must surface the
+        # reads: a tool that is never offered to the user is unreachable.
+        for read_tool in ("evm.summary", "schedule.critical_path", "baseline.variance"):
+            assert read_tool in assistant_health["available_tools"]
 
         app = build_preview_application(runtime)
         status, headers, _ = _request(app, "POST", "/preview/login", body=b"role=admin")
