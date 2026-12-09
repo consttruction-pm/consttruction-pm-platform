@@ -100,12 +100,25 @@ from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperation
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
-from ..p6_baseline_capture import P6BaselineCaptureService, PublishedScheduleCaptureSource
+from ..p6_baseline_assignment import (
+    P6BaselineAssignmentService,
+    PostgresP6BaselineRoleAssignmentRepository,
+)
+from ..p6_baseline_assignment_api import P6BaselineAssignmentAPI
+from ..p6_baseline_capture import (
+    CapturedStateBaselineCurrentSource,
+    P6BaselineCaptureService,
+    PublishedScheduleCaptureSource,
+)
 from ..p6_baseline_capture_api import P6BaselineCaptureAPI
+from ..p6_baseline_conversion import P6BaselineConversionService
+from ..p6_baseline_conversion_api import P6BaselineConversionAPI
 from ..p6_baseline_repository import (
     P6BaselineApplicationService,
     PostgresP6BaselineRepository,
 )
+from ..p6_baseline_update import P6BaselineUpdateService
+from ..p6_baseline_update_api import P6BaselineUpdateAPI
 from ..p6_calendar_api import P6CalendarAPI
 from ..p6_calendar_day_facts_api import P6CalendarDayFactsAPI
 from ..p6_calendar_read_api import P6CalendarReadAPI
@@ -905,22 +918,20 @@ class ProductionRuntime:
         budget_api = BudgetAPI(
             BudgetApplicationService(budget_store, policy, transaction_manager)
         )
-        baseline_capture_api = P6BaselineCaptureAPI(
-            P6BaselineCaptureService(
-                baseline_repository,
-                baseline_activity_repository,
-                activity_repository,
-                resource_assignment_repository,
-                expense_repository,
-                PublishedScheduleCaptureSource(
-                    PublishedScheduleFactsProvider(
-                        snapshot_repository, schedule_query_provider
-                    )
-                ),
-                transaction_manager,
+        baseline_capture_service = P6BaselineCaptureService(
+            baseline_repository,
+            baseline_activity_repository,
+            activity_repository,
+            resource_assignment_repository,
+            expense_repository,
+            PublishedScheduleCaptureSource(
+                PublishedScheduleFactsProvider(
+                    snapshot_repository, schedule_query_provider
+                )
             ),
-            policy,
+            transaction_manager,
         )
+        baseline_capture_api = P6BaselineCaptureAPI(baseline_capture_service, policy)
         p6_baseline_api = P6BaselineAPI(
             P6BaselineApplicationService(baseline_repository, transaction_manager),
             policy,
@@ -928,6 +939,54 @@ class ProductionRuntime:
         )
         p6_baseline_activity_api = P6BaselineActivityAPI(
             baseline_activity_repository, baseline_repository, policy
+        )
+        # G57535-02 puts the stored baselines of a project in one dialog box
+        # (Maintain Baselines, printed pp. 266-269: add, delete, assign a baseline
+        # type, copy, restore) and the summary roles in another (Assign Baselines,
+        # printed p. 535: project, primary, secondary, tertiary). Both were wired
+        # only in the preview runtime, so the deployed app answered
+        # ROUTE_NOT_FOUND for /p6/baselines/summary, the assign/history routes, the
+        # copy/convert route and the update preview/compare/apply trio even for an
+        # account holding Add/Edit/Delete Project Baselines (p. 488), Maintain
+        # Baselines and Run Baseline Update (p. 490). The privilege layer was
+        # already correct; only the composition was missing.
+        baseline_role_assignment_repository = PostgresP6BaselineRoleAssignmentRepository(
+            connection
+        )
+        # The Baseline Update and Copy procedures of Ch.6 act on the project as it
+        # stands now, and Shared Core publishes that state through the same
+        # snapshot the capture reads. Reusing the capture service as the current
+        # source keeps one authority for "new project information": a second
+        # reader would disagree with the stored window it is being compared to.
+        baseline_current_source = CapturedStateBaselineCurrentSource(
+            baseline_capture_service
+        )
+        p6_baseline_assignment_api = P6BaselineAssignmentAPI(
+            P6BaselineAssignmentService(
+                repository=baseline_role_assignment_repository,
+                baseline_repository=baseline_repository,
+                baseline_activity_repository=baseline_activity_repository,
+                transaction_manager=transaction_manager,
+            ),
+            policy,
+        )
+        p6_baseline_conversion_api = P6BaselineConversionAPI(
+            P6BaselineConversionService(
+                baseline_repository=baseline_repository,
+                baseline_activity_repository=baseline_activity_repository,
+                current_source=baseline_current_source,
+                transaction_manager=transaction_manager,
+            ),
+            policy,
+        )
+        p6_baseline_update_api = P6BaselineUpdateAPI(
+            P6BaselineUpdateService(
+                repository=baseline_activity_repository,
+                transaction_manager=transaction_manager,
+                baseline_repository=baseline_repository,
+                current_source=baseline_current_source,
+            ),
+            policy,
         )
         # The workspace read projects the newest published snapshot through the
         # single Shared Core evaluator. Without this provider the grid renders
@@ -1365,6 +1424,13 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            # Maintain Baselines (Assign dialog, summary roles and history) and
+            # the Baseline Update workbook are stored product surfaces; mounted
+            # in the preview runtime only, they answered ROUTE_NOT_FOUND in the
+            # deployed app for an account holding the named privileges.
+            p6_baseline_assignment_api=p6_baseline_assignment_api,
+            p6_baseline_conversion_api=p6_baseline_conversion_api,
+            p6_baseline_update_api=p6_baseline_update_api,
             p6_expense_api=p6_expense_api,
             budget_api=budget_api,
             # Stored reports and their schedules, plus the earned-value
