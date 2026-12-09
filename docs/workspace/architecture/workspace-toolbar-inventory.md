@@ -80,7 +80,7 @@ The reference product exposes 18 toolbars. CUBI does not need 18 visible strips 
 | Update progress | `command:tools.update-progress` | — | Update Progress dialog | Missing |
 | Reports | `command:tools.reports` | — | Reports window | Preview |
 | Check schedule | `command:tools.check-schedule` | — | Check Schedule dialog | Missing |
-| Summarize | `command:tools.summarize` | — | Action | Missing |
+| Summarize | `command:tools.summarize` | Alt-T, Z (fly-out O / A) | Summarize dialog | Implemented (dialog + scope CB-17 / ENG-KEY-K089-K091) |
 
 ## Optional toolbars
 

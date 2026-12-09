@@ -151,6 +151,7 @@ from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStor
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
@@ -342,6 +343,30 @@ def _build_leveling_log_service(
     return LevelingLogService(
         store=store, clock=clock, audit_recorder=audit_recorder
     )
+
+
+def _build_project_summary_store(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+) -> SQLiteProjectSummaryStore | None:
+    """Tools > Summarize's register, or ``None`` when this deployment has no SQLite.
+
+    The summary rollup is stored data, so it joins the transactional connection the masters already
+    use — the activity master's, because that is the one the leveling register documents, with the
+    WBS master's as the fallback for a composition that wires the tree without the activity
+    repository. ``None`` is a real answer, stated the way ``_build_leveling_log_service`` states it:
+    the route then refuses a run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values
+    nothing saved.
+    """
+
+    for repository in (activities, wbs):
+        connection = getattr(repository, "connection", None)
+        if isinstance(connection, sqlite3.Connection):
+            store = SQLiteProjectSummaryStore(connection)
+            store.initialize()
+            return store
+    return None
 
 
 def _build_leveling_log_routes(
@@ -876,6 +901,12 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    # The summary register is read and written by the lifecycle router's own summarize slice,
+    # so it is composed here rather than through an extra mount family.
+    project_summary_store = _build_project_summary_store(
+        activities=activity_master_repository,
+        wbs=wbs_master_repository,
+    )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -945,6 +976,7 @@ def build_project_lifecycle_wsgi_app(
         ai_action_runtime=ai_action_runtime,
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
+        project_summary_store=project_summary_store,
     )
     app: object = ProjectLifecycleWsgiApp(
         routes,

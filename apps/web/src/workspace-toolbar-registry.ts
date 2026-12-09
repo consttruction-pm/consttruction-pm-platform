@@ -402,6 +402,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Help v26 ch.6 "Level Resources" (printed p.37): the dialog edits the eight
   // stored leveling controls and Run executes the authoritative leveled calc.
   cmd("tools.level-resources", { en: "Level Resources", fa: "ترازبندی منابع" }, "calendar", ["tools", "schedule", "planning"], run("dialog.level-resources"), { windows: scheduleOnly, tooltip: { en: "Level resources through the authoritative calculation", fa: "ترازبندی منابع از طریق محاسبهٔ معتبر" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Help v26 Tools > Summarize (hot keys Alt-T, Z with the Open Projects / All Projects fly-outs,
+  // printed p.16): the row opens the p6-summarize.v1 catalogue dialog and Run writes the summary
+  // register. It carries no disabledReason — the catalogue answers for any loaded project, and what
+  // the deployment cannot serve is stated inside the dialog through the contract's own
+  // store_available flag, unsupported list and stable error codes rather than by a greyed button.
+  cmd("tools.summarize", { en: "Summarize", fa: "خلاصه‌سازی" }, "wbs", ["tools", "planning"], run("dialog.summarize"), { tooltip: { en: "Roll this project's WBS values up into the summary register", fa: "جمع‌کردن مقادیر WBS این پروژه در دفترچهٔ خلاصه‌سازی" } }),
   cmd("tools.options", { en: "Schedule Options", fa: "تنظیمات زمان‌بندی" }, "settings", ["tools", "schedule"], run("project.schedule-options")),
   cmd("tools.formula", { en: "Formula Editor", fa: "ویرایشگر فرمول" }, "font", ["tools", "schedule"], run("tools.formula")),
   cmd("tools.reference", { en: "Scheduling Reference", fa: "مرجع زمان‌بندی" }, "book", ["tools", "schedule"], run("tools.reference")),
