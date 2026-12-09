@@ -217,6 +217,11 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // the served endpoints, the catalogue bounds and the drive — is recorded in
   // docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-register.md.
   "tools.global-change": "Help Ch.11 names Tools > Global Change but the traceability set records no command topic for it; the register is evidenced in the line 3 global-change witness",
+  // Help's hot-key page (printed p.16) binds Alt-T, Z to Tools > Summarize and its fly-outs to
+  // Open Projects / All Projects, and the roll-up procedure is described in the summary-service
+  // chapter, but the traceability set carries no command topic row for either. The behaviour is
+  // contracted by the served p6-summarize.v1 register instead.
+  "tools.summarize": "Help's hot-key page names Tools > Summarize but the traceability set records no command topic for it; the roll-up runs on the served p6-summarize.v1 register",
   // Help v26 Ch.6 writes the procedure ("Choose Tools, Apply Actuals", printed "Page 16 of 61"
   // and "Page 17 of 61" for the recalculation switch) and Ch.14 describes the dialog box
   // itself (printed "Page 12 of 187"). The write itself is gated by the Admin > Project

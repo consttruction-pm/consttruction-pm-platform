@@ -42,6 +42,14 @@ import {
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  defaultSummarizeDraft,
+  summarizeLastRunOn,
+  summarizeNodeRows,
+  type SummarizeDialogState,
+  type SummarizeNodeRow,
+  type SummarizeScope,
+} from "./workspace-summarize.js";
+import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
   SCHEDULE_CHECK_UNEVALUATED,
@@ -234,6 +242,13 @@ export type DialogOptions = {
    * this session; opening triggers the read, so nothing is rendered from a guess.
    */
   portfolio?: PortfolioSelectionDialogState | null;
+  /**
+   * Tools > Summarize state over the `p6-summarize.v1` catalogue: the scope the
+   * fly-out chose, the project's summarization settings and the last roll the
+   * register held. Absent means the dialog has never been opened this session,
+   * which renders "nothing read yet" instead of a table of invented values.
+   */
+  summarize?: SummarizeDialogState | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -1787,6 +1802,201 @@ export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string 
 }
 
 /**
+ * Tools > Summarize (Help v26 "Using Hot Keys" pages.txt:2179-2181; the service
+ * semantics at :23396-23420; the Settings fields at :23411-23420).
+ *
+ * Everything on this surface is a `p6-summarize.v1` answer. The scope pair is
+ * Help's fly-out (Open Projects / All Projects, also reachable as Alt-T, Z, O and
+ * Alt-T, Z, A), the two Settings fields are the project's own summarization state
+ * ("Summarize to WBS Level" is editable because Run stores it, "Last Summarized
+ * On" is read-only because only a run moves it), and the table is the project's
+ * WBS nodes joined with the register's stored rollup. A node the register holds
+ * nothing for says so in words: the engine reports an absent value as null and a
+ * summary must not inherit a guess, so no cell here can render a fabricated 0.
+ *
+ * The five Help behaviours `SUMMARIZE_FIELDS` marks `engine_applied: false` are
+ * published as unavailable with the register's own reason, the way the Level
+ * Resources dialog greys the five priorities it cannot sort by. Run overwrites
+ * the previously calculated values, exactly as Help states; the outcome section
+ * repeats the server's per-project results and stable error codes rather than a
+ * success message.
+ */
+export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.summarize ?? null;
+  const catalogue = state?.catalogue ?? null;
+  const draft = state?.draft ?? defaultSummarizeDraft(catalogue);
+  const busy = state?.busy === true;
+  const scopes = catalogue?.scopes ?? (["open_projects", "all_projects"] as const);
+  const nodes = summarizeNodeRows(catalogue);
+  const hasRun = Boolean(state?.loaded && catalogue && !state?.error);
+  // Run writes the register, so it is refused before the answer exists and while
+  // a read is in flight. A deployment without a register says so with its own
+  // 503 code instead of letting the click appear to work.
+  const storeMissing = catalogue !== null && catalogue.storeAvailable === false;
+  const canRun = !busy && hasRun && !storeMissing;
+  const scopeLabels: Record<SummarizeScope, { en: string; fa: string; noteEn: string; noteFa: string; key: string }> = {
+    open_projects: {
+      en: "Open Projects",
+      fa: "پروژه‌های باز",
+      noteEn: "Roll the projects open in this session's tabs, always including this one (Help: Alt-T, Z, O).",
+      noteFa: "پروژه‌های باز شده در زبانه‌های این نشست را خلاصه می‌کند و همیشه این پروژه را هم شامل می‌شود (Help: Alt-T, Z, O).",
+      key: "o",
+    },
+    all_projects: {
+      en: "All Projects",
+      fa: "همهٔ پروژه‌ها",
+      noteEn: "Roll every project this account can list, which is the set the server authorises, not a wider one (Help: Alt-T, Z, A).",
+      noteFa: "همهٔ پروژه‌هایی که این حساب می‌تواند فهرست کند را خلاصه می‌کند؛ همان مجموعه‌ای که سرور اجازه می‌دهد، نه گسترده‌تر (Help: Alt-T, Z, A).",
+      key: "a",
+    },
+  };
+  const scopeRows = scopes
+    .map(
+      (scope) =>
+        `<label class="cp-dialog-row" data-summarize-scope-row="${esc(scope)}"><span><input type="radio" name="summarizeScope" value="${esc(scope)}" data-summarize-scope="${esc(scope)}" data-summarize-scope-key="${scopeLabels[scope].key}"${draft.scope === scope ? " checked" : ""}${busy ? " disabled" : ""} /> ${esc(t(locale, scopeLabels[scope].en, scopeLabels[scope].fa))}</span>
+          <span class="cp-dialog-note">${esc(t(locale, scopeLabels[scope].noteEn, scopeLabels[scope].noteFa))}</span></label>`,
+    )
+    .join("");
+  /**
+   * One rolled value. `null` from the register is always words, never a digit:
+   * `never` for a node the run has not written, `empty` for a stored row whose
+   * values are all absent.
+   */
+  const missingCell = (row: SummarizeNodeRow, text: { en: string; fa: string }): string =>
+    `<td><span class="cp-dialog-note" data-summarize-missing="${row.stored ? "empty" : "never"}">${esc(t(locale, text.en, text.fa))}</span></td>`;
+  const valueCell = (row: SummarizeNodeRow, value: string | null): string =>
+    value === null
+      ? missingCell(row, { en: "not stored", fa: "ذخیره نشده" })
+      : `<td>${esc(value)}</td>`;
+  const stampCell = (row: SummarizeNodeRow): string =>
+    row.rollup?.summarizedAt !== null && row.rollup?.summarizedAt !== undefined
+      ? `<td>${esc(row.rollup.summarizedAt)}</td>`
+      : missingCell(row, { en: "never summarized", fa: "هرگز خلاصه نشده" });
+  const levelCell = (row: SummarizeNodeRow): string => {
+    const level = row.rollup?.level ?? row.level;
+    return level === null ? missingCell(row, { en: "level not stated", fa: "سطح اعلام نشده" }) : `<td>${esc(String(level))}</td>`;
+  };
+  const currencyCell = (row: SummarizeNodeRow): string => {
+    if (row.rollup?.currency) return `<td>${esc(row.rollup.currency)}</td>`;
+    if (row.rollup?.currencyMixed) return `<td>${esc(t(locale, "mixed", "مختلط"))}</td>`;
+    return missingCell(row, { en: "not stored", fa: "ذخیره نشده" });
+  };
+  const nodeRows = nodes
+    .map(
+      (row) =>
+        `<tr data-summarize-node="${esc(row.wbsId)}">
+          <td>${esc(row.code ?? row.wbsId)}</td>
+          <td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td>
+          ${levelCell(row)}
+          ${valueCell(row, row.rollup?.units ?? null)}
+          ${valueCell(row, row.rollup?.actualUnits ?? null)}
+          ${valueCell(row, row.rollup?.remainingUnits ?? null)}
+          ${valueCell(row, row.rollup?.plannedCost ?? null)}
+          ${valueCell(row, row.rollup?.actualCost ?? null)}
+          ${valueCell(row, row.rollup?.remainingCost ?? null)}
+          ${currencyCell(row)}
+          ${stampCell(row)}
+        </tr>`,
+    )
+    .join("");
+  const nodeBody = nodes.length
+    ? `<table class="cp-dialog-table" data-summarize-node-table><thead><tr>
+        <th>${esc(t(locale, "WBS Code", "کد WBS"))}</th><th>${esc(t(locale, "WBS Name", "نام WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
+        <th>${esc(t(locale, "Units", "واحدها"))}</th><th>${esc(t(locale, "Actual Units", "واحدهای واقعی"))}</th><th>${esc(t(locale, "Remaining Units", "واحدهای باقیمانده"))}</th>
+        <th>${esc(t(locale, "Planned Cost", "هزینهٔ برنامه‌ریزی‌شده"))}</th><th>${esc(t(locale, "Actual Cost", "هزینهٔ واقعی"))}</th><th>${esc(t(locale, "Remaining Cost", "هزینهٔ باقیمانده"))}</th>
+        <th>${esc(t(locale, "Currency", "ارز"))}</th><th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
+      </tr></thead><tbody>${nodeRows}</tbody></table>`
+    : state?.loaded
+      ? `<p class="cp-dialog-note" data-summarize-node-empty>${esc(t(locale, "This project has no WBS nodes the account can read, so there is nothing to roll up.", "این پروژه هیچ گره WBS قابل خواندنی برای این حساب ندارد، پس چیزی برای جمع‌زدن نیست."))}</p>`
+      : `<p class="cp-dialog-note" data-summarize-node-loading>${esc(t(locale, "Reading the summarize catalogue…", "در حال خواندن دفترچهٔ خلاصه‌سازی…"))}</p>`;
+  const wbsOptions = nodes
+    .map((node) => `<option value="${esc(node.wbsId)}"${draft.startingWbsId === node.wbsId ? " selected" : ""}>${esc(node.code ?? node.wbsId)} — ${esc(node.name ?? "")}</option>`)
+    .join("");
+  const lastRunOn = state ? summarizeLastRunOn(state) : null;
+  const resultById = new Map((state?.result?.projects ?? []).map((row) => [row.projectId, row]));
+  const projectRows = (catalogue?.projects ?? [])
+    .map((row) => {
+      const outcome = resultById.get(row.projectId) ?? null;
+      const verdict = outcome
+        ? outcome.error
+          ? esc(t(locale, `Failed: ${outcome.error}`, `ناموفق: ${outcome.error}`))
+          : esc(t(locale, `Stored ${outcome.rowsWritten ?? 0} rows`, `${outcome.rowsWritten ?? 0} ردیف ذخیره شد`))
+        : esc(t(locale, "not run in this session", "در این نشست اجرا نشده"));
+      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}</td></tr>`;
+    })
+    .join("");
+  const appliedFields = (catalogue?.fields ?? []).filter((field) => field.engineApplied);
+  const unsupported = catalogue?.unsupported ?? [];
+  const unsupportedRows = unsupported
+    .map(
+      (field) =>
+        `<tr data-summarize-unsupported="${esc(field.field)}"><td>${esc(field.helpName)}</td><td>${esc(field.reason || t(locale, "the register states no reason", "دفترچه دلیلی ذکر نکرده"))}</td></tr>`,
+    )
+    .join("");
+  const result = state?.result ?? null;
+  const resultErrors = (result?.errors ?? [])
+    .map((issue) => `<tr data-summarize-error="${esc(issue.projectId ?? "")}"><td>${esc(issue.projectId ?? t(locale, "(unknown project)", "(پروژهٔ نامعلوم)"))}</td><td>${esc(issue.code)}</td></tr>`)
+    .join("");
+  const resultBody = result
+    ? `<fieldset class="cp-dialog-group" data-summarize-result>
+        <legend>${esc(t(locale, "Last run", "آخرین اجرا"))}</legend>
+        <p class="cp-dialog-note" data-summarize-result-verdict>${esc(t(locale, `Scope ${result.scope ?? "not stated"}: ${result.projectsRun ?? 0} project(s) written, ${result.projectsFailed ?? 0} failed, ${result.rowsWritten ?? 0} rows stored.`, `دامنه «${result.scope ?? "بدون اعلام"}»: ${result.projectsRun ?? 0} پروژه نوشته شد، ${result.projectsFailed ?? 0} ناموفق، ${result.rowsWritten ?? 0} ردیف ذخیره شد.`))}</p>
+        ${resultErrors ? `<table class="cp-dialog-table" data-summarize-error-table><thead><tr><th>${esc(t(locale, "Project", "پروژه"))}</th><th>${esc(t(locale, "Code", "کد"))}</th></tr></thead><tbody>${resultErrors}</tbody></table>` : ""}
+        ${projectRows ? `<table class="cp-dialog-table" data-summarize-project-table><thead><tr><th>${esc(t(locale, "Project ID", "شناسهٔ پروژه"))}</th><th>${esc(t(locale, "Name", "نام"))}</th><th>${esc(t(locale, "Outcome", "نتیجه"))}</th></tr></thead><tbody>${projectRows}</tbody></table>` : ""}
+      </fieldset>`
+    : projectRows
+      ? `<fieldset class="cp-dialog-group" data-summarize-projects>
+          <legend>${esc(t(locale, "Projects in scope", "پروژه‌های در دامنه"))}</legend>
+          <table class="cp-dialog-table" data-summarize-project-table><thead><tr><th>${esc(t(locale, "Project ID", "شناسهٔ پروژه"))}</th><th>${esc(t(locale, "Name", "نام"))}</th><th>${esc(t(locale, "Outcome", "نتیجه"))}</th></tr></thead><tbody>${projectRows}</tbody></table>
+          <p class="cp-dialog-note">${esc(t(locale, "The list is the visible projects the summarize catalogue answers; Open Projects adds the tabs this browser holds, and All Projects rolls the visible set the server authorises.", "فهرست، پروژه‌های دیدنی است که دفترچهٔ خلاصه‌سازی پاسخ می‌دهد؛ گزینهٔ Open Projects زبانه‌های همین مرورگر را می‌افزاید و All Projects مجموعهٔ دیدنی مجاز توسط سرور را خلاصه می‌کند."))}</p>
+        </fieldset>`
+      : "";
+  return shell(
+    locale,
+    "summarize",
+    t(locale, "Summarize", "خلاصه‌سازی"),
+    `<p class="cp-dialog-note" data-summarize-command>${esc(t(locale, "Help's Tools > Summarize rolls up resource quantity and cost from the WBS and saves the new summary values to the project register, overwriting any previously calculated summary values.", "ابزار Summarize در Help مقدار منابع و هزینه را از WBS جمع می‌کند و مقادیر جدید خلاصه را در دفترچهٔ پروژه ذخیره می‌کند و جایگزین مقادیر محاسبه‌شدهٔ پیشین می‌شود."))}</p>
+      ${state?.error ? `<p class="cp-dialog-error" data-summarize-error>${esc(state.error)}</p>` : ""}
+      ${state?.runError ? `<p class="cp-dialog-error" data-summarize-run-error>${esc(state.runError)}</p>` : ""}
+      ${storeMissing ? `<p class="cp-dialog-error" data-summarize-store-missing>${esc(t(locale, "SUMMARIZE_STORE_UNAVAILABLE — this deployment has no summary register, so Run cannot save anything.", "SUMMARIZE_STORE_UNAVAILABLE — این استقرار دفترچهٔ خلاصه‌سازی ندارد، پس Run چیزی برای ذخیره ندارد."))}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-summarize-scope>
+        <legend>${esc(t(locale, "Projects to summarize", "پروژه‌های مورد خلاصه‌سازی"))}</legend>
+        ${scopeRows}
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-settings>
+        <legend>${esc(t(locale, "Summarized Data", "داده‌های خلاصه‌شده"))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Summarize to WBS Level", "خلاصه‌سازی تا سطح WBS"))}</span>
+          <input type="number" name="summarizeToWbsLevel" min="1" step="1" value="${esc(draft.summarizeToWbsLevel)}"${busy ? " disabled" : ""} /></label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Last Summarized On", "آخرین خلاصه‌سازی در"))}</span>
+          <output data-summarize-last-run>${lastRunOn === null ? esc(t(locale, "never summarized", "هرگز خلاصه نشده")) : esc(lastRunOn)}</output></label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Start at WBS node", "شروع از گره WBS"))}</span>
+          <select name="summarizeStartingWbs"${busy ? " disabled" : ""}>
+            <option value=""${draft.startingWbsId === "" ? " selected" : ""}>${esc(t(locale, "Whole breakdown (no start node)", "ساختار کامل (بدون گره شروع)"))}</option>
+            ${wbsOptions}
+          </select></label>
+        <p class="cp-dialog-note">${esc(t(locale, "Help's fields come from Enterprise, Projects, Project Details, Settings; a deeper node than the level above is left unsummarized, and the level Run sends is stored with the values.", "فیلدهای Help از Enterprise، Projects، Project Details، Settings می‌آیند؛ گرهٔ عمیق‌تر از سطح بالا خلاصه نمی‌شود و سطحی که Run می‌فرستد با مقادیر ذخیره می‌گردد."))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-rollup>
+        <legend>${esc(t(locale, "Summary values stored for this project", "مقادیر خلاصهٔ ذخیره‌شدهٔ این پروژه"))}</legend>
+        ${nodeBody}
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-fields>
+        <legend>${esc(t(locale, "Help behaviours", "رفتارهای Help"))}</legend>
+        <p class="cp-dialog-note" data-summarize-applied>${esc(t(locale, `Rolled by this engine: ${appliedFields.map((field) => field.helpName).join(", ") || "none stated"}.`, `با این موتور جمع می‌شود: ${appliedFields.map((field) => field.helpName).join("، ") || "هیچ‌کدام اعلام نشده"}.`))}</p>
+        ${unsupportedRows ? `<table class="cp-dialog-table" data-summarize-unsupported-table><thead><tr><th>${esc(t(locale, "Help field", "فیلد Help"))}</th><th>${esc(t(locale, "Why it is unavailable here", "چرا اینجا در دسترس نیست"))}</th></tr></thead><tbody>${unsupportedRows}</tbody></table>` : ""}
+        <p class="cp-dialog-note">${esc(t(locale, "A behaviour listed above is not offered by any control in this dialog; the register states the reason instead of the surface guessing one.", "هر رفتاری که در بالا آمده است با هیچ کنترلی در این دیالوگ ارائه نمی‌شود؛ دفترچه دلیل را اعلام می‌کند نه سطح برنامه."))}</p>
+      </fieldset>
+      <div class="cp-dialog-buttons">
+        <button type="submit" class="cp-dialog-primary" name="summarizeAction" value="run" data-summarize-run${canRun ? "" : " disabled"}>${esc(t(locale, "Run", "اجرا"))}</button>
+        <button type="submit" name="summarizeAction" value="reload" data-summarize-reload${busy ? " disabled" : ""}>${esc(t(locale, "Reload catalogue", "بازخوانی دفترچه"))}</button>
+      </div>
+      ${resultBody}
+      ${state?.busy ? `<p class="cp-dialog-note" data-summarize-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+
+/**
  * Tools > Batch Reports (Help v26 p.16 flyout; dialog p.29445+ of pages.txt).
  * Help's two lists (batch membership left, report names right) become the
  * member editor: Assign/Remove are the add/remove buttons and the arrows
@@ -2232,6 +2442,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     reportGroupsDialogMarkup(optionsInput),
     reportBatchesDialogMarkup(optionsInput),
     levelResourcesDialogMarkup(optionsInput),
+    summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
     selectPortfolioDialogMarkup(optionsInput),
   ].join("");

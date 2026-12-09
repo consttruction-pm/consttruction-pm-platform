@@ -142,7 +142,7 @@
 1. **پروژه و WBS** ✓
    - ✅ Create project plan (`project.plan.create` tool)
    - ✅ Create activity with WBS assignment (`activity.create` tool)
-   - ⏳ WBS hierarchy management (read-only via existing APIs)
+   - ✅ WBS hierarchy management (`wbs.tree` read tool — روی مرز `P6WBSMasterAPI.list` با رعایت Limited WBS Read)
 
 2. **فعالیت‌ها و روابط** ✓
    - ✅ Create activity (`activity.create` tool)
@@ -159,12 +159,12 @@
 
 4. **Baseline و تغییرات**
    - ✅ Baseline creation (`baseline.capture` tool — روی مرز authoritative ثبت baseline)
-   - ⏳ Variance analysis
+   - ✅ Variance analysis (`baseline.variance` — ابزار خواندنی روی `P6BaselineUpdateAPI.compare`)
    - ⏳ Change tracking
 
 5. **منابع و ظرفیت**
    - ✅ Resource assignment (`resource.assignment.create` tool — روی مرز `P6ResourceWriteAPI`)
-   - ⏳ Capacity planning
+   - ✅ Capacity planning (`resource.capacity` — ابزار خواندنی روی `P6ResourceCapacityReadAPI`)
    - ⏳ Resource leveling
 
 6. **هزینه و EVM**
@@ -175,6 +175,7 @@
 7. **تحلیل و گزارش**
    - ✅ Schedule analysis (`schedule.critical_path` روی همان Shared Core CPM run منتشرشده)
    - ✅ Critical path identification (زنجیرهٔ بحرانی با تاریخ‌های زود/دیر، شناور کل و آزاد و عضویت Multiple Float Path)
+   - ✅ Baseline variance (`baseline.variance` — انحراف وضعیت جاری از baseline ثبت‌شده، همان اندازه‌گیری صفحهٔ Update Baselines)
    - ⏳ Management reports
 
 **فایل‌های جدید:**
@@ -194,9 +195,12 @@
 - `tests/test_ai_action_calendar_tools.py` — 9 tests
 - `src/construction_pm/ai_action_resource_tools.py` — resource.assignment.create tool
 - `tests/test_ai_action_resource_assignment_tools.py` — 7 tests
-- `src/construction_pm/ai_action_read_tools.py` — evm.summary و schedule.critical_path (ابزارهای خواندنی بدون Approval)
+- `src/construction_pm/ai_action_read_tools.py` — evm.summary، schedule.critical_path، baseline.variance، wbs.tree و resource.capacity (ابزارهای خواندنی بدون Approval)
 - `tests/test_ai_action_evm_read_tools.py` — 15 tests (از جمله مسیر HTTP دستیار)
 - `tests/test_ai_action_schedule_read_tools.py` — 14 tests (از جمله مسیر HTTP دستیار)
+- `tests/test_ai_action_baseline_variance_read_tools.py` — 17 tests (از جمله ممیزی، replay، grant، split-connection و مسیر HTTP دستیار)
+- `tests/test_ai_action_wbs_read_tools.py` — 5 tests (از جمله ممیزی، replay، grant و split-connection)
+- `tests/test_ai_action_resource_capacity_read_tools.py` — 6 tests (از جمله ممیزی، replay، grant و split-connection)
 
 **اقدامات بعدی:**
 1. ✅ CI verification — GREEN (relationship.create)
@@ -208,7 +212,9 @@
 7. ✅ ثبت همهٔ ابزارها در runtime تولید و Preview (registry)
 8. ✅ Add EVM read tool (`evm.summary` — پاسخ خواندنی یک‌مرحله‌ای در دستیار)
 9. ✅ Add schedule analysis / critical path read tool (`schedule.critical_path`)
-10. ⏳ Add baseline variance read tool (`compare_from_source` already exists)
+10. ✅ Add baseline variance read tool (`baseline.variance` — همان `compare_from_source` با قرارداد `CURRENT_MINUS_BASELINE`)
+11. ✅ Add WBS hierarchy read tool (`wbs.tree` — روی `P6WBSMasterAPI.list` با رعایت Limited WBS Read)
+12. ✅ Add resource capacity read tool (`resource.capacity` — روی `P6ResourceCapacityReadAPI` با profile و list)
 
 ### معیار پذیرش Gate 1
 

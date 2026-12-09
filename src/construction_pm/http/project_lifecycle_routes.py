@@ -8,7 +8,7 @@ from decimal import Decimal
 from urllib.parse import parse_qs, unquote, urlsplit
 from dataclasses import asdict, fields as dataclass_fields, replace as dataclass_replace
 from datetime import date, datetime, time, timezone
-from typing import Callable, Mapping, Protocol
+from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from ..application.authorization import (
     ACCOUNT_FREE_USER,
@@ -266,6 +266,15 @@ from ..authoritative_schedule_input_composer import (
     ScheduleInputCompositionError,
 )
 from ..level_resources import build_level_resources_catalogue
+from ..summarize_persistence import ProjectSummaryError
+from ..summarize import (
+    SUMMARIZE_CONTRACT,
+    SUMMARIZE_FIELDS,
+    SUMMARIZE_RESULT_KIND,
+    build_summarize_catalogue,
+    summarize_project,
+    summarize_request_from_payload,
+)
 from ..p6_schedule_snapshot_publication_api import (
     P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION,
     P6_SCHEDULE_SNAPSHOT_API_VERSION,
@@ -514,6 +523,7 @@ class ProjectLifecycleHttpRoutes:
         ai_action_runtime: AIActionRuntime | None = None,
         ai_assistant_orchestrator: AIAssistantTurnOrchestrator | None = None,
         form_builder_api: object | None = None,
+        project_summary_store: object | None = None,
         portfolio_store: object | None = None,
     ) -> None:
         self._api = api
@@ -562,6 +572,11 @@ class ProjectLifecycleHttpRoutes:
         self._p6_activity_operation_api = p6_activity_operation_api
         self._p6_activity_progress_api = p6_activity_progress_api
         self._p6_wbs_master_api = p6_wbs_master_api
+        # Tools > Summarize writes its register through this store only; the module never
+        # opens a connection of its own. ``None`` is a deployment without SQLite, and the
+        # route then answers the run with SUMMARIZE_STORE_UNAVAILABLE instead of pretending
+        # the rollup was saved.
+        self._project_summary_store = project_summary_store
         self._p6_schedule_snapshot_api = p6_schedule_snapshot_api
         self._p6_relationship_api = p6_relationship_api
         self._p6_constraint_api = p6_constraint_api
@@ -828,6 +843,265 @@ class ProjectLifecycleHttpRoutes:
             return auth
         return context.authorization_context(
             frozenset(session.roles) | matrix_role_tokens(route)
+        )
+
+    def _summarize_rows(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+        """The three row sets a rollup reads, each through the boundary that owns it.
+
+        ``P6WBSMasterAPI.list`` and ``P6ActivityMasterAPI.list`` already apply PROJECT_READ and the
+        WBS branch-visibility filter (``p6_wbs_master_api.py:311-325``), so a summarize run can only
+        ever roll what the same account can see. The assignment set comes from the read API behind
+        ``/p6/resource-assignments``; a deployment without it rolls units and cost as absent rather
+        than as zero.
+        """
+
+        wbs_rows = list(self._p6_wbs_master_api.list(scope, auth_context=auth))
+        activity_rows = list(self._p6_activity_master_api.list(scope, auth_context=auth))
+        assignment_rows: list[dict[str, Any]] = []
+        if self._p6_resource_read_api is not None:
+            assignment_rows = list(
+                self._p6_resource_read_api.list_assignments(scope, auth_context=auth)
+            )
+        return wbs_rows, activity_rows, assignment_rows
+
+    def _summarize_targets(
+        self,
+        session_id: str,
+        *,
+        primary_project_id: str,
+        scope_choice: str,
+        open_project_ids: Sequence[str],
+        now: datetime,
+    ) -> list[str]:
+        """The projects one click covers — Help's Open Projects / All Projects fly-out.
+
+        ``all_projects`` is the visible set from the same listing that backs ``GET /api/projects``,
+        so the scope cannot reach a project the account may not open. ``open_projects`` is the tab
+        set the client declares, always including the project in the path: the dialog that is open
+        on a project is by definition open.
+        """
+
+        if scope_choice == "all_projects":
+            listed: list[str] = []
+            for project in self._api.list_projects(session_id, now=now).projects:
+                project_id = str(getattr(project, "project_id", "") or "").strip()
+                if project_id:
+                    listed.append(project_id)
+            return list(dict.fromkeys(listed))
+        return list(
+            dict.fromkeys(
+                [primary_project_id]
+                + [str(item).strip() for item in open_project_ids if str(item).strip()]
+            )
+        )
+
+    def _handle_summarize(
+        self,
+        session_id: str,
+        method: str,
+        path: str,
+        *,
+        body: bytes,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """GET the Summarize dialog's catalogue; POST the rollup Help describes at pages.txt:23396-23420.
+
+        A run that covers several projects reports one row per project: a project the account cannot
+        open, or whose register is stale, fails on its own row instead of silently dropping out of a
+        command whose whole purpose is to write values.
+        """
+
+        prefix = "/p6/summarize"
+        project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
+        suffix = path[len("/api/projects/") + len(project_id) + len(prefix):]
+        if not project_id:
+            return self._error(400, "SUMMARIZE_REQUEST_INVALID", "error.request.invalid")
+        if suffix.strip("/"):
+            return self._error(405, "SUMMARIZE_ROUTE_NOT_FOUND", "error.route.not_found")
+        if method not in {"GET", "POST"}:
+            return self._error(405, "SUMMARIZE_METHOD_NOT_ALLOWED", "error.request.invalid")
+        try:
+            project_context = self._api.open_project(session_id, project_id, now=now).context
+        except ProjectLifecycleError as exc:
+            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+                )
+            raise
+        session = self._api.get_session(session_id, now=now)
+        auth = self._matrix_authorized_context(
+            project_context, session, method=method, path=path, body=body
+        )
+        scope = BackendScope(
+            project_context.tenant_id, project_context.project_id, project_context.revision
+        )
+        store = self._project_summary_store
+        state: dict[str, Any] | None = None
+        stored_rows: list[dict[str, Any]] = []
+        if store is not None:
+            try:
+                state = store.get_state(
+                    tenant_id=project_context.tenant_id, project_id=project_context.project_id
+                )
+                stored_rows = list(
+                    store.list_rows(
+                        tenant_id=project_context.tenant_id,
+                        project_id=project_context.project_id,
+                    )
+                )
+            except (TypeError, KeyError):
+                return self._error(500, "INTERNAL_ERROR", "error.internal")
+            except ProjectSummaryError as exc:
+                return self._error(400, exc.code, "error.request.invalid")
+        try:
+            wbs_rows, activity_rows, assignment_rows = self._summarize_rows(scope, auth)
+        except AuthorizationError as exc:
+            return self._error(
+                403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+            )
+        except (TypeError, KeyError):
+            return self._error(500, "INTERNAL_ERROR", "error.internal")
+
+        if method == "GET":
+            try:
+                listed_projects = [
+                    {
+                        "project_id": str(getattr(project, "project_id", "") or "").strip() or None,
+                        "name": getattr(project, "name", None),
+                    }
+                    for project in self._api.list_projects(session_id, now=now).projects
+                ]
+            except (ProjectLifecycleError, SessionError):
+                listed_projects = []
+            catalogue = build_summarize_catalogue(
+                scope={
+                    "tenant_id": project_context.tenant_id,
+                    "project_id": project_context.project_id,
+                    "revision": project_context.revision,
+                },
+                project_state=state,
+                wbs_nodes=wbs_rows,
+                stored_rows=stored_rows,
+                projects=[item for item in listed_projects if item["project_id"]],
+            )
+            catalogue["store_available"] = store is not None
+            return self._json(200, catalogue)
+
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+            arguments = summarize_request_from_payload(payload)
+        except UnicodeDecodeError:
+            return self._error(400, "SUMMARIZE_REQUEST_INVALID", "error.request.invalid")
+        except ValueError as exc:
+            code = str(exc)
+            known = {
+                "SUMMARIZE_CONTRACT_VERSION_UNSUPPORTED",
+                "SUMMARIZE_REQUEST_INVALID",
+                "SUMMARIZE_REQUEST_UNKNOWN_FIELDS",
+                "SUMMARIZE_SCOPE_INVALID",
+                "SUMMARIZE_STARTING_WBS_NOT_FOUND",
+                "SUMMARIZE_WBS_LEVEL_INVALID",
+            }
+            return self._error(
+                400, code if code in known else "SUMMARIZE_REQUEST_INVALID", "error.request.invalid"
+            )
+        if store is None:
+            # Help's sentence is "saves the new summary values to the project database". Without a
+            # register the command cannot keep that promise, so it refuses rather than rolling in
+            # memory and showing values nothing stored.
+            return self._error(503, "SUMMARIZE_STORE_UNAVAILABLE", "error.summarize.unavailable")
+        ceiling = arguments["summarize_to_wbs_level"]
+        if ceiling is None and state is not None:
+            ceiling = state.get("summarize_to_wbs_level")
+        expected = arguments["expected_revisions"]
+        targets = self._summarize_targets(
+            session_id,
+            primary_project_id=project_context.project_id,
+            scope_choice=arguments["scope"],
+            open_project_ids=arguments["open_project_ids"],
+            now=now,
+        )
+        results: list[dict[str, Any]] = []
+        for target_id in targets:
+            try:
+                target_context = self._api.open_project(session_id, target_id, now=now).context
+            except ProjectLifecycleError as exc:
+                results.append(
+                    {
+                        "project_id": target_id,
+                        "error": _stable_error_code(exc, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"),
+                    }
+                )
+                continue
+            target_scope = BackendScope(
+                target_context.tenant_id, target_context.project_id, target_context.revision
+            )
+            target_auth = self._matrix_authorized_context(
+                target_context,
+                session,
+                method="POST",
+                path=f"/api/projects/{target_context.project_id}{prefix}",
+                body=body,
+            )
+            try:
+                target_wbs, target_activities, target_assignments = self._summarize_rows(
+                    target_scope, target_auth
+                )
+            except AuthorizationError as exc:
+                results.append(
+                    {
+                        "project_id": target_id,
+                        "error": _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                    }
+                )
+                continue
+            except (TypeError, KeyError):
+                return self._error(500, "INTERNAL_ERROR", "error.internal")
+            results.append(
+                summarize_project(
+                    tenant_id=target_context.tenant_id,
+                    project_id=target_context.project_id,
+                    project_name=getattr(target_context, "name", None),
+                    store=store,
+                    wbs_rows=target_wbs,
+                    activity_rows=target_activities,
+                    assignment_rows=target_assignments,
+                    summarize_to_wbs_level=ceiling,
+                    starting_wbs_id=(
+                        arguments["starting_wbs_id"]
+                        if target_context.project_id == project_context.project_id
+                        else None
+                    ),
+                    expected_revision=expected.get(target_context.project_id),
+                    summarized_at=now,
+                )
+            )
+        failures = [item for item in results if item.get("error")]
+        status = 409 if failures and len(failures) == len(results) else 200
+        return self._json(
+            status,
+            {
+                "contract_version": SUMMARIZE_CONTRACT,
+                "kind": SUMMARIZE_RESULT_KIND,
+                "scope": {
+                    "choice": arguments["scope"],
+                    "project_id": project_context.project_id,
+                    "tenant_id": project_context.tenant_id,
+                },
+                "starting_wbs_id": arguments["starting_wbs_id"],
+                "summarize_to_wbs_level": ceiling,
+                "fields": list(SUMMARIZE_FIELDS),
+                "projects": results,
+                "projects_run": len(results) - len(failures),
+                "projects_failed": len(failures),
+                "rows_written": sum(int(item.get("rows_written") or 0) for item in results),
+                "errors": [
+                    {"project_id": item.get("project_id"), "code": item["error"]}
+                    for item in failures
+                ],
+            },
         )
 
     def handle(
@@ -2660,6 +2934,17 @@ class ProjectLifecycleHttpRoutes:
                     resource_api=self._p6_resource_api,
                 )
                 return self._json(200, catalogue)
+            if (
+                path.startswith("/api/projects/")
+                and "/p6/summarize" in path
+                and self._p6_wbs_master_api is not None
+                and self._p6_activity_master_api is not None
+            ):
+                # Tools > Summarize (Alt-T, Z; fly-outs Alt-T, Z, O / Alt-T, Z, A).
+                # pages.txt:2179-2181, :5855-5882, :23396-23420.
+                return self._handle_summarize(
+                    session_id, method, path, body=body, now=now
+                )
             if path.startswith("/api/projects/") and "/p6/schedule/settings" in path and self._p6_schedule_snapshot_api is not None:
                 prefix = "/p6/schedule/settings"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")

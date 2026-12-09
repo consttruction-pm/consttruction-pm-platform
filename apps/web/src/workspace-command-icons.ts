@@ -178,6 +178,12 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "tools.check-schedule": "check",
   // The Level Resources dialog carries the Tools > Schedule calendar glyph.
   "tools.level-resources": "calendar",
+  // CB-17: Help p.488 Tools > Summarize rolls WBS values up the hierarchy, so the row carries
+  // the WBS glyph. Its two scope children carry the glyphs of the project set they act on:
+  // the open project tabs and the whole enterprise.
+  "tools.summarize": "wbs",
+  "tools.summarize.open-projects": "folder",
+  "tools.summarize.all-projects": "organization",
   "tools.apply-actuals": "tracking",
   "tools.update-progress": "progress",
   // Help's Store Period Performance runs on the Progress window's period section,
