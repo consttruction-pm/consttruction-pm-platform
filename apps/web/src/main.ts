@@ -165,6 +165,19 @@ import {
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+import {
+  buildSummarizeRunBody,
+  defaultSummarizeDraft,
+  defaultSummarizeState,
+  loadSummarizeCatalogue,
+  runSummarize,
+  summarizeDraftIssues,
+  summarizeScopeOfCommand,
+  type SummarizeAction,
+  type SummarizeActionPayload,
+  type SummarizeDialogState,
+  type SummarizeScope,
+} from "./workspace-summarize.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -411,6 +424,9 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+let summarizeState: SummarizeDialogState | null = null;
+let summarizeKey = "";
+let summarizeLoading = false;
 function currentReportGroupsState(): ReportGroupsDialogState {
   return reportGroupsState ?? defaultReportGroupsState();
 }
@@ -1832,6 +1848,10 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // render would revive a subject the user has already switched away from.
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    // Summarize's scope pair mirrors the dialog's own draft, not a typed value: the fly-out command
+    // and Help's third letter (Alt-T, Z, O / A) move it, and a render that follows such a command
+    // would otherwise restore the choice the DOM still held over the one the key just made.
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1852,6 +1872,7 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -2557,6 +2578,28 @@ function renderApp(
         rememberHiddenToolbarGroups(activeWorkspaceUserId, toggleToolbarGroup(hidden, group));
         renderAppPreservingDrafts(container, state, persistence);
       }
+      return;
+    }
+    // Tools > Summarize's fly-out commands (Alt-T, Z, O and Alt-T, Z, A) name the project
+    // set the roll-up addresses, so they open that same dialog with the scope already
+    // chosen. The generic router below cannot see them: it would read the whole dotted
+    // command as a dialog name and open nothing.
+    const summarizeScope = summarizeScopeOfCommand(command);
+    if (summarizeScope) {
+      const shown = desktopHost.querySelector<HTMLElement>(
+        'dialog[data-desktop-dialog="summarize"][open]',
+      );
+      if (shown) {
+        // Alt-T, Z, O / A arrives while the dialog is already showing the register, and the
+        // letter changes only which projects the run addresses. Re-running openSummarize here
+        // would re-read the catalogue and, on the way, let the dialog's own dismissal handler
+        // write the values the closing DOM still held back over the choice the key just made -
+        // the scope stayed where it was. Move the live draft instead, through the same action
+        // the scope control fires, so the key path and the pointer path cannot drift.
+        void applySummarize("scope", { draft: { ...currentSummarizeState().draft, scope: summarizeScope } });
+        return;
+      }
+      void openSummarize(summarizeScope);
       return;
     }
     // The right tool rail lives outside the desktop host, so its dialog
@@ -3934,6 +3977,129 @@ function renderApp(
       return;
     }
   };
+  /**
+   * Tools > Summarize host half. `summarize_catalogue` is read once per project when
+   * the dialog opens, the scope radio and the "Summarize to WBS Level" field edit the
+   * draft locally, and Run POSTs `summarize_run_result` over the same route with the
+   * compare-and-set revisions the read carried plus the tab set Help's Open Projects
+   * half names. The register owns every rolled value: a refused run keeps the server's
+   * stable code in `runError` instead of a result, and a successful one is followed by
+   * a fresh read so the table shows what the store now holds.
+   */
+  const summarizeReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "summarize", { notify: false });
+  };
+  const currentSummarizeState = (): SummarizeDialogState => summarizeState ?? defaultSummarizeState();
+  const openSummarize = async (scope?: SummarizeScope): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (summarizeKey !== key) summarizeState = null;
+    summarizeKey = key;
+    const previous = currentSummarizeState();
+    const requestedScope = scope ?? previous.draft.scope;
+    if (summarizeLoading) {
+      summarizeReopen();
+      return;
+    }
+    summarizeLoading = true;
+    summarizeState = { ...previous, draft: { ...previous.draft, scope: requestedScope }, busy: true, error: null };
+    summarizeReopen();
+    try {
+      const catalogue = await loadSummarizeCatalogue(aiTransport, state.context);
+      const loaded = currentSummarizeState();
+      summarizeState = {
+        catalogue,
+        // A first read prefills the ceiling from the register's own stored state; a
+        // reload keeps what the user typed.
+        draft: loaded.loaded ? loaded.draft : defaultSummarizeDraft(catalogue, requestedScope),
+        busy: false,
+        error: null,
+        loaded: true,
+        result: loaded.result,
+        runError: loaded.runError,
+      };
+    } catch (error) {
+      summarizeState = {
+        ...currentSummarizeState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE",
+        loaded: false,
+      };
+    } finally {
+      summarizeLoading = false;
+      summarizeReopen();
+    }
+  };
+  const applySummarize = async (action: SummarizeAction, payload: SummarizeActionPayload): Promise<void> => {
+    const current = currentSummarizeState();
+    const store = (patch: Partial<SummarizeDialogState>) => {
+      summarizeState = { ...current, ...patch };
+      summarizeReopen();
+    };
+    const draft = payload.draft ?? current.draft;
+    if (action === "close") {
+      // The shell has already dismissed the dialog. Keep the draft so the next
+      // Alt-T, Z reopens on the choices the user left, then let the read refresh values.
+      summarizeState = { ...current, draft };
+      return;
+    }
+    if (action === "scope") {
+      store({ draft, runError: null });
+      return;
+    }
+    if (action === "reload") {
+      await openSummarize(draft.scope);
+      return;
+    }
+    if (action === "run") {
+      if (!current.catalogue) {
+        store({ draft, busy: false, runError: current.error ?? "SUMMARIZE_CATALOGUE_UNAVAILABLE" });
+        return;
+      }
+      store({ draft, busy: true, error: null, runError: null });
+      try {
+        const issues = summarizeDraftIssues(draft, current.catalogue);
+        if (issues.length > 0) {
+          store({ busy: false, runError: issues[0].message });
+          return;
+        }
+        const openProjectIds = projectTabsForShell().map((tab) => tab.id);
+        const result = await runSummarize(
+          aiTransport,
+          state.context,
+          buildSummarizeRunBody(draft, current.catalogue, openProjectIds),
+          crypto.randomUUID(),
+        );
+        // Re-read the register so the table the user sees is the stored answer,
+        // exactly as the catalogue read at open was. The run itself stays reported;
+        // a failed follow-up read is shown as a read error, not as a failed run.
+        let catalogueAfter = current.catalogue;
+        let readError: string | null = null;
+        try {
+          catalogueAfter = await loadSummarizeCatalogue(aiTransport, state.context);
+        } catch (error) {
+          readError = error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE";
+        }
+        summarizeState = {
+          ...current,
+          draft,
+          catalogue: catalogueAfter,
+          busy: false,
+          error: readError,
+          loaded: true,
+          result,
+          runError: null,
+        };
+      } catch (error) {
+        // A rejected roll-up keeps the server's code (SUMMARIZE_REVISION_CONFLICT,
+        // SUMMARIZE_STORE_UNAVAILABLE, a privilege denial) and no result, so the dialog
+        // reports the failure instead of a run that did not happen.
+        store({ busy: false, result: null, runError: error instanceof Error ? error.message : "SUMMARIZE_RUN_FAILED" });
+      }
+      summarizeReopen();
+      return;
+    }
+  };
   const reportBatchesReopen = () => {
     renderAppPreservingDrafts(container, state, persistence);
     openDesktopDialog(desktopHost, "report-batches", { notify: false });
@@ -4131,6 +4297,10 @@ function renderApp(
       // Tools > Level Resources: the catalogue contract and draft the host owns;
       // without this pass the dialog would forever show its loading state.
       levelResources: currentLevelResourcesState(),
+      // Tools > Summarize: the p6-summarize.v1 catalogue, the scope the fly-out chose
+      // and the draft the host owns; without this pass the dialog would forever show
+      // its loading state.
+      summarize: currentSummarizeState(),
     },
     {
       onWindowOpen: activateWindow,
@@ -4234,6 +4404,7 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        if (name === "summarize") void openSummarize();
         // publish-announcement is static: the announcement dialog has no fetch.
       },
       onReportWizard: (action, payload) => {
@@ -4247,6 +4418,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onSummarize: (action, payload) => {
+        void applySummarize(action, payload);
       },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
