@@ -801,14 +801,71 @@ def _sqlstate(error: BaseException) -> str:
     return ""
 
 
+# A connection-time failure never carries a SQLSTATE object: libpq raises it from
+# ``PQerrorMessage`` with no PGresult behind it, which is precisely why the
+# 08:32Z production window could be counted but not attributed. These fixed
+# PostgreSQL/libpq phrases map such a message back onto its documented SQLSTATE
+# plus a short reason token. Only the constant is logged — never the message,
+# which embeds the database host, port and user.
+_CONNECT_MESSAGE_TOKENS: tuple[tuple[str, str], ...] = (
+    ("connection limit exceeded for role", "53300:role-connection-limit"),
+    ("sorry, too many clients already", "53300:server-connection-limit"),
+    ("remaining connection slots are reserved", "53300:connection-slots-reserved"),
+    ("the database system is starting up", "57P03:server-starting"),
+    ("the database system is in recovery mode", "57P03:server-recovering"),
+    ("the database system is shutting down", "57P01:server-shutting-down"),
+    (
+        "terminating connection due to administrator command",
+        "57P01:backend-terminated",
+    ),
+    (
+        "terminating connection due to idle-in-transaction timeout",
+        "57P01:idle-in-transaction-timeout",
+    ),
+    ("server closed the connection unexpectedly", "08006:peer-closed"),
+    ("could not receive data from server", "08006:read-interrupted"),
+    ("could not send data to server", "08006:write-interrupted"),
+    ("password authentication failed", "28P01:authentication-failed"),
+    ("connection refused", "08001:connect-refused"),
+    ("connection timed out", "08001:connect-timeout"),
+    ("timeout expired", "08001:connect-timeout"),
+    ("no route to host", "08001:no-route-to-host"),
+    ("network is unreachable", "08001:network-unreachable"),
+    ("could not translate host name", "08001:host-name-unresolved"),
+    ("could not create socket", "08001:socket-creation-failed"),
+)
+
+
+def _refusal_token(error: BaseException) -> str:
+    """Recover ``SQLSTATE:reason`` from a connection message, leaking nothing."""
+
+    try:
+        text = str(error).lower()[:400]
+    except Exception:  # pragma: no cover - a broken __str__ must not mask the error
+        return ""
+    if not text:
+        return ""
+    if "does not exist" in text:
+        if "database" in text:
+            return "3D000:database-unknown"
+        if "role" in text or "user" in text:
+            return "28000:role-unknown"
+    for needle, token in _CONNECT_MESSAGE_TOKENS:
+        if needle in text:
+            return token
+    return ""
+
+
 def _is_transient_connection_error(error: BaseException) -> bool:
     for item in _error_chain(error):
-        state = _sqlstate(item)
-        if state:
+        code = (_sqlstate(item) or _refusal_token(item)).split(":", 1)[0]
+        if code:
             # The first exception that states a SQLSTATE decides: a 23505 on top
             # of an older socket error is a data failure and must not replay,
-            # while 08xxx/53300/57P0x is the connection itself.
-            return state.startswith(_TRANSIENT_SQLSTATE_PREFIX) or state in _TRANSIENT_SQLSTATES
+            # while 08xxx/53300/57P0x is the connection itself. A recovered
+            # authentication or unknown-database code is configuration, so it is
+            # never replayed either.
+            return code.startswith(_TRANSIENT_SQLSTATE_PREFIX) or code in _TRANSIENT_SQLSTATES
         if (
             type(item).__name__ in _TRANSIENT_ERROR_NAMES
             or isinstance(item, _psycopg_transient_types())
@@ -826,12 +883,14 @@ def _error_signature(error: BaseException) -> str:
     A psycopg connection failure embeds the database host, port and user in its
     message, so the message cannot reach a log line. The SQLSTATE alone already
     attributes the outage: ``53300`` is a connection ceiling, ``08006`` a socket
-    closed mid-request, ``57P01`` a server restart.
+    closed mid-request, ``57P01`` a server restart. A connect-time failure states
+    no SQLSTATE at all, so its reason token is recovered from the fixed message
+    patterns above and the signature reads ``53300:role-connection-limit``.
     """
 
     parts = []
     for item in _error_chain(error):
-        state = _sqlstate(item)
+        state = _sqlstate(item) or _refusal_token(item)
         parts.append(f"{type(item).__name__}:{state}" if state else type(item).__name__)
     return "|".join(parts)
 

@@ -194,3 +194,91 @@ def test_request_that_already_started_a_response_is_not_replayed() -> None:
     assert len(attempts) == 1
     assert body == [b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}']
     assert [status for status, _headers in calls] == ["200 OK", "503 Service Unavailable"]
+
+
+# --- connect-time refusals state no SQLSTATE --------------------------------
+# libpq raises a connection failure from its error text with no PGresult behind
+# it, so ``sqlstate`` and ``pgcode`` are both empty for exactly the failure the
+# 08:32Z window needs attributed. A reproduced PostgreSQL 16 ceiling refusal
+# confirms this, so the reason is recovered from fixed message patterns instead.
+
+CEILING_MESSAGE = (
+    'connection failed: connection to server at "127.0.0.1", port 55579 failed: '
+    'FATAL:  connection limit exceeded for role "probe_lim"'
+)
+AUTH_MESSAGE = (
+    'connection failed: connection to server at "db.internal.supabase.co", port 5432 failed: '
+    'FATAL:  password authentication failed for user "postgres"'
+)
+
+
+def test_role_ceiling_refusal_is_attributed_from_its_message() -> None:
+    import psycopg
+
+    error = psycopg.OperationalError(CEILING_MESSAGE)
+    # The gap this test pins: a real connect-time refusal carries no SQLSTATE.
+    assert not getattr(error, "sqlstate", "")
+
+    signature = _error_signature(error)
+
+    assert signature == "OperationalError:53300:role-connection-limit"
+    assert _is_transient_connection_error(error)
+    for secret in ("127.0.0.1", "55579", "probe_lim"):
+        assert secret not in signature
+
+
+def test_server_wide_and_startup_refusals_get_their_own_tokens() -> None:
+    import psycopg
+
+    cases = {
+        "FATAL:  sorry, too many clients already": "53300:server-connection-limit",
+        "FATAL:  remaining connection slots are reserved for non-replication "
+        "superuser connections": "53300:connection-slots-reserved",
+        "FATAL:  the database system is starting up": "57P03:server-starting",
+        "FATAL:  the database system is shutting down": "57P01:server-shutting-down",
+        "server closed the connection unexpectedly": "08006:peer-closed",
+        "could not connect to server: Connection refused": "08001:connect-refused",
+    }
+
+    for text, token in cases.items():
+        signature = _error_signature(psycopg.OperationalError(text))
+        assert signature == f"OperationalError:{token}", text
+
+
+def test_configuration_refusals_are_attributed_but_never_replayed() -> None:
+    import psycopg
+
+    auth = psycopg.OperationalError(AUTH_MESSAGE)
+
+    assert _error_signature(auth) == "OperationalError:28P01:authentication-failed"
+    assert _is_transient_connection_error(auth) is False
+    unknown = psycopg.OperationalError('FATAL:  database "cubi" does not exist')
+    assert _error_signature(unknown) == "OperationalError:3D000:database-unknown"
+    assert _is_transient_connection_error(unknown) is False
+
+
+def test_ceiling_refusal_reaches_the_log_with_its_recovered_reason(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import psycopg
+
+    attempts: list[int] = []
+
+    def app(environ: Any, start_response: Any) -> list[bytes]:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise psycopg.OperationalError(CEILING_MESSAGE)
+        start_response("200 OK", [("Content-Type", "application/json")])
+        return [b"{}"]
+
+    runtime = _runtime(app)
+    start_response, calls = _start_response_holder()
+
+    runtime({"REQUEST_METHOD": "GET", "PATH_INFO": "/api/session"}, start_response)
+
+    assert len(attempts) == 2
+    assert calls[-1][0] == "200 OK"
+    error_log = capsys.readouterr().err
+    assert "signature=OperationalError:53300:role-connection-limit" in error_log
+    assert "attempt=1 retry=1" in error_log
+    assert "probe_lim" not in error_log
