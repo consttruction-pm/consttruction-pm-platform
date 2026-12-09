@@ -165,7 +165,7 @@
 5. **منابع و ظرفیت**
    - ✅ Resource assignment (`resource.assignment.create` tool — روی مرز `P6ResourceWriteAPI`)
    - ✅ Capacity planning (`resource.capacity` — ابزار خواندنی روی `P6ResourceCapacityReadAPI`)
-   - ⏳ Resource leveling
+   - ✅ Resource leveling (`resource.leveling` — ابزار خواندنی روی `LevelingLogService.list_logs`)
 
 6. **هزینه و EVM**
    - ✅ Cost loading (EVM از محل baseline، period actuals و expenseها اندازه‌گیری می‌شود)
@@ -201,6 +201,7 @@
 - `tests/test_ai_action_baseline_variance_read_tools.py` — 17 tests (از جمله ممیزی، replay، grant، split-connection و مسیر HTTP دستیار)
 - `tests/test_ai_action_wbs_read_tools.py` — 5 tests (از جمله ممیزی، replay، grant و split-connection)
 - `tests/test_ai_action_resource_capacity_read_tools.py` — 6 tests (از جمله ممیزی، replay، grant و split-connection)
+- `tests/test_ai_action_resource_leveling_read_tools.py` — 5 tests (از جمله ممیزی، replay، grant و split-connection)
 
 **اقدامات بعدی:**
 1. ✅ CI verification — GREEN (relationship.create)
@@ -215,6 +216,7 @@
 10. ✅ Add baseline variance read tool (`baseline.variance` — همان `compare_from_source` با قرارداد `CURRENT_MINUS_BASELINE`)
 11. ✅ Add WBS hierarchy read tool (`wbs.tree` — روی `P6WBSMasterAPI.list` با رعایت Limited WBS Read)
 12. ✅ Add resource capacity read tool (`resource.capacity` — روی `P6ResourceCapacityReadAPI` با profile و list)
+13. ✅ Add resource leveling read tool (`resource.leveling` — روی `LevelingLogService.list_logs` با فیلتر verdict و limit)
 
 ### معیار پذیرش Gate 1
 

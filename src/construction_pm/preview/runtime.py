@@ -34,6 +34,7 @@ from construction_pm.ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
     WBSReadDependencies,
 )
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
@@ -335,6 +336,8 @@ from construction_pm.p6_mapping_registry import (
     SQLiteP6MappingRegistryRepository,
 )
 from construction_pm.p6_primavera_xml_codec import P6PrimaveraXmlCodec
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from construction_pm.p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from construction_pm.p6_resource_capacity_repository import (
@@ -2106,6 +2109,12 @@ def open_preview_runtime(
         earned_value_service,
         policy,
     )
+    leveling_log_store = SQLiteLevelingLogStore(connection)
+    leveling_log_store.initialize()
+    leveling_log_service = LevelingLogService(
+        store=leveling_log_store,
+        clock=lambda: datetime.now(timezone.utc),
+    )
     earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
         P6EarnedValuePeriodSeriesService(
             earned_value=earned_value_service,
@@ -2229,6 +2238,9 @@ def open_preview_runtime(
                             repositories.capacity_service,
                             policy,
                         ),
+                    ),
+                    resource_leveling_read=ResourceLevelingReadDependencies(
+                        leveling_log_service=leveling_log_service,
                     ),
                 ),
                 project_plan_tool,
